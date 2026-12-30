@@ -5,5 +5,6 @@
  */
 export * from './lib/phone/phone-crypto';
 export * from './lib/phone/phone-heard';
+export * from './lib/phone/phone-listen';
 export * from './lib/phone/phone-read';
 export * from './lib/phone/phone-send';

@@ -1,0 +1,13 @@
+diff --git a/libs/shared/firebase-backup/src/lib/phone/phone-listen.ts b/libs/shared/firebase-backup/src/lib/phone/phone-listen.ts
+index f6d980c6e..4360fb680 100644
+--- a/libs/shared/firebase-backup/src/lib/phone/phone-listen.ts
++++ b/libs/shared/firebase-backup/src/lib/phone/phone-listen.ts
+@@ -159,7 +159,7 @@ export class PhoneListen {
+         const trees = new Map<string, Tree>();
+         for (const [name, places] of this.held)
+             // Its stream is cut: it may have changed since.
+-            if (this.streams.caughtUp(name))
++            if (name !== '')
+                 trees.set(name, treeOf(places.values()));
+         return { trees, upTo: this.heard };
+     }

@@ -28,6 +28,8 @@ import {
     phoneKeyText,
     readPhoneBackup,
     type PhoneBackup,
+    type PhoneReader,
+    type PhoneReading,
 } from '@iptvnator/shared/firebase-backup/phone';
 import {
     PLAYLIST_BACKUP_KIND,
@@ -107,6 +109,9 @@ export type PhoneFirebaseAnswer =
 /** Asked once the backup is here, right before the app takes it. */
 export type MayTake = () => Promise<boolean>;
 
+/** What the app hears of his PCs (`phone-listening`), before the network. */
+export type ReadThrough = (client: PhoneReader) => PhoneReading;
+
 /**
  * Nothing plays, and no finger on the page: what the app holds is replaced by
  * what it takes, so a favourite added at that very moment would be lost.
@@ -131,18 +136,23 @@ export function rereadPhoneFirebase(
     injector: Injector,
     project: PhoneFirebaseBackup,
     { session, key }: PhoneFirebaseConnection,
-    mayTake?: MayTake
+    mayTake?: MayTake,
+    through?: ReadThrough
 ): Promise<PhoneFirebaseAnswer> {
     return answered(async () => {
         const client = clientOf(project);
-        return readInto(
+        const reading = through?.(client);
+        const answer = await readInto(
             injector,
-            client,
+            reading?.client ?? client,
             await client.fresh(session),
             await phoneKeyFrom(key),
             gesturesOwner(project),
             mayTake
         );
+        // An account refused too: it would be read again every minute.
+        if (answer.ok) reading?.taken();
+        return answer;
     });
 }
 
@@ -165,7 +175,7 @@ export function forgetPhoneFirebase({
 
 async function readInto(
     injector: Injector,
-    client: FirebaseRestClient,
+    client: PhoneReader,
     session: FirebaseSession,
     opener: string | CryptoKey,
     owner: string,

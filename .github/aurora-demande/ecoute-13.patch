@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-listening.ts b/apps/web/src/app/phone-firebase/phone-listening.ts
+index 3776c5777..9cfce197e 100644
+--- a/apps/web/src/app/phone-firebase/phone-listening.ts
++++ b/apps/web/src/app/phone-firebase/phone-listening.ts
+@@ -81,7 +81,7 @@ export class PhoneListening {
+             deviceId: phoneDeviceId(),
+             news: (branch) =>
+                 this.later(
+-                    branch === PHONE_BACKUP_BRANCHES.position
++                    branch === PHONE_BACKUP_BRANCHES.favorite
+                         ? PLACES_APART_MS
+                         : APART_MS
+                 ),

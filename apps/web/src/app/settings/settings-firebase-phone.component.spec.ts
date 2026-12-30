@@ -18,6 +18,7 @@ import type {
     quietMoment,
     rereadPhoneFirebase,
 } from '../phone-firebase/phone-firebase';
+import type { PhoneListeningHost } from '../phone-firebase/phone-listening';
 import type { PhoneSenderHost } from '../phone-firebase/phone-outgoing';
 
 /**
@@ -70,6 +71,32 @@ jest.unstable_mockModule(
         new URL('../phone-firebase/phone-outgoing.ts', import.meta.url)
     ),
     () => ({ PhoneSender: FakeSender })
+);
+/** What hears his PCs (5.1): when it takes, `phone-firebase.spec.ts`. */
+class FakeListening {
+    hasNews = false;
+    readonly start = jest.fn();
+    readonly pause = jest.fn();
+    readonly stop = jest.fn();
+    readonly readingEnded = jest.fn();
+    readonly reading = jest.fn((client: unknown, _kept?: boolean) => ({
+        client: { heardBy: client },
+        taken: jest.fn(),
+    }));
+    constructor(
+        readonly owner: string,
+        readonly address: object,
+        readonly host: PhoneListeningHost
+    ) {
+        ears.push(this);
+    }
+}
+const ears: FakeListening[] = [];
+jest.unstable_mockModule(
+    fileURLToPath(
+        new URL('../phone-firebase/phone-listening.ts', import.meta.url)
+    ),
+    () => ({ PhoneListening: FakeListening })
 );
 const { SettingsFirebasePhoneComponent } =
     await import('./settings-firebase-phone.component');
@@ -595,6 +622,7 @@ describe('SettingsFirebasePhoneComponent', () => {
                 clearTimeout(timers.mock.results[start].value);
                 const looked = jest.spyOn(service(), 'rereadQuietly');
                 const sent = jest.spyOn(service(), 'send');
+                ears.length = 0;
                 await settle();
                 expect(looked).not.toHaveBeenCalled();
                 (timers.mock.calls[start][0] as () => void)();
@@ -606,6 +634,11 @@ describe('SettingsFirebasePhoneComponent', () => {
                     looked.mock.invocationCallOrder[0]
                 );
                 sent.mockClear();
+                // Then it hears his PCs, and reads what it heard.
+                const [ear] = ears;
+                expect(ear.start).toHaveBeenCalled();
+                expect(ear.pause).not.toHaveBeenCalled();
+                ear.start.mockClear();
 
                 now += MINUTE;
                 const hidden = jest.spyOn(document, 'hidden', 'get');
@@ -616,9 +649,16 @@ describe('SettingsFirebasePhoneComponent', () => {
                     await settle();
                     // Behind too: his PC has it before Android stops the app.
                     expect(sent).toHaveBeenCalled();
+                    expect(ear.pause).toHaveBeenCalledTimes(1);
+                    expect(ear.start.mock.calls.length > 0).toBe(!left);
                 }
                 expect(looked).toHaveBeenCalledTimes(2);
                 expect(reread).toHaveBeenCalledTimes(2);
+                ear.start.mockClear();
+                window.dispatchEvent(new Event('online'));
+                await settle();
+                expect(ear.start.mock.calls).toEqual([[true]]);
+                expect(ears).toHaveLength(1);
             });
         });
 
@@ -736,6 +776,133 @@ describe('SettingsFirebasePhoneComponent', () => {
                 // Of another account: signed out, then in, meanwhile.
                 host.onSession({ ...HELD.session, uid: 'uid-2' });
                 expect(host.connection()?.session.uid).toBe('uid-1');
+            });
+        });
+
+        // 5.1: and what he does on his PCs comes, the app open.
+        describe('and what he does on his PCs', () => {
+            const service = () => TestBed.inject(PhoneFirebaseService);
+            let ear: FakeListening;
+
+            beforeEach(async () => {
+                reread.mockImplementation(async (...asked) => {
+                    const mayTake = asked[3];
+                    return mayTake && !(await mayTake())
+                        ? refusal('not-taken')
+                        : { ok: true, outcome: 'taken', connection: HELD };
+                });
+                openApp();
+                ears.length = 0;
+                await service().listen();
+                [ear] = ears;
+            });
+
+            afterEach(() => {
+                jest.restoreAllMocks();
+            });
+
+            /** What the reading before asked Firebase through. */
+            const through = (call: number) =>
+                reread.mock.calls[call][4]?.('network' as never).client;
+
+            it('comes as he does it, whatever the hour of the last reading', async () => {
+                expect(ears).toHaveLength(1);
+                expect(ear.start.mock.calls).toEqual([[false]]);
+                expect(ear.address).toMatchObject({ databaseUrl: ADDRESS });
+                expect(ear.host.connection()).toEqual(HELD);
+
+                // Read a moment ago, and nothing heard since: nothing to do.
+                await service().rereadQuietly();
+                expect(reread).not.toHaveBeenCalled();
+                ear.host.onNews();
+                await settle();
+                expect(reread).toHaveBeenCalledTimes(1);
+                expect(ear.readingEnded.mock.calls).toEqual([[true]]);
+                // The rest as it was: only what he just did is wanted.
+                expect(through(0)).toEqual({ heardBy: 'network' });
+                expect(ear.reading).toHaveBeenLastCalledWith('network', true);
+
+                // Heard behind: taken at the app's return, with all the rest.
+                ear.hasNews = true;
+                await service().rereadQuietly();
+                expect(reread).toHaveBeenCalledTimes(2);
+                through(1);
+                expect(ear.reading).toHaveBeenLastCalledWith('network', false);
+
+                // « Relire » asks Firebase for it all.
+                await press('read-again');
+                expect(through(2)).toBeUndefined();
+            });
+
+            it('leaves on the card what « Relire » said, until something new comes', async () => {
+                await press('read-again');
+                const said = 'SETTINGS.PHONE_FIREBASE.TAKEN';
+                expect(textOf('done')).toContain(said);
+                reread.mockResolvedValueOnce({
+                    ok: true,
+                    outcome: 'same',
+                    connection: HELD,
+                });
+                ear.host.onNews();
+                await settle();
+                expect(textOf('done')).toContain(said);
+                ear.host.onNews();
+                await settle();
+                expect(find('done')).toBeNull();
+
+                reread.mockResolvedValueOnce(refusal('offline'));
+                ear.readingEnded.mockClear();
+                ear.host.onNews();
+                await settle();
+                expect(ear.readingEnded.mock.calls).toEqual([[false]]);
+                expect(find('error')).toBeNull();
+            });
+
+            it('gives his own gestures the dates it heard', async () => {
+                senders.length = 0;
+                await service().gesture(
+                    {
+                        key: XTREAM_USER_DATA_KEYS.favorites,
+                        before: {},
+                        after: { 'phone-1': ['movie:1'] },
+                    },
+                    5
+                );
+                expect(senders[0].host.heard?.('network' as never)).toEqual({
+                    heardBy: 'network',
+                });
+            });
+
+            it('stops once he signs out, or his password changed on a PC', async () => {
+                const hidden = jest.spyOn(document, 'hidden', 'get');
+                hidden.mockReturnValue(true);
+                openApp();
+                await service().listen();
+                expect(ears).toHaveLength(1);
+                hidden.mockReturnValue(false);
+                await service().listen();
+                expect(ears).toHaveLength(2);
+
+                const [, second] = ears;
+                second.host.onRefused('signed-out');
+                await settle();
+                expect(second.stop).toHaveBeenCalled();
+                expect(second.host.connection()).toBeNull();
+                expect(textOf('state')).toBe(
+                    'SETTINGS.FIREBASE_BACKUP.STATE_OFF'
+                );
+                await service().listen();
+                expect(ears).toHaveLength(2);
+
+                type('password', PASSWORD);
+                await press('sign-in');
+                await settle();
+                expect(ears).toHaveLength(3);
+                // The one of before says nothing more.
+                second.host.onRefused('signed-out');
+                expect(service().connected()).toBe(true);
+                await press('sign-out');
+                expect(ears[2].stop).toHaveBeenCalled();
             });
         });
 

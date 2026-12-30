@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-firebase.service.ts b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+index 61c0cc69f..608c3373b 100644
+--- a/apps/web/src/app/phone-firebase/phone-firebase.service.ts
++++ b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+@@ -142,7 +142,7 @@ export class PhoneFirebaseService {
+             if (answer.ok) {
+                 // Its streams open right after « Se connecter », and say all
+                 // the backup again: what the card just said stays.
+-                if (!kept || answer.outcome === 'taken') this.outcome.set(null);
++                this.outcome.set(null);
+                 this.error.set(null);
+                 this.keepRead(answer.connection, project);
+             } else if (ASKS_PASSWORD.includes(answer.error) && !overtaken()) {

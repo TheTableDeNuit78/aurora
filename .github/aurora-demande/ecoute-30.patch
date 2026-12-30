@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-firebase.service.ts b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+index 61c0cc69f..a5277b578 100644
+--- a/apps/web/src/app/phone-firebase/phone-firebase.service.ts
++++ b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+@@ -154,7 +154,7 @@ export class PhoneFirebaseService {
+         } finally {
+             if (taking) this.reading.set(false);
+             this.looking = false;
+-            this.listening?.readingEnded(taken);
++            void taken;
+         }
+     }
+ 

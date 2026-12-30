@@ -4,6 +4,7 @@ import { backupKindModule } from '@iptvnator/shared/database';
 import {
     BACKUP_KEY_FIELDS,
     BackupCheckGuard,
+    FirebaseStreamClient,
     type SealedValue,
 } from '@iptvnator/shared/firebase-backup';
 import {
@@ -13,15 +14,18 @@ import {
     openOnPhone,
     PHONE_BACKUP_BRANCHES,
     PHONE_HEARD_BRANCH,
+    PHONE_LISTENED,
     phoneHashedSegment,
     phoneKeyFrom,
     phoneKeyText,
+    PhoneListen,
     phoneMarkPath,
     readPhoneBackup,
     readPhoneHeard,
     sendPhoneMarks,
     type PhoneMark,
     type PhoneMarkKind,
+    type PhoneReading,
 } from '@iptvnator/shared/firebase-backup/phone';
 import {
     deriveBackupKey,
@@ -41,6 +45,7 @@ import { FirebaseRestClient } from './firebase-rest-client';
 import type { FirebaseSession } from './firebase-rest-client';
 import { EMAIL, k, PASSWORD, quick } from './testing/backup-service-fixtures';
 import { startFakeFirebase } from './testing/fake-firebase';
+import { startFakeFirebaseStream } from './testing/fake-firebase-stream';
 
 /**
  * The app of the phone reads what the PC keeps in Firebase (the mobile app,
@@ -500,8 +505,11 @@ describe('sendPhoneMarks, what he does on the phone, in the backup the PC wrote 
         });
     }
 
+    // Without `valueOf`: every object has one of its own, of another type.
     const sends = (
-        over: Partial<Parameters<typeof sendPhoneMarks>[0]> = {}
+        over: Partial<
+            Omit<Parameters<typeof sendPhoneMarks>[0], 'valueOf'>
+        > = {}
     ): ReturnType<typeof sendPhoneMarks> =>
         sendPhoneMarks({
             client,
@@ -605,8 +613,8 @@ describe('sendPhoneMarks, what he does on the phone, in the backup the PC wrote 
         const result = await sends({
             clockOffsetMs: 500,
             client: {
-                read: async (...asked) => {
-                    const answer = await client.read(...asked);
+                read: async <T>(...asked: Parameters<typeof client.read>) => {
+                    const answer = await client.read<T>(...asked);
                     does('recent', 'series', 202, 8000, RECENT);
                     return answer;
                 },
@@ -659,6 +667,193 @@ describe('sendPhoneMarks, what he does on the phone, in the backup the PC wrote 
         });
         expect(left).toHaveLength(1);
         expect(await placeAt('favorites')).toBeNull();
+    });
+
+    describe('and what he does on his PCs, heard as he does it (PhoneListen)', () => {
+        const FILM: Put = {
+            kind: 'favorite',
+            key: k(XTREAM, 'movie', '101'),
+            at: 2000,
+            value: FAVORITE,
+        };
+        const PLACE_IN_FILM: Put = {
+            kind: 'position',
+            key: k(XTREAM, 'vod', '101'),
+            at: 2002,
+            value: POSITION,
+        };
+        let relay: Awaited<ReturnType<typeof startFakeFirebaseStream>>;
+        let listen: PhoneListen;
+        /** The branches it told of. */
+        let news: string[];
+
+        beforeEach(async () => {
+            relay = await startFakeFirebaseStream(fake);
+            // Through the relay: its streams say each write.
+            client = new FirebaseRestClient(relay.config);
+            news = [];
+            listen = new PhoneListen({
+                client: new FirebaseStreamClient(relay.config),
+                session: () => session,
+                keepSession: () => undefined,
+                refused: () => undefined,
+                deviceId: 'phone-1',
+                news: (branch) => news.push(branch),
+            });
+        });
+
+        afterEach(async () => {
+            listen.stop();
+            await relay.close();
+        });
+
+        const until = async (done: () => boolean | Promise<boolean>) => {
+            while (!(await done()))
+                await new Promise((resolve) => setTimeout(resolve, 5));
+        };
+        const under = (...path: readonly string[]) => [
+            'users',
+            session.uid,
+            ...path,
+        ];
+        /** The places read by the network since, not by a stream. */
+        async function asked(run: () => Promise<unknown>): Promise<string[]> {
+            const from = relay.plainReads.length;
+            await run();
+            return relay.plainReads
+                .slice(from)
+                .map((path) => path.split('/').slice(2).join('/'))
+                .sort();
+        }
+
+        it('reads the four branches it hears with no request, as the network gives them, and nothing else for a PC’s news', async () => {
+            await pcSends(
+                ...ACCOUNTS,
+                FILM,
+                {
+                    kind: 'recent',
+                    key: k(XTREAM, 'series', '202'),
+                    at: 2001,
+                    value: RECENT,
+                },
+                PLACE_IN_FILM,
+                {
+                    kind: 'category',
+                    key: k(XTREAM, 'live', '7'),
+                    at: 2003,
+                    value: CATEGORY,
+                }
+            );
+            const whole = await readWhole();
+            const by = (from: PhoneReading | { client: FirebaseRestClient }) =>
+                readPhoneBackup(from.client, session, whole.key);
+
+            listen.start();
+            // Its streams are still opening: waited for.
+            const first = listen.reading(client);
+            let opened: unknown;
+            expect(
+                await asked(async () => {
+                    opened = await by(first);
+                })
+            ).toEqual([
+                'account-lists',
+                'accounts',
+                'backupKey',
+                'pins',
+                'settings',
+            ]);
+            expect(opened).toEqual(whole);
+            expect([...relay.streamPaths].sort()).toEqual(
+                PHONE_LISTENED.map((branch) => under(branch).join('/')).sort()
+            );
+            expect(listen.hasNews).toBe(true);
+            first.taken();
+            expect(listen.hasNews).toBe(false);
+
+            news.length = 0;
+            await pcSends({ ...FILM, at: 3000, value: null });
+            await until(() => listen.hasNews);
+            expect(news).toEqual(['favorites']);
+            const second = listen.reading(client, true);
+            let now: unknown;
+            expect(
+                await asked(async () => {
+                    now = await by(second);
+                })
+            ).toEqual([]);
+            expect(now).toEqual(await by({ client }));
+            expect(now).not.toEqual(whole);
+            // One more during that reading: it is not in it.
+            news.length = 0;
+            await pcSends({ ...FILM, at: 4000 });
+            await until(() => news.length > 0);
+            second.taken();
+            expect(listen.hasNews).toBe(true);
+        });
+
+        it('gives a send the dates it heard, and is not told of what this phone sent', async () => {
+            await pcSends(...ACCOUNTS, { ...FILM, at: 5000 });
+            listen.start();
+            does('favorite', 'movie', 101, 4000, null);
+            does('favorite', 'movie', 102, 4001, FAVORITE);
+            const heard = listen.reading(client);
+            expect(
+                await asked(async () => {
+                    const { read } = heard.client;
+                    const update: typeof client.update = (...change) =>
+                        client.update(...change);
+                    expect(
+                        await sends({ client: { read, update } })
+                    ).toMatchObject({ sent: 1, skipped: 1, error: null });
+                })
+            ).toEqual([]);
+            heard.taken();
+
+            await until(async () => {
+                const { client: now } = listen.reading(client);
+                const path = under('favorites', PLACE, 'movie', '102', 'at');
+                return (await now.read(session, path)).value === 4001;
+            });
+            // Of the opening alone.
+            expect(news).toEqual(['favorites']);
+            expect(listen.hasNews).toBe(false);
+        });
+
+        it('tells, opened again, what changed meanwhile, and reads by the network a branch it lost', async () => {
+            const positions = under('positions');
+            await pcSends(...ACCOUNTS, FILM);
+            listen.start();
+            const before = listen.reading(client);
+            await before.client.read(session, positions);
+            before.taken();
+            listen.pause();
+            await until(() => relay.openStreams === 0);
+            news.length = 0;
+            await pcSends(PLACE_IN_FILM);
+            // Closed: only the network knows.
+            const closed = listen.reading(client).client;
+            expect(await asked(() => closed.read(session, positions))).toEqual([
+                'positions',
+            ]);
+            expect(listen.hasNews).toBe(false);
+
+            listen.start();
+            await listen.reading(client).client.read(session, positions);
+            expect(news).toEqual(['positions']);
+
+            // Erased whole: not one of the app's own changes.
+            news.length = 0;
+            await client.update(session, under('favorites'), { [PLACE]: null });
+            await until(() => news.length > 0);
+            expect(news).toEqual(['favorites']);
+            const after = listen.reading(client, true).client;
+            const favorites = under('favorites');
+            expect(await asked(() => after.read(session, favorites))).toEqual([
+                'favorites',
+            ]);
+            expect((await after.read(session, favorites)).value).toBeNull();
+        });
     });
 });
 

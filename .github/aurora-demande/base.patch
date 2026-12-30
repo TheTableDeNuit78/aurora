@@ -1,1898 +1,2180 @@
-diff --git a/apps/electron-backend/src/app/services/firebase-backup/backup-key.ts b/apps/electron-backend/src/app/services/firebase-backup/backup-key.ts
-index 227563532..bde183831 100644
---- a/apps/electron-backend/src/app/services/firebase-backup/backup-key.ts
-+++ b/apps/electron-backend/src/app/services/firebase-backup/backup-key.ts
-@@ -13,7 +13,6 @@
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/backup-listen-catchup.ts b/apps/electron-backend/src/app/services/firebase-backup/backup-listen-catchup.ts
+index 25f9c18a8..cd563282e 100644
+--- a/apps/electron-backend/src/app/services/firebase-backup/backup-listen-catchup.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/backup-listen-catchup.ts
+@@ -1,6 +1,72 @@
+-// Moved to the library the app of the phone listens with too (5.1); importers
+-// keep this path.
+-export {
+-    BACKUP_SEND_CATCH_UP_MS,
+-    BackupCatchUp,
+-} from '@iptvnator/shared/firebase-backup';
++/**
++ * 3R-FIREBASE-ENVOI-SANS-ECRASER: what the listening heard, for the sends.
++ *
++ * `hear`: the newest date heard at each place (`<branch>/<path>`, the same
++ * id as a send's `backupPath`), applied, kept out or not applied yet; a
++ * change of this PC older than it never leaves (`BackupSenderDeps.heard`):
++ * a PC back online, or one that sends late, never writes over what another
++ * PC changed after it.
++ *
++ * `wait`: a send first waits for every stream opening, or open, to take its
++ * first event — its whole branch, what changed while this PC was away —,
++ * `maxMs` at most; at once when nothing listens (offline, stopped, no
++ * listening at all) or a stream only waits to open again.
++ */
++
++/** A send waits this long at most for the streams to catch up. */
++export const BACKUP_SEND_CATCH_UP_MS = 10_000;
++
++export class BackupCatchUp {
++    private readonly newest = new Map<string, number>();
++    /** Sends waiting for every stream to catch up. */
++    private waiters: (() => void)[] = [];
++    private readonly isCaughtUp: () => boolean;
++    private readonly setTimer: (run: () => void, ms: number) => unknown;
++    private readonly clearTimer: (timer: unknown) => void;
++
++    /** `isCaughtUp`: no stream opening or without its first event. */
++    constructor(
++        isCaughtUp: () => boolean,
++        setTimer: (run: () => void, ms: number) => unknown,
++        clearTimer: (timer: unknown) => void
++    ) {
++        this.isCaughtUp = isCaughtUp;
++        this.setTimer = setTimer;
++        this.clearTimer = clearTimer;
++    }
++
++    /** A date heard at a place: kept if newer, never lowered. */
++    hear(id: string, at: number): void {
++        const heard = this.newest.get(id);
++        if (heard === undefined || at > heard) this.newest.set(id, at);
++    }
++
++    /** The newest date heard at `<branch>/<path>`; `undefined`: none. */
++    newestAt(id: string): number | undefined {
++        return this.newest.get(id);
++    }
++
++    /** Resolves once caught up (`release`), or after `maxMs`. */
++    wait(maxMs: number): Promise<void> {
++        if (this.isCaughtUp()) return Promise.resolve();
++        return new Promise((resolve) => {
++            const done = (): void => {
++                this.clearTimer(timer);
++                resolve();
++            };
++            const timer = this.setTimer(() => {
++                this.waiters = this.waiters.filter((one) => one !== done);
++                resolve();
++            }, maxMs);
++            this.waiters.push(done);
++        });
++    }
++
++    /** Caught up (or not listening any more): the sends waiting go. */
++    release(): void {
++        if (!this.isCaughtUp()) return;
++        const waiters = this.waiters;
++        this.waiters = [];
++        for (const done of waiters) done();
++    }
++}
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/backup-listen-places.ts b/apps/electron-backend/src/app/services/firebase-backup/backup-listen-places.ts
+index 5f14ccaa1..b73cd3197 100644
+--- a/apps/electron-backend/src/app/services/firebase-backup/backup-listen-places.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/backup-listen-places.ts
+@@ -1,20 +1,40 @@
+ /**
+- * 3R-FIREBASE-ECOUTE-DIRECT: how deep a kind's places are under its branch.
+- * What an event changed (`heardChange`, `placesOf`, `treeOf`) moved to the
+- * library the app of the phone listens with too (5.1); importers keep this
+- * path.
++ * 3R-FIREBASE-ECOUTE-DIRECT: what one `put` or `patch` of a branch's stream
++ * changed, as places (`backup-sender.ts`: `{ at, by, v }` or
++ * `{ at, by, deleted: true }`) — at `<account>/<type>/<id>` for the kinds
++ * kept under an account, at `<key>` for the accounts and the sealed kinds —
++ * then those places as the branch's tree, as `client.read` gives it to
++ * `restoreBackup`.
++ *
++ * Firebase's events (https://firebase.google.com/docs/database/rest/retrieve-data):
++ * `put` `{ path, data }` replaces what is at `path`; `patch` `{ path, data }`
++ * replaces each key of `data` under `path` (a key may hold several
++ * segments, `a/b/c`, for a multi-path update). `null` erases.
   */
+ import { BACKUP_KIND_MODULES } from '@iptvnator/shared/database';
+ 
+-export {
+-    heardChange,
+-    placesOf,
+-    treeOf,
+-} from '@iptvnator/shared/firebase-backup';
+-export type {
+-    HeardChange,
+-    HeardPlace,
+-} from '@iptvnator/shared/firebase-backup';
++/** One place an event brought, by its path under the branch (Firebase keys). */
++export interface HeardPlace {
++    readonly path: readonly string[];
++    readonly raw: Record<string, unknown>;
++    /** Its date (`changedAt` of the PC that sent it), ms since 1970. */
++    readonly at: number;
++    /** The PC that sent it (`deviceId`); `null` when unsaid. */
++    readonly by: string | null;
++}
++
++export interface HeardChange {
++    readonly places: HeardPlace[];
++    /** Places erased whole (`null`): nothing applied, as at a start. */
++    erased: number;
++    /** Changes inside a place, or not a place: never written by the app. */
++    odd: number;
++}
++
++type Tree = Record<string, unknown>;
++
++const isRecord = (value: unknown): value is Tree =>
++    typeof value === 'object' && value !== null;
+ 
+ /** 1: `<key>` (the accounts, the sealed kinds); 3: `<account>/<type>/<id>`. */
+ export function placeDepth(kind: string): number {
+@@ -23,3 +43,94 @@ export function placeDepth(kind: string): number {
+         if (module.kind === kind) return module.shape === 'sealed' ? 1 : 3;
+     return 3;
+ }
++
++/** The places of one event; `null` when its data is not `{ path, data }`. */
++export function heardChange(
++    event: 'put' | 'patch',
++    text: string,
++    depth: number
++): HeardChange | null {
++    let message: unknown;
++    try {
++        message = JSON.parse(text) as unknown;
++    } catch {
++        return null;
++    }
++    if (!isRecord(message) || typeof message['path'] !== 'string') return null;
++    const base = segments(message['path']);
++    const data = message['data'];
++    const change: HeardChange = { places: [], erased: 0, odd: 0 };
++    if (event === 'put') {
++        collect(base, data, depth, change);
++        return change;
++    }
++    if (!isRecord(data)) return null;
++    for (const key of Object.keys(data))
++        collect(base.concat(segments(key)), data[key], depth, change);
++    return change;
++}
++
++/**
++ * 3R-FIREBASE-ECOUTE-SANS-DOUBLE: the places of a branch's whole tree, as a
++ * read-back got it — cut as a `put` at the branch's root (its stream's first
++ * event) would be.
++ */
++export function placesOf(tree: unknown, depth: number): HeardPlace[] {
++    const change: HeardChange = { places: [], erased: 0, odd: 0 };
++    collect([], tree, depth, change);
++    return change.places;
++}
++
++function segments(path: string): string[] {
++    return path.split('/').filter((segment) => segment !== '');
++}
++
++function collect(
++    path: string[],
++    value: unknown,
++    depth: number,
++    change: HeardChange
++): void {
++    if (value === null || value === undefined) {
++        change.erased += 1;
++        return;
++    }
++    if (path.length > depth || !isRecord(value)) {
++        change.odd += 1;
++        return;
++    }
++    if (path.length < depth) {
++        for (const name of Object.keys(value))
++            collect(path.concat([name]), value[name], depth, change);
++        return;
++    }
++    const at = value['at'];
++    if (typeof at !== 'number' || !Number.isFinite(at)) {
++        change.odd += 1;
++        return;
++    }
++    const by = typeof value['by'] === 'string' ? value['by'] : null;
++    change.places.push({ path, raw: value, at, by });
++}
++
++/** The places as their branch's tree (what `client.read` gives). */
++export function treeOf(
++    places: readonly {
++        readonly path: readonly string[];
++        readonly raw: unknown;
++    }[]
++): Tree {
++    const tree: Tree = {};
++    for (const place of places) {
++        let node = tree;
++        const last = place.path.length - 1;
++        for (let i = 0; i < last; i++) {
++            const name = place.path[i];
++            const next = node[name];
++            if (!isRecord(next)) node[name] = {};
++            node = node[name] as Tree;
++        }
++        node[place.path[last]] = place.raw;
++    }
++    return tree;
++}
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/backup-listen.ts b/apps/electron-backend/src/app/services/firebase-backup/backup-listen.ts
+index 814239ffe..e78984b8c 100644
+--- a/apps/electron-backend/src/app/services/firebase-backup/backup-listen.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/backup-listen.ts
+@@ -19,17 +19,14 @@
+  * a cut, it is the read-back that catches up, with no request more; what the
+  * start's read-back just applied (`known`) is not applied a second time.
+  *
+- * The streams' own life — opened again after a cut, a silence or an expired
+- * token, stopped by a refusal — is the same on the phone (5.1):
+- * `BackupStreams`, in the shared library. `pause()` (offline) closes all and
++ * A stream that ends, is cancelled or goes silent (Firebase sends a
++ * `keep-alive` about every 30 s) reopens after a wait that grows (1 s,
++ * 2 s… at most 1 min). `auth_revoked` or an expired token: the token renewed
++ * (one renewal for every stream), then reopened. A refusal only signing in
++ * can end: `refused`, nothing reopens. `pause()` (offline) closes all and
+  * tries nothing; `start()` reopens; `stop()` is final.
+  */
+ import { BACKUP_KIND_MODULES } from '@iptvnator/shared/database';
+-import {
+-    backupClearTimer,
+-    backupSetTimer,
+-    BackupStreams,
+-} from '@iptvnator/shared/firebase-backup';
+ import { applyHeard } from './backup-listen-apply';
  import {
-     BACKUP_KEY_BRANCH,
--    BackupCheckGuard,
-     storedKeyOf,
- } from '@iptvnator/shared/firebase-backup';
- import type { BackupKeyVerdict } from '@iptvnator/shared/firebase-backup';
-@@ -33,7 +32,6 @@ import type {
- /** The branch under `users/<uid>`; never one of `BACKUP_BRANCHES`. */
- export {
-     BACKUP_KEY_BRANCH,
--    BACKUP_KEY_FRESH_MS,
-     storedKeyOf,
- } from '@iptvnator/shared/firebase-backup';
- export type { BackupKeyVerdict } from '@iptvnator/shared/firebase-backup';
-@@ -105,6 +103,13 @@ export async function obtainBackupKey(
-     return { key: theirs, session, created: false };
+     BACKUP_SEND_CATCH_UP_MS,
+@@ -39,17 +36,25 @@ import { heardChange, placeDepth, placesOf } from './backup-listen-places';
+ import type { HeardPlace } from './backup-listen-places';
+ import { BackupNewest, placeId } from './backup-listen-newest';
+ import type { BackupListenDeps } from './backup-listen-types';
+-import { backupBranch } from './backup-sender';
++import { backupBranch, needsSignIn } from './backup-sender';
++import type { BackupSendErrorCode } from './backup-sender';
++import { FirebaseBackupError } from './firebase-rest-client';
++import type { FirebaseSession } from './firebase-rest-client';
++import type {
++    FirebaseStream,
++    FirebaseStreamEnd,
++} from './firebase-stream-client';
+ 
+ // The dependencies live apart (`backup-listen-types.ts`); importers keep this
+-// path, and the waits' too.
++// path.
+ export type { BackupListenDeps } from './backup-listen-types';
+-export {
+-    BACKUP_LISTEN_IDLE_MS,
+-    BACKUP_LISTEN_RETRY_FIRST_MS,
+-    BACKUP_LISTEN_RETRY_MAX_MS,
+-    BACKUP_LISTEN_STABLE_MS,
+-} from '@iptvnator/shared/firebase-backup';
++
++export const BACKUP_LISTEN_RETRY_FIRST_MS = 1_000;
++export const BACKUP_LISTEN_RETRY_MAX_MS = 60_000;
++/** No byte for this long (Firebase's `keep-alive` comes every ~30 s): dead. */
++export const BACKUP_LISTEN_IDLE_MS = 90_000;
++/** A stream open this long worked: the next wait starts from the first. */
++export const BACKUP_LISTEN_STABLE_MS = 60_000;
+ 
+ /** The « déjà vus » and their links: read at start only, never listened to. */
+ export const BACKUP_NOT_LISTENED: readonly string[] = ['heard', 'heard-link'];
+@@ -65,75 +70,121 @@ interface Branch {
+     readonly kind: string;
+     readonly name: string;
+     readonly depth: number;
++    stream: FirebaseStream | null;
++    /** The stream now's own: a late event of a closed one is never taken. */
++    ticket: object | null;
++    opening: boolean;
++    /** The id token it opened with (`auth_revoked`: that one is renewed). */
++    token: string;
++    openedAt: number;
++    failures: number;
++    retry: unknown;
++    idle: unknown;
++    /** Its events, taken one after the other. */
++    chain: Promise<void>;
++    /** Its stream's first event taken (the whole branch): caught up. */
++    fresh: boolean;
++    /** When its stream last began to open (the sends wait from then). */
++    since: number;
++}
++
++function defaultTimer(run: () => void, ms: number): unknown {
++    const timer = setTimeout(run, ms);
++    // Never keeps the process alive on its own.
++    (timer as { unref?: () => void }).unref?.();
++    return timer;
  }
  
-+/**
-+ * 3R-FIREBASE-ANCIENNE-CLE-ECRIT: how long a check that said « right » lets
-+ * a send without a sealed item leave without asking again. A sealed item —
-+ * the only write that would lock the other PCs out — always asks.
-+ */
-+export const BACKUP_KEY_FRESH_MS = 5 * 60_000;
++/** Why a stream closed or could not open (`local`: this PC failed). */
++type Ended = FirebaseStreamEnd | 'local';
 +
- /**
-  * 3R-FIREBASE-ANCIENNE-CLE-ECRIT (Hugo, 6 Dec 2026 at 23:21): before a PC
-  * writes, its key is tested against the check in Firebase. After the backup
-@@ -114,14 +119,47 @@ export async function obtainBackupKey(
-  * alone, beside another PC's new params, it would lock them all out; the
-  * sign-in writes it (`obtainBackupKey`).
-  */
--export class BackupKeyGuard extends BackupCheckGuard {
--    /** @param key The key this PC seals with. */
-+export class BackupKeyGuard {
-+    private readonly client: Pick<FirebaseRestClient, 'read'>;
-+    /** The key this PC seals with. */
-+    private readonly key: Buffer;
++const codeOf = (error: unknown): Ended =>
++    error instanceof FirebaseBackupError ? error.code : 'local';
++
+ export class BackupListen {
+     private readonly deps: BackupListenDeps;
+-    private readonly branches: readonly Branch[];
+-    private readonly streams: BackupStreams;
 +    private readonly now: () => number;
-+    /** When a read of the check last said « right »; `null`: to read. */
-+    private rightAt: number | null = null;
++    private readonly setTimer: (run: () => void, ms: number) => unknown;
++    private readonly clearTimer: (timer: unknown) => void;
++    private readonly branches: Branch[];
+     /** The newest heard at each place: its date, an account's, to put back. */
+     private readonly newest: BackupNewest;
+     /** 3R-FIREBASE-ENVOI-SANS-ECRASER: what was heard, for the sends. */
+     readonly catchUp: BackupCatchUp;
++    private renewing: Promise<FirebaseSession> | null = null;
++    private running = false;
++    private stopped = false;
+ 
+     constructor(deps: BackupListenDeps) {
+         this.deps = deps;
+-        const log = (message: string, error?: unknown): void =>
+-            this.log(message, error);
++        this.now = deps.now ?? Date.now;
++        this.setTimer = deps.setTimer ?? defaultTimer;
++        this.clearTimer =
++            deps.clearTimer ??
++            ((timer) => clearTimeout(timer as ReturnType<typeof setTimeout>));
+         this.catchUp = new BackupCatchUp(
+             () => this.heldFor() === 0,
+-            deps.setTimer ?? backupSetTimer,
+-            deps.clearTimer ?? backupClearTimer
++            this.setTimer,
++            this.clearTimer
+         );
+         this.newest = new BackupNewest({
+             ...deps,
+-            live: () => this.streams.live,
+-            log,
++            live: () => this.live(),
++            log: (message, error) => this.log(message, error),
+         });
+-        const branches: Branch[] = [];
+-        for (const kind of deps.kinds ?? BACKUP_LISTENED_KINDS) {
++        const kinds = deps.kinds ?? BACKUP_LISTENED_KINDS;
++        this.branches = [];
++        for (const kind of kinds) {
+             const name = backupBranch(kind);
+             // Never the « déjà vus », whoever asks.
+             if (name === undefined || BACKUP_NOT_LISTENED.indexOf(kind) >= 0)
+                 continue;
+-            branches.push({ kind, name, depth: placeDepth(kind) });
++            this.branches.push({
++                kind,
++                name,
++                depth: placeDepth(kind),
++                stream: null,
++                ticket: null,
++                opening: false,
++                token: '',
++                openedAt: 0,
++                failures: 0,
++                retry: null,
++                idle: null,
++                chain: Promise.resolve(),
++                fresh: false,
++                since: 0,
++            });
+         }
+-        this.branches = branches;
+-        const { client, session, keepSession, refused, now } = deps;
+-        const { setTimer, clearTimer, retryFirstMs, retryMaxMs } = deps;
+-        this.streams = new BackupStreams(
+-            {
+-                ...{ client, session, keepSession, refused, now },
+-                ...{ setTimer, clearTimer, retryFirstMs, retryMaxMs },
+-                idleMs: deps.idleMs,
+-                stableMs: deps.stableMs,
+-                take: (name, event, data, first) =>
+-                    this.take(name, event, data, first),
+-                settled: () => this.catchUp.release(),
+-                log,
+-            },
+-            branches.map(({ name }) => name)
+-        );
+     }
+ 
+     /** Streams open now. */
+     get openStreams(): number {
+-        return this.streams.open;
++        return this.branches.filter((branch) => branch.stream !== null).length;
+     }
+ 
+     /** Every stream opened (again after `pause`); never after `stop()`. */
+     start(): void {
+-        this.streams.start();
++        if (this.stopped || this.running) return;
++        this.running = true;
++        for (const branch of this.branches) {
++            branch.failures = 0;
++            void this.open(branch, null);
++        }
+     }
+ 
+     /** Offline: every stream closed, nothing tried until `start()`. */
+     pause(): void {
+-        this.streams.pause();
++        this.running = false;
++        for (const branch of this.branches) this.close(branch);
++        // Not listening: no send waits for it any more.
++        this.catchUp.release();
+     }
+ 
+     /** Final: every stream closed, none opened again. */
+     stop(): void {
+-        this.streams.stop();
++        this.stopped = true;
++        this.pause();
+     }
+ 
+     /**
+@@ -143,8 +194,8 @@ export class BackupListen {
+      * stream's first `put`, the same tree, then takes only what is newer.
+      */
+     known(branchName: string, tree: unknown): void {
+-        if (this.streams.stopped) return;
+-        const branch = this.branchNamed(branchName);
++        if (this.stopped) return;
++        const branch = this.branches.find((one) => one.name === branchName);
+         if (branch === undefined) return;
+         for (const place of placesOf(tree, branch.depth)) {
+             const id = placeId(branch.name, place);
+@@ -168,24 +219,176 @@ export class BackupListen {
+ 
+     /** How long the sends are still held; 0: not at all. */
+     private heldFor(): number {
+-        return this.streams.heldFor(
+-            this.deps.catchUpMs ?? BACKUP_SEND_CATCH_UP_MS
++        if (!this.live()) return 0;
++        const limit = this.deps.catchUpMs ?? BACKUP_SEND_CATCH_UP_MS;
++        const now = this.now();
++        let left = 0;
++        for (const branch of this.branches) {
++            if (!branch.opening && (branch.ticket === null || branch.fresh))
++                continue;
++            left = Math.max(left, branch.since + limit - now);
++        }
++        return left;
++    }
 +
-     constructor(
-         client: Pick<FirebaseRestClient, 'read'>,
-         key: Buffer,
-         now?: () => number
-     ) {
--        super(client, (check) => isRightKey(check, key), now);
-+        this.client = client;
-+        this.key = key;
-+        this.now = now ?? Date.now;
++    private live(): boolean {
++        return this.running && !this.stopped;
++    }
++
++    /** `renew`: the token a stream was refused with, renewed first. */
++    private async open(branch: Branch, renew: string | null): Promise<void> {
++        this.cancelRetry(branch);
++        if (!this.live() || branch.stream !== null || branch.opening) return;
++        branch.opening = true;
++        branch.since = this.now();
++        let session: FirebaseSession;
++        try {
++            session = await this.ready(renew);
++        } catch (error) {
++            branch.opening = false;
++            this.failed(branch, codeOf(error));
++            return;
++        }
++        branch.opening = false;
++        if (!this.live() || branch.stream !== null) return;
++        branch.token = session.idToken;
++        branch.openedAt = this.now();
++        const ticket = {};
++        branch.ticket = ticket;
++        const stream = this.deps.client.open(
++            session,
++            ['users', session.uid, branch.name],
++            {
++                onEvent: (event, data) =>
++                    this.heard(branch, ticket, event, data),
++                onEnd: (end) => this.ended(branch, ticket, end),
++            }
+         );
++        // Ended at once (never by `FirebaseStreamClient`): already handled.
++        if (branch.ticket !== ticket) return;
++        branch.stream = stream;
++        this.arm(branch);
++    }
++
++    /** The session to open with: one renewal at a time for every stream. */
++    private ready(renew: string | null): Promise<FirebaseSession> {
++        if (this.renewing !== null) return this.renewing;
++        const current = this.deps.session();
++        const asked =
++            renew !== null && current.idToken === renew
++                ? this.deps.client.refresh(current)
++                : this.deps.client.fresh(current);
++        const renewing = asked.then((session) => {
++            if (session !== current && !this.stopped)
++                this.deps.keepSession(session);
++            return session;
++        });
++        this.renewing = renewing;
++        const done = (): void => {
++            if (this.renewing === renewing) this.renewing = null;
++        };
++        renewing.then(done, done);
++        return renewing;
++    }
++
++    private heard(
++        branch: Branch,
++        ticket: object,
++        event: string,
++        data: string
++    ): void {
++        if (branch.ticket !== ticket || !this.live()) return;
++        this.arm(branch);
++        if (event === 'put' || event === 'patch') {
++            const named: 'put' | 'patch' = event;
++            branch.chain = branch.chain
++                .then(() => this.take(branch, named, data))
++                .catch((error: unknown) =>
++                    this.log(`an event of ${branch.name} failed`, error)
++                )
++                .then(() => this.tookFirst(branch, ticket));
++        } else if (event === 'auth_revoked') {
++            this.log(`the token of ${branch.name} expired: renewed`);
++            this.close(branch);
++            this.failed(branch, 'expired');
++        } else if (event === 'cancel') {
++            this.log(`Firebase cancelled the stream of ${branch.name}`);
++            this.close(branch);
++            this.failed(branch, null);
++        }
++        // `keep-alive`, and any other: nothing to take.
+     }
+ 
+-    private branchNamed(name: string): Branch | undefined {
+-        return this.branches.find((one) => one.name === name);
++    private ended(
++        branch: Branch,
++        ticket: object,
++        end: FirebaseStreamEnd
++    ): void {
++        if (branch.ticket !== ticket) return;
++        branch.ticket = null;
++        branch.stream = null;
++        branch.fresh = false;
++        this.disarm(branch);
++        this.failed(branch, end);
++    }
++
++    /** The stream's first event taken (its whole branch): caught up. */
++    private tookFirst(branch: Branch, ticket: object): void {
++        if (branch.ticket !== ticket || branch.fresh) return;
++        branch.fresh = true;
++        this.catchUp.release();
 +    }
 +
 +    /**
-+     * Whether this key is still Firebase's: read now for a `sealed` send,
-+     * else trusted `BACKUP_KEY_FRESH_MS` after a read that said so (a clock
-+     * gone back trusts nothing). Throws the client's `FirebaseBackupError`
-+     * (no network…): nothing is known then, and nothing may leave.
++     * A stream closed or not opened: refused for good, or opened again —
++     * at once after an expired token (the first time), else after a wait
++     * that grows; a stream that lived `stableMs` starts the waits over.
 +     */
-+    async check(
-+        session: FirebaseSession,
-+        sealed: boolean
-+    ): Promise<BackupKeyVerdict> {
-+        const at = this.now();
-+        const rightAt = this.rightAt;
-+        const fresh =
-+            rightAt !== null &&
-+            at >= rightAt &&
-+            at - rightAt < BACKUP_KEY_FRESH_MS;
-+        if (sealed !== true && fresh) return { right: true, session };
-+        this.rightAt = null;
-+        const path = ['users', session.uid, BACKUP_KEY_BRANCH, 'check'];
-+        const read = await this.client.read(session, path);
-+        const right = read.value === null || isRightKey(read.value, this.key);
-+        if (right) this.rightAt = at;
-+        return { right, session: read.session };
++    private failed(branch: Branch, end: Ended): void {
++        if (!this.live()) return;
++        if (end !== null && end !== 'expired' && needsSignIn(end)) {
++            this.refuse(end);
++            return;
++        }
++        const lived = this.now() - branch.openedAt;
++        if (branch.openedAt > 0 && lived >= this.stableMs())
++            branch.failures = 0;
++        branch.openedAt = 0;
++        const renew = end === 'expired' ? branch.token : null;
++        branch.failures += 1;
++        if (renew !== null && branch.failures === 1) {
++            void this.open(branch, renew);
++            return;
++        }
++        const first = this.deps.retryFirstMs ?? BACKUP_LISTEN_RETRY_FIRST_MS;
++        const max = this.deps.retryMaxMs ?? BACKUP_LISTEN_RETRY_MAX_MS;
++        const delay = Math.min(first * 2 ** (branch.failures - 1), max);
++        this.cancelRetry(branch);
++        branch.retry = this.setTimer(() => {
++            branch.retry = null;
++            void this.open(branch, renew);
++        }, delay);
++        // Waiting to open again: no send waits for it meanwhile.
++        this.catchUp.release();
++    }
++
++    private refuse(code: BackupSendErrorCode): void {
++        this.log(`Firebase refused the listening (${code})`);
++        this.stop();
++        try {
++            this.deps.refused(code);
++        } catch (error) {
++            this.log('the refusal could not be handled', error);
++        }
      }
  
-     /**
-diff --git a/apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs.sqlite.spec.ts b/apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs.sqlite.spec.ts
-index 9384a3cd1..34ee60e97 100644
---- a/apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs.sqlite.spec.ts
-+++ b/apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs.sqlite.spec.ts
-@@ -4,12 +4,6 @@ import { createRequire } from 'node:module';
- import { tmpdir } from 'node:os';
- import { join, resolve } from 'node:path';
- import { promisify } from 'node:util';
--import {
--    phoneHashedSegment,
--    sendPhoneMarks,
--    type PhoneMark,
--} from '@iptvnator/shared/firebase-backup/phone';
--import { FirebaseRestClient } from './firebase-rest-client';
- import { startFakeFirebase, type FakeFirebase } from './testing/fake-firebase';
- import { stepsInOrder } from './testing/steps-in-order.test-helpers';
+     /** One `put` or `patch`: its places, but this PC's and older ones. */
+     private async take(
+-        branchName: string,
++        branch: Branch,
+         event: 'put' | 'patch',
+-        data: string,
+-        first: boolean
++        data: string
+     ): Promise<void> {
+-        const branch = this.branchNamed(branchName);
+-        if (branch === undefined || this.streams.stopped) return;
++        if (this.stopped) return;
+         const change = heardChange(event, data, branch.depth);
+         if (change === null) {
+             this.log(`an event of ${branch.name} could not be read`);
+@@ -196,7 +399,7 @@ export class BackupListen {
+             // 3R-FIREBASE-MDP-CHANGE-ENVOYE-F5: a new password on another PC
+             // seals each place's `v` again, nothing else (its date kept):
+             // the key is read again (the start's check covers the first).
+-            if (!first) this.deps.unreadable?.();
++            if (branch.fresh && !this.stopped) this.deps.unreadable?.();
+         }
+         const taken: HeardPlace[] = [];
+         const older: HeardPlace[] = [];
+@@ -213,7 +416,7 @@ export class BackupListen {
+         }
+         // Kept out; Firebase now holds them: the newest goes back over them.
+         void this.newest.putBack(branch, older);
+-        if (taken.length === 0 || this.streams.stopped) return;
++        if (taken.length === 0 || this.stopped) return;
+         const outcome = await applyHeard(
+             this.deps,
+             branch,
+@@ -222,7 +425,7 @@ export class BackupListen {
+             (message, error) => this.log(message, error)
+         );
+         if (outcome.error !== null) {
+-            if (outcome.error === 'unreadable' && !this.streams.stopped)
++            if (outcome.error === 'unreadable' && !this.stopped)
+                 this.deps.unreadable?.();
+             return;
+         }
+@@ -239,6 +442,42 @@ export class BackupListen {
+         }
+     }
  
-@@ -37,9 +31,6 @@ const STEP_LIMIT_MS = 120_000;
- const ESSAY_LIMIT_MS = 150_000;
- const SERVER = 'http://provider.test:8080';
- const USER = 'hugo-user';
--/** The backup's own sign-in, as the harness has it. */
--const EMAIL = 'hugo.two.pcs@example.test';
--const PASSWORD = 'Deux-PC-Sauvegarde-42';
- /** A's account and its 7 things, by their branch under `users/<uid>`. */
- const BRANCHES = [
-     'accounts',
-@@ -262,60 +253,6 @@ describe('Two PCs, one Firebase backup, each PC with its real SQLite base (3R-FI
-         ESSAY_LIMIT_MS
-     );
- 
--    step(
--        '5 bis. what he does on his phone is in A’s own base at its next start (the mobile app, 5.1)',
--        async () => {
--            const client = new FirebaseRestClient(fake.config);
--            const signedIn = await client.signIn(EMAIL, PASSWORD);
--            const account = await phoneHashedSegment(a.accounts[0].id);
--            const at = Date.now();
--            // As SQLite writes it, and `phone-values` after it.
--            const date = new Date(at).toISOString().slice(0, 19);
--            const added_at = date.replace('T', ' ');
--            const film = { type: 'movie', xtream_id: 801, title: 'Fear' };
--            const stop = { content_type: 'vod', content_xtream_id: 901 };
--            const values: Record<string, Record<string, unknown>> = {
--                put: { ...film, identity_conflict: 0, added_at, position: 0 },
--                place: {
--                    ...stop,
--                    position_seconds: 4321,
--                    duration_seconds: 7000,
--                    updated_at: added_at,
--                },
--            };
--            const mark = (
--                key: string,
--                kind: PhoneMark['kind'],
--                type: string,
--                id: string
--            ): Omit<PhoneMark, 'seq'> => ({
--                ...{ key, kind, account, type, id, changedAt: at },
--                op: key === 'off' ? 'delete' : 'put',
--            });
--            const marks = [
--                mark('off', 'favorite', 'movie', '901'),
--                mark('put', 'favorite', 'movie', '801'),
--                mark('place', 'position', 'vod', '901'),
--            ].map((one, i) => ({ ...one, seq: i + 1 }));
--            const sent = await sendPhoneMarks({
--                client,
--                session: signedIn,
--                deviceId: 'phone-1',
--                marks: () => marks.slice(),
--                valueOf: ({ key }) => values[key],
--                clearMarks: (gone) => void marks.splice(0, gone.length),
--            });
--            expect(sent).toMatchObject({ sent: 3, skipped: 0, error: null });
--
--            const restored = await session(pcA, 'a-restores');
--            expect(restored.favorites).toEqual([
--                { type: 'movie', xtreamId: 801 },
--            ]);
--            expect(restored.position).toBe(4321);
--        },
--        ESSAY_LIMIT_MS
--    );
--
-     step('6. each PC ended by itself; its folder goes', () => {
-         for (const dir of [pcA, pcB]) {
-             rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
++    /** Watched: no byte for `idleMs`, the stream is dead — opened again. */
++    private arm(branch: Branch): void {
++        this.disarm(branch);
++        branch.idle = this.setTimer(() => {
++            branch.idle = null;
++            if (branch.stream === null || !this.live()) return;
++            this.log(`the stream of ${branch.name} went silent`);
++            this.close(branch);
++            this.failed(branch, 'timeout');
++        }, this.deps.idleMs ?? BACKUP_LISTEN_IDLE_MS);
++    }
++
++    private disarm(branch: Branch): void {
++        if (branch.idle !== null) this.clearTimer(branch.idle);
++        branch.idle = null;
++    }
++
++    private cancelRetry(branch: Branch): void {
++        if (branch.retry !== null) this.clearTimer(branch.retry);
++        branch.retry = null;
++    }
++
++    private close(branch: Branch): void {
++        const stream = branch.stream;
++        branch.stream = null;
++        branch.ticket = null;
++        branch.fresh = false;
++        this.disarm(branch);
++        this.cancelRetry(branch);
++        stream?.close();
++    }
++
++    private stableMs(): number {
++        return this.deps.stableMs ?? BACKUP_LISTEN_STABLE_MS;
++    }
++
+     private log(message: string, error?: unknown): void {
+         try {
+             this.deps.log?.(`listening: ${message}`, error);
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/firebase-stream-client.ts b/apps/electron-backend/src/app/services/firebase-backup/firebase-stream-client.ts
+index 556e81e2d..9c3df4ff1 100644
+--- a/apps/electron-backend/src/app/services/firebase-backup/firebase-stream-client.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/firebase-stream-client.ts
+@@ -1,12 +1,219 @@
+-// Moved to the library the app of the phone listens with too (5.1); importers
+-// keep this path.
+-export {
+-    EventStreamParser,
+-    FirebaseStreamClient,
+-} from '@iptvnator/shared/firebase-backup';
+-export type {
+-    BackupListenClient,
+-    FirebaseStream,
+-    FirebaseStreamEnd,
+-    FirebaseStreamHandlers,
+-} from '@iptvnator/shared/firebase-backup';
++/**
++ * 3R-FIREBASE-ECOUTE-DIRECT (Hugo, 7 Dec 2026 at 22:54, « C et B »): the
++ * Realtime Database's event stream over REST, from the main process
++ * (https://firebase.google.com/docs/database/rest/retrieve-data, « Streaming
++ * from the REST API »): `GET <place>.json?auth=<id token>` with
++ * `Accept: text/event-stream`; the server answers with `put`, `patch`,
++ * `keep-alive`, `cancel` and `auth_revoked` events, each one an `event:`
++ * line, a `data:` line (JSON) and a blank line.
++ *
++ * Not through `FirebaseRestClient`'s requests: their exchange bounds the
++ * whole body (15 s), and a stream stays open for hours. The same address
++ * rules (`serviceUrl`: https, or plain http to this PC), the same keys
++ * (`firebaseKey`), the same token renewal (`fresh`, `refresh`). Never
++ * throws: each failure ends the stream through `onEnd`, with a code made of
++ * words only — never an address or a token.
++ */
++import {
++    FirebaseBackupError,
++    FirebaseRestClient,
++    firebaseKey,
++    isExpiredToken,
++    serviceUrl,
++    statusCode,
++} from './firebase-rest-client';
++import type {
++    FirebaseClientOptions,
++    FirebaseErrorCode,
++    FirebaseProjectConfig,
++    FirebaseSession,
++} from './firebase-rest-client';
++
++/**
++ * Why a stream ended: `null`, the server closed it; `expired`, its token is
++ * to renew; otherwise the error's code (`offline`, `denied`…).
++ */
++export type FirebaseStreamEnd = FirebaseErrorCode | 'expired' | null;
++
++export interface FirebaseStreamHandlers {
++    /** One event: its name and its `data` text (JSON). */
++    readonly onEvent: (event: string, data: string) => void;
++    /** Once, unless `close()` came first. */
++    readonly onEnd: (end: FirebaseStreamEnd) => void;
++}
++
++export interface FirebaseStream {
++    /** Closes it now; neither `onEvent` nor `onEnd` is called after. */
++    close(): void;
++}
++
++/** What the backup's listening asks of Firebase. */
++export interface BackupListenClient {
++    /** The stream of `path` (segments as given to `firebaseKey`). */
++    open(
++        session: FirebaseSession,
++        path: readonly string[],
++        handlers: FirebaseStreamHandlers
++    ): FirebaseStream;
++    fresh(session: FirebaseSession): Promise<FirebaseSession>;
++    refresh(session: FirebaseSession): Promise<FirebaseSession>;
++}
++
++export class FirebaseStreamClient implements BackupListenClient {
++    private readonly databaseUrl: string;
++    private readonly rest: FirebaseRestClient;
++    private readonly send: typeof fetch;
++
++    constructor(
++        config: FirebaseProjectConfig,
++        options: FirebaseClientOptions = {}
++    ) {
++        this.databaseUrl = config.databaseUrl;
++        this.rest = new FirebaseRestClient(config, options);
++        this.send = options.fetch ?? fetch;
++    }
++
++    fresh(session: FirebaseSession): Promise<FirebaseSession> {
++        return this.rest.fresh(session);
++    }
++
++    refresh(session: FirebaseSession): Promise<FirebaseSession> {
++        return this.rest.refresh(session);
++    }
++
++    open(
++        session: FirebaseSession,
++        path: readonly string[],
++        handlers: FirebaseStreamHandlers
++    ): FirebaseStream {
++        const abort = new AbortController();
++        let over = false;
++        const end = (why: FirebaseStreamEnd): void => {
++            if (over) return;
++            over = true;
++            abort.abort();
++            handlers.onEnd(why);
++        };
++        const onEvent = (event: string, data: string): void => {
++            if (!over) handlers.onEvent(event, data);
++        };
++        this.read(session, path, abort.signal, onEvent).then(end, () =>
++            end('offline')
++        );
++        return {
++            close: () => {
++                if (over) return;
++                over = true;
++                abort.abort();
++            },
++        };
++    }
++
++    private async read(
++        session: FirebaseSession,
++        path: readonly string[],
++        signal: AbortSignal,
++        onEvent: (event: string, data: string) => void
++    ): Promise<FirebaseStreamEnd> {
++        let url: string;
++        try {
++            const where = path
++                .map((segment) => encodeURIComponent(firebaseKey(segment)))
++                .join('/');
++            const auth = encodeURIComponent(session.idToken);
++            url = `${serviceUrl(this.databaseUrl)}/${where}.json?auth=${auth}`;
++        } catch (error) {
++            return error instanceof FirebaseBackupError
++                ? error.code
++                : 'not-configured';
++        }
++        let response: Response;
++        try {
++            response = await this.send(url, {
++                headers: { accept: 'text/event-stream' },
++                signal,
++            });
++        } catch {
++            // Dropped on purpose: undici's error may quote `?auth=`.
++            return 'offline';
++        }
++        if (response.status < 200 || response.status >= 300) {
++            const text = await response.text().catch(() => '');
++            return response.status === 401 && isExpiredToken(text)
++                ? 'expired'
++                : statusCode(response.status);
++        }
++        const type = response.headers.get('content-type') ?? '';
++        const body = response.body;
++        if (body === null || !/text\/event-stream/i.test(type)) {
++            await body?.cancel().catch(() => undefined);
++            return 'bad-response';
++        }
++        const reader = body.getReader();
++        // Closed: the body let go too, whatever the `fetch` does of `signal`.
++        const cancel = (): void => void reader.cancel().catch(() => undefined);
++        if (signal.aborted) cancel();
++        else signal.addEventListener('abort', cancel, { once: true });
++        const parser = new EventStreamParser(onEvent);
++        try {
++            for (;;) {
++                const { value, done } = await reader.read();
++                if (done) return null;
++                parser.push(value);
++            }
++        } catch {
++            return 'offline';
++        }
++    }
++}
++
++/**
++ * The `text/event-stream` format (WHATWG HTML, « Server-sent events »): lines
++ * ended by `\r\n`, `\n` or `\r`, cut anywhere between two chunks; `event:`
++ * names the event, each `data:` adds a line, a blank line dispatches, a
++ * line starting with `:` is a comment.
++ */
++export class EventStreamParser {
++    private readonly decoder = new TextDecoder();
++    private rest = '';
++    private afterCr = false;
++    private event = '';
++    private data: string[] = [];
++
++    constructor(
++        private readonly onEvent: (event: string, data: string) => void
++    ) {}
++
++    push(chunk: Uint8Array): void {
++        let text = this.decoder.decode(chunk, { stream: true });
++        if (text === '') return;
++        // A `\r\n` cut between two chunks is one line end.
++        if (this.afterCr && text.startsWith('\n')) text = text.slice(1);
++        this.afterCr = text.endsWith('\r');
++        const lines = (this.rest + text).split(/\r\n|\r|\n/);
++        this.rest = lines.pop() ?? '';
++        for (const line of lines) this.line(line);
++    }
++
++    private line(line: string): void {
++        if (line === '') {
++            this.dispatch();
++            return;
++        }
++        if (line.startsWith(':')) return;
++        const colon = line.indexOf(':');
++        const field = colon < 0 ? line : line.slice(0, colon);
++        let value = colon < 0 ? '' : line.slice(colon + 1);
++        if (value.startsWith(' ')) value = value.slice(1);
++        if (field === 'event') this.event = value;
++        else if (field === 'data') this.data.push(value);
++    }
++
++    private dispatch(): void {
++        const event = this.event === '' ? 'message' : this.event;
++        const data = this.data;
++        this.event = '';
++        this.data = [];
++        if (data.length > 0) this.onEvent(event, data.join('\n'));
++    }
++}
 diff --git a/apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts b/apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts
-index 1f8d89b9a..7418f4ea6 100644
+index 42483ece2..1f8d89b9a 100644
 --- a/apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts
 +++ b/apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts
-@@ -3,25 +3,19 @@ import type { BackupKind, BackupMark } from '@iptvnator/shared/database';
- import { backupKindModule } from '@iptvnator/shared/database';
+@@ -4,7 +4,6 @@ import { backupKindModule } from '@iptvnator/shared/database';
  import {
      BACKUP_KEY_FIELDS,
--    BackupCheckGuard,
+     BackupCheckGuard,
+-    FirebaseStreamClient,
      type SealedValue,
  } from '@iptvnator/shared/firebase-backup';
  import {
-     derivePhoneKey,
-     inflated,
--    isRightPhoneKey,
+@@ -14,18 +13,15 @@ import {
      openOnPhone,
      PHONE_BACKUP_BRANCHES,
      PHONE_HEARD_BRANCH,
+-    PHONE_LISTENED,
      phoneHashedSegment,
      phoneKeyFrom,
      phoneKeyText,
--    phoneMarkPath,
+-    PhoneListen,
+     phoneMarkPath,
      readPhoneBackup,
      readPhoneHeard,
--    sendPhoneMarks,
--    type PhoneMark,
--    type PhoneMarkKind,
+     sendPhoneMarks,
+     type PhoneMark,
+     type PhoneMarkKind,
+-    type PhoneReading,
  } from '@iptvnator/shared/firebase-backup/phone';
  import {
      deriveBackupKey,
-@@ -31,12 +25,7 @@ import {
- } from './backup-crypto';
- import { obtainBackupKey } from './backup-key';
- import { changeBackupPassword } from './backup-password-change';
--import {
--    backupBranch,
--    backupPath,
--    hashedSegment,
--    sendBackupMarks,
--} from './backup-sender';
-+import { backupBranch, hashedSegment, sendBackupMarks } from './backup-sender';
- import { FirebaseRestClient } from './firebase-rest-client';
+@@ -45,7 +41,6 @@ import { FirebaseRestClient } from './firebase-rest-client';
  import type { FirebaseSession } from './firebase-rest-client';
  import { EMAIL, k, PASSWORD, quick } from './testing/backup-service-fixtures';
-@@ -469,199 +458,6 @@ describe('readPhoneBackup, on what the PC wrote (the mobile app, 4.2)', () => {
-     });
- });
- 
--describe('sendPhoneMarks, what he does on the phone, in the backup the PC wrote (the mobile app, 5.1)', () => {
--    const PLACE = hashedSegment(XTREAM);
--    type Value = Record<string, unknown>;
--    /** What waits on the phone, the oldest first. */
--    let left: PhoneMark[];
--    let values: Map<number, Value>;
--    let seq: number;
--
--    beforeEach(() => {
--        left = [];
--        values = new Map();
--        seq = 0;
--    });
--
--    /** `null`: he takes it off. */
--    function does(
--        kind: PhoneMarkKind,
--        type: string,
--        id: number,
--        at: number,
--        value: Value | null
--    ): void {
--        seq += 1;
--        if (value !== null) values.set(seq, value);
--        left.push({
--            ...{ kind, type, id: String(id), account: PLACE },
--            ...{ key: `gesture ${seq}`, changedAt: at, seq },
--            op: value === null ? 'delete' : 'put',
--        });
--    }
--
--    const sends = (
--        over: Partial<Parameters<typeof sendPhoneMarks>[0]> = {}
--    ): ReturnType<typeof sendPhoneMarks> =>
--        sendPhoneMarks({
--            client,
--            session,
--            deviceId: 'phone-1',
--            marks: () => left,
--            valueOf: (mark) => values.get(mark.seq) ?? null,
--            clearMarks: (marks) => {
--                const gone = marks.map((mark) => mark.seq);
--                left = left.filter((mark) => !gone.includes(mark.seq));
--            },
--            ...over,
--        });
--
--    /** What the account holds in the backup, as each device reads it. */
--    const held = async () =>
--        (await readWhole()).accounts.find(({ id }) => id === XTREAM)
--            ?.children ?? [];
--    const placeAt = async (...path: readonly string[]) =>
--        (await client.read(session, ['users', session.uid, ...path])).value;
--
--    it('writes at the PC’s own places: what is newer there stays, a deletion keeps its date', async () => {
--        const film = k(XTREAM, 'movie', '101');
--        await pcSends(
--            ...ACCOUNTS,
--            { kind: 'favorite', key: film, at: 2000, value: FAVORITE },
--            {
--                kind: 'recent',
--                key: k(XTREAM, 'series', '202'),
--                at: 5000,
--                value: RECENT,
--            },
--            {
--                kind: 'position',
--                key: k(XTREAM, 'vod', '101'),
--                at: 1000,
--                value: POSITION,
--            }
--        );
--        const second = { ...FAVORITE, xtream_id: 102 };
--        const further = { ...POSITION, position_seconds: 3600 };
--        does('favorite', 'movie', 101, 3000, null);
--        does('favorite', 'movie', 102, 3001, second);
--        does('recent', 'series', 202, 4000, { ...RECENT, title: 'Older' });
--        does('position', 'vod', 101, 3002, further);
--        for (const mark of left)
--            expect(phoneMarkPath(mark)).toBe(
--                backupPath({
--                    kind: mark.kind,
--                    key: k(XTREAM, mark.type, mark.id),
--                })
--            );
--
--        expect(await sends()).toEqual({
--            sent: 3,
--            skipped: 1,
--            left: false,
--            error: null,
--        });
--        expect(left).toEqual([]);
--        const now = await held();
--        expect(now).toHaveLength(4);
--        expect(now).toEqual(
--            expect.arrayContaining([
--                {
--                    ...{ kind: 'favorite', type: 'movie', id: '101' },
--                    ...{ at: 3000, value: null },
--                },
--                {
--                    ...{ kind: 'favorite', type: 'movie', id: '102' },
--                    ...{ at: 3001, value: second },
--                },
--                {
--                    ...{ kind: 'recent', type: 'series', id: '202' },
--                    ...{ at: 5000, value: RECENT },
--                },
--                {
--                    ...{ kind: 'position', type: 'vod', id: '101' },
--                    ...{ at: 3002, value: further },
--                },
--            ])
--        );
--        expect(await placeAt('favorites', PLACE, 'movie', '102')).toEqual({
--            at: 3001,
--            by: 'phone-1',
--            v: second,
--        });
--    });
--
--    it('asks once for all past twenty gestures, dates them by Firebase’s clock, and leaves for the next send what he does meanwhile', async () => {
--        const favorite = (id: number) => ({ ...FAVORITE, xtream_id: id });
--        await pcSends(...ACCOUNTS, {
--            kind: 'favorite',
--            key: k(XTREAM, 'movie', '7'),
--            at: 9000,
--            value: favorite(7),
--        });
--        for (let id = 1; id <= 25; id += 1)
--            does('favorite', 'movie', id, 1000 + id, favorite(id));
--        const from = fake.requests.length;
--        const result = await sends({
--            clockOffsetMs: 500,
--            client: {
--                read: async (...asked) => {
--                    const answer = await client.read(...asked);
--                    does('recent', 'series', 202, 8000, RECENT);
--                    return answer;
--                },
--                update: (...asked) => client.update(...asked),
--            },
--        });
--        expect(result).toMatchObject({ sent: 24, skipped: 1, error: null });
--        expect(fake.requests.slice(from).map(({ method }) => method)).toEqual([
--            'GET',
--            'PATCH',
--        ]);
--        const dates = new Map(
--            (await held()).map(({ kind, id, at }) => [`${kind} ${id}`, at])
--        );
--        expect(dates.size).toBe(25);
--        expect(dates.get('favorite 7')).toBe(9000);
--        expect(dates.get('favorite 25')).toBe(1525);
--
--        // Its place was not read before that send.
--        expect(left.map(({ kind }) => kind)).toEqual(['recent']);
--        expect(await sends()).toMatchObject({ sent: 1, error: null });
--        expect(await placeAt('recent', PLACE, 'series', '202', 'at')).toBe(
--            8000
--        );
--    });
--
--    it('writes nothing more once his password changed on a PC', async () => {
--        await pcSends(...ACCOUNTS);
--        const { key: held } = await readWhole();
--        const guard = new BackupCheckGuard(client, (check) =>
--            isRightPhoneKey(check, held)
--        );
--        const checked = () =>
--            sends({ checkKey: (on, readNow) => guard.check(on, readNow) });
--        does('position', 'vod', 101, 1000, POSITION);
--        expect(await checked()).toMatchObject({ sent: 1, error: null });
--
--        const params = quick();
--        const changed = await deriveBackupKey('Tres-Secret-43', params);
--        seedAt(['backupKey'], {
--            params,
--            check: seal('aurora-backup-key-check-v1', changed, 'key-check'),
--        });
--        does('favorite', 'movie', 101, 2000, FAVORITE);
--        expect(await checked()).toEqual({
--            sent: 0,
--            skipped: 0,
--            left: true,
--            error: 'unreadable',
--        });
--        expect(left).toHaveLength(1);
--        expect(await placeAt('favorites')).toBeNull();
--    });
--});
--
- describe('the seal of the PC, opened on the phone', () => {
-     const PLACE = 'accounts/%h00';
-     const PARAMS = quick();
-diff --git a/apps/web/src/app/phone-firebase/phone-backup-lists.ts b/apps/web/src/app/phone-firebase/phone-backup-lists.ts
-index e87ece204..fe1055e56 100644
---- a/apps/web/src/app/phone-firebase/phone-backup-lists.ts
-+++ b/apps/web/src/app/phone-firebase/phone-backup-lists.ts
-@@ -7,8 +7,7 @@
-  * first reading, both sides are kept whole.
-  */
- import { textHash } from '@iptvnator/services/playlist-backup';
--import type { SeenPlaces } from './phone-backup-union';
--import { timeOf } from './phone-dates';
-+import { timeOf, type SeenPlaces } from './phone-backup-union';
- 
- export type PhoneListName = 'favorites' | 'recently_viewed' | 'hidden_groups';
- 
-diff --git a/apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts b/apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts
-index 01d24bcc2..4042ae6c5 100644
---- a/apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts
-+++ b/apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts
-@@ -8,26 +8,11 @@ import type {
-     StalkerPlaylistBackupEntry,
-     XtreamPlaylistBackupEntry,
- } from '@iptvnator/shared/interfaces';
--import {
--    listenToXtreamUserDataEdits,
--    writeXtreamUserDataMap,
--    XTREAM_USER_DATA_KEYS,
--    type XtreamUserDataEdit,
--} from '@iptvnator/services';
--import { comparePhoneTitles, phoneTwins } from './phone-backup-gestures';
- import {
-     accountSeenKey,
-     phoneAccounts,
-     type SeenAccounts,
- } from './phone-backup-manifest';
--import {
--    clearGestures,
--    noteGestures,
--    notesOf,
--    waitingGestures,
--    type PhoneGesture,
--} from './phone-gestures';
--import { phoneValues } from './phone-values';
+ import { startFakeFirebase } from './testing/fake-firebase';
+-import { startFakeFirebaseStream } from './testing/fake-firebase-stream';
  
  /**
-  * The accounts of Hugo's Firebase backup and this phone's own, made one (the
-@@ -543,249 +528,6 @@ describe('A Stalker portal of the backup', () => {
+  * The app of the phone reads what the PC keeps in Firebase (the mobile app,
+@@ -505,11 +500,8 @@ describe('sendPhoneMarks, what he does on the phone, in the backup the PC wrote
+         });
+     }
+ 
+-    // Without `valueOf`: every object has one of its own, of another type.
+     const sends = (
+-        over: Partial<
+-            Omit<Parameters<typeof sendPhoneMarks>[0], 'valueOf'>
+-        > = {}
++        over: Partial<Parameters<typeof sendPhoneMarks>[0]> = {}
+     ): ReturnType<typeof sendPhoneMarks> =>
+         sendPhoneMarks({
+             client,
+@@ -613,8 +605,8 @@ describe('sendPhoneMarks, what he does on the phone, in the backup the PC wrote
+         const result = await sends({
+             clockOffsetMs: 500,
+             client: {
+-                read: async <T>(...asked: Parameters<typeof client.read>) => {
+-                    const answer = await client.read<T>(...asked);
++                read: async (...asked) => {
++                    const answer = await client.read(...asked);
+                     does('recent', 'series', 202, 8000, RECENT);
+                     return answer;
+                 },
+@@ -668,193 +660,6 @@ describe('sendPhoneMarks, what he does on the phone, in the backup the PC wrote
+         expect(left).toHaveLength(1);
+         expect(await placeAt('favorites')).toBeNull();
      });
+-
+-    describe('and what he does on his PCs, heard as he does it (PhoneListen)', () => {
+-        const FILM: Put = {
+-            kind: 'favorite',
+-            key: k(XTREAM, 'movie', '101'),
+-            at: 2000,
+-            value: FAVORITE,
+-        };
+-        const PLACE_IN_FILM: Put = {
+-            kind: 'position',
+-            key: k(XTREAM, 'vod', '101'),
+-            at: 2002,
+-            value: POSITION,
+-        };
+-        let relay: Awaited<ReturnType<typeof startFakeFirebaseStream>>;
+-        let listen: PhoneListen;
+-        /** The branches it told of. */
+-        let news: string[];
+-
+-        beforeEach(async () => {
+-            relay = await startFakeFirebaseStream(fake);
+-            // Through the relay: its streams say each write.
+-            client = new FirebaseRestClient(relay.config);
+-            news = [];
+-            listen = new PhoneListen({
+-                client: new FirebaseStreamClient(relay.config),
+-                session: () => session,
+-                keepSession: () => undefined,
+-                refused: () => undefined,
+-                deviceId: 'phone-1',
+-                news: (branch) => news.push(branch),
+-            });
+-        });
+-
+-        afterEach(async () => {
+-            listen.stop();
+-            await relay.close();
+-        });
+-
+-        const until = async (done: () => boolean | Promise<boolean>) => {
+-            while (!(await done()))
+-                await new Promise((resolve) => setTimeout(resolve, 5));
+-        };
+-        const under = (...path: readonly string[]) => [
+-            'users',
+-            session.uid,
+-            ...path,
+-        ];
+-        /** The places read by the network since, not by a stream. */
+-        async function asked(run: () => Promise<unknown>): Promise<string[]> {
+-            const from = relay.plainReads.length;
+-            await run();
+-            return relay.plainReads
+-                .slice(from)
+-                .map((path) => path.split('/').slice(2).join('/'))
+-                .sort();
+-        }
+-
+-        it('reads the four branches it hears with no request, as the network gives them, and nothing else for a PC’s news', async () => {
+-            await pcSends(
+-                ...ACCOUNTS,
+-                FILM,
+-                {
+-                    kind: 'recent',
+-                    key: k(XTREAM, 'series', '202'),
+-                    at: 2001,
+-                    value: RECENT,
+-                },
+-                PLACE_IN_FILM,
+-                {
+-                    kind: 'category',
+-                    key: k(XTREAM, 'live', '7'),
+-                    at: 2003,
+-                    value: CATEGORY,
+-                }
+-            );
+-            const whole = await readWhole();
+-            const by = (from: PhoneReading | { client: FirebaseRestClient }) =>
+-                readPhoneBackup(from.client, session, whole.key);
+-
+-            listen.start();
+-            // Its streams are still opening: waited for.
+-            const first = listen.reading(client);
+-            let opened: unknown;
+-            expect(
+-                await asked(async () => {
+-                    opened = await by(first);
+-                })
+-            ).toEqual([
+-                'account-lists',
+-                'accounts',
+-                'backupKey',
+-                'pins',
+-                'settings',
+-            ]);
+-            expect(opened).toEqual(whole);
+-            expect([...relay.streamPaths].sort()).toEqual(
+-                PHONE_LISTENED.map((branch) => under(branch).join('/')).sort()
+-            );
+-            expect(listen.hasNews).toBe(true);
+-            first.taken();
+-            expect(listen.hasNews).toBe(false);
+-
+-            news.length = 0;
+-            await pcSends({ ...FILM, at: 3000, value: null });
+-            await until(() => listen.hasNews);
+-            expect(news).toEqual(['favorites']);
+-            const second = listen.reading(client, true);
+-            let now: unknown;
+-            expect(
+-                await asked(async () => {
+-                    now = await by(second);
+-                })
+-            ).toEqual([]);
+-            expect(now).toEqual(await by({ client }));
+-            expect(now).not.toEqual(whole);
+-            // One more during that reading: it is not in it.
+-            news.length = 0;
+-            await pcSends({ ...FILM, at: 4000 });
+-            await until(() => news.length > 0);
+-            second.taken();
+-            expect(listen.hasNews).toBe(true);
+-        });
+-
+-        it('gives a send the dates it heard, and is not told of what this phone sent', async () => {
+-            await pcSends(...ACCOUNTS, { ...FILM, at: 5000 });
+-            listen.start();
+-            does('favorite', 'movie', 101, 4000, null);
+-            does('favorite', 'movie', 102, 4001, FAVORITE);
+-            const heard = listen.reading(client);
+-            expect(
+-                await asked(async () => {
+-                    const { read } = heard.client;
+-                    const update: typeof client.update = (...change) =>
+-                        client.update(...change);
+-                    expect(
+-                        await sends({ client: { read, update } })
+-                    ).toMatchObject({ sent: 1, skipped: 1, error: null });
+-                })
+-            ).toEqual([]);
+-            heard.taken();
+-
+-            await until(async () => {
+-                const { client: now } = listen.reading(client);
+-                const path = under('favorites', PLACE, 'movie', '102', 'at');
+-                return (await now.read(session, path)).value === 4001;
+-            });
+-            // Of the opening alone.
+-            expect(news).toEqual(['favorites']);
+-            expect(listen.hasNews).toBe(false);
+-        });
+-
+-        it('tells, opened again, what changed meanwhile, and reads by the network a branch it lost', async () => {
+-            const positions = under('positions');
+-            await pcSends(...ACCOUNTS, FILM);
+-            listen.start();
+-            const before = listen.reading(client);
+-            await before.client.read(session, positions);
+-            before.taken();
+-            listen.pause();
+-            await until(() => relay.openStreams === 0);
+-            news.length = 0;
+-            await pcSends(PLACE_IN_FILM);
+-            // Closed: only the network knows.
+-            const closed = listen.reading(client).client;
+-            expect(await asked(() => closed.read(session, positions))).toEqual([
+-                'positions',
+-            ]);
+-            expect(listen.hasNews).toBe(false);
+-
+-            listen.start();
+-            await listen.reading(client).client.read(session, positions);
+-            expect(news).toEqual(['positions']);
+-
+-            // Erased whole: not one of the app's own changes.
+-            news.length = 0;
+-            await client.update(session, under('favorites'), { [PLACE]: null });
+-            await until(() => news.length > 0);
+-            expect(news).toEqual(['favorites']);
+-            const after = listen.reading(client, true).client;
+-            const favorites = under('favorites');
+-            expect(await asked(() => after.read(session, favorites))).toEqual([
+-                'favorites',
+-            ]);
+-            expect((await after.read(session, favorites)).value).toBeNull();
+-        });
+-    });
  });
  
--describe('What he does on the phone, to send to the backup (5.1)', () => {
--    const NOW = DAY + 10 * HOUR;
--    const PHONE = 'phone-0';
--    const { favorites, recentItems, collectionItems, playbackPositions } =
--        XTREAM_USER_DATA_KEYS;
--    const edit = (
--        key: string,
--        before: unknown,
--        after?: unknown
--    ): XtreamUserDataEdit => ({
--        key,
--        before: { [PHONE]: before },
--        after: after === undefined ? {} : { [PHONE]: after },
--    });
--    const noted = (it: XtreamUserDataEdit) =>
--        notesOf(it, NOW).map(({ op, kind, type, id, at }) =>
--            [op, kind, type, id, at].join(' ')
--        );
--
--    beforeEach(() => localStorage.clear());
--
--    it('is what a write added, dated anew or took off, title by title', () => {
--        const both = ['movie:1', 'live:2'];
--        expect(noted(edit(favorites, both, both))).toEqual([]);
--        expect(noted(edit(favorites, both, ['movie:1']))).toEqual([
--            `delete favorite live 2 ${NOW}`,
--        ]);
--        // An older build's bare number: which title it was, nobody knows.
--        expect(noted(edit(favorites, [12], [12, 'series:3']))).toEqual([
--            `put favorite series 3 ${NOW}`,
--        ]);
--        expect(noted(edit(favorites, [12], []))).toEqual([]);
--
--        const resume = (at: number) => [
--            { contentType: 'vod', contentXtreamId: 3, updatedAt: iso(at) },
--        ];
--        expect(
--            noted(edit(playbackPositions, resume(DAY), resume(DAY + HOUR)))
--        ).toEqual([`put position vod 3 ${DAY + HOUR}`]);
--        expect(noted(edit(collectionItems, [], ['movie:1']))).toEqual([]);
--    });
--
--    it('takes no title off for the 51st watched, nor for an account that leaves the phone', () => {
--        const views = Array.from({ length: 50 }, (_, i) => ({
--            id: `movie:${i + 1}`,
--            viewedAt: iso(DAY - i),
--        }));
--        const last = { id: 'movie:99', viewedAt: iso(NOW) };
--        expect(
--            noted(edit(recentItems, views, [last, ...views.slice(0, 49)]))
--        ).toEqual([`put recent movie 99 ${NOW}`]);
--        // « Effacer l'historique » is his gesture, for each of them.
--        const cleared = notesOf(edit(recentItems, views), NOW);
--        expect(cleared).toHaveLength(50);
--        expect(cleared.every(({ op }) => op === 'delete')).toBe(true);
--
--        const told: string[] = [];
--        listenToXtreamUserDataEdits(({ key }) => void told.push(key));
--        try {
--            const write = (
--                options?: Parameters<typeof writeXtreamUserDataMap>[3]
--            ) => writeXtreamUserDataMap(localStorage, favorites, {}, options);
--            write({ accountLeaves: true });
--            write({ userEdit: false });
--            expect(told).toEqual([]);
--            write();
--            expect(told).toEqual([favorites]);
--        } finally {
--            listenToXtreamUserDataEdits(null);
--        }
--    });
--
--    it('waits as one gesture a title, the last one, for one backup at a time', () => {
--        const waiting = (owner: string) =>
--            waitingGestures(owner).map(({ op, id }) => `${op} ${id}`);
--        const adds = edit(favorites, [], ['movie:1']);
--        expect(noteGestures('his', adds, NOW)).toBe(true);
--        const first = waitingGestures('his');
--        noteGestures('his', edit(favorites, ['movie:1'], []), NOW + 1);
--        // The first one has just been sent: the one that came since stays.
--        clearGestures('his', first);
--        expect(waiting('his')).toEqual(['delete 1']);
--        clearGestures('his', waitingGestures('his'));
--        expect(waiting('his')).toEqual([]);
--
--        noteGestures('his', adds, NOW);
--        expect(waiting('other')).toEqual([]);
--        noteGestures('other', edit(favorites, [], ['movie:2']), NOW);
--        expect(waiting('other')).toEqual(['put 2']);
--        expect(waiting('his')).toEqual([]);
--    });
--
--    it('is, after a reading, what is newer here to the second, or nowhere there', () => {
--        const { here } = firstReading(xtream());
--        const film = { contentType: 'movie' as const };
--        const seen = (xtreamId: number, at: number) => ({
--            ...film,
--            xtreamId,
--            viewedAt: iso(at),
--        });
--        const stopped = (contentXtreamId: number) => ({
--            contentType: 'vod' as const,
--            contentXtreamId,
--            positionSeconds: 60,
--            updatedAt: iso(DAY + HOUR),
--        });
--        const own = changed<XtreamPlaylistBackupEntry>(here, {
--            favorites: [
--                { ...film, xtreamId: 1 },
--                { ...film, xtreamId: 2 },
--                { ...film, xtreamId: 3, addedAt: iso(DAY + HOUR) },
--                { ...film, xtreamId: 4 },
--            ],
--            recentlyViewed: [
--                seen(5, DAY + HOUR),
--                seen(6, DAY + 400),
--                seen(7, DAY + HOUR),
--            ],
--            playbackPositions: [stopped(8), stopped(9)],
--        });
--        const account = xtream([
--            favorite(1, DAY),
--            takenOff('favorite', 3, DAY),
--            takenOff('favorite', 4, DAY),
--            recent(5, DAY),
--            recent(6, DAY),
--            takenOff('recent', 7, DAY + 2 * HOUR),
--            position(8, DAY + 2 * HOUR, 90),
--        ]);
--        const compared = (...accounts: readonly PhoneBackupAccount[]) => {
--            const { later, dated } = comparePhoneTitles(
--                phoneTwins(accounts, own),
--                NOW
--            );
--            const said = (titles: typeof later) =>
--                titles.map(({ playlistId, kind, type, id, at }) => {
--                    expect(playlistId).toBe(PHONE);
--                    return `${kind} ${type} ${id} ${at}`;
--                });
--            return { later: said(later), dated: said(dated) };
--        };
--        const others = [
--            `favorite movie 2 ${NOW}`,
--            `favorite movie 3 ${DAY + HOUR}`,
--        ];
--        const ninth = `position vod 9 ${DAY + HOUR}`;
--        expect(compared(account)).toEqual({
--            later: [...others, `recent movie 5 ${DAY + HOUR}`, ninth],
--            dated: [`favorite movie 1 ${DAY}`],
--        });
--        // Two accounts of the PC are one here: the last word of both.
--        const second = xtream([recent(5, DAY + HOUR)], { id: 'other-id' });
--        expect(compared(account, second).later).toEqual([...others, ninth]);
--    });
--
--    it('leaves by the names and in the values of the PC’s own rows', () => {
--        const lists: Record<string, unknown> = {
--            [favorites]: { [PHONE]: ['movie:1', 'movie:2'] },
--            [recentItems]: {
--                [PHONE]: [
--                    {
--                        id: 'movie:1',
--                        viewedAt: iso(DAY + HOUR),
--                        collectionItem: {
--                            title: 'Vu',
--                            poster_url: 'http://img.example/1.jpg',
--                        },
--                    },
--                ],
--            },
--            [playbackPositions]: {
--                [PHONE]: [
--                    {
--                        contentType: 'episode',
--                        contentXtreamId: 5,
--                        seriesXtreamId: 50,
--                        seasonNumber: 1,
--                        episodeNumber: 2,
--                        positionSeconds: 90.7,
--                        durationSeconds: 1400,
--                        updatedAt: iso(DAY),
--                    },
--                ],
--            },
--            [collectionItems]: {
--                [PHONE]: {
--                    'movie:1': {
--                        type: 'movie',
--                        xtream_id: 1,
--                        title: 'Film 1',
--                        original_title: '',
--                        poster_url: 'http://img.example/1.jpg',
--                        tmdb_id: 603,
--                        release_year: null,
--                        rating: '8',
--                    },
--                },
--            },
--        };
--        const valueOf = phoneValues({
--            getItem: (key) => JSON.stringify(lists[key]) ?? null,
--        });
--        const gesture = (
--            kind: PhoneGesture['kind'],
--            type: string,
--            id: string
--        ): PhoneGesture => ({
--            ...{ key: id, op: 'put', seq: 1, playlistId: PHONE },
--            ...{ kind, type, id, changedAt: DAY },
--        });
--        expect(valueOf(gesture('favorite', 'movie', '1'))).toEqual({
--            type: 'movie',
--            xtream_id: 1,
--            title: 'Film 1',
--            poster_url: 'http://img.example/1.jpg',
--            tmdb_id: 603,
--            identity_conflict: 0,
--            added_at: sqlite(DAY),
--            position: 0,
--        });
--        // A PC refuses a favourite without its name: it waits for it.
--        expect(valueOf(gesture('favorite', 'movie', '2'))).toBe('waits');
--        expect(valueOf(gesture('favorite', 'movie', '3'))).toBeNull();
--        expect(valueOf(gesture('recent', 'movie', '1'))).toEqual({
--            type: 'movie',
--            xtream_id: 1,
--            title: 'Vu',
--            viewed_at: sqlite(DAY + HOUR),
--        });
--        expect(valueOf(gesture('position', 'episode', '5'))).toEqual({
--            content_type: 'episode',
--            content_xtream_id: 5,
--            series_xtream_id: 50,
--            season_number: 1,
--            episode_number: 2,
--            position_seconds: 90,
--            duration_seconds: 1400,
--            updated_at: sqlite(DAY),
--        });
--        expect(valueOf(gesture('position', 'vod', '5'))).toBeNull();
--    });
--});
--
- describe('What the phone remembers of a reading', () => {
-     it('holds no address, no name and no password', () => {
-         const { seen } = read([
-diff --git a/apps/web/src/app/phone-firebase/phone-backup-pins.ts b/apps/web/src/app/phone-firebase/phone-backup-pins.ts
-index e29ce2f26..f1042821f 100644
---- a/apps/web/src/app/phone-firebase/phone-backup-pins.ts
-+++ b/apps/web/src/app/phone-firebase/phone-backup-pins.ts
-@@ -3,7 +3,7 @@
-  * one (the mobile app, 4.34). A film has one pin, whatever the accounts: the
-  * latest wins, and one moved to another account leaves the first. Taken off on
-  * a PC, it goes away here when the phone's own is older; taken off here, it
-- * stays off until a PC pins it anew. The phone writes no pin in Firebase.
-+ * stays off until a PC pins it anew. The phone writes nothing in Firebase.
-  *
-  * A film goes by its hashed place: a deletion says no more of it, and the
-  * phone's memory holds no title.
-@@ -28,7 +28,7 @@ import {
-     type PhoneAccounts,
-     type SeenAccounts,
- } from './phone-backup-manifest';
--import { timeOf } from './phone-dates';
-+import { timeOf } from './phone-backup-union';
- 
- /** Beside the accounts, each under its hash, in what the phone remembers. */
- const PINS_SEEN = 'pins';
-diff --git a/apps/web/src/app/phone-firebase/phone-backup-union.ts b/apps/web/src/app/phone-firebase/phone-backup-union.ts
-index 75830013c..94184148b 100644
---- a/apps/web/src/app/phone-firebase/phone-backup-union.ts
-+++ b/apps/web/src/app/phone-firebase/phone-backup-union.ts
-@@ -8,8 +8,8 @@
-  * Title by title, the latest wins. A title taken off on the PC goes away here
-  * only when the phone's own is older; without a date, the phone's stays. A
-  * title the phone took off since the last reading stays off: Firebase still
-- * says of it exactly what it said then (`seen`), until its deletion gets there
-- * (`phone-outgoing`, 5.1).
-+ * says of it exactly what it said then (`seen`), and the phone writes
-+ * nothing there yet.
-  */
- import type {
-     BackupChild,
-@@ -24,7 +24,6 @@ import type {
-     XtreamBackupUserState,
- } from '@iptvnator/shared/interfaces';
- import { toXtreamBackupFavorite } from '@iptvnator/services/playlist-backup';
--import { timeOf } from './phone-dates';
- 
- /** What the last reading said of each place: its key, its `at`. */
- export type SeenPlaces = Readonly<Record<string, number>>;
-@@ -39,6 +38,19 @@ export function seenPlaces(children: readonly BackupChild[]): SeenPlaces {
-     return seen;
- }
- 
-+/**
-+ * A date in ms. SQLite's « 2026-12-23 05:43:00 » is UTC, and says it nowhere;
-+ * a number is in seconds or in milliseconds.
-+ */
-+export function timeOf(value: unknown): number | null {
-+    if (typeof value === 'number' && value > 0)
-+        return value < 1e11 ? value * 1000 : value;
-+    if (typeof value !== 'string' || value === '') return null;
-+    const sqlite = /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(\.\d+)?$/.test(value);
-+    const time = Date.parse(sqlite ? `${value.replace(' ', 'T')}Z` : value);
-+    return Number.isNaN(time) ? null : time;
-+}
-+
- const iso = (value: unknown): string | undefined => {
-     const time = timeOf(value);
-     return time === null ? undefined : new Date(time).toISOString();
+ describe('the seal of the PC, opened on the phone', () => {
 diff --git a/apps/web/src/app/phone-firebase/phone-firebase.service.ts b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
-index 3cf11698a..ef088fdb7 100644
+index 61c0cc69f..3cf11698a 100644
 --- a/apps/web/src/app/phone-firebase/phone-firebase.service.ts
 +++ b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
-@@ -1,6 +1,4 @@
- import { inject, Injectable, Injector, signal } from '@angular/core';
--import type { XtreamUserDataEdit } from '@iptvnator/services';
--import type { FirebaseSession } from '@iptvnator/shared/firebase-backup';
- import type {
-     FirebaseBackupFileConnection,
-     FirebaseBackupFileRestore,
-@@ -13,13 +11,6 @@ import type {
+@@ -12,7 +12,6 @@ import type {
+     PhoneFirebaseConnection,
      PhoneFirebaseOutcome,
      PhoneFirebaseSignIn,
+-    ReadThrough,
  } from './phone-firebase';
+ import {
+     forgetGestures,
+@@ -20,16 +19,30 @@ import {
+     noteGestures,
+     waitingGestures,
+ } from './phone-gestures';
+-import type { PhoneListening } from './phone-listening';
+ import type { PhoneSender } from './phone-outgoing';
 -import {
--    forgetGestures,
--    gesturesOwner,
--    noteGestures,
--    waitingGestures,
--} from './phone-gestures';
--import type { PhoneSender } from './phone-outgoing';
+-    NO_PROJECT,
+-    readProject,
+-    writeProject,
+-    type PhoneFirebaseProject,
+-} from './phone-project';
  import { connectionInVault, keepInVault } from './phone-vault';
  
- const PROJECT_KEY = 'aurora:phone-firebase';
-@@ -53,8 +44,7 @@ const REREAD_MS = 60_000;
++const PROJECT_KEY = 'aurora:phone-firebase';
++
++/** What fills the fields again after a start; never the password. */
++export interface PhoneFirebaseProject {
++    readonly apiKey: string;
++    readonly databaseUrl: string;
++    readonly email: string;
++    /** The last reading that worked, epoch ms; 0: none yet. */
++    readonly readAt: number;
++    /** The phone's vault holds the connection: nothing is to be typed. */
++    readonly held: boolean;
++}
++
++const NO_PROJECT: PhoneFirebaseProject = {
++    apiKey: '',
++    databaseUrl: '',
++    email: '',
++    readAt: 0,
++    held: false,
++};
++
+ /** After these, only the password opens the backup again. */
+ const ASKS_PASSWORD = ['signed-out', 'unreadable', 'denied', 'vault-lost'];
+ 
+@@ -40,20 +53,17 @@ const REREAD_MS = 60_000;
   * The phone app's own Firebase backup (the mobile app, 4.2 and 4.3): connected
   * once, it stays so from one start to the next, through the phone's vault.
   * Settings can be left during a reading. The reading itself loads at the
-- * first press, or a few seconds after the start (4.65); the sending, with the
-- * first thing he does on this phone (5.1).
-+ * first press, or a few seconds after the start (4.65).
+- * first press, or a few seconds after the start (4.65), and so does the
+- * listening to his PCs; the sending, with the first thing he does on this
+- * phone (5.1).
++ * first press, or a few seconds after the start (4.65); the sending, with the
++ * first thing he does on this phone (5.1).
   */
  @Injectable({ providedIn: 'root' })
  export class PhoneFirebaseService {
-@@ -62,8 +52,6 @@ export class PhoneFirebaseService {
+     private readonly injector = inject(Injector);
      private connection: PhoneFirebaseConnection | null = null;
-     /** `rereadQuietly` is at work, its wait included. */
+-    /** `takeQuietly` is at work, its wait included. */
++    /** `rereadQuietly` is at work, its wait included. */
      private looking = false;
--    /** `null`: nothing left this phone since it is connected. */
--    private sender: PhoneSender | null = null;
+     /** `null`: nothing left this phone since it is connected. */
+     private sender: PhoneSender | null = null;
+-    /** `null`: the app was not on screen since it is connected. */
+-    private listening: PhoneListening | null = null;
  
      readonly project = signal(readProject());
      readonly connected = signal(this.project().held);
-@@ -163,36 +151,10 @@ export class PhoneFirebaseService {
-         this.outcome.set(null);
-         this.error.set(null);
-         this.keepProject(NO_PROJECT);
--        forgetGestures();
-         if (connection !== null)
-             (await import('./phone-firebase')).forgetPhoneFirebase(connection);
+@@ -99,27 +109,18 @@ export class PhoneFirebaseService {
+      */
+     async rereadQuietly(): Promise<void> {
+         await this.woken;
+-        const since = Math.abs(Date.now() - this.project().readAt);
+-        if (since >= REREAD_MS || this.listening?.hasNews)
+-            await this.takeQuietly(false);
+-    }
+-
+-    /**
+-     * @param kept what a PC just changed is wanted alone: the accounts and the
+-     * settings are as the last reading found them (`PhoneListen.reading`).
+-     */
+-    private async takeQuietly(kept: boolean): Promise<void> {
+         const project = this.project();
+-        if (this.looking || !this.connected()) return;
++        if (
++            this.looking ||
++            !this.connected() ||
++            Math.abs(Date.now() - project.readAt) < REREAD_MS
++        )
++            return;
+         this.looking = true;
+         // « Relire » pressed meanwhile, or signed out: his press wins.
+         const overtaken = () => this.reading() || this.project() !== project;
+         let taking = false;
+         let old = false;
+-        let taken = false;
+-        const heard = this.heardOf(gesturesOwner(project));
+-        const through: ReadThrough | undefined =
+-            heard && ((client) => heard.reading(client, kept));
+         try {
+             const { quietMoment } = await import('./phone-firebase');
+             const mayTake = async () => {
+@@ -136,13 +137,10 @@ export class PhoneFirebaseService {
+             let answer: PhoneFirebaseAnswer;
+             do {
+                 old = false;
+-                answer = await this.askAgain(project, mayTake, through);
++                answer = await this.askAgain(project, mayTake);
+             } while (old);
+-            taken = answer.ok;
+             if (answer.ok) {
+-                // Its streams open right after « Se connecter », and say all
+-                // the backup again: what the card just said stays.
+-                if (!kept || answer.outcome === 'taken') this.outcome.set(null);
++                this.outcome.set(null);
+                 this.error.set(null);
+                 this.keepRead(answer.connection, project);
+             } else if (ASKS_PASSWORD.includes(answer.error) && !overtaken()) {
+@@ -154,38 +152,9 @@ export class PhoneFirebaseService {
+         } finally {
+             if (taking) this.reading.set(false);
+             this.looking = false;
+-            this.listening?.readingEnded(taken);
+         }
      }
  
 -    /**
--     * What he just did here, at `at` (5.1). Noted while his password is asked
--     * again too: it leaves once he typed it.
+-     * What he does on his PCs and his tablet comes as he does it, while the
+-     * app is on screen (5.1).
+-     *
+-     * @param anew the internet is back.
 -     */
--    async gesture(edit: XtreamUserDataEdit, at: number): Promise<void> {
--        const project = this.project();
--        if (project.email === '') return;
--        if (!noteGestures(gesturesOwner(project), edit, at)) return;
--        const sender = await this.outgoing();
--        // Behind, Android may stop the app before the 30 s are over: the last
--        // place in a film would wait for the next opening.
--        if (document.hidden) await sender?.flush();
--        else sender?.changed();
--    }
--
--    /** All that waits, now: the app opens, or goes behind. */
--    async send(): Promise<void> {
--        await (await this.outgoing())?.flush();
--    }
--
--    /** The internet is back. */
--    async retrySend(): Promise<void> {
--        (await this.outgoing())?.retry();
--    }
--
-     /**
-      * The titles his PCs heard in French (4.7): once a day, when the moment is
-      * right (`readHeardOfTheDay`); nothing says it, no screen waits for it.
-@@ -253,62 +215,6 @@ export class PhoneFirebaseService {
-         return 'restored';
-     }
- 
--    /** `null`: not connected, or nothing waits; its code is not loaded then. */
--    private async outgoing(): Promise<PhoneSender | null> {
+-    async listen(anew = false): Promise<void> {
 -        await this.woken;
 -        const project = this.project();
 -        const owner = gesturesOwner(project);
--        if (this.connection === null || waitingGestures(owner).length === 0)
--            return null;
--        if (this.sender?.owner === owner) return this.sender;
--        try {
--            const { PhoneSender } = await import('./phone-outgoing');
--            // Another call was quicker, or he left meanwhile.
--            if (this.sender?.owner === owner) return this.sender;
--            if (
--                this.connection === null ||
--                gesturesOwner(this.project()) !== owner
--            )
--                return null;
--            this.forgetSender();
--            const sender: PhoneSender = new PhoneSender(
--                owner,
--                this.injector,
--                project,
--                {
--                    connection: () =>
--                        this.sender === sender ? this.connection : null,
--                    onSession: (session) => this.keepSession(session),
--                    onRefused: (error) => {
--                        if (this.sender !== sender) return;
--                        this.forgetSender();
--                        // A reading under way finds it out by itself.
--                        if (!ASKS_PASSWORD.includes(error) || this.reading())
--                            return;
--                        this.outcome.set(null);
--                        this.refused(error);
--                    },
--                }
--            );
--            this.sender = sender;
--            return sender;
--        } catch {
--            // Its code did not load: the next gesture asks again.
--            return null;
+-        if (this.connection === null || document.hidden) return;
+-        if (!this.heardOf(owner)) {
+-            try {
+-                const { PhoneListening } = await import('./phone-listening');
+-                if (!this.heardOf(owner)) this.listenTo(PhoneListening, owner);
+-            } catch {
+-                // Its code did not load: the next opening asks again.
+-            }
 -        }
+-        // It went behind, or he left, while the code loaded.
+-        if (!document.hidden) this.heardOf(owner)?.start(anew);
 -    }
 -
--    private forgetSender(): void {
--        this.sender?.stop();
--        this.sender = null;
+-    /** The app goes behind. */
+-    deafen(): void {
+-        this.listening?.pause();
 -    }
 -
--    /** Renewed by a send. Kept, or each start would renew it again. */
--    private keepSession(session: FirebaseSession): void {
--        if (this.connection?.session.uid === session.uid)
--            this.stay({ ...this.connection, session });
+     async disconnect(): Promise<void> {
+         await this.woken;
+         if (this.reading() || !this.connected()) return;
+@@ -313,10 +282,12 @@ export class PhoneFirebaseService {
+                     onRefused: (error) => {
+                         if (this.sender !== sender) return;
+                         this.forgetSender();
+-                        this.refusedAside(error);
++                        // A reading under way finds it out by itself.
++                        if (!ASKS_PASSWORD.includes(error) || this.reading())
++                            return;
++                        this.outcome.set(null);
++                        this.refused(error);
+                     },
+-                    heard: (client) =>
+-                        this.heardOf(owner)?.reading(client).client,
+                 }
+             );
+             this.sender = sender;
+@@ -332,45 +303,7 @@ export class PhoneFirebaseService {
+         this.sender = null;
+     }
+ 
+-    /** What the app hears of that backup, if it does. */
+-    private heardOf(owner: string): PhoneListening | undefined {
+-        return this.listening?.owner === owner ? this.listening : undefined;
 -    }
 -
-     private async wake(): Promise<void> {
-         if (!this.connected()) return;
-         try {
-@@ -367,8 +273,6 @@ export class PhoneFirebaseService {
-         this.keepProject({ ...project, readAt: Date.now() });
-         this.stay(connection);
+-    private listenTo(Listening: typeof PhoneListening, owner: string): void {
+-        const project = this.project();
+-        // He left meanwhile.
+-        if (this.connection === null || gesturesOwner(project) !== owner)
+-            return;
+-        this.forgetListening();
+-        const listening: PhoneListening = new Listening(owner, project, {
+-            connection: () =>
+-                this.listening === listening ? this.connection : null,
+-            onSession: (session) => this.keepSession(session),
+-            onRefused: (error) => {
+-                if (this.listening !== listening) return;
+-                this.forgetListening();
+-                this.refusedAside(error);
+-            },
+-            onNews: () => void this.takeQuietly(true),
+-        });
+-        this.listening = listening;
+-    }
+-
+-    private forgetListening(): void {
+-        this.listening?.stop();
+-        this.listening = null;
+-    }
+-
+-    /** By a send, or the listening. */
+-    private refusedAside(error: string): void {
+-        // A reading under way finds it out by itself.
+-        if (!ASKS_PASSWORD.includes(error) || this.reading()) return;
+-        this.outcome.set(null);
+-        this.refused(error);
+-    }
+-
+-    /** Renewed aside. Kept, or each start would renew it again. */
++    /** Renewed by a send. Kept, or each start would renew it again. */
+     private keepSession(session: FirebaseSession): void {
+         if (this.connection?.session.uid === session.uid)
+             this.stay({ ...this.connection, session });
+@@ -411,14 +344,10 @@ export class PhoneFirebaseService {
+         }
+     }
+ 
+-    /**
+-     * @param mayTake asked once it is read, before the app takes it.
+-     * @param through what was heard; « Relire » asks Firebase for it all.
+-     */
++    /** @param mayTake asked once it is read, before the app takes it. */
+     private async askAgain(
+         project: PhoneFirebaseProject,
+-        mayTake?: MayTake,
+-        through?: ReadThrough
++        mayTake?: MayTake
+     ): Promise<PhoneFirebaseAnswer> {
+         const connection = this.connection ?? (await connectionInVault(window));
+         if (connection === null) return { ok: false, error: 'vault-lost' };
+@@ -426,8 +355,7 @@ export class PhoneFirebaseService {
+             this.injector,
+             project,
+             connection,
+-            mayTake,
+-            through
++            mayTake
+         );
+     }
+ 
+@@ -441,7 +369,6 @@ export class PhoneFirebaseService {
          void this.hear();
--        // What this reading found newer on the phone.
--        void this.send();
+         // What this reading found newer on the phone.
+         void this.send();
+-        void this.listen();
      }
  
      /** Connected until then. */
-@@ -384,12 +288,7 @@ export class PhoneFirebaseService {
-         this.connected.set(true);
-         keepInVault(window, connection).then(
-             (held) => {
--                // The same project, the same object: a quiet reading waiting
--                // for a film to end is not taken for overtaken.
--                if (
--                    this.connection === connection &&
--                    this.project().held !== held
--                )
-+                if (this.connection === connection)
-                     this.keepProject({ ...this.project(), held });
-             },
-             () => {
-@@ -399,7 +298,6 @@ export class PhoneFirebaseService {
-     }
+@@ -473,7 +400,6 @@ export class PhoneFirebaseService {
  
      private leave(): void {
--        this.forgetSender();
+         this.forgetSender();
+-        this.forgetListening();
          this.connection = null;
          this.connected.set(false);
          this.keepProject({ ...this.project(), held: false });
+@@ -484,6 +410,48 @@ export class PhoneFirebaseService {
+ 
+     private keepProject(project: PhoneFirebaseProject): void {
+         this.project.set(project);
+-        writeProject(project);
++        try {
++            if (project === NO_PROJECT) localStorage.removeItem(PROJECT_KEY);
++            else localStorage.setItem(PROJECT_KEY, JSON.stringify(project));
++        } catch {
++            // Not kept: the fields are typed again after the next start.
++        }
+     }
+ }
++
++function readProject(): PhoneFirebaseProject {
++    try {
++        const kept = JSON.parse(
++            localStorage.getItem(PROJECT_KEY) ?? '{}'
++        ) as Partial<Record<keyof PhoneFirebaseProject, unknown>> | null;
++        const text = (value: unknown): string =>
++            typeof value === 'string' ? value : '';
++        return {
++            apiKey: text(kept?.apiKey),
++            databaseUrl: text(kept?.databaseUrl),
++            email: text(kept?.email),
++            readAt: typeof kept?.readAt === 'number' ? kept.readAt : 0,
++            held: kept?.held === true,
++        };
++    } catch {
++        return NO_PROJECT;
++    }
++}
++
++/**
++ * The block « firebaseConfig » of the Firebase console, pasted whole in the
++ * first field: 39 random characters and an address are not to be typed on a
++ * phone. `null`: a plain key.
++ */
++export function pastedProject(
++    text: string
++): { readonly apiKey: string; readonly databaseUrl: string } | null {
++    const valueOf = (name: string): string =>
++        new RegExp(`${name}["']?\\s*:\\s*["']([^"']+)["']`, 'i').exec(
++            text
++        )?.[1] ?? '';
++    const apiKey = valueOf('apiKey');
++    return apiKey === ''
++        ? null
++        : { apiKey, databaseUrl: valueOf('databaseURL') };
++}
 diff --git a/apps/web/src/app/phone-firebase/phone-firebase.spec.ts b/apps/web/src/app/phone-firebase/phone-firebase.spec.ts
-index 0fd7f95be..cd7cbfa9b 100644
+index 82b2e22a9..0fd7f95be 100644
 --- a/apps/web/src/app/phone-firebase/phone-firebase.spec.ts
 +++ b/apps/web/src/app/phone-firebase/phone-firebase.spec.ts
-@@ -4,7 +4,6 @@ import {
-     observeContentLanguageChanges,
-     PlaylistsService,
-     SettingsStore,
--    XTREAM_USER_DATA_KEYS,
- } from '@iptvnator/services';
- import { observeActivityChanges } from '@iptvnator/services/activity-changes';
- import type {
-@@ -21,7 +20,6 @@ import type {
+@@ -19,8 +19,6 @@ import type {
+     PhoneBackup,
+     PhoneBackupAccount,
      PhoneHeardTitle,
+-    PhoneListenDeps,
+-    PhoneReader,
      readPhoneBackup,
      readPhoneHeard,
--    sendPhoneMarks,
- } from '@iptvnator/shared/firebase-backup/phone';
- import {
-     AURORA_HIDDEN_TITLES_STORAGE_KEY,
-@@ -66,16 +64,9 @@ const readHeard = jest.fn<
-     ReturnType<typeof readPhoneHeard>,
-     Parameters<typeof readPhoneHeard>
+     sendPhoneMarks,
+@@ -72,21 +70,7 @@ const sendMarks = jest.fn<
+     ReturnType<typeof sendPhoneMarks>,
+     Parameters<typeof sendPhoneMarks>
  >();
--const sendMarks = jest.fn<
--    ReturnType<typeof sendPhoneMarks>,
--    Parameters<typeof sendPhoneMarks>
-->();
+-/** What hears the PCs (5.1): tested against their own code (electron-backend,
+- *  `phone-backup-read.spec.ts`). */
+-class FakeListen {
+-    hasNews = false;
+-    readonly start = jest.fn();
+-    readonly pause = jest.fn();
+-    readonly stop = jest.fn();
+-    constructor(readonly deps: PhoneListenDeps) {
+-        listens.push(this);
+-    }
+-}
+-const listens: FakeListen[] = [];
  jest.unstable_mockModule('@iptvnator/shared/firebase-backup/phone', () => ({
+-    PHONE_BACKUP_BRANCHES: { position: 'positions' },
+-    PhoneListen: FakeListen,
      readPhoneBackup: readBackup,
      readPhoneHeard: readHeard,
--    sendPhoneMarks: sendMarks,
--    isRightPhoneKey: async (check: unknown, key: CryptoKey) =>
--        check === 'the check' && key === KEY,
-     phoneHashedSegment: async (id: string) => `hash of ${id}`,
-     phoneKeyText: async (key: CryptoKey) => (key === KEY ? KEY_TEXT : ''),
-     phoneKeyFrom: async (text: string) => (text === KEY_TEXT ? KEY : null),
-@@ -109,9 +100,6 @@ jest.unstable_mockModule(settingsFile('backup-file-import'), () => ({
- const { connectPhoneFirebase, forgetPhoneFirebase, rereadPhoneFirebase } =
-     await import('./phone-firebase');
+     sendPhoneMarks: sendMarks,
+@@ -127,7 +111,6 @@ const { connectPhoneFirebase, forgetPhoneFirebase, rereadPhoneFirebase } =
  const { readHeardOfTheDay } = await import('./phone-heard');
--const { clearGestures, gesturesOwner, noteGestures, waitingGestures } =
--    await import('./phone-gestures');
--const { PhoneSender } = await import('./phone-outgoing');
+ const { clearGestures, gesturesOwner, noteGestures, waitingGestures } =
+     await import('./phone-gestures');
+-const { PhoneListening } = await import('./phone-listening');
+ const { PhoneSender } = await import('./phone-outgoing');
  
  /** The app's word on its network: what is heavy waits for the Wi-Fi (4.16). */
- const onMobileData = (waits: boolean) =>
-@@ -786,251 +774,4 @@ describe('The phone reads its Firebase backup', () => {
-             connection: { session: { idToken: 'new-id-token' } },
+@@ -804,133 +787,6 @@ describe('The phone reads its Firebase backup', () => {
          });
      });
--
--    // 5.1: what he does on this phone leaves for the backup.
--    describe('and what he did on this phone', () => {
--        type Child = PhoneBackupAccount['children'][number];
--        const HOUR = 3_600_000;
--        const OWNER = gesturesOwner(SIGN_IN);
--        const iso = (at: number): string => new Date(at).toISOString();
--        /** As a PC writes it: UTC, to the second. */
--        const pcText = (at: number): string =>
--            iso(at).slice(0, 19).replace('T', ' ');
--        const says = (...children: readonly Child[]) =>
--            readBackup.mockResolvedValue(
--                backup({ accounts: [{ ...account(), children }] })
--            );
--        const change = (
--            over: Partial<XtreamPlaylistBackupEntry['userState']>
--        ): XtreamPlaylistBackupEntry => {
--            const entry = held[0] as XtreamPlaylistBackupEntry;
--            held = [{ ...entry, userState: { ...entry.userState, ...over } }];
--            return entry;
--        };
--
--        it('keeps off what he took off here, its deletion still waiting, until a PC puts it back', async () => {
--            says(favorite(1), favorite(2));
--            const connection = await connected();
--            const { exportedId, userState } = change({});
--            change({
--                favorites: userState.favorites.filter(
--                    ({ xtreamId }) => xtreamId !== 1
--                ),
--            });
--            noteGestures(
--                OWNER,
--                {
--                    key: XTREAM_USER_DATA_KEYS.favorites,
--                    before: { [exportedId]: ['movie:1', 'movie:2'] },
--                    after: { [exportedId]: ['movie:2'] },
--                },
--                DAY + 2 * HOUR
--            );
--
--            // Touched on a PC, but before he took it off.
--            says({ ...favorite(1), at: DAY + HOUR }, favorite(2));
--            expect(await again(connection)).toMatchObject({ outcome: 'same' });
--            expect(favoritesHeld()).toEqual([2]);
--            says({ ...favorite(1), at: DAY + 3 * HOUR }, favorite(2));
--            expect(await again(connection)).toMatchObject({ outcome: 'taken' });
--            expect(favoritesHeld().sort()).toEqual([1, 2]);
--        });
--
--        it('leaves what the backup has not, or older, at its own date, and only once', async () => {
--            const recent = (at: number): Child => ({
--                kind: 'recent',
--                type: 'movie',
--                id: '6',
--                at,
--                value: { title: 'Film 6', viewed_at: pcText(at) },
--            });
--            const place: Child = {
--                kind: 'position',
--                type: 'vod',
--                id: '7',
--                at: DAY,
--                value: { position_seconds: 90, updated_at: pcText(DAY) },
--            };
--            const waiting = () =>
--                waitingGestures(OWNER).map(({ op, kind, id, changedAt }) => [
--                    op,
--                    kind,
--                    id,
--                    changedAt,
--                ]);
--            const VIEWED = DAY + HOUR + 345;
--            const connection = await connected();
--            change({
--                // Added here before this phone knew the backup: no date.
--                favorites: [
--                    { contentType: 'movie', xtreamId: 1 },
--                    { contentType: 'movie', xtreamId: 5 },
--                ],
--                recentlyViewed: [
--                    {
--                        contentType: 'movie',
--                        xtreamId: 6,
--                        viewedAt: iso(VIEWED),
--                    },
--                ],
--                playbackPositions: [
--                    {
--                        contentType: 'vod',
--                        contentXtreamId: 7,
--                        positionSeconds: 90,
--                        updatedAt: iso(DAY),
--                    },
--                ],
--            });
--
--            says(favorite(1), recent(DAY), place);
--            expect(await again(connection)).toMatchObject({ outcome: 'same' });
--            expect(waiting()).toEqual([
--                ['put', 'favorite', '5', expect.any(Number)],
--                ['put', 'recent', '6', VIEWED],
--            ]);
--
--            // Sent: the backup says it back, to the second.
--            clearGestures(OWNER, waitingGestures(OWNER));
--            const added = DAY + 2 * HOUR;
--            const fifth: Child = {
--                ...favorite(5),
--                at: added,
--                value: { title: 'Film 5', added_at: pcText(added) },
--            };
--            says(favorite(1), fifth, recent(VIEWED), place);
--            expect(await again(connection)).toMatchObject({ outcome: 'same' });
--            expect(waiting()).toEqual([]);
--
--            // Dated since: taken off on a PC, they go here too.
--            const off = { at: DAY + 3 * HOUR, value: null };
--            says(
--                { ...favorite(1), ...off },
--                { ...fifth, ...off },
--                recent(VIEWED),
--                place
--            );
--            expect(await again(connection)).toMatchObject({ outcome: 'taken' });
--            expect(favoritesHeld()).toEqual([]);
--            expect(waiting()).toEqual([]);
--        });
--
--        it('sends it where the backup has the account, by Firebase’s clock, until he signs out', async () => {
--            const connection = await connected();
--            const here = [
--                { _id: 'phone-1', serverUrl: 'http://srv.example' },
--                // Added on this phone: the backup does not know it yet.
--                { _id: 'new', serverUrl: 'http://other.example' },
--            ].map((one) => ({ ...one, username: 'hugo' }));
--            jest.spyOn(
--                TestBed.inject(PlaylistsService),
--                'getAllPlaylists'
--            ).mockReturnValue(of(here) as never);
--            const AHEAD = 90_000;
--            send.mockReset().mockImplementation((url) =>
--                replied(
--                    200,
--                    url.includes('/clock/')
--                        ? Date.now() + AHEAD
--                        : url.includes('/backupKey/')
--                          ? 'the check'
--                          : null
--                )
--            );
--            sendMarks.mockReset();
--            let now: PhoneFirebaseConnection | null = connection;
--            const refused = jest.fn();
--            const sender = new PhoneSender(
--                OWNER,
+ 
+-    // 5.1: what he does on his PCs comes while the app is on screen.
+-    it('reads what it heard before the network, and says once the app has it, an account refused too', async () => {
+-        const connection = await connected();
+-        const heard: PhoneReader = { read: jest.fn() };
+-        const taken = jest.fn();
+-        const asked = (may: boolean) =>
+-            rereadPhoneFirebase(
 -                TestBed.inject(Injector),
 -                SIGN_IN,
--                {
--                    connection: () => now,
--                    onSession: () => undefined,
--                    onRefused: refused,
--                }
+-                connection,
+-                async () => may,
+-                () => ({ client: heard, taken })
 -            );
--            // Nothing waits: Firebase is asked nothing.
--            await sender.flush();
--            expect(send).not.toHaveBeenCalled();
+-        readBackup.mockResolvedValue(backup({ accounts: [account(1, 2)] }));
+-        await asked(false);
+-        expect(readBackup.mock.calls[1][0]).toBe(heard);
+-        expect(taken).not.toHaveBeenCalled();
+-        importText.mockResolvedValue(restored({ failed: 1 }));
+-        expect(await asked(true)).toMatchObject({ outcome: 'partly' });
+-        expect(taken).toHaveBeenCalledTimes(1);
+-    });
 -
--            const adds = (playlistId: string, ...ids: readonly number[]) =>
--                noteGestures(
--                    OWNER,
--                    {
--                        key: XTREAM_USER_DATA_KEYS.favorites,
--                        before: {},
--                        after: { [playlistId]: ids.map((id) => `movie:${id}`) },
--                    },
--                    DAY
--                );
--            adds('phone-1', 1, 2);
--            adds('new', 3);
--            adds('left this phone', 4);
--            const keep = (key: string, ofPhone: unknown) =>
--                localStorage.setItem(
--                    key,
--                    JSON.stringify({ 'phone-1': ofPhone })
--                );
--            keep(XTREAM_USER_DATA_KEYS.favorites, ['movie:1', 'movie:2']);
--            // The second one's name is not known yet.
--            keep(XTREAM_USER_DATA_KEYS.collectionItems, {
--                'movie:1': { type: 'movie', xtream_id: 1, title: 'Film 1' },
--            });
--            const left = () =>
--                waitingGestures(OWNER).map(({ playlistId, id }) =>
--                    [playlistId, id].join(' ')
--                );
+-    describe('and what he does on his PCs, as it is heard', () => {
+-        const onNews = jest.fn();
+-        let listening: InstanceType<typeof PhoneListening>;
+-        let listen: FakeListen;
 -
--            // Judged outside: a send that throws is taken for a failure.
--            const told: Record<string, unknown> = {};
--            sendMarks.mockImplementationOnce(async (deps) => {
--                const marks = deps.marks();
--                told['places'] = marks.map(({ account, id }) => [account, id]);
--                told['values'] = marks.map((mark) => deps.valueOf(mark));
--                told['device'] = deps.deviceId;
--                told['clock'] = deps.clockOffsetMs;
--                told['key'] = await deps.checkKey?.(deps.session, true);
--                const before = deps.stopped?.();
--                await deps.clearMarks(marks);
--                now = null;
--                told['stopped'] = [before, deps.stopped?.()];
--                return { sent: 1, skipped: 0, left: false, error: null };
+-        beforeEach(() => {
+-            jest.useFakeTimers();
+-            onNews.mockReset();
+-            listens.length = 0;
+-            listening = new PhoneListening('his backup', SIGN_IN, {
+-                connection: () => null,
+-                onSession: () => undefined,
+-                onRefused: () => undefined,
+-                onNews,
 -            });
--            await sender.flush();
--            expect(sendMarks).toHaveBeenCalledTimes(1);
--            expect(told).toEqual({
--                places: [['hash of account-1', '1']],
--                values: [
--                    expect.objectContaining({
--                        title: 'Film 1',
--                        added_at: pcText(DAY),
--                    }),
--                ],
--                device: expect.stringMatching(/^phone-./),
--                clock: expect.any(Number),
--                key: expect.objectContaining({ right: true }),
--                stopped: [false, true],
--            });
--            expect(Math.abs(Number(told['clock']) - AHEAD)).toBeLessThan(5_000);
--            expect(left()).toEqual(['phone-1 2', 'new 3']);
+-            [listen] = listens;
+-            listening.start();
+-        });
 -
--            // Signed out: what is left stays here.
--            adds('phone-1', 1);
--            await sender.flush();
--            expect(sendMarks).toHaveBeenCalledTimes(1);
+-        afterEach(() => {
+-            jest.useRealTimers();
+-        });
 -
--            // His password changed on a PC: said once, and nothing more leaves.
--            now = connection;
--            sendMarks.mockResolvedValue({
--                ...{ sent: 0, skipped: 0, left: true },
--                error: 'unreadable',
--            });
--            await sender.flush();
--            expect(refused.mock.calls).toEqual([['unreadable']]);
--            await sender.flush();
--            expect(sendMarks).toHaveBeenCalledTimes(2);
--            expect(left()).toEqual(['phone-1 2', 'new 3', 'phone-1 1']);
+-        const hears = (...branches: readonly string[]) => {
+-            listen.hasNews = true;
+-            for (const branch of branches) listen.deps.news(branch);
+-        };
+-        /** How many times it asked to take, after so many seconds. */
+-        const after = (seconds: number): number => {
+-            jest.advanceTimersByTime(seconds * 1_000);
+-            return onNews.mock.calls.length;
+-        };
+-        const ends = (taken: boolean, more = false) => {
+-            listen.hasNews = more;
+-            listening.readingEnded(taken);
+-        };
+-
+-        it('takes a favourite a second later, and a place in a film once a minute', () => {
+-            hears('favorites', 'recent');
+-            expect(after(0.9)).toBe(0);
+-            expect(after(0.1)).toBe(1);
+-            ends(true);
+-            hears('positions');
+-            expect(after(30)).toBe(1);
+-            // Not at the end of the film's minute.
+-            hears('favorites');
+-            expect(after(1)).toBe(2);
+-            ends(true);
+-            hears('positions');
+-            expect(after(59)).toBe(2);
+-            expect(after(1)).toBe(3);
+-            // One more came during the reading.
+-            ends(true, true);
+-            expect(after(4)).toBe(3);
+-            expect(after(1)).toBe(4);
+-            // The network fell: never a reading a second.
+-            ends(false, true);
+-            expect(after(59)).toBe(4);
+-            expect(after(1)).toBe(5);
+-        });
+-
+-        it('takes nothing behind, and closes its streams after a minute there, even stopped by Android', () => {
+-            hears('favorites');
+-            listening.pause();
+-            hears('recent');
+-            expect(after(59)).toBe(0);
+-            // Back from another app: they never closed.
+-            listening.start();
+-            expect(listen.pause).not.toHaveBeenCalled();
+-            expect(after(1)).toBe(1);
+-
+-            ends(true);
+-            listening.pause();
+-            after(60);
+-            expect(listen.pause).toHaveBeenCalledTimes(1);
+-            listening.start();
+-            listen.pause.mockClear();
+-            listen.start.mockClear();
+-
+-            listening.pause();
+-            // Not one of its timers ran meanwhile.
+-            jest.setSystemTime(Date.now() + 10 * 60_000);
+-            listening.start();
+-            expect(listen.pause).toHaveBeenCalledTimes(1);
+-            expect(listen.pause.mock.invocationCallOrder[0]).toBeLessThan(
+-                listen.start.mock.invocationCallOrder[0]
+-            );
+-            after(120);
+-            expect(listen.pause).toHaveBeenCalledTimes(1);
+-
+-            // The internet is back: not at the end of a wait of a minute.
+-            listening.start(true);
+-            expect(listen.pause).toHaveBeenCalledTimes(2);
+-            expect(listen.start).toHaveBeenCalledTimes(2);
+-        });
+-
+-        it('says nothing more once he left this backup', () => {
+-            hears('favorites');
+-            listening.stop();
+-            expect(after(120)).toBe(0);
+-            expect(listen.stop).toHaveBeenCalledTimes(1);
+-            expect(() => listen.deps.session()).toThrow('signed-out');
 -        });
 -    });
- });
+-
+     // 5.1: what he does on this phone leaves for the backup.
+     describe('and what he did on this phone', () => {
+         type Child = PhoneBackupAccount['children'][number];
+@@ -1092,10 +948,6 @@ describe('The phone reads its Firebase backup', () => {
+                     connection: () => now,
+                     onSession: () => undefined,
+                     onRefused: refused,
+-                    // What his PCs' streams said, while the app is on screen.
+-                    heard: () => ({
+-                        read: jest.fn().mockResolvedValue({ value: DAY }),
+-                    }),
+                 }
+             );
+             // Nothing waits: Firebase is asked nothing.
+@@ -1138,9 +990,6 @@ describe('The phone reads its Firebase backup', () => {
+                 told['values'] = marks.map((mark) => deps.valueOf(mark));
+                 told['device'] = deps.deviceId;
+                 told['clock'] = deps.clockOffsetMs;
+-                told['there'] = (
+-                    await deps.client.read(deps.session, [])
+-                ).value;
+                 told['key'] = await deps.checkKey?.(deps.session, true);
+                 const before = deps.stopped?.();
+                 await deps.clearMarks(marks);
+@@ -1160,7 +1009,6 @@ describe('The phone reads its Firebase backup', () => {
+                 ],
+                 device: expect.stringMatching(/^phone-./),
+                 clock: expect.any(Number),
+-                there: DAY,
+                 key: expect.objectContaining({ right: true }),
+                 stopped: [false, true],
+             });
 diff --git a/apps/web/src/app/phone-firebase/phone-firebase.ts b/apps/web/src/app/phone-firebase/phone-firebase.ts
-index 59fb560d8..6cda560f5 100644
+index cd257f5bb..59fb560d8 100644
 --- a/apps/web/src/app/phone-firebase/phone-firebase.ts
 +++ b/apps/web/src/app/phone-firebase/phone-firebase.ts
-@@ -3,9 +3,7 @@
-  * Hugo, 23 Dec 2026 at 03:22: « Je ne veux plus du tout que l'application
-  * mobile passe par le PC. »): signed in, read whole, joined with what the
-  * phone already holds, then taken back by the import a backup file goes
-- * through. What this finds newer on the phone, or not in the backup at all,
-- * waits to leave (`phone-backup-gestures`); `phone-outgoing` alone writes in
-- * Firebase (5.1).
-+ * through. The phone writes nothing in Firebase.
-  *
-  * Loaded on demand by its card in Settings (`settings-firebase-phone`), and a
-  * few seconds after each opening (4.65, `phone-heard-start`): scrypt and the
-@@ -38,11 +36,6 @@ import { takeBackupLists } from '../backup-lists';
- import { announceHostedMirrorWatched } from '../services/hosted-mirror-incoming.service';
- import { exportAppBackup } from '../settings/backup-file-export';
- import { restoreBackupText } from '../settings/backup-file-import';
--import {
--    comparePhoneTitles,
--    phoneTwins,
--    withTakenOff,
--} from './phone-backup-gestures';
+@@ -28,8 +28,6 @@ import {
+     phoneKeyText,
+     readPhoneBackup,
+     type PhoneBackup,
+-    type PhoneReader,
+-    type PhoneReading,
+ } from '@iptvnator/shared/firebase-backup/phone';
  import {
-     forgetPhoneMemory,
-     keepPhoneMemory,
-@@ -50,13 +43,6 @@ import {
- } from './phone-backup-memory';
- import { phoneAccountsAndPins } from './phone-backup-pins';
- import { phoneSettings } from './phone-backup-settings';
--import {
--    dateFavorites,
--    datedFavorites,
--    gesturesOwner,
--    noteLater,
--    waitingGestures,
--} from './phone-gestures';
- import { forgetHeardPlaces, rememberHeardPlaces } from './phone-heard-places';
+     PLAYLIST_BACKUP_KIND,
+@@ -109,9 +107,6 @@ export type PhoneFirebaseAnswer =
+ /** Asked once the backup is here, right before the app takes it. */
+ export type MayTake = () => Promise<boolean>;
  
- /** A whole branch in one answer, on a slow mobile network. */
-@@ -68,12 +54,8 @@ export interface PhoneFirebaseAddress {
-     readonly databaseUrl: string;
- }
- 
--/** And whose: what he does on this phone is noted for that one alone. */
--export interface PhoneFirebaseBackup extends PhoneFirebaseAddress {
-+export interface PhoneFirebaseSignIn extends PhoneFirebaseAddress {
-     readonly email: string;
--}
+-/** What the app hears of his PCs (`phone-listening`), before the network. */
+-export type ReadThrough = (client: PhoneReader) => PhoneReading;
 -
--export interface PhoneFirebaseSignIn extends PhoneFirebaseBackup {
-     readonly password: string;
- }
- 
-@@ -117,19 +99,18 @@ export const quietMoment = (injector: Injector): Promise<void> =>
- /** The first reading: the password opens the account, then the backup. */
- export function connectPhoneFirebase(
+ /**
+  * Nothing plays, and no finger on the page: what the app holds is replaced by
+  * what it takes, so a favourite added at that very moment would be lost.
+@@ -136,23 +131,18 @@ export function rereadPhoneFirebase(
      injector: Injector,
--    { password, ...project }: PhoneFirebaseSignIn
-+    { email, password, ...project }: PhoneFirebaseSignIn
+     project: PhoneFirebaseBackup,
+     { session, key }: PhoneFirebaseConnection,
+-    mayTake?: MayTake,
+-    through?: ReadThrough
++    mayTake?: MayTake
  ): Promise<PhoneFirebaseAnswer> {
      return answered(async () => {
          const client = clientOf(project);
--        const session = await client.signIn(project.email, password);
--        const owner = gesturesOwner(project);
--        return readInto(injector, client, session, password, owner);
-+        const session = await client.signIn(email, password);
-+        return readInto(injector, client, session, password);
+-        const reading = through?.(client);
+-        const answer = await readInto(
++        return readInto(
+             injector,
+-            reading?.client ?? client,
++            client,
+             await client.fresh(session),
+             await phoneKeyFrom(key),
+             gesturesOwner(project),
+             mayTake
+         );
+-        // An account refused too: it would be read again every minute.
+-        if (answer.ok) reading?.taken();
+-        return answer;
      });
  }
  
- export function rereadPhoneFirebase(
+@@ -175,7 +165,7 @@ export function forgetPhoneFirebase({
+ 
+ async function readInto(
      injector: Injector,
--    project: PhoneFirebaseBackup,
-+    project: PhoneFirebaseAddress,
-     { session, key }: PhoneFirebaseConnection,
-     mayTake?: MayTake
- ): Promise<PhoneFirebaseAnswer> {
-@@ -140,7 +121,6 @@ export function rereadPhoneFirebase(
-             client,
-             await client.fresh(session),
-             await phoneKeyFrom(key),
--            gesturesOwner(project),
-             mayTake
-         );
-     });
-@@ -168,13 +148,12 @@ async function readInto(
-     client: FirebaseRestClient,
+-    client: PhoneReader,
++    client: FirebaseRestClient,
      session: FirebaseSession,
      opener: string | CryptoKey,
--    owner: string,
-     mayTake?: MayTake
- ): Promise<PhoneFirebaseAnswer> {
-     const backup = await readPhoneBackup(client, session, opener);
-     if (backup === null) return { ok: false, error: 'no-backup' };
-     if (mayTake && !(await mayTake())) return { ok: false, error: 'not-taken' };
--    const outcome = await takeBackup(injector, backup, session.uid, owner);
-+    const outcome = await takeBackup(injector, backup, session.uid);
-     return {
-         ok: true,
-         outcome,
-@@ -185,19 +164,14 @@ async function readInto(
- async function takeBackup(
-     injector: Injector,
-     backup: PhoneBackup,
--    uid: string,
--    owner: string
-+    uid: string
- ): Promise<PhoneFirebaseOutcome> {
-     const before = readPhoneMemory(localStorage, uid);
--    const { manifest: held } = await exportAppBackup(
--        injector.get(EnvironmentInjector)
--    );
--    const here = datedFavorites(owner, held.playlists);
--    const twins = phoneTwins(backup.accounts, here);
-+    const here = await exportAppBackup(injector.get(EnvironmentInjector));
-     const accounts = await phoneAccountsAndPins(
-         backup,
--        here,
--        withTakenOff(before.accounts, twins, waitingGestures(owner))
-+        here.manifest.playlists,
-+        before.accounts
-     );
-     const settings = phoneSettings(
-         backup.settings,
-@@ -240,9 +214,6 @@ async function takeBackup(
-             settings: settings.seen,
-         });
-         await rememberHeardPlaces(uid, backup.accounts);
--        const { later, dated } = comparePhoneTitles(twins, Date.now());
--        dateFavorites(owner, dated);
--        noteLater(owner, later);
-     }
-     if (failed > 0 || backup.damaged > 0) return 'partly';
-     return changes ? 'taken' : 'same';
+     owner: string,
 diff --git a/apps/web/src/app/phone-firebase/phone-heard-start.ts b/apps/web/src/app/phone-firebase/phone-heard-start.ts
-index f12cddedf..bc006b05f 100644
+index a9057b920..f12cddedf 100644
 --- a/apps/web/src/app/phone-firebase/phone-heard-start.ts
 +++ b/apps/web/src/app/phone-firebase/phone-heard-start.ts
-@@ -4,46 +4,33 @@ import {
-     provideAppInitializer,
-     type EnvironmentProviders,
- } from '@angular/core';
--import { listenToXtreamUserDataEdits } from '@iptvnator/services';
- import { phoneApp } from '@iptvnator/shared/interfaces';
--import type { PhoneFirebaseService } from './phone-firebase.service';
- 
- /** The first screen first; what is read waits for a quiet moment besides. */
- const START_MS = 5_000;
- 
- /**
-  * The phone app looks at his Firebase backup after the start, and each time it
-- * comes back — it may stay open for days: what he did here leaves (5.1), then
-- * what his PC changed since comes (4.65), then, once a day, the titles his PCs
-- * heard in French (4.7). A favourite, a title watched, a place in a film leave
-- * as he makes them, and before the app goes behind. Everything else loads with
-- * the first of them (`phone-firebase`, `phone-heard`, `phone-outgoing`).
-+ * comes back — it may stay open for days: what his PC changed since (4.65),
-+ * then, once a day, the titles his PCs heard in French (4.7). Everything else
-+ * loads with the first look (`phone-firebase`, `phone-heard`).
+@@ -16,10 +16,8 @@ const START_MS = 5_000;
+  * comes back — it may stay open for days: what he did here leaves (5.1), then
+  * what his PC changed since comes (4.65), then, once a day, the titles his PCs
+  * heard in French (4.7). A favourite, a title watched, a place in a film leave
+- * as he makes them, and before the app goes behind; his PCs' come as he makes
+- * them there, while the app is on screen (5.1). Everything else loads with the
+- * first of them (`phone-firebase`, `phone-heard`, `phone-outgoing`,
+- * `phone-listening`).
++ * as he makes them, and before the app goes behind. Everything else loads with
++ * the first of them (`phone-firebase`, `phone-heard`, `phone-outgoing`).
   */
  export function providePhoneHeardTitles(): EnvironmentProviders {
      return provideAppInitializer(() => {
-         if (!phoneApp()) return;
-         const injector = inject(EnvironmentInjector);
--        const ask = (run: (firebase: PhoneFirebaseService) => unknown) =>
-+        const look = () => {
-+            if (document.hidden) return;
-             void import('./phone-firebase.service').then(
--                ({ PhoneFirebaseService }) =>
--                    run(injector.get(PhoneFirebaseService)),
-+                async ({ PhoneFirebaseService }) => {
-+                    const firebase = injector.get(PhoneFirebaseService);
-+                    await firebase.rereadQuietly();
-+                    await firebase.hear();
-+                },
-                 () => undefined
+@@ -33,9 +31,6 @@ export function providePhoneHeardTitles(): EnvironmentProviders {
              );
--        const look = () =>
--            ask(async (firebase) => {
--                await firebase.send();
--                if (document.hidden) return;
--                await firebase.rereadQuietly();
--                await firebase.hear();
--            });
--        listenToXtreamUserDataEdits((edit) => {
--            const at = Date.now();
--            ask((firebase) => firebase.gesture(edit, at));
--        });
-+        };
+         const look = () =>
+             ask(async (firebase) => {
+-                // First: Android may stop the app before the send ends.
+-                if (document.hidden) firebase.deafen();
+-                else await firebase.listen();
+                 await firebase.send();
+                 if (document.hidden) return;
+                 await firebase.rereadQuietly();
+@@ -48,10 +43,7 @@ export function providePhoneHeardTitles(): EnvironmentProviders {
          setTimeout(look, START_MS);
          document.addEventListener('visibilitychange', look);
--        window.addEventListener('online', () =>
--            ask((firebase) => firebase.retrySend())
--        );
+         window.addEventListener('online', () =>
+-            ask((firebase) => {
+-                void firebase.retrySend();
+-                void firebase.listen(true);
+-            })
++            ask((firebase) => firebase.retrySend())
+         );
      });
  }
+diff --git a/apps/web/src/app/phone-firebase/phone-outgoing.ts b/apps/web/src/app/phone-firebase/phone-outgoing.ts
+index ba7670c66..41142a710 100644
+--- a/apps/web/src/app/phone-firebase/phone-outgoing.ts
++++ b/apps/web/src/app/phone-firebase/phone-outgoing.ts
+@@ -53,12 +53,8 @@ export interface PhoneSenderHost {
+     readonly onSession: (session: FirebaseSession) => void;
+     /** Only signing in again ends it: this sender sends nothing more. */
+     readonly onRefused: (error: string) => void;
+-    /** Reads what the app heard of his PCs (`phone-listening`), if it does. */
+-    readonly heard?: (client: PhoneReader) => PhoneReader | undefined;
+ }
+ 
+-type PhoneReader = Pick<FirebaseRestClient, 'read'>;
+-
+ const NOTHING: BackupSendResult = {
+     sent: 0,
+     skipped: 0,
+@@ -92,7 +88,7 @@ export class PhoneSender {
+             client: () => (this.session === null ? null : this.client),
+             session: () => this.session as FirebaseSession,
+             onSession: (session) => this.renewed(session),
+-            deviceId: phoneDeviceId,
++            deviceId,
+         });
+         this.schedule = new BackupSchedule({
+             send: () => this.send(),
+@@ -155,17 +151,11 @@ export class PhoneSender {
+             };
+         }
+         const guard = this.guardOf(connection.key);
+-        const { client } = this;
+         return sendPhoneMarks({
+-            client: {
+-                // The dates of the places it writes, known already while the
+-                // app hears his PCs: not one request more.
+-                read: (this.host.heard?.(client) ?? client).read.bind(client),
+-                update: client.update.bind(client),
+-            },
++            client: this.client,
+             session: this.session,
+             onSession: (session) => this.renewed(session),
+-            deviceId: phoneDeviceId(),
++            deviceId: deviceId(),
+             clockOffsetMs: this.clock.offsetMs,
+             marks,
+             valueOf: (mark) => {
+@@ -232,7 +222,7 @@ export class PhoneSender {
+ }
+ 
+ /** This phone, written beside each change; nothing of his is in it. */
+-export function phoneDeviceId(): string {
++function deviceId(): string {
+     try {
+         const kept = localStorage.getItem(DEVICE_KEY);
+         if (kept) return kept;
 diff --git a/apps/web/src/app/settings/settings-firebase-phone.component.spec.ts b/apps/web/src/app/settings/settings-firebase-phone.component.spec.ts
-index d6064336d..01a2bdf9d 100644
+index de263c251..d6064336d 100644
 --- a/apps/web/src/app/settings/settings-firebase-phone.component.spec.ts
 +++ b/apps/web/src/app/settings/settings-firebase-phone.component.spec.ts
-@@ -2,12 +2,6 @@ import type { EnvironmentProviders } from '@angular/core';
- import { ComponentFixture, TestBed } from '@angular/core/testing';
- import { MatIconTestingModule } from '@angular/material/icon/testing';
- import { NoopAnimationsModule } from '@angular/platform-browser/animations';
--import {
--    listenToXtreamUserDataEdits,
--    writeXtreamUserDataMap,
--    XTREAM_USER_DATA_KEYS,
--    type XtreamUserDataEdit,
--} from '@iptvnator/services';
- import { TranslateModule } from '@ngx-translate/core';
- import { fileURLToPath } from 'node:url';
- import type {
-@@ -18,7 +12,6 @@ import type {
+@@ -18,7 +18,6 @@ import type {
      quietMoment,
      rereadPhoneFirebase,
  } from '../phone-firebase/phone-firebase';
--import type { PhoneSenderHost } from '../phone-firebase/phone-outgoing';
+-import type { PhoneListeningHost } from '../phone-firebase/phone-listening';
+ import type { PhoneSenderHost } from '../phone-firebase/phone-outgoing';
  
  /**
-  * Settings → Backup in the phone app (the mobile app, 4.2): Hugo connects to
-@@ -48,29 +41,6 @@ jest.unstable_mockModule(
-         quietMoment: quiet,
-     })
+@@ -72,32 +71,6 @@ jest.unstable_mockModule(
+     ),
+     () => ({ PhoneSender: FakeSender })
  );
--/** What sends to Firebase (5.1): tested against the PC's own code
-- *  (electron-backend, `phone-backup-read.spec.ts`). */
--class FakeSender {
--    readonly changed = jest.fn();
--    readonly flush = jest.fn(async () => undefined);
--    readonly retry = jest.fn();
+-/** What hears his PCs (5.1): when it takes, `phone-firebase.spec.ts`. */
+-class FakeListening {
+-    hasNews = false;
+-    readonly start = jest.fn();
+-    readonly pause = jest.fn();
 -    readonly stop = jest.fn();
+-    readonly readingEnded = jest.fn();
+-    readonly reading = jest.fn((client: unknown, _kept?: boolean) => ({
+-        client: { heardBy: client },
+-        taken: jest.fn(),
+-    }));
 -    constructor(
 -        readonly owner: string,
--        _injector: unknown,
 -        readonly address: object,
--        readonly host: PhoneSenderHost
+-        readonly host: PhoneListeningHost
 -    ) {
--        senders.push(this);
+-        ears.push(this);
 -    }
 -}
--const senders: FakeSender[] = [];
+-const ears: FakeListening[] = [];
 -jest.unstable_mockModule(
 -    fileURLToPath(
--        new URL('../phone-firebase/phone-outgoing.ts', import.meta.url)
+-        new URL('../phone-firebase/phone-listening.ts', import.meta.url)
 -    ),
--    () => ({ PhoneSender: FakeSender })
+-    () => ({ PhoneListening: FakeListening })
 -);
  const { SettingsFirebasePhoneComponent } =
      await import('./settings-firebase-phone.component');
  const { PhoneFirebaseService } =
-@@ -594,18 +564,12 @@ describe('SettingsFirebasePhoneComponent', () => {
-                 // Not waited for: run at once, below.
+@@ -622,7 +595,6 @@ describe('SettingsFirebasePhoneComponent', () => {
                  clearTimeout(timers.mock.results[start].value);
                  const looked = jest.spyOn(service(), 'rereadQuietly');
--                const sent = jest.spyOn(service(), 'send');
+                 const sent = jest.spyOn(service(), 'send');
+-                ears.length = 0;
                  await settle();
                  expect(looked).not.toHaveBeenCalled();
                  (timers.mock.calls[start][0] as () => void)();
-                 await settle();
-                 await settle();
-                 expect(reread).toHaveBeenCalledTimes(1);
--                // What he did here first: the backup read then has it (5.1).
--                expect(sent.mock.invocationCallOrder[0]).toBeLessThan(
--                    looked.mock.invocationCallOrder[0]
--                );
--                sent.mockClear();
+@@ -634,11 +606,6 @@ describe('SettingsFirebasePhoneComponent', () => {
+                     looked.mock.invocationCallOrder[0]
+                 );
+                 sent.mockClear();
+-                // Then it hears his PCs, and reads what it heard.
+-                const [ear] = ears;
+-                expect(ear.start).toHaveBeenCalled();
+-                expect(ear.pause).not.toHaveBeenCalled();
+-                ear.start.mockClear();
  
                  now += MINUTE;
                  const hidden = jest.spyOn(document, 'hidden', 'get');
-@@ -614,131 +578,12 @@ describe('SettingsFirebasePhoneComponent', () => {
-                     document.dispatchEvent(new Event('visibilitychange'));
+@@ -649,16 +616,9 @@ describe('SettingsFirebasePhoneComponent', () => {
                      await settle();
-                     await settle();
--                    // Behind too: his PC has it before Android stops the app.
--                    expect(sent).toHaveBeenCalled();
+                     // Behind too: his PC has it before Android stops the app.
+                     expect(sent).toHaveBeenCalled();
+-                    expect(ear.pause).toHaveBeenCalledTimes(1);
+-                    expect(ear.start.mock.calls.length > 0).toBe(!left);
                  }
                  expect(looked).toHaveBeenCalledTimes(2);
                  expect(reread).toHaveBeenCalledTimes(2);
+-                ear.start.mockClear();
+-                window.dispatchEvent(new Event('online'));
+-                await settle();
+-                expect(ear.start.mock.calls).toEqual([[true]]);
+-                expect(ears).toHaveLength(1);
              });
          });
  
--        // 5.1: a favourite, a title watched, a place in a film.
--        describe('and what he does on this phone', () => {
+@@ -779,133 +739,6 @@ describe('SettingsFirebasePhoneComponent', () => {
+             });
+         });
+ 
+-        // 5.1: and what he does on his PCs comes, the app open.
+-        describe('and what he does on his PCs', () => {
 -            const service = () => TestBed.inject(PhoneFirebaseService);
--            const added = (id: number): XtreamUserDataEdit => ({
--                key: XTREAM_USER_DATA_KEYS.favorites,
--                before: { 'phone-1': [] },
--                after: { 'phone-1': [`movie:${id}`] },
--            });
+-            let ear: FakeListening;
 -
--            beforeEach(() => {
--                senders.length = 0;
+-            beforeEach(async () => {
+-                reread.mockImplementation(async (...asked) => {
+-                    const mayTake = asked[3];
+-                    return mayTake && !(await mayTake())
+-                        ? refusal('not-taken')
+-                        : { ok: true, outcome: 'taken', connection: HELD };
+-                });
+-                openApp();
+-                ears.length = 0;
+-                await service().listen();
+-                [ear] = ears;
 -            });
 -
 -            afterEach(() => {
--                listenToXtreamUserDataEdits(null);
 -                jest.restoreAllMocks();
 -            });
 -
--            it('leaves as he does it, at once behind, and once the internet is back', async () => {
--                // Nothing waits: not even its code is loaded.
--                await service().send();
--                expect(senders).toHaveLength(0);
+-            /** What the reading before asked Firebase through. */
+-            const through = (call: number) =>
+-                reread.mock.calls[call][4]?.('network' as never).client;
 -
--                await service().gesture(added(1), 5);
--                expect(senders).toHaveLength(1);
--                const [sender] = senders;
--                expect(sender.address).toMatchObject({
--                    apiKey: KEY,
--                    databaseUrl: ADDRESS,
+-            it('comes as he does it, whatever the hour of the last reading', async () => {
+-                expect(ears).toHaveLength(1);
+-                expect(ear.start.mock.calls).toEqual([[false]]);
+-                expect(ear.address).toMatchObject({ databaseUrl: ADDRESS });
+-                expect(ear.host.connection()).toEqual(HELD);
+-
+-                // Read a moment ago, and nothing heard since: nothing to do.
+-                await service().rereadQuietly();
+-                expect(reread).not.toHaveBeenCalled();
+-                ear.host.onNews();
+-                await settle();
+-                expect(reread).toHaveBeenCalledTimes(1);
+-                expect(ear.readingEnded.mock.calls).toEqual([[true]]);
+-                // The rest as it was: only what he just did is wanted.
+-                expect(through(0)).toEqual({ heardBy: 'network' });
+-                expect(ear.reading).toHaveBeenLastCalledWith('network', true);
+-
+-                // Heard behind: taken at the app's return, with all the rest.
+-                ear.hasNews = true;
+-                await service().rereadQuietly();
+-                expect(reread).toHaveBeenCalledTimes(2);
+-                through(1);
+-                expect(ear.reading).toHaveBeenLastCalledWith('network', false);
+-
+-                // « Relire » asks Firebase for it all.
+-                await press('read-again');
+-                expect(through(2)).toBeUndefined();
+-            });
+-
+-            it('leaves on the card what « Relire » said, until something new comes', async () => {
+-                await press('read-again');
+-                const said = 'SETTINGS.PHONE_FIREBASE.TAKEN';
+-                expect(textOf('done')).toContain(said);
+-                reread.mockResolvedValueOnce({
+-                    ok: true,
+-                    outcome: 'same',
+-                    connection: HELD,
 -                });
--                expect(sender.host.connection()).toEqual(HELD);
--                expect(sender.changed).toHaveBeenCalledTimes(1);
--                expect(sender.flush).not.toHaveBeenCalled();
--                // The same list again: nothing he did.
--                const { after } = added(1);
--                await service().gesture({ ...added(1), before: after }, 6);
--                expect(sender.changed).toHaveBeenCalledTimes(1);
+-                ear.host.onNews();
+-                await settle();
+-                expect(textOf('done')).toContain(said);
+-                ear.host.onNews();
+-                await settle();
+-                expect(find('done')).toBeNull();
 -
--                const hidden = jest
--                    .spyOn(document, 'hidden', 'get')
--                    .mockReturnValue(true);
--                await service().gesture(added(2), 7);
+-                reread.mockResolvedValueOnce(refusal('offline'));
+-                ear.readingEnded.mockClear();
+-                ear.host.onNews();
+-                await settle();
+-                expect(ear.readingEnded.mock.calls).toEqual([[false]]);
+-                expect(find('error')).toBeNull();
+-            });
+-
+-            it('gives his own gestures the dates it heard', async () => {
+-                senders.length = 0;
+-                await service().gesture(
+-                    {
+-                        key: XTREAM_USER_DATA_KEYS.favorites,
+-                        before: {},
+-                        after: { 'phone-1': ['movie:1'] },
+-                    },
+-                    5
+-                );
+-                expect(senders[0].host.heard?.('network' as never)).toEqual({
+-                    heardBy: 'network',
+-                });
+-            });
+-
+-            it('stops once he signs out, or his password changed on a PC', async () => {
+-                const hidden = jest.spyOn(document, 'hidden', 'get');
+-                hidden.mockReturnValue(true);
+-                openApp();
+-                await service().listen();
+-                expect(ears).toHaveLength(1);
 -                hidden.mockReturnValue(false);
--                expect(sender.changed).toHaveBeenCalledTimes(1);
--                expect(sender.flush).toHaveBeenCalledTimes(1);
--                await service().send();
--                expect(sender.flush).toHaveBeenCalledTimes(2);
--                await service().retrySend();
--                expect(sender.retry).toHaveBeenCalledTimes(1);
--                expect(senders).toHaveLength(1);
--            });
+-                await service().listen();
+-                expect(ears).toHaveLength(2);
 -
--            it('is noted from the start of the app, by its lists alone', async () => {
--                openApp([providePhoneHeardTitles()]);
--                writeXtreamUserDataMap(localStorage, added(1).key, {
--                    'phone-1': ['movie:1'],
--                });
+-                const [, second] = ears;
+-                second.host.onRefused('signed-out');
 -                await settle();
--                await settle();
--                expect(senders).toHaveLength(1);
--                window.dispatchEvent(new Event('online'));
--                await settle();
--                expect(senders[0].retry).toHaveBeenCalledTimes(1);
--            });
--
--            it('is this phone’s alone once he signed out', async () => {
--                await service().gesture(added(1), 5);
--                await press('sign-out');
--                expect(senders[0].stop).toHaveBeenCalled();
--                expect(senders[0].host.connection()).toBeNull();
--                await service().gesture(added(2), 6);
--                await settle();
--                expect(senders).toHaveLength(1);
--                expect(localStorage.length).toBe(0);
--            });
--
--            it('waits while his password is asked again, and leaves once it is typed', async () => {
--                await service().gesture(added(1), 5);
--                senders[0].host.onRefused('unreadable');
--                await settle();
+-                expect(second.stop).toHaveBeenCalled();
+-                expect(second.host.connection()).toBeNull();
 -                expect(textOf('state')).toBe(
 -                    'SETTINGS.FIREBASE_BACKUP.STATE_OFF'
 -                );
--                expect(textOf('error')).toBe(
--                    'SETTINGS.FIREBASE_BACKUP.ERROR_NEEDS_BACKUP_KEY'
--                );
--                expect(vault).toBeNull();
--                expect(senders[0].stop).toHaveBeenCalled();
--                await service().gesture(added(2), 6);
--                expect(senders).toHaveLength(1);
--                expect(kept()).toContain('movie');
+-                await service().listen();
+-                expect(ears).toHaveLength(2);
 -
 -                type('password', PASSWORD);
 -                await press('sign-in');
 -                await settle();
--                expect(senders).toHaveLength(2);
--                expect(senders[1].flush).toHaveBeenCalledTimes(1);
+-                expect(ears).toHaveLength(3);
 -                // The one of before says nothing more.
--                senders[0].host.onRefused('signed-out');
+-                second.host.onRefused('signed-out');
 -                expect(service().connected()).toBe(true);
--            });
--
--            it('keeps a session it renewed, and stops no quiet reading', async () => {
--                await service().gesture(added(1), 5);
--                const project = service().project();
--                const [{ host }] = senders;
--                host.onSession({ ...HELD.session, idToken: 'renewed' });
--                await settle();
--                expect(vault).toContain('renewed');
--                expect(host.connection()?.session.idToken).toBe('renewed');
--                expect(service().project()).toBe(project);
--                // Of another account: signed out, then in, meanwhile.
--                host.onSession({ ...HELD.session, uid: 'uid-2' });
--                expect(host.connection()?.session.uid).toBe('uid-1');
+-                await press('sign-out');
+-                expect(ears[2].stop).toHaveBeenCalled();
 -            });
 -        });
 -
          // 4.36: the phone's own backup file carries it, as the PC's does.
          describe('and its backup file', () => {
              const FILE = {
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-collection-storage.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-collection-storage.ts
-index 99ec7a442..ff193616c 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-collection-storage.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-collection-storage.ts
-@@ -62,7 +62,7 @@ export class PwaCollectionStorage {
+diff --git a/apps/web/src/app/settings/settings-firebase-phone.component.ts b/apps/web/src/app/settings/settings-firebase-phone.component.ts
+index 43c4b2c6e..23bc29174 100644
+--- a/apps/web/src/app/settings/settings-firebase-phone.component.ts
++++ b/apps/web/src/app/settings/settings-firebase-phone.component.ts
+@@ -14,8 +14,10 @@ import { MatInputModule } from '@angular/material/input';
+ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+ import { TranslateModule } from '@ngx-translate/core';
+ import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
+-import { PhoneFirebaseService } from '../phone-firebase/phone-firebase.service';
+-import { pastedProject } from '../phone-firebase/phone-project';
++import {
++    pastedProject,
++    PhoneFirebaseService,
++} from '../phone-firebase/phone-firebase.service';
+ import { KNOWN_ERRORS } from './settings-firebase-backup.words';
  
-     saveFavoritesToStorage(
-         favorites: Record<string, CollectionKey[]>,
--        options?: { userEdit?: boolean; accountLeaves?: boolean }
-+        options?: { userEdit?: boolean }
-     ): void {
-         writeXtreamUserDataMap(
-             this.storage,
-@@ -107,13 +107,10 @@ export class PwaCollectionStorage {
-         );
-     }
- 
--    clearFavoritesForPlaylist(
--        playlistId: string,
--        options?: { accountLeaves?: boolean }
--    ): void {
-+    clearFavoritesForPlaylist(playlistId: string): void {
-         const allFavorites = this.getFavoritesFromStorage();
-         delete allFavorites[playlistId];
--        this.saveFavoritesToStorage(allFavorites, options);
-+        this.saveFavoritesToStorage(allFavorites);
-     }
- 
-     getLocalRecentItems(playlistId: string): XtreamContentItem[] {
-@@ -232,7 +229,7 @@ export class PwaCollectionStorage {
- 
-     saveRecentItemsToStorage(
-         recentItems: Record<string, StoredRecentItem[]>,
--        options?: { userEdit?: boolean; accountLeaves?: boolean }
-+        options?: { userEdit?: boolean }
-     ): void {
-         writeXtreamUserDataMap(
-             this.storage,
-@@ -242,13 +239,10 @@ export class PwaCollectionStorage {
-         );
-     }
- 
--    clearRecentItemsForPlaylist(
--        playlistId: string,
--        options?: { accountLeaves?: boolean }
--    ): void {
-+    clearRecentItemsForPlaylist(playlistId: string): void {
-         const allRecent = this.getRecentItemsFromStorage();
-         delete allRecent[playlistId];
--        this.saveRecentItemsToStorage(allRecent, options);
-+        this.saveRecentItemsToStorage(allRecent);
-     }
- 
-     getCollectionItemsFromStorage(): Record<
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.storage.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.storage.spec.ts
-index 66d3f0005..4ac183af3 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.storage.spec.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.storage.spec.ts
-@@ -1,9 +1,5 @@
- import { TestBed } from '@angular/core/testing';
--import {
--    listenToXtreamUserDataEdits,
--    PlaylistsService,
--    USER_DATA_STORAGE,
--} from '@iptvnator/services';
-+import { PlaylistsService, USER_DATA_STORAGE } from '@iptvnator/services';
- import { of } from 'rxjs';
- import { XtreamApiService } from '../services/xtream-api.service';
- import { PwaXtreamDataSource } from './pwa-xtream-data-source';
-@@ -27,10 +23,7 @@ describe('PwaXtreamDataSource injected user data storage', () => {
-             transformPlaylistMeta: jest.fn(() => of(null)),
-         };
-     });
--    afterEach(() => {
--        listenToXtreamUserDataEdits(null);
--        localStorage.clear();
--    });
-+    afterEach(() => localStorage.clear());
-     it('reads and writes favorites through it, not localStorage', async () => {
-         const values = new Map<string, string>();
-         const storage = {
-@@ -53,26 +46,10 @@ describe('PwaXtreamDataSource injected user data storage', () => {
-         });
-         const source = TestBed.inject(PwaXtreamDataSource);
- 
--        const viewedAt = '2026-12-20T10:00:00.000Z';
--        const lists = {
--            'xtream-favorites': ['live:1'],
--            'xtream-recent-items': [{ id: 'live:1', viewedAt }],
--            'xtream-playback-positions': [
--                { contentType: 'vod', contentXtreamId: 2, updatedAt: viewedAt },
--            ],
--        };
--        for (const [key, list] of Object.entries(lists))
--            values.set(key, JSON.stringify({ p1: list }));
--        const told: string[] = [];
--        listenToXtreamUserDataEdits(({ key }) => void told.push(key));
-+        values.set('xtream-favorites', JSON.stringify({ p1: ['live:1'] }));
-         await source.deletePlaylist('p1');
- 
--        for (const key of Object.keys(lists)) {
--            expect(JSON.parse(values.get(key) ?? '{}')).toEqual({});
--            // The account leaves this phone: none of its titles is taken off
--            // his backup, nor off his PCs (the mobile app, 5.1).
--            expect(told).not.toContain(key);
--        }
-+        expect(JSON.parse(values.get('xtream-favorites') ?? '{}')).toEqual({});
-         expect(localStorage.getItem('xtream-favorites')).toBeNull();
-     });
- 
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
-index 5baff8435..fa337692f 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
-@@ -247,10 +247,9 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
-         this.savePlaylistsToStorage(filtered);
- 
-         // Also clear favorites and recent items for this playlist
--        const gone = { accountLeaves: true };
-         this.collectionStorage.clearCollectionItemsForPlaylist(playlistId);
--        this.collectionStorage.clearFavoritesForPlaylist(playlistId, gone);
--        this.collectionStorage.clearRecentItemsForPlaylist(playlistId, gone);
-+        this.collectionStorage.clearFavoritesForPlaylist(playlistId);
-+        this.collectionStorage.clearRecentItemsForPlaylist(playlistId);
-         this.clearPlaybackPositionsForPlaylist(playlistId);
- 
-         // Clear cache
-@@ -1117,24 +1116,19 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
-     }
- 
-     private savePlaybackPositionsToStorage(
--        positions: Record<string, PlaybackPositionData[]>,
--        options?: { accountLeaves?: boolean }
-+        positions: Record<string, PlaybackPositionData[]>
-     ): void {
-         writeXtreamUserDataMap(
-             this.userDataStorage,
-             STORAGE_KEYS.PLAYBACK_POSITIONS,
--            positions,
--            options
-+            positions
-         );
-     }
- 
--    /** The account leaves this device: no resume of it was taken off. */
-     private clearPlaybackPositionsForPlaylist(playlistId: string): void {
-         const allPositions = this.getPlaybackPositionsFromStorage();
-         delete allPositions[playlistId];
--        this.savePlaybackPositionsToStorage(allPositions, {
--            accountLeaves: true,
--        });
-+        this.savePlaybackPositionsToStorage(allPositions);
-     }
- 
-     // =========================================================================
-diff --git a/libs/services/src/lib/user-data-storage.ts b/libs/services/src/lib/user-data-storage.ts
-index 5afed7225..8feacdf70 100644
---- a/libs/services/src/lib/user-data-storage.ts
-+++ b/libs/services/src/lib/user-data-storage.ts
-@@ -43,10 +43,8 @@ export function createBrowserUserDataStorage(): UserDataStorage {
- }
- 
- export {
--    listenToXtreamUserDataEdits,
-     XTREAM_USER_DATA_KEYS,
-     writeXtreamUserDataMap,
--    type XtreamUserDataEdit,
- } from './xtream-user-data-keys';
- 
- /**
-diff --git a/libs/services/src/lib/xtream-user-data-keys.ts b/libs/services/src/lib/xtream-user-data-keys.ts
-index cbf28493b..889d9b725 100644
---- a/libs/services/src/lib/xtream-user-data-keys.ts
-+++ b/libs/services/src/lib/xtream-user-data-keys.ts
-@@ -18,31 +18,12 @@ export const XTREAM_USER_DATA_KEYS = {
- /** Internal metadata is outside playlist arrays and never appears in backup manifests. */
- export const XTREAM_RESTORE_RECEIPTS = '__iptvnator_xtream_restore_receipts__';
- 
--/** One map written by a gesture: every account's list, before and after it. */
--export interface XtreamUserDataEdit {
--    readonly key: string;
--    readonly before: Readonly<Record<string, unknown>>;
--    readonly after: Readonly<Record<string, unknown>>;
--}
--
--let edited: ((edit: XtreamUserDataEdit) => void) | null = null;
--
--/** The app of the phone sends them to Hugo's backup (the mobile app, 5.1). */
--export function listenToXtreamUserDataEdits(
--    listener: ((edit: XtreamUserDataEdit) => void) | null
--): void {
--    edited = listener;
--}
--
--/**
-- * Preserve atomic restore receipts when normalizers project only playlist lists.
-- * `accountLeaves`: the account itself is taken off this device, no title was.
-- */
-+/** Preserve atomic restore receipts when normalizers project only playlist lists. */
- export function writeXtreamUserDataMap(
-     storage: Pick<Storage, 'getItem' | 'setItem'>,
-     key: string,
-     map: Record<string, unknown>,
--    options?: { userEdit?: boolean; accountLeaves?: boolean }
-+    options?: { userEdit?: boolean }
- ): void {
-     const raw = storage.getItem(key);
-     let previous: unknown;
-@@ -121,9 +102,6 @@ export function writeXtreamUserDataMap(
-             ...(retained ? { [XTREAM_RESTORE_RECEIPTS]: retained } : {}),
-         })
-     );
--    // Once it is really kept: a full storage throws above.
--    if (options?.userEdit !== false && !options?.accountLeaves)
--        edited?.({ key, before: stored, after: map });
- }
- 
- function isRecord(value: unknown): value is Record<string, unknown> {
+ /** The PC card's words for these speak of the PC, or it has none. */
 diff --git a/libs/shared/firebase-backup/src/index.ts b/libs/shared/firebase-backup/src/index.ts
-index 4958c1469..dbb2df6cc 100644
+index aab23e830..4958c1469 100644
 --- a/libs/shared/firebase-backup/src/index.ts
 +++ b/libs/shared/firebase-backup/src/index.ts
-@@ -1,5 +1,4 @@
+@@ -1,9 +1,7 @@
+-export * from './lib/backup-catchup';
  export * from './lib/backup-clock';
--export * from './lib/backup-key-guard';
+ export * from './lib/backup-key-guard';
  export * from './lib/backup-schedule';
  export * from './lib/backup-send';
+-export * from './lib/backup-streams';
  export * from './lib/backup-tree';
+ export * from './lib/bounded-exchange';
+ export * from './lib/firebase-key';
+@@ -20,6 +18,4 @@ export type {
+     FirebaseProjectConfig,
+     FirebaseSession,
+ } from './lib/firebase-rest-client';
+-export * from './lib/firebase-stream-client';
+ export * from './lib/sealed-value';
+-export * from './lib/stream-places';
+diff --git a/libs/shared/firebase-backup/src/lib/firebase-rest-client.ts b/libs/shared/firebase-backup/src/lib/firebase-rest-client.ts
+index 928d01056..e8f73d563 100644
+--- a/libs/shared/firebase-backup/src/lib/firebase-rest-client.ts
++++ b/libs/shared/firebase-backup/src/lib/firebase-rest-client.ts
+@@ -514,6 +514,6 @@ const HASHED_SEGMENT = new RegExp(`^${BACKUP_HASH_PREFIX}[0-9a-f]{64}$`);
+  * key — escaped again, it would name a place where nothing is (4.7) —, any
+  * other text goes through `firebaseKey`.
+  */
+-export function pathKey(segment: string): string {
++function pathKey(segment: string): string {
+     return HASHED_SEGMENT.test(segment) ? segment : firebaseKey(segment);
+ }
+diff --git a/libs/shared/firebase-backup/src/lib/phone/phone-send.ts b/libs/shared/firebase-backup/src/lib/phone/phone-send.ts
+index cf9d626e0..ffe5d0769 100644
+--- a/libs/shared/firebase-backup/src/lib/phone/phone-send.ts
++++ b/libs/shared/firebase-backup/src/lib/phone/phone-send.ts
+@@ -85,9 +85,8 @@ export function sendPhoneMarks<M extends PhoneMark>(
+         heard: {
+             caughtUp: async () => {
+                 const waiting = marks();
+-                // Before the reading: what he does meanwhile is not in it.
+-                for (const { seq } of waiting) upTo = Math.max(upTo, seq);
+                 there = await datesThere(deps.client, deps.session, waiting);
++                for (const { seq } of waiting) upTo = Math.max(upTo, seq);
+             },
+             newestAt: (path) => there.get(path),
+         },
 diff --git a/libs/shared/firebase-backup/src/phone.ts b/libs/shared/firebase-backup/src/phone.ts
-index f48229d43..a78bc461d 100644
+index f966652f4..f48229d43 100644
 --- a/libs/shared/firebase-backup/src/phone.ts
 +++ b/libs/shared/firebase-backup/src/phone.ts
-@@ -1,9 +1,8 @@
- /**
-- * The phone's half of the backup, for its app: a path of its own
-+ * The reading half of the backup, for the app of the phone: a path of its own
-  * (`@iptvnator/shared/firebase-backup/phone`), so scrypt never enters the
-  * PC's bundle, nor the page's before Hugo asks for his backup.
+@@ -5,6 +5,5 @@
   */
  export * from './lib/phone/phone-crypto';
  export * from './lib/phone/phone-heard';
+-export * from './lib/phone/phone-listen';
  export * from './lib/phone/phone-read';
--export * from './lib/phone/phone-send';
+ export * from './lib/phone/phone-send';

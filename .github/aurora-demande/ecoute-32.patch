@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-firebase.service.ts b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+index 61c0cc69f..7cb8182e7 100644
+--- a/apps/web/src/app/phone-firebase/phone-firebase.service.ts
++++ b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+@@ -316,7 +316,7 @@ export class PhoneFirebaseService {
+                         this.refusedAside(error);
+                     },
+                     heard: (client) =>
+-                        this.heardOf(owner)?.reading(client).client,
++                        owner === '' ? client : undefined,
+                 }
+             );
+             this.sender = sender;

@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-firebase.service.ts b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+index 61c0cc69f..7432c3b19 100644
+--- a/apps/web/src/app/phone-firebase/phone-firebase.service.ts
++++ b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+@@ -348,7 +348,6 @@ export class PhoneFirebaseService {
+                 this.listening === listening ? this.connection : null,
+             onSession: (session) => this.keepSession(session),
+             onRefused: (error) => {
+-                if (this.listening !== listening) return;
+                 this.forgetListening();
+                 this.refusedAside(error);
+             },

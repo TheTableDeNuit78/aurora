@@ -12,6 +12,7 @@ import type {
     PhoneFirebaseConnection,
     PhoneFirebaseOutcome,
     PhoneFirebaseSignIn,
+    ReadThrough,
 } from './phone-firebase';
 import {
     forgetGestures,
@@ -19,29 +20,15 @@ import {
     noteGestures,
     waitingGestures,
 } from './phone-gestures';
+import type { PhoneListening } from './phone-listening';
 import type { PhoneSender } from './phone-outgoing';
+import {
+    NO_PROJECT,
+    readProject,
+    writeProject,
+    type PhoneFirebaseProject,
+} from './phone-project';
 import { connectionInVault, keepInVault } from './phone-vault';
-
-const PROJECT_KEY = 'aurora:phone-firebase';
-
-/** What fills the fields again after a start; never the password. */
-export interface PhoneFirebaseProject {
-    readonly apiKey: string;
-    readonly databaseUrl: string;
-    readonly email: string;
-    /** The last reading that worked, epoch ms; 0: none yet. */
-    readonly readAt: number;
-    /** The phone's vault holds the connection: nothing is to be typed. */
-    readonly held: boolean;
-}
-
-const NO_PROJECT: PhoneFirebaseProject = {
-    apiKey: '',
-    databaseUrl: '',
-    email: '',
-    readAt: 0,
-    held: false,
-};
 
 /** After these, only the password opens the backup again. */
 const ASKS_PASSWORD = ['signed-out', 'unreadable', 'denied', 'vault-lost'];
@@ -53,17 +40,20 @@ const REREAD_MS = 60_000;
  * The phone app's own Firebase backup (the mobile app, 4.2 and 4.3): connected
  * once, it stays so from one start to the next, through the phone's vault.
  * Settings can be left during a reading. The reading itself loads at the
- * first press, or a few seconds after the start (4.65); the sending, with the
- * first thing he does on this phone (5.1).
+ * first press, or a few seconds after the start (4.65), and so does the
+ * listening to his PCs; the sending, with the first thing he does on this
+ * phone (5.1).
  */
 @Injectable({ providedIn: 'root' })
 export class PhoneFirebaseService {
     private readonly injector = inject(Injector);
     private connection: PhoneFirebaseConnection | null = null;
-    /** `rereadQuietly` is at work, its wait included. */
+    /** `takeQuietly` is at work, its wait included. */
     private looking = false;
     /** `null`: nothing left this phone since it is connected. */
     private sender: PhoneSender | null = null;
+    /** `null`: the app was not on screen since it is connected. */
+    private listening: PhoneListening | null = null;
 
     readonly project = signal(readProject());
     readonly connected = signal(this.project().held);
@@ -109,18 +99,27 @@ export class PhoneFirebaseService {
      */
     async rereadQuietly(): Promise<void> {
         await this.woken;
+        const since = Math.abs(Date.now() - this.project().readAt);
+        if (since >= REREAD_MS || this.listening?.hasNews)
+            await this.takeQuietly(false);
+    }
+
+    /**
+     * @param kept what a PC just changed is wanted alone: the accounts and the
+     * settings are as the last reading found them (`PhoneListen.reading`).
+     */
+    private async takeQuietly(kept: boolean): Promise<void> {
         const project = this.project();
-        if (
-            this.looking ||
-            !this.connected() ||
-            Math.abs(Date.now() - project.readAt) < REREAD_MS
-        )
-            return;
+        if (this.looking || !this.connected()) return;
         this.looking = true;
         // « Relire » pressed meanwhile, or signed out: his press wins.
         const overtaken = () => this.reading() || this.project() !== project;
         let taking = false;
         let old = false;
+        let taken = false;
+        const heard = this.heardOf(gesturesOwner(project));
+        const through: ReadThrough | undefined =
+            heard && ((client) => heard.reading(client, kept));
         try {
             const { quietMoment } = await import('./phone-firebase');
             const mayTake = async () => {
@@ -137,10 +136,13 @@ export class PhoneFirebaseService {
             let answer: PhoneFirebaseAnswer;
             do {
                 old = false;
-                answer = await this.askAgain(project, mayTake);
+                answer = await this.askAgain(project, mayTake, through);
             } while (old);
+            taken = answer.ok;
             if (answer.ok) {
-                this.outcome.set(null);
+                // Its streams open right after « Se connecter », and say all
+                // the backup again: what the card just said stays.
+                if (!kept || answer.outcome === 'taken') this.outcome.set(null);
                 this.error.set(null);
                 this.keepRead(answer.connection, project);
             } else if (ASKS_PASSWORD.includes(answer.error) && !overtaken()) {
@@ -152,7 +154,36 @@ export class PhoneFirebaseService {
         } finally {
             if (taking) this.reading.set(false);
             this.looking = false;
+            this.listening?.readingEnded(taken);
         }
+    }
+
+    /**
+     * What he does on his PCs and his tablet comes as he does it, while the
+     * app is on screen (5.1).
+     *
+     * @param anew the internet is back.
+     */
+    async listen(anew = false): Promise<void> {
+        await this.woken;
+        const project = this.project();
+        const owner = gesturesOwner(project);
+        if (this.connection === null || document.hidden) return;
+        if (!this.heardOf(owner)) {
+            try {
+                const { PhoneListening } = await import('./phone-listening');
+                if (!this.heardOf(owner)) this.listenTo(PhoneListening, owner);
+            } catch {
+                // Its code did not load: the next opening asks again.
+            }
+        }
+        // It went behind, or he left, while the code loaded.
+        if (!document.hidden) this.heardOf(owner)?.start(anew);
+    }
+
+    /** The app goes behind. */
+    deafen(): void {
+        this.listening?.pause();
     }
 
     async disconnect(): Promise<void> {
@@ -282,12 +313,10 @@ export class PhoneFirebaseService {
                     onRefused: (error) => {
                         if (this.sender !== sender) return;
                         this.forgetSender();
-                        // A reading under way finds it out by itself.
-                        if (!ASKS_PASSWORD.includes(error) || this.reading())
-                            return;
-                        this.outcome.set(null);
-                        this.refused(error);
+                        this.refusedAside(error);
                     },
+                    heard: (client) =>
+                        this.heardOf(owner)?.reading(client).client,
                 }
             );
             this.sender = sender;
@@ -303,7 +332,45 @@ export class PhoneFirebaseService {
         this.sender = null;
     }
 
-    /** Renewed by a send. Kept, or each start would renew it again. */
+    /** What the app hears of that backup, if it does. */
+    private heardOf(owner: string): PhoneListening | undefined {
+        return this.listening?.owner === owner ? this.listening : undefined;
+    }
+
+    private listenTo(Listening: typeof PhoneListening, owner: string): void {
+        const project = this.project();
+        // He left meanwhile.
+        if (this.connection === null || gesturesOwner(project) !== owner)
+            return;
+        this.forgetListening();
+        const listening: PhoneListening = new Listening(owner, project, {
+            connection: () =>
+                this.listening === listening ? this.connection : null,
+            onSession: (session) => this.keepSession(session),
+            onRefused: (error) => {
+                if (this.listening !== listening) return;
+                this.forgetListening();
+                this.refusedAside(error);
+            },
+            onNews: () => void this.takeQuietly(true),
+        });
+        this.listening = listening;
+    }
+
+    private forgetListening(): void {
+        this.listening?.stop();
+        this.listening = null;
+    }
+
+    /** By a send, or the listening. */
+    private refusedAside(error: string): void {
+        // A reading under way finds it out by itself.
+        if (!ASKS_PASSWORD.includes(error) || this.reading()) return;
+        this.outcome.set(null);
+        this.refused(error);
+    }
+
+    /** Renewed aside. Kept, or each start would renew it again. */
     private keepSession(session: FirebaseSession): void {
         if (this.connection?.session.uid === session.uid)
             this.stay({ ...this.connection, session });
@@ -344,10 +411,14 @@ export class PhoneFirebaseService {
         }
     }
 
-    /** @param mayTake asked once it is read, before the app takes it. */
+    /**
+     * @param mayTake asked once it is read, before the app takes it.
+     * @param through what was heard; « Relire » asks Firebase for it all.
+     */
     private async askAgain(
         project: PhoneFirebaseProject,
-        mayTake?: MayTake
+        mayTake?: MayTake,
+        through?: ReadThrough
     ): Promise<PhoneFirebaseAnswer> {
         const connection = this.connection ?? (await connectionInVault(window));
         if (connection === null) return { ok: false, error: 'vault-lost' };
@@ -355,7 +426,8 @@ export class PhoneFirebaseService {
             this.injector,
             project,
             connection,
-            mayTake
+            mayTake,
+            through
         );
     }
 
@@ -369,6 +441,7 @@ export class PhoneFirebaseService {
         void this.hear();
         // What this reading found newer on the phone.
         void this.send();
+        void this.listen();
     }
 
     /** Connected until then. */
@@ -400,6 +473,7 @@ export class PhoneFirebaseService {
 
     private leave(): void {
         this.forgetSender();
+        this.forgetListening();
         this.connection = null;
         this.connected.set(false);
         this.keepProject({ ...this.project(), held: false });
@@ -410,48 +484,6 @@ export class PhoneFirebaseService {
 
     private keepProject(project: PhoneFirebaseProject): void {
         this.project.set(project);
-        try {
-            if (project === NO_PROJECT) localStorage.removeItem(PROJECT_KEY);
-            else localStorage.setItem(PROJECT_KEY, JSON.stringify(project));
-        } catch {
-            // Not kept: the fields are typed again after the next start.
-        }
+        writeProject(project);
     }
-}
-
-function readProject(): PhoneFirebaseProject {
-    try {
-        const kept = JSON.parse(
-            localStorage.getItem(PROJECT_KEY) ?? '{}'
-        ) as Partial<Record<keyof PhoneFirebaseProject, unknown>> | null;
-        const text = (value: unknown): string =>
-            typeof value === 'string' ? value : '';
-        return {
-            apiKey: text(kept?.apiKey),
-            databaseUrl: text(kept?.databaseUrl),
-            email: text(kept?.email),
-            readAt: typeof kept?.readAt === 'number' ? kept.readAt : 0,
-            held: kept?.held === true,
-        };
-    } catch {
-        return NO_PROJECT;
-    }
-}
-
-/**
- * The block « firebaseConfig » of the Firebase console, pasted whole in the
- * first field: 39 random characters and an address are not to be typed on a
- * phone. `null`: a plain key.
- */
-export function pastedProject(
-    text: string
-): { readonly apiKey: string; readonly databaseUrl: string } | null {
-    const valueOf = (name: string): string =>
-        new RegExp(`${name}["']?\\s*:\\s*["']([^"']+)["']`, 'i').exec(
-            text
-        )?.[1] ?? '';
-    const apiKey = valueOf('apiKey');
-    return apiKey === ''
-        ? null
-        : { apiKey, databaseUrl: valueOf('databaseURL') };
 }

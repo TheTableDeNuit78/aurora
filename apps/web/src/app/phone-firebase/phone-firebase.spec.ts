@@ -19,6 +19,8 @@ import type {
     PhoneBackup,
     PhoneBackupAccount,
     PhoneHeardTitle,
+    PhoneListenDeps,
+    PhoneReader,
     readPhoneBackup,
     readPhoneHeard,
     sendPhoneMarks,
@@ -70,7 +72,21 @@ const sendMarks = jest.fn<
     ReturnType<typeof sendPhoneMarks>,
     Parameters<typeof sendPhoneMarks>
 >();
+/** What hears the PCs (5.1): tested against their own code (electron-backend,
+ *  `phone-backup-read.spec.ts`). */
+class FakeListen {
+    hasNews = false;
+    readonly start = jest.fn();
+    readonly pause = jest.fn();
+    readonly stop = jest.fn();
+    constructor(readonly deps: PhoneListenDeps) {
+        listens.push(this);
+    }
+}
+const listens: FakeListen[] = [];
 jest.unstable_mockModule('@iptvnator/shared/firebase-backup/phone', () => ({
+    PHONE_BACKUP_BRANCHES: { position: 'positions' },
+    PhoneListen: FakeListen,
     readPhoneBackup: readBackup,
     readPhoneHeard: readHeard,
     sendPhoneMarks: sendMarks,
@@ -111,6 +127,7 @@ const { connectPhoneFirebase, forgetPhoneFirebase, rereadPhoneFirebase } =
 const { readHeardOfTheDay } = await import('./phone-heard');
 const { clearGestures, gesturesOwner, noteGestures, waitingGestures } =
     await import('./phone-gestures');
+const { PhoneListening } = await import('./phone-listening');
 const { PhoneSender } = await import('./phone-outgoing');
 
 /** The app's word on its network: what is heavy waits for the Wi-Fi (4.16). */
@@ -787,6 +804,133 @@ describe('The phone reads its Firebase backup', () => {
         });
     });
 
+    // 5.1: what he does on his PCs comes while the app is on screen.
+    it('reads what it heard before the network, and says once the app has it, an account refused too', async () => {
+        const connection = await connected();
+        const heard: PhoneReader = { read: jest.fn() };
+        const taken = jest.fn();
+        const asked = (may: boolean) =>
+            rereadPhoneFirebase(
+                TestBed.inject(Injector),
+                SIGN_IN,
+                connection,
+                async () => may,
+                () => ({ client: heard, taken })
+            );
+        readBackup.mockResolvedValue(backup({ accounts: [account(1, 2)] }));
+        await asked(false);
+        expect(readBackup.mock.calls[1][0]).toBe(heard);
+        expect(taken).not.toHaveBeenCalled();
+        importText.mockResolvedValue(restored({ failed: 1 }));
+        expect(await asked(true)).toMatchObject({ outcome: 'partly' });
+        expect(taken).toHaveBeenCalledTimes(1);
+    });
+
+    describe('and what he does on his PCs, as it is heard', () => {
+        const onNews = jest.fn();
+        let listening: InstanceType<typeof PhoneListening>;
+        let listen: FakeListen;
+
+        beforeEach(() => {
+            jest.useFakeTimers();
+            onNews.mockReset();
+            listens.length = 0;
+            listening = new PhoneListening('his backup', SIGN_IN, {
+                connection: () => null,
+                onSession: () => undefined,
+                onRefused: () => undefined,
+                onNews,
+            });
+            [listen] = listens;
+            listening.start();
+        });
+
+        afterEach(() => {
+            jest.useRealTimers();
+        });
+
+        const hears = (...branches: readonly string[]) => {
+            listen.hasNews = true;
+            for (const branch of branches) listen.deps.news(branch);
+        };
+        /** How many times it asked to take, after so many seconds. */
+        const after = (seconds: number): number => {
+            jest.advanceTimersByTime(seconds * 1_000);
+            return onNews.mock.calls.length;
+        };
+        const ends = (taken: boolean, more = false) => {
+            listen.hasNews = more;
+            listening.readingEnded(taken);
+        };
+
+        it('takes a favourite a second later, and a place in a film once a minute', () => {
+            hears('favorites', 'recent');
+            expect(after(0.9)).toBe(0);
+            expect(after(0.1)).toBe(1);
+            ends(true);
+            hears('positions');
+            expect(after(30)).toBe(1);
+            // Not at the end of the film's minute.
+            hears('favorites');
+            expect(after(1)).toBe(2);
+            ends(true);
+            hears('positions');
+            expect(after(59)).toBe(2);
+            expect(after(1)).toBe(3);
+            // One more came during the reading.
+            ends(true, true);
+            expect(after(4)).toBe(3);
+            expect(after(1)).toBe(4);
+            // The network fell: never a reading a second.
+            ends(false, true);
+            expect(after(59)).toBe(4);
+            expect(after(1)).toBe(5);
+        });
+
+        it('takes nothing behind, and closes its streams after a minute there, even stopped by Android', () => {
+            hears('favorites');
+            listening.pause();
+            hears('recent');
+            expect(after(59)).toBe(0);
+            // Back from another app: they never closed.
+            listening.start();
+            expect(listen.pause).not.toHaveBeenCalled();
+            expect(after(1)).toBe(1);
+
+            ends(true);
+            listening.pause();
+            after(60);
+            expect(listen.pause).toHaveBeenCalledTimes(1);
+            listening.start();
+            listen.pause.mockClear();
+            listen.start.mockClear();
+
+            listening.pause();
+            // Not one of its timers ran meanwhile.
+            jest.setSystemTime(Date.now() + 10 * 60_000);
+            listening.start();
+            expect(listen.pause).toHaveBeenCalledTimes(1);
+            expect(listen.pause.mock.invocationCallOrder[0]).toBeLessThan(
+                listen.start.mock.invocationCallOrder[0]
+            );
+            after(120);
+            expect(listen.pause).toHaveBeenCalledTimes(1);
+
+            // The internet is back: not at the end of a wait of a minute.
+            listening.start(true);
+            expect(listen.pause).toHaveBeenCalledTimes(2);
+            expect(listen.start).toHaveBeenCalledTimes(2);
+        });
+
+        it('says nothing more once he left this backup', () => {
+            hears('favorites');
+            listening.stop();
+            expect(after(120)).toBe(0);
+            expect(listen.stop).toHaveBeenCalledTimes(1);
+            expect(() => listen.deps.session()).toThrow('signed-out');
+        });
+    });
+
     // 5.1: what he does on this phone leaves for the backup.
     describe('and what he did on this phone', () => {
         type Child = PhoneBackupAccount['children'][number];
@@ -948,6 +1092,10 @@ describe('The phone reads its Firebase backup', () => {
                     connection: () => now,
                     onSession: () => undefined,
                     onRefused: refused,
+                    // What his PCs' streams said, while the app is on screen.
+                    heard: () => ({
+                        read: jest.fn().mockResolvedValue({ value: DAY }),
+                    }),
                 }
             );
             // Nothing waits: Firebase is asked nothing.
@@ -990,6 +1138,9 @@ describe('The phone reads its Firebase backup', () => {
                 told['values'] = marks.map((mark) => deps.valueOf(mark));
                 told['device'] = deps.deviceId;
                 told['clock'] = deps.clockOffsetMs;
+                told['there'] = (
+                    await deps.client.read(deps.session, [])
+                ).value;
                 told['key'] = await deps.checkKey?.(deps.session, true);
                 const before = deps.stopped?.();
                 await deps.clearMarks(marks);
@@ -1009,6 +1160,7 @@ describe('The phone reads its Firebase backup', () => {
                 ],
                 device: expect.stringMatching(/^phone-./),
                 clock: expect.any(Number),
+                there: DAY,
                 key: expect.objectContaining({ right: true }),
                 stopped: [false, true],
             });

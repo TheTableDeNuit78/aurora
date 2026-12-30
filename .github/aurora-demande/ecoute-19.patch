@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-listening.ts b/apps/web/src/app/phone-firebase/phone-listening.ts
+index 3776c5777..14ee1e133 100644
+--- a/apps/web/src/app/phone-firebase/phone-listening.ts
++++ b/apps/web/src/app/phone-firebase/phone-listening.ts
+@@ -102,7 +102,7 @@ export class PhoneListening {
+     start(anew = false): void {
+         // Android stopped the app before it closed them: cut since, they
+         // would pass for up to date.
+-        if (anew || Date.now() >= this.closeAt) this.listen.pause();
++        if (anew) this.listen.pause();
+         this.keepOpen();
+         this.on = true;
+         this.listen.start();

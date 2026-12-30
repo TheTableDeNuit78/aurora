@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-heard-start.ts b/apps/web/src/app/phone-firebase/phone-heard-start.ts
+index a9057b920..6f6d57999 100644
+--- a/apps/web/src/app/phone-firebase/phone-heard-start.ts
++++ b/apps/web/src/app/phone-firebase/phone-heard-start.ts
+@@ -50,7 +50,6 @@ export function providePhoneHeardTitles(): EnvironmentProviders {
+         window.addEventListener('online', () =>
+             ask((firebase) => {
+                 void firebase.retrySend();
+-                void firebase.listen(true);
+             })
+         );
+     });

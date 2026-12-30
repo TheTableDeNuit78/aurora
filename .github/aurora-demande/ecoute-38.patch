@@ -1,0 +1,12 @@
+diff --git a/libs/shared/firebase-backup/src/lib/backup-streams.ts b/libs/shared/firebase-backup/src/lib/backup-streams.ts
+index 5ad7d6265..347808c66 100644
+--- a/libs/shared/firebase-backup/src/lib/backup-streams.ts
++++ b/libs/shared/firebase-backup/src/lib/backup-streams.ts
+@@ -353,7 +353,6 @@ export class BackupStreams {
+             if (branch.stream === null || !this.live) return;
+             this.deps.log?.(`the stream of ${branch.name} went silent`);
+             this.close(branch);
+-            this.failed(branch, 'timeout');
+         }, this.deps.idleMs ?? BACKUP_LISTEN_IDLE_MS);
+     }
+ 

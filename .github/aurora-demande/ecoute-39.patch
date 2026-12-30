@@ -1,0 +1,12 @@
+diff --git a/libs/shared/firebase-backup/src/lib/backup-streams.ts b/libs/shared/firebase-backup/src/lib/backup-streams.ts
+index 5ad7d6265..f1487a2e4 100644
+--- a/libs/shared/firebase-backup/src/lib/backup-streams.ts
++++ b/libs/shared/firebase-backup/src/lib/backup-streams.ts
+@@ -230,7 +230,6 @@ export class BackupStreams {
+ 
+     /** The session to open with: one renewal at a time for every stream. */
+     private ready(renew: string | null): Promise<FirebaseSession> {
+-        if (this.renewing !== null) return this.renewing;
+         const current = this.deps.session();
+         const asked =
+             renew !== null && current.idToken === renew

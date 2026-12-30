@@ -53,7 +53,11 @@ export interface PhoneSenderHost {
     readonly onSession: (session: FirebaseSession) => void;
     /** Only signing in again ends it: this sender sends nothing more. */
     readonly onRefused: (error: string) => void;
+    /** Reads what the app heard of his PCs (`phone-listening`), if it does. */
+    readonly heard?: (client: PhoneReader) => PhoneReader | undefined;
 }
+
+type PhoneReader = Pick<FirebaseRestClient, 'read'>;
 
 const NOTHING: BackupSendResult = {
     sent: 0,
@@ -88,7 +92,7 @@ export class PhoneSender {
             client: () => (this.session === null ? null : this.client),
             session: () => this.session as FirebaseSession,
             onSession: (session) => this.renewed(session),
-            deviceId,
+            deviceId: phoneDeviceId,
         });
         this.schedule = new BackupSchedule({
             send: () => this.send(),
@@ -151,11 +155,17 @@ export class PhoneSender {
             };
         }
         const guard = this.guardOf(connection.key);
+        const { client } = this;
         return sendPhoneMarks({
-            client: this.client,
+            client: {
+                // The dates of the places it writes, known already while the
+                // app hears his PCs: not one request more.
+                read: (this.host.heard?.(client) ?? client).read.bind(client),
+                update: client.update.bind(client),
+            },
             session: this.session,
             onSession: (session) => this.renewed(session),
-            deviceId: deviceId(),
+            deviceId: phoneDeviceId(),
             clockOffsetMs: this.clock.offsetMs,
             marks,
             valueOf: (mark) => {
@@ -222,7 +232,7 @@ export class PhoneSender {
 }
 
 /** This phone, written beside each change; nothing of his is in it. */
-function deviceId(): string {
+export function phoneDeviceId(): string {
     try {
         const kept = localStorage.getItem(DEVICE_KEY);
         if (kept) return kept;

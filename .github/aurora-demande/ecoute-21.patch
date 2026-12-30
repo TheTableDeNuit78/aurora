@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-listening.ts b/apps/web/src/app/phone-firebase/phone-listening.ts
+index 3776c5777..1ea238810 100644
+--- a/apps/web/src/app/phone-firebase/phone-listening.ts
++++ b/apps/web/src/app/phone-firebase/phone-listening.ts
+@@ -107,7 +107,6 @@ export class PhoneListening {
+         this.on = true;
+         this.listen.start();
+         // Heard before they closed: they will not say it twice.
+-        if (this.hasNews) this.later(APART_MS);
+     }
+ 
+     /** It is behind: nothing is taken any more, and they close if it stays. */

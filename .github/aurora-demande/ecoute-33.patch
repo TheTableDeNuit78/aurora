@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-firebase.service.ts b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+index 61c0cc69f..7ccc04e81 100644
+--- a/apps/web/src/app/phone-firebase/phone-firebase.service.ts
++++ b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+@@ -168,7 +168,7 @@ export class PhoneFirebaseService {
+         await this.woken;
+         const project = this.project();
+         const owner = gesturesOwner(project);
+-        if (this.connection === null || document.hidden) return;
++        if (this.connection === null) return;
+         if (!this.heardOf(owner)) {
+             try {
+                 const { PhoneListening } = await import('./phone-listening');

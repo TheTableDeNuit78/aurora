@@ -1,339 +1,113 @@
 {
- "source": "80c013da18caae8c8eedf70b0cd2ca7e25f9e1bc",
+ "source": "aca325d5ac1d2d05fe9f0cd31c59ad42f21e5a6d",
  "lots": [
   "commit",
-  "pas2-fausses.cjs"
+  "pas3-fausses.cjs"
  ],
- "base": "69d14f1441c0435df806d2bd792195608224d289",
+ "base": "80c013da18caae8c8eedf70b0cd2ca7e25f9e1bc",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/services/firebase-backup/backup-key.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-old-key.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-password-change.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-runner.key-heard.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-service.password.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-heard-apart.sqlite.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-listen-newest.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-listen-runner.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-listen-start.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-listen.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-network.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-restore-heard-link.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-runner.network.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-runner.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-send-catchup.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-service.network.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-service.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs-listen.sqlite.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs-race.sqlite.spec.ts",
    "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs.sqlite.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/firebase-rest-client.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/firebase-stream-client.fake.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/firebase-stream-client.spec.ts",
    "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts",
    "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts",
    "apps/web/src/app/phone-firebase/phone-firebase.spec.ts",
-   "apps/web/src/app/settings/backup-file-import.spec.ts",
-   "apps/web/src/app/settings/settings-backup.facade.spec.ts",
-   "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-catalog-cache.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-cold-vod-favorite.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-collection-availability.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-collection-identity.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.storage.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-favorite-actions.spec.ts",
-   "libs/services/src/lib/playlist-backup.service.activity-export.spec.ts",
-   "libs/services/src/lib/playlist-backup.service.pwa-xtream.spec.ts",
-   "libs/services/src/lib/playlist-backup.service.stalker-activity.spec.ts",
-   "libs/services/src/lib/pwa-xtream-backup-storage.progress.spec.ts"
+   "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "gestes-1",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
-    ],
-    "tombe": "takes no title off for the 51st watched, nor for an account that leaves the phone",
-    "dit": "le 51e vu en ôte un au PC"
-   },
-   {
-    "id": "gestes-2",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
-    ],
-    "tombe": "takes no title off for the 51st watched, nor for an account that leaves the phone",
-    "dit": "le compte ôté du téléphone ôte ses titres au PC (la règle)"
-   },
-   {
-    "id": "gestes-3",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.storage.spec.ts"
-    ],
-    "tombe": "reads and writes favorites through it, not localStorage",
-    "dit": "le compte ôté du téléphone ôte ses favoris au PC (l’appel)"
-   },
-   {
-    "id": "gestes-4",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.storage.spec.ts"
-    ],
-    "tombe": "reads and writes favorites through it, not localStorage",
-    "dit": "le compte ôté du téléphone ôte ses vus au PC (l’appel)"
-   },
-   {
-    "id": "gestes-5",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.storage.spec.ts"
-    ],
-    "tombe": "reads and writes favorites through it, not localStorage",
-    "dit": "le compte ôté du téléphone ôte ses reprises au PC (l’appel)"
-   },
-   {
-    "id": "gestes-6",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
-    ],
-    "tombe": "waits as one gesture a title, the last one, for one backup at a time",
-    "dit": "les gestes d’une sauvegarde partent dans une autre"
-   },
-   {
-    "id": "gestes-7",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
-    ],
-    "tombe": "waits as one gesture a title, the last one, for one backup at a time",
-    "dit": "un geste venu pendant l’envoi est oublié"
-   },
-   {
-    "id": "gestes-8",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
-    ],
-    "tombe": "keeps off what he took off here, its deletion still waiting, until a PC puts it back",
-    "dit": "un titre ôté ici revient avant que son retrait soit parti"
-   },
-   {
-    "id": "gestes-9",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
-    ],
-    "tombe": "keeps off what he took off here, its deletion still waiting, until a PC puts it back",
-    "dit": "remis ensuite par un PC, il ne revient jamais"
-   },
-   {
-    "id": "gestes-10",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
-    ],
-    "tombe": "leaves what the backup has not, or older, at its own date, and only once",
-    "dit": "comparé à la milliseconde, tout repart à chaque ouverture"
-   },
-   {
-    "id": "gestes-11",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
-    ],
-    "tombe": "leaves what the backup has not, or older, at its own date, and only once",
-    "dit": "un favori sans date reste pour toujours"
-   },
-   {
-    "id": "gestes-12",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
-    ],
-    "tombe": "leaves what the backup has not, or older, at its own date, and only once",
-    "dit": "la date des favoris d’ici n’est pas relue"
-   },
-   {
-    "id": "gestes-13",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
-    ],
-    "tombe": "leaves what the backup has not, or older, at its own date, and only once",
-    "dit": "ce que Firebase n’a pas ne part jamais"
-   },
-   {
-    "id": "gestes-14",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
-    ],
-    "tombe": "is, after a reading, what is newer here to the second, or nowhere there",
-    "dit": "tout repart, même pareil là-bas"
-   },
-   {
-    "id": "gestes-15",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
-    ],
-    "tombe": "is, after a reading, what is newer here to the second, or nowhere there",
-    "dit": "ôté au PC, il y revient"
-   },
-   {
-    "id": "gestes-16",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
-    ],
-    "tombe": "is, after a reading, what is newer here to the second, or nowhere there",
-    "dit": "de deux comptes du PC, le plus vieux mot gagne"
-   },
-   {
-    "id": "gestes-17",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
-    ],
-    "tombe": "leaves by the names and in the values of the PC’s own rows",
-    "dit": "la date écrite comme le téléphone, pas comme le PC"
-   },
-   {
-    "id": "gestes-18",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
-    ],
-    "tombe": "leaves by the names and in the values of the PC’s own rows",
-    "dit": "un favori sans nom part quand même"
-   },
-   {
-    "id": "gestes-19",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
-    ],
-    "tombe": "sends it where the backup has the account, by Firebase’s clock, until he signs out",
-    "dit": "l’heure de Firebase oubliée"
-   },
-   {
-    "id": "gestes-20",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
-    ],
-    "tombe": "sends it where the backup has the account, by Firebase’s clock, until he signs out",
-    "dit": "un favori sans nom ôté de la file"
-   },
-   {
-    "id": "gestes-21",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
-    ],
-    "tombe": "sends it where the backup has the account, by Firebase’s clock, until he signs out",
-    "dit": "les gestes d’un compte parti restent pour toujours"
-   },
-   {
-    "id": "gestes-22",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
-    ],
-    "tombe": "sends it where the backup has the account, by Firebase’s clock, until he signs out",
-    "dit": "un compte que la sauvegarde n’a pas part n’importe où"
-   },
-   {
-    "id": "gestes-23",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
-    ],
-    "tombe": "sends it where the backup has the account, by Firebase’s clock, until he signs out",
-    "dit": "déconnecté pendant l’envoi, il continue"
-   },
-   {
-    "id": "gestes-24",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
-    ],
-    "tombe": "sends it where the backup has the account, by Firebase’s clock, until he signs out",
-    "dit": "le refus ne se dit pas"
-   },
-   {
-    "id": "gestes-25",
-    "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
-    ],
-    "tombe": "leaves as he does it, at once behind, and once the internet is back",
-    "dit": "derrière, le geste attend 30 s"
-   },
-   {
-    "id": "gestes-26",
-    "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
-    ],
-    "tombe": "leaves as he does it, at once behind, and once the internet is back",
-    "dit": "le retour d’internet n’envoie rien"
-   },
-   {
-    "id": "gestes-27",
-    "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
-    ],
-    "tombe": "is this phone’s alone once he signed out",
-    "dit": "« Se déconnecter » garde la file"
-   },
-   {
-    "id": "gestes-28",
-    "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
-    ],
-    "tombe": "is this phone’s alone once he signed out",
-    "dit": "jamais connecté, il note quand même"
-   },
-   {
-    "id": "gestes-29",
-    "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
-    ],
-    "tombe": "waits while his password is asked again, and leaves once it is typed",
-    "dit": "l’envoyeur d’avant déconnecte le nouveau"
-   },
-   {
-    "id": "gestes-30",
-    "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
-    ],
-    "tombe": "keeps a session it renewed, and stops no quiet reading",
-    "dit": "la session renouvelée n’est pas gardée"
-   },
-   {
-    "id": "gestes-31",
-    "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
-    ],
-    "tombe": "keeps a session it renewed, and stops no quiet reading",
-    "dit": "la session d’un autre compte est prise"
-   },
-   {
-    "id": "gestes-32",
-    "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
-    ],
-    "tombe": "keeps a session it renewed, and stops no quiet reading",
-    "dit": "une session gardée coupe la relecture"
-   },
-   {
-    "id": "gestes-33",
-    "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
-    ],
-    "tombe": "starts with the app, then at each of its returns",
-    "dit": "relue avant d’avoir envoyé"
-   },
-   {
-    "id": "gestes-34",
-    "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
-    ],
-    "tombe": "is noted from the start of the app, by its lists alone",
-    "dit": "les listes ne sont pas écoutées"
-   },
-   {
-    "id": "gestes-35",
-    "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
-    ],
-    "tombe": "is noted from the start of the app, by its lists alone",
-    "dit": "internet revenu, rien n’est retenté"
-   },
-   {
-    "id": "gestes-36",
+    "id": "ecoute-1",
     "specs": [
      "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
     ],
-    "tombe": "writes at the PC’s own places: what is newer there stays, a deletion keeps its date",
-    "dit": "un geste plus vieux écrase celui d’un PC"
+    "tombe": "reads the four branches it hears with no request, as the network gives them, and nothing else for a PC’s news",
+    "dit": "les catégories ne sont plus écoutées"
    },
    {
-    "id": "gestes-37",
+    "id": "ecoute-2",
     "specs": [
      "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
     ],
-    "tombe": "writes at the PC’s own places: what is newer there stays, a deletion keeps its date",
-    "dit": "un identifiant écrit ailleurs que le PC"
+    "tombe": "reads the four branches it hears with no request, as the network gives them, and nothing else for a PC’s news",
+    "dit": "lu pendant que les flux s’ouvrent, sans les attendre"
    },
    {
-    "id": "gestes-38",
+    "id": "ecoute-3",
+    "specs": [
+     "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
+    ],
+    "tombe": "reads the four branches it hears with no request, as the network gives them, and nothing else for a PC’s news",
+    "dit": "une nouvelle du PC relit tout par le réseau"
+   },
+   {
+    "id": "ecoute-4",
+    "specs": [
+     "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
+    ],
+    "tombe": "reads the four branches it hears with no request, as the network gives them, and nothing else for a PC’s news",
+    "dit": "pris, c’est encore une nouvelle : relu sans fin"
+   },
+   {
+    "id": "ecoute-5",
+    "specs": [
+     "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
+    ],
+    "tombe": "reads the four branches it hears with no request, as the network gives them, and nothing else for a PC’s news",
+    "dit": "ce qui change pendant la lecture se perd"
+   },
+   {
+    "id": "ecoute-6",
+    "specs": [
+     "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
+    ],
+    "tombe": "gives a send the dates it heard, and is not told of what this phone sent",
+    "dit": "ce que ce téléphone envoie le réveille"
+   },
+   {
+    "id": "ecoute-7",
+    "specs": [
+     "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
+    ],
+    "tombe": "tells, opened again, what changed meanwhile, and reads by the network a branch it lost",
+    "dit": "rouvert, tout est une nouvelle"
+   },
+   {
+    "id": "ecoute-8",
+    "specs": [
+     "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
+    ],
+    "tombe": "tells, opened again, what changed meanwhile, and reads by the network a branch it lost",
+    "dit": "un effacement garde ce qui était là"
+   },
+   {
+    "id": "ecoute-9",
+    "specs": [
+     "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
+    ],
+    "tombe": "tells, opened again, what changed meanwhile, and reads by the network a branch it lost",
+    "dit": "un flux fermé passe pour à jour"
+   },
+   {
+    "id": "ecoute-10",
     "specs": [
      "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
     ],
@@ -341,7 +115,7 @@
     "dit": "au-delà de vingt gestes, une demande chacun"
    },
    {
-    "id": "gestes-39",
+    "id": "ecoute-11",
     "specs": [
      "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
     ],
@@ -349,40 +123,285 @@
     "dit": "un geste fait pendant l’envoi part sans regarder là-bas"
    },
    {
-    "id": "gestes-40",
+    "id": "ecoute-12",
     "specs": [
      "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
     ],
-    "tombe": "writes nothing more once his password changed on a PC",
-    "dit": "un favori fait confiance à une vieille preuve de la clé"
+    "tombe": "asks once for all past twenty gestures, dates them by Firebase’s clock, and leaves for the next send what he does meanwhile",
+    "dit": "la borne prise après la lecture"
+   },
+   {
+    "id": "ecoute-13",
+    "specs": [
+     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
+    ],
+    "tombe": "takes a favourite a second later, and a place in a film once a minute",
+    "dit": "une place dans un film, reprise toutes les 5 s"
+   },
+   {
+    "id": "ecoute-14",
+    "specs": [
+     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
+    ],
+    "tombe": "takes a favourite a second later, and a place in a film once a minute",
+    "dit": "un favori attend la minute du film"
+   },
+   {
+    "id": "ecoute-15",
+    "specs": [
+     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
+    ],
+    "tombe": "takes a favourite a second later, and a place in a film once a minute",
+    "dit": "sans réseau, une lecture toutes les 5 s"
+   },
+   {
+    "id": "ecoute-16",
+    "specs": [
+     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
+    ],
+    "tombe": "takes a favourite a second later, and a place in a film once a minute",
+    "dit": "ce qui est venu pendant une lecture attend la suivante"
+   },
+   {
+    "id": "ecoute-17",
+    "specs": [
+     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
+    ],
+    "tombe": "takes nothing behind, and closes its streams after a minute there, even stopped by Android",
+    "dit": "derrière, il prend quand même"
+   },
+   {
+    "id": "ecoute-18",
+    "specs": [
+     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
+    ],
+    "tombe": "takes nothing behind, and closes its streams after a minute there, even stopped by Android",
+    "dit": "derrière, les flux restent ouverts toute la nuit"
+   },
+   {
+    "id": "ecoute-19",
+    "specs": [
+     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
+    ],
+    "tombe": "takes nothing behind, and closes its streams after a minute there, even stopped by Android",
+    "dit": "arrêtés par Android, des flux morts passent pour ouverts"
+   },
+   {
+    "id": "ecoute-20",
+    "specs": [
+     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
+    ],
+    "tombe": "takes nothing behind, and closes its streams after a minute there, even stopped by Android",
+    "dit": "internet revenu, une minute d’attente reste"
+   },
+   {
+    "id": "ecoute-21",
+    "specs": [
+     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
+    ],
+    "tombe": "takes nothing behind, and closes its streams after a minute there, even stopped by Android",
+    "dit": "ce qui est venu avant la fermeture se perd"
+   },
+   {
+    "id": "ecoute-22",
+    "specs": [
+     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
+    ],
+    "tombe": "says nothing more once he left this backup",
+    "dit": "parti de cette sauvegarde, il écoute encore"
+   },
+   {
+    "id": "ecoute-23",
+    "specs": [
+     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
+    ],
+    "tombe": "reads what it heard before the network, and says once the app has it, an account refused too",
+    "dit": "ce qu’il a entendu ne sert pas"
+   },
+   {
+    "id": "ecoute-24",
+    "specs": [
+     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
+    ],
+    "tombe": "reads what it heard before the network, and says once the app has it, an account refused too",
+    "dit": "pas pris, dit pris quand même"
+   },
+   {
+    "id": "ecoute-25",
+    "specs": [
+     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
+    ],
+    "tombe": "reads what it heard before the network, and says once the app has it, an account refused too",
+    "dit": "un compte refusé se relit chaque minute"
+   },
+   {
+    "id": "ecoute-26",
+    "specs": [
+     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
+    ],
+    "tombe": "sends it where the backup has the account, by Firebase’s clock, until he signs out",
+    "dit": "ses envois demandent les dates par le réseau"
+   },
+   {
+    "id": "ecoute-27",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": "comes as he does it, whatever the hour of the last reading",
+    "dit": "« Relire » ne redemande pas tout"
+   },
+   {
+    "id": "ecoute-28",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": "comes as he does it, whatever the hour of the last reading",
+    "dit": "une nouvelle attend la minute de la relecture"
+   },
+   {
+    "id": "ecoute-29",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": "comes as he does it, whatever the hour of the last reading",
+    "dit": "une nouvelle du PC relit aussi les comptes"
+   },
+   {
+    "id": "ecoute-30",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": "comes as he does it, whatever the hour of the last reading",
+    "dit": "la fin d’une lecture ne se dit pas"
+   },
+   {
+    "id": "ecoute-31",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": "leaves on the card what « Relire » said, until something new comes",
+    "dit": "rien de neuf efface ce que dit la carte"
+   },
+   {
+    "id": "ecoute-32",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": "gives his own gestures the dates it heard",
+    "dit": "ses envois ne savent rien de l’écoute"
+   },
+   {
+    "id": "ecoute-33",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": "stops once he signs out, or his password changed on a PC",
+    "dit": "cachée, l’app écoute"
+   },
+   {
+    "id": "ecoute-34",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": "stops once he signs out, or his password changed on a PC",
+    "dit": "déconnecté, l’écoute reste"
+   },
+   {
+    "id": "ecoute-35",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": "stops once he signs out, or his password changed on a PC",
+    "dit": "l’écoute d’avant déconnecte la nouvelle"
+   },
+   {
+    "id": "ecoute-36",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": "starts with the app, then at each of its returns",
+    "dit": "derrière, les flux ne se ferment pas"
+   },
+   {
+    "id": "ecoute-37",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": "starts with the app, then at each of its returns",
+    "dit": "internet revenu, les flux attendent"
+   },
+   {
+    "id": "ecoute-38",
+    "specs": [
+     "apps/electron-backend/src/app/services/firebase-backup/backup-listen.spec.ts"
+    ],
+    "tombe": "a stream silent for 90 s (no keep-alive): closed, then reopened",
+    "dit": "un flux muet reste ouvert pour toujours"
+   },
+   {
+    "id": "ecoute-39",
+    "specs": [
+     "apps/electron-backend/src/app/services/firebase-backup/backup-listen.spec.ts"
+    ],
+    "tombe": "every stream revoked at once: one renewal for all",
+    "dit": "chaque flux renouvelle la session pour lui"
+   },
+   {
+    "id": "ecoute-40",
+    "specs": [
+     "apps/electron-backend/src/app/services/firebase-backup/backup-listen.spec.ts"
+    ],
+    "tombe": "a stream denied (HTTP 403): refused, nothing reopens",
+    "dit": "refusé, il se rouvre pour toujours"
+   },
+   {
+    "id": "ecoute-41",
+    "specs": [
+     "apps/electron-backend/src/app/services/firebase-backup/backup-listen.spec.ts"
+    ],
+    "tombe": "the first put (the whole branch) and a multi-path patch: each place of another PC, once",
+    "dit": "un envoi de plusieurs places n’est pas lu"
+   },
+   {
+    "id": "ecoute-42",
+    "specs": [
+     "apps/electron-backend/src/app/services/firebase-backup/backup-send-catchup.spec.ts"
+    ],
+    "tombe": "its streams just opened: the send waits for their first events; the other PC newer on 5 → 5 never sent, 6 sent",
+    "dit": "l’envoi n’attend pas les flux"
+   },
+   {
+    "id": "ecoute-43",
+    "specs": [
+     "apps/electron-backend/src/app/services/firebase-backup/firebase-stream-client.spec.ts"
+    ],
+    "tombe": "hands each event, then says the server ended it (null)",
+    "dit": "la fin dite par le serveur passe pour une panne"
    }
   ],
   "formes": [
-   "apps/electron-backend/src/app/services/firebase-backup/backup-key.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs.sqlite.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-listen-catchup.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-listen-places.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-listen.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/firebase-stream-client.ts",
    "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts",
-   "apps/web/src/app/phone-firebase/phone-backup-gestures.ts",
-   "apps/web/src/app/phone-firebase/phone-backup-lists.ts",
-   "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts",
-   "apps/web/src/app/phone-firebase/phone-backup-pins.ts",
-   "apps/web/src/app/phone-firebase/phone-backup-union.ts",
-   "apps/web/src/app/phone-firebase/phone-dates.ts",
    "apps/web/src/app/phone-firebase/phone-firebase.service.ts",
    "apps/web/src/app/phone-firebase/phone-firebase.spec.ts",
    "apps/web/src/app/phone-firebase/phone-firebase.ts",
-   "apps/web/src/app/phone-firebase/phone-gestures.ts",
    "apps/web/src/app/phone-firebase/phone-heard-start.ts",
+   "apps/web/src/app/phone-firebase/phone-listening.ts",
    "apps/web/src/app/phone-firebase/phone-outgoing.ts",
-   "apps/web/src/app/phone-firebase/phone-values.ts",
+   "apps/web/src/app/phone-firebase/phone-project.ts",
    "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-collection-storage.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.storage.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts",
-   "libs/services/src/lib/user-data-storage.ts",
-   "libs/services/src/lib/xtream-user-data-keys.ts",
+   "apps/web/src/app/settings/settings-firebase-phone.component.ts",
    "libs/shared/firebase-backup/src/index.ts",
-   "libs/shared/firebase-backup/src/lib/backup-key-guard.ts",
+   "libs/shared/firebase-backup/src/lib/backup-catchup.ts",
+   "libs/shared/firebase-backup/src/lib/backup-streams.ts",
+   "libs/shared/firebase-backup/src/lib/firebase-rest-client.ts",
+   "libs/shared/firebase-backup/src/lib/firebase-stream-client.ts",
+   "libs/shared/firebase-backup/src/lib/phone/phone-listen.ts",
    "libs/shared/firebase-backup/src/lib/phone/phone-send.ts",
+   "libs/shared/firebase-backup/src/lib/stream-places.ts",
    "libs/shared/firebase-backup/src/phone.ts"
   ]
  }

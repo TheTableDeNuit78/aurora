@@ -1,0 +1,13 @@
+diff --git a/libs/shared/firebase-backup/src/lib/phone/phone-listen.ts b/libs/shared/firebase-backup/src/lib/phone/phone-listen.ts
+index f6d980c6e..3b1a9c6af 100644
+--- a/libs/shared/firebase-backup/src/lib/phone/phone-listen.ts
++++ b/libs/shared/firebase-backup/src/lib/phone/phone-listen.ts
+@@ -190,7 +190,7 @@ export class PhoneListen {
+             // have is what changed meanwhile.
+             if (
+                 place.by !== this.deps.deviceId &&
+-                before?.get(id)?.at !== place.at
++                place.at !== -1
+             )
+                 news = true;
+             now.set(id, place);

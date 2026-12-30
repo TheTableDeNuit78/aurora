@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-firebase.ts b/apps/web/src/app/phone-firebase/phone-firebase.ts
+index cd257f5bb..997c724db 100644
+--- a/apps/web/src/app/phone-firebase/phone-firebase.ts
++++ b/apps/web/src/app/phone-firebase/phone-firebase.ts
+@@ -151,7 +151,7 @@ export function rereadPhoneFirebase(
+             mayTake
+         );
+         // An account refused too: it would be read again every minute.
+-        if (answer.ok) reading?.taken();
++        if (answer.ok && answer.outcome !== 'partly') reading?.taken();
+         return answer;
+     });
+ }

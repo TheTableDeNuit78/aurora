@@ -1,0 +1,12 @@
+diff --git a/libs/shared/firebase-backup/src/lib/phone/phone-send.ts b/libs/shared/firebase-backup/src/lib/phone/phone-send.ts
+index cf9d626e0..4072af54d 100644
+--- a/libs/shared/firebase-backup/src/lib/phone/phone-send.ts
++++ b/libs/shared/firebase-backup/src/lib/phone/phone-send.ts
+@@ -77,7 +77,6 @@ export function sendPhoneMarks<M extends PhoneMark>(
+         ...send,
+         readMarks: (limit) =>
+             marks()
+-                .filter(({ seq }) => seq <= upTo)
+                 .slice(0, limit),
+         pathOf: phoneMarkPath,
+         // As the PC's: what playback writes by itself trusts a recent check.

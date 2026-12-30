@@ -85,8 +85,9 @@ export function sendPhoneMarks<M extends PhoneMark>(
         heard: {
             caughtUp: async () => {
                 const waiting = marks();
-                there = await datesThere(deps.client, deps.session, waiting);
+                // Before the reading: what he does meanwhile is not in it.
                 for (const { seq } of waiting) upTo = Math.max(upTo, seq);
+                there = await datesThere(deps.client, deps.session, waiting);
             },
             newestAt: (path) => there.get(path),
         },

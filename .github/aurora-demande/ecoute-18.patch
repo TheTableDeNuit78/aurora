@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-listening.ts b/apps/web/src/app/phone-firebase/phone-listening.ts
+index 3776c5777..976286fa8 100644
+--- a/apps/web/src/app/phone-firebase/phone-listening.ts
++++ b/apps/web/src/app/phone-firebase/phone-listening.ts
+@@ -115,7 +115,6 @@ export class PhoneListening {
+         this.keepOpen();
+         this.forgetTimer();
+         this.closeAt = Date.now() + CLOSE_MS;
+-        this.closing = setTimeout(() => this.listen.pause(), CLOSE_MS);
+     }
+ 
+     stop(): void {

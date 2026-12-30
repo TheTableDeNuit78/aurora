@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-listening.ts b/apps/web/src/app/phone-firebase/phone-listening.ts
+index 3776c5777..65f4a1f66 100644
+--- a/apps/web/src/app/phone-firebase/phone-listening.ts
++++ b/apps/web/src/app/phone-firebase/phone-listening.ts
+@@ -136,7 +136,7 @@ export class PhoneListening {
+      */
+     readingEnded(taken: boolean): void {
+         this.last = Date.now();
+-        if (this.hasNews) this.later(taken ? APART_MS : PLACES_APART_MS);
++        if (this.hasNews) this.later(taken ? APART_MS : APART_MS);
+     }
+ 
+     private later(apartMs: number): void {
