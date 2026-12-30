@@ -1,27 +1,7 @@
 {
- "source": "3c89a5dd7ed0181c63e4c08a2cb80802db5b4d06",
+ "source": "9a5561cab9ef1a34e346810563e2334277f105aa",
  "lots": [],
  "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-card-tmdb-poster.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-favorites-look.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-history-look.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-m3u-look.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
   {
    "e2e": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
    "sorte": "electron",
@@ -33,98 +13,18 @@
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-tmdb-card-namesakes-sheet.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-tmdb-card-titles.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-tmdb-title-choice.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/detail-header-back.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/detail-more-menu.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/downloads-style.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
    "e2e": "apps/electron-backend-e2e/src/favorites.e2e.ts",
    "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/sidebar-width.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/catalog-header-lists.e2e.ts",
-   "sorte": "web",
    "telephone": false
   }
  ],
  "fausses": [],
  "tours": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-card-tmdb-poster.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "ligne": 126,
-   "fois": 1,
-   "workers": 2
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-favorites-look.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "ligne": 90,
-   "fois": 1,
-   "workers": 2
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-history-look.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "ligne": 93,
-   "fois": 1,
-   "workers": 2
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-m3u-look.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "ligne": 61,
-   "fois": 1,
-   "workers": 2
-  },
-  {
    "e2e": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "ligne": 263,
-   "fois": 1,
-   "workers": 2
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "ligne": 931,
    "fois": 1,
    "workers": 2
   },
@@ -137,74 +37,10 @@
    "workers": 2
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-tmdb-card-namesakes-sheet.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "ligne": 47,
-   "fois": 1,
-   "workers": 2
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-tmdb-card-titles.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "ligne": 55,
-   "fois": 1,
-   "workers": 2
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-tmdb-title-choice.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "ligne": 47,
-   "fois": 1,
-   "workers": 2
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/detail-header-back.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "ligne": 335,
-   "fois": 1,
-   "workers": 2
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/detail-more-menu.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "ligne": 40,
-   "fois": 1,
-   "workers": 2
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/downloads-style.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "ligne": 17,
-   "fois": 1,
-   "workers": 2
-  },
-  {
    "e2e": "apps/electron-backend-e2e/src/favorites.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "ligne": 559,
-   "fois": 1,
-   "workers": 2
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/sidebar-width.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "ligne": 125,
-   "fois": 1,
-   "workers": 2
-  },
-  {
-   "e2e": "apps/web-e2e/src/catalog-header-lists.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "ligne": 89,
    "fois": 1,
    "workers": 2
   }
