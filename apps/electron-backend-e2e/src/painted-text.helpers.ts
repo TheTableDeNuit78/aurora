@@ -14,71 +14,80 @@ interface WatchedText {
  * What an item says, each time it changes, from the first picture it is in;
  * empty while its text is missing. Ask for it before the page opens.
  *
- * Read once each picture is painted, not at each change of the page: a tile
- * is built empty and told its programme 10 to 13 ms later in the same task,
- * and no picture ever shows it empty (5-DIRECT-REVENU-EMISSIONS-DES-LA-1RE-
- * IMAGE-F4: run 51503405265, twelve returns to Direct out of twelve).
+ * Read once in each picture, not at each change of the page: a tile is built
+ * empty and told its programme 10 to 13 ms later in the same task, and no
+ * picture ever shows it empty (5-DIRECT-REVENU-EMISSIONS-DES-LA-1RE-IMAGE-F4:
+ * run 51503405265, twelve returns to Direct out of twelve).
  */
-export async function watchPaintedText(
+export function watchPaintedText(
     page: Page,
     watched: WatchedText
 ): Promise<() => Promise<string[]>> {
-    const said = await page.evaluateHandle(({ items, named, text }) => {
-        const seen: string[] = [];
-        const isWatched = (item: Element): boolean => {
-            const title = item.getAttribute('title');
-            return title === null
-                ? !!item.textContent?.includes(named)
-                : title === named;
-        };
-        const painted = new MessageChannel();
-        painted.port1.onmessage = () => {
-            const item = Array.from(document.querySelectorAll(items)).find(
-                isWatched
-            );
-            if (!item) return;
-            const said = item.querySelector(text);
-            const now =
-                said?.getAttribute('data-initials') ??
-                said?.textContent?.trim() ??
-                '';
-            if (seen[seen.length - 1] !== now) seen.push(now);
-        };
-        // A message sent from a frame comes once that frame is painted.
-        const eachFrame = () => {
-            painted.port2.postMessage(0);
-            requestAnimationFrame(eachFrame);
-        };
-        requestAnimationFrame(eachFrame);
-        return seen;
-    }, watched);
-    return () => said.jsonValue();
+    return watchPictures<string>(page, watched);
 }
 
 /**
  * Where a box stands in each picture it is in, from the first one: a Back's
  * place, not the top. Ask for it before the page opens.
  */
-export async function watchPaintedTop(
+export function watchPaintedTop(
     page: Page,
     box: string
 ): Promise<() => Promise<number[]>> {
-    const tops = await page.evaluateHandle((selector) => {
-        const seen: number[] = [];
-        const painted = new MessageChannel();
-        painted.port1.onmessage = () => {
-            const top = document.querySelector(selector)?.scrollTop;
-            if (top !== undefined && seen[seen.length - 1] !== top)
-                seen.push(top);
+    return watchPictures<number>(page, { box });
+}
+
+/**
+ * Read as the picture is about to be painted, when a resize is told: every
+ * `requestAnimationFrame` has run. Not in a message received after it: a
+ * page is made in one task and filled in the next (Angular without zones),
+ * and a message between the two reads it empty and at its top, which no
+ * picture shows (5-ESSAI-ACTEUR-HAUT-DE-PAGE-861-INSTABLE-F5).
+ */
+async function watchPictures<T extends string | number>(
+    page: Page,
+    watched: WatchedText | { box: string }
+): Promise<() => Promise<T[]>> {
+    const pictures = await page.evaluateHandle((asked) => {
+        const seen: (string | number)[] = [];
+        const read = (): string | number | undefined => {
+            if ('box' in asked) {
+                return document.querySelector(asked.box)?.scrollTop;
+            }
+            const item = Array.from(
+                document.querySelectorAll(asked.items)
+            ).find((one) => {
+                const title = one.getAttribute('title');
+                return title === null
+                    ? !!one.textContent?.includes(asked.named)
+                    : title === asked.named;
+            });
+            if (!item) return undefined;
+            const said = item.querySelector(asked.text);
+            return (
+                said?.getAttribute('data-initials') ??
+                said?.textContent?.trim() ??
+                ''
+            );
         };
-        const eachFrame = () => {
-            painted.port2.postMessage(0);
-            requestAnimationFrame(eachFrame);
+        const probe = document.createElement('i');
+        probe.style.cssText = 'position: fixed; top: -9px; height: 1px';
+        document.body.append(probe);
+        new ResizeObserver(() => {
+            const now = read();
+            if (now !== undefined && seen[seen.length - 1] !== now) {
+                seen.push(now);
+            }
+        }).observe(probe);
+        let images = 0;
+        const next = () => {
+            probe.style.width = `${1 + (++images % 2)}px`;
+            requestAnimationFrame(next);
         };
-        requestAnimationFrame(eachFrame);
+        next();
         return seen;
-    }, box);
-    return () => tops.jsonValue();
+    }, watched);
+    return () => pictures.jsonValue() as Promise<T[]>;
 }
 
 /** The page's clock, that much later: no answer of its guide is good any more. */

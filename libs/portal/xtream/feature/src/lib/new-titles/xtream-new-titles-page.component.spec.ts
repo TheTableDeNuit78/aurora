@@ -938,6 +938,11 @@ describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
             const phone = sheet(`${grid}/grid-list-phone.scss`);
             const sizes = NEW_TITLES_SIZES;
 
+            // Its own height, never its cards': the wheel lays out this page
+            // alone (5-MOLETTE-NOUVEAUTES-GRILLE-ENTIERE-F3).
+            expect(page).toContain(
+                ':host { display: block; height: 100%; overflow-y: auto; contain: strict; }'
+            );
             expect(page).toContain('.new-titles { padding: 20px 40px 40px;');
             expect(page).toContain('h1 { margin: 0; font-size: 28px;');
             expect(page).toContain('margin: 24px 0 13px;');

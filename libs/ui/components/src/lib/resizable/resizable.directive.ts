@@ -16,6 +16,7 @@ import {
     signal,
     AfterViewInit,
 } from '@angular/core';
+import { ColumnDrag } from './column-drag';
 
 const SHARED_SIDEBAR_WIDTH_KEY = 'sidebar-width';
 const SIDEBAR_WIDTH_KEY_ALIASES = new Set([
@@ -27,6 +28,8 @@ const SIDEBAR_WIDTH_KEY_ALIASES = new Set([
     'workspace-favorites-panel-width',
     'iptvnator_video_sidebar_width',
 ]);
+/** A click slips by less than this: two of them still make a double-click. */
+const DRAGGED_PX = 4;
 
 function parseStoredWidth(value: string): number | null {
     const width = parseInt(value, 10);
@@ -106,15 +109,14 @@ export class ResizableDirective
     private readonly el = inject(ElementRef<HTMLElement>);
     private readonly renderer = inject(Renderer2);
     private readonly injector = inject(Injector);
+    private readonly columnDrag = inject(ColumnDrag);
 
     constructor() {
         // Apply resizing class when dragging
         effect(() => {
             if (this.isResizing()) {
-                this.renderer.addClass(document.body, 'resizing-active');
                 this.renderer.addClass(this.el.nativeElement, 'is-resizing');
             } else {
-                this.renderer.removeClass(document.body, 'resizing-active');
                 this.renderer.removeClass(this.el.nativeElement, 'is-resizing');
             }
         });
@@ -150,7 +152,8 @@ export class ResizableDirective
     }
 
     ngOnDestroy(): void {
-        this.removeGlobalListeners();
+        // Gone while it is dragged: the page is not left under its cursor.
+        if (this.isResizing()) this.letGo();
         if (this.handleElement) {
             this.handleElement.remove();
         }
@@ -330,6 +333,7 @@ export class ResizableDirective
 
     private startResize(clientX: number): void {
         this.isResizing.set(true);
+        this.columnDrag.active.set(true);
         this.startX = clientX;
         this.startWidth = this.renderedWidth();
         this.widthBeforeResize = this.currentWidth();
@@ -361,6 +365,12 @@ export class ResizableDirective
     }
 
     private resize(clientX: number): void {
+        // The cursor, wherever the mouse goes from here (`resizable.scss`).
+        // Not from the press: the click would then end on that box, and the
+        // double-click never reach the handle.
+        if (Math.abs(clientX - this.startX) >= DRAGGED_PX) {
+            this.renderer.addClass(document.body, 'resizing-active');
+        }
         const delta =
             this.handlePosition() === 'right'
                 ? clientX - this.startX
@@ -382,14 +392,23 @@ export class ResizableDirective
     private endResize(): void {
         if (!this.isResizing()) return;
 
-        this.isResizing.set(false);
-        this.removeGlobalListeners();
+        // Let go while the mouse still moves, the last width comes in the same
+        // frame: laid out here, still held. After, the column would slide to it.
+        this.renderedWidth();
+        this.letGo();
         // A click on the handle is not a resize: persisting would save the
         // width this sidebar clamped instead of the shared one.
         if (this.currentWidth() !== this.widthBeforeResize) {
             this.persistWidth();
         }
         this.resizeEnd.emit(this.currentWidth());
+    }
+
+    private letGo(): void {
+        this.isResizing.set(false);
+        this.columnDrag.active.set(false);
+        this.renderer.removeClass(document.body, 'resizing-active');
+        this.removeGlobalListeners();
     }
 
     private removeGlobalListeners(): void {

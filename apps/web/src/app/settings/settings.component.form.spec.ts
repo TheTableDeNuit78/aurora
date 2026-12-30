@@ -61,6 +61,16 @@ describe('SettingsComponent form', () => {
         window.electron = originalElectron;
     });
 
+    /** The page closed, then a new one. */
+    const reopen = async () => {
+        fixture.destroy();
+        fixture = TestBed.createComponent(SettingsComponent);
+        component = fixture.componentInstance;
+        fixture.detectChanges();
+        await fixture.whenStable();
+    };
+    const restarts = () => component.form.restartPendingControls();
+
     // C99 A (Hugo, 20 Nov 2026 at 20:49: « c99 A »): Aurora is the only
     // theme. Appearance keeps the cover size, the titles and the order of the
     // top bar (4-20), and offers no theme to pick — no row, no vignette, no
@@ -261,11 +271,13 @@ describe('SettingsComponent form', () => {
             player: VideoPlayer.Html5Player,
             coverSize: 'large',
         };
+        // The phone app's own choice (4.43) is never in the PC's form.
+        const defaults = { ...DEFAULT_SETTINGS, phoneUpdatePeriod: undefined };
 
         it('should init default settings if previous config was not saved', async () => {
             await component.ngOnInit();
 
-            expect(component.settingsForm.value).toEqual(DEFAULT_SETTINGS);
+            expect(component.settingsForm.value).toEqual(defaults);
         });
 
         it('should get and apply custom settings', () => {
@@ -277,7 +289,7 @@ describe('SettingsComponent form', () => {
             component.form.hydrateFromStore();
 
             expect(component.settingsForm.value).toEqual({
-                ...DEFAULT_SETTINGS,
+                ...defaults,
                 ...settings,
             });
         });
@@ -629,9 +641,7 @@ describe('SettingsComponent form', () => {
                     'detailTrailerBackdrop',
                     'startupWindowMode',
                 ]);
-                expect(component.form.restartPendingControls()).toEqual([
-                    'startupWindowMode',
-                ]);
+                expect(restarts()).toEqual(['startupWindowMode']);
                 expect(window.electron.updateSettings).toHaveBeenCalledWith(
                     expect.objectContaining({
                         detailTrailerBackdrop: true,
@@ -698,7 +708,7 @@ describe('SettingsComponent form', () => {
 
                 expect(component.settingsForm.pristine).toBe(true);
                 expect(component.form.changedPaths()).toEqual([]);
-                expect(component.form.restartPendingControls()).toEqual([]);
+                expect(restarts()).toEqual([]);
                 expect(changeLanguage).toHaveBeenLastCalledWith(
                     Language.FRENCH
                 );
@@ -947,9 +957,7 @@ describe('SettingsComponent form', () => {
             await fixture.whenStable();
             fixture.detectChanges();
 
-            expect(component.form.restartPendingControls()).toEqual([
-                'startupWindowMode',
-            ]);
+            expect(restarts()).toEqual(['startupWindowMode']);
             expect(notice()).not.toBeNull();
 
             // Saving the launch value back withdraws the notice: nothing
@@ -960,7 +968,7 @@ describe('SettingsComponent form', () => {
             await fixture.whenStable();
             fixture.detectChanges();
 
-            expect(component.form.restartPendingControls()).toEqual([]);
+            expect(restarts()).toEqual([]);
             expect(notice()).toBeNull();
 
             component.settingsForm
@@ -1012,27 +1020,19 @@ describe('SettingsComponent form', () => {
             component.settingsForm.markAsDirty();
             component.onSubmit();
             await fixture.whenStable();
-            expect(component.form.restartPendingControls()).toEqual([
-                'startupWindowMode',
-            ]);
+            expect(restarts()).toEqual(['startupWindowMode']);
 
             // Leave settings and come back: the page and its form are new,
             // but the app still runs with the launch value.
-            fixture.destroy();
-            fixture = TestBed.createComponent(SettingsComponent);
-            component = fixture.componentInstance;
-            fixture.detectChanges();
-            await fixture.whenStable();
-            expect(component.form.restartPendingControls()).toEqual([
-                'startupWindowMode',
-            ]);
+            await reopen();
+            expect(restarts()).toEqual(['startupWindowMode']);
 
             // Saving the launch value back withdraws the notice here too.
             component.settingsForm.get('startupWindowMode')?.setValue('normal');
             component.settingsForm.markAsDirty();
             component.onSubmit();
             await fixture.whenStable();
-            expect(component.form.restartPendingControls()).toEqual([]);
+            expect(restarts()).toEqual([]);
         });
 
         it('discard reverts a staged cover size (regression: eager persist made it stick)', () => {
@@ -1115,6 +1115,98 @@ describe('SettingsComponent form', () => {
             expect(component.form.savedLook().coverSize).toBe('large');
             expect(trial()).toBeNull();
             expect(unsavedBar()).toBeNull();
+        });
+    });
+
+    // The mobile app, 4.61: Android closes the app without asking.
+    describe('in the phone app, closed by Android', () => {
+        const page = globalThis as { AuroraPhone?: unknown };
+        const DRAFT = 'aurora.settings.draft';
+
+        const stage = (path: string, value: unknown) => {
+            component.settingsForm.get(path)?.markAsDirty();
+            component.settingsForm.get(path)?.setValue(value);
+        };
+        const captions = () => component.settingsForm.value.showCaptions;
+
+        beforeEach(async () => {
+            page.AuroraPhone = { tell: jest.fn() };
+            await reopen();
+        });
+
+        afterEach(() => {
+            delete page.AuroraPhone;
+            localStorage.removeItem(DRAFT);
+        });
+
+        it('finds again what was changed and not saved', async () => {
+            const changes = {
+                showCaptions: !captions(),
+                showDashboard: false,
+                'dashboardRails.hero': false,
+                'tmdb.apiKey': 'a-key',
+            };
+            for (const [path, value] of Object.entries(changes))
+                stage(path, value);
+            // A setting another version had.
+            const kept = localStorage.getItem(DRAFT);
+            localStorage.setItem(DRAFT, `{"gone.away":1,${kept?.slice(1)}`);
+
+            await reopen();
+
+            expect([...component.form.changedPaths()].sort()).toEqual(
+                Object.keys(changes).sort()
+            );
+            for (const [path, value] of Object.entries(changes))
+                expect(component.settingsForm.get(path)?.value).toBe(value);
+            expect(component.settingsForm.dirty).toBe(true);
+            expect(component.settingsForm.get('dashboardRails')?.disabled).toBe(
+                true
+            );
+
+            // A browser has its own question on closing, and keeps nothing.
+            delete page.AuroraPhone;
+            await reopen();
+            expect(component.settingsForm.pristine).toBe(true);
+            localStorage.removeItem(DRAFT);
+            stage('showCaptions', !captions());
+            expect(localStorage.getItem(DRAFT)).toBeNull();
+        });
+
+        it('opens and counts on, whatever its storage does', async () => {
+            localStorage.setItem(DRAFT, '{');
+            await reopen();
+            expect(component.settingsForm.pristine).toBe(true);
+
+            const full = jest.spyOn(Storage.prototype, 'setItem');
+            full.mockImplementation(() => {
+                throw new Error('QuotaExceededError');
+            });
+            stage('showCaptions', !captions());
+            full.mockRestore();
+            expect(component.form.changedPaths()).toEqual(['showCaptions']);
+        });
+
+        it.each<[string, () => unknown]>([
+            ['saved', () => component.onSubmit()],
+            ['discarded', () => component.discardChanges()],
+            ['put back by hand', () => stage('showCaptions', !captions())],
+            [
+                'saved just before the app closed',
+                () =>
+                    settingsStore._setSettings({ showCaptions: !!captions() }),
+            ],
+        ])('brings back nothing once %s', async (_, settle) => {
+            stage('showCaptions', !captions());
+            expect(localStorage.getItem(DRAFT)).not.toBeNull();
+
+            settle();
+            await fixture.whenStable();
+            await reopen();
+
+            expect(component.form.changedPaths()).toEqual([]);
+            expect(component.settingsForm.pristine).toBe(true);
+            expect(localStorage.getItem(DRAFT)).toBeNull();
         });
     });
 

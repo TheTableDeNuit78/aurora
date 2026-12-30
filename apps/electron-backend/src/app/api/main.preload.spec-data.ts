@@ -599,6 +599,18 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [],
     },
     {
+        method: 'listOtherPlayers',
+        args: [],
+        channel: 'OTHER_PLAYER:LIST',
+        forwardedArgs: [],
+    },
+    {
+        method: 'openInOtherPlayer',
+        args: [{ playerId: 'vlc', url: 'http://tv.example/1.mkv' }],
+        channel: 'OTHER_PLAYER:OPEN',
+        forwardedArgs: [{ playerId: 'vlc', url: 'http://tv.example/1.mkv' }],
+    },
+    {
         method: 'readSoundTracks',
         args: [],
         channel: 'SOUND_TRACKS_READ',

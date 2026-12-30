@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-due.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-due.ts
+index 9e7505719..410212fa4 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-due.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-due.ts
+@@ -72,7 +72,7 @@ export function followPeriod(
+         const left = since + period - Date.now();
+         timer = setTimeout(
+             askSeen,
+-            left > 0 ? Math.min(left, period) : HELD_BACK_MS
++            left > 0 ? 2 ** 31 - 1 : HELD_BACK_MS
+         );
+     };
+ }

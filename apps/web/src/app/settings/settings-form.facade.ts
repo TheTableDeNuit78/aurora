@@ -8,7 +8,7 @@ import {
     untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormArray, FormBuilder, FormControl, FormGroup } from '@angular/forms';
+import { FormArray, FormBuilder } from '@angular/forms';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import {
     announceContentLanguageChange,
@@ -24,8 +24,6 @@ import {
     EpgViewMode,
     normalizeBarOrder,
     normalizeDashboardRailOrder,
-    normalizeXtreamUpdatePeriod,
-    type XtreamUpdatePeriod,
 } from '@iptvnator/shared/interfaces';
 import { FrenchOnlySwitchService } from './french-only-switch';
 import {
@@ -43,26 +41,14 @@ import {
 import { SettingsLaunchValuesService } from './settings-launch-values.service';
 import {
     applyEpgUrlsToFormArray,
+    chosenUpdatePeriod,
     createEpgUrlControl,
     createSettingsForm,
     createSettingsFromFormValue,
     SettingsForm,
+    withXtreamUpdatePeriod,
 } from './settings-form.utils';
-
-/**
- * « Nouveautés » (3R-NOUVEAUTES-REGLAGE, C369 1 d) beside
- * `createSettingsForm`'s controls: staged, discarded, counted and saved like
- * them (`save`). Outside that form's type, which the page and its sections
- * share: read by its name.
- */
-function withXtreamUpdatePeriod(form: SettingsForm): SettingsForm {
-    (form as FormGroup).addControl(
-        'xtreamUpdatePeriod',
-        new FormControl<XtreamUpdatePeriod>('1h', { nonNullable: true }),
-        { emitEvent: false }
-    );
-    return form;
-}
+import { createSettingsPhoneDraft } from './settings-phone-draft';
 
 type SettingsFormPatch = Parameters<SettingsForm['patchValue']>[0];
 
@@ -134,6 +120,9 @@ export class SettingsFormFacade {
      * browser PWA)
      */
     readonly epgUrl = this.form.get('epgUrl') as FormArray;
+
+    /** The changes Android may close the phone's app on (4.61). */
+    readonly phoneDraft = createSettingsPhoneDraft(this.form);
 
     /**
      * Dotted paths of the staged values that differ from the saved ones.
@@ -335,9 +324,7 @@ export class SettingsFormFacade {
                 this.form,
                 this.settingsStore.getSettings()
             ),
-            xtreamUpdatePeriod: normalizeXtreamUpdatePeriod(
-                this.form.get('xtreamUpdatePeriod')?.value
-            ),
+            ...chosenUpdatePeriod(this.form),
         };
         const frenchOnlyChanged =
             (settings.showFrenchContentOnly !== false) !==
@@ -509,7 +496,9 @@ export class SettingsFormFacade {
 
     private refreshChangedPaths(): void {
         const staged = this.form.getRawValue();
-        this.changedPaths.set(diffSettingsValues(staged, this.savedSnapshot));
+        const changed = diffSettingsValues(staged, this.savedSnapshot);
+        this.changedPaths.set(changed);
+        this.phoneDraft.keep(changed);
         this.defaultChangedPaths.set(
             diffSettingsValues(staged, this.defaultsSnapshot)
         );

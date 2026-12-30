@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
+index 270fea311..24c45e657 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
+@@ -208,7 +208,7 @@ async function askAgain(
+     // Neither the film, nor its connection, nor his finger is disturbed.
+     await untouched(owner.catalogReloadGate);
+     // During a whole film, the Wi-Fi may have gone, or the phone grown hot.
+-    if (!isDue(following, lists, since)) return;
++    if (!isDue(following, lists, since) && lists.savedAt < 0) return;
+     lists.triedAt = Date.now();
+     const came = await askProviderLists(owner, store, playlistId, type);
+     if (!came || typeof came === 'string') return;

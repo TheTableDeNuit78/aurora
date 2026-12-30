@@ -1,0 +1,13 @@
+diff --git a/libs/shared/interfaces/src/lib/settings.interface.ts b/libs/shared/interfaces/src/lib/settings.interface.ts
+index 0da4960f8..9405bbd6d 100644
+--- a/libs/shared/interfaces/src/lib/settings.interface.ts
++++ b/libs/shared/interfaces/src/lib/settings.interface.ts
+@@ -85,7 +85,7 @@ export function normalizeXtreamUpdatePeriod(
+ /** The phone app's own (`phoneUpdatePeriod`): anything else is the day. */
+ export const normalizePhoneUpdatePeriod = (
+     value: unknown
+-): XtreamUpdatePeriod => normalizeXtreamUpdatePeriod(value, '24h');
++): XtreamUpdatePeriod => normalizeXtreamUpdatePeriod(value, '1h');
+ 
+ /**
+  * Idea 4 (4-20; Hugo, 9 Dec 2026 at 20:29: « Numéro 4. Je le veux. »): the

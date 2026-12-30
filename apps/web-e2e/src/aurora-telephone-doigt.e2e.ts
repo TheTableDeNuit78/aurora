@@ -439,7 +439,7 @@ test.beforeEach(async ({ page, request }) => {
     await request.post(
         `${MOCK_SERVER}/reset?username=${COMPTE.username}&password=${COMPTE.password}`
     );
-    await page.route('https://**', (route) => route.abort());
+    await page.route(/^https:\/\//, (route) => route.abort());
     await configureMockProviderBackend(page);
     await routeMovieClip(page);
     await page.goto('/');
@@ -517,6 +517,23 @@ test.describe('@telephone chaque bouton se touche sur 48 points, chaque texte ti
             ],
             ...catalogue('Films', 'vod'),
             ...catalogue('Séries', 'series'),
+            // Seule l'app du téléphone a « Rafraîchir » à droite du titre
+            // (Hugo, 28 déc. 2026, #3070).
+            [
+                'Films dans l’app',
+                async () => {
+                    await page.addInitScript(() => {
+                        Object.assign(window, {
+                            AuroraPhone: { tell: () => undefined },
+                        });
+                    });
+                    await ouvrir(
+                        page,
+                        `${base}/vod`,
+                        '[data-test-id="catalog-refresh"]'
+                    );
+                },
+            ],
         ]);
     });
 

@@ -12,7 +12,9 @@ import { MOCK_SERVER } from './xtream-series-playback.fixture';
  * Sous « Tout », la colonne dit combien de catégories « N'afficher que le
  * français » cache — ni cachées ni montrées à la main — et la puce ouvre
  * « Catégories à afficher » ; là, « Tout » dit combien restent cachées, dans
- * le dialogue (4-3-TOAST-SUR-ENREGISTRER-F1 : plus de toast sur son pied). Un
+ * le dialogue (4-3-TOAST-SUR-ENREGISTRER-F1 : plus de toast sur son pied). Au
+ * téléphone, Films ouvre ce dialogue sans la colonne, donc sans la puce : il
+ * marque lui-même chaque autre langue (Hugo, 29 déc. 2026 à 16:17). Un
  * navigateur servi par le PC (`#c=` comme son QR) lit les listes du PC ; le
  * téléphone et le grand écran ont chacun leur dessin. Le PC (Electron) lit sa
  * base : ses essais jest (context-foreign-hidden-chip.component.spec.ts).
@@ -152,7 +154,7 @@ async function newPage(browser: Browser, phone: boolean): Promise<Page> {
             body: `window.__IPTVNATOR_CONFIG__ = { BACKEND_URL: ${JSON.stringify(AURORA_STORAGE_BACKEND_URL)} };\n`,
         })
     );
-    await page.route('https://**', (route) => route.abort());
+    await page.route(/^https:\/\//, (route) => route.abort());
     await page.route(
         (url) =>
             url.origin === new URL(AURORA_STORAGE_BACKEND_URL).origin &&
@@ -196,10 +198,8 @@ async function ouvrirFilms(page: Page): Promise<void> {
     await page.goto(`/workspace/xtreams/${PORTAL.id}/vod`);
 }
 
-/** « Catégories à afficher » ouvert par la puce : ses lignes, puis « All ». */
-async function gestionParLaPuce(page: Page, phone: boolean) {
-    const puce = page.getByTestId(CHIP);
-    await (phone ? puce.tap() : puce.click());
+/** « Catégories à afficher », ouvert : ses cinq lignes. */
+async function gestion(page: Page) {
     const dialogue = page.locator('app-category-management-dialog');
     await expect(dialogue.locator('.category-item')).toHaveCount(5, {
         timeout: 20_000,
@@ -216,7 +216,7 @@ test.describe('4-3 « ⊘ N in another language » sous « Tout » @self-hosted'
         'One shared server database; touch emulation targets Chromium'
     );
 
-    test('au téléphone : la puce, « Catégories à afficher », la phrase de « Tout » dans le dialogue, puis la puce suit le PC', async ({
+    test('au téléphone : « Catégories à afficher » d’un coup, les autres langues dites, la phrase de « Tout » dans le dialogue, puis les pastilles suivent le PC', async ({
         browser,
         request,
     }) => {
@@ -229,22 +229,35 @@ test.describe('4-3 « ⊘ N in another language » sous « Tout » @self-hosted'
         const page = await newPage(browser, true);
         try {
             await ouvrirFilms(page);
-            await expect(
-                page.getByTestId('catalog-category-pills-all-list')
-            ).toBeVisible({ timeout: 30_000 });
-            await page.getByTestId('catalog-category-pills-all-list').tap();
-            // DE et EN : IT est montrée à la main, Comédie cachée à la main.
-            const puce = page.getByTestId(CHIP);
-            await expect(puce).toHaveText('2 in another language', {
-                timeout: 20_000,
-            });
-            await expect(puce).toHaveAttribute(
-                'title',
-                /Show French content only/
-            );
+            const pastilles = () =>
+                page
+                    .getByTestId('catalog-category-pill')
+                    .evaluateAll((toutes) =>
+                        toutes
+                            .map((p) => p.getAttribute('data-category-id'))
+                            .filter((id) => id)
+                            .sort()
+                    );
+            await expect
+                .poll(pastilles, { timeout: 30_000 })
+                .toEqual(['201', '205']);
+            const liste = page.getByTestId('catalog-category-pills-all-list');
+            await expect(liste).toBeEnabled({ timeout: 20_000 });
+            await liste.tap();
+            const dialogue = await gestion(page);
+            // DE et EN, d'une autre langue : dites, et décochées. IT est
+            // montrée à la main, Comédie cachée à la main.
+            for (const id of ['203', '204']) {
+                const ligne = dialogue.locator(
+                    `.category-item[data-category-id="${id}"]`
+                );
+                await expect(ligne.locator('.category-language')).toContainText(
+                    'other language'
+                );
+                await expect(ligne.locator('input')).not.toBeChecked();
+            }
             await capture(page, 'TELEPHONE');
 
-            const dialogue = await gestionParLaPuce(page, true);
             // « All » coche Comédie ; DE et EN restent décochées : il le dit,
             // dans le dialogue, sous « Tout » (4-3-TOAST-SUR-ENREGISTRER-F1 :
             // un toast se posait 7 s sur « Enregistrer »).
@@ -273,7 +286,7 @@ test.describe('4-3 « ⊘ N in another language » sous « Tout » @self-hosted'
             await expect(dialogue).toBeHidden();
 
             // Sur le PC : DE montrée à la main, EN cachée à la main ; il
-            // repose son catalogue. La puce part : plus rien que l'option cache.
+            // repose son catalogue. La pastille de DE arrive.
             await putCatalog(request, instanceId, 'v2', [202, 204], [203]);
             await expect
                 .poll(
@@ -283,11 +296,11 @@ test.describe('4-3 « ⊘ N in another language » sous « Tout » @self-hosted'
                                 new Event('visibilitychange')
                             )
                         );
-                        return page.getByTestId(CHIP).count();
+                        return pastilles();
                     },
                     { timeout: 30_000 }
                 )
-                .toBe(0);
+                .toEqual(['201', '203', '205']);
         } finally {
             await page.context().close();
             await request.delete(
@@ -336,7 +349,8 @@ test.describe('4-3 « ⊘ N in another language » sous « Tout » @self-hosted'
                 expect(hautPuce - basTout).toBeLessThan(12);
             }
             await capture(page, 'GRAND-ECRAN');
-            await gestionParLaPuce(page, false);
+            await puce.click();
+            await gestion(page);
         } finally {
             await page.context().close();
             await request.delete(

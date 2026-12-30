@@ -1,7 +1,9 @@
 import { computed, inject, type Signal } from '@angular/core';
-import type { PortalCatalogHiddenTitles } from '@iptvnator/portal/shared/util';
+import type {
+    PortalCatalogHiddenTitle,
+    PortalCatalogHiddenTitles,
+} from '@iptvnator/portal/shared/util';
 import {
-    type HiddenTitleType,
     hiddenTitleNameOf,
     XtreamHiddenTitlesService,
 } from '@iptvnator/portal/xtream/data-access';
@@ -15,7 +17,7 @@ export function createXtreamHiddenTitles(
     contentType: Signal<string>,
     hidden = inject(XtreamHiddenTitlesService)
 ): PortalCatalogHiddenTitles {
-    const screen = computed<HiddenTitleType | null>(() => {
+    const screen = computed<PortalCatalogHiddenTitle['type'] | null>(() => {
         const type = contentType();
         return type === 'vod' || type === 'series' ? type : null;
     });

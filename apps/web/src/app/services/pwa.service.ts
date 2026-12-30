@@ -414,6 +414,11 @@ export class PwaService extends DataService {
         );
     }
 
+    override async sayXtreamFailure(failure: unknown): Promise<void> {
+        const { sayPwaXtreamFailure } = await import('./pwa-xtream-request');
+        sayPwaXtreamFailure(this.snackBar, this.translateService, failure);
+    }
+
     private getErrorDetails(error: unknown): ErrorStatus | null {
         if (error && typeof error === 'object') {
             return error as ErrorStatus;

@@ -1,0 +1,2020 @@
+diff --git a/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts b/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts
+index 220f9e26e..85b634c46 100644
+--- a/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts
+@@ -823,38 +823,6 @@ test.describe('au téléphone tenu debout', () => {
+             await expect(bouton).toBeChecked({ checked: false });
+             await expect(barre).toHaveCount(0);
+         });
+-
+-        // 4.43 (Hugo, 23 déc. 2026 à 23:30 : « je valide tse 2 choix ») :
+-        // toutes les 24 h d'origine, chaque passage relit tout le catalogue.
+-        await test.step('« Recherche des nouveautés » : toutes les 24 h, et son choix gardé', async () => {
+-            await page.goto('/workspace/settings/general');
+-            const francais = page.locator(
+-                '[data-setting-id="show-french-content-only"]'
+-            );
+-            await expect(francais).toBeVisible({ timeout: 30_000 });
+-            // Photographiée depuis sa voisine : l'écran d'avant n'a pas la ligne.
+-            await francais.evaluate((e) =>
+-                e.scrollIntoView({ block: 'start' })
+-            );
+-            await pictureForCase(page, 'tel-recherche-nouveautes');
+-            const nouveautes = page.locator(
+-                '.setting-item[data-setting-id="xtream-update-period"]'
+-            );
+-            const choisi = nouveautes.locator('.mat-mdc-select-value');
+-            await expect(choisi).toHaveText('Toutes les 24 h');
+-            await expect(nouveautes.locator('p')).toContainText('forfait');
+-
+-            await nouveautes.locator('.mat-mdc-select-trigger').tap();
+-            await page.getByTestId('xtream-update-period-6h').tap();
+-            await page.getByTestId('save-settings').tap();
+-            await expect(page.getByTestId('settings-unsaved-bar')).toHaveCount(
+-                0
+-            );
+-            await page.reload();
+-            await expect(choisi).toHaveText('Toutes les 6 h', {
+-                timeout: 30_000,
+-            });
+-        });
+         expect(ecritures).toEqual([]);
+     });
+ });
+diff --git a/apps/web/src/app/phone-firebase/phone-backup-settings.spec.ts b/apps/web/src/app/phone-firebase/phone-backup-settings.spec.ts
+index 833beaea7..5db7f7fcb 100644
+--- a/apps/web/src/app/phone-firebase/phone-backup-settings.spec.ts
++++ b/apps/web/src/app/phone-firebase/phone-backup-settings.spec.ts
+@@ -45,24 +45,6 @@ describe('The settings of the backup', () => {
+         ).toEqual({ epgUrls: [], values: { coverSize: 'large' } });
+     });
+ 
+-    // 4.43: a PC holds both periods, and never chose the phone's.
+-    it("never bring a PC's « Nouveautés » over the phone's own", () => {
+-        const theirs = [
+-            setting('app.xtreamUpdatePeriod', '1h'),
+-            setting('app.phoneUpdatePeriod', '24h'),
+-        ];
+-        // Never chosen here: the day too, not the hour of the PC.
+-        expect(taken(theirs)).toBeNull();
+-        expect(taken(theirs, phone({ phoneUpdatePeriod: '6h' }))).toBeNull();
+-        expect(
+-            taken([setting('app.xtreamUpdatePeriod', '12h')])?.values
+-        ).toEqual({ xtreamUpdatePeriod: '12h' });
+-        // His own, chosen on this phone before it was set up again.
+-        expect(taken([setting('app.phoneUpdatePeriod', '6h')])?.values).toEqual(
+-            { phoneUpdatePeriod: '6h' }
+-        );
+-    });
+-
+     it('stay as put back here, until a PC changes them again', () => {
+         const theirs = setting('app.coverSize', 'large');
+         const { seen } = phoneSettings([theirs], phone(), {});
+diff --git a/apps/web/src/app/settings/settings-change-tracking.ts b/apps/web/src/app/settings/settings-change-tracking.ts
+index 3cddab986..bffe7846d 100644
+--- a/apps/web/src/app/settings/settings-change-tracking.ts
++++ b/apps/web/src/app/settings/settings-change-tracking.ts
+@@ -15,7 +15,6 @@ export const SETTINGS_CONTROL_SECTIONS: Readonly<Record<string, string>> = {
+     showStalkerPortals: 'general',
+     showFrenchContentOnly: 'general',
+     xtreamUpdatePeriod: 'general',
+-    phoneUpdatePeriod: 'general',
+     portalConnectivityGuard: 'general',
+     waitDuringGames: 'general',
+     player: 'playback',
+@@ -109,8 +108,6 @@ export function sectionOfSettingsPath(path: string): string | null {
+  */
+ const SETTINGS_PATH_ROWS: Readonly<Record<string, string | null>> = {
+     player: null,
+-    // The same row on every device, the phone app's own value in it (4.43).
+-    phoneUpdatePeriod: 'xtream-update-period',
+     epgUrl: 'epg-sources',
+     epgOffsetMinutes: 'epg-offset',
+     preferUploadedEpgOverXtream: 'prefer-uploaded-epg',
+diff --git a/apps/web/src/app/settings/settings-form.facade.ts b/apps/web/src/app/settings/settings-form.facade.ts
+index c7c881f38..1e96d0773 100644
+--- a/apps/web/src/app/settings/settings-form.facade.ts
++++ b/apps/web/src/app/settings/settings-form.facade.ts
+@@ -24,6 +24,7 @@ import {
+     EpgViewMode,
+     normalizeBarOrder,
+     normalizeDashboardRailOrder,
++    normalizeXtreamUpdatePeriod,
+ } from '@iptvnator/shared/interfaces';
+ import { FrenchOnlySwitchService } from './french-only-switch';
+ import {
+@@ -41,7 +42,6 @@ import {
+ import { SettingsLaunchValuesService } from './settings-launch-values.service';
+ import {
+     applyEpgUrlsToFormArray,
+-    chosenUpdatePeriod,
+     createEpgUrlControl,
+     createSettingsForm,
+     createSettingsFromFormValue,
+@@ -324,7 +324,9 @@ export class SettingsFormFacade {
+                 this.form,
+                 this.settingsStore.getSettings()
+             ),
+-            ...chosenUpdatePeriod(this.form),
++            xtreamUpdatePeriod: normalizeXtreamUpdatePeriod(
++                this.form.get('xtreamUpdatePeriod')?.value
++            ),
+         };
+         const frenchOnlyChanged =
+             (settings.showFrenchContentOnly !== false) !==
+diff --git a/apps/web/src/app/settings/settings-form.utils.spec.ts b/apps/web/src/app/settings/settings-form.utils.spec.ts
+index 691800d96..cc6e23b09 100644
+--- a/apps/web/src/app/settings/settings-form.utils.spec.ts
++++ b/apps/web/src/app/settings/settings-form.utils.spec.ts
+@@ -5,11 +5,9 @@ import {
+ } from '@iptvnator/shared/interfaces';
+ import {
+     applyEpgUrlsToFormArray,
+-    chosenUpdatePeriod,
+     createEpgUrlControl,
+     createSettingsForm,
+     createSettingsFromFormValue,
+-    withXtreamUpdatePeriod,
+ } from './settings-form.utils';
+ 
+ describe('settings form utils — strip country prefix', () => {
+@@ -35,34 +33,6 @@ describe('settings form utils — strip country prefix', () => {
+         expect(saved()).toBe(false);
+     });
+ 
+-    // 4.43: the phone's own choice, once a day until he makes one; the PC's
+-    // stays the hour. Each device writes its own alone.
+-    it('holds the choice of « Nouveautés » of this device, and saves no other', () => {
+-        const app = globalThis as { AuroraPhone?: unknown };
+-        const both = { xtreamUpdatePeriod: '6h', phoneUpdatePeriod: '12h' };
+-        const opened = () => {
+-            const form = withXtreamUpdatePeriod(
+-                createSettingsForm(new FormBuilder(), true)
+-            );
+-            const origin = chosenUpdatePeriod(form);
+-            form.patchValue(both as never);
+-            return { origin, saved: chosenUpdatePeriod(form) };
+-        };
+-        expect(opened()).toEqual({
+-            origin: { xtreamUpdatePeriod: '1h' },
+-            saved: { xtreamUpdatePeriod: '6h' },
+-        });
+-        app.AuroraPhone = { tell: jest.fn() };
+-        try {
+-            expect(opened()).toEqual({
+-                origin: { phoneUpdatePeriod: '24h' },
+-                saved: { phoneUpdatePeriod: '12h' },
+-            });
+-        } finally {
+-            delete app.AuroraPhone;
+-        }
+-    });
+-
+     // 4-20 (idea 4): the top bar in its order of origin, then as chosen; a
+     // broken value is saved as the nearest whole order.
+     it('defaults the top bar order to the one of origin and saves a chosen one', () => {
+diff --git a/apps/web/src/app/settings/settings-form.utils.ts b/apps/web/src/app/settings/settings-form.utils.ts
+index 8a8e39f08..3226dfe3e 100644
+--- a/apps/web/src/app/settings/settings-form.utils.ts
++++ b/apps/web/src/app/settings/settings-form.utils.ts
+@@ -20,12 +20,9 @@ import {
+     normalizeDashboardRailOrder,
+     normalizeDashboardRailsSettings,
+     normalizeEpgOffsetMinutes,
+-    normalizePhoneUpdatePeriod,
+     normalizePreferredTrackLanguage,
+     normalizeStartPictureFormat,
+     normalizeStartupWindowMode,
+-    normalizeXtreamUpdatePeriod,
+-    phoneApp,
+     Settings,
+     type StartPictureFormat,
+     StartupBehavior,
+@@ -153,14 +150,6 @@ export function createSettingsForm(
+ 
+ export type SettingsForm = ReturnType<typeof createSettingsForm>;
+ 
+-/**
+- * The setting « Nouveautés » edits here: the phone app has its own (4.43). The
+- * other one is not in the form: a PC's choice, brought by the Firebase backup,
+- * neither shows nor counts as changed on the phone, and stays as it is.
+- */
+-export const updatePeriodSetting = () =>
+-    phoneApp() ? 'phoneUpdatePeriod' : 'xtreamUpdatePeriod';
+-
+ /**
+  * « Nouveautés » (3R-NOUVEAUTES-REGLAGE, C369 1 d) beside
+  * `createSettingsForm`'s controls: staged, discarded, counted and saved like
+@@ -169,25 +158,13 @@ export const updatePeriodSetting = () =>
+  */
+ export function withXtreamUpdatePeriod(form: SettingsForm): SettingsForm {
+     (form as FormGroup).addControl(
+-        updatePeriodSetting(),
+-        new FormControl<XtreamUpdatePeriod>(phoneApp() ? '24h' : '1h', {
+-            nonNullable: true,
+-        }),
++        'xtreamUpdatePeriod',
++        new FormControl<XtreamUpdatePeriod>('1h', { nonNullable: true }),
+         { emitEvent: false }
+     );
+     return form;
+ }
+ 
+-/** What `withXtreamUpdatePeriod`'s control says, to save. */
+-export function chosenUpdatePeriod(
+-    form: SettingsForm
+-): Pick<Settings, ReturnType<typeof updatePeriodSetting>> {
+-    const chosen: unknown = form.get(updatePeriodSetting())?.value;
+-    return phoneApp()
+-        ? { phoneUpdatePeriod: normalizePhoneUpdatePeriod(chosen) }
+-        : { xtreamUpdatePeriod: normalizeXtreamUpdatePeriod(chosen) };
+-}
+-
+ export function applyEpgUrlsToFormArray(
+     epgUrl: FormArray,
+     epgUrls: string[] | string
+diff --git a/apps/web/src/app/settings/settings-general-section.component.html b/apps/web/src/app/settings/settings-general-section.component.html
+index 15acb2263..d9ee5309a 100644
+--- a/apps/web/src/app/settings/settings-general-section.component.html
++++ b/apps/web/src/app/settings/settings-general-section.component.html
+@@ -179,9 +179,8 @@
+     </section>
+ 
+     <!-- The settings page's form always has it (SettingsFormFacade); the app
+-         on the PC and the phone's alone run the update, so only they show the
+-         row, each with a choice of its own (4.43). -->
+-    @if (supportsXtreamUpdatePeriod() && form().get(updatePeriodSetting)) {
++         on the PC alone runs the update, so only it shows the row. -->
++    @if (supportsXtreamUpdatePeriod() && form().get('xtreamUpdatePeriod')) {
+         <section
+             class="settings-section"
+             data-test-id="xtream-update-period-setting"
+@@ -203,11 +202,8 @@
+                         </h4>
+                         <p id="xtream-update-period-description">
+                             {{
+-                                phoneOwnApp
+-                                    ? ('SETTINGS.XTREAM_UPDATE_PERIOD_DESCRIPTION_PHONE'
+-                                      | translate)
+-                                    : ('SETTINGS.XTREAM_UPDATE_PERIOD_DESCRIPTION'
+-                                      | translate)
++                                'SETTINGS.XTREAM_UPDATE_PERIOD_DESCRIPTION'
++                                    | translate
+                             }}
+                         </p>
+                     </div>
+@@ -218,7 +214,7 @@
+                             subscriptSizing="dynamic"
+                         >
+                             <mat-select
+-                                [formControlName]="updatePeriodSetting"
++                                formControlName="xtreamUpdatePeriod"
+                                 aria-labelledby="xtream-update-period-label"
+                                 aria-describedby="xtream-update-period-description"
+                                 data-test-id="select-xtream-update-period"
+diff --git a/apps/web/src/app/settings/settings-general-section.component.spec.ts b/apps/web/src/app/settings/settings-general-section.component.spec.ts
+index 56b6f0311..7375202eb 100644
+--- a/apps/web/src/app/settings/settings-general-section.component.spec.ts
++++ b/apps/web/src/app/settings/settings-general-section.component.spec.ts
+@@ -336,43 +336,6 @@ describe('SettingsGeneralSectionComponent language select', () => {
+         ).toBeNull();
+     });
+ 
+-    // The mobile app, 4.43 (Hugo, 23 Dec 2026 at 23:30: « je valide »): the
+-    // same row, for the phone's own choice, saying what more often costs.
+-    it('in the phone app, the same row edits the phone’s own choice', async () => {
+-        const app = globalThis as { AuroraPhone?: unknown };
+-        app.AuroraPhone = { tell: jest.fn() };
+-        try {
+-            const { fixture, form } = await render(Language.FRENCH, {
+-                phoneUpdatePeriod: new FormControl('24h'),
+-            });
+-            fixture.componentRef.setInput('supportsXtreamUpdatePeriod', true);
+-            fixture.detectChanges();
+-            const row = (fixture.nativeElement as HTMLElement).querySelector(
+-                '[data-setting-id="xtream-update-period"]'
+-            );
+-            expect(row?.querySelector('p')?.textContent?.trim()).toBe(
+-                'SETTINGS.XTREAM_UPDATE_PERIOD_DESCRIPTION_PHONE'
+-            );
+-            const select = await TestbedHarnessEnvironment.loader(
+-                fixture
+-            ).getHarness(
+-                MatSelectHarness.with({
+-                    selector: '[data-test-id="select-xtream-update-period"]',
+-                })
+-            );
+-            expect(await select.getValueText()).toBe(
+-                'SETTINGS.XTREAM_UPDATE_PERIOD_24H'
+-            );
+-            await select.open();
+-            await select.clickOptions({
+-                text: 'SETTINGS.XTREAM_UPDATE_PERIOD_6H',
+-            });
+-            expect(form.value).toMatchObject({ phoneUpdatePeriod: '6h' });
+-        } finally {
+-            delete app.AuroraPhone;
+-        }
+-    });
+-
+     it('offers French only to a French profile: no English to pick', async () => {
+         const { labels } = await render(Language.FRENCH);
+         expect(await labels()).toEqual(['Français']);
+diff --git a/apps/web/src/app/settings/settings-general-section.component.ts b/apps/web/src/app/settings/settings-general-section.component.ts
+index 79f54dca7..a0f54af53 100644
+--- a/apps/web/src/app/settings/settings-general-section.component.ts
++++ b/apps/web/src/app/settings/settings-general-section.component.ts
+@@ -8,10 +8,8 @@ import { TranslateModule } from '@ngx-translate/core';
+ import {
+     DEFAULT_APP_LANGUAGE,
+     Language,
+-    phoneApp,
+     type XtreamUpdatePeriod,
+ } from '@iptvnator/shared/interfaces';
+-import { updatePeriodSetting } from './settings-form.utils';
+ import {
+     StartupBehaviorOption,
+     StartupWindowModeOption,
+@@ -112,14 +110,11 @@ export class SettingsGeneralSectionComponent {
+     readonly supportsPortalConnectivityGuard = input(false);
+     readonly supportsWaitDuringGames = input(false);
+     /**
+-     * The app on the PC (`xtream-daily-update-runtime.ts`) and the phone's
+-     * (`provider-catalog-kept.ts`, 4.43) only: in a browser « Nouveautés »
+-     * would change nothing (Hugo, 7 Dec 2026 at 21:36, #2188; choice C395 c).
++     * The app on the PC only: the update runs in Electron alone
++     * (`xtream-daily-update-runtime.ts`); in a browser « Nouveautés » would
++     * change nothing (Hugo, 7 Dec 2026 at 21:36, #2188; choice C395 c).
+      */
+     readonly supportsXtreamUpdatePeriod = input(false);
+-    /** The phone app: its own choice, and the words that say what it costs. */
+-    readonly phoneOwnApp = phoneApp() !== null;
+-    readonly updatePeriodSetting = updatePeriodSetting();
+     /** The app on the PC only: the journal of errors is a file of its own. */
+     readonly supportsErrorReport = input(false);
+     readonly xtreamUpdatePeriodOptions = XTREAM_UPDATE_PERIOD_OPTIONS;
+diff --git a/apps/web/src/app/settings/settings-search-registry.spec.ts b/apps/web/src/app/settings/settings-search-registry.spec.ts
+index ee6477048..800dbcb18 100644
+--- a/apps/web/src/app/settings/settings-search-registry.spec.ts
++++ b/apps/web/src/app/settings/settings-search-registry.spec.ts
+@@ -16,17 +16,16 @@ interface TemplateRow {
+     id: string | null;
+     labelKey: string | null;
+     descriptionKey: string | null;
+-    /** The one shown instead on a phone held upright, or in its app. */
++    /** The one a phone held upright shows instead, when the row has one. */
+     phoneDescriptionKey: string | null;
+ }
+ 
+ /**
+- * A row's description: its key, or `phone() ? (its phone's) : (its key)`,
+- * `phoneOwnApp` where only the phone's app differs (4.43); on the phone
+- * app's page, the line under its name.
++ * A row's description: its key, or `phone() ? (its phone's) : (its key)`;
++ * on the phone app's page, the line under its name.
+  */
+ const DESCRIPTION =
+-    /<(?:p|span class="sync-block__sub")[^>]*>\s*\{\{\s*(?:(?:phone\(\)|phoneOwnApp)\s*\?\s*\(\s*'(SETTINGS\.[A-Z0-9_.]+)'\s*\|\s*translate\s*\)\s*:\s*\(\s*)?'(SETTINGS\.[A-Z0-9_.]+)'/;
++    /<(?:p|span class="sync-block__sub")[^>]*>\s*\{\{\s*(?:phone\(\)\s*\?\s*\(\s*'(SETTINGS\.[A-Z0-9_.]+)'\s*\|\s*translate\s*\)\s*:\s*\(\s*)?'(SETTINGS\.[A-Z0-9_.]+)'/;
+ 
+ // The web jest config runs as ESM, so there is no `__dirname` here.
+ const SETTINGS_DIR = resolve(process.cwd(), 'apps/web/src/app/settings');
+@@ -208,18 +207,13 @@ describe('settings search registry', () => {
+         ).toEqual([]);
+     });
+ 
+-    // 3R-TEL-REGLAGES-MOTS-SOURIS-F1: a phone has no mouse to click with; and
+-    // its app downloads the whole catalog each time (4.43).
+-    it('says these rows in a phone’s own words', () => {
++    // 3R-TEL-REGLAGES-MOTS-SOURIS-F1: a phone has no mouse to click with.
++    it('says these rows in the finger’s words on a phone', () => {
+         expect(
+             titledRows
+                 .filter((row) => row.phoneDescriptionKey !== null)
+                 .map((row) => row.id)
+-        ).toEqual([
+-            'xtream-update-period',
+-            'hidden-titles',
+-            'fullscreen-channel-panel',
+-        ]);
++        ).toEqual(['hidden-titles', 'fullscreen-channel-panel']);
+     });
+ 
+     it('uses translation keys that exist in English', () => {
+diff --git a/apps/web/src/app/settings/settings.component.form.spec.ts b/apps/web/src/app/settings/settings.component.form.spec.ts
+index bb9367ac1..843ab6df2 100644
+--- a/apps/web/src/app/settings/settings.component.form.spec.ts
++++ b/apps/web/src/app/settings/settings.component.form.spec.ts
+@@ -271,13 +271,11 @@ describe('SettingsComponent form', () => {
+             player: VideoPlayer.Html5Player,
+             coverSize: 'large',
+         };
+-        // The phone app's own choice (4.43) is never in the PC's form.
+-        const defaults = { ...DEFAULT_SETTINGS, phoneUpdatePeriod: undefined };
+ 
+         it('should init default settings if previous config was not saved', async () => {
+             await component.ngOnInit();
+ 
+-            expect(component.settingsForm.value).toEqual(defaults);
++            expect(component.settingsForm.value).toEqual(DEFAULT_SETTINGS);
+         });
+ 
+         it('should get and apply custom settings', () => {
+@@ -289,7 +287,7 @@ describe('SettingsComponent form', () => {
+             component.form.hydrateFromStore();
+ 
+             expect(component.settingsForm.value).toEqual({
+-                ...defaults,
++                ...DEFAULT_SETTINGS,
+                 ...settings,
+             });
+         });
+diff --git a/apps/web/src/app/settings/settings.component.html b/apps/web/src/app/settings/settings.component.html
+index 501ea7da9..ff5fc859b 100644
+--- a/apps/web/src/app/settings/settings.component.html
++++ b/apps/web/src/app/settings/settings.component.html
+@@ -197,9 +197,7 @@
+                             [supportsStartupWindowMode]="
+                                 supportsStartupWindowMode
+                             "
+-                            [supportsXtreamUpdatePeriod]="
+-                                supportsXtreamUpdatePeriod
+-                            "
++                            [supportsXtreamUpdatePeriod]="isDesktop"
+                             [supportsErrorReport]="isDesktop"
+                         />
+                     }
+diff --git a/apps/web/src/app/settings/settings.component.ts b/apps/web/src/app/settings/settings.component.ts
+index 7777a35ff..7ac97d6d9 100644
+--- a/apps/web/src/app/settings/settings.component.ts
++++ b/apps/web/src/app/settings/settings.component.ts
+@@ -37,7 +37,7 @@ import {
+ import { VodSourceDiscoveryService } from '@iptvnator/portal/shared/data-access';
+ import { dialogSize } from '@iptvnator/ui/components/dialog-size';
+ import { MiniPlayerKeepClearDirective } from '@iptvnator/ui/components/mini-player-keep-clear';
+-import { Language, phoneApp, StreamFormat } from '@iptvnator/shared/interfaces';
++import { Language, StreamFormat } from '@iptvnator/shared/interfaces';
+ import { firstValueFrom } from 'rxjs';
+ import { SettingsBackupSectionComponent } from './settings-backup-section.component';
+ import {
+@@ -220,8 +220,6 @@ export class SettingsComponent
+     readonly supportsPortalConnectivityGuard =
+         this.runtime.supportsPortalConnectivityGuard;
+     readonly supportsWaitDuringGames = this.runtime.supportsWaitDuringGames;
+-    /** Who asks the provider itself: the app on the PC, the phone's (4.43). */
+-    readonly supportsXtreamUpdatePeriod = this.isDesktop || phoneApp() !== null;
+ 
+     /** Settings form object */
+     readonly settingsForm = this.form.form;
+diff --git a/apps/web/src/app/settings/test-stubs/settings-test-harness.stub.ts b/apps/web/src/app/settings/test-stubs/settings-test-harness.stub.ts
+index 47f3d181d..c1af8dff9 100644
+--- a/apps/web/src/app/settings/test-stubs/settings-test-harness.stub.ts
++++ b/apps/web/src/app/settings/test-stubs/settings-test-harness.stub.ts
+@@ -117,7 +117,6 @@ export const DEFAULT_SETTINGS = {
+     waitDuringGames: true,
+     showFrenchContentOnly: true,
+     xtreamUpdatePeriod: '1h',
+-    phoneUpdatePeriod: '24h',
+     coverSize: 'medium',
+     showCoverTitles: true,
+     barOrder: [...BAR_SCREEN_DEFAULT_ORDER],
+diff --git a/apps/web/src/app/xtream-update-period.ts b/apps/web/src/app/xtream-update-period.ts
+index 4603bfd96..7d04cb943 100644
+--- a/apps/web/src/app/xtream-update-period.ts
++++ b/apps/web/src/app/xtream-update-period.ts
+@@ -1,9 +1,18 @@
+ import { XTREAM_DAILY_UPDATE_MS } from '@iptvnator/services/xtream-daily-refresh';
+ import {
+     normalizeXtreamUpdatePeriod,
+-    XTREAM_UPDATE_PERIOD_MS,
++    type XtreamUpdatePeriod,
+ } from '@iptvnator/shared/interfaces';
+ 
++const HOUR_MS = 60 * 60 * 1000;
++
++const CHOSEN_MS: Readonly<Record<XtreamUpdatePeriod, number>> = {
++    '1h': HOUR_MS,
++    '6h': 6 * HOUR_MS,
++    '12h': 12 * HOUR_MS,
++    '24h': 24 * HOUR_MS,
++};
++
+ /**
+  * How long an account read in full waits before the next update
+  * (3R-NOUVEAUTES-REGLAGE, C369 1 d; Hugo, 7 Dec 2026 at 02:20: « 1 heure,
+@@ -16,6 +25,6 @@ import {
+  * before the setting (C369 c); 12 h and 24 h hold all the time.
+  */
+ export function periodFor(choice: unknown, inUse: boolean): number {
+-    const chosen = XTREAM_UPDATE_PERIOD_MS[normalizeXtreamUpdatePeriod(choice)];
++    const chosen = CHOSEN_MS[normalizeXtreamUpdatePeriod(choice)];
+     return inUse ? chosen : Math.max(chosen, XTREAM_DAILY_UPDATE_MS);
+ }
+diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
+index b0824edb0..f11b8cc89 100644
+--- a/apps/web/src/assets/i18n/en.json
++++ b/apps/web/src/assets/i18n/en.json
+@@ -708,7 +708,6 @@
+         "XTREAM_UPDATE_PERIOD": "New titles",
+         "XTREAM_UPDATE_PERIOD_LABEL": "New titles check",
+         "XTREAM_UPDATE_PERIOD_DESCRIPTION": "How often the app looks for new movies and series",
+-        "XTREAM_UPDATE_PERIOD_DESCRIPTION_PHONE": "How often the app looks for new movies and series. It reads your whole catalog again each time: more often takes more mobile data and battery.",
+         "XTREAM_UPDATE_PERIOD_1H": "Every hour",
+         "XTREAM_UPDATE_PERIOD_6H": "Every 6 hours",
+         "XTREAM_UPDATE_PERIOD_12H": "Every 12 hours",
+diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
+index 2dd5a64c9..40ca238e6 100644
+--- a/apps/web/src/assets/i18n/fr.json
++++ b/apps/web/src/assets/i18n/fr.json
+@@ -708,7 +708,6 @@
+         "XTREAM_UPDATE_PERIOD": "Nouveautés",
+         "XTREAM_UPDATE_PERIOD_LABEL": "Recherche des nouveautés",
+         "XTREAM_UPDATE_PERIOD_DESCRIPTION": "Combien de fois l'app regarde s'il y a de nouveaux films et séries",
+-        "XTREAM_UPDATE_PERIOD_DESCRIPTION_PHONE": "Combien de fois l'app regarde s'il y a de nouveaux films et séries. Elle relit tout ton catalogue à chaque fois : plus souvent, c'est plus de forfait et de batterie.",
+         "XTREAM_UPDATE_PERIOD_1H": "Toutes les heures",
+         "XTREAM_UPDATE_PERIOD_6H": "Toutes les 6 h",
+         "XTREAM_UPDATE_PERIOD_12H": "Toutes les 12 h",
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-head.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-head.ts
+index 6235f607c..83f5c491e 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-head.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-head.ts
+@@ -67,18 +67,11 @@ export function asHead(value: unknown): KeptHead | null {
+ 
+ /** The categories of the lists kept on this phone, without their rows (4.35). */
+ export async function readProviderCategories(
+-    ...lists: Parameters<typeof readProviderHead>
+-): Promise<readonly XtreamCategory[] | null> {
+-    return (await readProviderHead(...lists))?.categories ?? null;
+-}
+-
+-/** What says when they came. `null`: none, or another provider's. */
+-export async function readProviderHead(
+     owner: Pick<PwaXtreamDataSource, 'getPlaylist'>,
+     store: PwaCatalogStore,
+     playlistId: string,
+     type: AuroraCatalogType
+-): Promise<KeptHead | null> {
++): Promise<readonly XtreamCategory[] | null> {
+     const [database, playlist] = await Promise.all([
+         store.open?.(),
+         owner.getPlaylist(playlistId),
+@@ -92,7 +85,9 @@ export async function readProviderHead(
+         request.onerror = () => resolve(null);
+         request.onsuccess = () => {
+             const head = asHead(request.result);
+-            resolve(head?.source === sourceOf(playlist) ? head : null);
++            resolve(
++                head?.source === sourceOf(playlist) ? head.categories : null
++            );
+         };
+     });
+ }
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts
+index 823a6513c..aa2a4f3e3 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts
+@@ -17,7 +17,6 @@ import {
+     PHONE_LISTENED_PREFIX,
+     PC_CATALOG_FRENCH,
+     type Playlist,
+-    type XtreamUpdatePeriod,
+ } from '@iptvnator/shared/interfaces';
+ import { BehaviorSubject, first, firstValueFrom } from 'rxjs';
+ import {
+@@ -38,7 +37,6 @@ import {
+     type FakeIndexedDb,
+ } from './pwa-catalog.spec-helpers';
+ import { isShownByHand } from './french-only-rows';
+-import { HELD_BACK_MS } from './provider-catalog-due';
+ import { PROVIDER_LISTS_DAY_MS, UNTOUCHED_MS } from './provider-catalog-kept';
+ import { type PwaXtreamDataSource } from './pwa-xtream-data-source';
+ 
+@@ -688,144 +686,6 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
+         expect(apiService.getStreams).toHaveBeenCalledTimes(2);
+     });
+ 
+-    // 4.43 — « Recherche des nouveautés », the PC's setting, in the phone app
+-    // (Hugo, 23 Dec 2026 at 23:30: « je valide »).
+-    describe('as often as he chose, the app left open (4.43)', () => {
+-        const HOUR_MS = 60 * 60 * 1000;
+-        /** No finger, then the lists come. */
+-        const COME_MS = UNTOUCHED_MS * 2;
+-        const asked = () => apiService.getCategories.mock.calls.length;
+-        const back = () =>
+-            document.dispatchEvent(new Event('visibilitychange'));
+-        const calm = (on: boolean) => {
+-            phone.AuroraPhone = { tell: jest.fn(), calm: on };
+-            window.dispatchEvent(
+-                new CustomEvent('aurora:app', { detail: { order: 'calm' } })
+-            );
+-        };
+-
+-        /** Its films just come, and nothing asked since. */
+-        async function leftOpen(chosen: XtreamUpdatePeriod) {
+-            jest.useFakeTimers();
+-            const period = signal(chosen);
+-            ({ dataSource, http } = loadCatalogPage({
+-                apiService,
+-                account: () => account,
+-                store: new IndexedDbPwaCatalogStore(() => fake.factory),
+-                period,
+-            }));
+-            providerGives(films(2));
+-            await timed(movies());
+-            providerGives(films(3));
+-            return period;
+-        }
+-
+-        it.each([
+-            ['1h', 1],
+-            ['6h', 6],
+-            ['12h', 12],
+-            ['24h', 24],
+-        ] as const)(
+-            '%s: asked again by itself then, and not before; and so on',
+-            async (chosen, hours) => {
+-                await leftOpen(chosen);
+-                await pass(hours * HOUR_MS - 1_000);
+-                expect(asked()).toBe(0);
+-                await pass(1_000 + COME_MS);
+-                expect(asked()).toBe(1);
+-                expect(await timed(movies())).toHaveLength(3);
+-                await pass(hours * HOUR_MS + COME_MS);
+-                expect(asked()).toBe(2);
+-            }
+-        );
+-
+-        it('a shorter choice counts at once; anything unknown is the day', async () => {
+-            const period = await leftOpen('24h');
+-            await pass(2 * HOUR_MS);
+-            period.set('6h');
+-            await pass(COME_MS);
+-            expect(asked()).toBe(0);
+-            period.set('1h');
+-            await pass(COME_MS);
+-            expect(asked()).toBe(1);
+-
+-            period.set('5min' as XtreamUpdatePeriod);
+-            await pass(23 * HOUR_MS);
+-            expect(asked()).toBe(1);
+-        });
+-
+-        it('a provider that fails is asked once each time, never in a loop; at once when the app comes back', async () => {
+-            await leftOpen('1h');
+-            apiService.getCategories.mockRejectedValue(new Error('Down'));
+-            await pass(HOUR_MS + COME_MS);
+-            expect(asked()).toBe(1);
+-            await pass(HOUR_MS - COME_MS);
+-            expect(asked()).toBe(1);
+-            await pass(2 * COME_MS);
+-            expect(asked()).toBe(2);
+-            back();
+-            await pass(COME_MS);
+-            expect(asked()).toBe(3);
+-        });
+-
+-        it('never on a phone hot or short of battery (C641), even grown so at the last moment; asked once it is over', async () => {
+-            await leftOpen('1h');
+-            calm(true);
+-            await pass(3 * HOUR_MS);
+-            back();
+-            await pass(COME_MS);
+-            expect(asked()).toBe(0);
+-            expect(await timed(movies())).toHaveLength(2);
+-
+-            // Behind another app, it waits for the way back.
+-            const hidden = jest
+-                .spyOn(document, 'hidden', 'get')
+-                .mockReturnValue(true);
+-            calm(false);
+-            await pass(COME_MS);
+-            expect(asked()).toBe(0);
+-            calm(true);
+-            await pass(100);
+-            hidden.mockRestore();
+-            calm(false);
+-            // Hot again before his finger had left the page.
+-            await pass(UNTOUCHED_MS - 1_000);
+-            calm(true);
+-            await pass(COME_MS);
+-            expect(asked()).toBe(0);
+-            calm(false);
+-            await pass(COME_MS);
+-            expect(asked()).toBe(1);
+-        });
+-
+-        it('hidden when their time comes: on the way back', async () => {
+-            await leftOpen('1h');
+-            const hidden = jest
+-                .spyOn(document, 'hidden', 'get')
+-                .mockReturnValue(true);
+-            await pass(5 * HOUR_MS);
+-            expect(asked()).toBe(0);
+-            hidden.mockRestore();
+-            back();
+-            await pass(COME_MS);
+-            expect(asked()).toBe(1);
+-        });
+-
+-        it('without the Wi-Fi when their time comes: within the half hour of its return', async () => {
+-            await leftOpen('1h');
+-            const network = { type: 'cellular' };
+-            Object.defineProperty(navigator, 'connection', {
+-                configurable: true,
+-                value: network,
+-            });
+-            await pass(3 * HOUR_MS);
+-            expect(asked()).toBe(0);
+-            network.type = 'wifi';
+-            await pass(HELD_BACK_MS + COME_MS);
+-            expect(asked()).toBe(1);
+-        });
+-    });
+-
+     it('another address under the same account never shows the lists of the first', async () => {
+         await kept(2);
+         account = { ...account, serverUrl: 'http://other.test' };
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
+index 270fea311..3a3ae9c6e 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
+@@ -1,8 +1,5 @@
+ import { DestroyRef } from '@angular/core';
+-import {
+-    createBrowserUserDataStorage,
+-    SettingsStore,
+-} from '@iptvnator/services';
++import { createBrowserUserDataStorage } from '@iptvnator/services';
+ import { forgetPhoneSourcePins } from '@iptvnator/services/phone-source-pins';
+ import { forgetPhoneCategories } from '@iptvnator/services/xtream-phone-categories';
+ import {
+@@ -16,15 +13,10 @@ import {
+     categoryTypeOf,
+     credentialsOf,
+     keyOf,
+-    readProviderHead,
++    PROVIDER_LISTS_DAY_MS,
+     sourceOf,
+     type KeptHead,
+ } from './provider-catalog-head';
+-import {
+-    followPeriod,
+-    isAged,
+-    type PeriodSettings,
+-} from './provider-catalog-due';
+ import {
+     readKept,
+     writeKept,
+@@ -61,9 +53,8 @@ export { UNTOUCHED_MS } from './provider-catalog-quiet';
+  * 02:26: « quand je reviens j'ai direct l'écran de chargement »). The phone
+  * app has no PC to ask: each new page downloaded the whole catalog again
+  * (83 MB) behind the loading screen, which covers Films, Séries, Direct and
+- * the search. They now show at once from the phone, and are asked again
+- * behind, as often as he chose (`provider-catalog-due`), as the PC does with
+- * its own.
++ * the search. They now show at once from the phone, and are asked again once
++ * a day, behind, as the PC does with its own.
+  *
+  * Whole and as the provider gave them: « Show French content only » is
+  * applied when they are read (`provider-catalog-language`), so the box may
+@@ -92,43 +83,32 @@ export type ProviderListsOwner = Pick<
+     | 'reloadOpenCatalogs'
+ >;
+ 
+-/** The lists of this session, asked again once as old as he chose (4.43). */
++/** The lists of this session, asked again once a day. */
+ interface FollowedLists {
+     readonly playlistId: string;
+     readonly type: AuroraCatalogType;
+     savedAt: number;
+-    /** Last asked, whatever came. */
+-    triedAt?: number;
+ }
+ 
+ interface Following {
+     readonly lists: Map<string, FollowedLists>;
+     /** Accounts whose new lists wait for a film's end to reach the screens. */
+     readonly unshown: Set<string>;
+-    readonly settings: PeriodSettings;
+     asking: boolean;
+-    /** Sets the timer of an app left open again. */
+-    arm: () => void;
+ }
+ 
+ const followings = new WeakMap<ProviderListsOwner, Following>();
+ 
+-type Since = (lists: FollowedLists) => number;
+-const lastKept: Since = ({ savedAt }) => savedAt;
+-/** By itself, lists that failed wait their whole turn: never 83 MB in a loop. */
+-const lastAsked: Since = ({ savedAt, triedAt = savedAt }) =>
+-    Math.max(savedAt, triedAt);
+-
+-/** On mobile data as on Wi-Fi (C729), but where he or Android spares it (4.16). */
+-const isDue = (
+-    { settings }: Following,
+-    lists: FollowedLists,
+-    since: Since
+-): boolean => !heavyWaits() && isAged(settings, since(lists));
++/**
++ * Their 83 MB wait for the Wi-Fi, unless he said otherwise (4.16). A clock set
++ * back never leaves lists « of tomorrow » for good.
++ */
++const isDue = ({ savedAt }: FollowedLists): boolean =>
++    !heavyWaits() && Math.abs(Date.now() - savedAt) >= PROVIDER_LISTS_DAY_MS;
+ 
+ /**
+- * Lists of age are asked again at once, behind what they show; when the app
+- * comes back; and, left open, when their time comes (`followPeriod`).
++ * Lists of a day are asked again at once, behind what they show; and when the
++ * app comes back, for one left open for days.
+  */
+ function follow(
+     owner: ProviderListsOwner,
+@@ -137,25 +117,13 @@ function follow(
+ ): void {
+     let following = followings.get(owner);
+     if (!following) {
+-        const settings = owner.injector.get(SettingsStore);
+         const started: Following = {
+             lists: new Map(),
+             unshown: new Set(),
+-            settings,
+             asking: false,
+-            arm: () => undefined,
+         };
+         following = started;
+         followings.set(owner, started);
+-        started.arm = followPeriod(
+-            owner.injector,
+-            settings,
+-            () =>
+-                started.lists.size > 0
+-                    ? Math.min(...[...started.lists.values()].map(lastAsked))
+-                    : null,
+-            () => void askDueAgain(owner, store, started, lastAsked)
+-        );
+         const back = () => {
+             if (!document.hidden) void askDueAgain(owner, store, started);
+         };
+@@ -174,8 +142,7 @@ function follow(
+ async function askDueAgain(
+     owner: ProviderListsOwner,
+     store: PwaCatalogStore,
+-    following: Following,
+-    since: Since = lastKept
++    following: Following
+ ): Promise<void> {
+     if (following.asking) return;
+     following.asking = true;
+@@ -183,40 +150,34 @@ async function askDueAgain(
+     try {
+         for (;;) {
+             const due = [...following.lists.values()].find(
+-                (lists) => isDue(following, lists, since) && !tried.has(lists)
++                (lists) => isDue(lists) && !tried.has(lists)
+             );
+             if (!due) return;
+             tried.add(due);
+-            await askAgain(owner, store, following, due, since).catch(
+-                () => undefined
+-            );
++            await askAgain(owner, store, due).catch(() => undefined);
+         }
+     } finally {
+         following.asking = false;
+-        following.arm();
+     }
+ }
+ 
+ async function askAgain(
+     owner: ProviderListsOwner,
+     store: PwaCatalogStore,
+-    following: Following,
+-    lists: FollowedLists,
+-    since: Since
++    lists: FollowedLists
+ ): Promise<void> {
+     const { playlistId, type } = lists;
+     // Neither the film, nor its connection, nor his finger is disturbed.
+     await untouched(owner.catalogReloadGate);
+-    // During a whole film, the Wi-Fi may have gone, or the phone grown hot.
+-    if (!isDue(following, lists, since)) return;
+-    lists.triedAt = Date.now();
++    // The Wi-Fi may have gone during a whole film.
++    if (!isDue(lists)) return;
+     const came = await askProviderLists(owner, store, playlistId, type);
+     if (!came || typeof came === 'string') return;
+-    const { unshown } = following;
+-    unshown.add(playlistId);
++    const unshown = followings.get(owner)?.unshown;
++    unshown?.add(playlistId);
+     await owner.catalogReloadGate();
+     // « Rafraîchir », pressed under this film, may have shown them since.
+-    if (unshown.delete(playlistId)) owner.reloadOpenCatalogs(playlistId);
++    if (unshown?.delete(playlistId)) owner.reloadOpenCatalogs(playlistId);
+ }
+ 
+ /** Whether new lists still waited for a film's end; whoever asks shows them. */
+@@ -347,7 +308,7 @@ export async function readProviderLists(
+ 
+ /**
+  * The lists kept on this phone, into the session's; asked again behind when
+- * they are of age. `false`: none, or another provider's.
++ * they are a day old. `false`: none, or another provider's.
+  */
+ export async function openProviderLists(
+     owner: ProviderListsOwner,
+@@ -374,33 +335,6 @@ export async function openProviderLists(
+     return true;
+ }
+ 
+-/**
+- * The Home shows a few rows of them (`provider-recent`): followed without
+- * being read, and, followed already, looked at again. `false`: none, or
+- * another provider's.
+- */
+-export async function followProviderLists(
+-    owner: ProviderListsOwner,
+-    store: PwaCatalogStore,
+-    playlistId: string,
+-    type: AuroraCatalogType
+-): Promise<boolean> {
+-    const isFollowed = () =>
+-        followings.get(owner)?.lists.has(keyOf(playlistId, type)) ?? false;
+-    if (!isFollowed()) {
+-        const head = await readProviderHead(owner, store, playlistId, type);
+-        if (!head) return false;
+-        // A screen may have opened them meanwhile.
+-        if (!isFollowed()) {
+-            follow(owner, store, { playlistId, type, savedAt: head.savedAt });
+-            return true;
+-        }
+-    }
+-    const following = followings.get(owner);
+-    if (following) void askDueAgain(owner, store, following, lastAsked);
+-    return true;
+-}
+-
+ /** `rows`: what the provider just gave `credentials`, untouched. */
+ export async function keepProviderLists(
+     owner: ProviderListsOwner,
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent-home.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent-home.ts
+index 0a2d9280f..83346a8ca 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent-home.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent-home.ts
+@@ -1,4 +1,4 @@
+-import { PlaylistsService, SettingsStore } from '@iptvnator/services';
++import { PlaylistsService } from '@iptvnator/services';
+ import {
+     AURORA_RECENT_LIMIT,
+     heavyWaits,
+@@ -7,10 +7,9 @@ import {
+     type AuroraRecentRow,
+ } from '@iptvnator/shared/interfaces';
+ import { firstValueFrom } from 'rxjs';
+-import { isAged } from './provider-catalog-due';
+ import { credentialsOf } from './provider-catalog-head';
+ import {
+-    followProviderLists,
++    PROVIDER_LISTS_DAY_MS,
+     sourceOf,
+     type ProviderListsOwner,
+ } from './provider-catalog-kept';
+@@ -29,10 +28,9 @@ import type { XtreamPlaylistData } from './xtream-data-source.interface';
+ /**
+  * The phone app's Home, without a PC to ask (3.42): the newest titles kept
+  * from the provider's lists (`provider-recent`), at once. An account that has
+- * none yet has them asked behind, and those it has are asked again as often as
+- * he chose (4.43) — the Home may be the only screen of the day —, then the
+- * Home reads again. A category he hides leaves at once, and its place is
+- * filled the same way (4.5).
++ * none yet, or whose lists are a day old, has them asked behind — the Home may
++ * be the only screen of the day —, then the Home reads again. A category he
++ * hides leaves at once, and its place is filled the same way (4.5).
+  */
+ export type ProviderRecentOwner = ProviderListsOwner &
+     Pick<PwaXtreamDataSource, 'getContent'>;
+@@ -85,14 +83,17 @@ export async function providerRecentlyAdded(
+         series: [],
+     };
+     const wanted: WantedLists[] = [];
+-    const drawn: (WantedLists & { savedAt: number })[] = [];
+     for (const list of await homeLists(owner)) {
+         const { playlist, type } = list;
+         const kept = await readProviderRecent(database, playlist.id, type);
+         const his = kept?.source === sourceOf(playlist) ? kept : null;
+         const choices = providerCategoryChoices(playlist.id, type);
+-        if (!his || (his.choices ?? '') !== choices.key) wanted.push(list);
+-        else drawn.push({ ...list, savedAt: his.savedAt });
++        if (
++            !his ||
++            (his.choices ?? '') !== choices.key ||
++            Math.abs(Date.now() - his.savedAt) >= PROVIDER_LISTS_DAY_MS
++        )
++            wanted.push(list);
+         for (const row of (french ? his?.french : his?.all) ?? [])
+             if (!choices.hidden.has(Number(row['category_id'])))
+                 rows[type].push({
+@@ -101,31 +102,9 @@ export async function providerRecentlyAdded(
+                 });
+     }
+     if (wanted.length > 0) void askBehind(owner, database, wanted);
+-    void followBehind(owner, store, database, drawn).catch(() => undefined);
+     return { movies: newest(rows.movie), series: newest(rows.series) };
+ }
+ 
+-/**
+- * Asked again when their time comes, by what keeps them. No room for them on
+- * this phone: these few rows alone say when they came.
+- */
+-async function followBehind(
+-    owner: ProviderRecentOwner,
+-    store: PwaCatalogStore,
+-    database: IDBDatabase,
+-    drawn: readonly (WantedLists & { savedAt: number })[]
+-): Promise<void> {
+-    const settings = owner.injector.get(SettingsStore);
+-    const unkept: WantedLists[] = [];
+-    for (const list of drawn) {
+-        const { playlist, type, savedAt } = list;
+-        if (await followProviderLists(owner, store, playlist.id, type))
+-            continue;
+-        if (isAged(settings, savedAt)) unkept.push(list);
+-    }
+-    await askBehind(owner, database, unkept);
+-}
+-
+ /**
+  * Once nothing plays and no finger is on the page; never on his mobile data
+  * unless he allowed it, 40 MB of films for a Home he only crosses. A failure
+@@ -158,8 +137,8 @@ async function askBehind(
+ }
+ 
+ /**
+- * The session's lists, those kept on this phone, or the provider's: of age,
+- * they are asked again by what keeps them, and drawn again there.
++ * The session's lists, those kept on this phone, or the provider's: a day
++ * old, they are asked again by what keeps them, and drawn again there.
+  */
+ async function drawFromLists(
+     owner: ProviderRecentOwner,
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog.spec-helpers.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog.spec-helpers.ts
+index 3d50919a0..5b49d6691 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog.spec-helpers.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog.spec-helpers.ts
+@@ -10,10 +10,7 @@ import {
+     SettingsStore,
+     type XtreamOpenCatalog,
+ } from '@iptvnator/services';
+-import type {
+-    Playlist,
+-    XtreamUpdatePeriod,
+-} from '@iptvnator/shared/interfaces';
++import type { Playlist } from '@iptvnator/shared/interfaces';
+ import { Store } from '@ngrx/store';
+ import { of } from 'rxjs';
+ import {
+@@ -194,7 +191,6 @@ export function loadCatalogPage({
+     store,
+     gate,
+     frenchOnly,
+-    period,
+     playlists,
+ }: {
+     readonly apiService: CatalogApiMock;
+@@ -202,8 +198,6 @@ export function loadCatalogPage({
+     readonly store: PwaCatalogStore;
+     readonly gate?: () => Promise<void>;
+     readonly frenchOnly?: WritableSignal<boolean>;
+-    /** His choice in « Nouveautés », in the phone app. */
+-    readonly period?: WritableSignal<XtreamUpdatePeriod>;
+     /** All his accounts, for what looks in each. */
+     readonly playlists?: readonly Partial<Playlist>[];
+ }): { dataSource: PwaXtreamDataSource; http: HttpTestingController } {
+@@ -224,14 +218,11 @@ export function loadCatalogPage({
+             ...(gate
+                 ? [{ provide: PWA_CATALOG_RELOAD_GATE, useValue: gate }]
+                 : []),
+-            ...(frenchOnly || period
++            ...(frenchOnly
+                 ? [
+                       {
+                           provide: SettingsStore,
+-                          useValue: {
+-                              showFrenchContentOnly: frenchOnly,
+-                              phoneUpdatePeriod: period,
+-                          },
++                          useValue: { showFrenchContentOnly: frenchOnly },
+                       },
+                   ]
+                 : []),
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts
+index 6666d49d1..5cfcedaa0 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts
+@@ -1,7 +1,5 @@
+ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+-import { Injector, signal } from '@angular/core';
+-import { TestBed } from '@angular/core/testing';
+-import { PlaylistsService, SettingsStore } from '@iptvnator/services';
++import { PlaylistsService } from '@iptvnator/services';
+ import {
+     isSourceBackendRequest,
+     sourceConnection,
+@@ -12,7 +10,6 @@ import {
+     AURORA_RECENT_LIMIT,
+     type AuroraRecentRow,
+     type HeardFrenchEntry,
+-    type XtreamUpdatePeriod,
+ } from '@iptvnator/shared/interfaces';
+ import { NEVER, of, throwError } from 'rxjs';
+ import { credentialsOf } from './provider-catalog-head';
+@@ -310,8 +307,6 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
+         let heard: jest.Mock;
+         /** What plays, until it is closed. */
+         let playing: Promise<void> | undefined;
+-        /** His choice in « Nouveautés » (4.43). */
+-        const period = signal<XtreamUpdatePeriod>('24h');
+ 
+         /** The little of IndexedDB these lists use, kept from page to page. */
+         const database = {
+@@ -355,35 +350,7 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
+                     contentCache.set(`${id}-${type}-content`, provider[type]);
+                 }
+             );
+-            // What asks again the lists this phone keeps.
+-            const getStreams = jest.fn(
+-                async (_: unknown, type: 'movie' | 'series') => provider[type]
+-            );
+-            const injector = Injector.create({
+-                parent: TestBed.inject(Injector),
+-                providers: [
+-                    {
+-                        provide: PlaylistsService,
+-                        useValue: {
+-                            getAllPlaylists: () =>
+-                                of([
+-                                    { _id: 'm3u' },
+-                                    {
+-                                        _id: account.id,
+-                                        serverUrl: account.serverUrl,
+-                                    },
+-                                ]),
+-                        },
+-                    },
+-                    {
+-                        provide: SettingsStore,
+-                        useValue: { phoneUpdatePeriod: period },
+-                    },
+-                ],
+-            });
+             const owner = {
+-                apiService: { getCategories: async () => [FRENCH], getStreams },
+-                reloadOpenCatalogs: () => undefined,
+                 categoryCache,
+                 contentCache,
+                 getContent,
+@@ -395,24 +362,33 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
+                 getPlaylist: async () => account,
+                 catalogReloadGate: async () => playing,
+                 auroraCatalogKit: async () => ({ store }),
+-                injector,
++                injector: {
++                    get: (token: unknown) =>
++                        token === PlaylistsService
++                            ? {
++                                  getAllPlaylists: () =>
++                                      of([
++                                          { _id: 'm3u' },
++                                          {
++                                              _id: account.id,
++                                              serverUrl: account.serverUrl,
++                                          },
++                                      ]),
++                              }
++                            : { onDestroy: () => undefined },
++                },
+             } as unknown as PhoneRecentOwner;
+             const home = async (french = true) => {
+                 const read = phoneRecentlyAdded(owner, french);
+                 await pass(100);
+                 return read;
+             };
+-            const close = () => injector.destroy();
+-            return { owner, getContent, getStreams, home, close };
++            return { owner, getContent, home };
+         }
+ 
+-        /**
+-         * The provider's films just came to a screen, as `getContent` does, on
+-         * a page closed since: left open, it would ask them again as well, and
+-         * write what the page under test must be seen to leave alone.
+-         */
++        /** The provider's films just came to a screen, as `getContent` does. */
+         async function filmsCome(rows: object[]): Promise<void> {
+-            const { owner, close } = page();
++            const { owner } = page();
+             void keepProviderLists(
+                 owner,
+                 store,
+@@ -422,7 +398,6 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
+                 rows
+             );
+             await pass(100);
+-            close();
+         }
+ 
+         beforeEach(() => {
+@@ -430,7 +405,6 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
+             app.AuroraPhone = { tell: jest.fn() };
+             records = new Map();
+             playing = undefined;
+-            period.set('24h');
+             provider = { movie: [], series: [] };
+             account = {
+                 id: 'account',
+@@ -519,18 +493,10 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
+                 configurable: true,
+                 value: network,
+             });
+-            // The films he has, asked again by what keeps them, without being
+-            // read (`getStreams`); the series, none yet, as a screen would.
+-            const askedOf = (one: ReturnType<typeof page>) => ({
+-                again: one.getStreams.mock.calls.map(([, type]) => type),
+-                first: one.getContent.mock.calls.map(([, , type]) => type),
+-            });
+-            const nothing = { again: [], first: [] };
+-            const each = { again: ['movie'], first: ['series'] };
+-            const first = page();
+-            expect(ids((await first.home())?.movies)).toEqual([1]);
++            const { home, getContent } = page();
++            expect(ids((await home())?.movies)).toEqual([1]);
+             await pass(UNTOUCHED_MS * 4);
+-            expect(askedOf(first)).toEqual(nothing);
++            expect(getContent).not.toHaveBeenCalled();
+ 
+             // Out of the house before anything was asked, then back.
+             network.type = 'wifi';
+@@ -538,49 +504,20 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
+             await left.home();
+             network.type = 'cellular';
+             await pass(UNTOUCHED_MS * 4);
+-            expect(askedOf(left)).toEqual(nothing);
++            expect(left.getContent).not.toHaveBeenCalled();
+             network.type = 'wifi';
+             await left.home();
+             await pass(UNTOUCHED_MS * 4);
+-            expect(askedOf(left)).toEqual(each);
++            expect(left.getContent).toHaveBeenCalledTimes(2);
+ 
+-            expect(ids((await first.home())?.movies)).toEqual([1]);
++            network.type = 'wifi';
++            expect(ids((await home())?.movies)).toEqual([1]);
+             await pass(UNTOUCHED_MS * 4);
+-            expect(askedOf(first)).toEqual(each);
++            expect(getContent).toHaveBeenCalledTimes(2);
+             // Still a day old, the provider gave nothing: not asked again here.
+-            await first.home();
+-            await pass(UNTOUCHED_MS * 4);
+-            expect(askedOf(first)).toEqual(each);
+-        });
+-
+-        // 4.43 — Hugo, 23 Dec 2026 at 23:30: « je valide ».
+-        it('the Home alone left open: its films asked again as often as he chose, and read by nobody', async () => {
+-            await filmsCome([film(1, 2)]);
+-            period.set('1h');
+-            provider.movie = [film(1, 2), film(2, 0)];
+-            const { home, getContent, getStreams } = page();
+-            await home();
+-            const films = () =>
+-                getStreams.mock.calls.filter(([, type]) => type === 'movie');
+-            await pass(50 * 60 * 1000);
+-            expect(films()).toHaveLength(0);
+-            heard.mockClear();
+-            await pass(11 * 60 * 1000);
+-            expect(films()).toHaveLength(1);
+-            expect(heard).toHaveBeenCalledTimes(1);
+-            expect(ids((await home())?.movies)).toEqual([2, 1]);
+-
+-            // The same ones an hour later: only their hour is counted, and
+-            // coming back to the Home then reads no list (83 MB) for nothing.
+-            await pass(60 * 60 * 1000);
+-            expect(films()).toHaveLength(2);
+-            expect(heard).toHaveBeenCalledTimes(1);
+             await home();
+             await pass(UNTOUCHED_MS * 4);
+-            expect(films()).toHaveLength(2);
+-            expect(
+-                getContent.mock.calls.filter(([, , type]) => type === 'movie')
+-            ).toEqual([]);
++            expect(getContent).toHaveBeenCalledTimes(2);
+         });
+ 
+         it('a category he hides leaves at once, others take its place behind; shown again, it is back (4.5)', async () => {
+diff --git a/libs/services/src/lib/playlist-backup.service.all-settings.spec.ts b/libs/services/src/lib/playlist-backup.service.all-settings.spec.ts
+index 5fad5e526..2e99eef1b 100644
+--- a/libs/services/src/lib/playlist-backup.service.all-settings.spec.ts
++++ b/libs/services/src/lib/playlist-backup.service.all-settings.spec.ts
+@@ -67,7 +67,6 @@ const handPicked: Partial<Settings> = {
+     startupBehavior: StartupBehavior.RestoreLastView,
+     startupWindowMode: 'maximized',
+     xtreamUpdatePeriod: '6h',
+-    phoneUpdatePeriod: '12h',
+     downloadFolder: 'D:\\Films',
+     coverSize: 'large',
+     epgViewMode: 'list',
+diff --git a/libs/services/src/lib/settings-store.defaults.ts b/libs/services/src/lib/settings-store.defaults.ts
+index f3cf0971c..f20d34d5e 100644
+--- a/libs/services/src/lib/settings-store.defaults.ts
++++ b/libs/services/src/lib/settings-store.defaults.ts
+@@ -9,7 +9,6 @@ import {
+     normalizeDashboardRailOrder,
+     normalizeDashboardRailsSettings,
+     normalizeEpgOffsetMinutes,
+-    normalizePhoneUpdatePeriod,
+     normalizePreferredTrackLanguage,
+     normalizeStartPictureFormat,
+     normalizeStartupWindowMode,
+@@ -63,8 +62,6 @@ export const DEFAULT_SETTINGS = {
+     showFrenchContentOnly: true,
+     // « Nouveautés » (C369 1 d): the hour, today's rhythm while in use.
+     xtreamUpdatePeriod: '1h',
+-    // The phone app's own (4.43): once a day, 83 MB each time.
+-    phoneUpdatePeriod: '24h',
+     showLiveSectionTitles: false,
+     // Idea 44: a channel's HD, FHD, 4K and HEVC on one line of Direct.
+     oneLinePerChannel: true,
+@@ -241,13 +238,6 @@ export function normalizeSettingsPatch(
+                   ),
+               }
+             : {}),
+-        ...('phoneUpdatePeriod' in settings
+-            ? {
+-                  phoneUpdatePeriod: normalizePhoneUpdatePeriod(
+-                      settings.phoneUpdatePeriod
+-                  ),
+-              }
+-            : {}),
+         ...('barOrder' in settings
+             ? { barOrder: normalizeBarOrder(settings.barOrder) }
+             : {}),
+@@ -345,9 +335,6 @@ export function snapshotSettings(current: Settings) {
+             xtreamUpdatePeriod: normalizeXtreamUpdatePeriod(
+                 current.xtreamUpdatePeriod
+             ),
+-            phoneUpdatePeriod: normalizePhoneUpdatePeriod(
+-                current.phoneUpdatePeriod
+-            ),
+             epgOffsetMinutes: normalizeEpgOffsetMinutes(
+                 current.epgOffsetMinutes
+             ),
+diff --git a/libs/shared/interfaces/src/lib/phone-network.spec.ts b/libs/shared/interfaces/src/lib/phone-network.spec.ts
+index 6a03e47b3..50448a590 100644
+--- a/libs/shared/interfaces/src/lib/phone-network.spec.ts
++++ b/libs/shared/interfaces/src/lib/phone-network.spec.ts
+@@ -1,5 +1,4 @@
+ import {
+-    dataCosts,
+     internetWorks,
+     lacksInternet,
+     heavyWaits,
+@@ -41,33 +40,15 @@ describe('phone-network', () => {
+     });
+ 
+     it.each([
+-        ['the Wi-Fi at home', HOME, false, false, false],
+-        ['a mobile network', OUTSIDE, true, false, true],
+-        ['data saved', { ...OUTSIDE, saving: true }, true, true, true],
+-        // 4.62: his lists come over it (C729), a trailer by itself never.
+-        [
+-            'his mobile data allowed',
+-            { ...OUTSIDE, waits: false },
+-            false,
+-            false,
+-            true,
+-        ],
+-        [
+-            'a network abroad',
+-            { ...HOME, abroad: true, waits: true },
+-            true,
+-            false,
+-            true,
+-        ],
+-    ])('in the app, %s: the app’s word', (_, network, waits, saves, costs) => {
+-        // Of the first two, the browser's own guess says the opposite.
++        ['the Wi-Fi at home', HOME, false, false],
++        ['a mobile network', OUTSIDE, true, false],
++        ['data saved', { ...OUTSIDE, saving: true }, true, true],
++        ['his mobile data allowed', { ...OUTSIDE, waits: false }, false, false],
++    ])('in the app, %s: the app’s word', (_, network, waits, saves) => {
++        // The browser's own guess says the opposite each time.
+         browserSays({ type: waits ? 'wifi' : 'cellular', saveData: !saves });
+         inTheApp(network);
+-        expect([heavyWaits(), savesData(), dataCosts()]).toEqual([
+-            waits,
+-            saves,
+-            costs,
+-        ]);
++        expect([heavyWaits(), savesData()]).toEqual([waits, saves]);
+     });
+ 
+     // 4.37: a hotel's Wi-Fi is « online » for the browser, and only Android
+@@ -102,11 +83,10 @@ describe('phone-network', () => {
+         ['mobile data', { type: 'cellular' }, true, false],
+         ['data saved', { type: 'wifi', saveData: true }, true, true],
+     ])('a browser that says %s', (_, connection, counted, saves) => {
+-        const says = () => [heavyWaits(), savesData(), dataCosts()];
+         browserSays(connection);
+-        expect(says()).toEqual([counted, saves, counted]);
++        expect([heavyWaits(), savesData()]).toEqual([counted, saves]);
+         // The app, before Android's first word: the same.
+         inTheApp();
+-        expect(says()).toEqual([counted, saves, counted]);
++        expect([heavyWaits(), savesData()]).toEqual([counted, saves]);
+     });
+ });
+diff --git a/libs/shared/interfaces/src/lib/phone-network.ts b/libs/shared/interfaces/src/lib/phone-network.ts
+index 05697f9cf..c5956be22 100644
+--- a/libs/shared/interfaces/src/lib/phone-network.ts
++++ b/libs/shared/interfaces/src/lib/phone-network.ts
+@@ -28,11 +28,6 @@ const browser = () =>
+ export function heavyWaits(): boolean {
+     const network = phoneApp()?.network;
+     if (network) return network.waits;
+-    return browserCosts();
+-}
+-
+-/** The browser's word: a mobile network, or data saved on purpose. */
+-function browserCosts(): boolean {
+     const connection = browser()?.connection;
+     return connection?.type === 'cellular' || connection?.saveData === true;
+ }
+@@ -55,19 +50,8 @@ export function internetWorks(): boolean {
+     return phoneApp()?.network?.state === 'internet';
+ }
+ 
+-/** Data saved on purpose: nothing goes out by itself, however light. */
++/** Data saved on purpose: nothing heavy plays by itself. */
+ export function savesData(): boolean {
+     const network = phoneApp()?.network;
+     return network ? network.saving : browser()?.connection?.saveData === true;
+ }
+-
+-/**
+- * A film plays by itself, unasked (4.62): never on a network paid by the
+- * gigabyte, abroad, or with data saved. Stricter than `heavyWaits`, which lets
+- * his lists come over such a network (C729).
+- */
+-export function dataCosts(): boolean {
+-    const network = phoneApp()?.network;
+-    if (network) return network.counted || network.abroad;
+-    return browserCosts();
+-}
+diff --git a/libs/shared/interfaces/src/lib/settings.interface.ts b/libs/shared/interfaces/src/lib/settings.interface.ts
+index 0da4960f8..ada5ab1a1 100644
+--- a/libs/shared/interfaces/src/lib/settings.interface.ts
++++ b/libs/shared/interfaces/src/lib/settings.interface.ts
+@@ -61,32 +61,15 @@ export const XTREAM_UPDATE_PERIODS: readonly XtreamUpdatePeriod[] = [
+     '24h',
+ ];
+ 
+-const HOUR_MS = 60 * 60 * 1000;
+-
+-export const XTREAM_UPDATE_PERIOD_MS: Readonly<
+-    Record<XtreamUpdatePeriod, number>
+-> = {
+-    '1h': HOUR_MS,
+-    '6h': 6 * HOUR_MS,
+-    '12h': 12 * HOUR_MS,
+-    '24h': 24 * HOUR_MS,
+-};
+-
+ /** Anything else — missing, an older or hand-edited value — is the hour. */
+ export function normalizeXtreamUpdatePeriod(
+-    value: unknown,
+-    otherwise: XtreamUpdatePeriod = '1h'
++    value: unknown
+ ): XtreamUpdatePeriod {
+     return XTREAM_UPDATE_PERIODS.includes(value as XtreamUpdatePeriod)
+         ? (value as XtreamUpdatePeriod)
+-        : otherwise;
++        : '1h';
+ }
+ 
+-/** The phone app's own (`phoneUpdatePeriod`): anything else is the day. */
+-export const normalizePhoneUpdatePeriod = (
+-    value: unknown
+-): XtreamUpdatePeriod => normalizeXtreamUpdatePeriod(value, '24h');
+-
+ /**
+  * Idea 4 (4-20; Hugo, 9 Dec 2026 at 20:29: « Numéro 4. Je le veux. »): the
+  * screens of the top bar he can put in his own order, in Settings ▸
+@@ -376,13 +359,6 @@ export interface Settings {
+      * choice applies without a restart.
+      */
+     xtreamUpdatePeriod?: XtreamUpdatePeriod;
+-    /**
+-     * The same choice in the phone app (the mobile app, 4.43; Hugo, 23 Dec
+-     * 2026 at 23:30: « je valide »), apart: each phone already holds the
+-     * PC's `'1h'`, its default, that he never chose there, and each update
+-     * reads 83 MB again. Default and any unknown value: `'24h'`.
+-     */
+-    phoneUpdatePeriod?: XtreamUpdatePeriod;
+     /**
+      * Show Direct's section titles, the « ##### SPORT ##### » rows a provider
+      * files among its channels with nothing to play (idea 7, C104 B; Hugo,
+diff --git a/libs/ui/components/src/lib/detail-ui/hero-trailer-backdrop.component.spec.ts b/libs/ui/components/src/lib/detail-ui/hero-trailer-backdrop.component.spec.ts
+index 1845106ef..2b0e41f47 100644
+--- a/libs/ui/components/src/lib/detail-ui/hero-trailer-backdrop.component.spec.ts
++++ b/libs/ui/components/src/lib/detail-ui/hero-trailer-backdrop.component.spec.ts
+@@ -8,8 +8,7 @@ import {
+ } from './hero-trailer-backdrop.component';
+ import { TrailerDialogState } from './trailer-dialog-state';
+ 
+-const YOUTUBE = 'https://www.youtube-nocookie.com';
+-const EMBED = `${YOUTUBE}/embed/abc123def`;
++const EMBED = 'https://www.youtube-nocookie.com/embed/abc123def';
+ 
+ describe('HeroTrailerBackdropComponent', () => {
+     let fixture: ComponentFixture<HeroTrailerBackdropComponent>;
+@@ -24,17 +23,13 @@ describe('HeroTrailerBackdropComponent', () => {
+             addEventListener: jest.fn(),
+             removeEventListener: jest.fn(),
+         }));
+-        await create();
+-    });
+-
+-    async function create(): Promise<void> {
+         await TestBed.configureTestingModule({
+             imports: [HeroTrailerBackdropComponent, TranslateModule.forRoot()],
+         }).compileComponents();
+         fixture = TestBed.createComponent(HeroTrailerBackdropComponent);
+         fixture.componentRef.setInput('embedUrl', EMBED);
+         fixture.componentRef.setInput('title', 'Black Harbor');
+-    }
++    });
+ 
+     afterEach(() => {
+         jest.useRealTimers();
+@@ -52,13 +47,6 @@ describe('HeroTrailerBackdropComponent', () => {
+         fixture.detectChanges();
+     }
+ 
+-    /** The idle delay, whole; answers the frame, or null. */
+-    function idle(): HTMLIFrameElement | null {
+-        jest.advanceTimersByTime(TRAILER_BACKDROP_IDLE_MS);
+-        fixture.detectChanges();
+-        return host().querySelector('iframe');
+-    }
+-
+     it('starts the muted loop after the idle delay and toggles the sound', () => {
+         renderFocused();
+         expect(host().querySelector('iframe')).toBeNull();
+@@ -70,7 +58,6 @@ describe('HeroTrailerBackdropComponent', () => {
+         expect(frame?.getAttribute('src')).toContain('autoplay=1');
+         expect(frame?.getAttribute('src')).toContain('mute=1');
+         expect(frame?.getAttribute('src')).toContain('playlist=abc123def');
+-        expect(frame?.getAttribute('src')).toContain('loop=1');
+ 
+         const postMessage = jest.fn();
+         Object.defineProperty(frame, 'contentWindow', {
+@@ -165,117 +152,6 @@ describe('HeroTrailerBackdropComponent', () => {
+         fixture.detectChanges();
+         expect(host().querySelector('iframe')).toBeNull();
+     });
+-
+-    describe('in the phone app (4.62)', () => {
+-        const page = globalThis as { AuroraPhone?: unknown };
+-        const WIFI = { state: 'internet', counted: false, abroad: false };
+-        const MOBILE = { ...WIFI, counted: true };
+-        /** Stands for YouTube's window in the frame; jsdom loads nothing. */
+-        const youtube = { postMessage: jest.fn() };
+-
+-        beforeEach(async () => {
+-            page.AuroraPhone = { tell: jest.fn(), calm: false, network: WIFI };
+-            TestBed.resetTestingModule();
+-            await create();
+-        });
+-
+-        afterEach(() => {
+-            fixture.destroy();
+-            delete page.AuroraPhone;
+-            jest.clearAllMocks();
+-        });
+-
+-        /** Android's word: what changed, then the event the app sends. */
+-        function appSays(order: string, change: object): void {
+-            Object.assign(page.AuroraPhone as object, change);
+-            window.dispatchEvent(
+-                new CustomEvent('aurora:app', { detail: { order } })
+-            );
+-            fixture.detectChanges();
+-        }
+-
+-        function youtubeSays(said: object, origin = YOUTUBE): void {
+-            const message = new MessageEvent('message', {
+-                data: JSON.stringify(said),
+-                origin,
+-            });
+-            Object.defineProperty(message, 'source', { value: youtube });
+-            window.dispatchEvent(message);
+-            fixture.detectChanges();
+-        }
+-
+-        /** The trailer on, its frame's window replaced. */
+-        function play(): HTMLIFrameElement {
+-            renderFocused();
+-            const frame = idle() as HTMLIFrameElement;
+-            Object.defineProperty(frame, 'contentWindow', { value: youtube });
+-            return frame;
+-        }
+-
+-        it.each([
+-            ['on a network paid by the gigabyte', 'network', MOBILE],
+-            ['abroad', 'network', { ...WIFI, abroad: true }],
+-            ['hot or short of battery', 'calm', true],
+-        ])('%s, it waits, or stops at once', (_, order, value) => {
+-            const before = { calm: false, network: WIFI };
+-            appSays(order, { [order]: value });
+-            renderFocused();
+-            expect(idle()).toBeNull();
+-            // Over: the trailer has its one time.
+-            appSays(order, before);
+-            expect(idle()).not.toBeNull();
+-
+-            appSays(order, { [order]: value });
+-            expect(host().querySelector('iframe')).toBeNull();
+-            appSays(order, before);
+-            expect(idle()).toBeNull();
+-        });
+-
+-        it.each([
+-            ['its state', { event: 'onStateChange', info: 0 }],
+-            ['its news', { event: 'infoDelivery', info: { playerState: 0 } }],
+-            ['a refusal', { event: 'onError', info: 150 }],
+-        ])('plays once, to the end YouTube says by %s', (_, end) => {
+-            const { searchParams } = new URL(play().src);
+-            expect(searchParams.has('loop')).toBe(false);
+-            expect(searchParams.has('playlist')).toBe(false);
+-            expect(searchParams.get('mute')).toBe('1');
+-            expect(searchParams.get('enablejsapi')).toBe('1');
+-            expect(searchParams.get('origin')).toBe(window.location.origin);
+-            jest.advanceTimersByTime(1000);
+-            expect(youtube.postMessage).toHaveBeenCalledWith(
+-                JSON.stringify({ event: 'listening' }),
+-                '*'
+-            );
+-
+-            youtubeSays({ event: 'infoDelivery', info: { playerState: 1 } });
+-            youtubeSays({ event: 'infoDelivery', info: null });
+-            youtubeSays(end, 'https://example.com');
+-            expect(host().querySelector('iframe')).not.toBeNull();
+-
+-            youtubeSays(end);
+-            expect(host().querySelector('iframe')).toBeNull();
+-            expect(fixture.componentInstance.playing()).toBe(false);
+-            expect(idle()).toBeNull();
+-        });
+-
+-        it('never starts again on a return, another sheet’s does', () => {
+-            play();
+-            window.dispatchEvent(new Event('blur'));
+-            fixture.detectChanges();
+-            expect(host().querySelector('iframe')).toBeNull();
+-            window.dispatchEvent(new Event('focus'));
+-            fixture.detectChanges();
+-            expect(idle()).toBeNull();
+-
+-            fixture.componentRef.setInput(
+-                'embedUrl',
+-                `${YOUTUBE}/embed/next456`
+-            );
+-            fixture.detectChanges();
+-            expect(idle()?.src).toContain('/embed/next456');
+-        });
+-    });
+ });
+ 
+ describe('trailer backdrop helpers', () => {
+diff --git a/libs/ui/components/src/lib/detail-ui/hero-trailer-backdrop.component.ts b/libs/ui/components/src/lib/detail-ui/hero-trailer-backdrop.component.ts
+index 84c0c70ea..3f1c83319 100644
+--- a/libs/ui/components/src/lib/detail-ui/hero-trailer-backdrop.component.ts
++++ b/libs/ui/components/src/lib/detail-ui/hero-trailer-backdrop.component.ts
+@@ -13,10 +13,8 @@ import {
+     viewChild,
+ } from '@angular/core';
+ import { DomSanitizer, type SafeResourceUrl } from '@angular/platform-browser';
+-import { PHONE_CALM } from '@iptvnator/services';
+-import { dataCosts, phoneApp } from '@iptvnator/shared/interfaces';
++import { savesData } from '@iptvnator/shared/interfaces';
+ import { TrailerDialogState } from './trailer-dialog-state';
+-import { answeringEmbedUrl, onTrailerOver } from './trailer-refusal';
+ 
+ /** Idle time on the page before the trailer takes over the backdrop. */
+ export const TRAILER_BACKDROP_IDLE_MS = 3000;
+@@ -30,11 +28,6 @@ export const TRAILER_BACKDROP_IDLE_MS = 3000;
+  * on a metered connection. `toggleMute()`
+  * drives the sound through the YouTube IFrame API (`enablejsapi`); the hero
+  * renders that control itself, above its content layer.
+- *
+- * In the phone app (4.62) it plays once, then gives the picture back: started
+- * on a sheet, it never starts there again, since each return would load the
+- * same video. It also stops as soon as the phone is on a network paid by the
+- * gigabyte, hot or short of battery.
+  */
+ @Component({
+     selector: 'app-hero-trailer-backdrop',
+@@ -59,18 +52,11 @@ export class HeroTrailerBackdropComponent {
+     private readonly inView = signal(true);
+     private readonly windowFocused = signal(true);
+     private readonly documentVisible = signal(true);
+-    private readonly calm = inject(PHONE_CALM);
+-    private readonly costs = signal(dataCosts());
+-    private readonly once = phoneApp() !== null;
+-    /** The trailer that already had its one time (`once`). */
+-    private played: string | null = null;
+     private idleTimer: ReturnType<typeof setTimeout> | null = null;
+ 
+     readonly frameUrl = computed<SafeResourceUrl>(() =>
+         this.sanitizer.bypassSecurityTrustResourceUrl(
+-            this.once
+-                ? buildOnceEmbedUrl(this.embedUrl(), window.location.origin)
+-                : buildLoopingEmbedUrl(this.embedUrl())
++            buildLoopingEmbedUrl(this.embedUrl())
+         )
+     );
+ 
+@@ -79,22 +65,17 @@ export class HeroTrailerBackdropComponent {
+             // A new trailer, a hero off screen or a hidden window: the frame
+             // goes away and the idle wait starts over (a mounted frame would
+             // autoplay the next URL at once).
+-            const embedUrl = this.embedUrl();
++            this.embedUrl();
+             const visible =
+                 this.inView() &&
+                 this.windowFocused() &&
+                 this.documentVisible() &&
+                 !this.trailerDialog.dialogOpen();
+-            const quiet = this.calm();
+-            // Read for its change: `canAutoplayTrailer` asks the network itself.
+-            this.costs();
+             untracked(() => {
+                 this.clearIdleTimer();
+                 this.playing.set(false);
+-                const had = this.once && this.played === embedUrl;
+-                if (visible && !quiet && !had && canAutoplayTrailer()) {
++                if (visible && canAutoplayTrailer()) {
+                     this.idleTimer = setTimeout(() => {
+-                        this.played = embedUrl;
+                         // Every frame mounts with `mute=1`.
+                         this.muted.set(true);
+                         this.playing.set(true);
+@@ -103,17 +84,6 @@ export class HeroTrailerBackdropComponent {
+                 }
+             });
+         });
+-        if (this.once) {
+-            effect((onCleanup) => {
+-                const frame = this.frame()?.nativeElement;
+-                if (!frame) return;
+-                onCleanup(
+-                    onTrailerOver(frame, untracked(this.embedUrl), () =>
+-                        this.playing.set(false)
+-                    )
+-                );
+-            });
+-        }
+         afterNextRender(() => this.observe());
+         this.destroyRef.onDestroy(() => this.clearIdleTimer());
+     }
+@@ -148,22 +118,15 @@ export class HeroTrailerBackdropComponent {
+         const onBlur = () => this.windowFocused.set(false);
+         const onVisibility = () =>
+             this.documentVisible.set(document.visibilityState !== 'hidden');
+-        const onNetwork = () => this.costs.set(dataCosts());
+-        const onApp = (event: Event) => {
+-            if ((event as CustomEvent).detail?.order === 'network') onNetwork();
+-        };
+         this.windowFocused.set(document.hasFocus());
+         onVisibility();
+-        onNetwork();
+         window.addEventListener('focus', onFocus);
+         window.addEventListener('blur', onBlur);
+         document.addEventListener('visibilitychange', onVisibility);
+-        window.addEventListener('aurora:app', onApp);
+         this.destroyRef.onDestroy(() => {
+             window.removeEventListener('focus', onFocus);
+             window.removeEventListener('blur', onBlur);
+             document.removeEventListener('visibilitychange', onVisibility);
+-            window.removeEventListener('aurora:app', onApp);
+         });
+     }
+ 
+@@ -175,7 +138,7 @@ export class HeroTrailerBackdropComponent {
+     }
+ }
+ 
+-/** Reduced motion and data he pays for keep the backdrop still. */
++/** Reduced motion and data saved on purpose keep the backdrop still. */
+ export function canAutoplayTrailer(): boolean {
+     if (typeof window === 'undefined') {
+         return false;
+@@ -183,21 +146,7 @@ export function canAutoplayTrailer(): boolean {
+     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+         return false;
+     }
+-    return !dataCosts();
+-}
+-
+-/** The phone app's (4.62): no loop, and a frame that tells the page its end. */
+-export function buildOnceEmbedUrl(embedUrl: string, origin: string): string {
+-    try {
+-        const url = new URL(
+-            answeringEmbedUrl(buildLoopingEmbedUrl(embedUrl), origin)
+-        );
+-        url.searchParams.delete('loop');
+-        url.searchParams.delete('playlist');
+-        return url.toString();
+-    } catch {
+-        return embedUrl;
+-    }
++    return !savesData();
+ }
+ 
+ /** Autoplay muted, loop the single video, no controls, JS API for the mute toggle. */
+diff --git a/libs/ui/components/src/lib/detail-ui/trailer-refusal.ts b/libs/ui/components/src/lib/detail-ui/trailer-refusal.ts
+index e7edd1cc7..4e2a58c4d 100644
+--- a/libs/ui/components/src/lib/detail-ui/trailer-refusal.ts
++++ b/libs/ui/components/src/lib/detail-ui/trailer-refusal.ts
+@@ -28,55 +28,16 @@ export function youtubeSearchUrl(words: string): string {
+     return `https://www.youtube.com/results?search_query=${encodeURIComponent(words)}`;
+ }
+ 
+-/** What the frame says: an event, and what it is about. */
+-interface Said {
+-    readonly event?: unknown;
+-    readonly info?: unknown;
+-}
+-
+-const isRefusal = ({ event, info }: Said) =>
+-    event === 'onError' && NOT_IN_A_PAGE.includes(info);
+-
+-/** YouTube's state 0: the video is over, its other videos on the screen. */
+-const isEnd = ({ event, info }: Said) =>
+-    (event === 'onStateChange' && info === 0) ||
+-    (event === 'infoDelivery' &&
+-        (info as { playerState?: unknown } | null)?.playerState === 0);
+-
+-/** Calls `refused` once, when YouTube says the video does not play here. */
+-export function onTrailerRefused(
+-    frame: HTMLIFrameElement,
+-    embedUrl: string,
+-    refused: () => void
+-): () => void {
+-    return onceSaid(frame, embedUrl, isRefusal, refused);
+-}
+-
+-/** Calls `over` once: the video played to its end, or never will here. */
+-export function onTrailerOver(
+-    frame: HTMLIFrameElement,
+-    embedUrl: string,
+-    over: () => void
+-): () => void {
+-    return onceSaid(
+-        frame,
+-        embedUrl,
+-        (said) => isEnd(said) || isRefusal(said),
+-        over
+-    );
+-}
+-
+ /**
+- * Calls `heard` once, at the first word of the frame that `counts`. It speaks
+- * to the page that said « listening », as soon as its player is there, and
+- * then says again an error it already had: the page asks until it is answered.
+- * Returns what stops it.
++ * Calls `refused` once, when YouTube says the video does not play here. The
++ * frame speaks to the page that said « listening », as soon as its player is
++ * there, and then says again an error it already had: the page asks until it
++ * is answered. Returns what stops it.
+  */
+-function onceSaid(
++export function onTrailerRefused(
+     frame: HTMLIFrameElement,
+     embedUrl: string,
+-    counts: (said: Said) => boolean,
+-    heard: () => void
++    refused: () => void
+ ): () => void {
+     const youtube = new URL(embedUrl).origin;
+     const asking = setInterval(
+@@ -96,9 +57,9 @@ function onceSaid(
+         }
+         clearInterval(asking);
+         const said = parse(message.data);
+-        if (said && counts(said)) {
++        if (said?.event === 'onError' && NOT_IN_A_PAGE.includes(said.info)) {
+             stop();
+-            heard();
++            refused();
+         }
+     };
+     const stop = () => {
+@@ -109,7 +70,7 @@ function onceSaid(
+     return stop;
+ }
+ 
+-function parse(data: unknown): Said | null {
++function parse(data: unknown): { event?: unknown; info?: unknown } | null {
+     try {
+         return JSON.parse(String(data));
+     } catch {
+diff --git a/libs/workspace/shell/util/src/lib/settings-search/settings-search-entries-general.ts b/libs/workspace/shell/util/src/lib/settings-search/settings-search-entries-general.ts
+index 22703d58e..8d0f4305e 100644
+--- a/libs/workspace/shell/util/src/lib/settings-search/settings-search-entries-general.ts
++++ b/libs/workspace/shell/util/src/lib/settings-search/settings-search-entries-general.ts
+@@ -31,16 +31,15 @@ export const GENERAL_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
+         descriptionKey: 'SETTINGS.SHOW_FRENCH_CONTENT_ONLY_DESCRIPTION',
+         keywords: ['language', 'french', 'foreign', 'langue', 'français'],
+     },
+-    // The app on the PC (xtream-daily-update-runtime.ts) and the phone's
+-    // (provider-catalog-kept.ts, 4.43) only: in a browser it would change
+-    // nothing (Hugo, 7 Dec 2026 at 21:36, #2188; choice C395 c).
++    // The app on the PC only: the update runs in Electron alone
++    // (xtream-daily-update-runtime.ts); in a browser it would change nothing
++    // (Hugo, 7 Dec 2026 at 21:36, #2188; choice C395 c).
+     {
+         id: 'xtream-update-period',
+         section: 'general',
+         labelKey: 'SETTINGS.XTREAM_UPDATE_PERIOD_LABEL',
+         descriptionKey: 'SETTINGS.XTREAM_UPDATE_PERIOD_DESCRIPTION',
+-        phoneDescriptionKey: 'SETTINGS.XTREAM_UPDATE_PERIOD_DESCRIPTION_PHONE',
+-        requires: ['update-period'],
++        requires: ['desktop'],
+         keywords: [
+             'nouveautés',
+             'nouveaux',
+diff --git a/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts b/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts
+index 1b02f962e..e0bfedb53 100644
+--- a/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts
++++ b/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts
+@@ -222,30 +222,6 @@ describe('SettingsSearchService', () => {
+             );
+         });
+ 
+-        // The mobile app, 4.43 (Hugo, 23 Dec 2026 at 23:30: « je valide »).
+-        it('offers « Nouveautés » in the phone app too, with what it costs there', () => {
+-            fakeDevice(true);
+-            const app = globalThis as { AuroraPhone?: unknown };
+-            app.AuroraPhone = { tell: jest.fn() };
+-            try {
+-                const { service } = setup({}, FRENCH);
+-                expect(service.capabilities().desktop).toBe(false);
+-                expect(
+-                    service
+-                        .search('nouveautés')
+-                        .find(
+-                            ({ entry }) => entry.id === 'xtream-update-period'
+-                        )
+-                ).toMatchObject({
+-                    label: 'Nouveautés',
+-                    description:
+-                        'SETTINGS.XTREAM_UPDATE_PERIOD_DESCRIPTION_PHONE',
+-                });
+-            } finally {
+-                delete app.AuroraPhone;
+-            }
+-        });
+-
+         it('offers no Backup row on a phone held upright, and names « Serveur » « Connexion au PC »', () => {
+             fakeDevice(true);
+             const { service } = setup({}, FRENCH);
+diff --git a/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.ts b/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.ts
+index 3ba491974..5aa6157b4 100644
+--- a/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.ts
++++ b/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.ts
+@@ -67,8 +67,6 @@ export class SettingsSearchService {
+             'backup-page': !this.phone() || phoneApp() !== null,
+             'hover-pointer': !this.fingerPhone(),
+             'phone-app': phoneApp() !== null,
+-            // Same rule as SettingsComponent.supportsXtreamUpdatePeriod.
+-            'update-period': runtime.isElectron || phoneApp() !== null,
+             'pc-link': phoneApp() === null,
+         };
+     }
+diff --git a/libs/workspace/shell/util/src/lib/settings-search/settings-search.types.ts b/libs/workspace/shell/util/src/lib/settings-search/settings-search.types.ts
+index f8ba0bf6e..271e1334d 100644
+--- a/libs/workspace/shell/util/src/lib/settings-search/settings-search.types.ts
++++ b/libs/workspace/shell/util/src/lib/settings-search/settings-search.types.ts
+@@ -34,11 +34,6 @@ export type SettingsSearchRequirement =
+     | 'hover-pointer'
+     /** In the phone app (`phoneApp()`), never in a browser. */
+     | 'phone-app'
+-    /**
+-     * The app that asks the provider for its new titles itself: the PC's, the
+-     * phone's (the mobile app, 4.43); never a page in a browser (C395 c).
+-     */
+-    | 'update-period'
+     /** Not in the phone app: it goes by no PC (the mobile app, 4.51). */
+     | 'pc-link';
+ 

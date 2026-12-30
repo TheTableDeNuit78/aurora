@@ -9,6 +9,8 @@ import type {
     AuroraPcDownload,
     AuroraPcFilm,
     HostedAudioRelayAnswer,
+    PcLibraryContents,
+    PcLibraryFile,
 } from '@iptvnator/shared/interfaces';
 import express from 'express';
 import type { AudioRelayAsk } from '../audio-relay/parent-audio-relay-link';
@@ -33,6 +35,17 @@ const COMING: AuroraPcDownload = {
     status: 'downloading',
     percent: 43,
 };
+
+/** « Mes fichiers »: a film of the PC's disk, its picture beside it. */
+const DUNE: PcLibraryFile = {
+    id: 'dune-1984',
+    kind: 'film',
+    title: 'Dune',
+    sizeBytes: 10,
+    modifiedAt: 1,
+    playsHere: true,
+};
+const PLACE = { durationSeconds: 100, positionSeconds: 42 };
 
 let servers: Server[] = [];
 
@@ -94,7 +107,7 @@ async function fakeDisk() {
         letGo,
         server,
         now: (next: typeof answer) => (answer = next),
-        url: (id: number) => `${origin}/film/token-${id}/film.mkv`,
+        url: (id: number | string) => `${origin}/film/token-${id}/film.mkv`,
     };
 }
 
@@ -118,6 +131,25 @@ const pcAnswers: Answer = (ask, disk) => {
                 kind: 'download',
                 result: { success: false, reason: 'already-in-progress' },
             };
+        case 'library':
+            return {
+                id: 1,
+                kind: 'library',
+                contents: {
+                    folders: [],
+                    reading: true,
+                    files: [
+                        { ...DUNE, posterUrl: disk.url('poster') },
+                        { ...DUNE, id: 'bare' },
+                        // Never an address the phone would read elsewhere.
+                        { ...DUNE, id: 'odd', posterUrl: 'http://x.example/' },
+                    ],
+                },
+            };
+        case 'library-file':
+            return { id: 1, kind: 'library-file', url: disk.url(ask.file) };
+        case 'library-place':
+            return { id: 1, kind: 'library-place', saved: true };
         default:
             return null;
     }
@@ -145,13 +177,29 @@ async function setUp(answer: Answer = pcAnswers) {
             headers: { ...headers, 'Content-Type': 'application/json' },
             method: 'POST',
         });
+    /** « Mes fichiers », and what is asked of one of them. */
+    const library = (headers: Record<string, string> = AUTH) =>
+        fetch(`${api}/v1/aurora/pc-library`, { headers });
+    const file = (
+        what: 'open' | 'place',
+        body?: unknown,
+        headers: Record<string, string> = AUTH
+    ) =>
+        fetch(`${api}/v1/aurora/pc-library/${DUNE.id}/${what}`, {
+            body: JSON.stringify(body),
+            headers: { ...headers, 'Content-Type': 'application/json' },
+            method: 'POST',
+        });
     /** Where the phone's player reads the film it just opened. */
     const opened = async (id = FILM.id) =>
         `${api}${((await (await open(id)).json()) as { path: string }).path}`;
     return {
+        api,
         ask,
         disk,
         downloads,
+        file,
+        library,
         link: films.link,
         list,
         open,
@@ -266,13 +314,68 @@ describe("the PC's downloads for its phone (idea 137)", () => {
         ]);
     });
 
-    it('says the PC does not answer: the phone plays its film as before', async () => {
-        const { downloads, list, open, press } = await setUp((ask) =>
-            // Its database is busy: the phone keeps the list it had.
-            ask.kind === 'downloads'
-                ? { id: 1, kind: 'downloads', downloads: null }
-                : null
+    it('gives the films of its disks, read, jumped in and left as its downloads; their pictures to who has the list (« Mes fichiers »)', async () => {
+        const { api, ask, disk, file, library, link } = await setUp();
+        expect((await library({})).status).toBe(401);
+        expect((await file('open', null, {})).status).toBe(401);
+        expect((await file('place', PLACE, {})).status).toBe(401);
+        expect((await file('place', { positionSeconds: 4 })).status).toBe(400);
+        expect(ask).not.toHaveBeenCalled();
+
+        const answer = await library();
+        expect(answer.headers.get('cache-control')).toBe('no-store');
+        const said = (await answer.json()) as PcLibraryContents;
+        expect(said).toMatchObject({ folders: [], reading: true });
+        const [{ posterUrl, ...dune }, bare, odd] = said.files;
+        expect(dune).toEqual(DUNE);
+        expect(bare).toEqual({ ...DUNE, id: 'bare' });
+        expect(odd).toEqual({ ...DUNE, id: 'odd' });
+
+        // An <img> sends no code; a key that was guessed gives nothing.
+        const picture = await fetch(`${api}${posterUrl}`);
+        expect(picture.status).toBe(200);
+        expect(picture.headers.get('cache-control')).toMatch(/max-age/);
+        expect(await picture.text()).toBe(BYTES);
+        const guessed = `${posterUrl}`.replace(/[\w-]{24}/, 'A'.repeat(24));
+        expect((await fetch(`${api}${guessed}`)).status).toBe(404);
+        expect(
+            (await fetch(`${api}${posterUrl}`.replace(DUNE.id, 'bare'))).status
+        ).toBe(404);
+        expect(disk.asked).toEqual(['GET /film/token-poster/film.mkv']);
+
+        const { path } = (await (await file('open')).json()) as {
+            path: string;
+        };
+        const jump = await fetch(`${api}${path}`, {
+            headers: { Range: 'bytes=2-4' },
+        });
+        expect(await jump.text()).toBe('234');
+        expect((await file('place', { ...PLACE, path: 'C:/' })).status).toBe(
+            200
         );
+        // The phone's sound relay reads it on the disk, as a download.
+        await link.ask({ kind: 'tracks', payload: { url: `${api}${path}` } });
+        expect(ask.mock.calls.map(([asked]) => asked)).toEqual([
+            { kind: 'library' },
+            { kind: 'library-file', file: DUNE.id },
+            { kind: 'library-place', file: DUNE.id, place: PLACE },
+            { kind: 'tracks', payload: { url: disk.url(DUNE.id) } },
+        ]);
+    });
+
+    it('says the PC does not answer: the phone plays its film as before', async () => {
+        const { downloads, file, library, list, open, press } = await setUp(
+            (ask) =>
+                // Its database is busy: the phone keeps the list it had.
+                ask.kind === 'downloads'
+                    ? { id: 1, kind: 'downloads', downloads: null }
+                    : ask.kind === 'library'
+                      ? { id: 1, kind: 'library', contents: null }
+                      : null
+        );
+        expect((await library()).status).toBe(503);
+        expect((await file('open')).status).toBe(503);
+        expect((await file('place', PLACE)).status).toBe(503);
 
         expect((await list()).status).toBe(503);
         expect((await open()).status).toBe(503);

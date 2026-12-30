@@ -40,7 +40,7 @@ import {
 } from '@iptvnator/ui/components';
 import { CoverTitlesService } from '../../cover-titles/cover-titles.service';
 import { PlaylistErrorViewComponent } from '../playlist-error-view/playlist-error-view.component';
-import { GridPosterArtwork, tmdbPosterOf } from './grid-poster-artwork';
+import { drawnCardPoster, GridPosterArtwork } from './grid-poster-artwork';
 import {
     createGridCardLabelReader,
     gridCardBadge,
@@ -50,7 +50,7 @@ import {
     gridCardTooltip,
 } from './grid-card-labels';
 import { createGridCardCountries } from './grid-card-countries';
-import { formatGridRating, resolveGridRating } from './grid-card-rating';
+import { resolveGridRating } from './grid-card-rating';
 import { createGridChannelTiles } from './grid-channel-tiles';
 import { gridFlightKey, gridPaintedPoster } from './grid-poster-flight';
 import { revealGridCard } from './grid-top-title';
@@ -60,6 +60,7 @@ import type { GridChannelVersionOf } from './grid-channel-tiles';
 import type { GridListItem } from './grid-list-item';
 import { watchGridVisibleItems } from './grid-visible-items';
 import { createGridRows } from './grid-near-rows.controller';
+import { onTileAboutToOpen } from './grid-tile-about-to-open';
 import { PosterDrawnDirective } from './poster-drawn.directive';
 
 export type { GridListItem } from './grid-list-item';
@@ -190,6 +191,13 @@ export class GridListComponent {
     readonly tilesPassing = input<
         ((visible: readonly GridListItem[]) => void) | null
     >(null);
+    /**
+     * Told of the channel about to be opened, for what is read before its
+     * click ({@link onTileAboutToOpen}). A function, as `tilesPassing`.
+     */
+    readonly tileAboutToOpen = input<((item: GridListItem) => void) | null>(
+        null
+    );
     // Before its output: on destroy it still reports an empty slice.
     protected readonly visibleItems = watchGridVisibleItems(
         this.items,
@@ -217,7 +225,8 @@ export class GridListComponent {
     /**
      * C145 d2: a film or series card the pointer or the keyboard frame rests
      * on for 0.15 s (`urgent` once its main button is down): its sheet can be
-     * fetched before the click. Never for channels.
+     * fetched before the click. Never for channels, which have no sheet
+     * ({@link tileAboutToOpen}).
      */
     readonly itemPrefetch = output<{ item: GridListItem; urgent: boolean }>();
     readonly retryLoadMore = output<void>();
@@ -409,10 +418,6 @@ export class GridListComponent {
         return gridCardName(title, labels, badge, rating, this.postersOnly());
     }
     protected readonly resolveRating = resolveGridRating;
-    protected readonly ratingLabelKey = (item: GridListItem): string =>
-        formatGridRating(item.rating_imdb)
-            ? 'XTREAM.IMDB_RATING'
-            : 'XTREAM.RATING';
     protected readonly resolvePoster = (
         item: GridListItem
     ): string | undefined =>
@@ -426,10 +431,13 @@ export class GridListComponent {
      * address.
      */
     protected readonly shownPoster = (item: GridListItem) =>
-        this.artwork.shown(
+        drawnCardPoster(
+            this.artwork,
+            this.tmdbPosters,
+            item,
+            this.type(),
             this.resolvePoster(item),
-            this.usesArtworkPlaceholder(),
-            () => tmdbPosterOf(this.tmdbPosters, item, this.type())
+            this.usesArtworkPlaceholder()
         );
     protected readonly hasActiveSearch = computed(
         () => (this.searchTerm() ?? '').trim().length > 0
@@ -484,6 +492,7 @@ export class GridListComponent {
         keepPictures(() => this.type() || 'cards');
         // The phone's channels, come back to beside the mini.
         keepScrollThroughDetour(this.host);
+        onTileAboutToOpen(this.host, this.gridWindow, this.tileAboutToOpen);
     }
 
     restoreScrollPosition(top: number): void {

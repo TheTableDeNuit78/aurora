@@ -15,7 +15,7 @@ import { StalkerStore } from '@iptvnator/portal/stalker/data-access';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { WorkspaceStartupPreferencesService } from '@iptvnator/workspace/shell/util';
-import { SettingsSearchService } from '@iptvnator/workspace/shell/util/settings-search';
+import { SettingsRevealService } from '@iptvnator/workspace/shell/util/settings-reveal';
 import { SEARCH_INPUT_DEBOUNCE_MS } from './helpers/workspace-shell-constants';
 import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
 import { WorkspaceShellSearchService } from './workspace-shell-search.service';
@@ -498,10 +498,9 @@ describe('WorkspaceShellSearchSyncService', () => {
         // within the debounce window: applying that keystroke afterwards
         // would start a `q` navigation that supersedes the reveal.
         service.onSearchInput('them');
-        TestBed.inject(SettingsSearchService).reveal({
+        TestBed.inject(SettingsRevealService).reveal({
             id: 'theme',
             section: 'general',
-            labelKey: 'SETTINGS.THEME',
         });
         jest.advanceTimersByTime(SEARCH_INPUT_DEBOUNCE_MS);
 

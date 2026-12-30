@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { VodSourceDiscoveryService } from '@iptvnator/portal/shared/data-access';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
+import { TOUCH_PHONE_MEDIA } from '../touch-phone';
 import { SETTINGS_SEARCH_ENTRIES } from './settings-search-entries';
 import { SettingsSearchService } from './settings-search.service';
 import type { SettingsSearchEntry } from './settings-search.types';
@@ -37,20 +38,21 @@ function frenchText(key: string): string {
     return typeof node === 'string' ? node : key;
 }
 
-function searchSettings(query: string): SettingsSearchEntry[] {
+function searchSettings(query: string, pc = true): SettingsSearchEntry[] {
+    TestBed.resetTestingModule();
     TestBed.configureTestingModule({
         providers: [
             {
                 provide: RuntimeCapabilitiesService,
                 useValue: {
-                    isElectron: true,
-                    supportsEpgImport: true,
-                    supportsEpgDataManagement: true,
+                    isElectron: pc,
+                    supportsEpgImport: pc,
+                    supportsEpgDataManagement: pc,
                     supportsEpg: true,
                     supportsProviderEpg: true,
-                    supportsStartupWindowMode: true,
-                    supportsPortalConnectivityGuard: true,
-                    supportsWaitDuringGames: true,
+                    supportsStartupWindowMode: pc,
+                    supportsPortalConnectivityGuard: pc,
+                    supportsWaitDuringGames: pc,
                 } satisfies Pick<
                     RuntimeCapabilitiesService,
                     | 'isElectron'
@@ -134,5 +136,98 @@ describe('Settings search without the TMDB mention (C374 A)', () => {
             expect(settings).not.toHaveProperty('TMDB_CREDITS');
             expect(settings).not.toHaveProperty('TMDB_ATTRIBUTION');
         }
+    });
+});
+
+// Hugo, 29 Dec 2026 (#3214): « quand j'ecris "Serveur" il ne trouve rien […]
+// voir si d'autre reglage n'arrive pas a trouve en ecritvant certain mot ».
+describe('Settings search by the words people type', () => {
+    const phone = globalThis as {
+        AuroraPhone?: unknown;
+        matchMedia?: unknown;
+    };
+    const matchMedia = phone.matchMedia;
+
+    afterEach(() => {
+        delete phone.AuroraPhone;
+        phone.matchMedia = matchMedia;
+        TestBed.resetTestingModule();
+    });
+
+    /** What is asked and not found among the first three. */
+    const missed = (asked: Record<string, string>, pc: boolean) =>
+        Object.entries(asked).flatMap(([query, id]) => {
+            const found = searchSettings(query, pc)
+                .slice(0, 3)
+                .map((entry) => entry.id);
+            return found.includes(id) ? [] : [`${query}: ${found.join(', ')}`];
+        });
+
+    it('finds each on the PC', () => {
+        expect(
+            missed(
+                {
+                    serveur: 'hosted-server',
+                    téléphone: 'hosted-server',
+                    firebase: 'firebase-backup-pc',
+                    'mot de passe oublié': 'firebase-backup-pc',
+                    sauvegarde: 'firebase-backup-pc',
+                    sauvgarde: 'firebase-backup-pc',
+                    'taille des affiches': 'cover-size',
+                    menu: 'bar-order',
+                    'sous-titres': 'show-captions',
+                    'couper le son': 'subtitles-when-muted',
+                    'bande annonce': 'detail-trailer-backdrop',
+                    'épisode suivant': 'series-autoplay',
+                    doublage: 'preferred-audio-language',
+                    'bandes noires': 'film-picture-format',
+                    'programme télé': 'epg-enabled',
+                    'heure d’été': 'epg-offset',
+                    téléchargements: 'wait-during-games',
+                    'jeux vidéo': 'wait-during-games',
+                    démarrage: 'startup-behavior',
+                    'vider le cache': 'tmdb-cache',
+                    bug: 'error-report',
+                    'tout supprimer': 'remove-all-playlists',
+                },
+                true
+            )
+        ).toEqual([]);
+    });
+
+    it('finds each in the phone app, « serveur » and « pc » at its backup', () => {
+        phone.AuroraPhone = { tell: jest.fn() };
+        phone.matchMedia = (query: string) => ({
+            matches: query === TOUCH_PHONE_MEDIA,
+            addEventListener: jest.fn(),
+            removeEventListener: jest.fn(),
+        });
+
+        // The phone app goes by no PC (4.51): its backup took its place.
+        for (const query of ['serveur', 'Serveur', 'pc', 'connexion au pc'])
+            expect([query, searchSettings(query, false)[0]?.id]).toEqual([
+                query,
+                'firebase-backup',
+            ]);
+        expect(
+            missed(
+                {
+                    ordinateur: 'firebase-backup',
+                    'mot de passe': 'firebase-backup',
+                    wifi: 'phone-wifi-only',
+                    'données mobiles': 'phone-wifi-only',
+                    'petite fenêtre': 'phone-small-window',
+                    'lecteur externe': 'phone-player',
+                    'vider les images': 'phone-space',
+                    stockage: 'phone-space',
+                    'numéro de version': 'phone-log',
+                    panne: 'phone-trouble',
+                    réinitialiser: 'phone-clear-data',
+                    'taille des affiches': 'cover-size',
+                    favoris: 'dashboard-rail-live-favorites',
+                },
+                false
+            )
+        ).toEqual([]);
     });
 });

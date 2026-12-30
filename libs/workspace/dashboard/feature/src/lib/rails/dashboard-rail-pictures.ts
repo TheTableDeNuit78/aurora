@@ -1,5 +1,6 @@
-import { inject, signal } from '@angular/core';
-import { TmdbCardPostersService } from '@iptvnator/services';
+import { inject } from '@angular/core';
+import { FailedUntilBack, TmdbCardPostersService } from '@iptvnator/services';
+import { phoneApp } from '@iptvnator/shared/interfaces';
 import { PosterTwins } from '@iptvnator/ui/components';
 import { DASHBOARD_RAIL_PHONE_RESUME_WIDTH } from './dashboard-rail-first-cards';
 import type { DashboardRailCard } from './dashboard-rail.component';
@@ -17,17 +18,20 @@ import type { DashboardRailCard } from './dashboard-rail.component';
 export class DashboardRailPictures {
     private readonly twins = inject(PosterTwins);
     private readonly tmdbPosters = inject(TmdbCardPostersService);
-    private readonly broken = signal<ReadonlySet<string>>(new Set());
+    private readonly broken = new FailedUntilBack();
 
-    /** `resume`: the row's cards are wide. */
-    constructor(private readonly resume: () => boolean) {}
+    /** `resume`: the row's cards are wide; `near`: those the window shows. */
+    constructor(
+        private readonly resume: () => boolean,
+        private readonly near: () => ReadonlySet<DashboardRailCard>
+    ) {}
 
     /**
      * The picture a card draws: its own; once that failed to load, its
      * fallback (a wide card's poster); else none, and the card's icon shows.
      */
     of(card: DashboardRailCard): string | null {
-        const broken = this.broken();
+        const broken = this.broken.now();
         // A site another row found dead: this row's next cards skip it too.
         this.twins.deadSites();
         const type = card.contentType;
@@ -40,6 +44,8 @@ export class DashboardRailPictures {
         const alive = (urls: readonly (string | undefined)[]) =>
             urls.find((url) => url && !broken.has(url)) ?? null;
         if (!catalog) return alive([card.imageUrl, card.fallbackImageUrl]);
+        if (phoneApp() && this.near().has(card))
+            this.tmdbPosters.drawn(card.title, type, card.imageUrl);
         return (
             alive([
                 ...addresses(card.imageUrl),
@@ -50,7 +56,7 @@ export class DashboardRailPictures {
 
     /** An image's `error`: the card draws its next address. */
     broke(url: string): void {
-        this.broken.update((broken) => new Set(broken).add(url));
+        this.broken.add(url);
         this.twins.broke(url);
     }
 

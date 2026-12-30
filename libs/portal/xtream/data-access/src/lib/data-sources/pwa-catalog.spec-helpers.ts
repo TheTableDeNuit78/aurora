@@ -10,7 +10,11 @@ import {
     SettingsStore,
     type XtreamOpenCatalog,
 } from '@iptvnator/services';
-import type { Playlist } from '@iptvnator/shared/interfaces';
+import type {
+    Playlist,
+    XtreamUpdatePeriod,
+} from '@iptvnator/shared/interfaces';
+import { Store } from '@ngrx/store';
 import { of } from 'rxjs';
 import {
     XtreamApiService,
@@ -67,7 +71,7 @@ export interface FakeIndexedDb {
 }
 
 const later = (run: () => void) => setTimeout(run, 0);
-const copy = (value: unknown): unknown =>
+export const copy = (value: unknown): unknown =>
     value === undefined ? undefined : JSON.parse(JSON.stringify(value));
 
 /**
@@ -190,12 +194,18 @@ export function loadCatalogPage({
     store,
     gate,
     frenchOnly,
+    period,
+    playlists,
 }: {
     readonly apiService: CatalogApiMock;
     readonly account: () => Partial<Playlist> | undefined;
     readonly store: PwaCatalogStore;
     readonly gate?: () => Promise<void>;
     readonly frenchOnly?: WritableSignal<boolean>;
+    /** His choice in « Nouveautés », in the phone app. */
+    readonly period?: WritableSignal<XtreamUpdatePeriod>;
+    /** All his accounts, for what looks in each. */
+    readonly playlists?: readonly Partial<Playlist>[];
 }): { dataSource: PwaXtreamDataSource; http: HttpTestingController } {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -214,11 +224,22 @@ export function loadCatalogPage({
             ...(gate
                 ? [{ provide: PWA_CATALOG_RELOAD_GATE, useValue: gate }]
                 : []),
-            ...(frenchOnly
+            ...(frenchOnly || period
                 ? [
                       {
                           provide: SettingsStore,
-                          useValue: { showFrenchContentOnly: frenchOnly },
+                          useValue: {
+                              showFrenchContentOnly: frenchOnly,
+                              phoneUpdatePeriod: period,
+                          },
+                      },
+                  ]
+                : []),
+            ...(playlists
+                ? [
+                      {
+                          provide: Store,
+                          useValue: { select: () => of(playlists) },
                       },
                   ]
                 : []),

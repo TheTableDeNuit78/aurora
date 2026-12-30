@@ -181,6 +181,7 @@
                         inlinePlayback()?.contentInfo?.contentXtreamId ?? null
                     "
                     [startingEpisodeId]="startingEpisodeId()"
+                    [pictureAwaited]="pictureAwaited()"
                     [seasonDescriptions]="seasonDescriptions()"
                     [seasonPosters]="seasonPosters()"
                     [seasonWatchBatchRunning]="seasonWatchBatchRunning()"
@@ -214,6 +215,28 @@
                                     testId="series-quick-start"
                                     (pressed)="playQuickStartEpisode()"
                                 />
+                                <!-- Hugo, 29 Dec 2026 at 16:27: the episode
+                                     « Lire » plays, in VLC or another player. -->
+                                @if (menu.otherPlayer.available) {
+                                    <app-detail-action-button
+                                        variant="secondary"
+                                        icon="open_in_new"
+                                        [label]="
+                                            'PORTALS.DETAIL.OTHER_PLAYER'
+                                                | translate
+                                        "
+                                        [ariaLabel]="
+                                            'PORTALS.DETAIL.OTHER_PLAYER_OPEN'
+                                                | translate
+                                        "
+                                        [disabled]="
+                                            primary.disabled ||
+                                            menu.otherPlayer.opening()
+                                        "
+                                        testId="series-other-player"
+                                        (pressed)="menu.openInOtherPlayer()"
+                                    />
+                                }
                                 <!-- Hugo, 1 Dec. 2026 at 14:08: « je peux pas
                                      caste la serie je n'ai pas le bouton » —
                                      « Sur la télé » in sight, as on a film's
@@ -239,22 +262,27 @@
                                     />
                                 }
                             }
-                            @if (heroPresenter.trailerEmbedUrl()) {
-                                <app-detail-action-button
-                                    variant="secondary"
-                                    icon="smart_display"
-                                    [label]="
-                                        'PORTALS.DETAIL.TRAILER' | translate
-                                    "
-                                    testId="series-trailer"
-                                    appSheetPrefetch
-                                    (sheetPrefetch)="
-                                        $event.urgent ||
-                                            heroPresenter.prepareTrailer()
-                                    "
-                                    (pressed)="heroPresenter.openTrailer()"
-                                />
-                            }
+                            <!-- 3.57 (Hugo, 23 Dec 2026 at 13:46): on every
+                                 sheet; without a trailer, YouTube looks for
+                                 it. -->
+                            <app-detail-action-button
+                                variant="secondary"
+                                icon="smart_display"
+                                [label]="'PORTALS.DETAIL.TRAILER' | translate"
+                                [tooltip]="
+                                    heroPresenter.trailerEmbedUrl()
+                                        ? null
+                                        : ('PORTALS.DETAIL.TRAILER_SEARCH'
+                                          | translate)
+                                "
+                                testId="series-trailer"
+                                appSheetPrefetch
+                                (sheetPrefetch)="
+                                    $event.urgent ||
+                                        heroPresenter.prepareTrailer()
+                                "
+                                (pressed)="heroPresenter.openTrailer()"
+                            />
                             @if (menu.downloadSections().length) {
                                 <app-vod-more-menu
                                     [sections]="menu.downloadSections()"

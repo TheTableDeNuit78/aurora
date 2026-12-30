@@ -4,15 +4,21 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const {
+    CATEGORIES,
+    choisirLesCategories,
     AU_MOINS,
     AU_MOINS_A_L_ECRAN,
+    AU_MOINS_DE_CARTES,
     DES_CATEGORIES,
+    DES_CLICS,
     DESCENTES,
     dejaVues,
     lireCategorie,
+    lireClic,
     lireDescente,
     resumer,
 } = require('./measure-programmes.cjs');
+const { tournerDansLaPage } = require('./programmes-dans-la-page.cjs');
 const { servir } = require('./defile-serveur.cjs');
 
 const PERIODE = 16;
@@ -33,6 +39,33 @@ const descente = (n, reste, titre, arret = 1e6) => ({
 });
 const TOUTES = Array.from({ length: 100 }, (_, i) => `c${i}`);
 const lire = (lu, avec = TOUTES) => lireDescente(lu, avec, PERIODE);
+
+test('une catégorie que la copie du profil cache est dite aussitôt, et les suivantes ne sont pas cliquées', async () => {
+    const demandees = [];
+    const page = {
+        locator: (_, { hasText }) => {
+            demandees.push(hasText);
+            const cachee = hasText === CATEGORIES[1];
+            const ligne = {
+                first: () => ligne,
+                waitFor: () =>
+                    cachee
+                        ? Promise.reject(new Error('Timeout'))
+                        : Promise.resolve(),
+                evaluate: () =>
+                    Promise.resolve({
+                        liste: 10,
+                        tuiles: Array.from({ length: 9 }, () => 20),
+                    }),
+            };
+            return ligne;
+        },
+    };
+    const lu = await choisirLesCategories(page, () => Promise.resolve());
+    assert.match(lu.erreur, new RegExp(`« ${CATEGORIES[1]} » n’est pas dans`));
+    assert.deepEqual(demandees, CATEGORIES.slice(0, 2));
+    assert.equal(lu.descentes[0].programmes, 9);
+});
 
 test('le programme vient 40 ms après la chaîne : 40 ms d’attente, aucune passée sans lui', () => {
     const d = lire(descente(30, 500, (vue) => vue + 40));
@@ -124,6 +157,111 @@ test('le verrou lit le milieu des trois catégories', () => {
         [35, 70, 70, 70]
     );
     assert.equal(lu.attente, undefined);
+});
+
+/** L'Accueil en faux : `a(ms)` dit le texte d'une carte à tant de ms du clic ; une image toutes les 16 ms, chaque carte à l'écran dès le clic. */
+async function tourner(t, textes) {
+    let ici = 0;
+    let depuis = null;
+    let voir = null;
+    t.mock.method(performance, 'now', () => ici);
+    globalThis.requestAnimationFrame = (image) => {
+        setImmediate(() => {
+            ici += 16;
+            image();
+        });
+    };
+    globalThis.IntersectionObserver = function (vues) {
+        voir = vues;
+        return { observe: () => null, disconnect: () => null };
+    };
+    t.after(() => {
+        delete globalThis.requestAnimationFrame;
+        delete globalThis.IntersectionObserver;
+    });
+    const cartes = textes.map((a) => ({
+        isConnected: true,
+        querySelector: () => ({
+            textContent: depuis === null ? '' : a(ici - depuis),
+        }),
+    }));
+    const fleche = {
+        parentElement: { querySelectorAll: () => cartes },
+        click() {
+            depuis = ici;
+            voir(
+                cartes.map((target) => ({
+                    target,
+                    isIntersecting: true,
+                    intersectionRatio: 1,
+                    time: ici,
+                }))
+            );
+        },
+    };
+    return tournerDansLaPage(fleche, {
+        carte: 'carte',
+        titre: 'heure',
+        calme: 500,
+        max: 5000,
+    });
+}
+
+test('la flèche de l’Accueil : un programme remplacé par celui du fournisseur n’est pas une attente ; effacé puis réécrit, si', async (t) => {
+    const { avant, cartes } = await tourner(t, [
+        (ms) => (ms < 400 ? '20:00' : '20:30'),
+        (ms) => (ms > 100 && ms < 300 ? '' : '20:00'),
+        () => '',
+    ]);
+    assert.equal(avant, 0);
+    assert.deepEqual(cartes, [
+        { vue: 0, venu: 16 },
+        { vue: 0, venu: 304 },
+        { vue: 0, venu: null },
+    ]);
+});
+
+/** La flèche de l'Accueil : une carte arrive toutes les 100 ms ; `venu(vue, i)` dit quand son programme s'écrit. */
+const clic = (n, venu, avant = 0) =>
+    lireClic({
+        avant,
+        cartes: Array.from({ length: n }, (_, i) => {
+            const vue = 100 + i * 100;
+            return { vue, venu: venu(vue, i) };
+        }),
+    });
+
+test('la flèche de l’Accueil : l’attente de la carte qui attend le plus, puis du clic à la dernière écrite', () => {
+    // Le guide du PC, d'un coup ; puis, comme avant, une carte toutes les 200 ms ; puis écrites avant d'arriver à l'écran.
+    assert.deepEqual(
+        clic(4, (vue) => vue + 16),
+        { attente: 16, clic: 416, cartes: 4 }
+    );
+    assert.deepEqual(
+        clic(4, (_, i) => 120 + i * 200),
+        { attente: 320, clic: 720, cartes: 4 }
+    );
+    assert.deepEqual(
+        clic(4, () => 90),
+        { attente: 0, clic: 400, cartes: 4 }
+    );
+});
+
+test('la flèche de l’Accueil : une carte jamais écrite, trop peu de cartes, ou déjà là sans programme, et rien ne se juge', () => {
+    const bon = clic(AU_MOINS_DE_CARTES, (vue) => vue);
+    assert.equal(bon.erreur, undefined);
+    const ratees = [
+        [clic(4, (vue, i) => (i === 3 ? null : vue)), /1 cartes sur 4 jamais/],
+        [clic(AU_MOINS_DE_CARTES - 1, (vue) => vue), /2 cartes neuves/],
+        [clic(4, (vue) => vue, 2), /2 cartes déjà là/],
+    ];
+    for (const [ratee, dite] of ratees) {
+        assert.match(ratee.erreur, dite);
+        assert.equal(
+            resumer([bon, ratee, bon], DES_CLICS).erreur,
+            ratee.erreur
+        );
+    }
 });
 
 test('des chaînes déjà montrées par l’autre genre : au-delà d’une sur cinq, rien ne se juge', () => {

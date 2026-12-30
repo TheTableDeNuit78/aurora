@@ -7,7 +7,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
-const { resumer, MORCEAUX_AU_MOINS } = require('./measure-defile.cjs');
+const { resumer, pause, MORCEAUX_AU_MOINS } = require('./measure-defile.cjs');
+const { resumer: departs } = require('./measure-ts.cjs');
 const {
     filmAffiche,
     profilDuPassage,
@@ -23,6 +24,9 @@ const {
     demande,
     servir,
 } = require('./defile-serveur.cjs');
+const chaine = require('./chaine-serveur.cjs');
+const ts = require('./ts-serveur.cjs');
+const { sortDeCePc } = require('./chaine-flux.cjs');
 
 const ARRIVES = [3000, 9000, 15000, 21000, 27000];
 
@@ -203,6 +207,27 @@ test('le film reprend au début : la coupure est annoncée, puis comptée', () =
     assert.match(apres, /#EXT-X-DISCONTINUITY-SEQUENCE:1\n/);
 });
 
+// 5-SONDE-TMDB-PRISE-POUR-UN-FLUX-F4 : une fiche de TMDB demandée pendant le passage le faisait refuser, « un flux est parti hors de ce PC ».
+test('un flux parti : celui d’un autre serveur, jamais une fiche de TMDB', () => {
+    for (const flux of [
+        'http://ailleurs.test/live/a/b/12.m3u8',
+        'https://ailleurs.test:8080/movie/a/b/12.mp4',
+        'http://ailleurs.test/series/a/b/12.mkv',
+        'http://ailleurs.test/streaming/timeshift.php?stream=12',
+        'http://tmdb.org.ailleurs.test/movie/a/b/12.mp4',
+    ])
+        assert.equal(sortDeCePc(flux), true, flux);
+    for (const autre of [
+        'https://api.themoviedb.org/3/movie/550?language=fr-FR',
+        'https://api.themoviedb.org/3/movie/550/images',
+        'https://api.themoviedb.org/3/trending/movie/week',
+        'http://127.0.0.1:3969/live/a/b/12.m3u8',
+        'http://ailleurs.test/player_api.php?action=get_vod_info',
+        'blob:http://ailleurs.test/live/a/b/12.m3u8',
+    ])
+        assert.equal(sortDeCePc(autre), false, autre);
+});
+
 test('une adresse : une liste, un morceau de ce dossier, ou rien', () => {
     assert.deepEqual(demande('/live/a/b/12.m3u8'), { liste: '12' });
     assert.deepEqual(demande('/live/a/b/m-12-7-s007.ts'), {
@@ -246,5 +271,142 @@ test('servi pour de vrai : le compte, le programme, la liste ; le reste est refu
         });
     } finally {
         s.fermer();
+    }
+});
+
+// 5-FAUX-FOURNISSEUR-LISTE-INSTANTANEE-F5 : rendue d'un coup, la liste cacherait ce que la page fait pendant qu'elle l'attend.
+test('le banc des chaînes rend une liste au temps du vrai fournisseur, jamais d’un coup', async () => {
+    const s = await chaine.servir(0);
+    try {
+        const debut = performance.now();
+        const liste = await fetch(
+            `http://127.0.0.1:${s.port}/live/a/b/12.m3u8`
+        );
+        const lignes = await liste.text();
+        const ms = performance.now() - debut;
+        assert.equal(lignes.match(/^direct-\d+\.ts$/gm).length, 6);
+        assert.ok(ms >= 149, `la liste vient en ${Math.round(ms)} ms`);
+    } finally {
+        s.fermer();
+    }
+});
+
+// 5-SONDE-CHAINE-SANS-APPUI-F5 : l'app demande la liste d'une chaîne quand la souris appuie, pas une fois relâchée ; un clic sans appui
+// mesurerait plus que ce que Hugo attend, et ses plafonds tomberaient à tort.
+test('le banc des chaînes les lance comme à la main, la souris appuyée 80 ms', () => {
+    const { SUITE } = require('./measure-chaine.cjs');
+    // Chaque geste qui lance une image, ceux à venir compris (la liste écrite à la main était restée rouge, sans que personne la joue).
+    const lancent = SUITE.filter(
+        (e) => e.image || e.geste === 'direct-changer-programme'
+    );
+    assert.ok(lancent.length >= 11, `${lancent.length} gestes`);
+    assert.deepEqual(
+        lancent.filter((e) => e.appui !== 80).map((e) => e.geste),
+        []
+    );
+    // « Chaîne précédente », puis le retour, pas mesuré : la chaîne muette d'après reste la même.
+    const ici = SUITE.findIndex((e) => e.geste === 'direct-chaine-precedente');
+    assert.equal(SUITE[ici + 2].touche, SUITE[ici].sur);
+});
+
+// 5-CHAINES-TS-DEPART-PLAFOND-F3 : un compte qui offrirait le m3u8, ou une chaîne quittée restée ouverte, mesurerait autre chose que le départ d'un .ts.
+test('une chaîne .ts : le compte n’offre qu’elle, la rafale puis le rythme vrai, et deux flux ensemble se voient', async () => {
+    const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-flux-'));
+    for (let n = 0; n < MORCEAUX; n++)
+        fs.writeFileSync(
+            path.join(dossier, `s${String(n).padStart(3, '0')}.ts`),
+            Buffer.alloc(6000, 0x47)
+        );
+    const s = await ts.servir(0, dossier);
+    const lire = (chemin, options) =>
+        fetch(`http://127.0.0.1:${s.port}${chemin}`, options);
+    const ouvrir = async (chaine) => {
+        const coupe = new AbortController();
+        const { body, headers } = await lire(`/live/a/b/${chaine}.ts`, {
+            signal: coupe.signal,
+        });
+        assert.equal(headers.get('content-type'), 'video/mp2t');
+        const flux = { octets: 0, quitter: () => coupe.abort() };
+        (async () => {
+            for await (const bout of body) flux.octets += bout.length;
+        })().catch(() => undefined);
+        return flux;
+    };
+    const venus = async (flux, octets) => {
+        for (let i = 0; i < 250 && flux.octets < octets; i++) await pause(20);
+        // De quoi voir ce qui viendrait en trop, et passer les 300 ms laissées à la chaîne quittée.
+        await pause(400);
+        return flux.octets;
+    };
+    try {
+        const compte = await (await lire('/player_api.php')).json();
+        assert.deepEqual(compte.user_info.allowed_output_formats, ['ts']);
+        assert.equal((await lire('/live/a/b/12.m3u8')).status, 404);
+        // Trois morceaux d'un coup, puis un 60e de morceau toutes les 100 ms.
+        const une = await ouvrir(12);
+        const lente = await venus(une, 18001);
+        assert.ok(lente > 18000 && lente < 24000, `${lente} octets`);
+        une.quitter();
+        await lire('/mesure?rafale=20');
+        const deux = await ouvrir(13);
+        assert.equal(await venus(deux, 120000), 120000);
+        assert.equal(s.etat.ensemble, 0);
+        // La 3e s'ouvre sans que la 2e soit quittée.
+        await venus(await ouvrir(14), 120000);
+        assert.deepEqual(await (await lire('/mesure')).json(), {
+            rafale: 20,
+            flux: 3,
+            listes: 1,
+            ensemble: 1,
+            pannes: 0,
+            inconnus: 0,
+        });
+    } finally {
+        s.fermer();
+        fs.rmSync(dossier, { recursive: true, force: true });
+    }
+});
+
+test('les départs des chaînes .ts : la 1re d’un côté, les suivantes de l’autre, chacune à son milieu', () => {
+    const blocs = [
+        { premiere: 120, suivantes: [80, 90, 300] },
+        { premiere: 110, suivantes: [85, 70, 75] },
+        { premiere: 400, suivantes: [82.04, 88, 79] },
+    ];
+    assert.deepEqual(departs(blocs), { premiere: 120, suivantes: 82 });
+});
+
+test('le banc des chaînes rend une émission passée au rythme du réseau, jamais d’un coup', async () => {
+    const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'chaine-flux-'));
+    const film = path.join(dossier, 'film.ts');
+    fs.writeFileSync(film, Buffer.alloc(188 * 8000, 0x47));
+    const debut = performance.now();
+    let [premier, demi, venus] = [0, 0, 0];
+    try {
+        await new Promise((fini) => {
+            let fermer;
+            const reponse = {
+                on: (_, quoi) => (fermer = quoi),
+                write: (bout) => {
+                    const ms = performance.now() - debut;
+                    premier ||= ms;
+                    venus += bout.length;
+                    if (venus >= 512 * 1024) demi ||= ms;
+                },
+                end: () => {
+                    fermer();
+                    fini();
+                },
+            };
+            chaine.verser(reponse, film);
+        });
+        assert.equal(venus, 188 * 8000);
+        // Chez le vrai fournisseur : le premier octet à 55 ms, 512 Ko à 162.
+        assert.ok(
+            premier >= 54 && demi >= 161,
+            `premier octet ${Math.round(premier)} ms, 512 Ko ${Math.round(demi)}`
+        );
+    } finally {
+        fs.rmSync(dossier, { recursive: true, force: true });
     }
 });

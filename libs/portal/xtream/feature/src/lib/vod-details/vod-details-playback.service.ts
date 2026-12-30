@@ -29,7 +29,9 @@ import {
     XtreamVodDetails,
     XtreamVodInfo,
 } from '@iptvnator/shared/interfaces';
+import { injectFilmAhead } from '@iptvnator/ui/playback';
 import { AccountFullCheckService } from '../account-full/account-full-check.service';
+import { OtherPlayerService } from '../other-player/other-player.service';
 import {
     createExternalLaunchOwner,
     startRouteOwnedPlayback,
@@ -78,6 +80,7 @@ export class VodDetailsPlaybackService {
     private readonly xtreamStore = inject(XtreamStore);
     private readonly positionsAhead = inject(XtreamPositionsAhead);
     private readonly accountFull = inject(AccountFullCheckService);
+    private readonly otherPlayer = inject(OtherPlayerService);
     private readonly playbackPositions = inject(PORTAL_PLAYBACK_POSITIONS);
     /**
      * Read only for {@link matchedExternalPlayback}, which « Sur la télé »
@@ -86,6 +89,7 @@ export class VodDetailsPlaybackService {
      */
     private readonly externalPlayback = inject(PORTAL_EXTERNAL_PLAYBACK);
     private readonly recordRecentItem = injectXtreamRecentHistory();
+    private readonly filmAhead = injectFilmAhead();
     private readonly playbackPositionBridge = inject(
         PlaybackPositionRuntimeBridgeService
     );
@@ -205,6 +209,28 @@ export class VodDetailsPlaybackService {
     async resumeVod(vodItem: XtreamVodDetails | null): Promise<boolean> {
         const playback = this.buildVodPlayback(vodItem, true);
         return playback ? await this.startPlayback(playback) : false;
+    }
+
+    /**
+     * « Lire dans un autre lecteur »: the route copy, from where it was left,
+     * under the sheet's name. Held like any start while a reset is writing.
+     */
+    async openInOtherPlayer(
+        vodItem: XtreamVodDetails | null
+    ): Promise<boolean> {
+        if (this.startBlocked()) return false;
+        const playback = this.buildVodPlayback(
+            vodItem,
+            this.hasPlaybackPosition()
+        );
+        if (!playback) return false;
+        return startRouteOwnedPlayback(this.externalLaunchOwner, (isCurrent) =>
+            this.otherPlayer.open(
+                this.xtreamStore.currentPlaylist(),
+                this.titled(playback),
+                isCurrent
+            )
+        );
     }
 
     /** The start is under way from here, until `playLocalCopy` takes it over. */
@@ -402,6 +428,8 @@ export class VodDetailsPlaybackService {
         }
 
         const generation = ++this.startGeneration;
+        const stands = (): boolean =>
+            generation === this.startGeneration && isCurrent();
         const startId = this.pendingStart.begin(this.bindings()?.vodId());
         try {
             // « Compte plein » (the mock-up of 17 Nov 2026): the first start on
@@ -413,10 +441,7 @@ export class VodDetailsPlaybackService {
             const place = this.accountFull.beforeStart(
                 this.xtreamStore.currentPlaylist(),
                 playback.streamUrl,
-                {
-                    still: () =>
-                        generation === this.startGeneration && isCurrent(),
-                }
+                { still: stands }
             );
             if (place !== true && !(await place)) {
                 return false;
@@ -424,16 +449,22 @@ export class VodDetailsPlaybackService {
 
             // « Compte plein » is a round-trip: a newer pick made meanwhile,
             // or the page moving on to another film, wins over this one.
-            if (generation !== this.startGeneration || !isCurrent()) {
+            if (!stands()) {
                 return false;
             }
 
             // Same movie, different source: still a view — under the sheet's
             // name, whichever copy plays.
             const shown = this.titled(playback);
-            this.recordView(shown);
-            this.applyPlayback(shown);
-            return true;
+            let drawn = false;
+            // 5-ACCUEIL-LIRE-UN-FILM-DE-LA-VITRINE-129MS-F4: asked before its
+            // player is drawn, which takes the film on its way.
+            await this.filmAhead.start(shown, stands, () => {
+                this.recordView(shown);
+                this.applyPlayback(shown);
+                drawn = true;
+            });
+            return drawn;
         } finally {
             this.pendingStart.settle(startId);
         }

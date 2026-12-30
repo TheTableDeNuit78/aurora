@@ -113,6 +113,12 @@ describe('createXtreamPlatforms', () => {
     /** The platforms TMDB lists in France, when it answers. */
     let listed: () => Promise<(typeof NETFLIX)[]>;
     let platforms: ReturnType<typeof createXtreamPlatforms>;
+    /** The row Films showed last. */
+    const lastVisit = (...kept: (typeof NETFLIX)[]) =>
+        localStorage.setItem(
+            CATALOG_PLATFORMS_STORAGE_PREFIX + 'movie',
+            JSON.stringify(kept)
+        );
 
     /** Lets the promises land, then the effects they wake. */
     const settle = async () => {
@@ -121,11 +127,14 @@ describe('createXtreamPlatforms', () => {
             TestBed.tick();
         }
     };
-    const create = async () => {
+    const build = () => {
         platforms = TestBed.runInInjectionContext(() =>
             createXtreamPlatforms(store)
         );
         TestBed.tick();
+    };
+    const create = async () => {
+        build();
         await settle();
     };
 
@@ -164,12 +173,17 @@ describe('createXtreamPlatforms', () => {
             ],
         });
     });
-    afterEach(() => jest.restoreAllMocks());
+    afterEach(() => {
+        jest.useRealTimers();
+        jest.restoreAllMocks();
+    });
 
     it('offers nothing without TMDB, nor on Direct', async () => {
         enabled = false;
         await create();
         expect(platforms.options()).toEqual([]);
+        platforms.chooseOnceListed('netflix');
+        expect(platforms.searching()).toBe(false);
 
         enabled = true;
         type.set('live');
@@ -320,6 +334,61 @@ describe('createXtreamPlatforms', () => {
         vod.set([film(9, 'Quatre')]);
         await settle();
         expect([...(filter()?.ranks ?? [])]).toEqual([[9, 0]]);
+    });
+
+    // APK-MOBILE.md, 4.46: the phone app, opened again, asks for the platform
+    // it had before TMDB has named any.
+    it('chooses the platform asked for as soon as the row offers it', async () => {
+        jest.useFakeTimers();
+        lastVisit(DISNEY);
+        build();
+        platforms.chooseOnceListed('netflix');
+        TestBed.tick();
+        expect(platforms.searching()).toBe(true);
+        expect(platforms.wanted()).toBe('netflix');
+        expect(platforms.chosen()).toBeNull();
+
+        await settle();
+        expect(platforms.chosen()).toEqual(NETFLIX);
+        asks[0].give({ titles: [named('Deux')], more: false });
+        await settle();
+        // Its eight seconds are over: it stays.
+        jest.advanceTimersByTime(8000);
+        expect([...(filter()?.ranks ?? [])]).toEqual([[2, 0]]);
+        expect(platforms.searching()).toBe(false);
+        expect(platforms.wanted()).toBe('netflix');
+
+        // In the row of the last visit: it does not wait for TMDB.
+        listed = () => new Promise(() => undefined);
+        await create();
+        platforms.chooseOnceListed('disney');
+        TestBed.tick();
+        expect(platforms.chosen()).toEqual(DISNEY);
+    });
+
+    it.each([
+        'refuses',
+        'says nothing for 8 s',
+        'names those of another screen',
+    ])('shows every title once TMDB %s', async (how) => {
+        jest.useFakeTimers();
+        listed = () =>
+            new Promise((_, refuse) => {
+                if (how === 'refuses') refuse(new Error('429'));
+            });
+        lastVisit(DISNEY);
+        build();
+        platforms.chooseOnceListed('netflix');
+        jest.advanceTimersByTime(7999);
+        TestBed.tick();
+        expect(platforms.searching()).toBe(true);
+
+        if (how === 'says nothing for 8 s') jest.advanceTimersByTime(1);
+        if (how === 'names those of another screen') type.set('series');
+        await settle();
+        expect(platforms.searching()).toBe(false);
+        expect(platforms.wanted()).toBeNull();
+        expect(filter()).toBeNull();
     });
 
     it('forgets a filter kept by the store from a page gone', async () => {

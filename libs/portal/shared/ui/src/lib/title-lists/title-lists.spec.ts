@@ -99,6 +99,8 @@ describe('his own lists of titles', () => {
             const count = words(row.querySelector('.title-list-choice__count'));
             return `[${box?.checked ? 'x' : ' '}] ${name} ${count}`;
         });
+    /** The title the choice is about, under its heading. */
+    const about = () => words(document.querySelector('.app-dialog__subtitle'));
     async function press(element: HTMLElement | null | undefined) {
         element?.click();
         await settle();
@@ -144,10 +146,12 @@ describe('his own lists of titles', () => {
         localStorage.clear();
     });
 
-    it('puts a title in « À voir plus tard » at one click, says so, and « Changer » opens the choice', async () => {
+    // 5-LISTES-NOM-BRUT-DANS-LA-FENETRE-F8: kept by the provider's name, which
+    // finds it again; the window says the one on its card.
+    it('puts a title in « À voir plus tard » at one click, says so, and « Changer » opens the choice, named as its card', async () => {
         start();
-        gestures.mark(dune);
-        expect(seen()).toEqual(['À voir plus tard · Dune']);
+        gestures.mark(film('11', 'FR - Dune (2021)'), 'Dune (2021)');
+        expect(seen()).toEqual(['À voir plus tard · FR - Dune (2021)']);
         await settle();
         expect(told()).toEqual(['Ajouté à « À voir plus tard » | Changer']);
         expect(snackBar.open.mock.calls[0][2]).toEqual(
@@ -158,15 +162,17 @@ describe('his own lists of titles', () => {
         action.next();
         await settle();
         expect(boxes()).toEqual(['[x] À voir plus tard 1']);
+        expect(about()).toBe('Dune (2021)');
     });
 
     it('opens the choice at the second click: a title never leaves a list by it', async () => {
         start();
         gestures.mark(dune);
-        gestures.mark(dune);
+        gestures.mark(dune, 'Dune (2021)');
         await settle();
         expect(seen()).toEqual(['À voir plus tard · Dune']);
         expect(boxes()).toEqual(['[x] À voir plus tard 1']);
+        expect(about()).toBe('Dune (2021)');
 
         // In one of his lists, another one used since: the choice still.
         TestBed.inject(MatDialog).closeAll();
@@ -187,9 +193,10 @@ describe('his own lists of titles', () => {
 
     it('keeps each box at its click, makes a list with the title in it, and never the same list twice', async () => {
         start();
-        gestures.choose(dune);
+        gestures.choose(dune, 'Dune (2021)');
         await settle();
         expect(boxes()).toEqual(['[ ] À voir plus tard 0']);
+        expect(about()).toBe('Dune (2021)');
         const create = () => find<HTMLButtonElement>('title-list-create');
         expect(create()?.disabled).toBe(true);
 

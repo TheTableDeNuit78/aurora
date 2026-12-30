@@ -15,4 +15,10 @@ export interface FirebaseBackupPasswordBridge {
     firebaseBackupChangePassword?: (
         input: FirebaseBackupPasswordChange
     ) => Promise<FirebaseBackupAnswer>;
+    /**
+     * « Mot de passe oublié ? »: Firebase's e-mail, to the address of this
+     * PC's backup. The password chosen there then goes through
+     * `firebaseBackupConnect`.
+     */
+    firebaseBackupForgotPassword?: () => Promise<FirebaseBackupAnswer>;
 }

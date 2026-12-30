@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/settings-store.defaults.ts b/libs/services/src/lib/settings-store.defaults.ts
+index f3cf0971c..28a323034 100644
+--- a/libs/services/src/lib/settings-store.defaults.ts
++++ b/libs/services/src/lib/settings-store.defaults.ts
+@@ -64,7 +64,7 @@ export const DEFAULT_SETTINGS = {
+     // « Nouveautés » (C369 1 d): the hour, today's rhythm while in use.
+     xtreamUpdatePeriod: '1h',
+     // The phone app's own (4.43): once a day, 83 MB each time.
+-    phoneUpdatePeriod: '24h',
++    phoneUpdatePeriod: '1h',
+     showLiveSectionTitles: false,
+     // Idea 44: a channel's HD, FHD, 4K and HEVC on one line of Direct.
+     oneLinePerChannel: true,

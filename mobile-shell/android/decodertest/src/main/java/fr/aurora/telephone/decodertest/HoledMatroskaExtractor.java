@@ -11,6 +11,7 @@ import androidx.media3.extractor.ForwardingTrackOutput;
 import androidx.media3.extractor.PositionHolder;
 import androidx.media3.extractor.SeekMap;
 import androidx.media3.extractor.TrackOutput;
+import androidx.media3.extractor.mkv.MatroskaExtractor;
 
 import java.io.IOException;
 
@@ -34,8 +35,8 @@ final class HoledMatroskaExtractor extends ForwardingExtractor {
     private boolean inHole;
     private boolean picturesMissing;
 
-    HoledMatroskaExtractor() {
-        super(new ShortLengthMatroskaExtractor());
+    HoledMatroskaExtractor(@MatroskaExtractor.Flags int flags) {
+        super(new ShortLengthMatroskaExtractor(flags));
     }
 
     @Override

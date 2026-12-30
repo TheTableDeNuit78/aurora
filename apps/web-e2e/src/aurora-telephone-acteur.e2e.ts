@@ -244,6 +244,30 @@ async function chercherParSonNom(
     });
 }
 
+/** Combien de fiches TMDB l'app garde dans ce téléphone (4.9). */
+async function fichesGardees(page: Page): Promise<number> {
+    return page.evaluate(async () => {
+        // Jamais ouverte avant l'app : elle la créerait vide à sa place.
+        const bases = await indexedDB.databases();
+        if (!bases.some((base) => base.name === 'aurora-tmdb')) return 0;
+        return new Promise<number>((resolve) => {
+            const ouverture = indexedDB.open('aurora-tmdb');
+            ouverture.onerror = () => resolve(0);
+            ouverture.onsuccess = () => {
+                const base = ouverture.result;
+                const nombre = base
+                    .transaction('sheets')
+                    .objectStore('sheets')
+                    .count();
+                nombre.onsuccess = () => {
+                    base.close();
+                    resolve(nombre.result);
+                };
+            };
+        });
+    });
+}
+
 /** La capture de la case (avant : sur l'ancien code ; après : le neuf). */
 async function capture(page: Page, rangee: Locator): Promise<void> {
     const dir = process.env['CAPTURE_DIR'];
@@ -261,7 +285,7 @@ test.beforeEach(async ({ page, request }) => {
     await request.post(
         `${MOCK_SERVER}/reset?username=${COMPTE.username}&password=${COMPTE.password}`
     );
-    await page.route('https://**', (route) => route.abort());
+    await page.route(/^https:\/\//, (route) => route.abort());
     await configureMockProviderBackend(page);
     await page.goto('/');
     await interceptXtreamRequests(page);
@@ -446,6 +470,38 @@ test.describe('@telephone la fiche d’un acteur au téléphone tenu debout', ()
         await test.step('son nom tapé dans la Recherche : sa photo au-dessus des titres, puis sa fiche', async () => {
             await chercherParSonNom(page, 0, 'telephone');
         });
+    });
+
+    test("dans l'app, sans PC : sa fiche demandée à TMDB une fois, gardée par le téléphone à l'ouverture suivante (l'app mobile, 4.9)", async ({
+        page,
+    }) => {
+        test.setTimeout(90_000);
+        const vue = await ouvrirActeur(page, TELEPHONE);
+        const demandes: string[] = [];
+        page.on('request', (demande) => {
+            const { host, pathname } = new URL(demande.url());
+            if (host === 'api.themoviedb.org') demandes.push(pathname);
+        });
+        const rouvrir = async () => {
+            demandes.length = 0;
+            await page.reload();
+            await expect(vue.locator('h1')).toHaveText('Mara Venn', {
+                timeout: 20_000,
+            });
+            await expect(
+                vue.locator('.actor-view__row--iptv .actor-card')
+            ).toHaveCount(3, { timeout: 20_000 });
+            return demandes.filter((chemin) => chemin.includes('/person/'));
+        };
+
+        await page.addInitScript(() => {
+            Object.assign(window, { AuroraPhone: { tell: () => undefined } });
+        });
+        // read once: rouvrir recharge la page et attend sa fiche, déjà demandée
+        expect(await rouvrir()).toEqual([`/3/person/${PERSONNE}`]);
+        await expect.poll(() => fichesGardees(page)).toBeGreaterThan(0);
+        // read once: rouvrir attend la fiche entière, et rien n'a été demandé
+        expect(await rouvrir()).toEqual([]);
     });
 });
 

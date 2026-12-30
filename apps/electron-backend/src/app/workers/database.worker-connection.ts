@@ -4,6 +4,7 @@ import { getIptvnatorDatabasePath } from '@iptvnator/shared/database/path-utils'
 import { parentPort, workerData } from 'worker_threads';
 import type { AppDatabase } from '../database/database.types';
 import { registerContentLanguageFunctions } from '../database/content-language-filter';
+import { DB_WRITE_LOCK_WAIT_MS } from './database-worker.types';
 import {
     getNativeModuleSearchPaths,
     getWorkerDataNativeModuleSearchPaths,
@@ -123,7 +124,7 @@ export async function getWorkerDatabase(): Promise<AppDatabase> {
     registerContentLanguageFunctions(sqlite);
     sqlite.pragma('foreign_keys = ON');
     sqlite.pragma('journal_mode = WAL');
-    sqlite.pragma('busy_timeout = 5000');
+    sqlite.pragma(`busy_timeout = ${DB_WRITE_LOCK_WAIT_MS}`);
     sqlite.pragma('synchronous = NORMAL');
     sqlite.pragma('cache_size = -64000');
     sqlite.pragma('temp_store = MEMORY');

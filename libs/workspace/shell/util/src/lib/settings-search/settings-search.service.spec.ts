@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { VodSourceDiscoveryService } from '@iptvnator/portal/shared/data-access';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
+import { SettingsRevealService } from '../settings-reveal.service';
 import { FINGER_PHONE_MEDIA, TOUCH_PHONE_MEDIA } from '../touch-phone';
 import { SETTINGS_SEARCH_ENTRIES } from './settings-search-entries';
 import { SETTINGS_SECTION_DEFINITIONS } from './settings-search-sections';
@@ -221,6 +222,30 @@ describe('SettingsSearchService', () => {
             );
         });
 
+        // The mobile app, 4.43 (Hugo, 23 Dec 2026 at 23:30: « je valide »).
+        it('offers « Nouveautés » in the phone app too, with what it costs there', () => {
+            fakeDevice(true);
+            const app = globalThis as { AuroraPhone?: unknown };
+            app.AuroraPhone = { tell: jest.fn() };
+            try {
+                const { service } = setup({}, FRENCH);
+                expect(service.capabilities().desktop).toBe(false);
+                expect(
+                    service
+                        .search('nouveautés')
+                        .find(
+                            ({ entry }) => entry.id === 'xtream-update-period'
+                        )
+                ).toMatchObject({
+                    label: 'Nouveautés',
+                    description:
+                        'SETTINGS.XTREAM_UPDATE_PERIOD_DESCRIPTION_PHONE',
+                });
+            } finally {
+                delete app.AuroraPhone;
+            }
+        });
+
         it('offers no Backup row on a phone held upright, and names « Serveur » « Connexion au PC »', () => {
             fakeDevice(true);
             const { service } = setup({}, FRENCH);
@@ -253,6 +278,41 @@ describe('SettingsSearchService', () => {
                 .find(({ entry }) => entry.id === 'source-server');
             expect(server?.sectionLabel).toBe('SETTINGS.NAV_SERVER_PHONE');
             expect(server?.label).toBe('SETTINGS.NAV_SERVER_PHONE');
+        });
+
+        // The mobile app, 4.2 (Hugo, 23 Dec 2026 at 03:22, #367): the app
+        // takes its Firebase backup itself; « Remove all » stays the PC's.
+        it('offers the Firebase backup and « Import » in the phone app, never « Remove all »', () => {
+            fakeDevice(true);
+            const app = globalThis as { AuroraPhone?: unknown };
+            app.AuroraPhone = { tell: jest.fn() };
+            try {
+                const { service } = setup(
+                    {},
+                    { ...FRENCH, 'SETTINGS.IMPORT_DATA': 'Importer' }
+                );
+                expect(service.visibleSections().map(({ id }) => id)).toContain(
+                    'backup'
+                );
+                expect(
+                    service
+                        .visibleEntries()
+                        .filter(({ section }) => section === 'backup')
+                        .map(({ id }) => id)
+                ).toEqual(['firebase-backup', 'import-export-data']);
+                expect(ids(service.search('firebase'))).toContain(
+                    'firebase-backup'
+                );
+                // It exports nothing yet: the row says « Importer » alone.
+                expect(
+                    service
+                        .search('importer')
+                        .find(({ entry }) => entry.id === 'import-export-data')
+                        ?.label
+                ).toBe('Importer');
+            } finally {
+                delete app.AuroraPhone;
+            }
         });
 
         it('finds « Connexion au PC » by « serveur » on a phone, whatever its texts say', () => {
@@ -473,10 +533,11 @@ describe('SettingsSearchService', () => {
         // The PC shares its library, it never joins another server (C572 A).
         expect(entries).toContain('hosted-server');
         expect(entries).not.toContain('source-server');
-        const inPhoneApp = SETTINGS_SEARCH_ENTRIES.filter(
-            ({ section }) => section === 'phone-app'
+        // « L’app », and the Firebase backup the phone app reads itself.
+        const inPhoneApp = SETTINGS_SEARCH_ENTRIES.filter(({ requires }) =>
+            requires?.includes('phone-app')
         );
-        expect(inPhoneApp).toHaveLength(7);
+        expect(inPhoneApp).toHaveLength(9);
         expect(entries.length).toBe(
             SETTINGS_SEARCH_ENTRIES.length - 2 - inPhoneApp.length
         );
@@ -488,18 +549,20 @@ describe('SettingsSearchService', () => {
         const offered = () => {
             TestBed.resetTestingModule();
             const { service } = setup();
+            const sections = service.visibleSections().map(({ id }) => id);
             return {
-                section: service
-                    .visibleSections()
-                    .some(({ id }) => id === 'phone-app'),
+                section: sections.includes('phone-app'),
+                // « Connexion au PC »: the app goes by none (4.51).
+                pc: sections.includes('server'),
                 found: service.search('vlc').map(({ entry }) => entry.id),
             };
         };
-        expect(offered()).toEqual({ section: false, found: [] });
+        expect(offered()).toEqual({ section: false, pc: true, found: [] });
         app.AuroraPhone = { tell: jest.fn() };
         try {
             expect(offered()).toEqual({
                 section: true,
+                pc: false,
                 found: ['phone-other-player', 'phone-player'],
             });
         } finally {
@@ -648,6 +711,10 @@ describe('SettingsSearchService', () => {
             expect(first.entry.id).toBe('hidden-titles');
             expect(first.entry.section).toBe('general');
         }
+        // The hidden channels are there too (C704 A).
+        expect(service.search('chaîne').map(({ entry }) => entry.id)).toContain(
+            'hidden-titles'
+        );
     });
 
     // Idea 44: by the words he says for it.
@@ -699,6 +766,16 @@ describe('SettingsSearchService', () => {
         );
     });
 
+    it('opens its best match for the shell, which does not load this list', () => {
+        const { router } = setup();
+        const shell = TestBed.inject(SettingsRevealService);
+
+        expect(shell.revealBest('zzzz')).toBe(false);
+        expect(router.navigate).not.toHaveBeenCalled();
+        expect(shell.revealBest('cover size')).toBe(true);
+        expect(shell.pending()?.id).toBe('cover-size');
+    });
+
     it('notifies reveal listeners before navigating, until unsubscribed', () => {
         const { service, router } = setup();
         const calls: string[] = [];
@@ -706,7 +783,9 @@ describe('SettingsSearchService', () => {
             calls.push('navigate');
             return Promise.resolve(true);
         });
-        const stop = service.onReveal(() => calls.push('listener'));
+        const stop = TestBed.inject(SettingsRevealService).onReveal(() =>
+            calls.push('listener')
+        );
 
         service.reveal(SETTINGS_SEARCH_ENTRIES[0]);
         stop();

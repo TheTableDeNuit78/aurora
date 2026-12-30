@@ -14,6 +14,7 @@ import type {
 } from './xtream-content-selection';
 import type { FirebaseBackupPasswordBridge } from './firebase-backup-password.interface';
 import type { FirebaseBackupFileBridge } from './firebase-backup-file.interface';
+import type { PcLibraryBridge, PcLibraryVideoSize } from './pc-library';
 import type {
     KeptXtreamDetailAnswer,
     XtreamDetailAnswerWrite,
@@ -902,8 +903,26 @@ export interface FirebaseBackupAnswer {
     status: FirebaseBackupStatus;
 }
 
+/** A player installed on this PC, beside Aurora's own. */
+export interface OtherPlayer {
+    readonly id: string;
+    readonly name: string;
+}
+
+/** What « Lire dans un autre lecteur » hands over. */
+export interface OtherPlayerRequest {
+    readonly playerId: string;
+    readonly url: string;
+    readonly title?: string;
+    /** Where the film was left, in seconds. */
+    readonly startTime?: number;
+}
+
 export interface ElectronBridgeApi
-    extends FirebaseBackupPasswordBridge, FirebaseBackupFileBridge {
+    extends
+        FirebaseBackupPasswordBridge,
+        FirebaseBackupFileBridge,
+        PcLibraryBridge {
     onAppMenuAction: (
         callback: (action: ElectronBridgeAppMenuAction) => void
     ) => () => void;
@@ -1280,6 +1299,12 @@ export interface ElectronBridgeApi
      * hidden (IDEE-199), and says how many they are. Optional, as above.
      */
     copyErrorReport?: () => Promise<{ success: boolean; errors: number }>;
+    /** The other players found on this PC. Optional, as above. */
+    listOtherPlayers?: () => Promise<OtherPlayer[]>;
+    /** Opens a film in one of them, and says whether it started. */
+    openInOtherPlayer?: (
+        request: OtherPlayerRequest
+    ) => Promise<{ success: boolean }>;
     xtreamRequest: (
         payload: ElectronBridgeXtreamRequestPayload
     ) => Promise<ElectronBridgeXtreamResult>;
@@ -1914,6 +1939,13 @@ export interface ElectronBridgeApi
     downloadsOpenFileHere?: (
         filePath: string
     ) => Promise<ElectronBridgeErrorResult & { url?: string }>;
+    /**
+     * The size of a downloaded film's picture, read in its file; `null` when
+     * it could not be. Older preloads lack it.
+     */
+    downloadsVideoSize?: (
+        filePath: string
+    ) => Promise<PcLibraryVideoSize | null>;
     downloadsClearCompleted: (
         playlistId?: string
     ) => Promise<DownloadRecoveryResult>;

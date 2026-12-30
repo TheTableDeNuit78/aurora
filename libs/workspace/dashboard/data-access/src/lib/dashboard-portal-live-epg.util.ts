@@ -96,6 +96,15 @@ export function dashboardPortalLiveEpgProgramStopMs(
     return Number.isFinite(parsed) ? parsed : null;
 }
 
+/** Over at this provider clock; with no usable end, not known to be over. */
+export function hasDashboardPortalLiveEpgProgramEnded(
+    program: EpgProgram | null | undefined,
+    providerClockMs: number
+): boolean {
+    const stopMs = dashboardPortalLiveEpgProgramStopMs(program ?? null);
+    return stopMs !== null && stopMs <= providerClockMs;
+}
+
 function buildXtreamEntry(
     item: PortalActivityItem
 ): DashboardPortalLiveEpgEntry | null {

@@ -16,7 +16,7 @@
  * Kept free of imports beyond Node built-ins: `main.entry.ts` loads it before
  * the V8 compile cache is on.
  */
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 /** Minimal Electron `App` surface used by the guard, kept narrow for tests. */
@@ -108,8 +108,9 @@ export interface SecondLaunchApp {
 
 /**
  * Chromium's own file in the `userData` of a running instance, on Windows: it
- * holds it open, and Windows deletes it with its process, a crash included
- * (process_singleton_win.cc, FILE_FLAG_DELETE_ON_CLOSE).
+ * holds it open, and Windows deletes it with the instance lock, a crash
+ * included (process_singleton_win.cc, FILE_FLAG_DELETE_ON_CLOSE). On a quit,
+ * the process outlives them both (`waitForQuittingInstance`).
  */
 export const RUNNING_INSTANCE_FILE = 'lockfile';
 
@@ -148,6 +149,72 @@ export function handOverToRunningInstance(
 
     app.quit();
     return true;
+}
+
+/** What a quit leaves in `userData`: its process, and when. */
+export const QUIT_NOTE_FILE = 'aurora-quitting.json';
+
+/** How long, in ms, after its quit an Aurora may still hold its profile. */
+const QUIT_LIMIT_MS = 10_000;
+const QUIT_LOOK_MS = 20;
+
+/** The last thing of a quit, for `waitForQuittingInstance`. */
+export function noteQuit(userDataPath: string): void {
+    try {
+        writeFileSync(
+            join(userDataPath, QUIT_NOTE_FILE),
+            JSON.stringify({ pid: process.pid, at: Date.now() })
+        );
+    } catch {
+        // Not written: a launch right after goes on at once.
+    }
+}
+
+function isProcessAlive(pid: number): boolean {
+    try {
+        // This launch may have been given the number of the one that quit.
+        return pid !== process.pid && process.kill(pid, 0);
+    } catch {
+        return false;
+    }
+}
+
+function sleepSync(ms: number): void {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+/**
+ * DEFAUT-LOCALSTORAGE-FERMETURE-F3: an Aurora that quits gives the instance
+ * lock back before Chromium has closed `Local Storage`, up to 1.2 s before
+ * (measured). In the next one, Chromium insists for a second on that folder,
+ * then erases it and starts afresh: the titles he hid, his lists, his sorts
+ * would be gone. This launch waits for the end of that process, before anything
+ * opens the profile.
+ *
+ * It holds the thread: nothing may run in between, and there is no window yet.
+ * An ordinary launch pays the read of a small file.
+ */
+export function waitForQuittingInstance(
+    userDataPath: string,
+    { isAlive = isProcessAlive, sleep = sleepSync } = {}
+): void {
+    let quitting: { pid: number; at: number };
+    let since: number;
+    try {
+        quitting = JSON.parse(
+            readFileSync(join(userDataPath, QUIT_NOTE_FILE), 'utf8')
+        );
+        since = Date.now() - quitting.at;
+    } catch {
+        return;
+    }
+    // The clock went back: when it quit is unknown.
+    if (since < 0) return;
+    // Past the limit, that number may be another process.
+    const end = performance.now() + QUIT_LIMIT_MS - since;
+    while (performance.now() < end && isAlive(quitting.pid)) {
+        sleep(QUIT_LOOK_MS);
+    }
 }
 
 /**

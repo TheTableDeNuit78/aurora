@@ -52,8 +52,26 @@ describe('hosted server settings', () => {
         await jest.advanceTimersByTimeAsync(0);
         expect(component.address()).toBe(address);
         expect(component.shareLan()).toBe(false);
+        // 5-REGLAGES-DEMARRER-SERVEUR-314MS-F8: the server gets ready before
+        // the click, and nothing shows it — as the page opens, once.
+        await jest.advanceTimersByTimeAsync(3000);
+        expect(control.mock.calls.splice(1)).toEqual([['prepare'], ['status']]);
+        fixture.detectChanges();
+        const start = (fixture.nativeElement as HTMLElement).querySelector(
+            '[data-test-id="hosted-server-start"]'
+        );
+        for (const before of ['pointerenter', 'focus', 'pointerdown'])
+            start?.dispatchEvent(new Event(before));
+        expect(control.mock.calls.splice(1)).toEqual([
+            ['prepare'],
+            ['prepare'],
+            ['prepare'],
+        ]);
+        expect(component.busy()).toBe(false);
+        expect(component.status().state).toBe('stopped');
         control.mockResolvedValueOnce({ state: 'running', localUrl });
         component.start();
+        component.prepare();
         // 5-GESTES-F1: the card answers the click, not the server.
         expect(component.busy()).toBe(true);
         expect(component.status().state).toBe('starting');
@@ -68,6 +86,10 @@ describe('hosted server settings', () => {
         expect(component.status().state).toBe('stopping');
         await stopped;
         expect(component.status().state).toBe('stopped');
+        // Stopped on purpose: nothing gets ready again by itself.
+        control.mockClear();
+        await jest.advanceTimersByTimeAsync(3000);
+        expect(control.mock.calls).toEqual([['status']]);
     });
 
     // 5-REGLAGES-SAUVEGARDE-ET-TELEPHONE-VIDES-D-ABORD-F3: at every visit,
@@ -95,6 +117,8 @@ describe('hosted server settings', () => {
         };
         control.mockResolvedValueOnce({ state: 'running', localUrl, lanUrl });
         await jest.advanceTimersByTimeAsync(0);
+        // Already running: nothing to get ready.
+        expect(control.mock.calls).toEqual([['status']]);
         let say = reopen();
         expect(shown()).toBe('HOSTED_SERVER.STATE_running');
         expect(fixture.nativeElement.textContent).toContain(lanUrl);
@@ -135,7 +159,7 @@ describe('hosted server settings', () => {
         await jest.advanceTimersByTimeAsync(0);
         component.lanChoice.set(true);
         component.start();
-        expect(control.mock.calls).toEqual([['status']]);
+        expect(control.mock.calls).toEqual([['status'], ['prepare']]);
         await jest.advanceTimersByTimeAsync(3000);
         component.addressChoice.set(otherAddress);
         control.mockResolvedValueOnce({

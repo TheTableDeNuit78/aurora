@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
+index 270fea311..20aa79298 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
+@@ -117,7 +117,7 @@ type Since = (lists: FollowedLists) => number;
+ const lastKept: Since = ({ savedAt }) => savedAt;
+ /** By itself, lists that failed wait their whole turn: never 83 MB in a loop. */
+ const lastAsked: Since = ({ savedAt, triedAt = savedAt }) =>
+-    Math.max(savedAt, triedAt);
++    Math.min(savedAt, triedAt);
+ 
+ /** On mobile data as on Wi-Fi (C729), but where he or Android spares it (4.16). */
+ const isDue = (

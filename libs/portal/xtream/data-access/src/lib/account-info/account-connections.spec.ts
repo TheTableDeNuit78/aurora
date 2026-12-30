@@ -89,13 +89,16 @@ describe('xtreamConnectionState (the "account full" check, point 15)', () => {
 describe('isXtreamAccountStreamUrl', () => {
     const account = { username: 'hugo', password: 's3cr/et' };
 
-    it('finds the account in every Xtream path form, whatever the server', () => {
+    it('finds the account in every Xtream address form, whatever the server', () => {
         for (const url of [
             'http://a.example:8080/live/hugo/s3cr%2Fet/12.ts',
             'http://b.example/movie/hugo/s3cr%2Fet/99.mkv',
             'https://c.example/series/hugo/s3cr%2Fet/5.mp4',
             'http://a.example/timeshift/hugo/s3cr%2Fet/60/2026-11-17:09-00/12.ts',
             'http://a.example/hugo/s3cr%2Fet/12',
+            // DEFAUT-COMPTE-PAS-RECONNU-TIMESHIFT-PHP-F2: a replay by script.
+            'http://a.example/streaming/timeshift.php?username=hugo&password=s3cr%2Fet&stream=12',
+            'https://c.example/tv/streaming/timeshift.php?username=hugo&password=s3cr%2Fet&stream=12&extension=ts',
         ]) {
             expect(isXtreamAccountStreamUrl(url, account)).toBe(true);
         }
@@ -114,6 +117,18 @@ describe('isXtreamAccountStreamUrl', () => {
                 account
             )
         ).toBe(false);
+        for (const asked of [
+            'username=other&password=s3cr%2Fet',
+            'username=hugo&password=other',
+            'username=hugo',
+        ]) {
+            expect(
+                isXtreamAccountStreamUrl(
+                    `http://a.example/streaming/timeshift.php?${asked}&stream=12`,
+                    account
+                )
+            ).toBe(false);
+        }
         expect(isXtreamAccountStreamUrl('not a url', account)).toBe(false);
         expect(
             isXtreamAccountStreamUrl('http://a.example/live//x/12.ts', {

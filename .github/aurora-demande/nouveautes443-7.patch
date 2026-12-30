@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-due.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-due.ts
+index 9e7505719..22b6dae5f 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-due.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-due.ts
+@@ -26,7 +26,7 @@ const periodOf = (settings: PeriodSettings): number =>
+ 
+ /** A clock set back never leaves lists « of tomorrow » for good. */
+ export const isAged = (settings: PeriodSettings, since: number): boolean =>
+-    phoneApp()?.calm !== true &&
++    phoneApp() !== undefined &&
+     Math.abs(Date.now() - since) >= periodOf(settings);
+ 
+ /** Due, but his network or his phone makes them wait: looked at again then. */

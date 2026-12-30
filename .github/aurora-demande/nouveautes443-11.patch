@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent-home.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent-home.ts
+index 0a2d9280f..836d19eb0 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent-home.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent-home.ts
+@@ -119,7 +119,7 @@ async function followBehind(
+     const unkept: WantedLists[] = [];
+     for (const list of drawn) {
+         const { playlist, type, savedAt } = list;
+-        if (await followProviderLists(owner, store, playlist.id, type))
++        if (await followProviderLists(owner, store, playlist.id, type) && savedAt < 0)
+             continue;
+         if (isAged(settings, savedAt)) unkept.push(list);
+     }

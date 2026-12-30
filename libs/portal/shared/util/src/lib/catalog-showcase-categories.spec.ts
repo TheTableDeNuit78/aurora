@@ -24,7 +24,6 @@ describe('CatalogShowcaseLayoutService: the categories lent as pills', () => {
             chosenId: signal<string | null>(null),
             count: signal(2),
             choose: jest.fn(),
-            openList: jest.fn(),
         };
     }
 

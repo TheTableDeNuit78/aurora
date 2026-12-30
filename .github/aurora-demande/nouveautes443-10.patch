@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent-home.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent-home.ts
+index 0a2d9280f..474611630 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent-home.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-recent-home.ts
+@@ -101,7 +101,7 @@ export async function providerRecentlyAdded(
+                 });
+     }
+     if (wanted.length > 0) void askBehind(owner, database, wanted);
+-    void followBehind(owner, store, database, drawn).catch(() => undefined);
++    void followBehind(owner, store, database, []).catch(() => undefined);
+     return { movies: newest(rows.movie), series: newest(rows.series) };
+ }
+ 

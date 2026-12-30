@@ -73,47 +73,29 @@ const IMAGE =
 const COLONNE = 'app-workspace-shell-context-sidebar';
 const OUVERTE = `${COLONNE}.drawer-open`;
 const CATEGORIES_LUES = `${OUVERTE} .category-item`;
-const TOUTES = T('catalog-category-pills-all-list');
+/** Éteinte tant que les titres ne sont pas comptés. */
+const TOUTES = `${T('catalog-category-pills-all-list')}:enabled`;
+const BOITE = 'app-category-management-dialog';
 /** Ligne 32 (la 3) : la grille, ou ce qui la remplace ; les pastilles sous la barre, « Tout » d'abord. */
 const LISTE = `app-grid-list, ${T('catalog-empty')}`;
 const PASTILLE = T('catalog-category-pill');
 const RESUME = '.details__description-toggle';
 const CHAINES = 'app-grid-list#live-channel-tiles mat-card';
 
-/** Un tour. Films (142 catégories) et le Direct (369) ouvrent leur page des catégories ; la fiche, son résumé ; puis l'Accueil. */
+/** Un tour. Films (142 catégories) ouvre sa boîte à cocher, le Direct (369) sa page des catégories ; la fiche, son résumé ; puis l'Accueil. */
 const XTREAM: Etape[] = [
     { va: T('bottom-tab-movies'), jusqua: TOUTES },
     {
-        geste: 'films-categories-ouvrir',
+        geste: 'films-boite-ouvrir',
         ligne: 12,
         sur: TOUTES,
-        vu: CATEGORIES_LUES,
-        panneau: COLONNE,
+        vu: `${BOITE} .category-item`,
     },
     {
-        geste: 'films-categories-fermer',
+        geste: 'films-boite-fermer',
         ligne: 12,
-        sur: T('context-category-page-back'),
-        parti: OUVERTE,
-        panneau: COLONNE,
-    },
-    { va: TOUTES, jusqua: CATEGORIES_LUES },
-    {
-        geste: 'films-categorie-choisir',
-        ligne: 32,
-        sur: `${CATEGORIES_LUES}:not(.selected)`,
-        change: LISTE,
-        panneau: COLONNE,
-        panneauPart: true,
-    },
-    { va: TOUTES, jusqua: CATEGORIES_LUES },
-    {
-        geste: 'films-categorie-tout',
-        ligne: 32,
-        sur: T('context-show-all'),
-        change: LISTE,
-        panneau: COLONNE,
-        panneauPart: true,
+        sur: `${BOITE} button[mat-button]`,
+        parti: BOITE,
     },
     {
         geste: 'films-pastille-choisir',
@@ -168,7 +150,10 @@ const XTREAM: Etape[] = [
     { defile: 'accueil-remonter', ligne: 13, vers: 'haut' },
 ];
 
-/** Le vrai tiroir, avec son ✕ et son voile : une liste M3U ou un portail Stalker (un compte Xtream a la page des catégories). */
+/**
+ * Le Direct d'un portail Stalker : au téléphone, ses catégories sont une page, comme celles d'un compte Xtream (05f8819613, 19 déc. 2026) ;
+ * plus de tiroir, donc ni ✕ ni voile à toucher : le ‹ la ferme.
+ */
 const TIROIR: Etape[] = [
     {
         geste: 'tiroir-ouvrir',
@@ -178,36 +163,24 @@ const TIROIR: Etape[] = [
         panneau: COLONNE,
     },
     {
-        geste: 'tiroir-fermer-croix',
+        geste: 'tiroir-fermer',
         ligne: 12,
-        sur: T('context-drawer-close'),
-        parti: OUVERTE,
-        panneau: COLONNE,
-    },
-    { va: T('context-drawer-toggle'), jusqua: CATEGORIES_LUES },
-    {
-        geste: 'tiroir-fermer-voile',
-        ligne: 12,
-        sur: T('context-drawer-backdrop'),
+        sur: T('context-category-page-back'),
         parti: OUVERTE,
         panneau: COLONNE,
     },
 ];
 
 /**
- * Copier entre appareils, une fois relié au PC : allumer, voir ce qui partirait, éteindre. Jamais « importer ». « Annuler » ferme
- * l'aperçu hors du temps : celui de l'activité restait là une fois éteint, et le 2e tour l'aurait trouvé déjà ouvert.
+ * Copier entre appareils, une fois relié au PC par son code : l'app a déjà allumé les trois copies (C278 a, `enableSyncAfterQr`), l'une
+ * après l'autre ; on attend les trois. Puis voir ce qui partirait, éteindre, rallumer : chaque tour finit comme il a commencé. Jamais
+ * « importer ». « Annuler » ferme l'aperçu hors du temps : celui de l'activité restait là une fois éteint, et le 2e tour l'aurait
+ * trouvé déjà ouvert.
  */
 const COPIES: Etape[] = [
-    { pret: `${T('activity-sync-enabled')} [role="switch"]` },
-    {
-        geste: 'copie-activite-allumer',
-        ligne: 151,
-        sur: `${T('activity-sync-enabled')} [role="switch"]`,
-        defiler: true,
-        bascule: 'aria-checked',
-    },
     { pret: T('activity-import-preview') },
+    { pret: T('favorites-import-preview') },
+    { pret: T('history-import-preview') },
     {
         geste: 'copie-activite-voir',
         ligne: 151,
@@ -227,11 +200,11 @@ const COPIES: Etape[] = [
         defiler: true,
         bascule: 'aria-checked',
     },
-    { pret: `${T('favorites-sync-enabled')} [role="switch"]` },
+    { pret: `${T('activity-sync-enabled')} [role="switch"]` },
     {
-        geste: 'copie-favoris-allumer',
+        geste: 'copie-activite-allumer',
         ligne: 151,
-        sur: `${T('favorites-sync-enabled')} [role="switch"]`,
+        sur: `${T('activity-sync-enabled')} [role="switch"]`,
         defiler: true,
         bascule: 'aria-checked',
     },
@@ -255,11 +228,11 @@ const COPIES: Etape[] = [
         defiler: true,
         bascule: 'aria-checked',
     },
-    { pret: `${T('history-sync-enable')} [role="switch"]` },
+    { pret: `${T('favorites-sync-enabled')} [role="switch"]` },
     {
-        geste: 'copie-historique-allumer',
+        geste: 'copie-favoris-allumer',
         ligne: 151,
-        sur: `${T('history-sync-enable')} [role="switch"]`,
+        sur: `${T('favorites-sync-enabled')} [role="switch"]`,
         defiler: true,
         bascule: 'aria-checked',
     },
@@ -278,6 +251,14 @@ const COPIES: Etape[] = [
     { pret: `${T('history-sync-enable')} [role="switch"]` },
     {
         geste: 'copie-historique-eteindre',
+        ligne: 151,
+        sur: `${T('history-sync-enable')} [role="switch"]`,
+        defiler: true,
+        bascule: 'aria-checked',
+    },
+    { pret: `${T('history-sync-enable')} [role="switch"]` },
+    {
+        geste: 'copie-historique-allumer',
         ligne: 151,
         sur: `${T('history-sync-enable')} [role="switch"]`,
         defiler: true,
@@ -487,7 +468,11 @@ async function unGeste(page: Page, e: Geste): Promise<Resultat> {
     }, e) as Promise<Resultat>;
 }
 
-/** Un vrai doigt (CDP) : quatre glissés de 600 px, au milieu de la page, entre la barre du haut et celle du bas ; huit pour remonter. */
+/**
+ * Un vrai doigt (CDP) : quatre glissés de 600 px en 250 ms, au milieu de la page, entre la barre du haut et celle du bas ; huit pour
+ * remonter. Point par point : `Input.synthesizeScrollGesture` ne fait rien descendre sur GitHub. Le doigt s'arrête avant de se lever : la
+ * page ne court pas sur sa lancée.
+ */
 async function unDefilement(
     page: Page,
     vers: 'bas' | 'haut'
@@ -503,18 +488,23 @@ async function unDefilement(
         haut
     );
     if (refus) return { erreur: refus };
-    await (
-        await liaison(page)
-    ).send('Input.synthesizeScrollGesture', {
-        x: DEBOUT.width / 2,
-        y: haut ? 140 : 740,
-        yDistance: haut ? 600 : -600,
-        speed: 2400,
-        preventFling: true,
-        gestureSourceType: 'touch',
-        repeatCount: haut ? 7 : 3,
-        repeatDelayMs: 60,
-    });
+    const cdp = await liaison(page);
+    const doigt = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) =>
+        cdp.send('Input.dispatchTouchEvent', {
+            type,
+            touchPoints: y === undefined ? [] : [{ x: DEBOUT.width / 2, y }],
+        });
+    const [debut, pas] = haut ? [140, 40] : [740, -40];
+    for (let glisse = 0; glisse < (haut ? 8 : 4); glisse++) {
+        await doigt('touchStart', debut);
+        for (let n = 1; n <= 15; n++) {
+            await pause(16);
+            await doigt('touchMove', debut + n * pas);
+        }
+        await pause(80);
+        await doigt('touchEnd');
+        await pause(60);
+    }
     await pause(500);
     return page.evaluate(() =>
         (
@@ -669,7 +659,7 @@ test.beforeEach(async ({ page }) => {
         content: `window.__sonde = { geste: ${gesteDansLaPage}, quandPose: ${DANS_LA_PAGE.quandPose}, armer: ${DANS_LA_PAGE.armerDefilement} };
 (${DANS_LA_PAGE.guetApresRechargement})(${JSON.stringify({ cle: DEPART, vu: T('server-phone') })});`,
     });
-    await page.route('https://**', (route) =>
+    await page.route(/^https:\/\//, (route) =>
         /picsum\.photos/.test(route.request().url())
             ? route.fulfill({ contentType: 'image/svg+xml', body: IMAGE })
             : route.abort()
@@ -719,15 +709,14 @@ for (let n = 1; n <= PASSAGES; n++) {
                 () =>
                     (window as unknown as { __doigt: Promise<number> }).__doigt
             );
-            await expect(page.locator(CATEGORIES_LUES).first()).toBeVisible();
-            await expect(page.locator(CATEGORIES_LUES)).toHaveCount(
-                CATEGORIES.vod
-            );
+            const lignes = page.locator(`${BOITE} .category-item`);
+            await expect(lignes.first()).toBeVisible();
+            await expect(lignes).toHaveCount(CATEGORIES.vod);
             await c.noter(page, 'doigt-jusquau-clic', null, 1, {
                 contenu: doigt,
             });
-            await page.locator(T('context-category-page-back')).tap();
-            await expect(page.locator(OUVERTE)).toHaveCount(0);
+            await page.locator(`${BOITE} button[mat-button]`).tap();
+            await expect(page.locator(BOITE)).toHaveCount(0);
             await pause(700);
 
             await jouer(page, XTREAM, c);

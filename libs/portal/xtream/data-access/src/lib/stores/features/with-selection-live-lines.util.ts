@@ -59,6 +59,12 @@ export interface XtreamLiveLines {
     rowsOf<T extends LiveLineRow>(row: T): readonly T[];
     /** The version the channel's line shows; `row` with the setting off. */
     lineOf<T extends LiveLineRow>(row: T): T;
+    /**
+     * For the version chosen in the menu, the one its line shows before any
+     * choice: its category is the channel's, wherever the provider files the
+     * version. Any other row is its own.
+     */
+    homeOf<T extends LiveLineRow>(row: T): T;
     /** A word typed over a list of Direct: its lines say what it finds. */
     searchFor(word: string): void;
 }
@@ -86,19 +92,31 @@ const NO_ROWS: readonly LiveLineRow[] = [];
  * Direct's lines for the store (an injection context). `account`: the
  * channels Direct shows, whatever the category — a category hidden, or
  * another language left out, lends no version. The very list « Tout » shows:
- * its channels are read once for both.
+ * its channels are read once for both. `withHidden`: the same with the
+ * channels he hid, read for one of them only — it plays on, or opens from the
+ * Favorites, with its versions and its sister's guide (C704 A).
  */
 export function injectLiveLines(
     store: LineStore,
-    account: () => XtreamSelectionItem[]
+    account: () => XtreamSelectionItem[],
+    withHidden: () => XtreamSelectionItem[]
 ) {
     const versions = inject(XtreamLiveVersionsService);
     const { oneLine } = versions;
-    const all = computed(() => account() as unknown as readonly LiveLineRow[]);
+    const shownRows = computed(
+        () => account() as unknown as readonly LiveLineRow[]
+    );
+    /** The list that has `channel`: he hides all its versions, or none. */
+    const listOf = (channel: string): readonly LiveLineRow[] => {
+        const rows = shownRows();
+        return !channel || liveChannelRows(rows, channel).length > 0
+            ? rows
+            : (withHidden() as unknown as readonly LiveLineRow[]);
+    };
     const chosen = computed(() => {
         const rows = new Map<string, LiveLineRow>();
         for (const [channel, name] of versions.chosen()) {
-            const row = liveChannelVersions(all(), channel).find(
+            const row = liveChannelVersions(listOf(channel), channel).find(
                 (own) => liveTwinKeyOf(own) === name
             );
             if (row) rows.set(channel, row);
@@ -129,13 +147,17 @@ export function injectLiveLines(
 
     function rowsOf<T extends LiveLineRow>(row: T): readonly T[] {
         if (!oneLine()) return [row];
-        const own = liveChannelRows(all(), liveChannelKey(row));
+        const channel = liveChannelKey(row);
+        const own = liveChannelRows(listOf(channel), channel);
         return own.length > 0 ? (own as readonly T[]) : [row];
     }
 
     /** The channel's versions, one row per name; none with the setting off. */
-    const versionsOf = (row: LiveLineRow): readonly LiveLineRow[] =>
-        oneLine() ? liveChannelVersions(all(), liveChannelKey(row)) : NO_ROWS;
+    const versionsOf = (row: LiveLineRow): readonly LiveLineRow[] => {
+        if (!oneLine()) return NO_ROWS;
+        const channel = liveChannelKey(row);
+        return liveChannelVersions(listOf(channel), channel);
+    };
 
     const lines: XtreamLiveLines = {
         oneLine,
@@ -151,7 +173,8 @@ export function injectLiveLines(
             versionsOf(row).length > 1 ? liveVersionQuality(row) : null,
         guideLenderOf(row) {
             if (!oneLine() || liveGuideIdOf(row)) return null;
-            return liveGuideLender(all(), liveChannelKey(row));
+            const channel = liveChannelKey(row);
+            return liveGuideLender(listOf(channel), channel);
         },
         starredOf<T extends LiveLineRow>(row: T): T {
             const starred = versions.starred();
@@ -165,6 +188,17 @@ export function injectLiveLines(
         },
         rowsOf,
         lineOf: (row) => lined(rowsOf(row), openId(), false)[0],
+        homeOf<T extends LiveLineRow>(row: T): T {
+            const wanted = oneLine() && chosen().get(liveChannelKey(row));
+            if (!wanted || wanted.xtream_id !== row.xtream_id) return row;
+            // Not the star's: he puts it on the version he has just chosen.
+            const anyone = {
+                open: null,
+                chosen: new Map<string, T>(),
+                starred: new Set<number>(),
+            };
+            return liveLines(rowsOf(row), anyone, true)[0];
+        },
         // A word typed in Films is none of Direct's.
         searchFor(word) {
             if (store.selectedContentType() === 'live')

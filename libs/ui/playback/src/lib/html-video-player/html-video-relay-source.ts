@@ -15,6 +15,15 @@ import type {
  * `html-video-player.component.ts` (its 400 lines of `max-lines`).
  */
 
+/** The headers its playlist asks for, given to a relay that reads it. */
+export function relayHeaders(channel: Channel) {
+    return {
+        userAgent: channel.http?.['user-agent'],
+        referer: channel.http?.referrer,
+        origin: channel.http?.origin,
+    };
+}
+
 /** The film the relay watches: its address, headers and what is known. */
 export function filmForRelay(
     url: string,
@@ -29,9 +38,7 @@ export function filmForRelay(
     return {
         url,
         mimeType,
-        userAgent: channel.http?.['user-agent'],
-        referer: channel.http?.referrer,
-        origin: channel.http?.origin,
+        ...relayHeaders(channel),
         audioCodec: film.audioCodec(),
         videoNalLengthSize: film.videoNalLengthSize(),
         knownDurationSeconds: film.knownDurationSeconds(),
