@@ -142,6 +142,23 @@ describe('buildSettingsOverview', () => {
         expect(overview.cards[0].changed).toBe(1);
     });
 
+    // 4.54: the PC's choice, taken from the backup, for a row a phone hides.
+    it('counts no change on a row this device does not draw', () => {
+        const changed = (shown?: ReadonlySet<string>) =>
+            buildSettingsOverview(
+                SECTIONS,
+                null,
+                ['playerUpNextRail', 'showCaptions'],
+                shown
+            ).cards.map((card) => card.changed);
+
+        expect(changed(new Set(['show-captions']))).toEqual([0, 0, 1]);
+        expect(
+            changed(new Set(['show-captions', 'player-up-next-rail']))
+        ).toEqual([0, 0, 2]);
+        expect(changed()).toEqual([0, 0, 2]);
+    });
+
     it('draws every section of the app with the mock-up icon of its kind', () => {
         expect(SETTINGS_SECTION_ICONS).toEqual({
             general: 'desktop_windows',

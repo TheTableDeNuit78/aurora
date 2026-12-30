@@ -27,11 +27,33 @@ const sheetAsked = () =>
     activities().some(
         (line) => line.includes(' Hist ') && line.includes('Chooser')
     );
+/** The window Android hands its keys to: a screen is in front a moment before it is that one. */
+async function keysGoTo(name) {
+    let said = '';
+    for (let attempt = 0; attempt < 50; attempt++) {
+        said = adb('shell', 'dumpsys window | grep mCurrentFocus || true');
+        if (said.includes(name)) return;
+        await delay(100);
+    }
+    assert.fail(`The keys must go to ${name}. Last read: ${said.trim()}`);
+}
 const device = (await _android.devices({ omitDriverInstall: true })).find(
     (value) => value.serial() === serial
 );
 assert.ok(device, 'Emulator was not found.');
+const NOTICES = 'android.permission.POST_NOTIFICATIONS';
 try {
+    // Never asked yet (6.2). Android stops an app whose leave it takes back: before it opens.
+    adb('shell', 'pm', 'revoke', 'aurora.app', NOTICES);
+    adb(
+        'shell',
+        'pm',
+        'clear-permission-flags',
+        'aurora.app',
+        NOTICES,
+        'user-set',
+        'user-fixed'
+    );
     adb(
         'shell',
         'am',
@@ -42,6 +64,87 @@ try {
     const page = await (await device.webView({ pkg: 'aurora.app' })).page();
     await page.waitForFunction(
         () => window.AuroraPhone && !document.getElementById('initial-splash')
+    );
+    // 6.2: the leave to show notices, asked by Android's own window, once an opening; a notice shows out of sight alone.
+    const wait = async (right, message) => {
+        for (let attempt = 0; attempt < 60; attempt++) {
+            if (await right()) return;
+            await delay(250);
+        }
+        assert.fail(message);
+    };
+    const tell = (...order) =>
+        page.evaluate((said) => window.AuroraPhone.tell(...said), order);
+    const NOTICE = ['notice', 'waited', 'Synthetic arrival', 'Synthetic text'];
+    /** On the phone now: what left stays in Android's history, not in this list. */
+    const shown = () =>
+        /\|aurora\.app\|62\|/.test(adb('shell', 'cmd', 'notification', 'list'));
+    await tell('askNotices');
+    let place;
+    await wait(() => {
+        const screen = adb(
+            'shell',
+            'rm -f /sdcard/aurora-ask.xml; uiautomator dump /sdcard/aurora-ask.xml >/dev/null 2>&1; cat /sdcard/aurora-ask.xml 2>/dev/null; true'
+        );
+        place =
+            /permission_deny_button"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(
+                screen
+            );
+        return place;
+    }, "Android's window must ask.");
+    const [left, top, right, bottom] = place.slice(1).map(Number);
+    adb(
+        'shell',
+        'input',
+        'tap',
+        String((left + right) >> 1),
+        String((top + bottom) >> 1)
+    );
+    await keysGoTo('.ui.MainActivity');
+    await tell('askNotices');
+    await delay(1500);
+    assert.match(
+        activity(),
+        /\.ui\.MainActivity/,
+        'Refused, the window must not come again at once.'
+    );
+    adb('shell', 'pm', 'grant', 'aurora.app', NOTICES);
+    await tell(...NOTICE);
+    await delay(1000);
+    assert.equal(
+        shown(),
+        false,
+        'In front of the user, the app says it itself.'
+    );
+    adb('shell', 'input', 'keyevent', '3');
+    await wait(
+        () => !activity().includes('aurora.app'),
+        'The app must be out of sight.'
+    );
+    // Told again until the app has left the screen for good.
+    await wait(async () => {
+        await tell(...NOTICE);
+        return shown();
+    }, 'Out of sight, Android must show it.');
+    assert.notEqual(
+        adb(
+            'shell',
+            'dumpsys notification --noredact | grep -c "Synthetic arrival" || true'
+        ).trim(),
+        '0',
+        'With its own title.'
+    );
+    adb(
+        'shell',
+        'am',
+        'start',
+        '-n',
+        'aurora.app/fr.aurora.telephone.ui.MainActivity'
+    );
+    await wait(() => !shown(), 'Back in the app, it must go.');
+    await keysGoTo('.ui.MainActivity');
+    console.log(
+        'PASS the leave for notices is asked once, and one shows out of sight alone'
     );
     await page.evaluate(() => {
         const opaque = document.createElement('iframe');
@@ -99,16 +202,13 @@ try {
         /Chooser/,
         'The trusted main frame must reach the app.'
     );
+    // Too early, Back would go to the app under the sheet, and leave it.
+    await keysGoTo('Chooser');
     adb('shell', 'input', 'keyevent', '4');
     console.log('PASS bridge is restricted to the trusted main frame');
 
     // 6.8: held back by the phone, the app says so, and leads to the setting that frees it.
-    for (
-        let attempt = 0;
-        attempt < 50 && !activity().includes('.ui.MainActivity');
-        attempt++
-    )
-        await delay(100);
+    await keysGoTo('.ui.MainActivity');
     const heldBack = () =>
         page.evaluate(
             () =>
@@ -161,6 +261,7 @@ try {
     } finally {
         background('allow');
     }
+    await keysGoTo('com.android.settings');
     adb('shell', 'input', 'keyevent', '4');
     console.log(
         'PASS held back by the phone, the app says it and leads to the setting'

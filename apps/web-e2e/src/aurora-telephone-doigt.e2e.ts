@@ -97,7 +97,10 @@ async function abime(page: Page): Promise<string[]> {
         const BOUTON =
             'button, a[href], select, [role="button"], [role="tab"], ' +
             '[role="radio"], [role="switch"], [role="menuitem"]';
-        const CARTE = 'mat-card, app-content-card, li, .poster';
+        // Dans une carte, ou le nom d'une émission en haut du lecteur (4.58) :
+        // un titre, même quand il se touche.
+        const CARTE =
+            'mat-card, app-content-card, li, .poster, .live-player-phone__programme';
         const nom = (e: Element) =>
             [e, e.parentElement]
                 .map(

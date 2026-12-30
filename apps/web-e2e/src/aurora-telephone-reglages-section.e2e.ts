@@ -303,23 +303,26 @@ test.describe('au téléphone tenu debout', () => {
             .nth(4)
             .evaluate((e) => e.scrollIntoView({ block: 'center' }));
         await image(page, 'titres-masques-telephone');
-        expect(
-            await masques.evaluate((carte) => {
-                const bord = carte.getBoundingClientRect().right;
-                return [
-                    ...carte.querySelectorAll(
-                        '[data-test-id="hidden-title-row"], [data-test-id="hidden-title-row"] > *'
-                    ),
-                ]
-                    .filter(
-                        (e) =>
-                            e.getBoundingClientRect().right > bord ||
-                            e.scrollWidth > e.clientWidth
-                    )
-                    .map((e) => e.textContent?.trim());
-            }),
-            'coupés par la boîte, ou finis par « … »'
-        ).toEqual([]);
+        await expect
+            .poll(
+                () =>
+                    masques.evaluate((carte) => {
+                        const bord = carte.getBoundingClientRect().right;
+                        return [
+                            ...carte.querySelectorAll(
+                                '[data-test-id="hidden-title-row"], [data-test-id="hidden-title-row"] > *'
+                            ),
+                        ]
+                            .filter(
+                                (e) =>
+                                    e.getBoundingClientRect().right > bord ||
+                                    e.scrollWidth > e.clientWidth
+                            )
+                            .map((e) => e.textContent?.trim());
+                    }),
+                'coupés par la boîte, ou finis par « … »'
+            )
+            .toEqual([]);
         await lignes.first().getByTestId('hidden-title-show').tap();
         await expect(masques.getByTestId('hidden-titles-count')).toHaveText(
             '12 titre(s) masqué(s)'
@@ -346,6 +349,25 @@ test.describe('au téléphone tenu debout', () => {
         await expect(
             page.locator('[data-setting-id^="subtitles-"]')
         ).toHaveCount(1);
+
+        // 4.54 : à côté de l'image, un téléphone n'a jamais la place des
+        // épisodes « À suivre »…
+        const aSuivre = page.locator('[data-setting-id="player-up-next-card"]');
+        await aSuivre.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+        await image(page, 'tel-reglages-lecture-suivre');
+        await expect(aSuivre).toBeVisible();
+        await expect
+            .soft(page.locator('[data-setting-id="player-up-next-rail"]'))
+            .toHaveCount(0);
+        // … ni de programme sous elle : sa vue n'y change rien.
+        await page.goto('/workspace/settings/epg');
+        await expect(
+            page.locator('[data-setting-id="epg-offset"]')
+        ).toBeVisible();
+        await image(page, 'tel-reglages-guide');
+        await expect(
+            page.locator('[data-setting-id="epg-view-mode"]')
+        ).toHaveCount(0);
 
         // Apparence : la taille des jaquettes en valeur et chevron, ses
         // quatre crans cachés ; la ligne ouvre le choix.
@@ -910,6 +932,38 @@ test.describe('au téléphone tenu debout', () => {
             await expect(bouton).toBeVisible({ timeout: 30_000 });
             await expect(bouton).toBeChecked({ checked: false });
             await expect(barre).toHaveCount(0);
+        });
+
+        // 4.43 (Hugo, 23 déc. 2026 à 23:30 : « je valide tse 2 choix ») :
+        // toutes les 24 h d'origine, chaque passage relit tout le catalogue.
+        await test.step('« Recherche des nouveautés » : toutes les 24 h, et son choix gardé', async () => {
+            await page.goto('/workspace/settings/general');
+            const francais = page.locator(
+                '[data-setting-id="show-french-content-only"]'
+            );
+            await expect(francais).toBeVisible({ timeout: 30_000 });
+            // Photographiée depuis sa voisine : l'écran d'avant n'a pas la ligne.
+            await francais.evaluate((e) =>
+                e.scrollIntoView({ block: 'start' })
+            );
+            await pictureForCase(page, 'tel-recherche-nouveautes');
+            const nouveautes = page.locator(
+                '.setting-item[data-setting-id="xtream-update-period"]'
+            );
+            const choisi = nouveautes.locator('.mat-mdc-select-value');
+            await expect(choisi).toHaveText('Toutes les 24 h');
+            await expect(nouveautes.locator('p')).toContainText('forfait');
+
+            await nouveautes.locator('.mat-mdc-select-trigger').tap();
+            await page.getByTestId('xtream-update-period-6h').tap();
+            await page.getByTestId('save-settings').tap();
+            await expect(page.getByTestId('settings-unsaved-bar')).toHaveCount(
+                0
+            );
+            await page.reload();
+            await expect(choisi).toHaveText('Toutes les 6 h', {
+                timeout: 30_000,
+            });
         });
         expect(firebase.writes).toEqual([]);
     });

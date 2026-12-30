@@ -254,7 +254,11 @@ test('@settings @electron a PC not connected to Firebase yet: the card offers th
         const offered = (await show.count()) === 1;
         if (offered) {
             await show.click();
-            // The whole card: its title and its four steps.
+            // The whole card: its title and its four steps, the last one
+            // drawn before the card is brought up.
+            await expect(
+                page.getByRole('link', { name: 'Ouvrir Comptes' })
+            ).toBeVisible();
             await page
                 .locator('#lost-phone')
                 .evaluate((card) => card.scrollIntoView({ block: 'end' }));

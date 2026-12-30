@@ -45,6 +45,24 @@ describe('The settings of the backup', () => {
         ).toEqual({ epgUrls: [], values: { coverSize: 'large' } });
     });
 
+    // 4.43: a PC holds both periods, and never chose the phone's.
+    it("never bring a PC's « Nouveautés » over the phone's own", () => {
+        const theirs = [
+            setting('app.xtreamUpdatePeriod', '1h'),
+            setting('app.phoneUpdatePeriod', '24h'),
+        ];
+        // Never chosen here: the day too, not the hour of the PC.
+        expect(taken(theirs)).toBeNull();
+        expect(taken(theirs, phone({ phoneUpdatePeriod: '6h' }))).toBeNull();
+        expect(
+            taken([setting('app.xtreamUpdatePeriod', '12h')])?.values
+        ).toEqual({ xtreamUpdatePeriod: '12h' });
+        // His own, chosen on this phone before it was set up again.
+        expect(taken([setting('app.phoneUpdatePeriod', '6h')])?.values).toEqual(
+            { phoneUpdatePeriod: '6h' }
+        );
+    });
+
     it('stay as put back here, until a PC changes them again', () => {
         const theirs = setting('app.coverSize', 'large');
         const { seen } = phoneSettings([theirs], phone(), {});

@@ -10,6 +10,8 @@
     <!-- MediaButtonsService, and nothing else. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- Notices: asked when the user wants to be told of something. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Media3's player asks for it by itself; ours never keeps the phone awake. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" tools:node="remove" />
 
@@ -99,5 +101,11 @@
             android:name=".ui.MediaButtonsService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+
+        <!-- The catalog, at night: Android alone may start it. -->
+        <service
+            android:name=".ui.NightUpdate"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 </manifest>

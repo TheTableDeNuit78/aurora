@@ -1,6 +1,9 @@
 import { PHONE_TMDB_BASE, phoneApp } from '@iptvnator/shared/interfaces';
 import { askPhoneApp } from './phone-ask';
 
+/** Awaited at the same moment as the copy: in its chunk. */
+export { showMovedPictures } from './phone-moved-pictures';
+
 /** Written with each copy: the databases there were. Gone, so is the rest. */
 const MARK_KEY = 'aurora.copied';
 /** Asked for again: the provider's catalog (`pwa-catalog-cache.ts`), TMDB's sheets. */
@@ -50,6 +53,13 @@ export async function openPhoneCopy(
     const there = await baseNames(page);
     const had = markIn(page.localStorage);
     if (!had || had.some((name) => !there.includes(name))) {
+        // At night (6.4) nobody hands the copy back; going on, the app would
+        // make its databases anew, empty, and in the morning they would not be
+        // « gone » any more: his accounts would never come back.
+        if (page.location.pathname === '/night') {
+            phoneApp()?.tell('nightDone');
+            return new Promise(() => undefined);
+        }
         const copy = await askForCopy(page);
         if (copy && (await putBack(page, copy, there, !had))) {
             startOver();

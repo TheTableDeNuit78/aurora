@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/xtream-phone-arrivals.ts b/apps/web/src/app/xtream-phone-arrivals.ts
+index 567b075ae..60fdc3b2f 100644
+--- a/apps/web/src/app/xtream-phone-arrivals.ts
++++ b/apps/web/src/app/xtream-phone-arrivals.ts
+@@ -74,7 +74,7 @@ export class PhoneArrivalsService {
+             arrived.push(...found);
+             await this.checkEpisodes(account, kept).catch(() => undefined);
+         }
+-        if (!byNight) return this.say(kept);
++        if (byNight !== null) return this.say(kept);
+         await this.tellAndroid(
+             arrived,
+             this.followed.unsaid().filter((row) => !before.has(row.arrived))

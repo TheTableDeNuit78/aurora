@@ -1,5 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { PlaylistsService } from '@iptvnator/services';
+import { Injector, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { PlaylistsService, SettingsStore } from '@iptvnator/services';
 import {
     isSourceBackendRequest,
     sourceConnection,
@@ -10,6 +12,7 @@ import {
     AURORA_RECENT_LIMIT,
     type AuroraRecentRow,
     type HeardFrenchEntry,
+    type XtreamUpdatePeriod,
 } from '@iptvnator/shared/interfaces';
 import { NEVER, of, throwError } from 'rxjs';
 import { credentialsOf } from './provider-catalog-head';
@@ -307,6 +310,8 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
         let heard: jest.Mock;
         /** What plays, until it is closed. */
         let playing: Promise<void> | undefined;
+        /** His choice in « Nouveautés » (4.43). */
+        const period = signal<XtreamUpdatePeriod>('24h');
 
         /** The little of IndexedDB these lists use, kept from page to page. */
         const database = {
@@ -350,7 +355,35 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
                     contentCache.set(`${id}-${type}-content`, provider[type]);
                 }
             );
+            // What asks again the lists this phone keeps.
+            const getStreams = jest.fn(
+                async (_: unknown, type: 'movie' | 'series') => provider[type]
+            );
+            const injector = Injector.create({
+                parent: TestBed.inject(Injector),
+                providers: [
+                    {
+                        provide: PlaylistsService,
+                        useValue: {
+                            getAllPlaylists: () =>
+                                of([
+                                    { _id: 'm3u' },
+                                    {
+                                        _id: account.id,
+                                        serverUrl: account.serverUrl,
+                                    },
+                                ]),
+                        },
+                    },
+                    {
+                        provide: SettingsStore,
+                        useValue: { phoneUpdatePeriod: period },
+                    },
+                ],
+            });
             const owner = {
+                apiService: { getCategories: async () => [FRENCH], getStreams },
+                reloadOpenCatalogs: () => undefined,
                 categoryCache,
                 contentCache,
                 getContent,
@@ -362,33 +395,24 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
                 getPlaylist: async () => account,
                 catalogReloadGate: async () => playing,
                 auroraCatalogKit: async () => ({ store }),
-                injector: {
-                    get: (token: unknown) =>
-                        token === PlaylistsService
-                            ? {
-                                  getAllPlaylists: () =>
-                                      of([
-                                          { _id: 'm3u' },
-                                          {
-                                              _id: account.id,
-                                              serverUrl: account.serverUrl,
-                                          },
-                                      ]),
-                              }
-                            : { onDestroy: () => undefined },
-                },
+                injector,
             } as unknown as PhoneRecentOwner;
             const home = async (french = true) => {
                 const read = phoneRecentlyAdded(owner, french);
                 await pass(100);
                 return read;
             };
-            return { owner, getContent, home };
+            const close = () => injector.destroy();
+            return { owner, getContent, getStreams, home, close };
         }
 
-        /** The provider's films just came to a screen, as `getContent` does. */
+        /**
+         * The provider's films just came to a screen, as `getContent` does, on
+         * a page closed since: left open, it would ask them again as well, and
+         * write what the page under test must be seen to leave alone.
+         */
         async function filmsCome(rows: object[]): Promise<void> {
-            const { owner } = page();
+            const { owner, close } = page();
             void keepProviderLists(
                 owner,
                 store,
@@ -398,6 +422,7 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
                 rows
             );
             await pass(100);
+            close();
         }
 
         beforeEach(() => {
@@ -405,6 +430,7 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
             app.AuroraPhone = { tell: jest.fn() };
             records = new Map();
             playing = undefined;
+            period.set('24h');
             provider = { movie: [], series: [] };
             account = {
                 id: 'account',
@@ -493,10 +519,18 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
                 configurable: true,
                 value: network,
             });
-            const { home, getContent } = page();
-            expect(ids((await home())?.movies)).toEqual([1]);
+            // The films he has, asked again by what keeps them, without being
+            // read (`getStreams`); the series, none yet, as a screen would.
+            const askedOf = (one: ReturnType<typeof page>) => ({
+                again: one.getStreams.mock.calls.map(([, type]) => type),
+                first: one.getContent.mock.calls.map(([, , type]) => type),
+            });
+            const nothing = { again: [], first: [] };
+            const each = { again: ['movie'], first: ['series'] };
+            const first = page();
+            expect(ids((await first.home())?.movies)).toEqual([1]);
             await pass(UNTOUCHED_MS * 4);
-            expect(getContent).not.toHaveBeenCalled();
+            expect(askedOf(first)).toEqual(nothing);
 
             // Out of the house before anything was asked, then back.
             network.type = 'wifi';
@@ -504,20 +538,49 @@ describe('the provider’s newest titles, for the phone app without a PC (3.42)'
             await left.home();
             network.type = 'cellular';
             await pass(UNTOUCHED_MS * 4);
-            expect(left.getContent).not.toHaveBeenCalled();
+            expect(askedOf(left)).toEqual(nothing);
             network.type = 'wifi';
             await left.home();
             await pass(UNTOUCHED_MS * 4);
-            expect(left.getContent).toHaveBeenCalledTimes(2);
+            expect(askedOf(left)).toEqual(each);
 
-            network.type = 'wifi';
-            expect(ids((await home())?.movies)).toEqual([1]);
+            expect(ids((await first.home())?.movies)).toEqual([1]);
             await pass(UNTOUCHED_MS * 4);
-            expect(getContent).toHaveBeenCalledTimes(2);
+            expect(askedOf(first)).toEqual(each);
             // Still a day old, the provider gave nothing: not asked again here.
+            await first.home();
+            await pass(UNTOUCHED_MS * 4);
+            expect(askedOf(first)).toEqual(each);
+        });
+
+        // 4.43 — Hugo, 23 Dec 2026 at 23:30: « je valide ».
+        it('the Home alone left open: its films asked again as often as he chose, and read by nobody', async () => {
+            await filmsCome([film(1, 2)]);
+            period.set('1h');
+            provider.movie = [film(1, 2), film(2, 0)];
+            const { home, getContent, getStreams } = page();
+            await home();
+            const films = () =>
+                getStreams.mock.calls.filter(([, type]) => type === 'movie');
+            await pass(50 * 60 * 1000);
+            expect(films()).toHaveLength(0);
+            heard.mockClear();
+            await pass(11 * 60 * 1000);
+            expect(films()).toHaveLength(1);
+            expect(heard).toHaveBeenCalledTimes(1);
+            expect(ids((await home())?.movies)).toEqual([2, 1]);
+
+            // The same ones an hour later: only their hour is counted, and
+            // coming back to the Home then reads no list (83 MB) for nothing.
+            await pass(60 * 60 * 1000);
+            expect(films()).toHaveLength(2);
+            expect(heard).toHaveBeenCalledTimes(1);
             await home();
             await pass(UNTOUCHED_MS * 4);
-            expect(getContent).toHaveBeenCalledTimes(2);
+            expect(films()).toHaveLength(2);
+            expect(
+                getContent.mock.calls.filter(([, , type]) => type === 'movie')
+            ).toEqual([]);
         });
 
         it('a category he hides leaves at once, others take its place behind; shown again, it is back (4.5)', async () => {

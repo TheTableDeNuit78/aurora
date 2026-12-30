@@ -1,6 +1,6 @@
 import Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createContext, runInContext } from 'node:vm';
@@ -14,7 +14,10 @@ import {
 import * as schema from '@iptvnator/shared/database/schema';
 import {
     databaseChannel,
+    keptListsKey,
+    phoneListsHeldKey,
     PHONE_DATABASE_REQUESTS,
+    PHONE_KEEP_LISTS,
     type PhoneDatabaseMessage,
     type PhoneDatabaseQuestion,
 } from '@iptvnator/shared/interfaces';
@@ -31,8 +34,14 @@ import {
     type AskProviderList,
     updatePhoneCatalog,
 } from './phone-catalog-update';
-import { readListRows } from './phone-list-reader';
+import { keepListsInBase, stopKeepingLists } from './phone-kept-lists';
+import { readListRows } from '@iptvnator/shared/interfaces/phone-list-reader';
 import { PhoneSqlite } from './phone-sqlite';
+
+const SOURCE = 'http://provider.example synthetic';
+const KEY = keptListsKey('b', 'movie');
+const LISTS = { playlistId: 'b', type: 'movie', source: SOURCE } as const;
+const DAMAGED = 'database disk image is malformed';
 
 /**
  * 4.12: the worker of the phone's page, as build-phone-worker.js makes it, and
@@ -44,6 +53,7 @@ describe("the phone's database worker", () => {
     let directory: string;
     let bundle: string;
     let phone: ReturnType<typeof phoneServer>;
+    const others: (typeof phone)[] = [];
     const dataDirectory = process.env['IPTVNATOR_E2E_DATA_DIR'];
 
     beforeAll(async () => {
@@ -60,7 +70,7 @@ describe("the phone's database worker", () => {
 
     afterAll(() => {
         timers.forEach((id) => clearTimeout(id));
-        phone?.base.close();
+        [phone, ...others].forEach((server) => server?.base.close());
         if (dataDirectory === undefined)
             delete process.env['IPTVNATOR_E2E_DATA_DIR'];
         else process.env['IPTVNATOR_E2E_DATA_DIR'] = dataDirectory;
@@ -170,10 +180,230 @@ describe("the phone's database worker", () => {
             expect(new Set(phone.asked)).toEqual(
                 new Set(['PRAGMA user_version'])
             );
+            expect(phone.anew).toBe(0);
         } finally {
             phone.base.pragma(`user_version = ${SCHEMA_GENERATION}`);
         }
     }, 30_000);
+
+    /** 4.17: an app of its own, its file as `made` leaves it. */
+    const another = (
+        name: string,
+        made?: (file: string) => void,
+        lists?: unknown
+    ) => {
+        const file = join(directory, `${name}.db`);
+        made?.(file);
+        const server = phoneServer(file);
+        others.push(server);
+        return { server, page: phonePage(bundle, server, lists) };
+    };
+    const noDatabase = (file: string) =>
+        writeFileSync(file, 'a text long enough to look like one '.repeat(200));
+    const state = (page: ReturnType<typeof phonePage>) =>
+        page.ask('DB_GET_APP_STATE', 'after');
+    const says = (message: string) => ({ success: false, error: { message } });
+
+    it('makes a damaged base anew, once in the life of a page (4.17)', async () => {
+        const { server, page } = another('damaged', noDatabase);
+        await page.ask('DB_SET_APP_STATE', 'after', 'written');
+        const written = { success: true, result: 'written' };
+        expect(await state(page)).toMatchObject(written);
+        expect(server.anew).toBe(1);
+        expect(server.base.pragma('user_version', { simple: true })).toBe(
+            SCHEMA_GENERATION
+        );
+        expect(console.error).toHaveBeenCalledWith(
+            '[DB] The database was made anew:',
+            expect.anything()
+        );
+
+        // Again: the phone's storage fails, nothing more is taken away.
+        server.trouble = () => DAMAGED;
+        for (let turn = 0; turn < 3; turn++)
+            expect(await state(page)).toMatchObject(says(DAMAGED));
+        server.trouble = () => undefined;
+        expect(server.anew).toBe(1);
+        expect(await state(phonePage(bundle, server))).toMatchObject(written);
+
+        // An app from before cannot: it says why, as it did.
+        const before = another('app-from-before', noDatabase);
+        before.server.knowsAnew = false;
+        expect(await state(before.page)).toMatchObject(
+            says('file is not a database')
+        );
+        expect(before.server.anew).toBe(0);
+    }, 30_000);
+
+    it('takes again, whole, the lists a damage stopped, and refuses what else had begun (4.17)', async () => {
+        const rows = films(6000);
+        // Told to another request, in the midst of a long one; then made anew.
+        const damagedMeanwhile = async ({
+            server,
+            page,
+        }: ReturnType<typeof another>) => {
+            const recent = () => page.ask('DB_GET_RECENT_ITEMS', 'b');
+            server.trouble = (sql) =>
+                !server.anew && /^select[^]*recently_viewed/i.test(sql)
+                    ? DAMAGED
+                    : undefined;
+            expect(await recent()).toMatchObject(says(DAMAGED));
+            expect(await recent()).toMatchObject({ success: true });
+            expect(server.anew).toBe(1);
+        };
+        for (const told of ['the lists', 'another']) {
+            const records = new Map<string, unknown>();
+            keepInThePage(records, rows, 1);
+            let meanwhile: Promise<void> | undefined;
+            const app: ReturnType<typeof another> = another(
+                `told-to-${told}`,
+                undefined,
+                pageLists(records, (key) => {
+                    if (told === 'another' && key === `${KEY}:1`)
+                        meanwhile ??= damagedMeanwhile(app);
+                })
+            );
+            const { server, page } = app;
+            if (told === 'the lists')
+                server.trouble = (sql) =>
+                    !server.anew && sql.includes('INSERT INTO content (')
+                        ? DAMAGED
+                        : undefined;
+            expect(await page.ask(PHONE_KEEP_LISTS, LISTS)).toMatchObject({
+                success: true,
+                result: 'written',
+            });
+            await meanwhile;
+            expect(server.anew).toBe(1);
+            expect(
+                server.base
+                    .prepare('SELECT title FROM content ORDER BY id')
+                    .pluck()
+                    .all()
+            ).toEqual(rows.map(({ name }) => name));
+            expect(await page.ask(PHONE_KEEP_LISTS, LISTS)).toMatchObject({
+                result: 'held',
+            });
+        }
+
+        const app = another('import');
+        await app.page.ask('DB_CREATE_PLAYLIST', account('b'));
+        await app.page.ask('DB_SAVE_CATEGORIES', 'b', CATEGORIES, 'movies');
+        const importing = app.page.ask(
+            'DB_SAVE_CONTENT',
+            'b',
+            films(12_000),
+            'movie',
+            'long'
+        );
+        await damagedMeanwhile(app);
+        expect(await importing).toMatchObject(
+            says('The database was made anew')
+        );
+    }, 60_000);
+
+    it('updates a base whatever it holds twice, keeps it when the disk is full, and makes anew the one it cannot (4.17)', async () => {
+        const first = another('to-update');
+        const fill = [
+            'DB_CREATE_PLAYLIST',
+            'DB_SAVE_CATEGORIES',
+            'DB_SAVE_CONTENT',
+            'DB_ADD_FAVORITE',
+            'DB_ADD_RECENT_ITEM',
+            'DB_SAVE_PLAYBACK_POSITION',
+        ];
+        for (const [channel, ...args] of ASKED)
+            if (fill.includes(channel)) await first.page.ask(channel, ...args);
+        // A table never takes again the rule it had not when it was made.
+        const madeOf = (base: Database.Database) =>
+            (tables(base) as { sql: string }[]).map((one) => ({
+                ...one,
+                sql: one.sql.replace(OWN_RULE, ''),
+            }));
+        const whole = madeOf(first.server.base);
+        const ruled = first.server.base
+            .prepare(
+                `SELECT DISTINCT tbl_name FROM sqlite_master
+                 WHERE type = 'index' AND sql LIKE 'CREATE UNIQUE%'`
+            )
+            .pluck()
+            .all() as string[];
+        const held = ruled.filter((table) =>
+            first.server.base.prepare(`SELECT 1 FROM ${table}`).get()
+        );
+        // Left open: its page reads the names a search needs, once at rest.
+        const filled = first.server.base.serialize();
+        const older = (
+            file: string,
+            change?: (base: Database.Database) => void
+        ) => {
+            writeFileSync(file, filled);
+            const base = new Database(file);
+            change?.(base);
+            base.pragma(`user_version = ${SCHEMA_GENERATION - 1}`);
+            base.close();
+        };
+        const became = ({ base, anew }: typeof phone) => ({
+            anew,
+            generation: base.pragma('user_version', { simple: true }),
+            films: base.prepare('SELECT count(*) FROM content').pluck().get(),
+        });
+        const updated = { anew: 0, generation: SCHEMA_GENERATION, films: 300 };
+        const remade = { anew: 1, generation: SCHEMA_GENERATION, films: 0 };
+
+        // A rule that a next version adds is tried here by itself.
+        const twice: Record<string, unknown> = {};
+        for (const table of held) {
+            const { server, page } = another(`twice-${table}`, (file) =>
+                older(file, (base) => holdTwice(base, table))
+            );
+            expect(await state(page)).toMatchObject({ success: true });
+            expect(madeOf(server.base)).toEqual(whole);
+            twice[table] = became(server);
+        }
+        expect(twice).toEqual({
+            categories: updated,
+            content: updated,
+            favorites: remade,
+            playback_positions: remade,
+            recently_viewed: remade,
+        });
+
+        // One step fails, and the tables' setup goes past it.
+        const stops = (sql: string) =>
+            sql.includes('favorites_playlist_position_idx');
+        const full = another('full', older);
+        full.server.trouble = (sql) =>
+            stops(sql) ? 'database or disk is full' : undefined;
+        expect(await state(full.page)).toMatchObject(
+            says('database or disk is full')
+        );
+        expect(became(full.server)).toEqual({
+            ...updated,
+            generation: SCHEMA_GENERATION - 1,
+        });
+        full.server.trouble = () => undefined;
+        expect(await state(full.page)).toMatchObject({ success: true });
+        expect(became(full.server)).toEqual(updated);
+
+        const never = another('never', older);
+        never.server.trouble = (sql) =>
+            !never.server.anew && stops(sql)
+                ? 'UNIQUE constraint failed: favorites.xtream_id'
+                : undefined;
+        expect(await state(never.page)).toMatchObject({ success: true });
+        expect(became(never.server)).toEqual(remade);
+
+        // An empty one: another would miss the same step.
+        const empty = another('empty');
+        empty.server.trouble = (sql) =>
+            stops(sql) ? 'no such function: synthetic' : undefined;
+        expect(await state(empty.page)).toMatchObject({ success: true });
+        expect(became(empty.server)).toEqual({ ...remade, anew: 0 });
+
+        expect(warned).toHaveBeenCalledTimes(3);
+        warned.mockClear();
+    }, 60_000);
 });
 
 /** 4.13: as the app's server answers (WebBackend.java, `/xtream`). */
@@ -394,6 +624,187 @@ describe("a provider's catalog, kept up to date on the phone", () => {
         ]);
     });
 });
+
+/** 4.12: neither downloaded again, nor copied by the page. */
+describe('the lists the page keeps, taken into the base', () => {
+    const HELD = phoneListsHeldKey('b', 'movie');
+    const global = globalThis as { indexedDB?: unknown };
+
+    let phone: ReturnType<typeof phoneDatabase>;
+    let records: Map<string, unknown>;
+    /** What happens as the worker reads a part. */
+    let onRead: (key: string) => void;
+    beforeEach(() => {
+        phone = phoneDatabase();
+        records = new Map();
+        onRead = () => undefined;
+        global.indexedDB = pageLists(records, (key) => onRead(key));
+    });
+    afterEach(() => {
+        phone.base.close();
+        delete global.indexedDB;
+    });
+
+    const pageKeeps = (rows: object[], savedAt: number, more = {}) =>
+        keepInThePage(records, rows, savedAt, more);
+    const keep = (more = {}) =>
+        keepListsInBase(phone.db, { ...LISTS, ...more });
+    const pluck = (sql: string) => phone.base.prepare(sql).pluck().all();
+    const titles = () => pluck('SELECT title FROM content ORDER BY id');
+    const held = () =>
+        pluck(`SELECT value FROM app_state WHERE key = '${HELD}'`)[0];
+
+    it('writes them whole, once, then only what changed', async () => {
+        const all = films(2500);
+        pageKeeps(all, 1);
+        expect(await keep()).toBe('written');
+        expect(titles()).toEqual(all.map(({ name }) => name));
+        // The account's number, and nothing of what opens it.
+        expect(
+            phone.base.prepare("SELECT * FROM playlists WHERE id = 'b'").get()
+        ).toMatchObject({
+            name: 'b',
+            type: 'xtream',
+            serverUrl: null,
+            username: null,
+            password: null,
+        });
+
+        // The same ones, a day later: nothing to write.
+        pageKeeps(all, 86_400_001, { written: 1 });
+        phone.seen.questions = 0;
+        expect(await keep()).toBe('held');
+        expect(phone.seen.questions).toBe(1);
+
+        // Much shorter, and taken by the page: the base says the same as it.
+        const fewer = [...films(900), ...films(3, 9_001)];
+        pageKeeps(fewer, 90_000_000);
+        expect(await keep()).toBe('written');
+        expect(titles()).toEqual(fewer.map(({ name }) => name));
+        expect(phone.waiting()).toEqual([]);
+    }, 30_000);
+
+    it('changes nothing for lists that left, have a hole, change or are stopped meanwhile', async () => {
+        pageKeeps(films(1500), 1);
+        await keep();
+        const before = titles();
+        const mark = held();
+        // Another address under the same account.
+        expect(await keep({ source: 'http://other.example synthetic' })).toBe(
+            'gone'
+        );
+        expect(held()).toBe(mark);
+
+        const next = films(2500, 2);
+        const interrupted = async (when: () => void) => {
+            pageKeeps(next, 2);
+            onRead = (key) => key === `${KEY}:1` && when();
+            const end = await keep();
+            onRead = () => undefined;
+            // Not believed whole until a next one is.
+            expect({ held: held(), titles: titles() }).toEqual({
+                held: '',
+                titles: before,
+            });
+            expect(phone.waiting()).toEqual([]);
+            return end;
+        };
+        expect(await interrupted(() => records.delete(`${KEY}:2`))).toBe(
+            'gone'
+        );
+        expect(
+            await interrupted(() =>
+                records.set(KEY, {
+                    ...(records.get(KEY) as object),
+                    savedAt: 3,
+                })
+            )
+        ).toBe('gone');
+        expect(await interrupted(stopKeepingLists)).toBe('stopped');
+
+        pageKeeps(next, 2);
+        expect(await keep()).toBe('written');
+        expect(titles()).toHaveLength(2500);
+        records.clear();
+        expect(await keep()).toBe('gone');
+    }, 30_000);
+});
+
+/** As `writeKept` leaves them. */
+function keepInThePage(
+    records: Map<string, unknown>,
+    rows: object[],
+    savedAt: number,
+    more = {}
+): void {
+    const parts = Math.ceil(rows.length / 1000);
+    for (let part = 0; part < parts; part++)
+        records.set(
+            `${KEY}:${part}`,
+            rows.slice(part * 1000, (part + 1) * 1000)
+        );
+    const head = { savedAt, source: SOURCE, categories: CATEGORIES };
+    records.set(KEY, { ...head, parts, rows: rows.length, ...more });
+}
+
+/** The rule that some tables hold in themselves, beside their index. */
+const OWN_RULE = /\n\s*UNIQUE\([^)]*\),/;
+
+/**
+ * The first row of a table twice: the table is made again as it was before its
+ * rules, its indexes gone with it, its triggers kept.
+ */
+function holdTwice(base: Database.Database, table: string): void {
+    const written = (type: string) =>
+        base
+            .prepare(
+                'SELECT sql FROM sqlite_master WHERE type = ? AND tbl_name = ?'
+            )
+            .pluck()
+            .all(type, table) as string[];
+    const [made] = written('table');
+    const triggers = written('trigger').map((sql) => `${sql};`);
+    const columns = (
+        base.pragma(`table_info(${table})`) as { name: string; pk: number }[]
+    )
+        .filter(({ pk }) => !pk)
+        .map(({ name }) => name)
+        .join();
+    // What points at its rows finds them again.
+    base.pragma('foreign_keys = OFF');
+    base.exec(`
+        CREATE TABLE as_it_was AS SELECT * FROM ${table};
+        DROP TABLE ${table};
+        ${made.replace(OWN_RULE, '')};
+        INSERT INTO ${table} SELECT * FROM as_it_was;
+        ${triggers.join('\n')}
+        INSERT INTO ${table} (${columns})
+            SELECT ${columns} FROM as_it_was LIMIT 1;
+        DROP TABLE as_it_was;`);
+}
+
+/** The page's IndexedDB, as the worker reads it; each answer comes later. */
+function pageLists(
+    records: Map<string, unknown>,
+    onRead: (key: string) => void
+) {
+    const later = (result: () => unknown) => {
+        const request: { result?: unknown; onsuccess?: () => void } = {};
+        setImmediate(() => {
+            request.result = result();
+            request.onsuccess?.();
+        });
+        return request;
+    };
+    const get = (key: string) => {
+        onRead(key);
+        return later(() => structuredClone(records.get(key)));
+    };
+    const transaction = () => ({ objectStore: () => ({ get }) });
+    return {
+        open: () => later(() => ({ transaction, close: () => undefined })),
+    };
+}
 
 /** The worker's own connection, and how much it carries at once. */
 function phoneDatabase() {
@@ -651,12 +1062,27 @@ async function pcApp() {
 
 /** PhoneBase.java's part: one statement asked, one answer, all in JSON. */
 function phoneServer(file: string) {
-    const base = new Database(file);
-    base.pragma('foreign_keys = ON');
-    const asked: string[] = [];
+    const open = () => {
+        const opened = new Database(file);
+        opened.pragma('foreign_keys = ON');
+        return opened;
+    };
+    const server = {
+        base: open(),
+        asked: [] as string[],
+        answer,
+        /** 4.17: how many times the page had the file taken away. */
+        anew: 0,
+        /** An app from before does not know how. */
+        knowsAnew: true,
+        /** What SQLite says of a statement, in place of running it. */
+        trouble: (() => undefined) as (sql: string) => string | undefined,
+    };
     let last: string | undefined;
     const run = (sql: string, values: unknown[]) => {
-        const statement = base.prepare(sql);
+        const trouble = server.trouble(sql);
+        if (trouble) throw new Error(trouble);
+        const statement = server.base.prepare(sql);
         if (!statement.reader) {
             const { changes, lastInsertRowid } = statement.run(...values);
             return { c: [], r: [], n: changes, i: Number(lastInsertRowid) };
@@ -664,14 +1090,26 @@ function phoneServer(file: string) {
         const c = statement.columns().map(({ name }) => name);
         return { c, r: statement.raw().all(...values), n: 0, i: 0 };
     };
-    const answer = (body: string): [status: number, text: string] => {
-        const { w, t, s, p } = JSON.parse(body) as {
+    function answer(body: string): [status: number, text: string] {
+        const { w, t, s, p, anew } = JSON.parse(body) as {
             w: string;
             t: boolean;
             s: string;
             p: unknown[];
+            anew?: boolean;
         };
-        asked.push(s);
+        const { base } = server;
+        if (anew) {
+            if (!server.knowsAnew)
+                return [400, '{"message":"Not a question for the database"}'];
+            base.close();
+            for (const beside of ['-wal', '-shm', ''])
+                rmSync(`${file}${beside}`, { force: true });
+            server.base = open();
+            server.anew++;
+            return [200, '{}'];
+        }
+        server.asked.push(s);
         // Only the worker that opened a transaction goes on with it; anyone
         // who starts anew undoes what was left open.
         if (t && !(base.inTransaction && w === last)) return [409, '{}'];
@@ -685,10 +1123,10 @@ function phoneServer(file: string) {
             return [200, JSON.stringify(run(s, values))];
         } catch (error) {
             const { message } = error as Error;
-            return [400, JSON.stringify({ message })];
+            return [500, JSON.stringify({ message })];
         }
-    };
-    return { base, asked, answer };
+    }
+    return server;
 }
 
 /**
@@ -705,7 +1143,11 @@ class OneQueueChannel {
 /** What the pages' workers left for later. */
 const timers: number[] = [];
 
-function phonePage(bundle: string, server: ReturnType<typeof phoneServer>) {
+function phonePage(
+    bundle: string,
+    server: ReturnType<typeof phoneServer>,
+    indexedDB?: unknown
+) {
     let toWorker: (event: { data: unknown }) => void = () => undefined;
     const waiting = new Map<number, (answer: Answer) => void>();
     const told: DbOperationEvent[] = [];
@@ -763,6 +1205,7 @@ function phonePage(bundle: string, server: ReturnType<typeof phoneServer>) {
         },
         clearTimeout: (id: number) => clearTimeout(id),
         structuredClone,
+        indexedDB,
         addEventListener: (_kind: string, heard: typeof toWorker) => {
             toWorker = heard;
         },

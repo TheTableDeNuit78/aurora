@@ -68,6 +68,7 @@ test('asks for the network and its media buttons, and stays able to sleep', () =
         'FOREGROUND_SERVICE',
         'FOREGROUND_SERVICE_MEDIA_PLAYBACK',
         'INTERNET',
+        'POST_NOTIFICATIONS',
     ]);
     // Media3's player brings it along.
     assert.deepEqual(names(true), ['WAKE_LOCK']);
@@ -123,6 +124,11 @@ test('opens to other apps by its icon and « Partager » alone', () => {
 
     const service = declared('service', '.ui.MediaButtonsService');
     assert.match(service, /android:foregroundServiceType="mediaPlayback"/);
+    // Android refuses a job whose service others could start.
+    assert.match(
+        declared('service', '.ui.NightUpdate'),
+        /android:permission="android\.permission\.BIND_JOB_SERVICE"/
+    );
     const space = declared('activity-alias', '.ui.ManageSpace');
     assert.match(space, /android:targetActivity="\.ui\.MainActivity"/);
     // In full: the build leaves this one as it is, and Android reads « .ui » under APP_ID.

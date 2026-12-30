@@ -67,6 +67,8 @@ export class SettingsSearchService {
             'backup-page': !this.phone() || phoneApp() !== null,
             'hover-pointer': !this.fingerPhone(),
             'phone-app': phoneApp() !== null,
+            // Same rule as SettingsComponent.supportsXtreamUpdatePeriod.
+            'update-period': runtime.isElectron || phoneApp() !== null,
             'pc-link': phoneApp() === null,
         };
     }

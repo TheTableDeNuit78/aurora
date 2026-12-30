@@ -524,16 +524,30 @@ try {
                 ),
             ].map(([, state]) => Number(state))
         );
-    adb('emu', 'gsm', 'call', CALLER);
-    try {
+    // Answered as it begins to ring, the test phone itself may lose the call (Telecom: « Call state did not move
+    // to active in designated time »): a second first, as a finger takes, and it rings again if it is lost.
+    const answered = async () => {
+        adb('emu', 'gsm', 'call', CALLER);
         await until(read, stopped, 'The phone rings: the film must pause.');
-        await until(callState, (state) => state === 1, 'It must still ring.');
+        await until(callState, (state) => state === 1, 'It must ring.');
+        await delay(1000);
         key(CALL);
-        await until(
+        const state = await until(
             callState,
-            (state) => state === 2,
-            'The call must be answered.'
+            (now) => now !== 1,
+            'Android must take the call key.'
         );
+        return state === 2;
+    };
+    try {
+        let rings = 1;
+        while (!(await answered())) {
+            console.log(`SEEN Android lost the call it answered (${rings})`);
+            assert.ok(rings < 3, 'The call must be answered.');
+            rings += 1;
+            adb('emu', 'gsm', 'cancel', CALLER);
+            await delay(3000);
+        }
         key(HOME);
         await delay(2000);
         const during = await read();

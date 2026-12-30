@@ -1,278 +1,576 @@
-diff --git a/apps/web/src/app/services/workspace-shell-actions.service.spec.ts b/apps/web/src/app/services/workspace-shell-actions.service.spec.ts
-index 273e1c64b..3368d0a71 100644
---- a/apps/web/src/app/services/workspace-shell-actions.service.spec.ts
-+++ b/apps/web/src/app/services/workspace-shell-actions.service.spec.ts
-@@ -1,9 +1,7 @@
--import { Injector } from '@angular/core';
- import { TestBed } from '@angular/core/testing';
- import { Subject } from 'rxjs';
- import { LazyMatDialog } from '@iptvnator/ui/components/lazy-dialog';
- import type { WorkspacePlaylistType } from '@iptvnator/workspace/shell/util';
--import { hearSharedList } from './phone-shared-list';
- import { AppWorkspaceShellActionsService } from './workspace-shell-actions.service';
+diff --git a/apps/web/src/app/xtream-daily-update.ts b/apps/web/src/app/xtream-daily-update.ts
+index cf2b29606..d11397539 100644
+--- a/apps/web/src/app/xtream-daily-update.ts
++++ b/apps/web/src/app/xtream-daily-update.ts
+@@ -46,11 +46,9 @@ export function waitedSearchesAfterUpdate(): WaitedSearchesAfterUpdate {
+  */
+ export function phoneArrivals(): PhoneArrivalsCheck {
+     const injector = inject(EnvironmentInjector);
+-    return async (news, kept, byNight) => {
++    return async (news, kept) => {
+         const arrivals = await import('./xtream-phone-arrivals');
+-        await injector
+-            .get(arrivals.PhoneArrivalsService)
+-            .check(news, kept, byNight);
++        await injector.get(arrivals.PhoneArrivalsService).check(news, kept);
+     };
+ }
  
- // 3R-AJOUTER-COMPTE-NOTRE-ECRAN-F5 (Hugo, 19 Dec 2026 at 01:17 and 01:19):
-@@ -91,73 +89,4 @@ describe('AppWorkspaceShellActionsService — the add dialogs', () => {
-             ],
-         });
-     });
--
--    // APK-MOBILE.md, 6.6: « Partager » to Aurora opens the same dialog.
--    describe('what the phone was given to share', () => {
--        const app = globalThis as { AuroraPhone?: { tell: jest.Mock } };
--        const realFetch = globalThis.fetch;
--        const tell = jest.fn();
--        let hear: (event: unknown) => void;
--
--        beforeEach(() => {
--            app.AuroraPhone = { tell };
--            const page = {
--                addEventListener: (_type: string, heard: typeof hear) => {
--                    hear = heard;
--                },
--            };
--            hearSharedList(page as unknown as Window, TestBed.inject(Injector));
--        });
--
--        afterEach(() => {
--            delete app.AuroraPhone;
--            globalThis.fetch = realFetch;
--        });
--
--        /** @param content the file's; undefined: it can no longer be read. */
--        const share = async (
--            text: string | null,
--            name: string | null,
--            content?: string
--        ) => {
--            const list = new Blob([content ?? '']);
--            // This bench's files cannot be read by pieces.
--            list.slice = () =>
--                ({ text: () => Promise.resolve(content) }) as unknown as Blob;
--            globalThis.fetch = jest.fn(() =>
--                Promise.resolve({
--                    ok: content !== undefined,
--                    blob: () => Promise.resolve(list),
--                })
--            ) as unknown as typeof fetch;
--            hear({ detail: { order: 'sharedList', args: [text, name] } });
--            await opened(1);
--            return open.mock.calls[0]?.[1].data;
--        };
--
--        it('says it listens, then opens on the text, to be recognised there', async () => {
--            expect(tell).toHaveBeenCalledWith('hearsSharedList');
--            hear({ detail: { order: 'calm', args: [true] } });
--            const text = 'http://tv.example/liste.m3u';
--            expect(await share(text, null)).toEqual({ type: 'auto', text });
--            expect(open).toHaveBeenCalledTimes(1);
--            expect(globalThis.fetch).not.toHaveBeenCalled();
--        });
--
--        it.each([
--            ['chaines.m3u8', '#EXTM3U\n', 'chaines.m3u8'],
--            // Some apps lend a list under another name.
--            ['Document', '#EXTM3U\n', 'Document.m3u'],
--            ['notes.txt', 'Bonjour', 'notes.txt'],
--            ['perdue.m3u', undefined, 'perdue.m3u'],
--        ])('hands over the file « %s »', async (name, content, named) => {
--            const { type, file } = await share(null, name, content);
--            expect(globalThis.fetch).toHaveBeenCalledWith(
--                '/aurora-shared-list'
--            );
--            expect(type).toBe('file');
--            expect(file.name).toBe(named);
--            expect(file.size).toBe(content?.length ?? 0);
--        });
--    });
- });
-diff --git a/apps/web/src/app/services/workspace-shell-actions.service.ts b/apps/web/src/app/services/workspace-shell-actions.service.ts
-index 8cfa74eca..6f6dde8a1 100644
---- a/apps/web/src/app/services/workspace-shell-actions.service.ts
-+++ b/apps/web/src/app/services/workspace-shell-actions.service.ts
-@@ -74,7 +74,7 @@ export class AppWorkspaceShellActionsService implements WorkspaceShellActions {
-                         this.showImportDialog(
-                             dialog,
-                             feature.AddPlaylistDialogComponent,
--                            { type: chosen },
-+                            chosen,
-                             VEIL_FOLLOWS
-                         );
-                     });
-@@ -82,32 +82,18 @@ export class AppWorkspaceShellActionsService implements WorkspaceShellActions {
-         );
-     }
+diff --git a/apps/web/src/app/xtream-new-episodes.ts b/apps/web/src/app/xtream-new-episodes.ts
+index 14b62f043..d9713774d 100644
+--- a/apps/web/src/app/xtream-new-episodes.ts
++++ b/apps/web/src/app/xtream-new-episodes.ts
+@@ -136,25 +136,6 @@ export function newEpisodesText(
+     };
+ }
  
--    /**
--     * « Partager » of the phone (`phone-shared-list.ts`): the same dialog,
--     * filled in. Nothing is added before the user's own click there.
--     */
--    openSharedSource(shared: { text: string } | { file: File }): void {
--        this.openImportDialog('text' in shared ? 'auto' : 'file', shared);
+-/** Android's, at night (6.2): as `nightArrivalNotice`. */
+-export function nightEpisodesNotice(
+-    translate: Say,
+-    series: readonly FollowedSeries[]
+-): WaitedArrivalNotice {
+-    const { title } = newEpisodesText(translate, series).notice;
+-    const { arrived } = series[0];
+-    const body =
+-        series.length > 1 || !arrived
+-            ? names(series)
+-            : String(
+-                  translate.instant(`${NEW_EPISODES_KEYS}.NIGHT_BODY`, {
+-                      season: arrived.season,
+-                      number: arrived.number,
+-                  })
+-              );
+-    return { title, body };
+-}
+-
+ export interface NewEpisodesDeps extends ArrivalToastDeps {
+     readonly router: Pick<Router, 'navigate' | 'navigateByUrl'>;
+     readonly followed: Pick<NewEpisodesService, 'unsaid' | 'markSaid'>;
+diff --git a/apps/web/src/app/xtream-phone-arrivals.ts b/apps/web/src/app/xtream-phone-arrivals.ts
+index 567b075ae..2967b168f 100644
+--- a/apps/web/src/app/xtream-phone-arrivals.ts
++++ b/apps/web/src/app/xtream-phone-arrivals.ts
+@@ -4,9 +4,7 @@ import { TranslateService } from '@ngx-translate/core';
+ import {
+     checkNewEpisodes,
+     checkWaitedSearches,
+-    type FollowedSeries,
+     NewEpisodesService,
+-    type WaitedSearch,
+     WaitedSearchesService,
+ } from '@iptvnator/portal/shared/data-access';
+ import {
+@@ -18,18 +16,9 @@ import {
+     XtreamHiddenTitlesService,
+ } from '@iptvnator/portal/xtream/data-access';
+ import { LazySnackBar } from '@iptvnator/services';
+-import { phoneApp } from '@iptvnator/shared/interfaces';
+ import { firstValueFrom } from 'rxjs';
+-import {
+-    newEpisodesSource,
+-    nightEpisodesNotice,
+-    queueNewEpisodes,
+-} from './xtream-new-episodes';
+-import {
+-    nightArrivalNotice,
+-    queueWaitedArrivals,
+-    waitedSearchRun,
+-} from './xtream-waited-arrivals';
++import { newEpisodesSource, queueNewEpisodes } from './xtream-new-episodes';
++import { queueWaitedArrivals, waitedSearchRun } from './xtream-waited-arrivals';
+ 
+ /**
+  * The mobile app, 4.47: what the PC does after each update of an account
+@@ -41,9 +30,6 @@ import {
+  * They are looked for in the lists the phone keeps, read once for all: the
+  * page's own search and lookup only see what this session has opened, nothing
+  * on the Home alone.
+- *
+- * At night (6.2) nobody looks: what came then is told to Android, nothing is
+- * marked as said or seen, and the app says it in the morning.
+  */
+ @Injectable({ providedIn: 'root' })
+ export class PhoneArrivalsService {
+@@ -61,49 +47,20 @@ export class PhoneArrivalsService {
+ 
+     async check(
+         news: readonly PhoneNews[],
+-        kept: KeptListsReader,
+-        byNight = false
++        kept: KeptListsReader
+     ): Promise<void> {
+-        const arrived: WaitedSearch[] = [];
+-        const before = new Set(
+-            this.followed.unsaid().map((row) => row.arrived)
+-        );
+         for (const account of news) {
+             // One that fails lets the other go; its lists are read again.
+-            const found = await this.checkWaited(account, kept).catch(() => []);
+-            arrived.push(...found);
++            await this.checkWaited(account, kept).catch(() => undefined);
+             await this.checkEpisodes(account, kept).catch(() => undefined);
+         }
+-        if (!byNight) return this.say(kept);
+-        await this.tellAndroid(
+-            arrived,
+-            this.followed.unsaid().filter((row) => !before.has(row.arrived))
+-        );
 -    }
 -
--    private openImportDialog(
--        type: WorkspacePlaylistType,
--        shared: { text?: string; file?: File } = {}
--    ): void {
-+    private openImportDialog(type: WorkspacePlaylistType): void {
-         this.openDialog(
-             import('@iptvnator/playlist/import/feature'),
-             (dialog, { AddPlaylistDialogComponent }) =>
--                this.showImportDialog(dialog, AddPlaylistDialogComponent, {
--                    type,
--                    ...shared,
--                })
-+                this.showImportDialog(dialog, AddPlaylistDialogComponent, type)
-         );
-     }
- 
-     private showImportDialog(
-         dialog: MatDialog,
-         component: Type<unknown>,
--        data: { type: WorkspacePlaylistType; text?: string; file?: File },
-+        type: WorkspacePlaylistType,
-         veil: { backdropClass?: string[] } = {}
-     ): void {
-         dialog.open(component, {
-@@ -115,7 +101,7 @@ export class AppWorkspaceShellActionsService implements WorkspaceShellActions {
-             // inside the large preset.
-             ...dialogSize('lg'),
-             ...veil,
--            data,
-+            data: { type },
-         });
-     }
- 
-diff --git a/apps/web/src/main.ts b/apps/web/src/main.ts
-index b6bd0d867..ddab4501b 100644
---- a/apps/web/src/main.ts
-+++ b/apps/web/src/main.ts
-@@ -117,16 +117,11 @@ Promise.all([
-         if (pcPage && localStorage.getItem(QR_SYNC_PENDING_KEY))
-             void enableSyncAfterQr(localStorage, syncLoaders(appRef.injector));
-         // Where VLC left a film the phone app handed it (`OtherPlayer.java`).
--        if ('AuroraPhone' in window) {
-+        if ('AuroraPhone' in window)
-             void import('./app/services/phone-other-player.lazy').then(
-                 ({ hearOtherPlayer }) =>
-                     hearOtherPlayer(window, appRef.injector)
-             );
--            // « Partager » to Aurora (`SharedList.java`).
--            void import('./app/services/phone-shared-list').then(
--                ({ hearSharedList }) => hearSharedList(window, appRef.injector)
--            );
+-    /** Only what came this time: the night before said the others. */
+-    private async tellAndroid(
+-        arrived: readonly WaitedSearch[],
+-        episodes: readonly FollowedSeries[]
+-    ): Promise<void> {
+-        if (arrived.length + episodes.length === 0) return;
+-        const { translate } = this;
+-        // A page just opened for the night may not have its words yet.
+-        await firstValueFrom(translate.get('CLOSE'));
+-        if (arrived.length > 0) {
+-            const { title, body } = nightArrivalNotice(translate, arrived);
+-            phoneApp()?.tell('notice', 'waited', title, body);
 -        }
-         // The mobile app linked before 4.52: what it shared stays with it.
-         if (leftSourceConnection())
-             void import('./app/leave-pc').then(({ leavePc }) =>
-diff --git a/libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.spec.ts b/libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.spec.ts
-index 816a5b79c..b3b82d322 100644
---- a/libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.spec.ts
-+++ b/libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.spec.ts
-@@ -567,11 +567,7 @@ describe('AddPlaylistDialogComponent', () => {
- });
- 
- describe('AddPlaylistDialogComponent actions', () => {
--    function render(
--        type: PlaylistType,
--        stalkerShown = true,
--        shared: { text?: string; file?: File } = {}
--    ) {
-+    function render(type: PlaylistType, stalkerShown = true) {
-         TestBed.configureTestingModule({
-             imports: [AddPlaylistDialogComponent, TranslateModule.forRoot()],
-             providers: [
-@@ -582,7 +578,7 @@ describe('AddPlaylistDialogComponent actions', () => {
-                 },
-                 { provide: Store, useValue: { dispatch: jest.fn() } },
-                 { provide: MatSnackBar, useValue: { open: jest.fn() } },
--                { provide: MAT_DIALOG_DATA, useValue: { type, ...shared } },
-+                { provide: MAT_DIALOG_DATA, useValue: { type } },
-                 {
-                     provide: RuntimeCapabilitiesService,
-                     useValue: { isElectron: true },
-@@ -693,40 +689,6 @@ describe('AddPlaylistDialogComponent actions', () => {
-         expect(drawn).toHaveLength(5);
-         expect(drawn).not.toContain('HOME.ADD_PLAYLIST.METHOD_STALKER_LABEL');
-     });
--
--    // APK-MOBILE.md, 6.6: filled in with what the phone was given to share.
--    it('recognises the account in a shared message, and adds nothing by itself', () => {
--        const text =
--            'Voici ton lien : http://tv.example:8080/get.php?username=moi&password=secret&type=m3u_plus';
--        const fixture = render('auto', true, { text });
--        const root = fixture.nativeElement as HTMLElement;
--
--        expect(root.querySelector('textarea')?.value).toBe(text);
--        expect(
--            fixture.componentInstance
--                .autoImport()
--                ?.candidates()
--                .map(({ kind }) => kind)
--        ).toContain('xtream');
--        expect(TestBed.inject(Store).dispatch).not.toHaveBeenCalled();
--    });
--
--    it.each([
--        ['chaines.m3u', true],
--        ['photo.jpg', false],
--    ])('takes the shared file « %s »: %s', (name, taken) => {
--        const file = new File(['#EXTM3U'], name);
--        const fixture = render('file', true, { file });
--
--        expect(fixture.componentInstance.fileUpload()?.selectedFile()).toBe(
--            taken ? file : null
--        );
--        // Not a list: said, by its name.
--        expect(TestBed.inject(MatSnackBar).open).toHaveBeenCalledTimes(
--            taken ? 0 : 1
--        );
--        expect(TestBed.inject(Store).dispatch).not.toHaveBeenCalled();
--    });
- });
- 
- describe('AddPlaylistDialogComponent, the French an account form shows', () => {
-diff --git a/libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.ts b/libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.ts
-index a615c39c6..d49cc69a6 100644
---- a/libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.ts
-+++ b/libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.ts
-@@ -86,12 +86,9 @@ export class AddPlaylistDialogComponent {
-     private store = inject(Store);
-     private snackBar = inject(MatSnackBar);
-     private translateService = inject(TranslateService);
--    /** `text`, `file`: what the phone was given to share (6.6). */
--    private data = inject<{
--        type?: PlaylistType;
--        text?: string;
--        file?: File;
--    } | null>(MAT_DIALOG_DATA, { optional: true });
-+    private data = inject<{ type?: PlaylistType } | null>(MAT_DIALOG_DATA, {
-+        optional: true,
-+    });
- 
-     readonly urlUpload = viewChild(UrlUploadComponent);
-     readonly fileUpload = viewChild(FileUploadComponent);
-@@ -184,9 +181,6 @@ export class AddPlaylistDialogComponent {
-         ) {
-             this.method.set(this.data.type);
-         }
--        this.autoDetectText.set(this.data?.text ?? '');
--        const file = this.data?.file;
--        if (file) afterNextRender(() => this.fileUpload()?.setFile(file));
-         effect(() => {
-             this.drafts.restore();
-             this.applyPendingPrefill();
-diff --git a/libs/playlist/import/feature/src/lib/file-upload/file-upload.component.ts b/libs/playlist/import/feature/src/lib/file-upload/file-upload.component.ts
-index 949615437..188a3b450 100644
---- a/libs/playlist/import/feature/src/lib/file-upload/file-upload.component.ts
-+++ b/libs/playlist/import/feature/src/lib/file-upload/file-upload.component.ts
-@@ -95,7 +95,7 @@ export class FileUploadComponent {
-         this.fileRejected.emit(file.name);
+-        if (episodes.length > 0) {
+-            const { title, body } = nightEpisodesNotice(translate, episodes);
+-            phoneApp()?.tell('notice', 'episodes', title, body);
+-        }
++        this.say(kept);
      }
  
--    setFile(file: File | undefined): void {
-+    private setFile(file: File | undefined): void {
-         if (!file) return;
-         if (!this.importService.isSupportedFile(file)) {
-             this.fileRejected.emit(file.name);
+     private async checkWaited(
+         news: PhoneNews,
+         kept: KeptListsReader
+-    ): Promise<readonly WaitedSearch[]> {
++    ): Promise<void> {
+         const { playlistId } = news;
+         const types: readonly string[] = news.types;
+         const due = this.waited
+@@ -114,9 +71,9 @@ export class PhoneArrivalsService {
+                     !search.arrived &&
+                     search.types.some((type) => types.includes(type))
+             );
+-        if (due.length === 0) return [];
++        if (due.length === 0) return;
+         const found = await kept.search(news, due);
+-        return checkWaitedSearches(
++        await checkWaitedSearches(
+             this.waited,
+             playlistId,
+             waitedSearchRun(
+diff --git a/apps/web/src/app/xtream-waited-arrivals.spec.ts b/apps/web/src/app/xtream-waited-arrivals.spec.ts
+index ff91cd2bb..b8a2ec715 100644
+--- a/apps/web/src/app/xtream-waited-arrivals.spec.ts
++++ b/apps/web/src/app/xtream-waited-arrivals.spec.ts
+@@ -27,7 +27,7 @@ import type {
+     WaitedArrivalNotice,
+     XtreamCatalogUpdateOutcome,
+ } from '@iptvnator/shared/interfaces';
+-import { of, Subject } from 'rxjs';
++import { Subject } from 'rxjs';
+ import {
+     phoneArrivals,
+     waitedSearchesAfterUpdate,
+@@ -63,7 +63,6 @@ const hiddenByHand = (...titles: HiddenTitle[]) => ({
+ const translate = {
+     instant: (key: string, params?: Record<string, unknown>) =>
+         params === undefined ? key : [key, ...Object.values(params)].join('|'),
+-    get: (key: string) => of(key),
+ };
+ 
+ function outcome(movies: number, live = 0): XtreamCatalogUpdateOutcome {
+@@ -468,7 +467,6 @@ describe('xtream-waited-arrivals', () => {
+                 expect(wait['NOTICE_ONE_BODY']).toContain('{{term}}');
+                 expect(wait['NOTICE_MANY_TITLE']).toContain('{{count}}');
+                 expect(wait['NOTICE_MANY_BODY']).toContain('{{names}}');
+-                expect(wait['NIGHT_ONE_BODY']).toMatch(/{{term}}\W+$/);
+             }
+             const fr = i18n('fr').PORTALS.SEARCH_VIEW.WAIT;
+             expect(fr['NOTICE_ONE_TITLE']).toBe('Arrivé\u00a0: {{title}}');
+@@ -990,7 +988,6 @@ describe('xtream-waited-arrivals', () => {
+                 NOTICE_ONE_TITLE: ['title'],
+                 NOTICE_MANY_TITLE: ['count', 'title'],
+                 NOTICE_BODY: ['season', 'number'],
+-                NIGHT_BODY: ['season', 'number'],
+                 NOTICE_SERIES_TITLE: ['count'],
+                 NOTICE_SERIES_BODY: ['names'],
+             };
+@@ -1096,66 +1093,6 @@ describe('xtream-waited-arrivals', () => {
+                 expect(kept.search).not.toHaveBeenCalled();
+             });
+ 
+-            it('at night, told to Android, nothing on the screen; only what came then, and the app says it in the morning (6.2)', async () => {
+-                const tell = jest.fn();
+-                const phone = globalThis as { AuroraPhone?: unknown };
+-                phone.AuroraPhone = { tell };
+-                const byNight = (...news: PhoneNews[]) =>
+-                    TestBed.runInInjectionContext(phoneArrivals)(
+-                        news,
+-                        kept,
+-                        true
+-                    );
+-                try {
+-                    await byNight(NEWS);
+-                    await turns();
+-                    expect(tell.mock.calls).toEqual([
+-                        [
+-                            'notice',
+-                            'waited',
+-                            `${WAIT}.NOTICE_ONE_TITLE|Dune`,
+-                            `${WAIT}.NIGHT_ONE_BODY|dune`,
+-                        ],
+-                        [
+-                            'notice',
+-                            'episodes',
+-                            `${NEW}.NOTICE_ONE_TITLE|Dark|1|3|1`,
+-                            `${NEW}.NIGHT_BODY|1|3`,
+-                        ],
+-                    ]);
+-                    expect(texts()).toEqual([]);
+-                    expect(waited.find('a', 'dune')?.seen).toBe(false);
+-                    expect(followed.unsaid()).toHaveLength(1);
+-
+-                    // The next night: neither is told again.
+-                    tell.mockClear();
+-                    waitFor('alien');
+-                    waitFor('heat');
+-                    const hit = (title: string) => [{ title, type: 'movie' }];
+-                    kept.search.mockResolvedValue(
+-                        new Map([
+-                            ['alien', hit('Alien')],
+-                            ['heat', hit('Heat')],
+-                        ])
+-                    );
+-                    await byNight(NEWS);
+-                    expect(tell.mock.calls).toEqual([
+-                        [
+-                            'notice',
+-                            'waited',
+-                            `${WAIT}.NOTICE_MANY_TITLE|2`,
+-                            'Heat, Alien',
+-                        ],
+-                    ]);
+-
+-                    await check();
+-                    await turns();
+-                    expect(texts()).toHaveLength(1);
+-                } finally {
+-                    delete phone.AuroraPhone;
+-                }
+-            });
+-
+             it('« à jour » of « Préparer » stays its whole time', async () => {
+                 const gone = new Subject<void>();
+                 bar.bar._openedSnackBarRef = { afterDismissed: () => gone };
+diff --git a/apps/web/src/app/xtream-waited-arrivals.ts b/apps/web/src/app/xtream-waited-arrivals.ts
+index 5741cbe2e..d4da964a0 100644
+--- a/apps/web/src/app/xtream-waited-arrivals.ts
++++ b/apps/web/src/app/xtream-waited-arrivals.ts
+@@ -170,30 +170,6 @@ export function waitedArrivalNotice(
+     };
+ }
+ 
+-/**
+- * Android's, at night (6.2): the same title; a touch opens Aurora, which says
+- * it again with « Voir », so nothing here says to click.
+- */
+-export function nightArrivalNotice(
+-    translate: Say,
+-    arrivals: readonly WaitedSearch[]
+-): WaitedArrivalNotice {
+-    const { title } = waitedArrivalNotice(translate, arrivals);
+-    const names = arrivals.map(({ arrived, term }) => arrived?.title ?? term);
+-    const shown = names.slice(0, NAMES_SHOWN).join(', ');
+-    const body =
+-        names.length === 1
+-            ? String(
+-                  translate.instant(`${WAIT_KEYS}.NIGHT_ONE_BODY`, {
+-                      term: arrivals[0].term,
+-                  })
+-              )
+-            : names.length > NAMES_SHOWN
+-              ? `${shown}…`
+-              : shown;
+-    return { title, body };
+-}
+-
+ /** The PC's side of Windows' notification (4-15-B). */
+ export interface WaitedArrivalNotices {
+     show(notice: WaitedArrivalNotice): Promise<boolean>;
+diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
+index 79f1cd30d..d32dc62f8 100644
+--- a/apps/web/src/assets/i18n/en.json
++++ b/apps/web/src/assets/i18n/en.json
+@@ -1656,7 +1656,6 @@
+                 "VIEW": "View",
+                 "NOTICE_ONE_TITLE": "Arrived: {{title}}",
+                 "NOTICE_ONE_BODY": "You were waiting for “{{term}}”. Click to see it.",
+-                "NIGHT_ONE_BODY": "You were waiting for “{{term}}”",
+                 "NOTICE_MANY_TITLE": "{{count}} titles you were waiting for have arrived",
+                 "NOTICE_MANY_BODY": "{{names}} — click to see them."
+             },
+@@ -2470,7 +2469,6 @@
+             "NOTICE_ONE_TITLE": "New episode: {{title}}",
+             "NOTICE_MANY_TITLE": "{{count}} new episodes: {{title}}",
+             "NOTICE_BODY": "Season {{season}}, episode {{number}}. Click to open its page.",
+-            "NIGHT_BODY": "Season {{season}}, episode {{number}}",
+             "NOTICE_SERIES_TITLE": "New episodes in {{count}} of your series",
+             "NOTICE_SERIES_BODY": "{{names}} — click to see them."
+         },
+diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
+index 51d2a29a4..932ad1ca1 100644
+--- a/apps/web/src/assets/i18n/fr.json
++++ b/apps/web/src/assets/i18n/fr.json
+@@ -1656,7 +1656,6 @@
+                 "VIEW": "Voir",
+                 "NOTICE_ONE_TITLE": "Arrivé : {{title}}",
+                 "NOTICE_ONE_BODY": "Tu l’attendais : « {{term}} ». Clique pour le voir.",
+-                "NIGHT_ONE_BODY": "Tu l’attendais : « {{term}} »",
+                 "NOTICE_MANY_TITLE": "{{count}} titres que tu attendais sont arrivés",
+                 "NOTICE_MANY_BODY": "{{names}} — clique pour les voir."
+             },
+@@ -2470,7 +2469,6 @@
+             "NOTICE_ONE_TITLE": "Nouvel épisode : {{title}}",
+             "NOTICE_MANY_TITLE": "{{count}} nouveaux épisodes : {{title}}",
+             "NOTICE_BODY": "Saison {{season}}, épisode {{number}}. Clique pour ouvrir la fiche.",
+-            "NIGHT_BODY": "Saison {{season}}, épisode {{number}}",
+             "NOTICE_SERIES_TITLE": "De nouveaux épisodes dans {{count}} de tes séries",
+             "NOTICE_SERIES_BODY": "{{names}} — clique pour les voir."
+         },
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/phone-arrivals.token.ts b/libs/portal/xtream/data-access/src/lib/data-sources/phone-arrivals.token.ts
+index dcfb50c74..80c083446 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/phone-arrivals.token.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/phone-arrivals.token.ts
+@@ -32,12 +32,10 @@ export interface KeptListsReader {
+ /**
+  * Resolves once everything was looked at; what is to say follows by itself.
+  * No news: only what an earlier opening found, and he has not seen.
+- * `byNight` (6.2): nobody looks; what came is told to Android, not said here.
+  */
+ export type PhoneArrivalsCheck = (
+     news: readonly PhoneNews[],
+-    kept: KeptListsReader,
+-    byNight?: boolean
++    kept: KeptListsReader
+ ) => Promise<void>;
+ 
+ /**
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-arrivals.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-arrivals.ts
+index 7aaa7a212..48d057639 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-arrivals.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-arrivals.ts
+@@ -48,18 +48,6 @@ interface Looking {
+ 
+ const lookings = new WeakMap<ProviderListsOwner, Looking>();
+ 
+-function lookingOf(owner: ProviderListsOwner): Looking {
+-    const looking = lookings.get(owner) ?? {
+-        busy: false,
+-        again: false,
+-        asked: false,
+-        opened: false,
+-        tried: new Set<string>(),
+-    };
+-    lookings.set(owner, looking);
+-    return looking;
+-}
+-
+ function readDue(): Due {
+     try {
+         const due: unknown = JSON.parse(
+@@ -157,7 +145,14 @@ export async function lookForArrivals(
+ ): Promise<void> {
+     const check = owner.injector.get(PHONE_ARRIVALS, null);
+     if (!check) return;
+-    const looking = lookingOf(owner);
++    const looking = lookings.get(owner) ?? {
++        busy: false,
++        again: false,
++        asked: false,
++        opened: false,
++        tried: new Set<string>(),
++    };
++    lookings.set(owner, looking);
+     if (asked) looking.asked = true;
+     if (looking.busy) {
+         looking.again = true;
+@@ -177,33 +172,6 @@ export async function lookForArrivals(
+     }
+ }
+ 
+-/**
+- * At night (6.2), before the page that nobody sees goes: what came is told to
+- * Android. Neither his finger, his network nor the phone's heat is looked at
+- * (`provider-night`). In the morning the app says it itself, as after an
+- * opening. Never throws.
+- */
+-export async function lookForArrivalsByNight(
+-    owner: ProviderListsOwner,
+-    store: PwaCatalogStore
+-): Promise<void> {
+-    const check = owner.injector.get(PHONE_ARRIVALS, null);
+-    const looking = lookingOf(owner);
+-    const news = newsDue(looking.tried);
+-    // Busy: the page he left asleep was at it, and goes on.
+-    if (!check || looking.busy || news.length === 0) return;
+-    looking.busy = true;
+-    try {
+-        await lookAt(owner, store, check, looking, news, true);
+-    } catch {
+-        // The marks stay: looked at the next time.
+-    } finally {
+-        looking.busy = false;
+-        looking.opened = false;
+-    }
+-    if (looking.again) void lookForArrivals(owner, store);
+-}
+-
+ async function lookOnce(
+     owner: ProviderListsOwner,
+     store: PwaCatalogStore,
+@@ -217,17 +185,6 @@ async function lookOnce(
+     const news = isSpared() && !looking.asked ? [] : newsDue(tried);
+     looking.asked = false;
+     if (opened && news.length === 0) return;
+-    await lookAt(owner, store, check, looking, news);
+-}
+-
+-async function lookAt(
+-    owner: ProviderListsOwner,
+-    store: PwaCatalogStore,
+-    check: PhoneArrivalsCheck,
+-    looking: Looking,
+-    news: readonly MarkedNews[],
+-    byNight = false
+-): Promise<void> {
+     const failed = new Set<string>();
+     const { keptListsReader } = await import('./provider-kept-view');
+     try {
+@@ -235,12 +192,11 @@ async function lookAt(
+             news.map(({ playlistId, types }) => ({ playlistId, types })),
+             keptListsReader(owner, store, (playlistId) =>
+                 failed.add(playlistId)
+-            ),
+-            byNight
++            )
+         );
+         looking.opened = true;
+     } catch {
+         for (const { playlistId } of news) failed.add(playlistId);
+     }
+-    lookedAt(news, failed, looking.tried);
++    lookedAt(news, failed, tried);
+ }
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts
+index 8c5f5816b..e59c6c7cf 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts
+@@ -707,9 +707,7 @@ describe('« Préparer » in the phone app (provider-catalog-now)', () => {
+                 expect(await night()).toEqual({ due: 2, came: 2, silent: 0 });
+                 expect(asked()).toEqual(['series', 'movie']);
+                 await pass(LOOKED_MS);
+-                // Looked at once, before the night's page goes, for Android (6.2).
+-                expect(looked()).toEqual([['movie']]);
+-                expect(arrivals.mock.calls[0][2]).toBe(true);
++                expect(looked()).toEqual([]);
+ 
+                 // The same night again: they are of the day.
+                 reopen();
+@@ -722,9 +720,7 @@ describe('« Préparer » in the phone app (provider-catalog-now)', () => {
+                 expect(await list('movie')).toHaveLength(3);
+                 await pass(LOOKED_MS);
+                 expect(asked()).toEqual([]);
+-                // Nothing new to read: what the night found, said on the screen.
+-                expect(looked()).toEqual([[]]);
+-                expect(arrivals.mock.calls[0][2]).toBeFalsy();
++                expect(looked()).toEqual([['movie']]);
+             });
+ 
+             it('a provider that gives nothing is left at once, his lists kept; stopped, the next night goes on from there', async () => {
+@@ -748,13 +744,10 @@ describe('« Préparer » in the phone app (provider-catalog-now)', () => {
+                     silent: 0,
+                 });
+                 expect(asked()).toEqual(['live']);
+-                // Nor are they looked at: marked, the next night does it (6.2).
+-                expect(looked()).toEqual([]);
+ 
+                 reopen();
+                 expect(await night()).toEqual({ due: 2, came: 2, silent: 0 });
+                 expect(asked()).toEqual(['movie', 'series']);
+-                expect(looked()).toEqual([['live']]);
+                 const live = list('live');
+                 await pass(200);
+                 expect(await live).toHaveLength(2);
+@@ -779,7 +772,7 @@ describe('« Préparer » in the phone app (provider-catalog-now)', () => {
+                 document.dispatchEvent(new Event('visibilitychange'));
+                 await pass(LOOKED_MS);
+                 expect(asked()).toHaveLength(3);
+-                expect(looked().slice(-2)).toEqual([['movie', 'series'], []]);
++                expect(looked().at(-1)).toEqual(['movie', 'series']);
+                 expect(await list('movie')).toHaveLength(3);
+             });
+         });
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-night.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-night.ts
+index f1f13f6ed..f6db23c3f 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-night.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-night.ts
+@@ -1,6 +1,5 @@
+ import { SettingsStore } from '@iptvnator/services';
+ import type { AuroraCatalogType } from '@iptvnator/shared/interfaces';
+-import { lookForArrivalsByNight } from './provider-arrivals';
+ import { isAgedByNight } from './provider-catalog-due';
+ import { readProviderHead } from './provider-catalog-head';
+ import {
+@@ -44,8 +43,8 @@ const LISTS_KEY = /^provider:(.+):(live|movie|series)$/;
+  * knows of them dates from the last time he saw it, and Android only starts
+  * this on a phone that charges, on Wi-Fi, out of his hands.
+  *
+- * Then what he waits for (4.47) is looked for in them, and told to Android
+- * (6.2); stopped before, the marks stay, and the morning's opening does it.
++ * The titles he waits for (4.47) are not looked at either: said now, nobody
++ * would read it. Their marks stay, and the morning's opening looks at them.
+  */
+ export async function updateListsByNight(
+     owner: ProviderListsOwner,
+@@ -72,7 +71,6 @@ export async function updateListsByNight(
+         came++;
+         if (typeof lists !== 'string') changed.add(playlistId);
+     }
+-    if (!stopped()) await lookForArrivalsByNight(owner, store);
+     // Behind: a film left open would hold the night until the morning.
+     for (const playlistId of changed) void showNewLists(owner, playlistId);
+     return { due: aged.length, came, silent: silent.size };
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-wait.component.spec.ts b/libs/portal/xtream/feature/src/lib/search-results/search-wait.component.spec.ts
+index d4c1c8ebc..328da9725 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-wait.component.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-wait.component.spec.ts
+@@ -144,16 +144,10 @@ describe('SearchWaitComponent', () => {
+ 
+     it('in the phone app too, which updates its lists itself (4.47)', () => {
+         const phone = globalThis as { AuroraPhone?: unknown };
+-        const tell = jest.fn();
+-        phone.AuroraPhone = { tell };
++        phone.AuroraPhone = { tell: jest.fn() };
+         try {
+             setUp(false);
+             expect(el('search-wait-ask')).not.toBeNull();
+-            // Android's leave to say it at night, once he wants it (6.2).
+-            expect(tell).not.toHaveBeenCalled();
+-            el('search-wait-ask')?.click();
+-            expect(tell.mock.calls).toEqual([['askNotices']]);
+-            expect(waited.searches()).toHaveLength(1);
+         } finally {
+             delete phone.AuroraPhone;
+         }
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-wait.component.ts b/libs/portal/xtream/feature/src/lib/search-results/search-wait.component.ts
+index 7d25aca34..208f85a26 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-wait.component.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-wait.component.ts
+@@ -176,8 +176,6 @@ export class SearchWaitComponent {
+             ),
+             excludeHidden: this.excludeHidden(),
+         });
+-        // Android's own window, the first time (6.2): it says it at night.
+-        phoneApp()?.tell('askNotices');
+         void this.snackBar.open(
+             this.translate.instant(`${WAIT_KEYS}.ASKED`, {
+                 term: this.term().trim(),

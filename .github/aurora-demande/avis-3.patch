@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-arrivals.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-arrivals.ts
+index 7aaa7a212..6162a17ee 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-arrivals.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-arrivals.ts
+@@ -194,7 +194,7 @@ export async function lookForArrivalsByNight(
+     if (!check || looking.busy || news.length === 0) return;
+     looking.busy = true;
+     try {
+-        await lookAt(owner, store, check, looking, news, true);
++        await lookAt(owner, store, check, looking, news);
+     } catch {
+         // The marks stay: looked at the next time.
+     } finally {

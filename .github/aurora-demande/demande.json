@@ -1,89 +1,92 @@
 {
- "source": "871c4c8b8f1ee0237ba18c001cfdcf3e728430f8",
+ "source": "ef2ff72deb9cafc2d5d794fa0067d77231dd815f",
  "lots": [
   "commit",
-  "fausses.cjs",
-  "file-upload.component.spec.ts"
+  "fausses.cjs"
  ],
- "base": "3738390a3d69570455b91da2783e8a49abc6ff3c",
+ "base": "1cf51ea09e0c0ca29cb3b49dbf3aab215d053ad6",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/phone-firebase/phone-listening.spec.ts",
-   "apps/web/src/app/services/workspace-shell-actions.service.spec.ts",
-   "libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.render.spec.ts",
-   "libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.spec.ts",
-   "libs/playlist/import/feature/src/lib/auto-import/auto-import.component.spec.ts",
-   "libs/playlist/import/feature/src/lib/file-upload/file-upload.component.spec.ts"
+   "apps/web/src/app/phone-night.spec.ts",
+   "apps/web/src/app/xtream-waited-arrivals.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-wait.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "partage-1",
+    "id": "avis-1",
     "specs": [
-     "apps/web/src/app/services/workspace-shell-actions.service.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
     ],
-    "tombe": "says it listens, then opens on the text, to be recognised there",
-    "dit": "l’app n’apprend jamais que la page écoute"
+    "tombe": "from half his period on, the oldest first",
+    "dit": "la nuit ne regarde pas ce qui est arrivé"
    },
    {
-    "id": "partage-2",
+    "id": "avis-2",
     "specs": [
-     "apps/web/src/app/services/workspace-shell-actions.service.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
     ],
-    "tombe": "says it listens, then opens on the text, to be recognised there",
-    "dit": "n’importe quel ordre du téléphone ouvre la fenêtre"
+    "tombe": "a provider that gives nothing is left at once",
+    "dit": "arrêtée, la nuit regarde quand même"
    },
    {
-    "id": "partage-3",
+    "id": "avis-3",
     "specs": [
-     "apps/web/src/app/services/workspace-shell-actions.service.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
     ],
-    "tombe": "says it listens, then opens on the text, to be recognised there",
-    "dit": "un texte s’ouvre comme un fichier"
+    "tombe": "from half his period on, the oldest first",
+    "dit": "la nuit ne se dit pas à la page"
    },
    {
-    "id": "partage-4",
+    "id": "avis-4",
     "specs": [
-     "apps/web/src/app/services/workspace-shell-actions.service.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
     ],
-    "tombe": "hands over the file",
-    "dit": "une liste prêtée sous un autre nom n’est pas reconnue"
+    "tombe": "the app asleep: its own lists change",
+    "dit": "le matin, l’app endormie ne redit rien"
    },
    {
-    "id": "partage-5",
+    "id": "avis-5",
     "specs": [
-     "apps/web/src/app/services/workspace-shell-actions.service.spec.ts"
+     "apps/web/src/app/xtream-waited-arrivals.spec.ts"
     ],
-    "tombe": "hands over the file",
-    "dit": "un fichier illisible n’est pas dit"
+    "tombe": "at night, told to Android, nothing on the screen",
+    "dit": "la nuit parle à l’écran"
    },
    {
-    "id": "partage-6",
+    "id": "avis-6",
     "specs": [
-     "libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.spec.ts"
+     "apps/web/src/app/xtream-waited-arrivals.spec.ts"
     ],
-    "tombe": "recognises the account in a shared message, and adds nothing by itself",
-    "dit": "le message partagé n’est pas repris"
+    "tombe": "at night, told to Android, nothing on the screen",
+    "dit": "chaque nuit redit les épisodes d’avant"
    },
    {
-    "id": "partage-7",
+    "id": "avis-7",
     "specs": [
-     "libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.spec.ts"
+     "libs/portal/xtream/feature/src/lib/search-results/search-wait.component.spec.ts"
     ],
-    "tombe": "takes the shared file",
-    "dit": "une photo partagée passe pour une liste"
+    "tombe": "in the phone app too, which updates its lists itself",
+    "dit": "l’accord n’est jamais demandé"
    }
   ],
   "formes": [
-   "apps/web/src/app/services/phone-shared-list.ts",
-   "apps/web/src/app/services/workspace-shell-actions.service.spec.ts",
-   "apps/web/src/app/services/workspace-shell-actions.service.ts",
-   "apps/web/src/main.ts",
-   "libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.spec.ts",
-   "libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.ts",
-   "libs/playlist/import/feature/src/lib/file-upload/file-upload.component.ts"
+   "apps/web/src/app/xtream-daily-update.ts",
+   "apps/web/src/app/xtream-new-episodes.ts",
+   "apps/web/src/app/xtream-phone-arrivals.ts",
+   "apps/web/src/app/xtream-waited-arrivals.spec.ts",
+   "apps/web/src/app/xtream-waited-arrivals.ts",
+   "apps/web/src/assets/i18n/en.json",
+   "apps/web/src/assets/i18n/fr.json",
+   "libs/portal/xtream/data-access/src/lib/data-sources/phone-arrivals.token.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-arrivals.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-night.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-wait.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-wait.component.ts"
   ]
  }
 }

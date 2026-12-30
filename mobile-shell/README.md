@@ -145,11 +145,17 @@ les fichiers de la page compris. Un essai qui parle au serveur passe donc par la
 dure un morceau de ce son, et jette ceux dont le film ne le dit pas (sept sur huit dans un film de mkvmerge). L'app écrit cette
 durée au début du film, dans la place vide qui suit ses pistes ; le reste passe tel quel, sur une seule connexion à la fois.
 La page joue toujours le premier son d'un film et ne sait pas nommer les autres : avant de le charger, elle demande donc la liste
-(`/film/tracks`, sur la connexion qui sert ensuite au film, rendue au bout de 5 secondes si elle ne vient pas), choisit par la
+(`/film/tracks`, sur la connexion qui sert ensuite au film, rendue au bout de 2 secondes si elle ne vient pas), choisit par la
 règle du PC (`phone-film-sounds.ts`), et l'app met ce son-là en premier (`&sound=`, `FilmStart`). En changer rouvre le film à sa seconde.
 Ses sous-titres, que Chrome ne montre pas non plus, se lisent au passage, sans une connexion de plus (`FilmBlocks`, `FilmSubtitles`) :
 la page les demande chaque seconde (`/film/subtitles`) et les montre comme ceux d'un film que le PC relaie ; ceux d'un DVD sont des
 images (`/film/subtitle/<numéro>.png`, `DvdPicture`). Ceux d'un Blu-ray ne se lisent pas encore : le menu dit qu'il y en a.
+
+**Un `.mkv` que la page saurait lire** y perdrait ses autres sons et ses sous-titres. Avant de le charger, elle demande combien il en
+a (`/film/languages`) ; dès qu'il y a deux sons ou un sous-titre, cette connexion est rendue aussitôt (le compte n'a qu'une place) et
+c'est le lecteur d'Android qui ouvre le film, avec ses menus (`phone-films.ts`, `countsFirst`). Rien à choisir : la page le lit par
+`/film`, sur cette même connexion (en ouvrir une seconde coûtait 100 ms avant la première image), et chez son fournisseur les fois
+d'après, sans plus rien demander. Sans réponse, la page le joue comme avant.
 
 **Pourquoi un titre ne se lit pas** : après un échec, et seulement là, la page le demande au petit serveur, qui demande au
 fournisseur (`StreamProbe`, sans le PC) : personne ne laisse entrer, un refus, un film sans un octet, ou rien de su.
@@ -208,8 +214,8 @@ feuilles dans la classe `phone-calm` : plus de flou, la vitrine à l'arrêt, auc
 **Le réseau** (`PhoneNetwork`) : la page sait seulement qu'il y en a un. L'app lui dit (« network »), quand ça change et à chaque
 page neuve : s'il mène à Internet (`none`, `signIn` pour un Wi-Fi d'hôtel pas encore ouvert, `unproven`, `internet`), s'il est
 compté, si c'est celui d'un autre pays, si « Économiseur de données » est allumé, et si les gros envois attendent (`waits`). Un VPN
-sur un Wi-Fi n'est pas compté, une 5G illimitée non plus. La page le lit par `heavyWaits()` et `savesData()` (`phone-network.ts`),
-jamais « Wi-Fi ou pas ». « Mettre à jour en Wi-Fi seulement » (Réglages, L'app ; éteint d'origine, C729) fait attendre les listes du
+sur un Wi-Fi n'est pas compté, une 5G illimitée non plus. La page le lit par `heavyWaits()`, `savesData()` et `dataCosts()`
+(`phone-network.ts`), jamais « Wi-Fi ou pas ». « Mettre à jour en Wi-Fi seulement » (Réglages, L'app ; éteint d'origine, C729) fait attendre les listes du
 catalogue et une page neuve sur un réseau compté ; éteint, elles n'attendent plus qu'à l'étranger et sous l'économiseur. Ce que Hugo
 demande lui-même (un film, « Préparer », la première ouverture d'un compte) n'attend jamais.
 

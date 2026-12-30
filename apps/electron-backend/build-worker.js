@@ -159,6 +159,23 @@ async function buildWorker() {
                         __dirname,
                         '../../libs/shared/interfaces/src/lib/title-search.util.ts'
                     ),
+                    // The sites of the pictures (picture-sites.operations.ts).
+                    '@iptvnator/shared/interfaces/moved-picture-sites':
+                        path.join(
+                            __dirname,
+                            '../../libs/shared/interfaces/src/lib/moved-picture-sites.ts'
+                        ),
+                    // A title under another number (xtream-replaced-titles.ts).
+                    '@iptvnator/shared/interfaces/replaced-titles': path.join(
+                        __dirname,
+                        '../../libs/shared/interfaces/src/lib/replaced-titles.ts'
+                    ),
+                    // Another account's titles (account-takeover.operations.ts).
+                    '@iptvnator/shared/interfaces/account-takeover-match':
+                        path.join(
+                            __dirname,
+                            '../../libs/shared/interfaces/src/lib/account-takeover-match.ts'
+                        ),
                     '@iptvnator/shared/interfaces': path.join(
                         __dirname,
                         '../../libs/shared/interfaces/src/index.ts'

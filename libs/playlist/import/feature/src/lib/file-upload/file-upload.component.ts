@@ -11,6 +11,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
 import { PlaylistFileImportService } from '@iptvnator/playlist/shared/util';
 import { injectByteSizeText } from '@iptvnator/services';
+import { phoneApp } from '@iptvnator/shared/interfaces';
 import { DragDropFileUploadDirective } from './drag-drop-file-upload.directive';
 
 @Component({
@@ -31,6 +32,8 @@ export class FileUploadComponent {
     readonly selectedFile = signal<File | null>(null);
     readonly isDragging = signal(false);
     readonly isImporting = signal(false);
+    /** No other window to drop a file from: only the button is left (4.53). */
+    protected readonly isPhoneApp = phoneApp() !== null;
     /** « 1,4 Mo » in French, « 1.4 MB » in English. */
     protected readonly formatSize = injectByteSizeText();
 

@@ -17,7 +17,8 @@ import {
  * lecteur) ; ‹ la met en petit sur les chaînes, avec la pastille « Direct »
  * et sans −10 s ni +10 s (`mini-lecteur.html:151`) ; ✕ l'arrête. Le PC ne
  * change pas. Une chaîne tombée (3R-TEL-MINI-ERREUR-DEBORDE-F5) : le mini le
- * dit en une ligne, sa carte entière revient « en grand ».
+ * dit en une ligne, sa carte entière revient « en grand » ; la chaîne d'avant
+ * et celle d'après y restent, de chaque côté de « Réessayer » (4.25).
  *
  * Lancer : `pnpm nx run web-e2e:e2e -- --project=chromium aurora-telephone-direct-lecteur`
  * (avec `PLAYWRIGHT_BROWSERS_PATH=.outils/ms-playwright` sur ce PC).
@@ -142,6 +143,37 @@ async function glisser(
     await doigt.detach();
 }
 
+/**
+ * Sur la carte d'une chaîne tombée : la chaîne d'avant, « Réessayer », celle
+ * d'après, sur une ligne, tout entières dans l'écran, à la taille d'un doigt.
+ */
+async function deChaqueCote(
+    carte: Locator,
+    ecran: { width: number; height: number }
+) {
+    const avant = await boite(carte.getByTestId('playback-channel-before'));
+    const apres = await boite(carte.getByTestId('playback-channel-after'));
+    const offre = await boite(
+        carte
+            .getByTestId('playback-retry')
+            .locator('.web-player-diagnostic__player-pill')
+    );
+    for (const bouton of [avant, apres]) {
+        expect(Math.round(bouton.width)).toBe(48);
+        expect(Math.round(bouton.height)).toBe(48);
+        expect(
+            Math.abs(
+                bouton.y + bouton.height / 2 - (offre.y + offre.height / 2)
+            )
+        ).toBeLessThan(2);
+    }
+    expect(avant.x).toBeGreaterThanOrEqual(0);
+    expect(avant.x + avant.width).toBeLessThanOrEqual(offre.x);
+    expect(offre.x + offre.width).toBeLessThanOrEqual(apres.x);
+    expect(apres.x + apres.width).toBeLessThanOrEqual(ecran.width);
+    expect(apres.y + apres.height).toBeLessThanOrEqual(ecran.height);
+}
+
 /** Les boutons du mini : montrés d'un toucher s'ils ne le sont pas. */
 async function boutonDuMini(page: Page, testId: string): Promise<Locator> {
     const bouton = page.locator(`[data-testid="${testId}"]`);
@@ -213,6 +245,59 @@ async function lEmissionEnCours(page: Page) {
     expect(entre).toBeLessThan(20);
 }
 
+/** La rangée du haut ramenée d'un toucher sur l'image, si elle s'est cachée. */
+async function rangeeDuHaut(page: Page): Promise<void> {
+    const haut = page.locator('.live-player-phone__top');
+    await expect(async () => {
+        const classes = (await haut.getAttribute('class')) ?? '';
+        if (classes.includes('live-player-phone__top--hidden')) {
+            const b = await boite(lecteur(page).locator('video'));
+            await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height * 0.3);
+        }
+        await expect(haut).not.toHaveClass(/__top--hidden/, {
+            timeout: 1_000,
+        });
+    }).toPass({ timeout: 15_000 });
+}
+
+/**
+ * 4.58 : le nom d'une émission touché ouvre sa fiche, celle du PC : le même
+ * nom, l'heure et le résumé ; fermée, la même chaîne joue encore, en grand.
+ */
+async function laFiche(
+    page: Page,
+    laquelle: 'now' | 'next',
+    image: string
+): Promise<void> {
+    const nom = page.locator(`[data-testid="live-player-phone-${laquelle}"]`);
+    const fiche = page.locator('.epg-programme-dialog-panel');
+    await page
+        .locator('video')
+        .evaluate((video) => video.setAttribute('data-avant-la-fiche', ''));
+    // `soft` jusqu'à l'image : le code d'avant y arrive aussi, puis tombe.
+    await expect
+        .soft(async () => {
+            await rangeeDuHaut(page);
+            await nom.tap({ timeout: 1_500 });
+            await expect(fiche).toBeVisible({ timeout: 1_500 });
+        })
+        .toPass({ timeout: 15_000 });
+    await expect.soft(fiche.locator('.epg-dialog__desc')).not.toBeEmpty();
+    if (!(await fiche.isVisible())) await rangeeDuHaut(page);
+    await pictureForCase(page, image);
+    await expect(fiche).toBeVisible();
+    // Attendu, pas lu une seule fois à l'ouverture de la fiche.
+    const ligneDuTitre = fiche.locator('.epg-dialog__title');
+    await expect(ligneDuTitre).toHaveText(/\S/);
+    const titre = (await ligneDuTitre.textContent())?.trim() ?? '';
+    await expect(nom).toContainText(titre);
+    await fiche.locator('.epg-dialog__close').tap();
+    await expect(fiche).toHaveCount(0);
+    await expect(lecteur(page)).not.toHaveClass(/live-player-phone--mini/);
+    await expect(page.locator('video')).toHaveCount(1);
+    await expect(page.locator('video[data-avant-la-fiche]')).toHaveCount(1);
+}
+
 /** Le lecteur couvre tout l'écran, barres comprises. */
 async function toutLEcran(
     page: Page,
@@ -280,6 +365,7 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
                 path: testInfo.outputPath('direct-emission-en-cours.png'),
             });
             await lEmissionEnCours(page);
+            await laFiche(page, 'now', 'tel-direct-fiche-emission');
             // La page du PC n'est plus là : ni la colonne, ni le guide.
             await expect(
                 page.locator('app-live-stream-layout .sidebar')
@@ -419,19 +505,7 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
             ).toBeLessThan(4);
 
             // L'émission et « Ensuite » à la suite du nom, sur sa ligne (3.35).
-            const haut = page.locator('.live-player-phone__top');
-            await expect(async () => {
-                const classes = (await haut.getAttribute('class')) ?? '';
-                if (classes.includes('live-player-phone__top--hidden')) {
-                    await page.touchscreen.tap(
-                        COUCHE.width / 2,
-                        COUCHE.height * 0.3
-                    );
-                }
-                await expect(haut).not.toHaveClass(/__top--hidden/, {
-                    timeout: 1_000,
-                });
-            }).toPass({ timeout: 15_000 });
+            await rangeeDuHaut(page);
             const emissions = page.locator(
                 '[data-testid="live-player-phone-guide"]'
             );
@@ -441,6 +515,7 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
             await page.screenshot({
                 path: test.info().outputPath('direct-couche-emission.png'),
             });
+            await laFiche(page, 'next', 'tel-direct-fiche-suivante');
         });
 
         // DEFAUT-LISTE-CHAINES-PERDUE-AU-RETOUR (24 déc. 2026) : les chaînes
@@ -525,12 +600,43 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
         test('une chaîne tombée : le mini le dit en une ligne, sans pause, jusqu’au plus petit ; en grand, la carte entière', async ({
             page,
         }, testInfo) => {
+            test.setTimeout(150_000);
             await leDirect(page);
             await jouer(page, 0);
             // Le faux serveur renvoie la chaîne vers une adresse que l'essai
             // coupe : la carte d'erreur, en grand.
             const carte = page.getByTestId('playback-diagnostic-banner');
             await expect(carte).toBeVisible({ timeout: 30_000 });
+
+            // La chaîne d'avant et celle d'après restent sous le doigt, sans
+            // repasser par les chaînes (4.25). Les deux images d'abord : le
+            // code d'avant y arrive aussi, puis tombe.
+            const tenues = [
+                [COUCHE, 'tel-chaine-tombee-couche'],
+                [DEBOUT, 'tel-chaine-tombee'],
+            ] as const;
+            for (const [ecran, image] of tenues) {
+                await page.setViewportSize(ecran);
+                await toutLEcran(page, ecran);
+                await pictureForCase(page, image);
+            }
+            const dAvant = carte.getByTestId('playback-channel-before');
+            await expect(dAvant).toBeVisible();
+            for (const [ecran] of tenues) {
+                await page.setViewportSize(ecran);
+                await toutLEcran(page, ecran);
+                await deChaqueCote(carte, ecran);
+            }
+            const nom = page.locator('.live-player-phone__title');
+            const tombee = await nom.innerText();
+            await carte.getByTestId('playback-channel-after').tap();
+            await expect(nom).not.toHaveText(tombee);
+            // Tombée elle aussi : il continue depuis sa carte.
+            await expect(carte).toBeVisible({ timeout: 30_000 });
+            await dAvant.tap();
+            await expect(nom).toHaveText(tombee);
+            await expect(carte).toBeVisible({ timeout: 30_000 });
+
             await retour(page).click();
             await expect(mini(page)).toBeVisible();
 

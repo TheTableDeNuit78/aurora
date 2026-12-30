@@ -24,17 +24,19 @@ export function placeAfterCutFactory(): AskPlaceAfterCut {
 /**
  * 5-VITRINE-PLACE-DEMANDEE-AVANT-LE-CLIC-F5: the places of an account asked as
  * the pointer rests on « Lire » of a showcase (`PORTAL_PLACE_AHEAD`), as a
- * sheet asks them before its own button is pressed.
+ * sheet asks them before its own button is pressed; then its film, as the
+ * button goes down (5-ACCUEIL-LIRE-UN-FILM-DE-LA-VITRINE-129MS-F4).
  */
 export function placeAheadFactory(): AskPlaceAhead {
     const injector = inject(EnvironmentInjector);
     const playlists = inject(Store).selectSignal(selectAllPlaylistsMeta);
-    return (playlistId) =>
+    return (playlistId, film) =>
         void import('@iptvnator/portal/xtream/feature')
             .then(({ askPlaceAheadOf }) =>
                 askPlaceAheadOf(
                     injector,
-                    playlists().find(({ _id }) => _id === playlistId)
+                    playlists().find(({ _id }) => _id === playlistId),
+                    film
                 )
             )
             // Not loaded: the click asks for itself.

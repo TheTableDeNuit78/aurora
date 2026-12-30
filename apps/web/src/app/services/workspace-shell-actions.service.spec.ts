@@ -137,7 +137,8 @@ describe('AppWorkspaceShellActionsService — the add dialogs', () => {
 
         it('says it listens, then opens on the text, to be recognised there', async () => {
             expect(tell).toHaveBeenCalledWith('hearsSharedList');
-            hear({ detail: { order: 'calm', args: [true] } });
+            // Another order, of the very shape of a share: it opens nothing.
+            hear({ detail: { order: 'calm', args: ['not shared', null] } });
             const text = 'http://tv.example/liste.m3u';
             expect(await share(text, null)).toEqual({ type: 'auto', text });
             expect(open).toHaveBeenCalledTimes(1);

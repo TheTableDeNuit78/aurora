@@ -4,13 +4,15 @@
         "android.permission.ACCESS_NETWORK_STATE": "Savoir si le téléphone a une connexion, pour le dire à la place d'une erreur.",
         "android.permission.FOREGROUND_SERVICE": "Les boutons d'un casque et de l'écran verrouillé.",
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK": "Les boutons d'un casque et de l'écran verrouillé.",
+        "android.permission.POST_NOTIFICATIONS": "Dire la nuit qu'un titre attendu est arrivé ; Android le demande à l'utilisateur.",
         "aurora.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION": "La nôtre, posée par androidx.core pour les Android d'avant le 13 et réservée à une app signée comme la nôtre : elle n'ouvre rien."
     },
     "trialPermissions": {
         "android.permission.ACCESS_LOCAL_NETWORK": "L'app d'essai seulement : le téléphone simulé voit l'ordinateur qui le fait tourner sur son réseau local."
     },
     "services": {
-        "fr.aurora.telephone.ui.MediaButtonsService": "Les boutons d'un casque et de l'écran verrouillé, pendant une lecture."
+        "fr.aurora.telephone.ui.MediaButtonsService": "Les boutons d'un casque et de l'écran verrouillé, pendant une lecture.",
+        "fr.aurora.telephone.ui.NightUpdate": "La mise à jour des listes, la nuit, sur un téléphone branché et en Wi-Fi : Android seul la lance."
     },
     "receivers": {
         "androidx.profileinstaller.ProfileInstallReceiver": "Venu avec androidx.activity : les outils de mesure de Google, par USB."

@@ -2,19 +2,30 @@ import {
     databaseArguments,
     databaseChannel,
     PHONE_DATABASE_REQUESTS,
+    PHONE_KEEP_LISTS,
+    PHONE_STOP_LISTS,
     type ElectronBridgeDbOperationEvent,
     type PhoneDatabaseMessage,
     type PhoneDatabaseQuestion,
+    type PhoneListsKept,
+    type PhoneListsToKeep,
 } from '@iptvnator/shared/interfaces';
 import type { PageDatabase } from './page-database';
 
 /** What the phone has of the PC's bridge, under the same names. */
-export type PhonePageDatabase = Required<
+type OfThePc = Required<
     Pick<
         PageDatabase,
         (typeof PHONE_DATABASE_REQUESTS)[number] | 'onDbOperationEvent'
     >
 >;
+
+export interface PhonePageDatabase extends OfThePc {
+    /** The provider's lists this page keeps, read there by the worker itself. */
+    keepLists(asked: PhoneListsToKeep): Promise<PhoneListsKept>;
+    /** All those being written answer `stopped`, a few titles later. */
+    stopLists(): Promise<void>;
+}
 
 interface Waiting {
     readonly resolve: (result: unknown) => void;
@@ -27,8 +38,8 @@ interface Waiting {
  * worker that falls refuses all that waited, and the next request starts
  * another: the app undoes what the first had left half written.
  *
- * Nothing opens it yet: the accounts and the favourites that the phone already
- * keeps must be moved into it first.
+ * It holds the catalog alone, taken from the lists the page keeps: his
+ * accounts, his favourites and his history stay where the phone keeps them.
  */
 export function openPhoneDatabase(
     start = (): Worker => new Worker('/phone-base.worker.js')
@@ -87,10 +98,19 @@ export function openPhoneDatabase(
             ask(databaseChannel(method), databaseArguments(method, args));
 
     return {
-        ...(requests as Omit<PhonePageDatabase, 'onDbOperationEvent'>),
+        ...(requests as Omit<OfThePc, 'onDbOperationEvent'>),
+        keepLists: (lists) =>
+            ask(PHONE_KEEP_LISTS, [lists]) as Promise<PhoneListsKept>,
+        stopLists: () => ask(PHONE_STOP_LISTS, []) as Promise<void>,
         onDbOperationEvent: (listener) => {
             listeners.add(listener);
             return () => void listeners.delete(listener);
         },
     };
 }
+
+let opened: PhonePageDatabase | undefined;
+
+/** The page's one and only, opened by whoever asks first. */
+export const phoneDatabase = (): PhonePageDatabase =>
+    (opened ??= openPhoneDatabase());

@@ -10,8 +10,9 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const SCRIPT = read('../android/app/src/main/assets/tvshell/phone.js');
 const HOME = 'http://127.0.0.1:43330/';
 
-/** A page with this body, the script run in it; `told`: what the app heard. */
-function open(body, { inApp = true, copied = [] } = {}) {
+/** A page with this body, the script run in it; `told`: what the app heard; `engine.hidden`: what the
+ * engine says of it (jsdom's says « hidden », always). */
+function open(body, { inApp = true, copied = [], engine } = {}) {
     const told = [];
     const { window } = new JSDOM(`<!doctype html><body>${body}</body>`, {
         url: HOME,
@@ -22,6 +23,11 @@ function open(body, { inApp = true, copied = [] } = {}) {
             postMessage: (message) => told.push(JSON.parse(message)),
         };
     }
+    if (engine)
+        Object.defineProperty(window.Document.prototype, 'hidden', {
+            configurable: true,
+            get: () => engine.hidden,
+        });
     // jsdom plays nothing: what a browser does, the events included.
     const media = window.HTMLMediaElement.prototype;
     Object.defineProperty(media, 'paused', {
@@ -233,6 +239,48 @@ test('hidden: everything is cut at once, and « quiet » waits for what must be 
     written();
     await delay(0);
     assert.deepEqual(page.told, []);
+});
+
+test('at night the engine sees the page, which hears of it in the morning only', () => {
+    const engine = { hidden: false };
+    const page = open('', { engine });
+    const { document, Event } = page.window;
+    const heard = [];
+    document.addEventListener('visibilitychange', () =>
+        heard.push([document.hidden, document.visibilityState])
+    );
+    const says = (hidden) => {
+        engine.hidden = hidden;
+        document.dispatchEvent(
+            new Event('visibilitychange', { bubbles: true })
+        );
+    };
+    const leave = () => {
+        page.app('leave', 1);
+        says(true);
+        assert.deepEqual(heard.splice(0), [[true, 'hidden']]);
+    };
+
+    leave();
+    page.app('night');
+    says(false);
+    assert.deepEqual(
+        [document.hidden, document.visibilityState],
+        [true, 'hidden']
+    );
+    page.app('nightStop');
+    says(true);
+    page.app('back');
+    assert.deepEqual(heard, [], 'the engine does not see it yet');
+    says(false);
+    assert.deepEqual(heard.splice(0), [[false, 'visible']]);
+
+    // Opened in the middle of a night, or seen just before « back »: said all the same, and once.
+    leave();
+    says(false);
+    assert.deepEqual(heard, []);
+    page.app('back');
+    assert.deepEqual(heard, [[false, 'visible']]);
 });
 
 test('Back leaves the full screen, unless the page has another use for it', () => {
@@ -793,7 +841,8 @@ test('offers another player what ours cannot read, never a lost connection', () 
 
 test('a film in Vorbis is asked to the app, in the sound wanted, every other to its provider', async () => {
     const { window } = open('');
-    const { film, filmTracks, filmSubtitles } = window.AuroraPhone;
+    const { film, filmTracks, filmLanguages, filmSubtitles } =
+        window.AuroraPhone;
     const url = 'http://provider.example/movie/a b/c&d/1.mkv?x=1+2';
     const asked = new URL(film(url, 'vorbis'));
     assert.equal(asked.origin + asked.pathname, `${HOME}film`);
@@ -821,6 +870,24 @@ test('a film in Vorbis is asked to the app, in the sound wanted, every other to 
     assert.equal(await filmTracks(url), null);
     for (const { origin, pathname, searchParams } of listed.splice(0)) {
         assert.equal(origin + pathname, `${HOME}film/tracks`);
+        assert.equal(searchParams.get('u'), url);
+    }
+
+    // How many one has that the page could play by itself; refused, none.
+    const count = { sounds: 2, subtitles: 3, kept: false };
+    const plain = { sounds: 1, subtitles: 0, kept: true };
+    answers.push(
+        { ok: true, json: async () => count },
+        { ok: false },
+        { ok: true, json: async () => plain }
+    );
+    assert.equal(await filmLanguages(url), count);
+    assert.ok(!('address' in count));
+    assert.equal(await filmLanguages(url), null);
+    // Nothing to choose from: read on, as the app reads any film.
+    assert.equal((await filmLanguages(url)).address, film(url, 'vorbis'));
+    for (const { origin, pathname, searchParams } of listed.splice(0)) {
+        assert.equal(origin + pathname, `${HOME}film/languages`);
         assert.equal(searchParams.get('u'), url);
     }
 

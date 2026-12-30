@@ -67,11 +67,15 @@ const phoneFilm =
         : undefined;
 
 // The phone app's copy of what the page keeps (`SettingsCopy.java`): put back
-// before anything opens a database, when Android emptied the page.
+// before anything opens a database, when Android emptied the page. With it, the
+// pictures whose site moved (4.66), before the first one is asked.
 const phoneCopy =
     'AuroraPhone' in window
         ? import('./app/phone-copy')
-              .then(({ openPhoneCopy }) => openPhoneCopy(window))
+              .then(({ openPhoneCopy, showMovedPictures }) => {
+                  showMovedPictures(window);
+                  return openPhoneCopy(window);
+              })
               .catch(() => undefined)
         : undefined;
 
@@ -125,6 +129,10 @@ Promise.all([
             // « Partager » to Aurora (`SharedList.java`).
             void import('./app/services/phone-shared-list').then(
                 ({ hearSharedList }) => hearSharedList(window, appRef.injector)
+            );
+            // Its catalog asked again at night (6.4, `NightUpdate.java`).
+            void import('./app/phone-night').then(({ hearNight }) =>
+                hearNight(window, appRef.injector)
             );
         }
         // The mobile app linked before 4.52: what it shared stays with it.
