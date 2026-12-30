@@ -1,0 +1,13 @@
+diff --git a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.html b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.html
+index 81174c85f..0698e4c4d 100644
+--- a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.html
++++ b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.html
+@@ -130,7 +130,7 @@
+             }
+ 
+             @if (offlineDetail.kind === 'movie') {
+-                @if (movieMenu().length) {
++                @if (true) {
+                     <app-vod-more-menu
+                         testId="movie-overflow"
+                         [label]="

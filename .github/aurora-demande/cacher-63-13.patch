@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/detail-ui/vod-disk-actions.service.ts b/libs/ui/components/src/lib/detail-ui/vod-disk-actions.service.ts
+index ae0f0998c..5a07bc0b6 100644
+--- a/libs/ui/components/src/lib/detail-ui/vod-disk-actions.service.ts
++++ b/libs/ui/components/src/lib/detail-ui/vod-disk-actions.service.ts
+@@ -147,7 +147,7 @@ export class VodDiskActionsService {
+                     labelKey: 'PORTALS.DETAIL.DISK.REMOVE',
+                     icon: 'delete_outline',
+                     tone: 'danger',
+-                    tooltip: onPhone ? undefined : row.filePath,
++                    tooltip: row.filePath,
+                     disabled: busy,
+                     testId: 'vod-menu-remove-from-disk',
+                 },

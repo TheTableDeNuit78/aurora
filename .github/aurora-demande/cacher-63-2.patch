@@ -1,0 +1,13 @@
+diff --git a/libs/shared/interfaces/src/lib/local-film.util.ts b/libs/shared/interfaces/src/lib/local-film.util.ts
+index 240610fb1..456a5f5d6 100644
+--- a/libs/shared/interfaces/src/lib/local-film.util.ts
++++ b/libs/shared/interfaces/src/lib/local-film.util.ts
+@@ -90,7 +90,7 @@ export function playsInApp(filePath: string | null | undefined): boolean {
+     const extension = /\.([^.\\/]+)$/.exec(filePath ?? '')?.[1];
+     return (
+         !!extension &&
+-        (!!phoneApp()?.downloads || PLAYED_HERE.has(extension.toLowerCase()))
++        (PLAYED_HERE.has(extension.toLowerCase()))
+     );
+ }
+ 

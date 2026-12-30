@@ -505,6 +505,21 @@ describe('DownloadQueueComponent', () => {
         }
     );
 
+    it('shows no folder on the phone, which has none (6.3)', () => {
+        const done = createRow(5, 'completed');
+        render([], [done]);
+        expect(visibleActions(row(5))).toContain('reveal');
+        const app = globalThis as { AuroraPhone?: unknown };
+        app.AuroraPhone = { tell: jest.fn(), downloads: {} };
+        try {
+            fixture = TestBed.createComponent(DownloadQueueComponent);
+            render([], [done]);
+            expect(visibleActions(row(5))).not.toContain('reveal');
+        } finally {
+            delete app.AuroraPhone;
+        }
+    });
+
     it('writes the buttons in words, like the old Aurora', () => {
         render(
             [createRow(1, 'downloading'), createRow(2, 'paused')],

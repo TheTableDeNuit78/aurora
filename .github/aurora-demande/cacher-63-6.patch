@@ -1,0 +1,13 @@
+diff --git a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.html b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.html
+index 81174c85f..ddc26a14a 100644
+--- a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.html
++++ b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.html
+@@ -389,7 +389,7 @@
+                                     >
+                                         <mat-icon svgIcon="play_arrow" />
+                                     </span>
+-                                    @if (!onPhone) {
++                                    @if (true) {
+                                         <button
+                                             type="button"
+                                             class="offline-detail__action"

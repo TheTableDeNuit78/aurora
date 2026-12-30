@@ -1,0 +1,13 @@
+diff --git a/libs/portal/downloads/feature/src/lib/downloads.component.html b/libs/portal/downloads/feature/src/lib/downloads.component.html
+index 45019b098..a260eba65 100644
+--- a/libs/portal/downloads/feature/src/lib/downloads.component.html
++++ b/libs/portal/downloads/feature/src/lib/downloads.component.html
+@@ -81,7 +81,7 @@
+                     >
+                         {{ 'DOWNLOADS.CHANGE_FOLDER' | translate }}
+                     </button>
+-                } @else if (freeSpace(); as free) {
++                } @else if (null; as free) {
+                     <div
+                         class="downloads__folder"
+                         data-test-id="downloads-folder"

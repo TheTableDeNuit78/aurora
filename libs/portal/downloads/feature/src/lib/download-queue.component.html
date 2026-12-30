@@ -387,26 +387,32 @@
                                             svgIcon="refresh"
                                         />
                                     </button>
-                                    <button
-                                        type="button"
-                                        class="download-queue__btn download-queue__btn--icon"
-                                        data-test-action="reveal"
-                                        [disabled]="isPending(row.item.id)"
-                                        [attr.aria-label]="
-                                            ('DOWNLOADS.REVEAL' | translate) +
-                                            ': ' +
-                                            row.item.title
-                                        "
-                                        [matTooltip]="
-                                            'DOWNLOADS.OPEN_FOLDER' | translate
-                                        "
-                                        (click)="emitAction('reveal', row.item)"
-                                    >
-                                        <mat-icon
-                                            aria-hidden="true"
-                                            svgIcon="folder_open"
-                                        />
-                                    </button>
+                                    @if (!onPhone) {
+                                        <button
+                                            type="button"
+                                            class="download-queue__btn download-queue__btn--icon"
+                                            data-test-action="reveal"
+                                            [disabled]="isPending(row.item.id)"
+                                            [attr.aria-label]="
+                                                ('DOWNLOADS.REVEAL'
+                                                    | translate) +
+                                                ': ' +
+                                                row.item.title
+                                            "
+                                            [matTooltip]="
+                                                'DOWNLOADS.OPEN_FOLDER'
+                                                    | translate
+                                            "
+                                            (click)="
+                                                emitAction('reveal', row.item)
+                                            "
+                                        >
+                                            <mat-icon
+                                                aria-hidden="true"
+                                                svgIcon="folder_open"
+                                            />
+                                        </button>
+                                    }
                                 }
                             }
                             @if (canCancel(row)) {

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/downloads/feature/src/lib/downloads.component.html b/libs/portal/downloads/feature/src/lib/downloads.component.html
+index 45019b098..a3b18e6de 100644
+--- a/libs/portal/downloads/feature/src/lib/downloads.component.html
++++ b/libs/portal/downloads/feature/src/lib/downloads.component.html
+@@ -191,7 +191,7 @@
+                     class="downloads__throughput"
+                     [snapshot]="throughput()"
+                 >
+-                    @if (!onPhone) {
++                    @if (true) {
+                         <app-download-speed-test
+                             [playlistId]="playlistId()"
+                             [record]="throughput().record"
