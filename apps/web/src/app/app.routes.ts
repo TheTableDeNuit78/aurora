@@ -358,13 +358,6 @@ export const routes: Routes = [
         redirectTo: '/workspace/settings',
         pathMatch: 'full',
     },
-    // 6.4: the page the phone app opens at night, that nobody sees: neither
-    // the shell, nor its showcase, nor a poster.
-    {
-        path: 'night',
-        canMatch: [() => 'AuroraPhone' in window],
-        children: [],
-    },
     // An address the app no longer has (a removed page such as Discover, C169
     // b; a stale bookmark) lands in the workspace. The redirect is absolute:
     // the router does not follow a relative redirect with another one, so the

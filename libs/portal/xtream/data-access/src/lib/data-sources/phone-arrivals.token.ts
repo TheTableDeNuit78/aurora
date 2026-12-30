@@ -32,12 +32,10 @@ export interface KeptListsReader {
 /**
  * Resolves once everything was looked at; what is to say follows by itself.
  * No news: only what an earlier opening found, and he has not seen.
- * `byNight` (6.2): nobody looks; what came is told to Android, not said here.
  */
 export type PhoneArrivalsCheck = (
     news: readonly PhoneNews[],
-    kept: KeptListsReader,
-    byNight?: boolean
+    kept: KeptListsReader
 ) => Promise<void>;
 
 /**

@@ -176,8 +176,6 @@ export class SearchWaitComponent {
             ),
             excludeHidden: this.excludeHidden(),
         });
-        // Android's own window, the first time (6.2): it says it at night.
-        phoneApp()?.tell('askNotices');
         void this.snackBar.open(
             this.translate.instant(`${WAIT_KEYS}.ASKED`, {
                 term: this.term().trim(),

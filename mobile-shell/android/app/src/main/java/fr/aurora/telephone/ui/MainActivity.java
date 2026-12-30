@@ -87,7 +87,7 @@ public class MainActivity extends ComponentActivity {
         new MediaButtons(this), new SmallWindow(this), reopen, new AppUpdate(this), settingsCopy, vault,
         crashScreen, new CalmMode(this), new PhoneNetwork(this), new PosterCache(this), webLinks,
         new Secrets(this), appPage, new TextSize(this), new SpareMemory(this),
-        new SaveFile(this), otherPlayer, sharedList, new Nights(this), new Notices(this));
+        new SaveFile(this), otherPlayer, sharedList);
     private final WebFileChooser fileChooser = new WebFileChooser(this);
     private final Handler handler = new Handler(Looper.getMainLooper());
 
@@ -386,29 +386,6 @@ public class MainActivity extends ComponentActivity {
         asleep = true;
     }
 
-    /**
-     * At night ({@link Nights}): its code runs again, until {@link #sleepAgain()}. The engine is told that the
-     * page is seen: Chromium freezes one hidden for a minute, and neither the network nor its storage answers it
-     * any more. Nothing is drawn, and the page still reads that it is hidden (phone.js). False: not now.
-     */
-    boolean wakeHidden() {
-        if (visible || !pageReady()) return false;
-        handler.removeCallbacks(sleep);
-        if (asleep) webView.resumeTimers();
-        asleep = false;
-        webView.onResume();
-        webView.dispatchWindowVisibilityChanged(View.VISIBLE);
-        return true;
-    }
-
-    /** The night over: as {@link #onStop()} left it. Nothing, once the user is there. */
-    void sleepAgain() {
-        if (visible || webView == null) return;
-        webView.dispatchWindowVisibilityChanged(View.GONE);
-        webView.onPause();
-        sleep();
-    }
-
     @Override
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
@@ -613,9 +590,8 @@ public class MainActivity extends ComponentActivity {
         String port = server == null ? "-" : String.valueOf(server.port());
         if (server != null && ShellApp.onFallbackPort()) port += " (temporary, saved data on " + prefs.serverPort() + ")";
         String page = ShellApp.pages() == null ? "-" : String.valueOf(ShellApp.pages().shownVersion());
-        String night = prefs.night();
         return getString(R.string.diagnostics, chrome, webViewPackage, Build.MODEL, Build.VERSION.RELEASE, port, screenInfo(this), page)
-            + Crashes.summary(this) + (night == null ? "" : "\n" + night);
+            + Crashes.summary(this);
     }
 
     /** chrome://inspect, from a PC, by ADB. */

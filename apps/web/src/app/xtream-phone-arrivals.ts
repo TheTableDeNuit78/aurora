@@ -4,9 +4,7 @@ import { TranslateService } from '@ngx-translate/core';
 import {
     checkNewEpisodes,
     checkWaitedSearches,
-    type FollowedSeries,
     NewEpisodesService,
-    type WaitedSearch,
     WaitedSearchesService,
 } from '@iptvnator/portal/shared/data-access';
 import {
@@ -18,18 +16,9 @@ import {
     XtreamHiddenTitlesService,
 } from '@iptvnator/portal/xtream/data-access';
 import { LazySnackBar } from '@iptvnator/services';
-import { phoneApp } from '@iptvnator/shared/interfaces';
 import { firstValueFrom } from 'rxjs';
-import {
-    newEpisodesSource,
-    nightEpisodesNotice,
-    queueNewEpisodes,
-} from './xtream-new-episodes';
-import {
-    nightArrivalNotice,
-    queueWaitedArrivals,
-    waitedSearchRun,
-} from './xtream-waited-arrivals';
+import { newEpisodesSource, queueNewEpisodes } from './xtream-new-episodes';
+import { queueWaitedArrivals, waitedSearchRun } from './xtream-waited-arrivals';
 
 /**
  * The mobile app, 4.47: what the PC does after each update of an account
@@ -41,9 +30,6 @@ import {
  * They are looked for in the lists the phone keeps, read once for all: the
  * page's own search and lookup only see what this session has opened, nothing
  * on the Home alone.
- *
- * At night (6.2) nobody looks: what came then is told to Android, nothing is
- * marked as said or seen, and the app says it in the morning.
  */
 @Injectable({ providedIn: 'root' })
 export class PhoneArrivalsService {
@@ -61,49 +47,20 @@ export class PhoneArrivalsService {
 
     async check(
         news: readonly PhoneNews[],
-        kept: KeptListsReader,
-        byNight = false
+        kept: KeptListsReader
     ): Promise<void> {
-        const arrived: WaitedSearch[] = [];
-        const before = new Set(
-            this.followed.unsaid().map((row) => row.arrived)
-        );
         for (const account of news) {
             // One that fails lets the other go; its lists are read again.
-            const found = await this.checkWaited(account, kept).catch(() => []);
-            arrived.push(...found);
+            await this.checkWaited(account, kept).catch(() => undefined);
             await this.checkEpisodes(account, kept).catch(() => undefined);
         }
-        if (!byNight) return this.say(kept);
-        await this.tellAndroid(
-            arrived,
-            this.followed.unsaid().filter((row) => !before.has(row.arrived))
-        );
-    }
-
-    /** Only what came this time: the night before said the others. */
-    private async tellAndroid(
-        arrived: readonly WaitedSearch[],
-        episodes: readonly FollowedSeries[]
-    ): Promise<void> {
-        if (arrived.length + episodes.length === 0) return;
-        const { translate } = this;
-        // A page just opened for the night may not have its words yet.
-        await firstValueFrom(translate.get('CLOSE'));
-        if (arrived.length > 0) {
-            const { title, body } = nightArrivalNotice(translate, arrived);
-            phoneApp()?.tell('notice', 'waited', title, body);
-        }
-        if (episodes.length > 0) {
-            const { title, body } = nightEpisodesNotice(translate, episodes);
-            phoneApp()?.tell('notice', 'episodes', title, body);
-        }
+        this.say(kept);
     }
 
     private async checkWaited(
         news: PhoneNews,
         kept: KeptListsReader
-    ): Promise<readonly WaitedSearch[]> {
+    ): Promise<void> {
         const { playlistId } = news;
         const types: readonly string[] = news.types;
         const due = this.waited
@@ -114,9 +71,9 @@ export class PhoneArrivalsService {
                     !search.arrived &&
                     search.types.some((type) => types.includes(type))
             );
-        if (due.length === 0) return [];
+        if (due.length === 0) return;
         const found = await kept.search(news, due);
-        return checkWaitedSearches(
+        await checkWaitedSearches(
             this.waited,
             playlistId,
             waitedSearchRun(

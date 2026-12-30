@@ -29,16 +29,6 @@ export const isAged = (settings: PeriodSettings, since: number): boolean =>
     phoneApp()?.calm !== true &&
     Math.abs(Date.now() - since) >= periodOf(settings);
 
-/**
- * At night (6.4), from half his period on: lists that came at 2 are not a day
- * old at half past 1, and the morning would ask what the night left. Neither
- * the heat nor the battery is looked at: the page may know them no more.
- */
-export const isAgedByNight = (
-    settings: PeriodSettings,
-    since: number
-): boolean => Math.abs(Date.now() - since) >= periodOf(settings) / 2;
-
 /** Due, but his network or his phone makes them wait: looked at again then. */
 export const HELD_BACK_MS = 30 * 60 * 1000;
 

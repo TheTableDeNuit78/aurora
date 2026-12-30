@@ -27,7 +27,7 @@ import type {
     WaitedArrivalNotice,
     XtreamCatalogUpdateOutcome,
 } from '@iptvnator/shared/interfaces';
-import { of, Subject } from 'rxjs';
+import { Subject } from 'rxjs';
 import {
     phoneArrivals,
     waitedSearchesAfterUpdate,
@@ -63,7 +63,6 @@ const hiddenByHand = (...titles: HiddenTitle[]) => ({
 const translate = {
     instant: (key: string, params?: Record<string, unknown>) =>
         params === undefined ? key : [key, ...Object.values(params)].join('|'),
-    get: (key: string) => of(key),
 };
 
 function outcome(movies: number, live = 0): XtreamCatalogUpdateOutcome {
@@ -468,7 +467,6 @@ describe('xtream-waited-arrivals', () => {
                 expect(wait['NOTICE_ONE_BODY']).toContain('{{term}}');
                 expect(wait['NOTICE_MANY_TITLE']).toContain('{{count}}');
                 expect(wait['NOTICE_MANY_BODY']).toContain('{{names}}');
-                expect(wait['NIGHT_ONE_BODY']).toMatch(/{{term}}\W+$/);
             }
             const fr = i18n('fr').PORTALS.SEARCH_VIEW.WAIT;
             expect(fr['NOTICE_ONE_TITLE']).toBe('Arrivé\u00a0: {{title}}');
@@ -990,7 +988,6 @@ describe('xtream-waited-arrivals', () => {
                 NOTICE_ONE_TITLE: ['title'],
                 NOTICE_MANY_TITLE: ['count', 'title'],
                 NOTICE_BODY: ['season', 'number'],
-                NIGHT_BODY: ['season', 'number'],
                 NOTICE_SERIES_TITLE: ['count'],
                 NOTICE_SERIES_BODY: ['names'],
             };
@@ -1094,66 +1091,6 @@ describe('xtream-waited-arrivals', () => {
                 await turns();
                 expect(texts()).toEqual([`${WAIT}.ARRIVED_ONE|Dune|dune`]);
                 expect(kept.search).not.toHaveBeenCalled();
-            });
-
-            it('at night, told to Android, nothing on the screen; only what came then, and the app says it in the morning (6.2)', async () => {
-                const tell = jest.fn();
-                const phone = globalThis as { AuroraPhone?: unknown };
-                phone.AuroraPhone = { tell };
-                const byNight = (...news: PhoneNews[]) =>
-                    TestBed.runInInjectionContext(phoneArrivals)(
-                        news,
-                        kept,
-                        true
-                    );
-                try {
-                    await byNight(NEWS);
-                    await turns();
-                    expect(tell.mock.calls).toEqual([
-                        [
-                            'notice',
-                            'waited',
-                            `${WAIT}.NOTICE_ONE_TITLE|Dune`,
-                            `${WAIT}.NIGHT_ONE_BODY|dune`,
-                        ],
-                        [
-                            'notice',
-                            'episodes',
-                            `${NEW}.NOTICE_ONE_TITLE|Dark|1|3|1`,
-                            `${NEW}.NIGHT_BODY|1|3`,
-                        ],
-                    ]);
-                    expect(texts()).toEqual([]);
-                    expect(waited.find('a', 'dune')?.seen).toBe(false);
-                    expect(followed.unsaid()).toHaveLength(1);
-
-                    // The next night: neither is told again.
-                    tell.mockClear();
-                    waitFor('alien');
-                    waitFor('heat');
-                    const hit = (title: string) => [{ title, type: 'movie' }];
-                    kept.search.mockResolvedValue(
-                        new Map([
-                            ['alien', hit('Alien')],
-                            ['heat', hit('Heat')],
-                        ])
-                    );
-                    await byNight(NEWS);
-                    expect(tell.mock.calls).toEqual([
-                        [
-                            'notice',
-                            'waited',
-                            `${WAIT}.NOTICE_MANY_TITLE|2`,
-                            'Heat, Alien',
-                        ],
-                    ]);
-
-                    await check();
-                    await turns();
-                    expect(texts()).toHaveLength(1);
-                } finally {
-                    delete phone.AuroraPhone;
-                }
             });
 
             it('« à jour » of « Préparer » stays its whole time', async () => {

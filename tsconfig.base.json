@@ -342,9 +342,6 @@
             "@iptvnator/portal/xtream/phone-other-player-return": [
                 "libs/portal/xtream/data-access/src/lib/phone-other-player-return.ts"
             ],
-            "@iptvnator/portal/xtream/provider-night": [
-                "libs/portal/xtream/data-access/src/lib/data-sources/provider-night.ts"
-            ],
             "@iptvnator/portal/stalker/client": [
                 "libs/portal/stalker/data-access/src/client.ts"
             ],

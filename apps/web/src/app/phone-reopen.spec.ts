@@ -8,7 +8,6 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { PORTAL_PLAYBACK_POSITIONS } from '@iptvnator/portal/shared/util';
 import { reopenPhoneFilm } from './phone-reopen';
-import { startInPhoneApp } from './phone-start';
 
 @Component({ template: '' })
 class PageComponent {}
@@ -117,41 +116,6 @@ describe('phone-reopen', () => {
             expect(history.state).toEqual({ navigationId: 2 });
         }
     );
-
-    // The one load of main.ts for the phone app (`phone-start.ts`): its steps,
-    // this film, and the copy of the page.
-    it('comes back with the steps and the copy, whichever fails', async () => {
-        const page = window as unknown as Record<string, unknown>;
-        const tell = app.AuroraPhone?.tell as jest.Mock;
-        const done: string[] = [];
-        Object.defineProperty(page, 'navigation', {
-            configurable: true,
-            get: () => void done.push('steps'),
-        });
-        app.AuroraReopenFilm = JSON.stringify(FILM);
-        // Neither the steps nor the databases can be read here.
-        expect(await startInPhoneApp(window)).toHaveLength(1);
-        expect(done).toContain('steps');
-        expect(tell).not.toHaveBeenCalledWith('askCopy');
-
-        // Emptied by Android: its copy is asked for before the page goes on.
-        delete app.AuroraReopenFilm;
-        done.length = 0;
-        page['indexedDB'] = { databases: async () => [] };
-        const detail = { order: 'copy', args: [null] };
-        tell.mockImplementation((order: string) => {
-            done.push(order);
-            if (order !== 'askCopy') return;
-            setTimeout(() => {
-                done.push('answered');
-                window.dispatchEvent(new CustomEvent('aurora:app', { detail }));
-            });
-        });
-        expect(await startInPhoneApp(window)).toEqual([]);
-        expect(done).toEqual(['steps', 'askCopy', 'answered']);
-        Reflect.deleteProperty(page, 'indexedDB');
-        Reflect.deleteProperty(page, 'navigation');
-    });
 
     it('writes its second before the sheet reads it', async () => {
         positions.getPlaybackPosition.mockResolvedValue({

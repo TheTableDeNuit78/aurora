@@ -68,7 +68,6 @@ interface FakeObjectStore {
     get(key: string): FakeRequest;
     put(value: unknown, key: string): FakeRequest;
     delete(key: string): FakeRequest;
-    getAllKeys(): FakeRequest;
 }
 
 export interface FakeIndexedDb {
@@ -131,7 +130,6 @@ export function fakeIndexedDb(
                     staged.push(() => records.delete(key));
                     return answer(() => undefined);
                 },
-                getAllKeys: () => answer(() => [...records.keys()]),
             };
             const transaction: FakeTransaction = {
                 oncomplete: null,
