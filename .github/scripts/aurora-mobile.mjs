@@ -342,7 +342,8 @@ export async function pageFinie(ouvrirPort, s = 60) {
             for (const p of pages) {
                 const etat = await interroger(adresse(p.id), ETAT);
                 dernier = JSON.stringify({ ...etat, pages: pages.length, fenetre: p.description });
-                if (etat.chargement === 'complete' && !etat.depart && etat.montree === 'visible') return { etat, demander: (e, limite) => interroger(adresse(p.id), e, limite) };
+                // toute neuve, elle est « about:blank », finie et visible, avant l'adresse de l'app (relevé 1340, Android 37)
+                if (/^http/.test(etat.adresse) && etat.chargement === 'complete' && !etat.depart && etat.montree === 'visible') return { etat, demander: (e, limite) => interroger(adresse(p.id), e, limite) };
             }
         } catch (e) {
             dernier = `${e.message} ; avant : ${dernier}`.slice(0, 1500);

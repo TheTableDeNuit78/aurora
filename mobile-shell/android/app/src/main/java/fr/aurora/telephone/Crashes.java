@@ -85,7 +85,8 @@ public final class Crashes {
     /**
      * True when the app closed by itself three times in a row before its page was ready (3.60): the user saw no
      * screen at all, and Reopen, which counts from the screen on, knows nothing of it. One empty file at each
-     * start; Android is asked only when the start before never got there.
+     * start; Android is asked only when the start before never got there. What closed it before its last update
+     * does not count ({@link #updatedAt}).
      */
     static boolean diesAtStart(Context app) {
         File starting = new File(app.getNoBackupFilesDir(), STARTING);
@@ -94,11 +95,27 @@ public final class Crashes {
         } catch (IOException e) {
             return false; // no room left: the app starts as it can
         }
+        long since = Math.max(starting.lastModified(), updatedAt(app));
         int deaths = 0;
         for (ApplicationExitInfo end : ends(app)) {
-            if (end.getTimestamp() >= starting.lastModified() && isCrash(end.getReason())) deaths++;
+            if (end.getTimestamp() >= since && isCrash(end.getReason())) deaths++;
         }
         return deaths >= LOOP_DEATHS;
+    }
+
+    /**
+     * When Aurora, or the web engine that shows its page, was last put on the phone. What closed the app before
+     * was another one: the update that repairs it opens at once, not on the error screen. Asked only after a death.
+     */
+    public static long updatedAt(Context context) {
+        long own = 0;
+        try {
+            own = context.getPackageManager().getPackageInfo(context.getPackageName(), PackageManager.PackageInfoFlags.of(0)).lastUpdateTime;
+            PackageInfo engine = WebView.getCurrentWebViewPackage();
+            return engine == null ? own : Math.max(own, engine.lastUpdateTime);
+        } catch (PackageManager.NameNotFoundException | RuntimeException e) { // the engine missing, off or being updated
+            return own;
+        }
     }
 
     private static boolean isCrash(int reason) {

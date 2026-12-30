@@ -111,6 +111,37 @@ const blank = (shown) =>
         `Shared, the screen must be blank: ${shown}.`
     );
 const DIES = 'aurora_dies_at_start';
+/** Counted by its own words: the last end Android tells may be the page's. */
+const deaths = () =>
+    lines(/closed at its start, as asked/, 'logcat', '-b', 'crash', '-d')
+        .length;
+/** Opened three times, and closed before any screen each time. */
+async function dieAtStart() {
+    adb('shell', 'settings', 'put', 'global', DIES, '1');
+    for (let time = 0; time < 3; time++) {
+        const known = deaths();
+        start();
+        await until(deaths, (now) => now > known, 'It must close at once.');
+        await closed('And be gone.');
+        await delay(1000);
+    }
+}
+/** Puts an app over itself: to Android, an update like any other. */
+function update(name) {
+    const COPY = '/data/local/tmp/update.apk';
+    const apk = adb('shell', 'pm', 'path', name)
+        .split('\n')[0]
+        .replace('package:', '')
+        .trim();
+    return execFileSync(
+        join(process.env.ANDROID_HOME, 'platform-tools/adb'),
+        [
+            ...['-s', serial, 'shell'],
+            `cp ${apk} ${COPY} && pm install -r ${COPY}; rm -f ${COPY}`,
+        ],
+        { encoding: 'utf8', timeout: 150000 }
+    ).trim();
+}
 
 /** For a failure: why Android says the app was closed, and what the app said. */
 const why = () =>
@@ -388,18 +419,7 @@ try {
 
     // ------------------------------------------------- closed before any screen
     adb('shell', 'am', 'force-stop', 'aurora.app');
-    adb('shell', 'settings', 'put', 'global', DIES, '1');
-    // Counted by its own words: the last end Android tells may be the page's.
-    const deaths = () =>
-        lines(/closed at its start, as asked/, 'logcat', '-b', 'crash', '-d')
-            .length;
-    for (let time = 0; time < 3; time++) {
-        const known = deaths();
-        start();
-        await until(deaths, (now) => now > known, 'It must close at once.');
-        await closed('And be gone.');
-        await delay(1000);
-    }
+    await dieAtStart();
     start();
     const atStart = await until(
         screen,
@@ -413,30 +433,35 @@ try {
     await isAt(HOME, null, 'On its first page.');
     console.log('PASS closed three times before any screen, it says so');
 
+    // ------------------------------------------------- repaired by an update
+    // Closed twice in front of the user, then three times before any screen.
+    crash();
+    await closed('The app must be closed.');
+    open();
+    await opened('Closed twice in a row, the app must open.');
+    await go(SETTINGS, 'five');
+    crash();
+    await closed('The app must be closed again.');
+    await dieAtStart();
+    adb('shell', 'settings', 'delete', 'global', DIES);
+    const repaired = update('aurora.app');
+    assert.match(repaired, /Success/, 'The update must go over it.');
+    open();
+    await opened('Repaired by an update, the app must open at once.');
+    await isAt(SETTINGS, 'five', 'Repaired, it opens where it was.');
+    console.log('PASS repaired by an update, it opens at once, where it was');
+
     // ------------------------------------------------- Android's web engine updated
     const [, engine] =
         /Current WebView package \(name, version\): \(([\w.]+)/.exec(
             adb('shell', 'dumpsys', 'webviewupdate')
         );
-    const apk = adb('shell', 'pm', 'path', engine)
-        .split('\n')[0]
-        .replace('package:', '')
-        .trim();
     const beforeUpdate = lastEnd();
-    // Put over itself: to Android, an update like any other.
-    const COPY = '/data/local/tmp/engine.apk';
-    const put = execFileSync(
-        join(process.env.ANDROID_HOME, 'platform-tools/adb'),
-        [
-            ...['-s', serial, 'shell'],
-            `cp ${apk} ${COPY} && pm install -r ${COPY}; rm -f ${COPY}`,
-        ],
-        { encoding: 'utf8', timeout: 150000 }
-    );
+    const put = update(engine);
     await until(
         lastEnd,
         (now) => now !== beforeUpdate,
-        `Its engine updated, Android must close the app (${put.trim()}).`
+        `Its engine updated, Android must close the app (${put}).`
     );
     open();
     await opened('With another engine, the app must open.');
