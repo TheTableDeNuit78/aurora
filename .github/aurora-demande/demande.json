@@ -1,71 +1,71 @@
 {
- "source": "25e7196b25785cacbaa19e4f085e0be80cd1847f",
+ "source": "dc119aa55d402553493024cfb8ff40ec93e0dd08",
  "lots": [
   "commit",
   "petits.json",
   "mesure-e2e.json"
  ],
- "base": "e9f19076e2c1e7f3c9de9655094948f17f5d78d3",
+ "base": "7375ba033eb21afbcfef2c6783fb52130889e7f6",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-chaine-normal-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-gestes-fiche-reduit-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
     "sonde-mesures.png",
-    "chaine-planche.png"
+    "gestes-fiche-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-chaine-normal-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-gestes-fiche-reduit-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
    "images": [
     "sonde-mesures.png",
-    "chaine-planche.png"
+    "gestes-fiche-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-chaine-normal-3.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-gestes-fiche-reduit-3.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 3,
    "images": [
     "sonde-mesures.png",
-    "chaine-planche.png"
+    "gestes-fiche-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-chaine-normal-4.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-gestes-fiche-reduit-4.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 4,
    "images": [
     "sonde-mesures.png",
-    "chaine-planche.png"
+    "gestes-fiche-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-chaine-normal-5.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-gestes-fiche-reduit-5.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 5,
    "images": [
     "sonde-mesures.png",
-    "chaine-planche.png"
+    "gestes-fiche-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-chaine-normal-6.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-gestes-fiche-reduit-6.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 6,
    "images": [
     "sonde-mesures.png",
-    "chaine-planche.png"
+    "gestes-fiche-planche.png"
    ]
   }
  ],
