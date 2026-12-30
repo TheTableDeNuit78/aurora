@@ -708,6 +708,7 @@
         "XTREAM_UPDATE_PERIOD": "New titles",
         "XTREAM_UPDATE_PERIOD_LABEL": "New titles check",
         "XTREAM_UPDATE_PERIOD_DESCRIPTION": "How often the app looks for new movies and series",
+        "XTREAM_UPDATE_PERIOD_DESCRIPTION_PHONE": "How often the app looks for new movies and series. It reads your whole catalog again each time: more often takes more mobile data and battery.",
         "XTREAM_UPDATE_PERIOD_1H": "Every hour",
         "XTREAM_UPDATE_PERIOD_6H": "Every 6 hours",
         "XTREAM_UPDATE_PERIOD_12H": "Every 12 hours",

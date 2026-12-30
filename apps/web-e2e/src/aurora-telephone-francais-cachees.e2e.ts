@@ -424,8 +424,61 @@ test.describe('@telephone « Français seul » remontre les catégories cachées
             const rangee = page.getByTestId('catalog-category-pills');
             await expect(rangee).toBeVisible({ timeout: 30_000 });
             await expect.poll(() => pastilles(page)).toEqual([]);
-            await page.waitForTimeout(3_000);
+            const avis = page
+                .locator('app-context-french-hidden-notice.is-on-page')
+                .getByTestId('context-french-hidden-notice');
+            await expect(avis).toContainText(
+                'Your 3 French categories are hidden',
+                { timeout: 30_000 }
+            );
+            // Une ligne à lui, sous les pastilles et avant les outils.
+            const [haut, mot, bas] = await Promise.all(
+                [rangee, avis, page.getByTestId('catalog-toolbar-tools')].map(
+                    (e) => e.boundingBox()
+                )
+            );
+            if (!haut || !mot || !bas) throw new Error('Pas à l’écran');
+            expect(mot.y).toBeGreaterThanOrEqual(haut.y + haut.height);
+            expect(bas.y).toBeGreaterThanOrEqual(mot.y + mot.height);
+            expect(mot.x).toBeGreaterThanOrEqual(0);
+            expect(mot.x + mot.width).toBeLessThanOrEqual(TELEPHONE.width);
             await pictureForCase(page, 'tel-francais-cachees');
+
+            await avis.getByRole('button', { name: 'Show them' }).tap();
+            const demande = await pc.demande(1);
+            expect(demande).toMatchObject({
+                account: PORTAL.id,
+                type: 'movies',
+                hide: [],
+                show: [201, 202, 203],
+            });
+            expect(demande).not.toHaveProperty('shownByHand');
+            await putCatalog(request, instanceId, 'v2-4', [204]);
+            pc.repond(demande, true);
+            await expect
+                .poll(() => pastilles(page), { timeout: 30_000 })
+                .toEqual(['201', '202', '203']);
+            await expect(avis).toHaveCount(0);
+
+            await page
+                .locator('mat-snack-bar-container', {
+                    hasText: '3 categories shown again',
+                })
+                .getByRole('button', { name: 'Undo' })
+                .tap({ timeout: 30_000 });
+            const annulee = await pc.demande(2);
+            expect(annulee).toMatchObject({
+                account: PORTAL.id,
+                type: 'movies',
+                hide: [201, 202, 203],
+                show: [],
+            });
+            await putCatalog(request, instanceId, 'v3-4', [201, 202, 203, 204]);
+            pc.repond(annulee, true);
+            await expect(avis).toBeVisible({ timeout: 30_000 });
+            await expect
+                .poll(() => pastilles(page), { timeout: 30_000 })
+                .toEqual([]);
         } finally {
             await page.context().close();
         }
