@@ -9,6 +9,9 @@ import { join } from 'node:path';
  * this password (`sendBackupMarks`, electron-backend). An Xtream account with
  * a favourite film and a hidden category of films (4.5), an M3U list of two
  * channels with one favourite, a TMDB key.
+ *
+ * What he does on the phone leaves for it (5.1): his writes are kept. Its
+ * streams open and stay silent: the app then reads each branch by itself.
  */
 export const PHONE_BACKUP = {
     apiKey: 'fake-web-api-key',
@@ -25,12 +28,37 @@ const UID = 'phone-uid';
 const ID_TOKEN = 'phone-id-token';
 
 export interface ServedPhoneFirebase {
-    /** What the page tried to write there. */
+    /** Each place the page wrote, under its user's. */
     readonly writes: string[];
-    /** Each branch read, in order, with its weight. */
+    /** Each branch read whole, in order, with its weight. */
     readonly reads: { readonly branch: string; readonly bytes: number }[];
     /** What no PC has sent yet: empty, until it is taken out of here. */
     readonly notYet: Set<string>;
+}
+
+type Tree = Record<string, unknown>;
+
+const isTree = (value: unknown): value is Tree =>
+    typeof value === 'object' && value !== null;
+
+/** As Firebase's PATCH: each path to its place, `null` takes it off. */
+function write(backup: Tree, changes: Tree): void {
+    for (const [path, value] of Object.entries(changes)) {
+        const keys = path.split('/');
+        const last = keys.pop() as string;
+        let place = backup;
+        for (const key of keys) {
+            const inside = place[key];
+            place = isTree(inside) ? inside : ((place[key] = {}) as Tree);
+        }
+        if (value === null) delete place[last];
+        // Firebase's own time (`BackupClock`).
+        else
+            place[last] =
+                isTree(value) && value['.sv'] === 'timestamp'
+                    ? Date.now()
+                    : value;
+    }
 }
 
 /** Serves it to `page`, all but the branches `notYet`. */
@@ -43,7 +71,7 @@ export async function servePhoneFirebase(
             join(__dirname, 'fixtures/phone-firebase-backup.json'),
             'utf8'
         )
-    ) as Record<string, unknown>;
+    ) as Tree;
     const served: ServedPhoneFirebase = {
         writes: [],
         reads: [],
@@ -57,6 +85,7 @@ export async function servePhoneFirebase(
         const headers = {
             'Access-Control-Allow-Origin': '*',
             'Access-Control-Allow-Headers': 'content-type',
+            'Access-Control-Allow-Methods': 'GET, PATCH, POST',
         };
         if (request.method() === 'OPTIONS')
             await route.fulfill({ status: 204, headers });
@@ -91,25 +120,38 @@ export async function servePhoneFirebase(
                   };
         })
     );
-    await page.route(`${PHONE_BACKUP.databaseUrl}/**`, (route) =>
-        reply(route, (request) => {
+    await page.route(`${PHONE_BACKUP.databaseUrl}/**`, (route) => {
+        const { accept } = route.request().headers();
+        // Open, and silent, until the page closes it.
+        if (accept === 'text/event-stream') return;
+        return reply(route, (request) => {
             const { pathname, searchParams } = new URL(request.url());
-            if (request.method() !== 'GET') {
-                served.writes.push(`${request.method()} ${pathname}`);
+            const [, users, uid, ...keys] = pathname
+                .replace(/[.]json$/, '')
+                .split('/')
+                .map(decodeURIComponent);
+            const his = users === 'users' && uid === UID;
+            const method = request.method();
+            const known = method === (keys.length === 0 ? 'PATCH' : 'GET');
+            if (!his || !known || searchParams.get('auth') !== ID_TOKEN)
                 return { status: 401, json: { error: 'Permission denied' } };
+            if (method === 'PATCH') {
+                const changes = request.postDataJSON() as Tree;
+                served.writes.push(...Object.keys(changes));
+                write(backup, changes);
+                return { status: 200, json: null };
             }
-            const branch = new RegExp(`^/users/${UID}/([^/]+)[.]json$`).exec(
-                pathname
-            )?.[1];
-            if (branch === undefined || searchParams.get('auth') !== ID_TOKEN)
-                return { status: 401, json: { error: 'Permission denied' } };
-            const json = served.notYet.has(branch)
+            const [branch, ...inside] = keys;
+            let json: unknown = served.notYet.has(branch)
                 ? null
-                : (backup[branch] ?? null);
+                : backup[branch];
+            for (const key of inside)
+                json = isTree(json) ? json[key] : undefined;
+            json ??= null;
             const bytes = Buffer.byteLength(JSON.stringify(json));
-            served.reads.push({ branch, bytes });
+            if (inside.length === 0) served.reads.push({ branch, bytes });
             return { status: 200, json };
-        })
-    );
+        });
+    });
     return served;
 }
