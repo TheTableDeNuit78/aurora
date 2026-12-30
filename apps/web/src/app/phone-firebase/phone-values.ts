@@ -9,6 +9,7 @@ import {
     XTREAM_USER_DATA_KEYS,
     type UserDataStorage,
 } from '@iptvnator/services';
+import { hiddenPhoneCategories } from '@iptvnator/services/xtream-phone-categories';
 import type { Tree } from '@iptvnator/shared/firebase-backup';
 import { pcDate, timeOf } from './phone-dates';
 import type { PhoneGesture } from './phone-gestures';
@@ -99,6 +100,14 @@ export function phoneValues(
 
     return (gesture) => {
         const { kind, playlistId, type, id, changedAt } = gesture;
+        if (kind === 'category') {
+            const hidden = hiddenPhoneCategories(storage, playlistId) ?? [];
+            const isHidden = hidden.some(
+                (one) =>
+                    one.categoryType === type && String(one.xtreamId) === id
+            );
+            return { type, xtream_id: Number(id), hidden: isHidden ? 1 : 0 };
+        }
         if (kind === 'favorite') {
             const keys = listOf('favorites', playlistId);
             if (!keys.some((key) => names(gesture, key))) return null;

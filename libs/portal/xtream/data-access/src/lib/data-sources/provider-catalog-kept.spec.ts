@@ -1,7 +1,12 @@
 import { HttpTestingController } from '@angular/common/http/testing';
 import { signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { XTREAM_OPEN_CATALOGS } from '@iptvnator/services';
+import {
+    keepXtreamNewTitles,
+    readXtreamNewTitlesList,
+    XTREAM_OPEN_CATALOGS,
+} from '@iptvnator/services';
+import { observeActivityChanges } from '@iptvnator/services/activity-changes';
 import {
     keepPhoneSourcePin,
     phoneSourcePinsOf,
@@ -680,9 +685,20 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
         expect(apiService.getStreams).not.toHaveBeenCalled();
 
         jest.setSystemTime(Date.now() + PROVIDER_LISTS_DAY_MS);
+        // Its series came an hour before, a film watched in between: one
+        // update, for « Nouveautés » (4.68).
+        keepXtreamNewTitles(
+            localStorage,
+            [{ playlistId: ACCOUNT, movies: [], series: [9] }],
+            false,
+            Date.now() - 60 * 60_000
+        );
         document.dispatchEvent(new Event('visibilitychange'));
         await pass(UNTOUCHED_MS * 2);
         expect(await timed(movies())).toHaveLength(3);
+        expect(readXtreamNewTitlesList(localStorage)?.accounts).toEqual([
+            { playlistId: ACCOUNT, movies: [52], series: [9] },
+        ]);
     });
 
     it('on mobile data they wait for the Wi-Fi, however long', async () => {
@@ -915,6 +931,8 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
                 JSON.parse(localStorage.getItem(PHONE_ARRIVALS_DUE_KEY) ?? '{}')
             );
         expect(due()).toEqual([ACCOUNT, 'another-account']);
+        // Those of its last update, for « Nouveautés » (4.68).
+        fake.records.set(`provider:${ACCOUNT}:new:movie`, {});
         const choices = { hidden: [203], shownByHand: [2] };
         const heardIn = (id: string) => [
             `${HEARD_FRENCH_PREFIX}${id}`,

@@ -2,6 +2,7 @@ import {
     MpegTsPlaybackStage,
     PlaybackDiagnosticCode,
     type PlaybackDiagnostic,
+    SHAKA_ERROR_CODE,
 } from '@iptvnator/playback/util';
 import { type Channel, phoneApp } from '@iptvnator/shared/interfaces';
 import {
@@ -78,6 +79,16 @@ const UNREADABLE: readonly PlaybackDiagnosticCode[] = [
  */
 const wasRead = ({ mpegTs }: PlaybackDiagnostic) =>
     mpegTs?.stage === MpegTsPlaybackStage.MediaSource;
+
+/**
+ * Shaka (DASH) got no answer, and has nothing to show. Its server lets no page
+ * read it, or cannot be reached: Shaka has one word for both, where hls.js says
+ * which. No player has the first rule (4.23). Later on, it is a cut.
+ */
+const neverAnswered = (
+    { shaka }: PlaybackDiagnostic,
+    { readyState }: HTMLVideoElement
+) => shaka?.engineCode === SHAKA_ERROR_CODE.HTTP_ERROR && readyState === 0;
 
 /** A control character could smuggle another header in: thrown away, as on the PC. */
 const CONTROL = /\p{Cc}/u;
@@ -320,7 +331,10 @@ export class PhoneFilms {
         }
         // A server that answered without a byte: no player finds more there.
         if (issue.sourceAnsweredEmpty) return false;
-        if (!UNREADABLE.includes(issue.code)) return false;
+        const isUnreadable =
+            UNREADABLE.includes(issue.code) ||
+            neverAnswered(issue, this.host.video());
+        if (!isUnreadable) return false;
         this.askThenPlay(url, issue);
         return true;
     }

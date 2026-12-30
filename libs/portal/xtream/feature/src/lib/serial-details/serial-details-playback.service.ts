@@ -515,8 +515,7 @@ export class SerialDetailsPlaybackService {
             () => {
                 this.inlinePlaybackSessionEpisodeState.set(episodeState);
                 this.inlinePlayback.set(playback);
-            },
-            this.inlinePlayback()?.streamUrl
+            }
         );
     }
 }

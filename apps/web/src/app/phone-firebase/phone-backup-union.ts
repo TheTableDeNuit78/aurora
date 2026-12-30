@@ -208,6 +208,10 @@ function readPosition(child: BackupChild): PlaybackPositionData | null {
     };
 }
 
+/** What the backup says of a category; taken off there, it shows. */
+export const isHiddenThere = ({ value }: Pick<BackupChild, 'value'>): boolean =>
+    value?.['hidden'] === 1 || value?.['hidden'] === true;
+
 /**
  * No date on the phone's side: what a PC says anew of a category wins; what
  * it said already (`seen`) never undoes a choice made here since (4.5).
@@ -230,7 +234,7 @@ function unitedCategories(
         )
             continue;
         const key = `${child.type}/${xtreamId}`;
-        if (child.value?.['hidden'] === 1 || child.value?.['hidden'] === true)
+        if (isHiddenThere(child))
             hidden.set(key, {
                 categoryType:
                     child.type as XtreamBackupHiddenCategory['categoryType'],

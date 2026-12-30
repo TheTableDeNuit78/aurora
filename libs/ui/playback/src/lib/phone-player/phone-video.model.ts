@@ -1,3 +1,4 @@
+import type { ChannelDrmClearKeys } from '@iptvnator/shared/interfaces';
 import type { PlayerDecoding } from '../player-controls/player-controls.model';
 import type { SubtitleCuePicture } from '../web-video-support/web-video-subtitle-pictures';
 
@@ -121,6 +122,10 @@ export interface PhoneVideoFilm {
     readonly headers?: FilmHeaders;
     /** In pieces behind a list (`.m3u8`), whatever its address ends with. */
     readonly list?: boolean;
+    /** The same, behind a DASH one (`.mpd`, 4.23). */
+    readonly dash?: boolean;
+    /** What opens a protected one (ClearKey), as its channel's list says it. */
+    readonly keys?: ChannelDrmClearKeys;
     /** Seconds: opened there at once, never at 0 and then moved. */
     readonly at: number;
     /** Seconds, as the page knows it, for when its server says none; 0: no. */

@@ -1,4 +1,5 @@
 import {
+    classifyShakaPlaybackIssue,
     createPlaybackDiagnostic,
     createPlaybackSourceMetadata,
     InlinePlaybackPlayer,
@@ -7,6 +8,10 @@ import {
     type PlaybackDiagnostic,
     PlaybackDiagnosticCode,
     PlaybackDiagnosticSource,
+    SHAKA_ERROR_CATEGORY,
+    SHAKA_ERROR_CODE,
+    SHAKA_ERROR_SEVERITY,
+    ShakaPlaybackDisposition,
 } from '@iptvnator/playback/util';
 import {
     AUDIO_RELAY_SILENCE_SECONDS,
@@ -105,14 +110,15 @@ describe('PhoneFilms: which films Android’s player takes (4.19)', () => {
         forgetNoPictureFilms();
     });
 
+    const metadata = createPlaybackSourceMetadata({
+        url: FILM,
+        player: InlinePlaybackPlayer.Html5,
+    });
     const failure = (code: PlaybackDiagnosticCode) =>
         createPlaybackDiagnostic({
             code,
             source: PlaybackDiagnosticSource.Native,
-            metadata: createPlaybackSourceMetadata({
-                url: FILM,
-                player: InlinePlaybackPlayer.Html5,
-            }),
+            metadata,
         });
     const UNREADABLE = failure(PlaybackDiagnosticCode.UnsupportedContainer);
 
@@ -313,6 +319,38 @@ describe('PhoneFilms: which films Android’s player takes (4.19)', () => {
         expect(by).toBe('phone');
         expect(films.makesUpFor(cut)).toBe(false);
         expect(askPlace).not.toHaveBeenCalled();
+        expect(play).toHaveBeenCalledTimes(2);
+    });
+
+    // APK-MOBILE.md, 4.23: Shaka has one word for a server that lets no page read it, and for one out of reach.
+    it('a DASH that never answered the page is Android’s to ask, its place first; refused, or cut once it was read, it is not', async () => {
+        const { BAD_HTTP_STATUS, HTTP_ERROR } = SHAKA_ERROR_CODE;
+        const stops = (code: number) =>
+            classifyShakaPlaybackIssue(
+                {
+                    code,
+                    category: SHAKA_ERROR_CATEGORY.NETWORK,
+                    severity: SHAKA_ERROR_SEVERITY.CRITICAL,
+                },
+                metadata,
+                ShakaPlaybackDisposition.Terminal
+            ) as PlaybackDiagnostic;
+        play();
+        expect(films.makesUpFor(stops(BAD_HTTP_STATUS))).toBe(false);
+        element = { readyState: 4, currentTime: 62 };
+        expect(films.makesUpFor(stops(HTTP_ERROR))).toBe(false);
+        expect(askPlace).not.toHaveBeenCalled();
+
+        element = { readyState: 0, currentTime: 0 };
+        expect(films.makesUpFor(stops(HTTP_ERROR))).toBe(true);
+        expect(askPlace).toHaveBeenCalledTimes(1);
+        await answered();
+        expect(play).toHaveBeenLastCalledWith(WANTED);
+        expect(by).toBe('phone');
+
+        // Out of Android's reach too: that is said, and nothing opens again.
+        const cut = failure(PlaybackDiagnosticCode.NetworkError);
+        expect(films.makesUpFor(cut)).toBe(false);
         expect(play).toHaveBeenCalledTimes(2);
     });
 

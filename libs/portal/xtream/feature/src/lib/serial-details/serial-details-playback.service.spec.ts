@@ -267,9 +267,8 @@ describe('episode start on a full account', () => {
         startFilm.mockReset();
         const play = (id: number) => {
             service.playEpisode(episode(id));
-            const [, stands, draw, replaced] =
-                startFilm.mock.calls.slice(-1)[0];
-            return { stands, draw, replaced };
+            const [, stands, draw] = startFilm.mock.calls.slice(-1)[0];
+            return { stands, draw };
         };
 
         const first = play(1001);
@@ -284,13 +283,8 @@ describe('episode start on a full account', () => {
             expect.objectContaining({ contentXtreamId: 1002 })
         );
 
-        // 5-EPISODE-VOISIN-DEMANDE-APRES-LE-DESSIN-F2: the one its player
-        // reads goes for the next, none before a first player.
-        expect(second.replaced).toBeUndefined();
         // The one drawn failed: not the one on its way.
         const third = play(1001);
-        expect(third.replaced).toBe(service.inlinePlayback()?.streamUrl);
-        expect(third.replaced).toMatch(/1002\.mp4$/);
         service.handleInlinePlaybackFailed();
         expect(third.stands()).toBe(true);
         service.closeInlinePlayer();

@@ -1,4 +1,5 @@
 import { asHead, keyOf } from './provider-catalog-head';
+import { providerNewTitlesKey } from './provider-new-titles';
 import { PROVIDER_RECENT_TYPES, providerRecentKey } from './provider-recent';
 import {
     PWA_CATALOG_OBJECT_STORE,
@@ -7,8 +8,8 @@ import {
 import { XTREAM_CONTENT_TYPES } from './xtream-data-source.interface';
 
 /**
- * The lists of an account that leaves, every part of them, and its newest
- * titles kept beside (3.42).
+ * The lists of an account that leaves, every part of them, and what is kept
+ * beside: its newest titles (3.42) and those of its last update (4.68).
  */
 export function dropKeptLists(
     database: IDBDatabase,
@@ -36,7 +37,9 @@ export function dropKeptLists(
                 kept.delete(key);
             };
         }
-        for (const type of PROVIDER_RECENT_TYPES)
+        for (const type of PROVIDER_RECENT_TYPES) {
             kept.delete(providerRecentKey(playlistId, type));
+            kept.delete(providerNewTitlesKey(playlistId, type));
+        }
     });
 }

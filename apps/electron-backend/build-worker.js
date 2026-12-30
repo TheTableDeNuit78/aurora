@@ -170,6 +170,12 @@ async function buildWorker() {
                         __dirname,
                         '../../libs/shared/interfaces/src/lib/replaced-titles.ts'
                     ),
+                    // Another account's titles (account-takeover.operations.ts).
+                    '@iptvnator/shared/interfaces/account-takeover-match':
+                        path.join(
+                            __dirname,
+                            '../../libs/shared/interfaces/src/lib/account-takeover-match.ts'
+                        ),
                     '@iptvnator/shared/interfaces': path.join(
                         __dirname,
                         '../../libs/shared/interfaces/src/index.ts'

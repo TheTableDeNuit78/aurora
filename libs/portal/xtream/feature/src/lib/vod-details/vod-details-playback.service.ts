@@ -472,16 +472,11 @@ export class VodDetailsPlaybackService {
             let drawn = false;
             // 5-ACCUEIL-LIRE-UN-FILM-DE-LA-VITRINE-129MS-F4: asked before its
             // player is drawn, which takes the film on its way.
-            await this.filmAhead.start(
-                shown,
-                stands,
-                () => {
-                    this.recordView(shown);
-                    this.applyPlayback(shown);
-                    drawn = true;
-                },
-                this.inlinePlayback()?.streamUrl
-            );
+            await this.filmAhead.start(shown, stands, () => {
+                this.recordView(shown);
+                this.applyPlayback(shown);
+                drawn = true;
+            });
             return drawn;
         } finally {
             this.pendingStart.settle(startId);

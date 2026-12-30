@@ -657,7 +657,17 @@ describe('HtmlVideoPhone: the phone app’s player, and its tracks in our menus 
         });
 
         const PROGRAMME = [{ title: '', startSeconds: 0, endSeconds: 3600 }];
-        const WANTED = { 'user-agent': 'MAG250' };
+        const WANTED = { http: { 'user-agent': 'MAG250' } };
+        const headers = { 'User-Agent': 'MAG250' };
+        const keys = { ['0'.repeat(32)]: 'f'.repeat(32) };
+        const locked = (supported: boolean) => ({
+            drm: { licenseType: 'clearkey', clearKeys: keys, supported },
+        });
+        /** What Android is told of the ones it plays, by the end of their address. */
+        const SAID: Record<string, Partial<PhoneVideoFilm>> = {
+            m3u8: { headers, list: true },
+            mpd: { dash: true, keys },
+        };
         const DOWNLOADED = `http://127.0.0.1:4500/film/${'a'.repeat(24)}/1.mkv`;
         it.each([
             [CHANNEL, true, Infinity, PROGRAMME, {}],
@@ -665,16 +675,29 @@ describe('HtmlVideoPhone: the phone app’s player, and its tracks in our menus 
             // Watched again (6.5): as long as its programme, or as it was before.
             ['http://provider.test/timeshift/1.ts', true, 3600, PROGRAMME, {}],
             ['http://provider.test/timeshift/1.ts', true, 900, null, {}],
-            // The page cannot send what its provider wants (4.22), and Android reads no DASH.
+            // The page cannot send what its provider wants (4.22), nor Android open what ClearKey did not lock (4.23).
             ['http://provider.test/live/2.m3u8', true, Infinity, null, WANTED],
-            ['http://provider.test/live/2.mpd', false, NaN, null, WANTED],
+            [
+                'http://provider.test/live/2.mpd',
+                true,
+                Infinity,
+                null,
+                locked(true),
+            ],
+            [
+                'http://provider.test/live/3.mpd',
+                false,
+                NaN,
+                null,
+                locked(false),
+            ],
             [DOWNLOADED, true, 900, null, WANTED],
         ])('%s, seen mute, is Android’s to play: %s, %s s long', (...one) => {
-            const [url, takes, length, segments, http] = one;
+            const [url, takes, length, segments, more] = one;
             live = url.includes('/live/');
             rememberSoundlessFilm(url);
             const player = {
-                channel: { url, http },
+                channel: { url, ...more },
                 isLive: () => live,
                 knownDurationSeconds: () => 900,
                 timelineSegments: () => segments,
@@ -694,13 +717,11 @@ describe('HtmlVideoPhone: the phone app’s player, and its tracks in our menus 
             expect(films.start(url)).toBe(takes);
             const said = opens().map((order) => {
                 const [, , details] = order as [string, string, object];
-                const { headers, list } = details as PhoneVideoFilm;
-                return { headers, list };
+                const { headers, list, dash, keys } = details as PhoneVideoFilm;
+                return { headers, list, dash, keys };
             });
-            const more = url.endsWith('.m3u8')
-                ? { headers: { 'User-Agent': 'MAG250' }, list: true }
-                : {};
-            expect(said).toEqual(takes ? [more] : []);
+            const [end] = url.split('.').slice(-1);
+            expect(said).toEqual(takes ? [SAID[end] ?? {}] : []);
             report({ at: 2 });
             expect(video.duration).toBe(length);
             films.destroy();

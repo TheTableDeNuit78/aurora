@@ -7,6 +7,8 @@ import {
     Injector,
 } from '@angular/core';
 import {
+    type AccountTakeoverChoice,
+    type AccountTakeoverPreview,
     type VodSourceCandidateRow,
     AURORA_CATALOG_PATH,
     type AuroraCatalogType,
@@ -52,6 +54,7 @@ import {
     XtreamOperationOptions,
     XtreamCategoryFromDb,
     XtreamContentItem,
+    XtreamNewTitlesHeld,
     XtreamPcCategoryLists,
     XtreamPlayedContent,
     XtreamPlaylistData,
@@ -1615,6 +1618,33 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
     }
 
     /**
+     * 4.69: « Reprendre depuis un autre compte » in the phone app, which has
+     * no PC (`provider-account-takeover`). Both reject: the box says it.
+     */
+    async previewTakeover(
+        from: string,
+        to: string
+    ): Promise<AccountTakeoverPreview> {
+        const [takeover, { store }] = await Promise.all([
+            import('./provider-account-takeover'),
+            this.auroraCatalogKit(),
+        ]);
+        return takeover.previewPhoneTakeover(this, store, from, to);
+    }
+
+    async applyTakeover(
+        from: string,
+        to: string,
+        choices: readonly AccountTakeoverChoice[]
+    ): Promise<void> {
+        const [takeover, { store }] = await Promise.all([
+            import('./provider-account-takeover'),
+            this.auroraCatalogKit(),
+        ]);
+        await takeover.applyPhoneTakeover(this, store, from, to, choices);
+    }
+
+    /**
      * 4.15: « Préparer » in the phone app, the provider asked at once
      * (`provider-catalog-now`). `null`: it could not be. Never throws.
      */
@@ -1629,6 +1659,19 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         // « None kept », found before they came, is no longer true.
         this.forgetMissingLists(playlistId, types);
         return prepared ?? null;
+    }
+
+    /** 4.68: what the last update brought (`provider-new-titles`). */
+    async getNewTitles(
+        playlistId: string,
+        type: 'movie' | 'series'
+    ): Promise<XtreamNewTitlesHeld | null> {
+        if (!phoneApp()) return null;
+        const held = await this.withKeptLists(async (_, store) => {
+            const { readNewTitles } = await import('./provider-new-titles');
+            return readNewTitles(this, store, playlistId, type);
+        });
+        return held ?? { rows: [], categories: [] };
     }
 
     forgetMissingLists(

@@ -399,6 +399,9 @@
             "@iptvnator/shared/interfaces/replaced-titles": [
                 "libs/shared/interfaces/src/lib/replaced-titles.ts"
             ],
+            "@iptvnator/shared/interfaces/account-takeover-match": [
+                "libs/shared/interfaces/src/lib/account-takeover-match.ts"
+            ],
             "@iptvnator/shared/interfaces/phone-list-reader": [
                 "libs/shared/interfaces/src/lib/phone-list-reader.ts"
             ],

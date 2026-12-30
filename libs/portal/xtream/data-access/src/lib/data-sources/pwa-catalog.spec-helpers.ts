@@ -20,6 +20,8 @@ import {
     XtreamApiService,
     type XtreamCredentials,
 } from '../services/xtream-api.service';
+import { createXtreamDetailsAnswerCache } from '../stores/xtream-details-request-guard';
+import { XtreamKeptSheets } from '../stores/xtream-kept-sheets';
 import {
     PHONE_ARRIVALS,
     type PhoneArrivalsCheck,
@@ -228,6 +230,11 @@ export function loadCatalogPage({
                 },
             },
             { provide: PWA_CATALOG_STORE, useValue: store },
+            // The sheets opened since the page started: none.
+            {
+                provide: XtreamKeptSheets,
+                useValue: { answers: createXtreamDetailsAnswerCache() },
+            },
             ...(gate
                 ? [{ provide: PWA_CATALOG_RELOAD_GATE, useValue: gate }]
                 : []),

@@ -103,11 +103,16 @@ export class HtmlVideoPhoneFilms {
         const handedOver = this.films.changedHands();
         const length = this.length();
         const { channel } = this.player;
+        const kind = kindOf(channel);
         const headers = headersFor(channel);
         const film: PhoneVideoFilm = {
             ...{ url, at, length, language },
             ...(wantsHeaders(headers) && { headers }),
-            ...(kindOf(channel) === PlaybackSourceKind.Hls && { list: true }),
+            ...(kind === PlaybackSourceKind.Hls && { list: true }),
+            ...(kind === PlaybackSourceKind.Dash && {
+                dash: true,
+                keys: channel?.drm?.clearKeys,
+            }),
         };
         this.phone.start(film, this.bind, handedOver);
         return true;
@@ -117,12 +122,15 @@ export class HtmlVideoPhoneFilms {
     private reachable(): string | null {
         const { channel } = this.player;
         const kind = kindOf(channel);
-        // Android's reads no DASH here.
-        if (kind === PlaybackSourceKind.Dash) return null;
-        // A channel in pieces is the page's, unless it cannot ask for it (4.22).
+        const isDash = kind === PlaybackSourceKind.Dash;
+        // Protected by another than ClearKey: the page says by which (4.23).
+        if (isDash && channel?.drm?.supported === false) return null;
+        // A channel in pieces is the page's, unless it cannot ask for it (4.22):
+        // in DASH, it only knows once it tried (`neverAnswered`).
         const isPages =
             this.player.isLive() &&
             kind !== PlaybackSourceKind.MpegTs &&
+            !isDash &&
             !wantsHeaders(headersFor(channel));
         return isPages ? null : addressOf(channel);
     }

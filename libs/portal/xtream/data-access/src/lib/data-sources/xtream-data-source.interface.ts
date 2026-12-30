@@ -126,6 +126,13 @@ export interface XtreamContentItem {
     playlist_name?: string;
 }
 
+/** An update's titles of one type, under his box and his categories (4.68). */
+export interface XtreamNewTitlesHeld {
+    /** The newest first. */
+    readonly rows: readonly XtreamContentItem[];
+    readonly categories: readonly XtreamCategory[];
+}
+
 /** Shared history can arrive before its native catalog row exists. */
 export interface XtreamRecentItem extends Omit<XtreamContentItem, 'id'> {
     id: number | null;
@@ -469,6 +476,16 @@ export interface IXtreamDataSource {
      * `null`: a plain web page, or nothing put. Never throws.
      */
     getPcRecentlyAdded?(french: boolean): Promise<AuroraRecentLists | null>;
+
+    /**
+     * 4.68: the phone app's only — the titles its last update brought, for the
+     * « Nouveautés » page; `null`: anywhere else, the database has them. Never
+     * throws.
+     */
+    getNewTitles?(
+        playlistId: string,
+        type: 'movie' | 'series'
+    ): Promise<XtreamNewTitlesHeld | null>;
 
     // =========================================================================
     // Recently Viewed Operations
