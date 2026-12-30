@@ -812,7 +812,8 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
 
         // C745 B (Hugo, 29 déc. 2026 à 19:31) : VLC fermé, Aurora reprend sa
         // place. L'app la dit à la page qui l'écoute ; notre lecteur fermé (le
-        // ‹ le met en mini, ✕ le ferme), la fiche la montre.
+        // ‹ le met en mini, ✕ le ferme), la fiche la montre : 50 min vues sur
+        // 2 h.
         expect(dits.map(([ordre]) => ordre)).toContain('hearsOtherPlayer');
         await page.evaluate(
             ([film, at]) =>
@@ -828,7 +829,7 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
         );
         await retour(page).tap();
         await fermerLeMini(page);
-        await expect(lire).toContainText('50:00');
+        await expect(lire).toContainText('il reste 1 h 10 min');
     });
 
     // La 5, 8 déc. 2026 à 06:36 : la liste des épisodes de la fiche passait

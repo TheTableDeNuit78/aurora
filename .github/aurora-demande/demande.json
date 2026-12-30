@@ -1,237 +1,96 @@
 {
- "source": "730ca0c06923496e727f0627039828e256add8cc",
+ "source": "1e26b67a702b8d6fa09d713fd6e5d25eeef47fb7",
  "lots": [
   "commit",
-  "vlc-fausses.cjs",
-  "vlc-e2e.json"
+  "settings-hidden-titles.component.spec.ts",
+  "settings-general-section.component.spec.ts",
+  "titres-vlc-e2e.json"
  ],
- "base": "e1eb52649daf3bcecb58903c3a53240963651a68",
+ "base": "11820e86adfc4226f35576809b81e0a6cd1e7362",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
+   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "machine": 1
+   "images": [
+    "titres-masques-telephone-apres.png"
+   ],
+   "captures": "apres"
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
+   "sorte": "web",
+   "telephone": false
   }
  ],
- "fausses": [],
+ "fausses": [
+  {
+   "id": "titres-ancien",
+   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "tout l'ancien code (l'image d'avant)",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+    "de": 304,
+    "a": 321
+   },
+   "images": [
+    "titres-masques-telephone-avant.png"
+   ],
+   "captures": "avant"
+  },
+  {
+   "id": "titres-380",
+   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "la liste demande 380 points",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+    "de": 304,
+    "a": 321
+   }
+  },
+  {
+   "id": "titres-nom",
+   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "un nom long finit par « … »",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+    "de": 304,
+    "a": 321
+   }
+  },
+  {
+   "id": "titres-bouton",
+   "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "« Réafficher » plus bas que le doigt",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+    "de": 349,
+    "a": 350
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/api/main.preload.lifecycle.spec.ts",
-   "apps/electron-backend/src/app/events/other-player.events.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/phone-other-player-return.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback-start.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.phone-probe.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-title-memory.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.resume.spec.ts"
+   "apps/web/src/app/settings/settings-general-section.component.spec.ts",
+   "apps/web/src/app/settings/settings-hidden-titles.component.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "vlc-1",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/phone-other-player-return.spec.ts"
-    ],
-    "tombe": "is seen to its end when VLC forgot the place",
-    "dit": "un film mené au bout retombe à zéro"
-   },
-   {
-    "id": "vlc-2",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/phone-other-player-return.spec.ts"
-    ],
-    "tombe": "no place, a second before what was left",
-    "dit": "zéro se dit « Vu » même fermé aussitôt"
-   },
-   {
-    "id": "vlc-3",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/phone-other-player-return.spec.ts"
-    ],
-    "tombe": "no place, long after what was left",
-    "dit": "zéro se dit « Vu » le lendemain"
-   },
-   {
-    "id": "vlc-4",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/phone-other-player-return.spec.ts"
-    ],
-    "tombe": "the clip of a provider that refuses",
-    "dit": "la vidéo de refus du fournisseur s’écrit"
-   },
-   {
-    "id": "vlc-5",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/phone-other-player-return.spec.ts"
-    ],
-    "tombe": "asks for what the app holds once it hears it",
-    "dit": "la page ne dit pas qu’elle écoute"
-   },
-   {
-    "id": "vlc-6",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/phone-other-player-return.spec.ts"
-    ],
-    "tombe": "keeps the place when the history refuses the film",
-    "dit": "l’historique en panne emporte l’annonce"
-   },
-   {
-    "id": "vlc-7",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/phone-other-player-return.spec.ts"
-    ],
-    "tombe": "writes where a film stopped, enters it in the history and says so",
-    "dit": "la fiche ouverte n’en sait rien"
-   },
-   {
-    "id": "vlc-8",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/phone-other-player-return.spec.ts"
-    ],
-    "tombe": "enters an episode under its series",
-    "dit": "un épisode entre sous son numéro à lui"
-   },
-   {
-    "id": "vlc-9",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/phone-other-player-return.spec.ts"
-    ],
-    "tombe": "leaves a newer place, and another order",
-    "dit": "une place plus neuve est écrasée"
-   },
-   {
-    "id": "vlc-10",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback-start.spec.ts"
-    ],
-    "tombe": "with what it takes to come back",
-    "dit": "la fiche ne confie pas le film"
-   },
-   {
-    "id": "vlc-11",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.spec.ts"
-    ],
-    "tombe": "hands the episode « Lire » plays to the phone’s other player",
-    "dit": "la durée de l’épisode est perdue"
-   },
-   {
-    "id": "vlc-12",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.spec.ts"
-    ],
-    "tombe": "a place that moved while the player was open",
-    "dit": "le lecteur fermé garde l’ancienne place"
-   },
-   {
-    "id": "vlc-13",
-    "specs": [
-     "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.phone-probe.spec.ts"
-    ],
-    "tombe": "hands the video to another player where it was",
-    "dit": "l’écran d’erreur ne confie pas le film"
-   },
-   {
-    "id": "vlc-14",
-    "specs": [
-     "libs/ui/playback/src/lib/player-controls/player-controls.component.resume.spec.ts"
-    ],
-    "tombe": "that player closed, this one goes on from there",
-    "dit": "un autre film rendu déplace celui qui joue"
-   },
-   {
-    "id": "vlc-15",
-    "specs": [
-     "apps/electron-backend/src/app/events/other-player.events.spec.ts"
-    ],
-    "tombe": "is said a last time when another file plays in its window",
-    "dit": "PC : un autre fichier écrit sa place sur le film"
-   },
-   {
-    "id": "vlc-16",
-    "specs": [
-     "apps/electron-backend/src/app/events/other-player.events.spec.ts"
-    ],
-    "tombe": "is said once it plays, each half minute of it, and as VLC is closed",
-    "dit": "PC : la dernière place se perd quand VLC se ferme"
-   },
-   {
-    "id": "vlc-17",
-    "specs": [
-     "apps/electron-backend/src/app/events/other-player.events.spec.ts"
-    ],
-    "tombe": "is asked of this PC alone, with a password of the moment",
-    "dit": "PC : la place se lit de tout son réseau"
-   },
-   {
-    "id": "vlc-18",
-    "specs": [
-     "apps/electron-backend/src/app/events/other-player.events.spec.ts"
-    ],
-    "tombe": "is asked of this PC alone, with a password of the moment",
-    "dit": "PC : la place se lit sans mot de passe"
-   },
-   {
-    "id": "vlc-19",
-    "specs": [
-     "apps/electron-backend/src/app/events/other-player.events.spec.ts"
-    ],
-    "tombe": "is said to nobody once Aurora’s window is gone",
-    "dit": "PC : la fenêtre d’Aurora fermée, elle est écrite quand même"
-   },
-   {
-    "id": "vlc-20",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/phone-other-player-return.spec.ts"
-    ],
-    "tombe": "writes each place his PC says",
-    "dit": "PC : l’historique se remplit toutes les demi-minutes"
-   },
-   {
-    "id": "vlc-21",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback-start.spec.ts"
-    ],
-    "tombe": "opens the only player there from where the film was left",
-    "dit": "PC : deux films, chaque place écrite deux fois"
-   }
-  ],
+  "fausses": [],
   "formes": [
-   "apps/electron-backend/src/app/api/main.preload.lifecycle.spec.ts",
-   "apps/electron-backend/src/app/api/main.preload.ts",
-   "apps/electron-backend/src/app/events/other-player.events.spec.ts",
-   "apps/electron-backend/src/app/events/other-player.events.ts",
-   "apps/electron-backend/src/app/services/other-player/other-player.ts",
-   "apps/electron-backend/src/app/services/other-player/vlc-place.ts",
-   "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
-   "apps/web/src/main.ts",
-   "libs/portal/shared/util/src/lib/phone-film.ts",
-   "libs/portal/xtream/data-access/src/index.ts",
-   "libs/portal/xtream/data-access/src/lib/pc-other-player-return.ts",
-   "libs/portal/xtream/data-access/src/lib/phone-other-player-return.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/phone-other-player-return.ts",
-   "libs/portal/xtream/feature/src/lib/other-player/other-player.service.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback-start.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-recent-history.ts",
-   "libs/shared/interfaces/src/index.ts",
-   "libs/shared/interfaces/src/lib/electron-api.interface.ts",
-   "libs/shared/interfaces/src/lib/ipc-commands.ts",
-   "libs/shared/interfaces/src/lib/phone-other-player.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.phone-probe.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-resume.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-title-memory.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.resume.spec.ts"
+   "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts"
   ]
  }
 }

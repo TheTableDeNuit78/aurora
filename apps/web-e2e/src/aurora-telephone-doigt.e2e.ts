@@ -611,6 +611,19 @@ test.describe('@telephone chaque bouton se touche sur 48 points, chaque texte ti
     test('les Réglages', async ({ page, request }) => {
         test.setTimeout(180_000);
         await preparer(page, request);
+        // Treize titres masqués : douze « Réafficher », puis « Voir les 1
+        // autres » (4.56).
+        await page.evaluate(() =>
+            localStorage.setItem(
+                'aurora-hidden-titles',
+                JSON.stringify(
+                    Array.from({ length: 13 }, (_, n) => ({
+                        type: n % 2 ? 'series' : 'vod',
+                        name: `Un titre masqué, le numéro ${n + 1}`,
+                    }))
+                )
+            )
+        );
         const sections = [
             'general',
             'appearance',
