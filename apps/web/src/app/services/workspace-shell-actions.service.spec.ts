@@ -138,8 +138,10 @@ describe('AppWorkspaceShellActionsService — the add dialogs', () => {
 
         it('says it listens, then opens on the text, to be recognised there', async () => {
             expect(tell).toHaveBeenCalledWith('hearsSharedList');
-            // With it, where VLC left a film: one load of main.ts for both.
+            // With it, where VLC left a film, and the night: one load of
+            // main.ts for all.
             expect(tell).toHaveBeenCalledWith('hearsOtherPlayer');
+            expect(tell).toHaveBeenCalledWith('nightReady');
             // Another order, of the very shape of a share: it opens nothing.
             hear({ detail: { order: 'calm', args: ['not shared', null] } });
             const text = 'http://tv.example/liste.m3u';

@@ -1,116 +1,49 @@
 {
- "source": "67b1c97c6f7f2466fca1acaff51c4e42c2e145a9",
+ "source": "30dde86b17be5bba7c634ae364e35819fe6d8feb",
  "lots": [
   "commit",
-  "fausses.cjs"
+  "player-controls.component.media-keys.spec.ts",
+  "e2e.json"
  ],
- "base": "9551e10beb66bb30e07509c70bd018b5e4d4f6ee",
+ "base": "f3ca571143e327b5744c690d65f5dde268a1e6ee",
  "copie": null,
- "verts": [],
- "fausses": [],
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "captures": "apres",
+   "images": [
+    "glisser-chaine-telephone-apres.png"
+   ]
+  }
+ ],
+ "fausses": [
+  {
+   "id": "avant-nom-chaine",
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "la place d'avant, pour son image : l'essai y tombe exprès",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+    "de": 485,
+    "a": 486
+   },
+   "captures": "avant",
+   "images": [
+    "glisser-chaine-telephone-avant.png"
+   ]
+  }
+ ],
  "petits": {
   "verts": [
-   "apps/web/src/app/phone-night.spec.ts",
-   "apps/web/src/app/xtream-waited-arrivals.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-wait.component.spec.ts"
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "avis-1",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
-    ],
-    "tombe": "from half his period on, the oldest first",
-    "dit": "la nuit ne regarde pas ce qui est arrivé"
-   },
-   {
-    "id": "avis-2",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
-    ],
-    "tombe": "a provider that gives nothing is left at once",
-    "dit": "arrêtée, la nuit regarde quand même"
-   },
-   {
-    "id": "avis-3",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
-    ],
-    "tombe": "from half his period on, the oldest first",
-    "dit": "la nuit ne se dit pas à la page"
-   },
-   {
-    "id": "avis-4",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
-    ],
-    "tombe": "the app asleep: its own lists change",
-    "dit": "le matin, l’app endormie ne redit rien"
-   },
-   {
-    "id": "avis-5",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
-    ],
-    "tombe": "the app asleep: its own lists change",
-    "dit": "un film laissé ouvert tient la nuit"
-   },
-   {
-    "id": "avis-6",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
-    ],
-    "tombe": "what the night finds behind a film is said at its end",
-    "dit": "la page juge avant le film ce que la nuit a trouvé pendant"
-   },
-   {
-    "id": "avis-7",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
-    ],
-    "tombe": "what the night finds behind a film is said at its end",
-    "dit": "la nuit et le retour regardent en même temps"
-   },
-   {
-    "id": "avis-8",
-    "specs": [
-     "apps/web/src/app/xtream-waited-arrivals.spec.ts"
-    ],
-    "tombe": "at night, told to Android, nothing on the screen",
-    "dit": "la nuit parle à l’écran"
-   },
-   {
-    "id": "avis-9",
-    "specs": [
-     "apps/web/src/app/xtream-waited-arrivals.spec.ts"
-    ],
-    "tombe": "at night, told to Android, nothing on the screen",
-    "dit": "chaque nuit redit les épisodes d’avant"
-   },
-   {
-    "id": "avis-10",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/search-results/search-wait.component.spec.ts"
-    ],
-    "tombe": "in the phone app too, which updates its lists itself",
-    "dit": "l’accord n’est jamais demandé"
-   }
-  ],
+  "fausses": [],
   "formes": [
-   "apps/web/src/app/xtream-daily-update.ts",
-   "apps/web/src/app/xtream-new-episodes.ts",
-   "apps/web/src/app/xtream-phone-arrivals.ts",
-   "apps/web/src/app/xtream-waited-arrivals.spec.ts",
-   "apps/web/src/app/xtream-waited-arrivals.ts",
-   "apps/web/src/assets/i18n/en.json",
-   "apps/web/src/assets/i18n/fr.json",
-   "libs/portal/xtream/data-access/src/lib/data-sources/phone-arrivals.token.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-arrivals.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-night.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-wait.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-wait.component.ts"
+   "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls-phone.scss"
   ]
  }
 }

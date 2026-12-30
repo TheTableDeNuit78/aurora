@@ -1,5 +1,6 @@
 import type { Injector } from '@angular/core';
 import { hearOtherPlayer } from '@iptvnator/portal/xtream/phone-other-player-return';
+import { hearNight } from '../phone-night';
 import { hearSharedList } from './phone-shared-list';
 
 /**
@@ -15,4 +16,6 @@ export function hearPhoneApp(page: Window, injector: Injector): void {
     hearOtherPlayer(page, injector);
     // « Partager » to Aurora (`SharedList.java`).
     hearSharedList(page, injector);
+    // Its catalog asked again at night (6.4, `NightUpdate.java`).
+    hearNight(page, injector);
 }

@@ -257,10 +257,10 @@
             "ecran": "films-defiler-1",
             "tour": 1,
             "mesure": "contenu",
-            "coutMax": 20,
+            "coutMax": 40,
             "reduitMax": 49,
-            "mesure_du": "exe 913a82213a, 29 déc. 2026, de 09:35 à 10:13 : sans animations 29, plafond 77 → 49. Avant : exe 76633c9e5e, 25/12/2026 à 09:28 : normal 57 (40–58), sans animations 57 (56–64)",
-            "raison": "29 déc. 2026 : baissé à la dernière mesure plus un sixième, 20 ms au moins (Hugo #386). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "mesure_du": "exe a78c83a17f, 30 déc. 2026, de 06:41 à 07:00, avec les deux passages de l'exe 913a82213a du 29 déc. 2026 : neuf relevés de chaque façon, coût des animations 20. Avant : exe 913a82213a, 29 déc. 2026, de 09:35 à 10:13 : sans animations 29, plafond 77 → 49. Avant : exe 76633c9e5e, 25/12/2026 à 09:28 : normal 57 (40–58), sans animations 57 (56–64)",
+            "raison": "30 déc. 2026 : coutMax relevé de 20 à 40, le coût mesuré plus 20 ms : 20 ms de marge en tout, sur un coût de 20, tombaient au hasard ; le temps sans animations n'a pas bougé (30 pour 49) et sa limite reste. Avant : 29 déc. 2026 : baissé à la dernière mesure plus un sixième, 20 ms au moins (Hugo #386). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Films, faire venir la suite de la liste, une 2e fois",
@@ -400,10 +400,10 @@
             "ecran": "series-fiche-ouvrir",
             "tour": 1,
             "mesure": "complet",
-            "coutMax": 20,
+            "coutMax": 28,
             "reduitMax": 719,
-            "mesure_du": "exe 913a82213a, 29 déc. 2026, de 09:35 à 10:13 : sans animations 616, plafond 882 → 719 ; coût des fondus 0, plafond 239 → 20. Avant : exe 76633c9e5e, 25/12/2026 à 09:28 : normal 961 (945–991), sans animations 756 (756–801)",
-            "raison": "29 déc. 2026 : baissé à la dernière mesure plus un sixième, 20 ms au moins (Hugo #386). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "mesure_du": "exe a78c83a17f, 30 déc. 2026, de 06:41 à 07:00, avec les deux passages de l'exe 913a82213a du 29 déc. 2026 : neuf relevés de chaque façon, coût des animations 8. Avant : exe 913a82213a, 29 déc. 2026, de 09:35 à 10:13 : sans animations 616, plafond 882 → 719 ; coût des fondus 0, plafond 239 → 20. Avant : exe 76633c9e5e, 25/12/2026 à 09:28 : normal 961 (945–991), sans animations 756 (756–801)",
+            "raison": "30 déc. 2026 : coutMax relevé de 20 à 28, le coût mesuré plus 20 ms : posé le 29 déc. sur un coût de 0 lu en deux passages ; le temps sans animations a baissé (616 → 593) et sa limite reste. Avant : 29 déc. 2026 : baissé à la dernière mesure plus un sixième, 20 ms au moins (Hugo #386). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Séries, quitter une fiche",

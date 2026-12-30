@@ -477,6 +477,12 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
                 expect(place.x).toBeGreaterThanOrEqual(0);
                 expect(place.x + place.width).toBeLessThanOrEqual(DEBOUT.width);
                 expect(place.height).toBeLessThan(50);
+                // Au-dessus de Lecture, jamais dessus
+                // (DEFAUT-TELEPHONE-NOM-CHAINE-SUR-LECTURE-F1).
+                const lecture = await boite(
+                    lecteur(page).locator('.player-controls__play')
+                );
+                expect(place.y + place.height).toBeLessThanOrEqual(lecture.y);
             };
             await glisser(page, [0.7, 0.5, 0.3], nommee, [0.5, 0.68]);
             await expect(bulle).toHaveCount(0);

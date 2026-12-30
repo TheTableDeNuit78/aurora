@@ -26,9 +26,10 @@ import {
 pinBaseHref(document);
 // The first frame in Aurora's colours and typeface (`early-theme.ts`).
 applyEarlyTheme(window);
+const inPhoneApp = 'AuroraPhone' in window;
 // The mobile app asks its PC for nothing (4.51), nor joins one: a page served
 // by the PC does.
-const pcPage = !window.electron && !('AuroraPhone' in window);
+const pcPage = !window.electron && !inPhoneApp;
 // The PC's copied address pasted into this open tab joins too (T3).
 if (pcPage) reloadOnQrCode(window);
 
@@ -50,43 +51,20 @@ const rendererRecovery =
         : import('./renderer-reload').then(({ prepareRendererReload }) =>
               prepareRendererReload(window, restoredHref)
           );
-// Where the page was when the phone app was closed, its steps back included
-// (`Reopen.java`), then the film that played over them; a failure here must
-// never keep the page from opening.
-const phoneSteps =
-    'AuroraPhone' in window
-        ? import('./app/phone-steps')
-              .then(({ keepPhoneSteps }) => keepPhoneSteps(window))
-              .catch(() => undefined)
-        : undefined;
-const phoneFilm =
-    'AuroraReopenFilm' in window
-        ? Promise.all([import('./app/phone-reopen'), phoneSteps])
-              .then(([{ reopenPhoneFilm }]) => reopenPhoneFilm(window))
-              .catch(() => [])
-        : undefined;
-
-// The phone app's copy of what the page keeps (`SettingsCopy.java`): put back
-// before anything opens a database, when Android emptied the page. With it, the
-// pictures whose site moved (4.66), before the first one is asked.
-const phoneCopy =
-    'AuroraPhone' in window
-        ? import('./app/phone-copy')
-              .then(({ openPhoneCopy, showMovedPictures }) => {
-                  showMovedPictures(window);
-                  return openPhoneCopy(window);
-              })
-              .catch(() => undefined)
-        : undefined;
+// What the phone app does before anything opens; a failure here must never
+// keep the page from opening.
+const phoneStart = inPhoneApp
+    ? import('./app/phone-start')
+          .then(({ startInPhoneApp }) => startInPhoneApp(window))
+          .catch(() => [])
+    : undefined;
 
 // Angular ships only English locale data; the preferred language's data is a
 // lazy chunk. It is awaited before bootstrapping because the first route
 // renders dates with that locale, and a locale without data throws. English
 // (the default) resolves immediately.
 Promise.all([
-    phoneFilm,
-    phoneSteps,
-    phoneCopy,
+    phoneStart,
     preparePlayerLoading(),
     rendererRecovery,
     registerAppDateLocale(getInitialLanguage()),
@@ -121,14 +99,9 @@ Promise.all([
         if (pcPage && localStorage.getItem(QR_SYNC_PENDING_KEY))
             void enableSyncAfterQr(localStorage, syncLoaders(appRef.injector));
         // What the phone app hands the page: one load, whatever it hears.
-        if ('AuroraPhone' in window)
+        if (inPhoneApp)
             void import('./app/services/phone-app.lazy').then(
                 ({ hearPhoneApp }) => hearPhoneApp(window, appRef.injector)
-            );
-        // Its catalog asked again at night (6.4, `NightUpdate.java`).
-        if ('AuroraPhone' in window)
-            void import('./app/phone-night').then(({ hearNight }) =>
-                hearNight(window, appRef.injector)
             );
         // The mobile app linked before 4.52: what it shared stays with it.
         if (leftSourceConnection())
