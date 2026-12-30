@@ -8,6 +8,7 @@ import {
     expect,
     fillWorkspaceSearch,
     launchElectronApp,
+    leaveSettings,
     openSettings,
     resetMockServers,
     saveSettings,
@@ -215,7 +216,7 @@ async function expectWidestHeadingOnOneLine(
     await page.getByTestId('select-language').click();
     await page.getByTestId(widestLocale).click();
     await saveSettings(page);
-    await page.goBack();
+    await leaveSettings(page);
     await page.waitForURL(detailUrl);
     await expect(page.locator('[data-test-id="episodes-heading"]')).toHaveText(
         widestHeading,

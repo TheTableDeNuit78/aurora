@@ -1,190 +1,83 @@
-diff --git a/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts b/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts
-index baf3e18f2..ae4dd3bdc 100644
---- a/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts
-@@ -30,8 +30,6 @@ const COFFRE = 'faux-coffre';
- const SAUVEGARDE = 'aurora:phone-firebase';
- /** Ses catégories cachées, gardées dans l'app (`xtream-phone-categories.ts`). */
- const CATEGORIES = 'xtream-phone-categories';
--/** Ses gestes qui attendent de partir vers sa sauvegarde (`phone-gestures.ts`). */
--const GESTES = 'aurora:phone-firebase-gestures';
- const COMPTE = { username: 'marketing', password: 'marketing' };
- const TELEPHONE = { width: 390, height: 844 };
- /** Ce que l'app répond à « askApp » (AppPage.java). */
-@@ -626,9 +624,8 @@ test.describe('au téléphone tenu debout', () => {
-     test("@telephone dans l'app : connecté à sa sauvegarde Firebase depuis la Bienvenue, ses comptes et sa clé TMDB arrivent, sans le PC (l'app mobile, 4.2)", async ({
-         page,
-     }) => {
--        // La Bienvenue, la lecture, dix écrans rechargés, puis l'envoi de ses
--        // gestes, un toutes les 30 s au plus.
--        test.setTimeout(300_000);
-+        // La Bienvenue, la lecture, puis dix écrans rechargés.
-+        test.setTimeout(240_000);
-         // Le film en favori : mis sur le PC plus tard (4.65, plus bas).
-         const firebase = await servePhoneFirebase(page, 'favorites');
-         const tmdb = await servirTitres(page);
-@@ -880,28 +877,6 @@ test.describe('au téléphone tenu debout', () => {
-             await expect.poll(nombre, { timeout: 20_000 }).toBe(entier);
-         }
- 
--        await test.step('ses catégories changées ici partent aussi vers ses PC (5.1)', async () => {
--            await expect
--                .poll(
--                    () =>
--                        page.evaluate((cle) => {
--                            const kept = localStorage.getItem(cle) ?? '{}';
--                            const { marks } = JSON.parse(kept);
--                            return Object.keys(marks ?? {}).length;
--                        }, GESTES),
--                    { timeout: 60_000 }
--                )
--                .toBe(0);
--            const types = firebase.writes
--                .filter((place) => place.startsWith('categories/'))
--                .map((place) => place.split('/')[2]);
--            expect([...new Set(types)].sort()).toEqual([
--                'live',
--                'movies',
--                'series',
--            ]);
--        });
--
-         await test.step('un film mis en favori sur le PC : l’app rouverte le prend toute seule, ses Favoris ouverts (4.65)', async () => {
-             firebase.notYet.clear();
-             firebase.reads.length = 0;
-@@ -1025,8 +1000,6 @@ test.describe('au téléphone tenu debout', () => {
-                 timeout: 30_000,
-             });
-         });
--        // Rien d'autre n'y est écrit : ses gestes, et l'heure qui les date.
--        const branches = firebase.writes.map((place) => place.split('/')[0]);
--        expect([...new Set(branches)].sort()).toEqual(['categories', 'clock']);
-+        expect(firebase.writes).toEqual([]);
-     });
- });
-diff --git a/apps/web-e2e/src/phone-firebase.fixture.ts b/apps/web-e2e/src/phone-firebase.fixture.ts
-index 6e57aa8da..79e921293 100644
---- a/apps/web-e2e/src/phone-firebase.fixture.ts
-+++ b/apps/web-e2e/src/phone-firebase.fixture.ts
-@@ -9,9 +9,6 @@ import { join } from 'node:path';
-  * this password (`sendBackupMarks`, electron-backend). An Xtream account with
-  * a favourite film and a hidden category of films (4.5), an M3U list of two
-  * channels with one favourite, a TMDB key.
-- *
-- * What he does on the phone leaves for it (5.1): his writes are kept. Its
-- * streams open and stay silent: the app then reads each branch by itself.
-  */
- export const PHONE_BACKUP = {
-     apiKey: 'fake-web-api-key',
-@@ -28,39 +25,14 @@ const UID = 'phone-uid';
- const ID_TOKEN = 'phone-id-token';
- 
- export interface ServedPhoneFirebase {
--    /** Each place the page wrote, under its user's. */
-+    /** What the page tried to write there. */
-     readonly writes: string[];
--    /** Each branch read whole, in order, with its weight. */
-+    /** Each branch read, in order, with its weight. */
-     readonly reads: { readonly branch: string; readonly bytes: number }[];
-     /** What no PC has sent yet: empty, until it is taken out of here. */
-     readonly notYet: Set<string>;
+diff --git a/apps/web-e2e/src/aurora-telephone-voile.e2e.ts b/apps/web-e2e/src/aurora-telephone-voile.e2e.ts
+index b4dfc831c..2037c7a0c 100644
+--- a/apps/web-e2e/src/aurora-telephone-voile.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-voile.e2e.ts
+@@ -1,5 +1,4 @@
+ import type { APIRequestContext, Locator, Page } from '@playwright/test';
+-import { pictureForCase } from './case-picture.helpers';
+ import { expect, test } from './fixtures';
+ import { configureMockProviderBackend } from './provider-target-route';
+ import {
+@@ -189,44 +188,6 @@ async function imageDerriere(page: Page): Promise<void> {
+     expect(b?.height).toBeGreaterThan(56 + HEURE);
  }
  
--type Tree = Record<string, unknown>;
--
--const isTree = (value: unknown): value is Tree =>
--    typeof value === 'object' && value !== null;
--
--/** As Firebase's PATCH: each path to its place, `null` takes it off. */
--function write(backup: Tree, changes: Tree): void {
--    for (const [path, value] of Object.entries(changes)) {
--        const keys = path.split('/');
--        const last = keys.pop() as string;
--        let place = backup;
--        for (const key of keys) {
--            const inside = place[key];
--            place = isTree(inside) ? inside : ((place[key] = {}) as Tree);
--        }
--        if (value === null) delete place[last];
--        // Firebase's own time (`BackupClock`).
--        else
--            place[last] =
--                isTree(value) && value['.sv'] === 'timestamp'
--                    ? Date.now()
--                    : value;
--    }
+-/**
+- * Aucune ligne au pied de la barre : au bord de l'écran, où rien n'est écrit,
+- * la même couleur 4 px au-dessus et 4 px au-dessous (Hugo, 30 déc. 2026,
+- * #3316 : « en haut le fond semi-noir que je t'ai dit dans direct »).
+- */
+-async function sansLigne(page: Page): Promise<void> {
+-    await expect
+-        .poll(async () => {
+-            const image = await page.screenshot({
+-                clip: { x: 0, y: 56 + HEURE - 4, width: 4, height: 8 },
+-                scale: 'css',
+-            });
+-            return page.evaluate(
+-                async (octets) => {
+-                    const lue = await createImageBitmap(
+-                        new Blob([Uint8Array.from(octets)], {
+-                            type: 'image/png',
+-                        })
+-                    );
+-                    const toile = new OffscreenCanvas(lue.width, lue.height);
+-                    const encre = toile.getContext('2d');
+-                    encre?.drawImage(lue, 0, 0);
+-                    const [haut, bas] = [0, 7].map(
+-                        (y) => encre?.getImageData(1, y, 1, 1).data ?? []
+-                    );
+-                    const ecart = [0, 1, 2].map((i) =>
+-                        Math.abs(haut[i] - bas[i])
+-                    );
+-                    return Math.max(...ecart) <= 3
+-                        ? 'aucune ligne'
+-                        : `${haut.slice(0, 3)} puis ${bas.slice(0, 3)}`;
+-                },
+-                [...image]
+-            );
+-        })
+-        .toBe('aucune ligne');
 -}
 -
- /** Serves it to `page`, all but the branches `notYet`. */
- export async function servePhoneFirebase(
-     page: Page,
-@@ -71,7 +43,7 @@ export async function servePhoneFirebase(
-             join(__dirname, 'fixtures/phone-firebase-backup.json'),
-             'utf8'
-         )
--    ) as Tree;
-+    ) as Record<string, unknown>;
-     const served: ServedPhoneFirebase = {
-         writes: [],
-         reads: [],
-@@ -85,7 +57,6 @@ export async function servePhoneFirebase(
-         const headers = {
-             'Access-Control-Allow-Origin': '*',
-             'Access-Control-Allow-Headers': 'content-type',
--            'Access-Control-Allow-Methods': 'GET, PATCH, POST',
-         };
-         if (request.method() === 'OPTIONS')
-             await route.fulfill({ status: 204, headers });
-@@ -120,38 +91,25 @@ export async function servePhoneFirebase(
-                   };
-         })
-     );
--    await page.route(`${PHONE_BACKUP.databaseUrl}/**`, (route) => {
--        const { accept } = route.request().headers();
--        // Open, and silent, until the page closes it.
--        if (accept === 'text/event-stream') return;
--        return reply(route, (request) => {
-+    await page.route(`${PHONE_BACKUP.databaseUrl}/**`, (route) =>
-+        reply(route, (request) => {
-             const { pathname, searchParams } = new URL(request.url());
--            const [, users, uid, ...keys] = pathname
--                .replace(/[.]json$/, '')
--                .split('/')
--                .map(decodeURIComponent);
--            const his = users === 'users' && uid === UID;
--            const method = request.method();
--            const known = method === (keys.length === 0 ? 'PATCH' : 'GET');
--            if (!his || !known || searchParams.get('auth') !== ID_TOKEN)
-+            if (request.method() !== 'GET') {
-+                served.writes.push(`${request.method()} ${pathname}`);
-                 return { status: 401, json: { error: 'Permission denied' } };
--            if (method === 'PATCH') {
--                const changes = request.postDataJSON() as Tree;
--                served.writes.push(...Object.keys(changes));
--                write(backup, changes);
--                return { status: 200, json: null };
-             }
--            const [branch, ...inside] = keys;
--            let json: unknown = served.notYet.has(branch)
-+            const branch = new RegExp(`^/users/${UID}/([^/]+)[.]json$`).exec(
-+                pathname
-+            )?.[1];
-+            if (branch === undefined || searchParams.get('auth') !== ID_TOKEN)
-+                return { status: 401, json: { error: 'Permission denied' } };
-+            const json = served.notYet.has(branch)
-                 ? null
--                : backup[branch];
--            for (const key of inside)
--                json = isTree(json) ? json[key] : undefined;
--            json ??= null;
-+                : (backup[branch] ?? null);
-             const bytes = Buffer.byteLength(JSON.stringify(json));
--            if (inside.length === 0) served.reads.push({ branch, bytes });
-+            served.reads.push({ branch, bytes });
-             return { status: 200, json };
--        });
--    });
-+        })
-+    );
-     return served;
- }
+ /** Fait défiler `zone` de `haut` pixels (au moins 100 à défiler). */
+ async function defiler(zone: Locator, haut: number): Promise<void> {
+     expect(
+@@ -315,8 +276,6 @@ test.describe('@telephone la barre du haut, téléphone tenu debout', () => {
+         ).toBeVisible();
+         await claire(page);
+         await photoHeure(page, 'direct');
+-        await pictureForCase(page, 'direct-haut');
+-        await sansLigne(page);
+         await page.getByTestId('bar-favorites').tap();
+         await expect(page).toHaveURL(/\/workspace\/global-favorites/);
+         await claire(page);
+diff --git a/libs/ui/styles/_live-tiles-page.scss b/libs/ui/styles/_live-tiles-page.scss
+index 23b6249b2..88c557f73 100644
+--- a/libs/ui/styles/_live-tiles-page.scss
++++ b/libs/ui/styles/_live-tiles-page.scss
+@@ -158,14 +158,6 @@
+ // 16px): there, the grid has no gutter and the head keeps its 16px.
+ @mixin phone {
+     @media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+-        // The page starts at the bar's foot there: the PC's two halos, cut on
+-        // that line, made the bar above them look like a black band (Hugo,
+-        // 30 Dec 2026, #3310 and #3316: « enlever le fond semi-transparent »).
+-        // The app's ground runs on alone, as on the other screens.
+-        .live-all-items-content::before {
+-            content: none;
+-        }
+-
+         app-grid-list.live-all-items-grid {
+             padding-inline: 16px;
+ 

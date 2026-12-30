@@ -1,53 +1,49 @@
 {
- "source": "d9e401ff1d6baa63572d8ae57ffc7fc7cd8f52a8",
+ "source": "b3888933f95402cd4332c73e908888588acabada",
  "lots": [
   "commit",
-  "phone-firebase.spec.ts",
+  "live-tiles-page.component.spec.ts",
   "e2e.json"
  ],
- "base": "6379d92abfe13b5fbc273f1f0e54f16ba545ee13",
+ "base": "b5b1edd7013ac192d71c53981fd4d4b149974d42",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+   "e2e": "apps/web-e2e/src/aurora-telephone-voile.e2e.ts",
    "sorte": "web",
-   "telephone": false
+   "telephone": false,
+   "captures": "apres",
+   "images": [
+    "direct-haut-apres.png"
+   ]
   }
  ],
  "fausses": [
   {
-   "id": "relecture-depart",
-   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+   "id": "avant-direct",
+   "e2e": "apps/web-e2e/src/aurora-telephone-voile.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "rien n'est relu à l'ouverture",
+   "nom": "la page d'avant : les deux lueurs du PC, coupées au pied de la barre du téléphone",
    "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-    "de": 923,
-    "a": 924
-   }
-  },
-  {
-   "id": "geste-reste",
-   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "une catégorie changée au téléphone ne part plus vers la sauvegarde",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-    "de": 898,
-    "a": 903
-   }
+    "fichier": "apps/web-e2e/src/aurora-telephone-voile.e2e.ts",
+    "de": 197,
+    "a": 228
+   },
+   "captures": "avant",
+   "images": [
+    "direct-haut-avant.png"
+   ]
   }
  ],
  "petits": {
   "verts": [
-   "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
+   "libs/portal/shared/ui/src/lib/live-page/live-tiles-page.component.spec.ts"
   ],
   "fausses": [],
   "formes": [
-   "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-   "apps/web-e2e/src/phone-firebase.fixture.ts"
+   "apps/web-e2e/src/aurora-telephone-voile.e2e.ts",
+   "libs/ui/styles/_live-tiles-page.scss"
   ]
  }
 }

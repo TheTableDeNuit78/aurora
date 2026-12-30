@@ -5,6 +5,7 @@ import {
     closeElectronApp,
     expect,
     launchElectronApp,
+    leaveSettings,
     openSettings,
     openSettingsSection,
     openWorkspaceSection,
@@ -149,7 +150,7 @@ test('@electron @tmdb @tmdb-match C204 d: a sheet choice renames its card at onc
         );
         await page.getByTestId('tmdb-api-key').fill('fictional-e2e-key');
         await saveSettings(page);
-        await page.goBack();
+        await leaveSettings(page);
         await expect(page).toHaveURL(/\/workspace\/xtreams\//);
 
         await openWorkspaceSection(page, 'Films');

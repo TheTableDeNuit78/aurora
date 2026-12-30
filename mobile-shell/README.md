@@ -70,7 +70,8 @@ petite fenêtre n'arrêtent rien : la page y est encore visible.
 
 **L'app fermée se rouvre où elle en était** (`Reopen`) : le même écran, ses pas en arrière, la liste à sa place, avec son tri,
 « Non vus » et sa plateforme, et le film en pause à sa seconde, sans aucun son. Fermée par Android une fois cachée, fermée devant toi (une panne, la batterie vide) ou sa page
-morte : le même enregistrement sert aux trois, tenu à jour tant que la page vit (deux fichiers hors de toute sauvegarde). La page dit
+morte : le même enregistrement sert aux trois, tenu à jour tant que la page vit (deux fichiers hors de toute sauvegarde). Une mise à
+jour, de l'app ou du moteur de page d'Android, la rouvre aussi où elle était, et le compte des pannes repart de zéro. La page dit
 ses pas par « steps » (`phone-steps.ts`), le film par « film » (`phone-app-film.ts`) ; la suivante les reçoit avant son premier
 script (`AuroraReopenSteps`, `AuroraReopenFilm`), refait ses pas elle-même, puis reprend le film (`phone-reopen.ts`). Rendus par
 Android (`restoreState`), ils seraient autant de pages à relire : Retour serait lent, et couperait le film en petit. Tant qu'aucun
