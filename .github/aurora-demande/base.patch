@@ -355,10 +355,16 @@ index dcfb50c74..80c083446 100644
  
  /**
 diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-arrivals.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-arrivals.ts
-index 7aaa7a212..48d057639 100644
+index 04286f56c..48d057639 100644
 --- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-arrivals.ts
 +++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-arrivals.ts
-@@ -48,18 +48,6 @@ interface Looking {
+@@ -44,32 +44,10 @@ interface Looking {
+     opened: boolean;
+     /** What could not be read, once an opening. */
+     readonly tried: Set<string>;
+-    /** The end of the last look, the page's own or the night's (6.2). */
+-    turn: Promise<void>;
+ }
  
  const lookings = new WeakMap<ProviderListsOwner, Looking>();
  
@@ -369,15 +375,23 @@ index 7aaa7a212..48d057639 100644
 -        asked: false,
 -        opened: false,
 -        tried: new Set<string>(),
+-        turn: Promise.resolve(),
 -    };
 -    lookings.set(owner, looking);
 -    return looking;
 -}
 -
+-/** Never two looks at once: the same titles would be said twice. */
+-function inTurn(looking: Looking, look: () => Promise<void>): Promise<void> {
+-    const looked = looking.turn.then(look);
+-    looking.turn = looked.catch(() => undefined);
+-    return looked;
+-}
+-
  function readDue(): Due {
      try {
          const due: unknown = JSON.parse(
-@@ -157,7 +145,14 @@ export async function lookForArrivals(
+@@ -167,7 +145,14 @@ export async function lookForArrivals(
  ): Promise<void> {
      const check = owner.injector.get(PHONE_ARRIVALS, null);
      if (!check) return;
@@ -393,45 +407,50 @@ index 7aaa7a212..48d057639 100644
      if (asked) looking.asked = true;
      if (looking.busy) {
          looking.again = true;
-@@ -177,33 +172,6 @@ export async function lookForArrivals(
+@@ -187,54 +172,19 @@ export async function lookForArrivals(
      }
  }
  
 -/**
 - * At night (6.2), before the page that nobody sees goes: what came is told to
 - * Android. Neither his finger, his network nor the phone's heat is looked at
-- * (`provider-night`). In the morning the app says it itself, as after an
-- * opening. Never throws.
+- * (`provider-night`), nor a film left open, which the page's own look waits
+- * for. In the morning the app says it itself, as after an opening. Never throws.
 - */
 -export async function lookForArrivalsByNight(
 -    owner: ProviderListsOwner,
 -    store: PwaCatalogStore
 -): Promise<void> {
 -    const check = owner.injector.get(PHONE_ARRIVALS, null);
+-    if (!check) return;
 -    const looking = lookingOf(owner);
--    const news = newsDue(looking.tried);
--    // Busy: the page he left asleep was at it, and goes on.
--    if (!check || looking.busy || news.length === 0) return;
--    looking.busy = true;
--    try {
--        await lookAt(owner, store, check, looking, news, true);
--    } catch {
--        // The marks stay: looked at the next time.
--    } finally {
--        looking.busy = false;
--        looking.opened = false;
--    }
--    if (looking.again) void lookForArrivals(owner, store);
+-    // A look that fails leaves its marks: done again the next time.
+-    await inTurn(looking, async () => {
+-        const news = newsDue(looking.tried);
+-        if (news.length > 0)
+-            await lookAt(owner, store, check, looking, news, true);
+-    }).catch(() => undefined);
 -}
 -
  async function lookOnce(
      owner: ProviderListsOwner,
      store: PwaCatalogStore,
-@@ -217,17 +185,6 @@ async function lookOnce(
-     const news = isSpared() && !looking.asked ? [] : newsDue(tried);
-     looking.asked = false;
-     if (opened && news.length === 0) return;
--    await lookAt(owner, store, check, looking, news);
+     check: PhoneArrivalsCheck,
+     looking: Looking
+ ): Promise<void> {
+-    const { tried } = looking;
+-    if (looking.opened && newsDue(tried).length === 0) return;
++    const { opened, tried } = looking;
++    if (opened && newsDue(tried).length === 0) return;
+     await untouched(owner.catalogReloadGate);
+-    await inTurn(looking, async () => {
+-        // Read again: during a whole film, other lists may have come, and the
+-        // night may have looked at them (6.2): what it found is to be said.
+-        const news = isSpared() && !looking.asked ? [] : newsDue(tried);
+-        looking.asked = false;
+-        if (looking.opened && news.length === 0) return;
+-        await lookAt(owner, store, check, looking, news);
+-    });
 -}
 -
 -async function lookAt(
@@ -442,10 +461,14 @@ index 7aaa7a212..48d057639 100644
 -    news: readonly MarkedNews[],
 -    byNight = false
 -): Promise<void> {
++    // Read again: other lists may have come during a whole film.
++    const news = isSpared() && !looking.asked ? [] : newsDue(tried);
++    looking.asked = false;
++    if (opened && news.length === 0) return;
      const failed = new Set<string>();
      const { keptListsReader } = await import('./provider-kept-view');
      try {
-@@ -235,12 +192,11 @@ async function lookAt(
+@@ -242,14 +192,11 @@ async function lookAt(
              news.map(({ playlistId, types }) => ({ playlistId, types })),
              keptListsReader(owner, store, (playlistId) =>
                  failed.add(playlistId)
@@ -457,11 +480,13 @@ index 7aaa7a212..48d057639 100644
      } catch {
          for (const { playlistId } of news) failed.add(playlistId);
      }
+-    // Nobody saw it: the page says it in the morning, as after an opening.
+-    if (byNight) looking.opened = false;
 -    lookedAt(news, failed, looking.tried);
 +    lookedAt(news, failed, tried);
  }
 diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts
-index 8c5f5816b..e59c6c7cf 100644
+index 0584600e3..e59c6c7cf 100644
 --- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts
 +++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts
 @@ -707,9 +707,7 @@ describe('« Préparer » in the phone app (provider-catalog-now)', () => {
@@ -500,15 +525,58 @@ index 8c5f5816b..e59c6c7cf 100644
                  const live = list('live');
                  await pass(200);
                  expect(await live).toHaveLength(2);
-@@ -779,7 +772,7 @@ describe('« Préparer » in the phone app (provider-catalog-now)', () => {
+@@ -763,18 +756,10 @@ describe('« Préparer » in the phone app (provider-catalog-now)', () => {
+             it('the app asleep: its own lists change, its screens read them again once, after the film left open; the way back asks nothing', async () => {
+                 let over: () => void = () => undefined;
+                 const film = new Promise<void>((resolve) => (over = resolve));
+-                let playing: Promise<void> = Promise.resolve();
+-                reopen(() => playing);
+-                await read(...TYPES);
+-                await pass(LOOKED_MS);
+-                // What « Préparer » brought just before it waits for its end.
+-                playing = film;
+-                given.live = rows('live', 1, 2);
+-                await prepared('live');
+-                await pass(LOOKED_MS);
+-                expect(looked()).toEqual([[]]);
++                reopen(() => film);
+                 const mine = openCatalog(ACCOUNT);
+                 TestBed.inject(XTREAM_OPEN_CATALOGS).add(mine);
++                await read(...TYPES);
+                 later(24);
+                 given.movie = rows('movie', 1, 2, 3);
+                 given.series = rows('series', 1, 2);
+@@ -786,28 +771,9 @@ describe('« Préparer » in the phone app (provider-catalog-now)', () => {
+                 expect(mine.reloadCategories).toHaveBeenCalledTimes(1);
                  document.dispatchEvent(new Event('visibilitychange'));
                  await pass(LOOKED_MS);
-                 expect(asked()).toHaveLength(3);
--                expect(looked().slice(-2)).toEqual([['movie', 'series'], []]);
+-                expect(asked()).toHaveLength(4);
+-                // The night does not wait for it (6.2); the page says it after.
+-                expect(looked()).toEqual([[], ['movie', 'live', 'series'], []]);
+-                expect(arrivals.mock.calls[1][2]).toBe(true);
++                expect(asked()).toHaveLength(3);
 +                expect(looked().at(-1)).toEqual(['movie', 'series']);
                  expect(await list('movie')).toHaveLength(3);
+-
+-                // Back while the night looks: one after the other.
+-                later(24);
+-                given.movie = rows('movie', 1, 2, 3, 4);
+-                let told: () => void = () => undefined;
+-                arrivals.mockReturnValueOnce(
+-                    new Promise<void>((resolve) => (told = resolve))
+-                );
+-                const updating = dataSource.updateByNight(() => false);
+-                await pass(1_000);
+-                document.dispatchEvent(new Event('visibilitychange'));
+-                await pass(LOOKED_MS);
+-                expect(looked().slice(3)).toEqual([['movie']]);
+-                told();
+-                expect(await updating).toEqual({ due: 3, came: 3, silent: 0 });
+-                await pass(LOOKED_MS);
+-                expect(looked().slice(3)).toEqual([['movie'], []]);
              });
          });
+     });
 diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-night.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-night.ts
 index f1f13f6ed..f6db23c3f 100644
 --- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-night.ts

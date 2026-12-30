@@ -763,10 +763,18 @@ describe('« Préparer » in the phone app (provider-catalog-now)', () => {
             it('the app asleep: its own lists change, its screens read them again once, after the film left open; the way back asks nothing', async () => {
                 let over: () => void = () => undefined;
                 const film = new Promise<void>((resolve) => (over = resolve));
-                reopen(() => film);
+                let playing: Promise<void> = Promise.resolve();
+                reopen(() => playing);
+                await read(...TYPES);
+                await pass(LOOKED_MS);
+                // What « Préparer » brought just before it waits for its end.
+                playing = film;
+                given.live = rows('live', 1, 2);
+                await prepared('live');
+                await pass(LOOKED_MS);
+                expect(looked()).toEqual([[]]);
                 const mine = openCatalog(ACCOUNT);
                 TestBed.inject(XTREAM_OPEN_CATALOGS).add(mine);
-                await read(...TYPES);
                 later(24);
                 given.movie = rows('movie', 1, 2, 3);
                 given.series = rows('series', 1, 2);
@@ -778,9 +786,28 @@ describe('« Préparer » in the phone app (provider-catalog-now)', () => {
                 expect(mine.reloadCategories).toHaveBeenCalledTimes(1);
                 document.dispatchEvent(new Event('visibilitychange'));
                 await pass(LOOKED_MS);
-                expect(asked()).toHaveLength(3);
-                expect(looked().slice(-2)).toEqual([['movie', 'series'], []]);
+                expect(asked()).toHaveLength(4);
+                // The night does not wait for it (6.2); the page says it after.
+                expect(looked()).toEqual([[], ['movie', 'live', 'series'], []]);
+                expect(arrivals.mock.calls[1][2]).toBe(true);
                 expect(await list('movie')).toHaveLength(3);
+
+                // Back while the night looks: one after the other.
+                later(24);
+                given.movie = rows('movie', 1, 2, 3, 4);
+                let told: () => void = () => undefined;
+                arrivals.mockReturnValueOnce(
+                    new Promise<void>((resolve) => (told = resolve))
+                );
+                const updating = dataSource.updateByNight(() => false);
+                await pass(1_000);
+                document.dispatchEvent(new Event('visibilitychange'));
+                await pass(LOOKED_MS);
+                expect(looked().slice(3)).toEqual([['movie']]);
+                told();
+                expect(await updating).toEqual({ due: 3, came: 3, silent: 0 });
+                await pass(LOOKED_MS);
+                expect(looked().slice(3)).toEqual([['movie'], []]);
             });
         });
     });

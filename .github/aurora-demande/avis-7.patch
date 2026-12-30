@@ -1,13 +1,13 @@
-diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-wait.component.ts b/libs/portal/xtream/feature/src/lib/search-results/search-wait.component.ts
-index 7d25aca34..78949a963 100644
---- a/libs/portal/xtream/feature/src/lib/search-results/search-wait.component.ts
-+++ b/libs/portal/xtream/feature/src/lib/search-results/search-wait.component.ts
-@@ -177,7 +177,7 @@ export class SearchWaitComponent {
-             excludeHidden: this.excludeHidden(),
-         });
-         // Android's own window, the first time (6.2): it says it at night.
--        phoneApp()?.tell('askNotices');
-+        
-         void this.snackBar.open(
-             this.translate.instant(`${WAIT_KEYS}.ASKED`, {
-                 term: this.term().trim(),
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-arrivals.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-arrivals.ts
+index 04286f56c..c181565b6 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-arrivals.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-arrivals.ts
+@@ -65,7 +65,7 @@ function lookingOf(owner: ProviderListsOwner): Looking {
+ 
+ /** Never two looks at once: the same titles would be said twice. */
+ function inTurn(looking: Looking, look: () => Promise<void>): Promise<void> {
+-    const looked = looking.turn.then(look);
++    const looked = look();
+     looking.turn = looked.catch(() => undefined);
+     return looked;
+ }

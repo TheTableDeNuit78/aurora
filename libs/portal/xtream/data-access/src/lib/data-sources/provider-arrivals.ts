@@ -44,6 +44,8 @@ interface Looking {
     opened: boolean;
     /** What could not be read, once an opening. */
     readonly tried: Set<string>;
+    /** The end of the last look, the page's own or the night's (6.2). */
+    turn: Promise<void>;
 }
 
 const lookings = new WeakMap<ProviderListsOwner, Looking>();
@@ -55,9 +57,17 @@ function lookingOf(owner: ProviderListsOwner): Looking {
         asked: false,
         opened: false,
         tried: new Set<string>(),
+        turn: Promise.resolve(),
     };
     lookings.set(owner, looking);
     return looking;
+}
+
+/** Never two looks at once: the same titles would be said twice. */
+function inTurn(looking: Looking, look: () => Promise<void>): Promise<void> {
+    const looked = looking.turn.then(look);
+    looking.turn = looked.catch(() => undefined);
+    return looked;
 }
 
 function readDue(): Due {
@@ -180,28 +190,22 @@ export async function lookForArrivals(
 /**
  * At night (6.2), before the page that nobody sees goes: what came is told to
  * Android. Neither his finger, his network nor the phone's heat is looked at
- * (`provider-night`). In the morning the app says it itself, as after an
- * opening. Never throws.
+ * (`provider-night`), nor a film left open, which the page's own look waits
+ * for. In the morning the app says it itself, as after an opening. Never throws.
  */
 export async function lookForArrivalsByNight(
     owner: ProviderListsOwner,
     store: PwaCatalogStore
 ): Promise<void> {
     const check = owner.injector.get(PHONE_ARRIVALS, null);
+    if (!check) return;
     const looking = lookingOf(owner);
-    const news = newsDue(looking.tried);
-    // Busy: the page he left asleep was at it, and goes on.
-    if (!check || looking.busy || news.length === 0) return;
-    looking.busy = true;
-    try {
-        await lookAt(owner, store, check, looking, news, true);
-    } catch {
-        // The marks stay: looked at the next time.
-    } finally {
-        looking.busy = false;
-        looking.opened = false;
-    }
-    if (looking.again) void lookForArrivals(owner, store);
+    // A look that fails leaves its marks: done again the next time.
+    await inTurn(looking, async () => {
+        const news = newsDue(looking.tried);
+        if (news.length > 0)
+            await lookAt(owner, store, check, looking, news, true);
+    }).catch(() => undefined);
 }
 
 async function lookOnce(
@@ -210,14 +214,17 @@ async function lookOnce(
     check: PhoneArrivalsCheck,
     looking: Looking
 ): Promise<void> {
-    const { opened, tried } = looking;
-    if (opened && newsDue(tried).length === 0) return;
+    const { tried } = looking;
+    if (looking.opened && newsDue(tried).length === 0) return;
     await untouched(owner.catalogReloadGate);
-    // Read again: other lists may have come during a whole film.
-    const news = isSpared() && !looking.asked ? [] : newsDue(tried);
-    looking.asked = false;
-    if (opened && news.length === 0) return;
-    await lookAt(owner, store, check, looking, news);
+    await inTurn(looking, async () => {
+        // Read again: during a whole film, other lists may have come, and the
+        // night may have looked at them (6.2): what it found is to be said.
+        const news = isSpared() && !looking.asked ? [] : newsDue(tried);
+        looking.asked = false;
+        if (looking.opened && news.length === 0) return;
+        await lookAt(owner, store, check, looking, news);
+    });
 }
 
 async function lookAt(
@@ -242,5 +249,7 @@ async function lookAt(
     } catch {
         for (const { playlistId } of news) failed.add(playlistId);
     }
+    // Nobody saw it: the page says it in the morning, as after an opening.
+    if (byNight) looking.opened = false;
     lookedAt(news, failed, looking.tried);
 }

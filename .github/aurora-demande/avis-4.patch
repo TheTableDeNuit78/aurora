@@ -1,12 +1,12 @@
 diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-arrivals.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-arrivals.ts
-index 7aaa7a212..fee098497 100644
+index 04286f56c..f084e0feb 100644
 --- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-arrivals.ts
 +++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-arrivals.ts
-@@ -199,7 +199,6 @@ export async function lookForArrivalsByNight(
-         // The marks stay: looked at the next time.
-     } finally {
-         looking.busy = false;
--        looking.opened = false;
+@@ -250,6 +250,6 @@ async function lookAt(
+         for (const { playlistId } of news) failed.add(playlistId);
      }
-     if (looking.again) void lookForArrivals(owner, store);
+     // Nobody saw it: the page says it in the morning, as after an opening.
+-    if (byNight) looking.opened = false;
++    
+     lookedAt(news, failed, looking.tried);
  }

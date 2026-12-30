@@ -1,13 +1,12 @@
-diff --git a/apps/web/src/app/xtream-phone-arrivals.ts b/apps/web/src/app/xtream-phone-arrivals.ts
-index 567b075ae..60fdc3b2f 100644
---- a/apps/web/src/app/xtream-phone-arrivals.ts
-+++ b/apps/web/src/app/xtream-phone-arrivals.ts
-@@ -74,7 +74,7 @@ export class PhoneArrivalsService {
-             arrived.push(...found);
-             await this.checkEpisodes(account, kept).catch(() => undefined);
-         }
--        if (!byNight) return this.say(kept);
-+        if (byNight !== null) return this.say(kept);
-         await this.tellAndroid(
-             arrived,
-             this.followed.unsaid().filter((row) => !before.has(row.arrived))
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-arrivals.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-arrivals.ts
+index 04286f56c..0e10c86e7 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-arrivals.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-arrivals.ts
+@@ -200,6 +200,7 @@ export async function lookForArrivalsByNight(
+     const check = owner.injector.get(PHONE_ARRIVALS, null);
+     if (!check) return;
+     const looking = lookingOf(owner);
++    if (looking.busy) return;
+     // A look that fails leaves its marks: done again the next time.
+     await inTurn(looking, async () => {
+         const news = newsDue(looking.tried);
