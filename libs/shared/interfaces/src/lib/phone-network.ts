@@ -28,11 +28,6 @@ const browser = () =>
 export function heavyWaits(): boolean {
     const network = phoneApp()?.network;
     if (network) return network.waits;
-    return browserCosts();
-}
-
-/** The browser's word: a mobile network, or data saved on purpose. */
-function browserCosts(): boolean {
     const connection = browser()?.connection;
     return connection?.type === 'cellular' || connection?.saveData === true;
 }
@@ -55,19 +50,8 @@ export function internetWorks(): boolean {
     return phoneApp()?.network?.state === 'internet';
 }
 
-/** Data saved on purpose: nothing goes out by itself, however light. */
+/** Data saved on purpose: nothing heavy plays by itself. */
 export function savesData(): boolean {
     const network = phoneApp()?.network;
     return network ? network.saving : browser()?.connection?.saveData === true;
-}
-
-/**
- * A film plays by itself, unasked (4.62): never on a network paid by the
- * gigabyte, abroad, or with data saved. Stricter than `heavyWaits`, which lets
- * his lists come over such a network (C729).
- */
-export function dataCosts(): boolean {
-    const network = phoneApp()?.network;
-    if (network) return network.counted || network.abroad;
-    return browserCosts();
 }

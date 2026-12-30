@@ -1,8 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import type {
-    ElectronBridgeDbOperationEvent,
-    PhoneDatabaseMessage,
-    PhoneDatabaseQuestion,
+import {
+    PHONE_KEEP_LISTS,
+    PHONE_STOP_LISTS,
+    type ElectronBridgeDbOperationEvent,
+    type PhoneDatabaseMessage,
+    type PhoneDatabaseQuestion,
 } from '@iptvnator/shared/interfaces';
 import { isDbAbortError } from './database-electron.service';
 import { openPhoneDatabase } from './phone-database';
@@ -35,6 +37,9 @@ describe('the database of the phone, for its page', () => {
         const stopped = database.dbSaveContent('a', [], 'movie', 'import');
         void database.dbGetAppPlaylist('a', 'opened');
         void database.dbGetAppPlaylist('a', undefined, true);
+        const lists = { playlistId: 'a', type: 'movie', source: 's' } as const;
+        void database.keepLists(lists);
+        void database.stopLists();
         const [worker] = started;
         expect(started).toHaveLength(1);
         expect(worker.heard).toEqual([
@@ -47,6 +52,9 @@ describe('the database of the phone, for its page', () => {
             // The PC's bridge keeps the operation's name for itself.
             { id: 3, channel: 'DB_GET_APP_PLAYLIST', args: ['a'] },
             { id: 4, channel: 'DB_GET_APP_PLAYLIST', args: ['a', true] },
+            // The phone's own.
+            { id: 5, channel: PHONE_KEEP_LISTS, args: [lists] },
+            { id: 6, channel: PHONE_STOP_LISTS, args: [] },
         ]);
 
         const error = { name: 'AbortError', message: 'Stopped' };
@@ -96,7 +104,8 @@ describe('the database of the phone, for its page', () => {
     /**
      * What only a browser says: the policy of the page lets the worker start,
      * a file that does not come is told, and « stop » is heard between two
-     * batches while the worker waits for each of its statements.
+     * batches while the worker waits for each of its statements; the worker
+     * reads the lists the page keeps, and leaves the page to make their place.
      */
     it('writes, finds and stops in a real browser', () => {
         const told = execFileSync(
@@ -108,6 +117,13 @@ describe('the database of the phone, for its page', () => {
         expect(rest).toEqual({
             missing: 'The database did not start',
             found: ['Été 1', 'Été 2', 'Été 3'],
+            lists: {
+                before: 'gone',
+                made: 0,
+                taken: 'written',
+                again: 'held',
+                found: ['Été 41', 'Été 42'],
+            },
             end: 'AbortError',
             lastStep: 'cancelled',
             after: 'été ✓',
@@ -200,6 +216,25 @@ const IN_A_BROWSER = `
             const rows = await phoneBase.dbSearchContent('a', 'ete', ['movie']);
             return rows.map(({ title }) => title).sort();
         }, films(3, 1));
+        const lists = await page.evaluate(async (films) => {
+            const asked = { playlistId: 'kept', type: 'movie', source: 'synthetic' };
+            const before = await phoneBase.keepLists(asked);
+            const made = (await indexedDB.databases()).length;
+            // As the page keeps them (provider-catalog-parts.ts).
+            const opening = indexedDB.open('aurora-catalog', 1);
+            opening.onupgradeneeded = () => opening.result.createObjectStore('catalogs');
+            await new Promise((opened) => (opening.onsuccess = opened));
+            const writing = opening.result.transaction('catalogs', 'readwrite');
+            const store = writing.objectStore('catalogs');
+            const categories = [{ category_name: 'Films', category_id: '1', parent_id: 0 }];
+            store.put(films, 'provider:kept:movie:0');
+            store.put({ savedAt: 1, source: 'synthetic', categories, parts: 1 }, 'provider:kept:movie');
+            await new Promise((written) => (writing.oncomplete = written));
+            const taken = await phoneBase.keepLists(asked);
+            const again = await phoneBase.keepLists(asked);
+            const rows = await phoneBase.dbSearchContent('kept', 'ete', ['movie']);
+            return { before, made, taken, again, found: rows.map(({ title }) => title).sort() };
+        }, films(2, 41));
         const stopped = await page.evaluate(async (films) => {
             const steps = [];
             phoneBase.onDbOperationEvent(({ status }) => {
@@ -215,7 +250,7 @@ const IN_A_BROWSER = `
                 kept: (await phoneBase.dbCountContentByType('b')).movie,
             };
         }, films(20000, 1));
-        process.stdout.write(JSON.stringify({ missing, found, ...stopped, leftOpen: base.isTransaction }));
+        process.stdout.write(JSON.stringify({ missing, found, lists, ...stopped, leftOpen: base.isTransaction }));
     } finally {
         await browser.close();
         server.close();

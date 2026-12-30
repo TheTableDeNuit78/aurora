@@ -52,6 +52,8 @@ export interface PhoneApp {
     ): Promise<ElectronBridgePictureStill | null>;
     /** The page is in Android's small window. */
     readonly small?: boolean;
+    /** The app keeps a database for its page (4.12); not said yet by any. */
+    readonly base?: boolean;
 }
 
 /** The phone's network (`PhoneNetwork.java`; the mobile app, 4.38). */

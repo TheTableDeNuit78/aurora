@@ -1,4 +1,4 @@
-import type { ListBody } from '../../../workers/phone/phone-list-reader';
+import type { ListBody } from '@iptvnator/shared/interfaces/phone-list-reader';
 import { updatePhoneCatalog } from '../../../workers/phone/phone-catalog-update';
 import { syncXtreamCatalogAnswers as answersOnThePc } from '../xtream-catalog-answers';
 import { syncXtreamCatalog as inMemory } from '../xtream-catalog-sync';

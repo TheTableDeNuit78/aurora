@@ -202,8 +202,8 @@ feuilles dans la classe `phone-calm` : plus de flou, la vitrine à l'arrêt, auc
 **Le réseau** (`PhoneNetwork`) : la page sait seulement qu'il y en a un. L'app lui dit (« network »), quand ça change et à chaque
 page neuve : s'il mène à Internet (`none`, `signIn` pour un Wi-Fi d'hôtel pas encore ouvert, `unproven`, `internet`), s'il est
 compté, si c'est celui d'un autre pays, si « Économiseur de données » est allumé, et si les gros envois attendent (`waits`). Un VPN
-sur un Wi-Fi n'est pas compté, une 5G illimitée non plus. La page le lit par `heavyWaits()`, `savesData()` et `dataCosts()`
-(`phone-network.ts`), jamais « Wi-Fi ou pas ». « Mettre à jour en Wi-Fi seulement » (Réglages, L'app ; éteint d'origine, C729) fait attendre les listes du
+sur un Wi-Fi n'est pas compté, une 5G illimitée non plus. La page le lit par `heavyWaits()` et `savesData()` (`phone-network.ts`),
+jamais « Wi-Fi ou pas ». « Mettre à jour en Wi-Fi seulement » (Réglages, L'app ; éteint d'origine, C729) fait attendre les listes du
 catalogue et une page neuve sur un réseau compté ; éteint, elles n'attendent plus qu'à l'étranger et sous l'économiseur. Ce que Hugo
 demande lui-même (un film, « Préparer », la première ouverture d'un compte) n'attend jamais.
 

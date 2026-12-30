@@ -7,8 +7,6 @@ import {
     ElementRef,
     inject,
     input,
-    signal,
-    type Type,
     untracked,
     viewChild,
 } from '@angular/core';
@@ -158,14 +156,6 @@ export class WorkspaceShellContextSidebarComponent {
     private readonly routePanel = viewChild('routePanel', {
         read: ElementRef<HTMLElement>,
     });
-    /** The column's word on its French categories, once loaded (4.64). */
-    private readonly frenchNotice = signal<Type<unknown> | null>(null);
-    /** In a file of its own, as the column loads it. A spec replaces it. */
-    loadFrenchNotice = (): Promise<Type<unknown>> =>
-        import('../../../workspace-context-panel/components/context-french-hidden-notice.component').then(
-            ({ ContextFrenchHiddenNoticeComponent }) =>
-                ContextFrenchHiddenNoticeComponent
-        );
 
     constructor() {
         // Unfolding the rail removes the control the user activated (the
@@ -232,13 +222,6 @@ export class WorkspaceShellContextSidebarComponent {
                     this.catalogLayout.lendCategories(this.categoryPills(panel))
                 )
             );
-            if (!untracked(this.frenchNotice)) {
-                // Not loaded, the pills stand without it.
-                this.loadFrenchNotice().then(
-                    (notice) => this.frenchNotice.set(notice),
-                    () => undefined
-                );
-            }
         });
     }
 
@@ -265,17 +248,6 @@ export class WorkspaceShellContextSidebarComponent {
                     panel.onXtreamCategoryClicked({ category_id: id });
                 }
             },
-            notice: computed(() => {
-                const component = this.frenchNotice();
-                const context = this.context();
-                const section = this.section();
-                if (!component || !context || !section) return null;
-                const { provider, playlistId } = context;
-                return {
-                    component,
-                    inputs: { provider, playlistId, section, page: true },
-                };
-            }),
         };
     }
 }

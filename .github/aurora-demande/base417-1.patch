@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/workers/phone/phone-worker-connection.ts b/apps/electron-backend/src/app/workers/phone/phone-worker-connection.ts
+index c64f971a9..d49320308 100644
+--- a/apps/electron-backend/src/app/workers/phone/phone-worker-connection.ts
++++ b/apps/electron-backend/src/app/workers/phone/phone-worker-connection.ts
+@@ -39,7 +39,7 @@ function connect(): BetterSqlite3.Database {
+         try {
+             return app(...statement);
+         } catch (error) {
+-            if (isDatabaseDamageError(error)) broken = error;
++            if (isDatabaseDamageError(error)) passing = error;
+             else if (saysNothingOfTheBase(error)) passing = error;
+             throw error;
+         }

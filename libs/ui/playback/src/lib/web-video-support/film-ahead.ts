@@ -16,10 +16,9 @@ import {
     listsOwnAudioTracks,
     rememberedFilmAudio,
 } from '../html-video-player/html-video-audio-relay-tracks';
-import { headersOf, isAndroidsToOpen } from '../phone-player/phone-films';
+import { isAndroidsToOpen } from '../phone-player/phone-films';
 import { ElectronStreamHeadersService } from '../web-player-view/electron-stream-headers.service';
 import { PlayingStreamsService } from '../web-player-view/playing-streams.service';
-import { createWebPlayerChannel } from '../web-player-view/web-player-playback-state';
 import {
     clearNativeVideoSources,
     resolveNativeSourceMimeType,
@@ -119,9 +118,7 @@ export class FilmAhead {
         this.giveBack();
         if (!this.canAsk(playback)) return null;
         const video = document.createElement('video');
-        // As its player will know them: never the Cookie a portal adds.
-        const headers = headersOf(createWebPlayerChannel(playback).http);
-        const film = { ...playback, url, headers };
+        const film = { ...playback, url };
         if (mayStartInRelay(playback, video) || isAndroidsToOpen(film, video))
             return null;
         // Its sounds first: only its player knows the one wanted.

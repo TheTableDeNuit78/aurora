@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/workers/phone/phone-worker-connection.ts b/apps/electron-backend/src/app/workers/phone/phone-worker-connection.ts
+index c64f971a9..77d7bfb07 100644
+--- a/apps/electron-backend/src/app/workers/phone/phone-worker-connection.ts
++++ b/apps/electron-backend/src/app/workers/phone/phone-worker-connection.ts
+@@ -95,7 +95,7 @@ function makeTables(generation: number): void {
+     }
+     // Not marked: the next request tries again.
+     if (passing) throw passing;
+-    if (generation > 0) {
++    if (generation > SCHEMA_GENERATION) {
+         broken ??= failure;
+         throw failure;
+     }

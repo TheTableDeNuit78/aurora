@@ -1,161 +1,112 @@
 {
- "source": "fdf47b01e30c3eed1674139bf23213a4b977c950",
+ "source": "ff440dfe717e0f4f8a49873641b6d2ee08fe0d4b",
  "lots": [
   "commit",
-  "phone-films.spec.ts",
-  "html-video-phone.spec.ts",
-  "film-ahead.spec.ts",
+  "phone-worker.spec.ts",
+  "database-file-guard.spec.ts",
   "fausses.cjs"
  ],
- "base": "ee0f683450fd6a8fbc5ffb591de512bfbaff4712",
+ "base": "991bf9655fb3996d8acd55e78024ce9b95739b12",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.bridge.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.hls-captions.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.hls.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.native-captions.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.native.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-diagnostics.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-relay-controls.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.captions.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.dash.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-silence.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.phone-hidden.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.remote-playback.spec.ts",
-   "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts",
-   "libs/ui/playback/src/lib/phone-player/phone-films.spec.ts",
-   "libs/ui/playback/src/lib/phone-player/phone-video.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/electron-stream-headers.service.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/playback-recovery-session.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/stopped-streams-storage.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-activity-forwarding.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-activity.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-playback-state.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-recovery-policy.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-sounds-heard.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.external-recovery.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.history.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-format.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.network-return.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.recovery.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.resume-offer.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.shared-controls.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.title-source.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts"
+   "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts",
+   "libs/services/src/lib/phone-database.spec.ts",
+   "libs/shared/database/src/lib/connection-migrations.spec.ts",
+   "libs/shared/database/src/lib/connection-observer.spec.ts",
+   "libs/shared/database/src/lib/connection-upgrades.spec.ts",
+   "libs/shared/database/src/lib/connection.spec.ts",
+   "libs/shared/database/src/lib/database-check.spec.ts",
+   "libs/shared/database/src/lib/database-file-guard.spec.ts",
+   "libs/shared/database/src/lib/database-open-guard.spec.ts",
+   "libs/shared/database/src/lib/database-update-copy.spec.ts",
+   "libs/shared/database/src/lib/download-schema.spec.ts"
   ],
   "fausses": [
    {
-    "id": "entetes422-1",
+    "id": "base417-1",
     "specs": [
-     "libs/ui/playback/src/lib/phone-player/phone-films.spec.ts"
+     "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts"
     ],
-    "tombe": "one whose provider wants headers is Android’s at once",
-    "dit": "la page demande sans ses en-tetes"
+    "tombe": "makes a damaged base anew, once in the life of a page",
+    "dit": "une base abimee le reste"
    },
    {
-    "id": "entetes422-2",
+    "id": "base417-2",
     "specs": [
-     "libs/ui/playback/src/lib/phone-player/phone-films.spec.ts"
+     "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts"
     ],
-    "tombe": "one whose provider wants headers is Android’s at once",
-    "dit": "rendu a la page, qui serait refusee"
+    "tombe": "makes a damaged base anew, once in the life of a page",
+    "dit": "refaite encore et encore"
    },
    {
-    "id": "entetes422-3",
+    "id": "base417-3",
     "specs": [
-     "libs/ui/playback/src/lib/phone-player/phone-films.spec.ts"
+     "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts"
     ],
-    "tombe": "another one hidden inside",
-    "dit": "un en-tete cache dans un autre"
+    "tombe": "makes a damaged base anew, once in the life of a page",
+    "dit": "une app d avant ne dit plus pourquoi"
    },
    {
-    "id": "entetes422-4",
+    "id": "base417-4",
     "specs": [
-     "libs/ui/playback/src/lib/phone-player/phone-films.spec.ts"
+     "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts"
     ],
-    "tombe": "its « Origin » with it",
-    "dit": "l Origin oublie"
+    "tombe": "takes again, whole, the lists a damage stopped",
+    "dit": "les listes en route ne repartent pas"
    },
    {
-    "id": "entetes422-5",
+    "id": "base417-5",
     "specs": [
-     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+     "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts"
     ],
-    "tombe": "http://provider.test/live/2.m3u8, seen mute",
-    "dit": "une chaine en liste reste a la page"
+    "tombe": "takes again, whole, the lists a damage stopped",
+    "dit": "ce qui avait commence ecrit dans la neuve"
    },
    {
-    "id": "entetes422-6",
+    "id": "base417-6",
     "specs": [
-     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+     "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts"
     ],
-    "tombe": "http://provider.test/live/2.mpd, seen mute",
-    "dit": "un DASH donne a Android"
+    "tombe": "updates a base whatever it holds twice",
+    "dit": "refaite sur un disque plein"
    },
    {
-    "id": "entetes422-7",
+    "id": "base417-7",
     "specs": [
-     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+     "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts"
     ],
-    "tombe": "http://provider.test/live/2.m3u8, seen mute",
-    "dit": "une liste dont rien ne dit que c en est une"
+    "tombe": "updates a base whatever it holds twice",
+    "dit": "une mise a jour ratee passe pour faite"
    },
    {
-    "id": "entetes422-8",
+    "id": "base417-8",
     "specs": [
-     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+     "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts"
     ],
-    "tombe": "http://127.0.0.1:4500/film/",
-    "dit": "les en-tetes d un compte pour un film du telephone"
+    "tombe": "updates a base whatever it holds twice",
+    "dit": "une etape ratee ne se compte plus"
    },
    {
-    "id": "entetes422-9",
+    "id": "base417-9",
     "specs": [
-     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+     "libs/shared/database/src/lib/database-file-guard.spec.ts"
     ],
-    "tombe": "http://provider.test/live/2.m3u8, seen mute",
-    "dit": "Android les attend, la page ne les dit pas"
-   },
-   {
-    "id": "entetes422-10",
-    "specs": [
-     "libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts"
-    ],
-    "tombe": "never for a film Android’s player takes",
-    "dit": "demande d avance par la page"
-   },
-   {
-    "id": "entetes422-11",
-    "specs": [
-     "libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts"
-    ],
-    "tombe": "never for a film Android’s player takes",
-    "dit": "le Cookie d un portail pris pour un en-tete"
+    "tombe": "never sets aside a busy, locked, full or read-only base",
+    "dit": "un disque plein pris pour autre chose"
    }
   ],
   "formes": [
-   "libs/ui/playback/src/lib/phone-player/html-video-phone-films.ts",
-   "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts",
-   "libs/ui/playback/src/lib/phone-player/phone-films.spec.ts",
-   "libs/ui/playback/src/lib/phone-player/phone-films.ts",
-   "libs/ui/playback/src/lib/phone-player/phone-video.model.ts",
-   "libs/ui/playback/src/lib/phone-player/phone-video.ts",
-   "libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/film-ahead.ts"
+   "apps/electron-backend/src/app/workers/phone/phone-base-ask.ts",
+   "apps/electron-backend/src/app/workers/phone/phone-worker-connection.ts",
+   "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts",
+   "apps/electron-backend/src/app/workers/phone/phone-worker.ts",
+   "libs/shared/database/src/lib/connection.ts",
+   "libs/shared/database/src/lib/database-file-guard.spec.ts",
+   "libs/shared/database/src/lib/database-file-guard.ts",
+   "libs/shared/database/src/lib/schema-whole.ts"
   ]
  }
 }

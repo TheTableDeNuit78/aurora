@@ -1,479 +1,851 @@
-diff --git a/libs/ui/playback/src/lib/phone-player/html-video-phone-films.ts b/libs/ui/playback/src/lib/phone-player/html-video-phone-films.ts
-index 9ef1aa3a3..3df5c7b80 100644
---- a/libs/ui/playback/src/lib/phone-player/html-video-phone-films.ts
-+++ b/libs/ui/playback/src/lib/phone-player/html-video-phone-films.ts
-@@ -3,7 +3,7 @@ import {
-     PlaybackSourceKind,
-     resolvePlaybackUrlSourceKind,
- } from '@iptvnator/playback/util';
--import { type Channel, isLocalFilmUrl } from '@iptvnator/shared/interfaces';
-+import type { Channel } from '@iptvnator/shared/interfaces';
- import type { HtmlVideoMpegTsConfig } from '../html-video-player/html-video-mpegts';
- import { emitChannelNotReopened } from '../html-video-player/html-video-player-diagnostics';
- import type { PlayerWantedSound } from '../html-video-player/html-video-wanted-sound';
-@@ -12,12 +12,8 @@ import type { PlayerTimelineSegment } from '../player-controls/player-controls.m
- import type { AskPlaceBeforeRestart } from '../web-video-support/place-before-restart';
- import { HtmlVideoPhone } from './html-video-phone';
- import { PhoneFilmSounds } from './phone-film-sounds';
--import { headersOf, PhoneFilms, wantsHeaders } from './phone-films';
--import type {
--    FilmHeaders,
--    PhoneVideoFilm,
--    PhoneVideoSession,
--} from './phone-video.model';
-+import { PhoneFilms } from './phone-films';
-+import type { PhoneVideoSession } from './phone-video.model';
+diff --git a/apps/electron-backend/src/app/workers/phone/phone-base-ask.ts b/apps/electron-backend/src/app/workers/phone/phone-base-ask.ts
+index 91276f6bf..21308755e 100644
+--- a/apps/electron-backend/src/app/workers/phone/phone-base-ask.ts
++++ b/apps/electron-backend/src/app/workers/phone/phone-base-ask.ts
+@@ -1,4 +1,3 @@
+-import { isTransientDatabaseError } from '@iptvnator/shared/database';
+ import type { PhoneSqlAnswer, PhoneSqlAsk } from './phone-sqlite';
  
- /** What is read of the HTML5 player, as it is. */
- export interface PhoneFilmsPlayer {
-@@ -39,14 +35,10 @@ function addressOf(channel: Channel | undefined): string | null {
-     return channel?.url ? channel.url + (channel.epgParams ?? '') : null;
+ /** The page's own request, waited for: a worker may, the screen never does. */
+@@ -15,29 +14,8 @@ const PHONE_BASE = '/api/base';
+ /** SQLite's own words: the operations read them (« duplicate column name »). */
+ class PhoneBaseError extends Error {
+     override readonly name = 'SqliteError';
+-
+-    constructor(
+-        message: string,
+-        readonly status: number
+-    ) {
+-        super(message);
+-    }
  }
  
--/** One stream (`.ts`), a list of pieces (`.m3u8`), or a file; null: nothing. */
--function kindOf(channel: Channel | undefined) {
--    return channel?.url ? resolvePlaybackUrlSourceKind(channel.url) : null;
+-/** A full disk, a page that slept, an app that is gone: the base is whole. */
+-export function saysNothingOfTheBase(error: unknown): boolean {
+-    return (
+-        !(error instanceof PhoneBaseError) ||
+-        error.status !== 500 ||
+-        isTransientDatabaseError(error)
+-    );
 -}
 -
--/** What its provider wants with each request; a downloaded film has none. */
--function headersFor(channel: Channel | undefined): FilmHeaders {
--    return isLocalFilmUrl(channel?.url) ? {} : headersOf(channel?.http);
-+/** A channel its provider gives as one stream (`.ts`), not as a list. */
-+function isOneStream(channel: Channel | undefined): boolean {
-+    const kind = channel?.url && resolvePlaybackUrlSourceKind(channel.url);
-+    return kind === PlaybackSourceKind.MpegTs;
+-export type PhoneBaseAsk = PhoneSqlAsk & {
+-    /** The file goes; the next statement starts an empty one (4.17). */
+-    anew(): void;
+-};
+-
+ function whyRefused(text: string, status: number): string {
+     try {
+         const { message } = JSON.parse(text) as { message?: unknown };
+@@ -56,22 +34,18 @@ function whyRefused(text: string, status: number): string {
+ export function phoneBaseAsk(
+     worker: string = crypto.randomUUID(),
+     Request = XMLHttpRequest
+-): PhoneBaseAsk {
+-    const question = (asked: object): PhoneSqlAnswer => {
++): PhoneSqlAsk {
++    return (sql, params, inside) => {
+         const request = new Request();
+         request.open('POST', PHONE_BASE, false);
+-        request.send(JSON.stringify({ w: worker, ...asked }));
++        request.send(
++            JSON.stringify({ w: worker, t: inside, s: sql, p: params })
++        );
+         if (request.status !== 200) {
+             throw new PhoneBaseError(
+-                whyRefused(request.responseText, request.status),
+-                request.status
++                whyRefused(request.responseText, request.status)
+             );
+         }
+         return JSON.parse(request.responseText) as PhoneSqlAnswer;
+     };
+-    const statement: PhoneSqlAsk = (sql, params, inside) =>
+-        question({ t: inside, s: sql, p: params });
+-    return Object.assign(statement, {
+-        anew: () => void question({ anew: true }),
+-    });
  }
+diff --git a/apps/electron-backend/src/app/workers/phone/phone-worker-connection.ts b/apps/electron-backend/src/app/workers/phone/phone-worker-connection.ts
+index c64f971a9..d3e5975ca 100644
+--- a/apps/electron-backend/src/app/workers/phone/phone-worker-connection.ts
++++ b/apps/electron-backend/src/app/workers/phone/phone-worker-connection.ts
+@@ -2,15 +2,13 @@ import type BetterSqlite3 from 'better-sqlite3';
+ import { drizzle } from 'drizzle-orm/better-sqlite3';
+ import {
+     DatabaseTooRecentError,
+-    isDatabaseDamageError,
+     isTooRecentGeneration,
+-    markSchemaGeneration,
+     SCHEMA_GENERATION,
+-    setUpWholeDatabaseSchema,
++    setUpDatabaseSchema,
+ } from '@iptvnator/shared/database';
+ import * as schema from '@iptvnator/shared/database/schema';
+ import type { AppDatabase } from '../../database/database.types';
+-import { phoneBaseAsk, saysNothingOfTheBase } from './phone-base-ask';
++import { phoneBaseAsk } from './phone-base-ask';
+ import { PhoneSqlite } from './phone-sqlite';
  
  /**
-@@ -71,8 +63,10 @@ export class HtmlVideoPhoneFilms {
-         this.films = new PhoneFilms({
-             phone: this.phone,
-             video: config.video,
--            film: () => this.reachable(),
--            headers: () => headersFor(player.channel),
-+            film: () =>
-+                player.isLive() && !isOneStream(player.channel)
-+                    ? null
-+                    : addressOf(player.channel),
-             isLive: () => player.isLive(),
-             audioCodec: () => player.audioCodec(),
-             videoNalLengthSize: () => player.videoNalLengthSize(),
-@@ -100,31 +94,10 @@ export class HtmlVideoPhoneFilms {
-         const language = this.wanted?.languages?.audio() ?? '';
-         const handedOver = this.films.changedHands();
-         const length = this.length();
--        const { channel } = this.player;
--        const headers = headersFor(channel);
--        const film: PhoneVideoFilm = {
--            ...{ url, at, length, language },
--            ...(wantsHeaders(headers) && { headers }),
--            ...(kindOf(channel) === PlaybackSourceKind.Hls && { list: true }),
--        };
--        this.phone.start(film, this.bind, handedOver);
-+        this.phone.start({ url, at, length, language }, this.bind, handedOver);
-         return true;
-     }
- 
--    /** What is open, where Android's player may have it; null: the page's. */
--    private reachable(): string | null {
--        const { channel } = this.player;
--        const kind = kindOf(channel);
--        // Android's reads no DASH here.
--        if (kind === PlaybackSourceKind.Dash) return null;
--        // A channel in pieces is the page's, unless it cannot ask for it (4.22).
--        const isPages =
--            this.player.isLive() &&
--            kind !== PlaybackSourceKind.MpegTs &&
--            !wantsHeaders(headersFor(channel));
--        return isPages ? null : addressOf(channel);
--    }
--
-     /** The programme's, watched again, or the one measured at a viewing before. */
-     private length(): number {
-         const { player } = this;
-diff --git a/libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts b/libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts
-index e7c5f8a12..84ec96333 100644
---- a/libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts
-+++ b/libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts
-@@ -24,11 +24,7 @@ import {
-     type PhoneFilmsPlayer,
- } from './html-video-phone-films';
- import { forgetPhoneFilms } from './phone-films';
--import type {
--    PhoneVideoFilm,
--    PhoneVideoReport,
--    PhoneVideoTrack,
--} from './phone-video.model';
-+import type { PhoneVideoReport, PhoneVideoTrack } from './phone-video.model';
- import { holeIn } from './phone-video-window';
- 
- const FILM = 'http://provider.test/movie/film.mkv';
-@@ -657,24 +653,18 @@ describe('HtmlVideoPhone: the phone app’s player, and its tracks in our menus
-         });
- 
-         const PROGRAMME = [{ title: '', startSeconds: 0, endSeconds: 3600 }];
--        const WANTED = { 'user-agent': 'MAG250' };
--        const DOWNLOADED = `http://127.0.0.1:4500/film/${'a'.repeat(24)}/1.mkv`;
-         it.each([
--            [CHANNEL, true, Infinity, PROGRAMME, {}],
--            ['http://provider.test/live/1.m3u8', false, NaN, PROGRAMME, {}],
-+            [CHANNEL, true, Infinity, PROGRAMME],
-+            ['http://provider.test/live/1.m3u8', false, NaN, PROGRAMME],
-             // Watched again (6.5): as long as its programme, or as it was before.
--            ['http://provider.test/timeshift/1.ts', true, 3600, PROGRAMME, {}],
--            ['http://provider.test/timeshift/1.ts', true, 900, null, {}],
--            // The page cannot send what its provider wants (4.22), and Android reads no DASH.
--            ['http://provider.test/live/2.m3u8', true, Infinity, null, WANTED],
--            ['http://provider.test/live/2.mpd', false, NaN, null, WANTED],
--            [DOWNLOADED, true, 900, null, WANTED],
-+            ['http://provider.test/timeshift/1.ts', true, 3600, PROGRAMME],
-+            ['http://provider.test/timeshift/1.ts', true, 900, null],
-         ])('%s, seen mute, is Android’s to play: %s, %s s long', (...one) => {
--            const [url, takes, length, segments, http] = one;
-+            const [url, takes, length, segments] = one;
-             live = url.includes('/live/');
-             rememberSoundlessFilm(url);
-             const player = {
--                channel: { url, http },
-+                channel: { url },
-                 isLive: () => live,
-                 knownDurationSeconds: () => 900,
-                 timelineSegments: () => segments,
-@@ -692,15 +682,7 @@ describe('HtmlVideoPhone: the phone app’s player, and its tracks in our menus
-                 () => undefined
-             );
-             expect(films.start(url)).toBe(takes);
--            const said = opens().map((order) => {
--                const [, , details] = order as [string, string, object];
--                const { headers, list } = details as PhoneVideoFilm;
--                return { headers, list };
--            });
--            const more = url.endsWith('.m3u8')
--                ? { headers: { 'User-Agent': 'MAG250' }, list: true }
--                : {};
--            expect(said).toEqual(takes ? [more] : []);
-+            expect(opened()).toBe(takes ? 1 : 0);
-             report({ at: 2 });
-             expect(video.duration).toBe(length);
-             films.destroy();
-diff --git a/libs/ui/playback/src/lib/phone-player/phone-films.spec.ts b/libs/ui/playback/src/lib/phone-player/phone-films.spec.ts
-index a3aaceed2..7cd32b1b2 100644
---- a/libs/ui/playback/src/lib/phone-player/phone-films.spec.ts
-+++ b/libs/ui/playback/src/lib/phone-player/phone-films.spec.ts
-@@ -19,13 +19,7 @@ import {
-     NO_PICTURE_POLL_MS,
- } from '../html-video-player/html-video-no-picture';
- import { emitMpegTsPlaybackError } from '../html-video-player/html-video-player-diagnostics';
--import {
--    forgetPhoneFilms,
--    headersOf,
--    PHONE_FILMS_KEPT,
--    PhoneFilms,
--} from './phone-films';
--import type { FilmHeaders } from './phone-video.model';
-+import { forgetPhoneFilms, PHONE_FILMS_KEPT, PhoneFilms } from './phone-films';
- 
- const FILM = 'http://provider.test/movie/film.mkv';
- 
-@@ -36,7 +30,6 @@ describe('PhoneFilms: which films Android’s player takes (4.19)', () => {
-     /** What the element says of itself. */
-     let element: Record<string, unknown>;
-     let film: string | null;
--    let headers: FilmHeaders;
-     let audioCodec: string | null;
-     let videoNalLengthSize: number | null;
-     let there: boolean;
-@@ -63,7 +56,6 @@ describe('PhoneFilms: which films Android’s player takes (4.19)', () => {
-             Object.defineProperty(video, name, { get: () => element[name] });
-         }
-         film = FILM;
--        headers = {};
-         audioCodec = null;
-         videoNalLengthSize = null;
-         there = true;
-@@ -86,7 +78,6 @@ describe('PhoneFilms: which films Android’s player takes (4.19)', () => {
-             },
-             video: () => video,
-             film: () => film,
--            headers: () => headers,
-             isLive: () => live,
-             audioCodec: () => audioCodec,
-             videoNalLengthSize: () => videoNalLengthSize,
-@@ -272,53 +263,6 @@ describe('PhoneFilms: which films Android’s player takes (4.19)', () => {
-         expect(by).toBe('page');
-     });
- 
--    // APK-MOBILE.md, 4.22: no page can send them.
--    it('one whose provider wants headers is Android’s at once, a channel too; only what it holds may send it to the page', () => {
--        headers = { 'User-Agent': 'MAG250' };
--        for (const isLive of [true, false]) {
--            live = isLive;
--            play();
--            expect(by).toBe('phone');
--            // Android showed nothing of it: the page would be refused.
--            expect(films.takesBack()).toBe(false);
--        }
--        expect(films.makesUpFor(UNREADABLE)).toBe(false);
--        expect(play).toHaveBeenCalledTimes(2);
--
--        refused = true;
--        expect(films.makesUpFor(UNREADABLE)).toBe(true);
--        expect(by).toBe('page');
--        expect(askPlace).not.toHaveBeenCalled();
--    });
--
--    const REFERER = 'https://tv.test/watch?on=1';
--    it.each<[string, Parameters<typeof headersOf>[0], FilmHeaders]>([
--        ['nothing', undefined, {}],
--        ['nothing but blanks', { 'user-agent': ' ', referrer: '' }, {}],
--        [
--            'all three',
--            {
--                'user-agent': ' MAG250 ',
--                referrer: REFERER,
--                origin: 'https://box.test',
--            },
--            {
--                'User-Agent': 'MAG250',
--                Referer: REFERER,
--                Origin: 'https://box.test',
--            },
--        ],
--        [
--            'a « Referer », its « Origin » with it',
--            { referrer: REFERER },
--            { Referer: REFERER, Origin: 'https://tv.test' },
--        ],
--        ['one that is no address', { referrer: 'tv' }, { Referer: 'tv' }],
--        ['another one hidden inside', { 'user-agent': 'a\r\nCookie: b' }, {}],
--    ])('its headers, from a list that says %s', (_, said, sent) => {
--        expect(headersOf(said)).toEqual(sent);
--    });
--
-     it('remembers so many films, the oldest forgotten', async () => {
-         const url = (i: number) => `http://provider.test/movie/${i}.mkv`;
-         for (let i = 0; i <= PHONE_FILMS_KEPT; i += 1) {
-diff --git a/libs/ui/playback/src/lib/phone-player/phone-films.ts b/libs/ui/playback/src/lib/phone-player/phone-films.ts
-index 47f05de02..db5216830 100644
---- a/libs/ui/playback/src/lib/phone-player/phone-films.ts
-+++ b/libs/ui/playback/src/lib/phone-player/phone-films.ts
-@@ -3,7 +3,7 @@ import {
-     PlaybackDiagnosticCode,
-     type PlaybackDiagnostic,
- } from '@iptvnator/playback/util';
--import { type Channel, phoneApp } from '@iptvnator/shared/interfaces';
-+import { phoneApp } from '@iptvnator/shared/interfaces';
- import {
-     announcedSoundIsDropped,
-     forgetSoundlessFilm,
-@@ -20,7 +20,6 @@ import {
-     PlaceBeforeRestart,
- } from '../web-video-support/place-before-restart';
- import type { HtmlVideoPhone } from './html-video-phone';
--import type { FilmHeaders } from './phone-video.model';
- 
- /** How many films the session keeps of each kind, the oldest forgotten. */
- export const PHONE_FILMS_KEPT = 40;
-@@ -72,63 +71,18 @@ const UNREADABLE: readonly PlaybackDiagnosticCode[] = [
+@@ -18,61 +16,18 @@ import { PhoneSqlite } from './phone-sqlite';
+  * (build-phone-worker.js): the same operations and the same tables, on the database
+  * the app keeps. The app opens and sets it; « French content only » has no
+  * function there.
+- *
+- * All it holds is copied from the lists the page keeps (phone-kept-lists.ts):
+- * damaged, or its tables impossible to update, it is made anew (4.17), where
+- * the PC sets such a base aside (database-open-guard.ts).
   */
- const wasRead = ({ mpegTs }: PlaybackDiagnostic) =>
-     mpegTs?.stage === MpegTsPlaybackStage.MediaSource;
+-const app = phoneBaseAsk();
++const sqlite = new PhoneSqlite(
++    phoneBaseAsk()
++) as unknown as BetterSqlite3.Database;
+ let db: AppDatabase | null = null;
+-/** Why this base is to be made anew. */
+-let broken: unknown = null;
+-/** Why a statement failed that says nothing of the base: a full disk. */
+-let passing: unknown = null;
+-let madeAnew = false;
+-let sqlite = connect();
 -
--/** A control character could smuggle another header in: thrown away, as on the PC. */
--const CONTROL = /\p{Cc}/u;
--
--function headerValue(said: string | null | undefined): string {
--    const value = said?.trim() ?? '';
--    return CONTROL.test(value) ? '' : value;
+-function connect(): BetterSqlite3.Database {
+-    const mine: BetterSqlite3.Database = new PhoneSqlite((...statement) => {
+-        // What began in the old one would go on in an empty one.
+-        if (mine !== sqlite) throw new Error('The database was made anew');
+-        try {
+-            return app(...statement);
+-        } catch (error) {
+-            if (isDatabaseDamageError(error)) broken = error;
+-            else if (saysNothingOfTheBase(error)) passing = error;
+-            throw error;
+-        }
+-    }) as unknown as BetterSqlite3.Database;
+-    return mine;
+-}
+ 
+ export function getWorkerSqlite(): BetterSqlite3.Database {
+     return sqlite;
+ }
+ 
+-/** Whether what was asked of `base` is to be asked again, of the next one. */
+-export function isBaseGone(base: BetterSqlite3.Database): boolean {
+-    return Boolean(broken) || base !== sqlite;
 -}
 -
--function originOf(address: string): string {
--    try {
--        return new URL(address).origin;
--    } catch {
--        return '';
+ export async function getWorkerDatabase(): Promise<AppDatabase> {
+-    if (db && !broken) return db;
+-    db = null;
+-    if (!broken) {
+-        try {
+-            const opened = open();
+-            // A step of the tables may have gone past the damage.
+-            if (!broken) return (db = opened);
+-        } catch (error) {
+-            if (!broken) throw error;
+-        }
 -    }
+-    startAnew();
+-    return (db = open());
+-}
+-
+-function open(): AppDatabase {
++    if (db) return db;
+     const generation = sqlite.pragma('user_version', {
+         simple: true,
+     }) as number;
+@@ -80,46 +35,9 @@ function open(): AppDatabase {
+     if (isTooRecentGeneration(generation))
+         throw new DatabaseTooRecentError("the phone's app", generation);
+     // Some 150 statements, each a question to the app: not at every start.
+-    if (generation !== SCHEMA_GENERATION) makeTables(generation);
+-    return drizzle(sqlite, { schema });
+-}
+-
+-function makeTables(generation: number): void {
+-    passing = null;
+-    let failure: unknown = new Error('Its tables could not be updated');
+-    try {
+-        if (setUpWholeDatabaseSchema(sqlite)) return;
+-    } catch (error) {
+-        failure = error;
+-        if (generation === 0) throw error;
+-    }
+-    // Not marked: the next request tries again.
+-    if (passing) throw passing;
+-    if (generation > 0) {
+-        broken ??= failure;
+-        throw failure;
+-    }
+-    // An empty one: another would miss the same step. It goes on without it.
+-    markSchemaGeneration(sqlite);
 -}
 -
 -/**
-- * APK-MOBILE.md, 4.22: what a channel's list, or its account, says to send with
-- * each request. As on the PC (`request-header-overrides.service.ts`), « Origin »
-- * is its « Referer »'s when nothing says it.
+- * Once in the life of a page: twice, it is the phone's storage that fails, and
+- * a whole catalog would be written there again and again.
 - */
--export function headersOf(
--    http: Partial<Channel['http']> | null | undefined
--): FilmHeaders {
--    const referer = headerValue(http?.referrer);
--    const said = {
--        'User-Agent': headerValue(http?.['user-agent']),
--        Referer: referer,
--        Origin: headerValue(http?.origin) || originOf(referer),
--    };
--    const headers: Record<string, string> = {};
--    for (const [name, value] of Object.entries(said)) {
--        if (value) headers[name] = value;
+-function startAnew(): void {
+-    const why = broken;
+-    if (madeAnew) throw why;
+-    try {
+-        app.anew();
+-    } catch {
+-        // An app from before 4.17, or one that no longer answers.
+-        throw why;
 -    }
--    return headers;
--}
--
--/** No page can send them: asked for by it, the film would be refused. */
--export function wantsHeaders(headers: FilmHeaders | undefined): boolean {
--    return !!headers && Object.keys(headers).length > 0;
--}
--
- /** What is known of a film before any of it loads. */
- export interface FilmToOpen {
-     readonly url: string;
--    readonly headers?: FilmHeaders;
-     /** As its provider announces them. */
-     readonly audioCodec?: string | null;
-     readonly videoNalLengthSize?: number | null;
+-    console.error('[DB] The database was made anew:', why);
+-    madeAnew = true;
+-    broken = null;
+-    sqlite = connect();
++    if (generation !== SCHEMA_GENERATION) setUpDatabaseSchema(sqlite);
++    db = drizzle(sqlite, { schema });
++    return db;
  }
  
--/** The page cannot ask for it, read it, or not with its sound and its picture. */
-+/** The page cannot read it, or not with its sound and its picture. */
- function pageFailsOn(film: FilmToOpen, video: HTMLVideoElement): boolean {
--    const { url, headers, audioCodec, videoNalLengthSize } = film;
-+    const { url, audioCodec, videoNalLengthSize } = film;
-     return (
--        wantsHeaders(headers) ||
-         unreadable.has(url) ||
-         isSoundlessFilm(url) ||
-         isNoPictureFilm(url) ||
-@@ -152,10 +106,8 @@ export function isAndroidsToOpen(
- export interface PhoneFilmsHost {
-     readonly phone: Pick<HtmlVideoPhone, 'isThere' | 'plays' | 'refused'>;
-     readonly video: () => HTMLVideoElement;
--    /** Its address; null: the page's alone, as a channel given as a list. */
-+    /** Its address; null for a channel given as a list: the page's. */
-     readonly film: () => string | null;
--    /** {@link headersOf}; none for a film of the phone's own. */
--    readonly headers: () => FilmHeaders;
-     readonly isLive: () => boolean;
-     /** Its sound and its picture, as its provider announces them. */
-     readonly audioCodec: () => string | null;
-@@ -174,7 +126,6 @@ export interface PhoneFilmsHost {
-  * those the page's own player cannot read, or plays without their sound or
-  * their picture. Every other film stays with the page. A channel too (4.24),
-  * but only once it was seen so: what its provider announces is not read.
-- * And at once, either of them, when its provider wants headers (4.22).
-  *
-  * A film changes hands at the second it had reached, once each way at most:
-  * what one player could not do is remembered for the session.
-@@ -214,8 +165,7 @@ export class PhoneFilms {
-             audioCodec: host.audioCodec(),
-             videoNalLengthSize: host.videoNalLengthSize(),
-         };
--        const film = { url, headers: host.headers(), ...announced };
--        return pageFailsOn(film, host.video());
-+        return pageFailsOn({ url, ...announced }, host.video());
-     }
+ /** Counted on the PC only. */
+diff --git a/apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts b/apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts
+index 90e3c43f2..ec1f53e97 100644
+--- a/apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts
++++ b/apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts
+@@ -1,12 +1,6 @@
+ import Database from 'better-sqlite3';
+ import { drizzle } from 'drizzle-orm/better-sqlite3';
+-import {
+-    copyFileSync,
+-    mkdtempSync,
+-    readFileSync,
+-    rmSync,
+-    writeFileSync,
+-} from 'node:fs';
++import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+ import { tmpdir } from 'node:os';
+ import { join } from 'node:path';
+ import { createContext, runInContext } from 'node:vm';
+@@ -23,7 +17,6 @@ import {
+     keptListsKey,
+     phoneListsHeldKey,
+     PHONE_DATABASE_REQUESTS,
+-    PHONE_KEEP_LISTS,
+     type PhoneDatabaseMessage,
+     type PhoneDatabaseQuestion,
+ } from '@iptvnator/shared/interfaces';
+@@ -44,11 +37,6 @@ import { keepListsInBase, stopKeepingLists } from './phone-kept-lists';
+ import { readListRows } from '@iptvnator/shared/interfaces/phone-list-reader';
+ import { PhoneSqlite } from './phone-sqlite';
  
-     /** The phone app: a list played mute asks for its one stream (`takes`). */
-@@ -240,12 +190,11 @@ export class PhoneFilms {
- 
-     /**
-      * Android's player never showed a picture of a channel the page did: the
--     * page has it again. False: the page cannot read it, nor ask for it.
-+     * page has it again. False: the page cannot read it.
-      */
-     takesBack(): boolean {
-         const url = this.host.film();
-         if (url === null || unreadable.has(url)) return false;
--        if (wantsHeaders(this.host.headers())) return false;
-         this.kept = true;
-         // Chosen again, its picture comes from the page, at once.
-         forgetSoundlessFilm(url);
-diff --git a/libs/ui/playback/src/lib/phone-player/phone-video.model.ts b/libs/ui/playback/src/lib/phone-player/phone-video.model.ts
-index d3736a407..152a68ddf 100644
---- a/libs/ui/playback/src/lib/phone-player/phone-video.model.ts
-+++ b/libs/ui/playback/src/lib/phone-player/phone-video.model.ts
-@@ -112,15 +112,8 @@ export interface PhoneVideoReport extends PhoneVideoTracks {
- 
- export type PhoneVideoFailure = NonNullable<PhoneVideoReport['error']>;
- 
--/** What a provider wants with each request, by the name of its header (4.22). */
--export type FilmHeaders = Readonly<Record<string, string>>;
+-const SOURCE = 'http://provider.example synthetic';
+-const KEY = keptListsKey('b', 'movie');
+-const LISTS = { playlistId: 'b', type: 'movie', source: SOURCE } as const;
+-const DAMAGED = 'database disk image is malformed';
 -
- export interface PhoneVideoFilm {
-     readonly url: string;
--    /** Sent with all that is asked of it, its pieces and its subtitles too. */
--    readonly headers?: FilmHeaders;
--    /** In pieces behind a list (`.m3u8`), whatever its address ends with. */
--    readonly list?: boolean;
-     /** Seconds: opened there at once, never at 0 and then moved. */
-     readonly at: number;
-     /** Seconds, as the page knows it, for when its server says none; 0: no. */
-diff --git a/libs/ui/playback/src/lib/phone-player/phone-video.ts b/libs/ui/playback/src/lib/phone-player/phone-video.ts
-index 4fcf69cab..fe575cb86 100644
---- a/libs/ui/playback/src/lib/phone-player/phone-video.ts
-+++ b/libs/ui/playback/src/lib/phone-player/phone-video.ts
-@@ -126,8 +126,7 @@ export class PhoneVideo {
-     }
+ /**
+  * 4.12: the worker of the phone's page, as build-phone-worker.js makes it, and
+  * the PC's own are asked the same things, as the page asks them: same answers,
+@@ -59,7 +47,6 @@ describe("the phone's database worker", () => {
+     let directory: string;
+     let bundle: string;
+     let phone: ReturnType<typeof phoneServer>;
+-    const others: (typeof phone)[] = [];
+     const dataDirectory = process.env['IPTVNATOR_E2E_DATA_DIR'];
  
-     /** Not playing yet: `play()` follows, as after any `load()`. */
--    open(film: PhoneVideoFilm): void {
--        const { url, at, length, language, headers, list } = film;
-+    open({ url, at, length, language }: PhoneVideoFilm): void {
-         this.empty();
-         this.film = films += 1;
-         this.url = url;
-@@ -141,8 +140,6 @@ export class PhoneVideo {
-             speed,
-             volume: this.volume(),
-             language,
--            ...(headers && { headers }),
--            ...(list && { list }),
-             ...(this.config.stopped && { live: true }),
-             delay: this.delay,
-             // Hidden for longer, Android asks for nothing by itself.
-diff --git a/libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts b/libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts
-index 5d2ecce6e..ba38f379d 100644
---- a/libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts
-+++ b/libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts
-@@ -323,8 +323,6 @@ describe('FilmAhead (5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4)', () => {
-         try {
-             ask(film({ audioCodec: 'ac3' }));
-             ask(film({ videoNalLengthSize: 3 }));
--            // The page cannot send what its provider wants (4.22).
--            ask(film({ userAgent: 'MAG250' }));
-             // Seen without a sound earlier in the session.
-             rememberSoundlessFilm(EPISODE);
-             ask(film());
-@@ -339,8 +337,7 @@ describe('FilmAhead (5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4)', () => {
-             page.AuroraPhone = { ...app, filmTracks: jest.fn() };
-             ask(film({ audioCodec: 'vorbis' }));
-             expect(loaded).toHaveLength(1);
--            // A portal's Cookie is no reason: Android is not told of it.
--            ask(film({ audioCodec: 'aac', headers: { Cookie: 'a=1' } }));
-+            ask(film({ audioCodec: 'aac' }));
-             expect(loaded.slice(1)).toEqual([EPISODE]);
+     beforeAll(async () => {
+@@ -76,7 +63,7 @@ describe("the phone's database worker", () => {
+ 
+     afterAll(() => {
+         timers.forEach((id) => clearTimeout(id));
+-        [phone, ...others].forEach((server) => server?.base.close());
++        phone?.base.close();
+         if (dataDirectory === undefined)
+             delete process.env['IPTVNATOR_E2E_DATA_DIR'];
+         else process.env['IPTVNATOR_E2E_DATA_DIR'] = dataDirectory;
+@@ -186,229 +173,10 @@ describe("the phone's database worker", () => {
+             expect(new Set(phone.asked)).toEqual(
+                 new Set(['PRAGMA user_version'])
+             );
+-            expect(phone.anew).toBe(0);
          } finally {
-             forgetSoundlessFilms();
-diff --git a/libs/ui/playback/src/lib/web-video-support/film-ahead.ts b/libs/ui/playback/src/lib/web-video-support/film-ahead.ts
-index 59acab6aa..71ffcd3af 100644
---- a/libs/ui/playback/src/lib/web-video-support/film-ahead.ts
-+++ b/libs/ui/playback/src/lib/web-video-support/film-ahead.ts
-@@ -16,10 +16,9 @@ import {
-     listsOwnAudioTracks,
-     rememberedFilmAudio,
- } from '../html-video-player/html-video-audio-relay-tracks';
--import { headersOf, isAndroidsToOpen } from '../phone-player/phone-films';
-+import { isAndroidsToOpen } from '../phone-player/phone-films';
- import { ElectronStreamHeadersService } from '../web-player-view/electron-stream-headers.service';
- import { PlayingStreamsService } from '../web-player-view/playing-streams.service';
--import { createWebPlayerChannel } from '../web-player-view/web-player-playback-state';
- import {
-     clearNativeVideoSources,
-     resolveNativeSourceMimeType,
-@@ -119,9 +118,7 @@ export class FilmAhead {
-         this.giveBack();
-         if (!this.canAsk(playback)) return null;
-         const video = document.createElement('video');
--        // As its player will know them: never the Cookie a portal adds.
--        const headers = headersOf(createWebPlayerChannel(playback).http);
--        const film = { ...playback, url, headers };
-+        const film = { ...playback, url };
-         if (mayStartInRelay(playback, video) || isAndroidsToOpen(film, video))
-             return null;
-         // Its sounds first: only its player knows the one wanted.
+             phone.base.pragma(`user_version = ${SCHEMA_GENERATION}`);
+         }
+     }, 30_000);
+-
+-    /** 4.17: an app of its own, its file as `made` leaves it. */
+-    const another = (
+-        name: string,
+-        made?: (file: string) => void,
+-        lists?: unknown
+-    ) => {
+-        const file = join(directory, `${name}.db`);
+-        made?.(file);
+-        const server = phoneServer(file);
+-        others.push(server);
+-        return { server, page: phonePage(bundle, server, lists) };
+-    };
+-    const noDatabase = (file: string) =>
+-        writeFileSync(file, 'a text long enough to look like one '.repeat(200));
+-    const state = (page: ReturnType<typeof phonePage>) =>
+-        page.ask('DB_GET_APP_STATE', 'after');
+-    const says = (message: string) => ({ success: false, error: { message } });
+-
+-    it('makes a damaged base anew, once in the life of a page (4.17)', async () => {
+-        const { server, page } = another('damaged', noDatabase);
+-        await page.ask('DB_SET_APP_STATE', 'after', 'written');
+-        const written = { success: true, result: 'written' };
+-        expect(await state(page)).toMatchObject(written);
+-        expect(server.anew).toBe(1);
+-        expect(server.base.pragma('user_version', { simple: true })).toBe(
+-            SCHEMA_GENERATION
+-        );
+-        expect(console.error).toHaveBeenCalledWith(
+-            '[DB] The database was made anew:',
+-            expect.anything()
+-        );
+-
+-        // Again: the phone's storage fails, nothing more is taken away.
+-        server.trouble = () => DAMAGED;
+-        for (let turn = 0; turn < 3; turn++)
+-            expect(await state(page)).toMatchObject(says(DAMAGED));
+-        server.trouble = () => undefined;
+-        expect(server.anew).toBe(1);
+-        expect(await state(phonePage(bundle, server))).toMatchObject(written);
+-
+-        // An app from before cannot: it says why, as it did.
+-        const before = another('app-from-before', noDatabase);
+-        before.server.knowsAnew = false;
+-        expect(await state(before.page)).toMatchObject(
+-            says('file is not a database')
+-        );
+-        expect(before.server.anew).toBe(0);
+-    }, 30_000);
+-
+-    it('takes again, whole, the lists a damage stopped, and refuses what else had begun (4.17)', async () => {
+-        const rows = films(6000);
+-        // Told to another request, in the midst of a long one; then made anew.
+-        const damagedMeanwhile = async ({
+-            server,
+-            page,
+-        }: ReturnType<typeof another>) => {
+-            const recent = () => page.ask('DB_GET_RECENT_ITEMS', 'b');
+-            server.trouble = (sql) =>
+-                !server.anew && /^select[^]*recently_viewed/i.test(sql)
+-                    ? DAMAGED
+-                    : undefined;
+-            expect(await recent()).toMatchObject(says(DAMAGED));
+-            expect(await recent()).toMatchObject({ success: true });
+-            expect(server.anew).toBe(1);
+-        };
+-        for (const told of ['the lists', 'another']) {
+-            const records = new Map<string, unknown>();
+-            keepInThePage(records, rows, 1);
+-            let meanwhile: Promise<void> | undefined;
+-            const app: ReturnType<typeof another> = another(
+-                `told-to-${told}`,
+-                undefined,
+-                pageLists(records, (key) => {
+-                    if (told === 'another' && key === `${KEY}:1`)
+-                        meanwhile ??= damagedMeanwhile(app);
+-                })
+-            );
+-            const { server, page } = app;
+-            if (told === 'the lists')
+-                server.trouble = (sql) =>
+-                    !server.anew && sql.includes('INSERT INTO content (')
+-                        ? DAMAGED
+-                        : undefined;
+-            expect(await page.ask(PHONE_KEEP_LISTS, LISTS)).toMatchObject({
+-                success: true,
+-                result: 'written',
+-            });
+-            await meanwhile;
+-            expect(server.anew).toBe(1);
+-            expect(
+-                server.base
+-                    .prepare('SELECT title FROM content ORDER BY id')
+-                    .pluck()
+-                    .all()
+-            ).toEqual(rows.map(({ name }) => name));
+-            expect(await page.ask(PHONE_KEEP_LISTS, LISTS)).toMatchObject({
+-                result: 'held',
+-            });
+-        }
+-
+-        const app = another('import');
+-        await app.page.ask('DB_CREATE_PLAYLIST', account('b'));
+-        await app.page.ask('DB_SAVE_CATEGORIES', 'b', CATEGORIES, 'movies');
+-        const importing = app.page.ask(
+-            'DB_SAVE_CONTENT',
+-            'b',
+-            films(12_000),
+-            'movie',
+-            'long'
+-        );
+-        await damagedMeanwhile(app);
+-        expect(await importing).toMatchObject(
+-            says('The database was made anew')
+-        );
+-    }, 60_000);
+-
+-    it('updates a base whatever it holds twice, keeps it when the disk is full, and makes anew the one it cannot (4.17)', async () => {
+-        const first = another('to-update');
+-        const fill = [
+-            'DB_CREATE_PLAYLIST',
+-            'DB_SAVE_CATEGORIES',
+-            'DB_SAVE_CONTENT',
+-            'DB_ADD_FAVORITE',
+-            'DB_ADD_RECENT_ITEM',
+-            'DB_SAVE_PLAYBACK_POSITION',
+-        ];
+-        for (const [channel, ...args] of ASKED)
+-            if (fill.includes(channel)) await first.page.ask(channel, ...args);
+-        // A table never takes again the rule it had not when it was made.
+-        const madeOf = (base: Database.Database) =>
+-            (tables(base) as { sql: string }[]).map((one) => ({
+-                ...one,
+-                sql: one.sql.replace(OWN_RULE, ''),
+-            }));
+-        const whole = madeOf(first.server.base);
+-        const ruled = first.server.base
+-            .prepare(
+-                `SELECT DISTINCT tbl_name FROM sqlite_master
+-                 WHERE type = 'index' AND sql LIKE 'CREATE UNIQUE%'`
+-            )
+-            .pluck()
+-            .all() as string[];
+-        const held = ruled.filter((table) =>
+-            first.server.base.prepare(`SELECT 1 FROM ${table}`).get()
+-        );
+-        first.server.base.close();
+-        const older = (
+-            file: string,
+-            change?: (base: Database.Database) => void
+-        ) => {
+-            copyFileSync(join(directory, 'to-update.db'), file);
+-            const base = new Database(file);
+-            change?.(base);
+-            base.pragma(`user_version = ${SCHEMA_GENERATION - 1}`);
+-            base.close();
+-        };
+-        const became = ({ base, anew }: typeof phone) => ({
+-            anew,
+-            generation: base.pragma('user_version', { simple: true }),
+-            films: base.prepare('SELECT count(*) FROM content').pluck().get(),
+-        });
+-        const updated = { anew: 0, generation: SCHEMA_GENERATION, films: 300 };
+-        const remade = { anew: 1, generation: SCHEMA_GENERATION, films: 0 };
+-
+-        // A rule that a next version adds is tried here by itself.
+-        const twice: Record<string, unknown> = {};
+-        for (const table of held) {
+-            const { server, page } = another(`twice-${table}`, (file) =>
+-                older(file, (base) => holdTwice(base, table))
+-            );
+-            expect(await state(page)).toMatchObject({ success: true });
+-            expect(madeOf(server.base)).toEqual(whole);
+-            twice[table] = became(server);
+-        }
+-        expect(twice).toEqual({
+-            categories: updated,
+-            content: updated,
+-            favorites: remade,
+-            playback_positions: remade,
+-            recently_viewed: remade,
+-        });
+-
+-        // One step fails, and the tables' setup goes past it.
+-        const stops = (sql: string) =>
+-            sql.includes('favorites_playlist_position_idx');
+-        const full = another('full', older);
+-        full.server.trouble = (sql) =>
+-            stops(sql) ? 'database or disk is full' : undefined;
+-        expect(await state(full.page)).toMatchObject(
+-            says('database or disk is full')
+-        );
+-        expect(became(full.server)).toEqual({
+-            ...updated,
+-            generation: SCHEMA_GENERATION - 1,
+-        });
+-        full.server.trouble = () => undefined;
+-        expect(await state(full.page)).toMatchObject({ success: true });
+-        expect(became(full.server)).toEqual(updated);
+-
+-        const never = another('never', older);
+-        never.server.trouble = (sql) =>
+-            !never.server.anew && stops(sql)
+-                ? 'UNIQUE constraint failed: favorites.xtream_id'
+-                : undefined;
+-        expect(await state(never.page)).toMatchObject({ success: true });
+-        expect(became(never.server)).toEqual(remade);
+-
+-        // An empty one: another would miss the same step.
+-        const empty = another('empty');
+-        empty.server.trouble = (sql) =>
+-            stops(sql) ? 'no such function: synthetic' : undefined;
+-        expect(await state(empty.page)).toMatchObject({ success: true });
+-        expect(became(empty.server)).toEqual({ ...remade, anew: 0 });
+-
+-        expect(warned).toHaveBeenCalledTimes(3);
+-        warned.mockClear();
+-    }, 60_000);
+ });
+ 
+ /** 4.13: as the app's server answers (WebBackend.java, `/xtream`). */
+@@ -632,7 +400,10 @@ describe("a provider's catalog, kept up to date on the phone", () => {
+ 
+ /** 4.12: neither downloaded again, nor copied by the page. */
+ describe('the lists the page keeps, taken into the base', () => {
++    const SOURCE = 'http://provider.example synthetic';
+     const HELD = phoneListsHeldKey('b', 'movie');
++    const KEY = keptListsKey('b', 'movie');
++    const asked = { playlistId: 'b', type: 'movie', source: SOURCE } as const;
+     const global = globalThis as { indexedDB?: unknown };
+ 
+     let phone: ReturnType<typeof phoneDatabase>;
+@@ -650,10 +421,19 @@ describe('the lists the page keeps, taken into the base', () => {
+         delete global.indexedDB;
+     });
+ 
+-    const pageKeeps = (rows: object[], savedAt: number, more = {}) =>
+-        keepInThePage(records, rows, savedAt, more);
++    /** As `writeKept` leaves them. */
++    const pageKeeps = (rows: object[], savedAt: number, more = {}) => {
++        const parts = Math.ceil(rows.length / 1000);
++        for (let part = 0; part < parts; part++)
++            records.set(
++                `${KEY}:${part}`,
++                rows.slice(part * 1000, (part + 1) * 1000)
++            );
++        const head = { savedAt, source: SOURCE, categories: CATEGORIES };
++        records.set(KEY, { ...head, parts, rows: rows.length, ...more });
++    };
+     const keep = (more = {}) =>
+-        keepListsInBase(phone.db, { ...LISTS, ...more });
++        keepListsInBase(phone.db, { ...asked, ...more });
+     const pluck = (sql: string) => phone.base.prepare(sql).pluck().all();
+     const titles = () => pluck('SELECT title FROM content ORDER BY id');
+     const held = () =>
+@@ -735,59 +515,6 @@ describe('the lists the page keeps, taken into the base', () => {
+     }, 30_000);
+ });
+ 
+-/** As `writeKept` leaves them. */
+-function keepInThePage(
+-    records: Map<string, unknown>,
+-    rows: object[],
+-    savedAt: number,
+-    more = {}
+-): void {
+-    const parts = Math.ceil(rows.length / 1000);
+-    for (let part = 0; part < parts; part++)
+-        records.set(
+-            `${KEY}:${part}`,
+-            rows.slice(part * 1000, (part + 1) * 1000)
+-        );
+-    const head = { savedAt, source: SOURCE, categories: CATEGORIES };
+-    records.set(KEY, { ...head, parts, rows: rows.length, ...more });
+-}
+-
+-/** The rule that some tables hold in themselves, beside their index. */
+-const OWN_RULE = /\n\s*UNIQUE\([^)]*\),/;
+-
+-/**
+- * The first row of a table twice: the table is made again as it was before its
+- * rules, its indexes gone with it, its triggers kept.
+- */
+-function holdTwice(base: Database.Database, table: string): void {
+-    const written = (type: string) =>
+-        base
+-            .prepare(
+-                'SELECT sql FROM sqlite_master WHERE type = ? AND tbl_name = ?'
+-            )
+-            .pluck()
+-            .all(type, table) as string[];
+-    const [made] = written('table');
+-    const triggers = written('trigger').map((sql) => `${sql};`);
+-    const columns = (
+-        base.pragma(`table_info(${table})`) as { name: string; pk: number }[]
+-    )
+-        .filter(({ pk }) => !pk)
+-        .map(({ name }) => name)
+-        .join();
+-    // What points at its rows finds them again.
+-    base.pragma('foreign_keys = OFF');
+-    base.exec(`
+-        CREATE TABLE as_it_was AS SELECT * FROM ${table};
+-        DROP TABLE ${table};
+-        ${made.replace(OWN_RULE, '')};
+-        INSERT INTO ${table} SELECT * FROM as_it_was;
+-        ${triggers.join('\n')}
+-        INSERT INTO ${table} (${columns})
+-            SELECT ${columns} FROM as_it_was LIMIT 1;
+-        DROP TABLE as_it_was;`);
+-}
+-
+ /** The page's IndexedDB, as the worker reads it; each answer comes later. */
+ function pageLists(
+     records: Map<string, unknown>,
+@@ -1067,27 +794,12 @@ async function pcApp() {
+ 
+ /** PhoneBase.java's part: one statement asked, one answer, all in JSON. */
+ function phoneServer(file: string) {
+-    const open = () => {
+-        const opened = new Database(file);
+-        opened.pragma('foreign_keys = ON');
+-        return opened;
+-    };
+-    const server = {
+-        base: open(),
+-        asked: [] as string[],
+-        answer,
+-        /** 4.17: how many times the page had the file taken away. */
+-        anew: 0,
+-        /** An app from before does not know how. */
+-        knowsAnew: true,
+-        /** What SQLite says of a statement, in place of running it. */
+-        trouble: (() => undefined) as (sql: string) => string | undefined,
+-    };
++    const base = new Database(file);
++    base.pragma('foreign_keys = ON');
++    const asked: string[] = [];
+     let last: string | undefined;
+     const run = (sql: string, values: unknown[]) => {
+-        const trouble = server.trouble(sql);
+-        if (trouble) throw new Error(trouble);
+-        const statement = server.base.prepare(sql);
++        const statement = base.prepare(sql);
+         if (!statement.reader) {
+             const { changes, lastInsertRowid } = statement.run(...values);
+             return { c: [], r: [], n: changes, i: Number(lastInsertRowid) };
+@@ -1095,26 +807,14 @@ function phoneServer(file: string) {
+         const c = statement.columns().map(({ name }) => name);
+         return { c, r: statement.raw().all(...values), n: 0, i: 0 };
+     };
+-    function answer(body: string): [status: number, text: string] {
+-        const { w, t, s, p, anew } = JSON.parse(body) as {
++    const answer = (body: string): [status: number, text: string] => {
++        const { w, t, s, p } = JSON.parse(body) as {
+             w: string;
+             t: boolean;
+             s: string;
+             p: unknown[];
+-            anew?: boolean;
+         };
+-        const { base } = server;
+-        if (anew) {
+-            if (!server.knowsAnew)
+-                return [400, '{"message":"Not a question for the database"}'];
+-            base.close();
+-            for (const beside of ['-wal', '-shm', ''])
+-                rmSync(`${file}${beside}`, { force: true });
+-            server.base = open();
+-            server.anew++;
+-            return [200, '{}'];
+-        }
+-        server.asked.push(s);
++        asked.push(s);
+         // Only the worker that opened a transaction goes on with it; anyone
+         // who starts anew undoes what was left open.
+         if (t && !(base.inTransaction && w === last)) return [409, '{}'];
+@@ -1128,10 +828,10 @@ function phoneServer(file: string) {
+             return [200, JSON.stringify(run(s, values))];
+         } catch (error) {
+             const { message } = error as Error;
+-            return [500, JSON.stringify({ message })];
++            return [400, JSON.stringify({ message })];
+         }
+-    }
+-    return server;
++    };
++    return { base, asked, answer };
+ }
+ 
+ /**
+@@ -1148,11 +848,7 @@ class OneQueueChannel {
+ /** What the pages' workers left for later. */
+ const timers: number[] = [];
+ 
+-function phonePage(
+-    bundle: string,
+-    server: ReturnType<typeof phoneServer>,
+-    indexedDB?: unknown
+-) {
++function phonePage(bundle: string, server: ReturnType<typeof phoneServer>) {
+     let toWorker: (event: { data: unknown }) => void = () => undefined;
+     const waiting = new Map<number, (answer: Answer) => void>();
+     const told: DbOperationEvent[] = [];
+@@ -1210,7 +906,6 @@ function phonePage(
+         },
+         clearTimeout: (id: number) => clearTimeout(id),
+         structuredClone,
+-        indexedDB,
+         addEventListener: (_kind: string, heard: typeof toWorker) => {
+             toWorker = heard;
+         },
+diff --git a/apps/electron-backend/src/app/workers/phone/phone-worker.ts b/apps/electron-backend/src/app/workers/phone/phone-worker.ts
+index 68173b928..55fdef755 100644
+--- a/apps/electron-backend/src/app/workers/phone/phone-worker.ts
++++ b/apps/electron-backend/src/app/workers/phone/phone-worker.ts
+@@ -16,11 +16,7 @@ import '../../events/database/recently-viewed.events';
+ import '../../events/database/xtream.events';
+ import { keepListsInBase, stopKeepingLists } from './phone-kept-lists';
+ import { handlers, ipcMain } from './phone-main-process';
+-import {
+-    getWorkerDatabase,
+-    getWorkerSqlite,
+-    isBaseGone,
+-} from './phone-worker-connection';
++import { getWorkerDatabase } from './phone-worker-connection';
+ 
+ /**
+  * The worker of the phone's page (4.12, build-phone-worker.js): the PC's
+@@ -36,18 +32,9 @@ declare const self: {
+ };
+ 
+ // The phone's own, beside the PC's: the lists its page already keeps.
+-ipcMain.handle(PHONE_KEEP_LISTS, async (_event, asked) => {
+-    const keep = async () =>
+-        keepListsInBase(await getWorkerDatabase(), asked as PhoneListsToKeep);
+-    const base = getWorkerSqlite();
+-    try {
+-        return await keep();
+-    } catch (error) {
+-        if (!isBaseGone(base)) throw error;
+-        // Damaged under them (4.17): whole, in the new one.
+-        return keep();
+-    }
+-});
++ipcMain.handle(PHONE_KEEP_LISTS, async (_event, asked) =>
++    keepListsInBase(await getWorkerDatabase(), asked as PhoneListsToKeep)
++);
+ ipcMain.handle(PHONE_STOP_LISTS, () => stopKeepingLists());
+ 
+ /** What the handlers ask of the page that sent the request. */
+diff --git a/libs/shared/database/src/lib/connection.ts b/libs/shared/database/src/lib/connection.ts
+index c45a08724..3206efb45 100644
+--- a/libs/shared/database/src/lib/connection.ts
++++ b/libs/shared/database/src/lib/connection.ts
+@@ -71,11 +71,7 @@ import {
+     markSchemaGeneration,
+     tooRecentDatabaseHandler,
+ } from './schema-generation';
+-import {
+-    everyStepPasses,
+-    noteSchemaStepFailed,
+-    setUpSchemaUnlessWhole,
+-} from './schema-whole';
++import { noteSchemaStepFailed, setUpSchemaUnlessWhole } from './schema-whole';
+ 
+ export type DatabaseInstance = BetterSQLite3Database<typeof schema>;
+ 
+@@ -1508,7 +1504,9 @@ function runMigrations(sqliteDb: Database.Database): void {
+ 
+ /**
+  * The tables and their migrations, on an open and writable connection: by the
+- * PC's app unless its base says its schema is whole (schema-whole.ts).
++ * PC's app unless its base says its schema is whole (schema-whole.ts), and by
++ * the phone's worker when its base is not of this generation
++ * (phone-worker-connection.ts).
+  */
+ export function setUpDatabaseSchema(connection: Database.Database): void {
+     createTables(connection);
+@@ -1517,22 +1515,6 @@ export function setUpDatabaseSchema(connection: Database.Database): void {
+     markSchemaGeneration(connection);
+ }
+ 
+-/**
+- * The same by the phone's worker, when its base is not of this generation
+- * (phone-worker-connection.ts). False when a step failed: the base keeps its
+- * old generation, and the worker says what becomes of it (4.17).
+- */
+-export function setUpWholeDatabaseSchema(
+-    connection: Database.Database
+-): boolean {
+-    const whole = everyStepPasses(() => {
+-        createTables(connection);
+-        runMigrations(connection);
+-    });
+-    if (whole) markSchemaGeneration(connection);
+-    return whole;
+-}
+-
+ export interface DatabaseOptions {
+     /** Open database in read-only mode (for agent-backend) */
+     readonly?: boolean;
+diff --git a/libs/shared/database/src/lib/database-file-guard.spec.ts b/libs/shared/database/src/lib/database-file-guard.spec.ts
+index 34b6a56dd..614a96ab5 100644
+--- a/libs/shared/database/src/lib/database-file-guard.spec.ts
++++ b/libs/shared/database/src/lib/database-file-guard.spec.ts
+@@ -144,16 +144,6 @@ describe('database file guard', () => {
+             false
+         );
+         expect(isTransientDatabaseError(new TypeError('x'))).toBe(false);
+-        // Its text alone, from another thread or from the phone's app (4.17).
+-        for (const [text, passes] of [
+-            ['Error code: 13, message: database or disk is full', true],
+-            ['database is locked', true],
+-            ['disk I/O error', true],
+-            ['UNIQUE constraint failed: content.category_id', false],
+-            ['database disk image is malformed', false],
+-        ] as const) {
+-            expect(isTransientDatabaseError(new Error(text))).toBe(passes);
+-        }
+     });
+ });
+ 
+diff --git a/libs/shared/database/src/lib/database-file-guard.ts b/libs/shared/database/src/lib/database-file-guard.ts
+index d45f06c18..24f60f3c3 100644
+--- a/libs/shared/database/src/lib/database-file-guard.ts
++++ b/libs/shared/database/src/lib/database-file-guard.ts
+@@ -108,19 +108,15 @@ export function isDatabaseDamageError(error: unknown): boolean {
+ /**
+  * An error that says nothing about the base itself: another connection holds
+  * it, the disk is full or read-only, the file will not open. Such a base is
+- * never set aside — it is most likely whole. By its text when it has no code,
+- * as above: the phone's app gives nothing else (4.17).
++ * never set aside — it is most likely whole.
+  */
+ export function isTransientDatabaseError(error: unknown): boolean {
+     const code = (error as { code?: unknown } | null)?.code;
+-    if (typeof code === 'string') {
+-        return /^SQLITE_(BUSY|LOCKED|IOERR|FULL|CANTOPEN|PERM|READONLY|NOMEM|INTERRUPT|PROTOCOL|AUTH)/.test(
++    return (
++        typeof code === 'string' &&
++        /^SQLITE_(BUSY|LOCKED|IOERR|FULL|CANTOPEN|PERM|READONLY|NOMEM|INTERRUPT|PROTOCOL|AUTH)/.test(
+             code
+-        );
+-    }
+-    const message = error instanceof Error ? error.message : String(error);
+-    return /database (table )?is locked|disk I\/O error|database or disk is full|unable to open database file|attempt to write a readonly database|out of memory/i.test(
+-        message
++        )
+     );
+ }
+ 
+diff --git a/libs/shared/database/src/lib/schema-whole.ts b/libs/shared/database/src/lib/schema-whole.ts
+index fb921c259..2a951b2fd 100644
+--- a/libs/shared/database/src/lib/schema-whole.ts
++++ b/libs/shared/database/src/lib/schema-whole.ts
+@@ -60,13 +60,6 @@ export function noteSchemaStepFailed(): void {
+     failedSteps += 1;
+ }
+ 
+-/** Runs `setUp`: true when each of its steps passed. */
+-export function everyStepPasses(setUp: () => void): boolean {
+-    failedSteps = 0;
+-    setUp();
+-    return failedSteps === 0;
+-}
+-
+ /**
+  * Runs `setUp` unless the base already says its schema is whole. True when it
+  * ran.
+@@ -79,7 +72,9 @@ export function setUpSchemaUnlessWhole(
+     // No mark until this setup ends well: the old one would fit again if the
+     // base went back to the objects it had, a failed step never tried again.
+     forgetWholeSchema(connection);
+-    if (everyStepPasses(setUp)) {
++    failedSteps = 0;
++    setUp();
++    if (failedSteps === 0) {
+         connection.pragma(`application_id = ${schemaMark(connection)}`);
+     }
+     return true;

@@ -222,30 +222,6 @@ describe('SettingsSearchService', () => {
             );
         });
 
-        // The mobile app, 4.43 (Hugo, 23 Dec 2026 at 23:30: « je valide »).
-        it('offers « Nouveautés » in the phone app too, with what it costs there', () => {
-            fakeDevice(true);
-            const app = globalThis as { AuroraPhone?: unknown };
-            app.AuroraPhone = { tell: jest.fn() };
-            try {
-                const { service } = setup({}, FRENCH);
-                expect(service.capabilities().desktop).toBe(false);
-                expect(
-                    service
-                        .search('nouveautés')
-                        .find(
-                            ({ entry }) => entry.id === 'xtream-update-period'
-                        )
-                ).toMatchObject({
-                    label: 'Nouveautés',
-                    description:
-                        'SETTINGS.XTREAM_UPDATE_PERIOD_DESCRIPTION_PHONE',
-                });
-            } finally {
-                delete app.AuroraPhone;
-            }
-        });
-
         it('offers no Backup row on a phone held upright, and names « Serveur » « Connexion au PC »', () => {
             fakeDevice(true);
             const { service } = setup({}, FRENCH);

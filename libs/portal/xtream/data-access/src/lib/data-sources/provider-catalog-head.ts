@@ -1,6 +1,9 @@
 import {
+    asKeptHead as asHead,
+    keptListsKey as keyOf,
     normalizeXtreamServerUrl,
     type AuroraCatalogType,
+    type KeptHead,
     type XtreamCategory,
 } from '@iptvnator/shared/interfaces';
 import type {
@@ -20,20 +23,9 @@ export const ROWS_PER_PART = 1000;
 /** As the day's update of the PC (`XTREAM_DAILY_UPDATE_MS`). */
 export const PROVIDER_LISTS_DAY_MS = 24 * 60 * 60 * 1000;
 
-/** Kept under the lists' key; the rows, under `<key>:<part>`. */
-export interface KeptHead {
-    readonly savedAt: number;
-    readonly source: string;
-    readonly categories: XtreamCategory[];
-    readonly parts: number;
-    /** How many rows; not said by lists kept before they were counted. */
-    readonly rows?: number;
-    /** A much shorter list, refused (`refuseShorter`): its rows, first when. */
-    readonly short?: { readonly rows: number; readonly since: number };
-}
-
-export const keyOf = (playlistId: string, type: AuroraCatalogType): string =>
-    `provider:${playlistId}:${type}`;
+// The worker of the app's database reads them too (`phone-kept-lists`).
+export { asHead, keyOf };
+export type { KeptHead };
 
 export const categoryTypeOf = (type: AuroraCatalogType): CategoryType =>
     type === 'movie' ? 'vod' : type;
@@ -54,31 +46,13 @@ export const sourceOf = ({
 }: Pick<XtreamCredentials, 'serverUrl' | 'username'>): string =>
     `${normalizeXtreamServerUrl(serverUrl)} ${username}`;
 
-export function asHead(value: unknown): KeptHead | null {
-    const head = value as Partial<KeptHead> | null | undefined;
-    return typeof head?.savedAt === 'number' &&
-        typeof head.source === 'string' &&
-        typeof head.parts === 'number' &&
-        head.parts > 0 &&
-        Array.isArray(head.categories)
-        ? (head as KeptHead)
-        : null;
-}
-
 /** The categories of the lists kept on this phone, without their rows (4.35). */
 export async function readProviderCategories(
-    ...lists: Parameters<typeof readProviderHead>
-): Promise<readonly XtreamCategory[] | null> {
-    return (await readProviderHead(...lists))?.categories ?? null;
-}
-
-/** What says when they came. `null`: none, or another provider's. */
-export async function readProviderHead(
     owner: Pick<PwaXtreamDataSource, 'getPlaylist'>,
     store: PwaCatalogStore,
     playlistId: string,
     type: AuroraCatalogType
-): Promise<KeptHead | null> {
+): Promise<readonly XtreamCategory[] | null> {
     const [database, playlist] = await Promise.all([
         store.open?.(),
         owner.getPlaylist(playlistId),
@@ -92,7 +66,9 @@ export async function readProviderHead(
         request.onerror = () => resolve(null);
         request.onsuccess = () => {
             const head = asHead(request.result);
-            resolve(head?.source === sourceOf(playlist) ? head : null);
+            resolve(
+                head?.source === sourceOf(playlist) ? head.categories : null
+            );
         };
     });
 }

@@ -46,7 +46,6 @@ import androidx.media3.extractor.ts.TsExtractor;
 import androidx.media3.extractor.ts.TsPayloadReader;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -66,37 +65,30 @@ final class PhonePlayer {
     /** For the trial: Media3 asks again for what was cut, as it does by itself. */
     static ExoPlayer create(Context context) {
         return create(
-            context, new DefaultLoadErrorHandlingPolicy(), HttpEngineDataSource.DEFAULT_READ_TIMEOUT_MILLIS, Map.of(),
+            context, new DefaultLoadErrorHandlingPolicy(), HttpEngineDataSource.DEFAULT_READ_TIMEOUT_MILLIS,
             PhonePlayer::byItsRange, null, MediaCodecSelector.DEFAULT);
     }
 
     /**
      * For the page: it is the one to say that an answer takes too long, and to ask for a film again (4.19). `keptMs`: how
-     * long the provider counts a place that was given back. `headers`: what it wants with each request (4.22). `weight`
-     * hears what it sends.
+     * long the provider counts a place that was given back. `weight` hears what it sends.
      */
-    static ExoPlayer film(
-        Context context, long keptMs, boolean channel, Map<String, String> headers, MediaCodecSelector decoders, FilmWeight weight) {
+    static ExoPlayer film(Context context, long keptMs, boolean channel, MediaCodecSelector decoders, FilmWeight weight) {
         OneAsking asking = new OneAsking(context, keptMs, channel, weight);
-        ExoPlayer player = create(context, asking, PATIENCE_MS, headers, asking, asking, decoders);
+        ExoPlayer player = create(context, asking, PATIENCE_MS, asking, asking, decoders);
         player.addListener(asking);
         return player;
     }
 
     private static ExoPlayer create(
-        Context context, LoadErrorHandlingPolicy onCut, int patienceMs, Map<String, String> headers,
-        ResolvingDataSource.Resolver asking, TransferListener heard, MediaCodecSelector decoders) {
+        Context context, LoadErrorHandlingPolicy onCut, int patienceMs, ResolvingDataSource.Resolver asking, TransferListener heard,
+        MediaCodecSelector decoders) {
         // The page's own identity, and its own network: a provider that sends from https to http is followed, and a film
         // that is left gives its connection back at once. DefaultHttpDataSource keeps it until its provider speaks again
         // or its patience ends, and the account may allow a single one.
-        // Said by its provider, another identity takes its place, never sent beside it. All go with each request: a film's
-        // pieces and its subtitles, and wherever it is sent on to.
-        Map<String, String> others = new HashMap<>(headers);
-        String said = others.remove("User-Agent");
-        String agent = said == null ? WebSettings.getDefaultUserAgent(context) : said;
+        String page = WebSettings.getDefaultUserAgent(context);
         DataSource.Factory http = () -> new RefusedWhenRead(new HttpEngineDataSource.Factory(engine(context), Runnable::run)
-            .setUserAgent(agent)
-            .setDefaultRequestProperties(others)
+            .setUserAgent(page)
             .setConnectionTimeoutMs(patienceMs)
             .setResetTimeoutOnRedirects(true)
             .setReadTimeoutMs(patienceMs)

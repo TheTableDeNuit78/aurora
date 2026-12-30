@@ -271,13 +271,11 @@ describe('SettingsComponent form', () => {
             player: VideoPlayer.Html5Player,
             coverSize: 'large',
         };
-        // The phone app's own choice (4.43) is never in the PC's form.
-        const defaults = { ...DEFAULT_SETTINGS, phoneUpdatePeriod: undefined };
 
         it('should init default settings if previous config was not saved', async () => {
             await component.ngOnInit();
 
-            expect(component.settingsForm.value).toEqual(defaults);
+            expect(component.settingsForm.value).toEqual(DEFAULT_SETTINGS);
         });
 
         it('should get and apply custom settings', () => {
@@ -289,7 +287,7 @@ describe('SettingsComponent form', () => {
             component.form.hydrateFromStore();
 
             expect(component.settingsForm.value).toEqual({
-                ...defaults,
+                ...DEFAULT_SETTINGS,
                 ...settings,
             });
         });

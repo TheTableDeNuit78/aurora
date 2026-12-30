@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/workers/phone/phone-worker-connection.ts b/apps/electron-backend/src/app/workers/phone/phone-worker-connection.ts
+index c64f971a9..69a89fd0f 100644
+--- a/apps/electron-backend/src/app/workers/phone/phone-worker-connection.ts
++++ b/apps/electron-backend/src/app/workers/phone/phone-worker-connection.ts
+@@ -114,7 +114,7 @@ function startAnew(): void {
+         app.anew();
+     } catch {
+         // An app from before 4.17, or one that no longer answers.
+-        throw why;
++        throw new Error('Not a question for the database');
+     }
+     console.error('[DB] The database was made anew:', why);
+     madeAnew = true;

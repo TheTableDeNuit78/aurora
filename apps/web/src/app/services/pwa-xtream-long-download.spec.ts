@@ -64,6 +64,7 @@ describe('PWA long catalog downloads', () => {
             const result = forwardPwaXtreamRequest(
                 {
                     http: new HttpClient(backend),
+                    send: jest.fn(),
                     proxyUrl: '/api',
                     providerTargets: new ProviderTargetClient(
                         async () => 'synthetic'

@@ -3,7 +3,7 @@ import {
     PlaybackSourceKind,
     resolvePlaybackUrlSourceKind,
 } from '@iptvnator/playback/util';
-import { type Channel, isLocalFilmUrl } from '@iptvnator/shared/interfaces';
+import type { Channel } from '@iptvnator/shared/interfaces';
 import type { HtmlVideoMpegTsConfig } from '../html-video-player/html-video-mpegts';
 import { emitChannelNotReopened } from '../html-video-player/html-video-player-diagnostics';
 import type { PlayerWantedSound } from '../html-video-player/html-video-wanted-sound';
@@ -12,12 +12,8 @@ import type { PlayerTimelineSegment } from '../player-controls/player-controls.m
 import type { AskPlaceBeforeRestart } from '../web-video-support/place-before-restart';
 import { HtmlVideoPhone } from './html-video-phone';
 import { PhoneFilmSounds } from './phone-film-sounds';
-import { headersOf, PhoneFilms, wantsHeaders } from './phone-films';
-import type {
-    FilmHeaders,
-    PhoneVideoFilm,
-    PhoneVideoSession,
-} from './phone-video.model';
+import { PhoneFilms } from './phone-films';
+import type { PhoneVideoSession } from './phone-video.model';
 
 /** What is read of the HTML5 player, as it is. */
 export interface PhoneFilmsPlayer {
@@ -39,14 +35,10 @@ function addressOf(channel: Channel | undefined): string | null {
     return channel?.url ? channel.url + (channel.epgParams ?? '') : null;
 }
 
-/** One stream (`.ts`), a list of pieces (`.m3u8`), or a file; null: nothing. */
-function kindOf(channel: Channel | undefined) {
-    return channel?.url ? resolvePlaybackUrlSourceKind(channel.url) : null;
-}
-
-/** What its provider wants with each request; a downloaded film has none. */
-function headersFor(channel: Channel | undefined): FilmHeaders {
-    return isLocalFilmUrl(channel?.url) ? {} : headersOf(channel?.http);
+/** A channel its provider gives as one stream (`.ts`), not as a list. */
+function isOneStream(channel: Channel | undefined): boolean {
+    const kind = channel?.url && resolvePlaybackUrlSourceKind(channel.url);
+    return kind === PlaybackSourceKind.MpegTs;
 }
 
 /**
@@ -71,8 +63,10 @@ export class HtmlVideoPhoneFilms {
         this.films = new PhoneFilms({
             phone: this.phone,
             video: config.video,
-            film: () => this.reachable(),
-            headers: () => headersFor(player.channel),
+            film: () =>
+                player.isLive() && !isOneStream(player.channel)
+                    ? null
+                    : addressOf(player.channel),
             isLive: () => player.isLive(),
             audioCodec: () => player.audioCodec(),
             videoNalLengthSize: () => player.videoNalLengthSize(),
@@ -100,29 +94,8 @@ export class HtmlVideoPhoneFilms {
         const language = this.wanted?.languages?.audio() ?? '';
         const handedOver = this.films.changedHands();
         const length = this.length();
-        const { channel } = this.player;
-        const headers = headersFor(channel);
-        const film: PhoneVideoFilm = {
-            ...{ url, at, length, language },
-            ...(wantsHeaders(headers) && { headers }),
-            ...(kindOf(channel) === PlaybackSourceKind.Hls && { list: true }),
-        };
-        this.phone.start(film, this.bind, handedOver);
+        this.phone.start({ url, at, length, language }, this.bind, handedOver);
         return true;
-    }
-
-    /** What is open, where Android's player may have it; null: the page's. */
-    private reachable(): string | null {
-        const { channel } = this.player;
-        const kind = kindOf(channel);
-        // Android's reads no DASH here.
-        if (kind === PlaybackSourceKind.Dash) return null;
-        // A channel in pieces is the page's, unless it cannot ask for it (4.22).
-        const isPages =
-            this.player.isLive() &&
-            kind !== PlaybackSourceKind.MpegTs &&
-            !wantsHeaders(headersFor(channel));
-        return isPages ? null : addressOf(channel);
     }
 
     /** The programme's, watched again, or the one measured at a viewing before. */
