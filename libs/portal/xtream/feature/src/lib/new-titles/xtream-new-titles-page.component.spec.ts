@@ -392,7 +392,7 @@ describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
                 at: Date.now(),
                 accounts: [{ playlistId: 'acc', movies: [1, 3], series: [21] }],
             });
-            const ids = (shown: typeof page) =>
+            const ids = (shown: Pick<typeof page, 'grids'>) =>
                 shown
                     .grids()
                     .map((grid) =>

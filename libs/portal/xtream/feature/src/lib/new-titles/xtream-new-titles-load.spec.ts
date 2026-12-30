@@ -204,8 +204,11 @@ describe('loadXtreamNewTitles (3R-NOUVEAUTES-ECRAN)', () => {
     it('the phone app: as its data source gives them, each account after the other; a kind the list leaves out is an older update’s (4.68)', async () => {
         const getNewTitles = jest.fn(
             async (playlistId: string, type: 'movie' | 'series') => ({
-                rows:
-                    type === 'movie' ? [row(3, 40), row(1, 40)] : [row(21, 40)],
+                rows: (type === 'movie' ? [3, 1] : [21]).map((id) => ({
+                    ...row(id, 40),
+                    added: '1',
+                    type,
+                })),
                 categories: [
                     {
                         category_id: '40',

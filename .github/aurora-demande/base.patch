@@ -160,6 +160,38 @@ index fbe5dcfe3..198e74439 100644
                          ).length
                      );
                  };
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-forget.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-forget.ts
+index 2ec58d08f..7cc35a5f3 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-forget.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-forget.ts
+@@ -1,5 +1,4 @@
+ import { asHead, keyOf } from './provider-catalog-head';
+-import { providerNewTitlesKey } from './provider-new-titles';
+ import { PROVIDER_RECENT_TYPES, providerRecentKey } from './provider-recent';
+ import {
+     PWA_CATALOG_OBJECT_STORE,
+@@ -8,8 +7,8 @@ import {
+ import { XTREAM_CONTENT_TYPES } from './xtream-data-source.interface';
+ 
+ /**
+- * The lists of an account that leaves, every part of them, and what is kept
+- * beside: its newest titles (3.42) and those of its last update (4.68).
++ * The lists of an account that leaves, every part of them, and its newest
++ * titles kept beside (3.42).
+  */
+ export function dropKeptLists(
+     database: IDBDatabase,
+@@ -37,9 +36,7 @@ export function dropKeptLists(
+                 kept.delete(key);
+             };
+         }
+-        for (const type of PROVIDER_RECENT_TYPES) {
++        for (const type of PROVIDER_RECENT_TYPES)
+             kept.delete(providerRecentKey(playlistId, type));
+-            kept.delete(providerNewTitlesKey(playlistId, type));
+-        }
+     });
+ }
 diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts
 index 0a50fe585..73ac6429c 100644
 --- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts
@@ -208,85 +240,18 @@ index 0a50fe585..73ac6429c 100644
          const heardIn = (id: string) => [
              `${HEARD_FRENCH_PREFIX}${id}`,
 diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
-index 32aa0575d..52645f9b6 100644
+index 32aa0575d..7c9a3d010 100644
 --- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
 +++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
-@@ -10,29 +10,42 @@ import {
- import { keepPhoneMovedPictures } from '@iptvnator/shared/interfaces/moved-picture-sites';
- import type { XtreamCredentials } from '../services/xtream-api.service';
- import { forgetInTheBase, keepInTheBase } from './provider-catalog-base';
--import { dropKeptLists } from './provider-catalog-forget';
- import {
-+    asHead,
-     categoryTypeOf,
-     credentialsOf,
-     keyOf,
-     PROVIDER_LISTS_DAY_MS,
-     sourceOf,
-+    type KeptHead,
- } from './provider-catalog-head';
--import { readProviderLists, writeKept } from './provider-catalog-parts';
-+import {
-+    readKept,
-+    writeKept,
-+    type TakeKeptRows,
-+} from './provider-catalog-parts';
- import { sharedAsk, untouched } from './provider-catalog-quiet';
--import { keepProviderRecent } from './provider-recent';
-+import {
-+    PROVIDER_RECENT_TYPES,
-+    keepProviderRecent,
-+    providerRecentKey,
-+} from './provider-recent';
- import { sameAsKept } from './provider-catalog-same';
+@@ -25,7 +25,6 @@ import { sameAsKept } from './provider-catalog-same';
  import { refuseShorter } from './provider-catalog-shorter';
  import { forgetHeardTitles } from './provider-heard-rows';
--import { lookForMovedPictures } from './provider-moved-pictures';
+ import { lookForMovedPictures } from './provider-moved-pictures';
 -import { watchNewTitles } from './provider-new-titles';
-+import { searchMovedPictures } from './provider-moved-pictures';
  import {
      announceReplacedTitles,
      followReplacedTitles,
-     planReplacedTitles,
- } from './provider-replaced-titles';
- import type { XtreamCachedContentItem } from './pwa-cached-content';
--import type { PwaCatalogLists, PwaCatalogStore } from './pwa-catalog-cache';
-+import {
-+    PWA_CATALOG_OBJECT_STORE,
-+    notePwaCatalogWritten,
-+    type PwaCatalogLists,
-+    type PwaCatalogStore,
-+} from './pwa-catalog-cache';
- import { normalizePwaCatalogContent } from './pwa-content-metadata';
- import type { PwaXtreamDataSource } from './pwa-xtream-data-source';
- import {
-@@ -41,7 +54,6 @@ import {
- } from './xtream-data-source.interface';
- 
- export { asHead, keyOf, sourceOf } from './provider-catalog-head';
--export { readProviderLists } from './provider-catalog-parts';
- export { UNTOUCHED_MS } from './provider-catalog-quiet';
- 
- /**
-@@ -136,6 +148,17 @@ function follow(
-     lookForMovedPictures(owner, store, lists.playlistId);
- }
- 
-+/** 4.66, behind what they show; whatever fails, the next lists search again. */
-+function lookForMovedPictures(
-+    owner: ProviderListsOwner,
-+    store: PwaCatalogStore,
-+    playlistId: string
-+): void {
-+    searchMovedPictures(owner, playlistId, (type, take) =>
-+        readProviderLists(owner, store, playlistId, type, take)
-+    ).catch(() => undefined);
-+}
-+
- /** One list after the other, each tried once: a failure waits for the next time. */
- async function askDueAgain(
-     owner: ProviderListsOwner,
-@@ -184,23 +207,18 @@ export const takeUnshown = (
+@@ -184,23 +183,18 @@ export const takeUnshown = (
      playlistId: string
  ): boolean => followings.get(owner)?.unshown.delete(playlistId) ?? false;
  
@@ -313,7 +278,7 @@ index 32aa0575d..52645f9b6 100644
      const key = keyOf(playlistId, type);
      return sharedAsk(owner, key, async () => {
          const playlist = await owner.getPlaylist(playlistId);
-@@ -229,12 +247,6 @@ export function askProviderLists(
+@@ -229,12 +223,6 @@ export function askProviderLists(
              if (followed) followed.savedAt = Date.now();
              return 'same';
          }
@@ -326,7 +291,7 @@ index 32aa0575d..52645f9b6 100644
          if (
              !(await keep(
                  owner,
-@@ -254,8 +266,7 @@ export function askProviderLists(
+@@ -254,8 +242,7 @@ export function askProviderLists(
          // Left by the session meanwhile: its next opening reads them.
          if (owner.contentCache.has(`${playlistId}-${type}-content`))
              owner.applyAuroraCatalog(playlistId, type, { categories, items });
@@ -336,66 +301,6 @@ index 32aa0575d..52645f9b6 100644
      });
  }
  
-@@ -316,6 +327,25 @@ async function keep(
-     return true;
- }
- 
-+/**
-+ * The lists kept on this phone, part by part, for who keeps none of their rows
-+ * (3.51, `pwa-kept-title-match`). `null`: none, or another provider's.
-+ */
-+export async function readProviderLists(
-+    owner: Pick<ProviderListsOwner, 'getPlaylist'>,
-+    store: PwaCatalogStore,
-+    playlistId: string,
-+    type: AuroraCatalogType,
-+    take: TakeKeptRows
-+): Promise<Pick<KeptHead, 'savedAt' | 'categories'> | null> {
-+    const [database, playlist] = await Promise.all([
-+        store.open?.(),
-+        owner.getPlaylist(playlistId),
-+    ]);
-+    if (!database || !playlist) return null;
-+    return readKept(database, playlistId, type, sourceOf(playlist), take);
-+}
-+
- /**
-  * The lists kept on this phone, into the session's; asked again behind when
-  * they are a day old. `false`: none, or another provider's.
-@@ -393,7 +423,30 @@ export async function forgetProviderLists(
-     const following = followings.get(owner);
-     const database = await store.open?.();
-     if (!database) return;
--    for (const type of XTREAM_CONTENT_TYPES)
--        following?.lists.delete(keyOf(playlistId, type));
--    await dropKeptLists(database, playlistId);
-+    await new Promise<void>((resolve) => {
-+        const transaction = database.transaction(
-+            PWA_CATALOG_OBJECT_STORE,
-+            'readwrite'
-+        );
-+        transaction.oncomplete = () => {
-+            notePwaCatalogWritten();
-+            resolve();
-+        };
-+        transaction.onerror = () => resolve();
-+        transaction.onabort = () => resolve();
-+        const kept = transaction.objectStore(PWA_CATALOG_OBJECT_STORE);
-+        for (const type of XTREAM_CONTENT_TYPES) {
-+            const key = keyOf(playlistId, type);
-+            following?.lists.delete(key);
-+            const request = kept.get(key);
-+            request.onsuccess = () => {
-+                const parts = asHead(request.result)?.parts ?? 0;
-+                for (let part = 0; part < parts; part++)
-+                    kept.delete(`${key}:${part}`);
-+                kept.delete(key);
-+            };
-+        }
-+        for (const type of PROVIDER_RECENT_TYPES)
-+            kept.delete(providerRecentKey(playlistId, type));
-+    });
- }
 diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts
 index 4d88ba253..ef39285bf 100644
 --- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts
@@ -588,139 +493,6 @@ index 3116ed075..cc2917ed6 100644
 +    );
 +    return new Set(listed.map((row) => row.xtream_id)).size;
 +}
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-parts.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-parts.ts
-index f9f77f1b3..18d37e835 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-parts.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-parts.ts
-@@ -6,17 +6,14 @@ import {
-     asHead,
-     keyOf,
-     ROWS_PER_PART,
--    sourceOf,
-     type KeptHead,
- } from './provider-catalog-head';
- import type { XtreamCachedContentItem } from './pwa-cached-content';
- import {
-     PWA_CATALOG_OBJECT_STORE,
-     notePwaCatalogWritten,
--    type PwaCatalogStore,
- } from './pwa-catalog-cache';
- import { normalizePwaCatalogContent } from './pwa-content-metadata';
--import type { PwaXtreamDataSource } from './pwa-xtream-data-source';
- import type { XtreamContentItem } from './xtream-data-source.interface';
- 
- // How the lists kept on the phone are read and written, a head then its parts;
-@@ -76,25 +73,6 @@ export function readKept(
-     });
- }
- 
--/**
-- * The lists kept on this phone, part by part, for who keeps none of their rows
-- * (3.51, `pwa-kept-title-match`). `null`: none, or another provider's.
-- */
--export async function readProviderLists(
--    owner: Pick<PwaXtreamDataSource, 'getPlaylist'>,
--    store: PwaCatalogStore,
--    playlistId: string,
--    type: AuroraCatalogType,
--    take: TakeKeptRows
--): Promise<Pick<KeptHead, 'savedAt' | 'categories'> | null> {
--    const [database, playlist] = await Promise.all([
--        store.open?.(),
--        owner.getPlaylist(playlistId),
--    ]);
--    if (!database || !playlist) return null;
--    return readKept(database, playlistId, type, sourceOf(playlist), take);
--}
--
- /**
-  * One transaction: a page closed midway, or no room left, keeps the lists
-  * that were there. Each part waits for the one before, so the page breathes.
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-moved-pictures.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-moved-pictures.ts
-index 80bdd036b..3247f8a81 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-moved-pictures.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-moved-pictures.ts
-@@ -1,4 +1,8 @@
--import { heavyWaits, lacksInternet } from '@iptvnator/shared/interfaces';
-+import {
-+    heavyWaits,
-+    lacksInternet,
-+    type AuroraCatalogType,
-+} from '@iptvnator/shared/interfaces';
- import {
-     findMovedSites,
-     keepPhoneMovedPictures,
-@@ -7,19 +11,13 @@ import {
-     type PictureAnswer,
- } from '@iptvnator/shared/interfaces/moved-picture-sites';
- import { PROVIDER_LISTS_DAY_MS } from './provider-catalog-head';
--import { readProviderLists } from './provider-catalog-parts';
-+import type { TakeKeptRows } from './provider-catalog-parts';
- import { untouched } from './provider-catalog-quiet';
--import type { PwaCatalogStore } from './pwa-catalog-cache';
- import type { PwaXtreamDataSource } from './pwa-xtream-data-source';
- import { XTREAM_CONTENT_TYPES } from './xtream-data-source.interface';
- 
- const ANSWER_MS = 6_000;
- 
--type MovedPicturesOwner = Pick<
--    PwaXtreamDataSource,
--    'catalogReloadGate' | 'getPlaylist'
-->;
--
- /** The accounts being searched. */
- const searching = new Set<string>();
- 
-@@ -28,20 +26,15 @@ const searching = new Set<string>();
-  * from the lists kept on this phone. Once a day, once neither a film nor his
-  * finger is there, never where the big downloads wait. What it finds serves
-  * from the next picture on (`phone-moved-pictures.ts`), and from the first one
-- * of the next opening. Whatever fails, the next lists search again.
-+ * of the next opening.
-+ *
-+ * `read`: the lists of one type, part by part (`readProviderLists`); nothing
-+ * when they are not kept.
-  */
--export function lookForMovedPictures(
--    owner: MovedPicturesOwner,
--    store: PwaCatalogStore,
--    playlistId: string
--): void {
--    searchMovedPictures(owner, store, playlistId).catch(() => undefined);
--}
--
--async function searchMovedPictures(
--    owner: MovedPicturesOwner,
--    store: PwaCatalogStore,
--    playlistId: string
-+export async function searchMovedPictures(
-+    owner: Pick<PwaXtreamDataSource, 'catalogReloadGate' | 'getPlaylist'>,
-+    playlistId: string,
-+    read: (type: AuroraCatalogType, take: TakeKeptRows) => Promise<unknown>
- ): Promise<void> {
-     const last = phoneMovedPictures(localStorage)[playlistId];
-     // A clock set back never puts it off for good.
-@@ -54,16 +47,10 @@ async function searchMovedPictures(
-         const pictures = new PictureSites();
-         let whole = true;
-         for (const type of XTREAM_CONTENT_TYPES) {
--            const kept = await readProviderLists(
--                owner,
--                store,
--                playlistId,
--                type,
--                (rows) => {
--                    for (const { poster_url } of rows)
--                        pictures.add(poster_url, type === 'live');
--                }
--            );
-+            const kept = await read(type, (rows) => {
-+                for (const { poster_url } of rows)
-+                    pictures.add(poster_url, type === 'live');
-+            });
-             if (!kept) whole = false;
-         }
-         let answered = false;
 diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
 index 82b26af24..745081f05 100644
 --- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
@@ -908,7 +680,7 @@ index 1523fe780..8ff2e253b 100644
 -    ]);
 -}
 diff --git a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.spec.ts b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.spec.ts
-index c221528e7..832716674 100644
+index 38c07c386..832716674 100644
 --- a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.spec.ts
 +++ b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.spec.ts
 @@ -1,5 +1,4 @@
@@ -917,7 +689,7 @@ index c221528e7..832716674 100644
      loadXtreamNewTitles,
      type XtreamNewTitlesSource,
  } from './xtream-new-titles-load';
-@@ -200,44 +199,4 @@ describe('loadXtreamNewTitles (3R-NOUVEAUTES-ECRAN)', () => {
+@@ -200,47 +199,4 @@ describe('loadXtreamNewTitles (3R-NOUVEAUTES-ECRAN)', () => {
          expect(shown.movies).toHaveLength(1);
          expect(shown.categoryNames).toBeNull();
      });
@@ -925,8 +697,11 @@ index c221528e7..832716674 100644
 -    it('the phone app: as its data source gives them, each account after the other; a kind the list leaves out is an older update’s (4.68)', async () => {
 -        const getNewTitles = jest.fn(
 -            async (playlistId: string, type: 'movie' | 'series') => ({
--                rows:
--                    type === 'movie' ? [row(3, 40), row(1, 40)] : [row(21, 40)],
+-                rows: (type === 'movie' ? [3, 1] : [21]).map((id) => ({
+-                    ...row(id, 40),
+-                    added: '1',
+-                    type,
+-                })),
 -                categories: [
 -                    {
 -                        category_id: '40',
@@ -1072,7 +847,7 @@ index e24aea59a..2efc277c0 100644
                  (itemPrefetch)="prefetch($event.item, $event.urgent)"
              />
 diff --git a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts
-index 00b7d55cb..593b78acc 100644
+index 2a24cd3dd..593b78acc 100644
 --- a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts
 +++ b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts
 @@ -13,10 +13,7 @@ import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
@@ -1139,7 +914,7 @@ index 00b7d55cb..593b78acc 100644
 -                at: Date.now(),
 -                accounts: [{ playlistId: 'acc', movies: [1, 3], series: [21] }],
 -            });
--            const ids = (shown: typeof page) =>
+-            const ids = (shown: Pick<typeof page, 'grids'>) =>
 -                shown
 -                    .grids()
 -                    .map((grid) =>
