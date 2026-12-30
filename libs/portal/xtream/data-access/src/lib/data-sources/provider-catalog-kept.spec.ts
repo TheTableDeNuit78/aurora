@@ -17,6 +17,7 @@ import {
     PHONE_LISTENED_PREFIX,
     PC_CATALOG_FRENCH,
     type Playlist,
+    type XtreamUpdatePeriod,
 } from '@iptvnator/shared/interfaces';
 import { BehaviorSubject, first, firstValueFrom } from 'rxjs';
 import {
@@ -37,6 +38,7 @@ import {
     type FakeIndexedDb,
 } from './pwa-catalog.spec-helpers';
 import { isShownByHand } from './french-only-rows';
+import { HELD_BACK_MS } from './provider-catalog-due';
 import { PROVIDER_LISTS_DAY_MS, UNTOUCHED_MS } from './provider-catalog-kept';
 import { type PwaXtreamDataSource } from './pwa-xtream-data-source';
 
@@ -684,6 +686,144 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
         network.type = 'wifi';
         await back();
         expect(apiService.getStreams).toHaveBeenCalledTimes(2);
+    });
+
+    // 4.43 — « Recherche des nouveautés », the PC's setting, in the phone app
+    // (Hugo, 23 Dec 2026 at 23:30: « je valide »).
+    describe('as often as he chose, the app left open (4.43)', () => {
+        const HOUR_MS = 60 * 60 * 1000;
+        /** No finger, then the lists come. */
+        const COME_MS = UNTOUCHED_MS * 2;
+        const asked = () => apiService.getCategories.mock.calls.length;
+        const back = () =>
+            document.dispatchEvent(new Event('visibilitychange'));
+        const calm = (on: boolean) => {
+            phone.AuroraPhone = { tell: jest.fn(), calm: on };
+            window.dispatchEvent(
+                new CustomEvent('aurora:app', { detail: { order: 'calm' } })
+            );
+        };
+
+        /** Its films just come, and nothing asked since. */
+        async function leftOpen(chosen: XtreamUpdatePeriod) {
+            jest.useFakeTimers();
+            const period = signal(chosen);
+            ({ dataSource, http } = loadCatalogPage({
+                apiService,
+                account: () => account,
+                store: new IndexedDbPwaCatalogStore(() => fake.factory),
+                period,
+            }));
+            providerGives(films(2));
+            await timed(movies());
+            providerGives(films(3));
+            return period;
+        }
+
+        it.each([
+            ['1h', 1],
+            ['6h', 6],
+            ['12h', 12],
+            ['24h', 24],
+        ] as const)(
+            '%s: asked again by itself then, and not before; and so on',
+            async (chosen, hours) => {
+                await leftOpen(chosen);
+                await pass(hours * HOUR_MS - 1_000);
+                expect(asked()).toBe(0);
+                await pass(1_000 + COME_MS);
+                expect(asked()).toBe(1);
+                expect(await timed(movies())).toHaveLength(3);
+                await pass(hours * HOUR_MS + COME_MS);
+                expect(asked()).toBe(2);
+            }
+        );
+
+        it('a shorter choice counts at once; anything unknown is the day', async () => {
+            const period = await leftOpen('24h');
+            await pass(2 * HOUR_MS);
+            period.set('6h');
+            await pass(COME_MS);
+            expect(asked()).toBe(0);
+            period.set('1h');
+            await pass(COME_MS);
+            expect(asked()).toBe(1);
+
+            period.set('5min' as XtreamUpdatePeriod);
+            await pass(23 * HOUR_MS);
+            expect(asked()).toBe(1);
+        });
+
+        it('a provider that fails is asked once each time, never in a loop; at once when the app comes back', async () => {
+            await leftOpen('1h');
+            apiService.getCategories.mockRejectedValue(new Error('Down'));
+            await pass(HOUR_MS + COME_MS);
+            expect(asked()).toBe(1);
+            await pass(HOUR_MS - COME_MS);
+            expect(asked()).toBe(1);
+            await pass(2 * COME_MS);
+            expect(asked()).toBe(2);
+            back();
+            await pass(COME_MS);
+            expect(asked()).toBe(3);
+        });
+
+        it('never on a phone hot or short of battery (C641), even grown so at the last moment; asked once it is over', async () => {
+            await leftOpen('1h');
+            calm(true);
+            await pass(3 * HOUR_MS);
+            back();
+            await pass(COME_MS);
+            expect(asked()).toBe(0);
+            expect(await timed(movies())).toHaveLength(2);
+
+            // Behind another app, it waits for the way back.
+            const hidden = jest
+                .spyOn(document, 'hidden', 'get')
+                .mockReturnValue(true);
+            calm(false);
+            await pass(COME_MS);
+            expect(asked()).toBe(0);
+            calm(true);
+            await pass(100);
+            hidden.mockRestore();
+            calm(false);
+            // Hot again before his finger had left the page.
+            await pass(UNTOUCHED_MS - 1_000);
+            calm(true);
+            await pass(COME_MS);
+            expect(asked()).toBe(0);
+            calm(false);
+            await pass(COME_MS);
+            expect(asked()).toBe(1);
+        });
+
+        it('hidden when their time comes: on the way back', async () => {
+            await leftOpen('1h');
+            const hidden = jest
+                .spyOn(document, 'hidden', 'get')
+                .mockReturnValue(true);
+            await pass(5 * HOUR_MS);
+            expect(asked()).toBe(0);
+            hidden.mockRestore();
+            back();
+            await pass(COME_MS);
+            expect(asked()).toBe(1);
+        });
+
+        it('without the Wi-Fi when their time comes: within the half hour of its return', async () => {
+            await leftOpen('1h');
+            const network = { type: 'cellular' };
+            Object.defineProperty(navigator, 'connection', {
+                configurable: true,
+                value: network,
+            });
+            await pass(3 * HOUR_MS);
+            expect(asked()).toBe(0);
+            network.type = 'wifi';
+            await pass(HELD_BACK_MS + COME_MS);
+            expect(asked()).toBe(1);
+        });
     });
 
     it('another address under the same account never shows the lists of the first', async () => {

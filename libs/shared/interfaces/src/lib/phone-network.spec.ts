@@ -1,4 +1,5 @@
 import {
+    dataCosts,
     internetWorks,
     lacksInternet,
     heavyWaits,
@@ -40,15 +41,33 @@ describe('phone-network', () => {
     });
 
     it.each([
-        ['the Wi-Fi at home', HOME, false, false],
-        ['a mobile network', OUTSIDE, true, false],
-        ['data saved', { ...OUTSIDE, saving: true }, true, true],
-        ['his mobile data allowed', { ...OUTSIDE, waits: false }, false, false],
-    ])('in the app, %s: the app’s word', (_, network, waits, saves) => {
-        // The browser's own guess says the opposite each time.
+        ['the Wi-Fi at home', HOME, false, false, false],
+        ['a mobile network', OUTSIDE, true, false, true],
+        ['data saved', { ...OUTSIDE, saving: true }, true, true, true],
+        // 4.62: his lists come over it (C729), a trailer by itself never.
+        [
+            'his mobile data allowed',
+            { ...OUTSIDE, waits: false },
+            false,
+            false,
+            true,
+        ],
+        [
+            'a network abroad',
+            { ...HOME, abroad: true, waits: true },
+            true,
+            false,
+            true,
+        ],
+    ])('in the app, %s: the app’s word', (_, network, waits, saves, costs) => {
+        // Of the first two, the browser's own guess says the opposite.
         browserSays({ type: waits ? 'wifi' : 'cellular', saveData: !saves });
         inTheApp(network);
-        expect([heavyWaits(), savesData()]).toEqual([waits, saves]);
+        expect([heavyWaits(), savesData(), dataCosts()]).toEqual([
+            waits,
+            saves,
+            costs,
+        ]);
     });
 
     // 4.37: a hotel's Wi-Fi is « online » for the browser, and only Android
@@ -83,10 +102,11 @@ describe('phone-network', () => {
         ['mobile data', { type: 'cellular' }, true, false],
         ['data saved', { type: 'wifi', saveData: true }, true, true],
     ])('a browser that says %s', (_, connection, counted, saves) => {
+        const says = () => [heavyWaits(), savesData(), dataCosts()];
         browserSays(connection);
-        expect([heavyWaits(), savesData()]).toEqual([counted, saves]);
+        expect(says()).toEqual([counted, saves, counted]);
         // The app, before Android's first word: the same.
         inTheApp();
-        expect([heavyWaits(), savesData()]).toEqual([counted, saves]);
+        expect(says()).toEqual([counted, saves, counted]);
     });
 });

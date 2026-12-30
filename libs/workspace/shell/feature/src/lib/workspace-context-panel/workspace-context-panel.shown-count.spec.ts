@@ -180,6 +180,28 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
         await settle();
         expect(seen()).toEqual([true, true]);
 
+        // 5-FILMS-1ER-CLIC-PROFIL-NEUF-F7: its file there, it came 41 to 58 ms
+        // after the list all the same. With it from the first image now, as
+        // the notice at the top, and its click still opens the categories.
+        fixture.destroy();
+        open();
+        fixture.componentRef.setInput('showcase', true);
+        const opened = jest
+            .spyOn(fixture.componentInstance, 'openManageCategories')
+            .mockResolvedValue(undefined);
+        fixture.detectChanges();
+        expect(seen()).toEqual([true, true]);
+        const column: HTMLElement = fixture.nativeElement;
+        expect(
+            column.querySelector('app-context-french-hidden-notice')
+        ).not.toBeNull();
+        column
+            .querySelector<HTMLElement>(
+                '[data-test-id="context-foreign-hidden-chip"]'
+            )
+            ?.click();
+        expect(opened).toHaveBeenCalledTimes(1);
+
         // None hidden any more: nothing is left empty above the list.
         keep.mockRestore();
         every.keepForeignHidden(list.key, 0);

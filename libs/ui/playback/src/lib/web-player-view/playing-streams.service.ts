@@ -8,7 +8,6 @@ import {
     untracked,
     type Signal,
 } from '@angular/core';
-import type { PlaybackDiagnostic } from '@iptvnator/playback/util';
 import {
     DownloadsService,
     StreamProbeService,
@@ -20,12 +19,11 @@ import {
     type AuroraElsewhereStop,
 } from '@iptvnator/shared/interfaces';
 import type { AuroraPlayingFilm } from '@iptvnator/shared/interfaces/aurora-playing-film';
-import { getDiagnosticHttpStatus } from '../playback-diagnostic-panel/playback-diagnostic-summary.util';
 import { DownloadsJustEndedService } from './downloads-just-ended.service';
 import { LastSilence } from './last-silence';
 import { SeenThisEveningService } from './seen-this-evening.service';
 import { PlaceLosses } from './place-losses';
-import { refusedAtFirstRequest } from './refused-at-first-request';
+import { PlayingAhead } from './playing-ahead';
 import {
     pageLoadedAgain,
     readStoppedStreams,
@@ -70,6 +68,7 @@ export class PlayingStreamsService {
     /** Whom this app saw on an account this evening: his others know too. */
     readonly othersSeen = inject(SeenThisEveningService);
     private readonly playing = new Map<number, string>();
+    private readonly ahead = new PlayingAhead();
     private readonly reading = signal<readonly string[]>([]);
     private readonly withoutPlace = signal<readonly string[]>([], {
         equal: sameUrls,
@@ -272,6 +271,8 @@ export class PlayingStreamsService {
      * nothing. Both write to disk (C319 b).
      */
     begin(url: string, now: () => number = Date.now): () => void {
+        const ahead = this.ahead.takeUp(url);
+        if (ahead) return ahead;
         const id = this.nextId++;
         this.playing.set(id, url);
         this.tellReading();
@@ -291,6 +292,11 @@ export class PlayingStreamsService {
             this.keepRewriting();
             this.save();
         };
+    }
+
+    /** `url` is read before its player is there ({@link PlayingAhead}). */
+    beginAhead(url: string): () => void {
+        return this.ahead.add(url, this.begin(url));
     }
 
     /**
@@ -602,50 +608,6 @@ export class PlayingStreamsService {
         clearInterval(this.rewriting);
         this.rewriting = null;
     }
-}
-
-/**
- * Called once in a player view's constructor: notes the stream it reads, and
- * gives it back when the address changes or the view closes. 3R-C361A-EXE-
- * SANS-WARN: a failure (`diagnostic`) after its server answered — a 2xx,
- * closed without a picture, or once `started` — is noted too ({@link PlayingStreamsService.answered}),
- * and so is a wait given up ({@link PlayingStreamsService.silences}).
- * Gives back the note, to call right before the failure is told.
- */
-export function notePlayingStream(
-    streamUrl: Signal<string>,
-    diagnostic?: () => PlaybackDiagnostic | null,
-    started?: () => boolean
-): () => void {
-    const streams = inject(PlayingStreamsService);
-    effect((onCleanup) => {
-        const url = streamUrl();
-        if (url) onCleanup(untracked(() => streams.begin(url)));
-    });
-    if (!diagnostic) return () => undefined;
-    const note = () => {
-        const issue = diagnostic();
-        if (!issue) return;
-        const url = streamUrl();
-        const status = getDiagnosticHttpStatus(issue);
-        const answered =
-            (status !== undefined && status >= 200 && status < 300) ||
-            // A .ts closed without a picture: answered, its status unknown to
-            // the page (3R-VERSIONS-CHAINE-VIDE-TS-F4).
-            issue.sourceAnsweredEmpty === true ||
-            started?.() === true;
-        if (url && answered) streams.answered(url);
-        else if (url && refusedAtFirstRequest(issue, status))
-            streams.refused(url, status);
-        else if (url) streams.silences.note(url, issue);
-    };
-    effect(() => {
-        if (diagnostic()) untracked(note);
-    });
-    // 3R-WARN-DES-ECHEC: the view notes its failure before it tells it, so
-    // the page that hears the failure reads the answer at once — the
-    // effect comes after.
-    return () => untracked(note);
 }
 
 function sameUrls(a: readonly string[], b: readonly string[]): boolean {

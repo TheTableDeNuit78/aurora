@@ -42,6 +42,8 @@ describe('FilmAhead (5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4)', () => {
     let downloads: { status: string }[];
     /** The streams this app says it held, then closed. */
     let stopped: string[];
+    /** Those a press holds; `-` before the ones it ended. */
+    let held: string[];
 
     /** A click whose start stands to the end. */
     const ask = (playback: ResolvedPortalPlayback): void =>
@@ -64,6 +66,7 @@ describe('FilmAhead (5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4)', () => {
         playing = [];
         downloads = [];
         stopped = [];
+        held = [];
         jest.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(
             function (this: HTMLMediaElement) {
                 elements.push(this);
@@ -77,6 +80,11 @@ describe('FilmAhead (5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4)', () => {
                     useValue: {
                         playingUrls: () => playing,
                         begin: (url: string) => () => void stopped.push(url),
+                        beginAhead: (url: string) => {
+                            held.push(url);
+                            return () => void held.push(`-${url}`);
+                        },
+                        refused: (url: string) => void held.push(`x${url}`),
                     },
                 },
                 {
@@ -287,6 +295,72 @@ describe('FilmAhead (5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4)', () => {
         ask(film({ startTime: 90 }));
         expect(loaded.slice(7)).toStrictEqual([EPISODE, undefined, EPISODE]);
         expect(stopped).toHaveLength(4);
+    });
+
+    // 5-ACCUEIL-LIRE-UN-FILM-DE-LA-VITRINE-129MS-F4
+    describe('asked as a button goes down', () => {
+        const free = () => true;
+
+        it('gives the click’s own start the film on its way: one request, one place, its player’s in the end', async () => {
+            jest.useFakeTimers();
+            const letGo = ahead.press(film({ startTime: 90 }), free);
+            elements[0].dispatchEvent(new Event('loadstart'));
+            const draw = jest.fn();
+            const start = ahead.start(
+                film({ startTime: 90 }),
+                () => true,
+                draw
+            );
+            // The button let go: a start waits for its film.
+            letGo?.();
+            await start;
+            expect(draw).toHaveBeenCalledTimes(1);
+            expect(taken(EPISODE)).toBe(elements[0]);
+            expect(loaded).toEqual([EPISODE]);
+            expect(held).toEqual([EPISODE]);
+            // Given back a while later: nothing, once its player took it up.
+            jest.advanceTimersByTime(FILM_KEPT_MS);
+            expect(held).toEqual([EPISODE, `-${EPISODE}`]);
+            expect(loaded).toEqual([EPISODE]);
+            expect(stopped).toEqual([]);
+        });
+
+        it('goes at once with its place when the button is let go without its click, or after a while', () => {
+            jest.useFakeTimers();
+            ahead.press(film(), free)?.();
+            expect(loaded).toStrictEqual([EPISODE, undefined]);
+            expect(held).toEqual([EPISODE, `-${EPISODE}`]);
+
+            ahead.press(film(), free);
+            jest.advanceTimersByTime(FILM_KEPT_MS);
+            expect(loaded).toHaveLength(4);
+            expect(held).toHaveLength(4);
+            // Counted by its own place alone.
+            expect(stopped).toEqual([]);
+        });
+
+        it('takes a place last, once nothing else refuses the film, and none when there is none', () => {
+            const place = jest.fn(() => false);
+            expect(ahead.press(film({ isLive: true }), place)).toBeNull();
+            playing = [NEXT];
+            expect(ahead.press(film(), place)).toBeNull();
+            expect(place).not.toHaveBeenCalled();
+
+            playing = [];
+            expect(ahead.press(film(), place)).toBeNull();
+            expect(place).toHaveBeenCalledTimes(1);
+            expect(loaded).toEqual([]);
+            expect(held).toEqual([]);
+        });
+
+        it('refused, held no place', () => {
+            ahead.press(film(), free);
+            elements[0]
+                .querySelector('source')
+                ?.dispatchEvent(new Event('error'));
+            expect(held).toEqual([EPISODE, `x${EPISODE}`, `-${EPISODE}`]);
+            expect(taken(EPISODE)).toBeNull();
+        });
     });
 
     it.each<[string, Partial<ResolvedPortalPlayback>]>([

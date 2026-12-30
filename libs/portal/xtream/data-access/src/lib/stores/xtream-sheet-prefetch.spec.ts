@@ -20,6 +20,7 @@ import {
 import { XtreamCategoryRowsAhead } from './xtream-category-rows-ahead';
 import { XtreamKeptSheets } from './xtream-kept-sheets';
 import { XtreamPositionsAhead } from './xtream-positions-ahead';
+import { XtreamFilmSheetAhead } from './xtream-film-sheet-ahead';
 import { XtreamSheetPrefetch } from './xtream-sheet-prefetch';
 import { createSheetPrefetchQueue } from './xtream-sheet-prefetch-queue';
 import { vodInfoForEnrichment } from './xtream-tmdb-kept-merges';
@@ -382,6 +383,55 @@ describe('XtreamSheetPrefetch (C145 d2)', () => {
             ['kind', 'playlistId', 'itemId', 'answer'],
             ['kind', 'playlistId', 'itemId', 'merge'],
         ]);
+    });
+
+    // 5-ACCUEIL-LIRE-UN-FILM-DE-LA-VITRINE-129MS-F4
+    it('knows the film its sheet would play once asked ahead, its TMDB merge in, and asks nothing for it', async () => {
+        const { prefetch, api, tmdb, dataSource } = setUp();
+        const sheets = TestBed.inject(XtreamFilmSheetAhead);
+        expect(sheets.known(playlist, '42')).toBeNull();
+        const provider = deferred<ReturnType<typeof film>>();
+        api.getVodInfo.mockImplementationOnce(() => provider.promise);
+        const merge = tmdb.enrichMovie.getMockImplementation();
+        const slow = deferred<void>();
+        tmdb.enrichMovie.mockImplementationOnce(async (...args) => {
+            await slow.promise;
+            return merge?.(...args) as never;
+        });
+        prefetch.prefetch({ kind: 'vod', id: 42 }, false);
+        const heard = jest.fn();
+        const answered = sheets.answered('p', '42').then(heard);
+        await settle();
+        expect(heard).not.toHaveBeenCalled();
+        // Its detail names it, its TMDB merge still on its way.
+        provider.resolve(film('42'));
+        await answered;
+        expect(sheets.known(playlist, '42')).toMatchObject({
+            info: { name: 'Film 42' },
+        });
+        slow.resolve();
+        await sheets.whole('p', '42');
+        await settle();
+        const asked = [api.getVodInfo, tmdb.enrichMovie, api.getVodStream].map(
+            (ask) => ask.mock.calls.length
+        );
+        expect(sheets.known(playlist, '42')).toMatchObject({
+            ...filmSelection(api, dataSource, '42'),
+            info: { name: 'Film 42', plot: 'TMDB overview' },
+        });
+        // Not another film's, nor another account's of the same number.
+        expect(sheets.known(playlist, '43')).toBeNull();
+        expect(sheets.known({ ...playlist, id: 'q' }, '42')).toBeNull();
+
+        // Its detail names nothing to play: the sheet looks elsewhere.
+        api.getVodInfo.mockResolvedValueOnce({
+            info: film('44').info,
+        } as never);
+        prefetch.prefetch({ kind: 'vod', id: 44 }, false);
+        await settle();
+        expect(sheets.known(playlist, '44')).toBeNull();
+        expect(asked).toEqual([1, 1, 0]);
+        expect(api.getVodStream).not.toHaveBeenCalled();
     });
 
     it('asks the provider again in silence past a minute, and at every opening after the first', async () => {

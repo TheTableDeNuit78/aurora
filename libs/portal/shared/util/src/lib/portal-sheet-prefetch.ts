@@ -67,7 +67,16 @@ export const PORTAL_SHEET_PREFETCH = new InjectionToken<PortalSheetPrefetch>(
  * that answer, and the sheet asks it too late. As for the sheet, it never
  * throws nor shows anything: the start asks for itself when nothing came.
  */
-export type AskPlaceAhead = (playlistId: string) => void;
+export type AskPlaceAhead = (playlistId: string, film?: FilmOfButton) => void;
+
+/**
+ * 5-ACCUEIL-LIRE-UN-FILM-DE-LA-VITRINE-129MS-F4: the film such a button
+ * starts, none for an episode; `pressed`: it goes down now, its click next.
+ */
+export interface FilmOfButton {
+    readonly id: string | number;
+    readonly pressed: boolean;
+}
 
 /** Provided by the app, its code loaded at the first use; inject it optionally. */
 export const PORTAL_PLACE_AHEAD = new InjectionToken<AskPlaceAhead>(

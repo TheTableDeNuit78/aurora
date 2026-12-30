@@ -823,6 +823,38 @@ test.describe('au téléphone tenu debout', () => {
             await expect(bouton).toBeChecked({ checked: false });
             await expect(barre).toHaveCount(0);
         });
+
+        // 4.43 (Hugo, 23 déc. 2026 à 23:30 : « je valide tse 2 choix ») :
+        // toutes les 24 h d'origine, chaque passage relit tout le catalogue.
+        await test.step('« Recherche des nouveautés » : toutes les 24 h, et son choix gardé', async () => {
+            await page.goto('/workspace/settings/general');
+            const francais = page.locator(
+                '[data-setting-id="show-french-content-only"]'
+            );
+            await expect(francais).toBeVisible({ timeout: 30_000 });
+            // Photographiée depuis sa voisine : l'écran d'avant n'a pas la ligne.
+            await francais.evaluate((e) =>
+                e.scrollIntoView({ block: 'start' })
+            );
+            await pictureForCase(page, 'tel-recherche-nouveautes');
+            const nouveautes = page.locator(
+                '.setting-item[data-setting-id="xtream-update-period"]'
+            );
+            const choisi = nouveautes.locator('.mat-mdc-select-value');
+            await expect(choisi).toHaveText('Toutes les 24 h');
+            await expect(nouveautes.locator('p')).toContainText('forfait');
+
+            await nouveautes.locator('.mat-mdc-select-trigger').tap();
+            await page.getByTestId('xtream-update-period-6h').tap();
+            await page.getByTestId('save-settings').tap();
+            await expect(page.getByTestId('settings-unsaved-bar')).toHaveCount(
+                0
+            );
+            await page.reload();
+            await expect(choisi).toHaveText('Toutes les 6 h', {
+                timeout: 30_000,
+            });
+        });
         expect(ecritures).toEqual([]);
     });
 });
