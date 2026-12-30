@@ -1453,11 +1453,10 @@ describe('WorkspaceShellComponent — the home page under the bar', () => {
     // phone's one-line bar clear — its own height, Back inside it.
     it('keeps the phone’s bar clear on a sheet, the bar’s own height, no Back band', () => {
         const phone =
-            /@media \(hover: none\) and \(pointer: coarse\) and \(max-width: 699px\) \{\s*\.workspace-shell\.sheet-under-bar \.workspace-content,\s*\.workspace-shell\.sheet-under-bar\s+\.workspace-body\.has-back\s+\.workspace-content \{\s*--workspace-sheet-top: (calc\([^;]+\));\s*\}/.exec(
+            /@media \(hover: none\) and \(pointer: coarse\) and \(max-width: 699px\) \{\s*\.workspace-shell\.sheet-under-bar \.workspace-content,\s*\.workspace-shell\.sheet-under-bar\s+\.workspace-body\.has-back\s+\.workspace-content \{\s*--workspace-sheet-top: (\d+px);\s*\}\s*\}/.exec(
                 scss
             );
-        // Its line, and the phone's time above it (the mobile app, 6.7).
-        expect(phone?.[1]).toBe('calc(56px + env(safe-area-inset-top, 0px))');
+        expect(phone?.[1]).toBe('56px');
         // After the wide windows' block, which it overrides on a phone.
         expect(scss.indexOf(phone?.[0] ?? '-')).toBeGreaterThan(
             scss.indexOf('.workspace-shell.sheet-under-bar {')
@@ -1471,24 +1470,10 @@ describe('WorkspaceShellComponent — the home page under the bar', () => {
             'utf8'
         );
         const railPhone =
-            /@media \(hover: none\) and \(pointer: coarse\) and \(max-width: 699px\) \{\s*\.app-rail \{[^}]*?height: (calc\([^;]+\));/.exec(
+            /@media \(hover: none\) and \(pointer: coarse\) and \(max-width: 699px\) \{\s*\.app-rail \{[^}]*?height: (\d+px);/.exec(
                 rail
             );
         expect(railPhone?.[1]).toBe(phone?.[1]);
-    });
-
-    // The mobile app, 6.7: on a phone held upright, Films and Series run
-    // under the bar as the home page, their band the time's room taller.
-    // Not Direct, nor under a notice: they stand below the bar, whose own row
-    // holds the time.
-    it('runs Films and Series under the phone’s bar, as the home page', () => {
-        const films =
-            '\\.workspace-shell\\.catalog-showcase:not\\(\\s*\\.catalog-showcase--fixed,\\s*\\.catalog-showcase--noticed\\s*\\)';
-        expect(scss).toMatch(
-            new RegExp(
-                `@media \\(hover: none\\) and \\(pointer: coarse\\) and \\(max-width: 699px\\) \\{[^@]*?\\.workspace-shell\\.content-under-bar,\\s*${films} \\{\\s*--workspace-bar-band: calc\\(90px \\+ env\\(safe-area-inset-top, 0px\\)\\);\\s*\\}[^{}]*?${films}\\s+\\.workspace-body \\{\\s*grid-row: 1 / 3;`
-            )
-        );
     });
 
     // The old Direct (T12 D3, direct.md « Fixe / défile »): the page never

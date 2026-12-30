@@ -74,7 +74,7 @@ export class AppWorkspaceShellActionsService implements WorkspaceShellActions {
                         this.showImportDialog(
                             dialog,
                             feature.AddPlaylistDialogComponent,
-                            { type: chosen },
+                            chosen,
                             VEIL_FOLLOWS
                         );
                     });
@@ -82,32 +82,18 @@ export class AppWorkspaceShellActionsService implements WorkspaceShellActions {
         );
     }
 
-    /**
-     * « Partager » of the phone (`phone-shared-list.ts`): the same dialog,
-     * filled in. Nothing is added before the user's own click there.
-     */
-    openSharedSource(shared: { text: string } | { file: File }): void {
-        this.openImportDialog('text' in shared ? 'auto' : 'file', shared);
-    }
-
-    private openImportDialog(
-        type: WorkspacePlaylistType,
-        shared: { text?: string; file?: File } = {}
-    ): void {
+    private openImportDialog(type: WorkspacePlaylistType): void {
         this.openDialog(
             import('@iptvnator/playlist/import/feature'),
             (dialog, { AddPlaylistDialogComponent }) =>
-                this.showImportDialog(dialog, AddPlaylistDialogComponent, {
-                    type,
-                    ...shared,
-                })
+                this.showImportDialog(dialog, AddPlaylistDialogComponent, type)
         );
     }
 
     private showImportDialog(
         dialog: MatDialog,
         component: Type<unknown>,
-        data: { type: WorkspacePlaylistType; text?: string; file?: File },
+        type: WorkspacePlaylistType,
         veil: { backdropClass?: string[] } = {}
     ): void {
         dialog.open(component, {
@@ -115,7 +101,7 @@ export class AppWorkspaceShellActionsService implements WorkspaceShellActions {
             // inside the large preset.
             ...dialogSize('lg'),
             ...veil,
-            data,
+            data: { type },
         });
     }
 

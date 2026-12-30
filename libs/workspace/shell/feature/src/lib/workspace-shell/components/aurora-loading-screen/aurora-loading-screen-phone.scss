@@ -12,8 +12,7 @@
     // Android's larger text may make it taller than the phone: it then slides,
     // so « Continuer sans attendre » is never cut off.
     .aurora-loading {
-        padding: calc(24px + env(safe-area-inset-top, 0px)) 16px
-            calc(24px + env(safe-area-inset-bottom, 0px));
+        padding: 24px 16px calc(24px + env(safe-area-inset-bottom, 0px));
         overflow-y: auto;
         overscroll-behavior: contain;
     }

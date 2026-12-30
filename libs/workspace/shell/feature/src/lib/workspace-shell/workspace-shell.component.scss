@@ -209,35 +209,13 @@
 }
 
 // The phone's bar is one 56px line, Back in it (`workspace-shell-rail`'s and
-// the header's phone blocks): the sheet keeps that clear, no Back band. The
-// phone's time stands above that line, over the page's image (the mobile app,
-// 6.7): what runs under the bar keeps its room too. The pages below the bar
-// need nothing: the bar's own row holds it.
+// the header's phone blocks): the sheet keeps that clear, no Back band.
 @media (hover: none) and (pointer: coarse) and (max-width: 699px) {
     .workspace-shell.sheet-under-bar .workspace-content,
     .workspace-shell.sheet-under-bar
         .workspace-body.has-back
         .workspace-content {
-        --workspace-sheet-top: calc(56px + env(safe-area-inset-top, 0px));
-    }
-
-    .workspace-shell.content-under-bar,
-    .workspace-shell.catalog-showcase:not(
-            .catalog-showcase--fixed,
-            .catalog-showcase--noticed
-        ) {
-        --workspace-bar-band: calc(90px + env(safe-area-inset-top, 0px));
-    }
-
-    // Films and Series run under the bar as the home page: they stood below
-    // it and kept its 90px band as well, 146px of nothing above their cards,
-    // where their showcase's image could not climb.
-    .workspace-shell.catalog-showcase:not(
-            .catalog-showcase--fixed,
-            .catalog-showcase--noticed
-        )
-        .workspace-body {
-        grid-row: 1 / 3;
+        --workspace-sheet-top: 56px;
     }
 }
 

@@ -543,7 +543,7 @@
     .search-field:focus-within .search-box,
     .search-field.is-open .search-box {
         position: absolute;
-        top: calc(8px + env(safe-area-inset-top, 0px));
+        top: 8px;
         right: 16px;
         left: 16px;
         z-index: 3;

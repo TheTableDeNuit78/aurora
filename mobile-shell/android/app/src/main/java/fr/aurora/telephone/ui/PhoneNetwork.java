@@ -27,7 +27,8 @@ final class PhoneNetwork extends PhonePart {
     private final ConnectivityManager.NetworkCallback changes = new ConnectivityManager.NetworkCallback() {
         @Override
         public void onCapabilitiesChanged(Network network, NetworkCapabilities now) {
-            follow(now);
+            current = now;
+            say();
         }
 
         /** Shut to this app alone, by a setting of the phone: the same as none. */
@@ -40,7 +41,8 @@ final class PhoneNetwork extends PhonePart {
         /** Not said when another one takes over at once. */
         @Override
         public void onLost(Network network) {
-            follow(null);
+            current = null;
+            say();
         }
     };
     private final BroadcastReceiver saver = new BroadcastReceiver() {
@@ -113,19 +115,6 @@ final class PhoneNetwork extends PhonePart {
             default:
                 return false;
         }
-    }
-
-    /** The diagnostics say when the Wi-Fi left: what was cut then is not the provider's doing (3.60). */
-    private void follow(NetworkCapabilities now) {
-        // A VPN that opens says nothing at first of the Wi-Fi under it.
-        boolean vpn = now != null && now.hasTransport(NetworkCapabilities.TRANSPORT_VPN);
-        if (onWifi(current) && !onWifi(now) && !vpn) new Prefs(app).setWifiLostAt(System.currentTimeMillis());
-        current = now;
-        say();
-    }
-
-    private static boolean onWifi(NetworkCapabilities network) {
-        return network != null && network.hasTransport(NetworkCapabilities.TRANSPORT_WIFI);
     }
 
     private void say() {

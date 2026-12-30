@@ -1,26 +1,3 @@
-<!-- The shown title's picture, blurred, up to the top of the screen: behind the
-     bar and the phone's time (the mobile app, 6.7). A title's is asked for
-     once it has been shown, never the row's all at once. -->
-<div
-    class="hero-phone__wash"
-    aria-hidden="true"
-    data-test-id="dashboard-hero-wash"
->
-    @for (slide of slides(); track slide.id) {
-        @if (washOf(slide); as url) {
-            @if (shownIds().has(slide.id)) {
-                <img
-                    class="hero-phone__wash-image"
-                    [class.is-shown]="$index === activeIndex()"
-                    [src]="url"
-                    alt=""
-                    decoding="async"
-                />
-            }
-        }
-    }
-</div>
-
 <div class="hero-phone__track" #track>
     @for (slide of slides(); track slide.id) {
         @let current = $index === activeIndex();

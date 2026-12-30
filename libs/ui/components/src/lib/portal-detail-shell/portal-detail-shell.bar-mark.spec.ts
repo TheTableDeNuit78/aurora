@@ -98,9 +98,7 @@ describe('PortalDetailShellComponent — the bar mark (3R-FICHE-DEFILE)', () => 
                 css
             );
         expect(phone?.[1].replace(/\s+/g, ' ').trim()).toBe(
-            // The time's room, in `--detail-under-bar` but not in the
-            // service's band, taken back (the mobile app, 6.7).
-            'top: calc(var(--detail-under-bar) + 112px + 90px - 56px - env(safe-area-inset-top, 0px));'
+            'top: calc(var(--detail-under-bar) + 112px + 90px - 56px);'
         );
         // The PC's rule, outside any media query, is still the first one.
         expect(css.indexOf(PC_TOP)).toBeGreaterThan(-1);
@@ -132,7 +130,7 @@ describe('PortalDetailShellComponent — the bar mark (3R-FICHE-DEFILE)', () => 
                 )?.[1]
             );
         const bar = Number(
-            /@media \(hover: none\) and \(pointer: coarse\) and \(max-width: 699px\) \{\s*\.app-rail \{[^}]*?height: calc\((\d+)px \+ env\(safe-area-inset-top, 0px\)\);/.exec(
+            /@media \(hover: none\) and \(pointer: coarse\) and \(max-width: 699px\) \{\s*\.app-rail \{[^}]*?height: (\d+)px;/.exec(
                 rail
             )?.[1]
         );

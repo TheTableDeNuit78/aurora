@@ -21,7 +21,7 @@ import fr.aurora.telephone.R;
  * The screen: which way it stands, what Android shows over it, and the room around the page
  * (APK-MOBILE.md, 3.7, 3.10, 3.32). One state at a time, all of it set in {@link #apply}:
  *
- *   the page              upright; the time in sight, over the page or the page under it
+ *   the page              upright; the time in sight, the page under it
  *   the big player        turns with the phone, if the phone may turn; the time gone
  *   a full-screen video   lying down, on either side; nothing of Android's
  *   the player's lock     as it stands, however the phone is held; nothing of Android's ({@link PhoneLock})
@@ -49,12 +49,6 @@ final class PhoneScreen extends PhonePart {
     private OrientationEventListener held;
     /** An older engine tells the page nothing: the app then keeps all the room itself. */
     private boolean pageHears = true;
-    /**
-     * The page keeps the time's room itself, its images behind it (`shareTop`, phone.js): what it said
-     * last, and what is done. Said again by each page: one read again finds the screen as it left it.
-     */
-    private boolean topSaid;
-    private boolean pageTop;
     /** The page's big player is there (`tellPhoneApp`, mini-player-phone-app.ts). */
     private boolean player;
     private boolean fullscreen;
@@ -108,21 +102,11 @@ final class PhoneScreen extends PhonePart {
 
     @Override
     boolean onOrder(String order, List<?> args) {
-        boolean on = !args.isEmpty() && Boolean.TRUE.equals(args.get(0));
-        if (order.equals("top")) topSaid = on;
-        else if (order.equals("player")) {
-            player = on;
-            if (!player) standing = false;
-        } else return false;
-        // Not under the big player lying down: the page is then as wide as a tablet's, and stands up
-        // again as it was; asked in between, its picture would move twice.
-        if (!(player && lying())) pageTop = topSaid;
+        if (!order.equals("player")) return false;
+        player = !args.isEmpty() && Boolean.TRUE.equals(args.get(0));
+        if (!player) standing = false;
         apply();
         return true;
-    }
-
-    private boolean lying() {
-        return app.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
     }
 
     /** The player's lock, closed or open. */
@@ -198,9 +182,8 @@ final class PhoneScreen extends PhonePart {
 
     /**
      * The room at the top and on the sides is kept here, by the app, or by the page, never by both:
-     * what is kept here is told to the page as zero. The top is the page's where it says so, its
-     * images behind the time; the bottom and the keyboard are always its own (its bar at the bottom;
-     * the part of it in sight shrinks by itself).
+     * what is kept here is told to the page as zero. The bottom and the keyboard are always the
+     * page's own (its bar at the bottom; the part of it in sight shrinks by itself).
      *
      * The size asked for « whatever is hidden »: the page does not move when the time comes and goes.
      */
@@ -211,7 +194,8 @@ final class PhoneScreen extends PhonePart {
             insets = new WindowInsets.Builder(shown).setInsets(Type.navigationBars(),
                 shown.getInsetsIgnoringVisibility(Type.navigationBars())).build();
         }
-        if (pageHears && player && lying()) {
+        boolean lying = app.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+        if (pageHears && player && lying) {
             // The picture takes the whole width; the page keeps its buttons out of the camera's hole.
             frame.setPadding(0, 0, 0, 0);
             return insets;
@@ -219,12 +203,11 @@ final class PhoneScreen extends PhonePart {
         Insets kept = Insets.max(insets.getInsetsIgnoringVisibility(Type.systemBars()),
             insets.getInsets(Type.displayCutout()));
         int bottom = pageHears ? 0 : Math.max(kept.bottom, insets.getInsets(Type.ime()).bottom);
-        int top = pageHears && pageTop ? kept.top : 0;
-        frame.setPadding(kept.left, kept.top - top, kept.right, bottom);
+        frame.setPadding(kept.left, kept.top, kept.right, bottom);
         // Set to zero, not « consumed »: the page would never hear of the keyboard, nor of its leaving.
         WindowInsets.Builder told = new WindowInsets.Builder(insets);
         for (int edge : EDGES) {
-            told.setInsets(edge, pageHears ? Insets.of(0, top, 0, insets.getInsets(edge).bottom) : Insets.NONE);
+            told.setInsets(edge, pageHears ? Insets.of(0, 0, 0, insets.getInsets(edge).bottom) : Insets.NONE);
         }
         if (!pageHears) told.setInsets(Type.ime(), Insets.NONE);
         return told.build();

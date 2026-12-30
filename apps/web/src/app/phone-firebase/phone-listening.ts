@@ -11,7 +11,6 @@
  * Loaded after the start, once the app is connected: the launch never waits
  * for it.
  */
-import { LIVE_PC_FILM_EVENT } from '@iptvnator/services';
 import {
     FirebaseBackupError,
     FirebaseStreamClient,
@@ -80,12 +79,12 @@ export class PhoneListening {
             keepSession: host.onSession,
             refused: host.onRefused,
             deviceId: phoneDeviceId(),
-            news: (branch) => {
-                const place = branch === PHONE_BACKUP_BRANCHES.position;
-                // A film plays on one of his PCs, or just closed there.
-                if (place) window.dispatchEvent(new Event(LIVE_PC_FILM_EVENT));
-                this.later(place ? PLACES_APART_MS : APART_MS);
-            },
+            news: (branch) =>
+                this.later(
+                    branch === PHONE_BACKUP_BRANCHES.position
+                        ? PLACES_APART_MS
+                        : APART_MS
+                ),
         });
     }
 
