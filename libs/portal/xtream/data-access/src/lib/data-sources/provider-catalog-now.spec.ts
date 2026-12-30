@@ -5,7 +5,12 @@ import {
     CONNECTION_KEY,
     prepareSourceConnection,
 } from '@iptvnator/services/source-sync/connection';
-import type { Playlist } from '@iptvnator/shared/interfaces';
+import {
+    keptListsKey,
+    writtenAt,
+    type KeptHead,
+    type Playlist,
+} from '@iptvnator/shared/interfaces';
 import { PROVIDER_LISTS_DAY_MS, UNTOUCHED_MS } from './provider-catalog-kept';
 import { IndexedDbPwaCatalogStore } from './pwa-catalog-cache';
 import {
@@ -218,11 +223,17 @@ describe('« Préparer » in the phone app (provider-catalog-now)', () => {
         given.movie = many('movie', 100);
         await after(list('movie'));
         const refused = { whole: false, shorter: true, movies: 0, series: 0 };
+        const head = () =>
+            fake.records.get(keptListsKey(ACCOUNT, 'movie')) as KeptHead;
+        const his = head().savedAt;
 
         // Under 80 of 100, the next day: his stay, on the screen and on the phone.
         jest.setSystemTime(Date.now() + PROVIDER_LISTS_DAY_MS);
         given.movie = many('movie', 79);
         expect(await after(prepare(['movie']))).toEqual(refused);
+        // Their day moved, not their rows: the app's database keeps them (4.12).
+        expect(head().savedAt).toBeGreaterThan(his);
+        expect(writtenAt(head())).toBe(his);
         expect(await after(list('movie'))).toHaveLength(100);
         // Not 83 MB at each return, nor at each opening: the next day's update.
         apiService.getStreams.mockClear();

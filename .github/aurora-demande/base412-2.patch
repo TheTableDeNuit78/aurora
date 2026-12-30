@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/workers/phone/phone-kept-lists.ts b/apps/electron-backend/src/app/workers/phone/phone-kept-lists.ts
+index 338222d37..882ae9150 100644
+--- a/apps/electron-backend/src/app/workers/phone/phone-kept-lists.ts
++++ b/apps/electron-backend/src/app/workers/phone/phone-kept-lists.ts
+@@ -53,7 +53,7 @@ export async function keepListsInBase(
+         if (head?.source !== source) return 'gone';
+         const held = phoneListsHeldKey(playlistId, type);
+         const which = `${writtenAt(head)} ${source}`;
+-        if ((await getAppState(db, held)) === which) return 'held';
++        if ((await getAppState(db, held)) === source) return 'held';
+ 
+         // The titles hang on an account: its number alone, never its password.
+         db.insert(schema.playlists)

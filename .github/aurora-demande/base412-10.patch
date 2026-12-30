@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-base.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-base.ts
+index e2966d4b8..55f83a628 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-base.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-base.ts
+@@ -90,7 +90,7 @@ async function stoppedByAFilm(
+             catalogReloadGate().then(() => false),
+             wait(GATE_SHUT_MS).then(() => true),
+         ]);
+-        if (plays && !done) {
++        if (!plays && !done) {
+             await base.stopLists();
+             return writing;
+         }

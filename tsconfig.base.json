@@ -240,6 +240,9 @@
             "@iptvnator/services/xtream-phone-categories": [
                 "libs/services/src/lib/xtream-phone-categories.ts"
             ],
+            "@iptvnator/services/phone-database": [
+                "libs/services/src/lib/phone-database.ts"
+            ],
             "@iptvnator/services/phone-source-pins": [
                 "libs/services/src/lib/phone-source-pins.ts"
             ],

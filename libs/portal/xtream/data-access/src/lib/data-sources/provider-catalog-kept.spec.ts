@@ -16,6 +16,9 @@ import {
     parseHeardFrench,
     PHONE_LISTENED_PREFIX,
     PC_CATALOG_FRENCH,
+    phoneListsHeldKey,
+    writtenAt,
+    type KeptHead,
     type Playlist,
 } from '@iptvnator/shared/interfaces';
 import { BehaviorSubject, first, firstValueFrom } from 'rxjs';
@@ -39,6 +42,17 @@ import {
 import { isShownByHand } from './french-only-rows';
 import { PROVIDER_LISTS_DAY_MS, UNTOUCHED_MS } from './provider-catalog-kept';
 import { type PwaXtreamDataSource } from './pwa-xtream-data-source';
+
+/** The app's database (4.12), for a page whose app says it has one. */
+const mockBase = {
+    keepLists: jest.fn(),
+    stopLists: jest.fn(),
+    dbSetAppState: jest.fn(),
+    dbDeletePlaylist: jest.fn(),
+};
+jest.mock('@iptvnator/services/phone-database', () => ({
+    phoneDatabase: () => mockBase,
+}));
 
 // 3.39 — Hugo, 23 Dec 2026 at 02:26, on his phone: « quand je reviens
 // j'ai direct l'écran de chargement » ; 02:54: « C'est vraiment tout le
@@ -562,6 +576,7 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
             ...given: Parameters<typeof providerGives>
         ) => {
             const { savedAt } = fake.records.get(HEAD) as { savedAt: number };
+            const rowsOf = writtenAt(fake.records.get(HEAD) as KeptHead);
             // The page counts its day once written, some ms after `savedAt`.
             jest.setSystemTime(savedAt + PROVIDER_LISTS_DAY_MS + 1_000);
             const first = fake.records.get(`${HEAD}:0`);
@@ -573,8 +588,13 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
             expect(
                 (fake.records.get(HEAD) as { savedAt: number }).savedAt
             ).toBeGreaterThan(savedAt);
+            const written = fake.records.get(`${HEAD}:0`) !== first;
+            // What the app's database goes by (4.12): their rows, not the day.
+            expect(
+                writtenAt(fake.records.get(HEAD) as KeptHead) !== rowsOf
+            ).toBe(written);
             return {
-                written: fake.records.get(`${HEAD}:0`) !== first,
+                written,
                 shown: mine.reloadCategories.mock.calls.length,
             };
         };
@@ -773,6 +793,87 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
         );
         expect(heardLeft(ACCOUNT)).toEqual([null, null]);
         expect(heardLeft('another-account')).toEqual(['{}', '{}']);
+    });
+
+    it('the app’s database takes them behind: nothing plays nor touches, a film stops it, new ones follow, an account that leaves goes with them (4.12)', async () => {
+        const told: string[] = [];
+        for (const [name, said] of Object.entries(mockBase))
+            said.mockReset().mockImplementation(async (...of: unknown[]) => {
+                told.push(
+                    [name, ...of.map((one) => JSON.stringify(one))].join(' ')
+                );
+            });
+        const { keepLists, stopLists } = mockBase;
+        let end: (kept: string) => void = () => undefined;
+        const writing = () => new Promise((resolve) => (end = resolve));
+        keepLists.mockReset().mockImplementation(writing);
+        stopLists.mockImplementation(async () => end('stopped'));
+        jest.useFakeTimers();
+        const film = new BehaviorSubject(false);
+        const gate = async () =>
+            void (await firstValueFrom(film.pipe(first((on) => !on))));
+
+        // An app without one, as all are today.
+        await keptADayAgo(2);
+        await pass(UNTOUCHED_MS * 2);
+        expect(keepLists).not.toHaveBeenCalled();
+
+        fake = fakeIndexedDb();
+        newPage(gate);
+        phone.AuroraPhone = { tell: jest.fn(), base: true };
+        providerGives(films(2));
+        await timed(movies());
+        await pass(UNTOUCHED_MS - 200);
+        expect(keepLists).not.toHaveBeenCalled();
+        await pass(200);
+        expect(keepLists.mock.calls).toEqual([
+            [
+                {
+                    playlistId: ACCOUNT,
+                    type: 'movie',
+                    source: `${credentials.serverUrl} ${credentials.username}`,
+                },
+            ],
+        ]);
+        await pass(20_000);
+        expect(stopLists).not.toHaveBeenCalled();
+
+        // A film: it stops, and waits for its end.
+        film.next(true);
+        await pass(3_000);
+        expect(stopLists).toHaveBeenCalledTimes(1);
+        await pass(UNTOUCHED_MS * 3);
+        expect(keepLists).toHaveBeenCalledTimes(1);
+        film.next(false);
+        await pass(UNTOUCHED_MS * 2 + 100);
+        expect(keepLists).toHaveBeenCalledTimes(2);
+
+        // Others the day after, while those are still being written.
+        providerGives(films(3));
+        jest.setSystemTime(Date.now() + PROVIDER_LISTS_DAY_MS);
+        document.dispatchEvent(new Event('visibilitychange'));
+        await pass(UNTOUCHED_MS * 2);
+        expect(fake.records.get(HEAD)).toMatchObject({ rows: 3 });
+        expect(keepLists).toHaveBeenCalledTimes(2);
+        end('gone');
+        await pass(UNTOUCHED_MS * 2);
+        expect(keepLists).toHaveBeenCalledTimes(3);
+        end('written');
+        await pass(UNTOUCHED_MS * 2);
+        expect(keepLists).toHaveBeenCalledTimes(3);
+
+        // What is written stops first; then no list of his is believed whole.
+        told.length = 0;
+        stopLists.mockImplementation(async () => void told.push('stopLists'));
+        await timed(dataSource.deletePlaylist(ACCOUNT));
+        const forgotten = (['live', 'movie', 'series'] as const).map(
+            (type) => `dbSetAppState "${phoneListsHeldKey(ACCOUNT, type)}" ""`
+        );
+        expect(told).toEqual([
+            'stopLists',
+            ...forgotten,
+            `dbDeletePlaylist "${ACCOUNT}"`,
+        ]);
     });
 
     it('counts the account for « Comptes »: the three lists whole, once each is kept (3.54)', async () => {

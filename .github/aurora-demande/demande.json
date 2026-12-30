@@ -1,163 +1,159 @@
 {
- "source": "2e8da2d2e27e26a056159776ecfc2d997d1dd79a",
+ "source": "1445b05091cb143bf0a89b961ba9bc20733c6f66",
  "lots": [
   "commit",
-  "live-player-phone.spec.ts",
+  "phone-worker.spec.ts",
+  "xtream-catalog-sync.sqlite.spec.ts",
+  "phone-database.spec.ts",
+  "provider-catalog-kept.spec.ts",
+  "provider-catalog-now.spec.ts",
+  "pwa-catalog-follow.spec.ts",
+  "pwa-kept-title-match.spec.ts",
+  "fausses.cjs",
   "e2e.json"
  ],
- "base": "1164e8939003f32b24c803f02e5db7304db9019c",
+ "base": "e1eb52649daf3bcecb58903c3a53240963651a68",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+   "e2e": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
    "sorte": "web",
-   "telephone": false,
-   "machine": 2,
-   "captures": "apres",
-   "images": [
-    "tel-direct-fiche-emission-apres.png"
-   ]
+   "telephone": false
   },
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-comptes.e2e.ts",
+   "e2e": "apps/web-e2e/src/aurora-telephone-accueil-tmdb.e2e.ts",
    "sorte": "web",
-   "telephone": false,
-   "machine": 1,
-   "captures": "apres",
-   "images": [
-    "tel-anneau-mise-a-jour-apres.png",
-    "tel-playlist-fichier-apres.png",
-    "tel-playlist-lien-apres.png"
-   ]
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 2,
-   "captures": "apres",
-   "images": [
-    "tel-reglages-lecture-suivre-apres.png",
-    "tel-reglages-guide-apres.png"
-   ]
+   "telephone": false
   }
  ],
- "fausses": [
-  {
-   "id": "avant-direct",
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 2,
-   "nom": "l'écran d'avant, pour ses images : l'essai y tombe exprès",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-    "de": 216,
-    "a": 232
-   },
-   "captures": "avant",
-   "images": [
-    "tel-direct-fiche-emission-avant.png"
-   ]
-  },
-  {
-   "id": "avant-comptes",
-   "e2e": "apps/web-e2e/src/aurora-telephone-comptes.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 1,
-   "nom": "l'écran d'avant, pour ses images : l'essai y tombe exprès",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-comptes.e2e.ts",
-    "de": 228,
-    "a": 475
-   },
-   "captures": "avant",
-   "images": [
-    "tel-anneau-mise-a-jour-avant.png",
-    "tel-playlist-fichier-avant.png",
-    "tel-playlist-lien-avant.png"
-   ]
-  },
-  {
-   "id": "avant-reglages",
-   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 2,
-   "nom": "l'écran d'avant, pour ses images : l'essai y tombe exprès",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-    "de": 303,
-    "a": 315
-   },
-   "captures": "avant",
-   "images": [
-    "tel-reglages-lecture-suivre-avant.png",
-    "tel-reglages-guide-avant.png"
-   ]
-  }
- ],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts"
+   "apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts",
+   "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-follow.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts",
+   "libs/services/src/lib/phone-database.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "base412-1",
+    "specs": [
+     "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts"
+    ],
+    "tombe": "writes them whole, once, then only what changed",
+    "dit": "la page garde la liste courte, la base la refuse"
+   },
+   {
+    "id": "base412-2",
+    "specs": [
+     "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts"
+    ],
+    "tombe": "writes them whole, once, then only what changed",
+    "dit": "tout recrit chaque jour, meme sans changement"
+   },
+   {
+    "id": "base412-3",
+    "specs": [
+     "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts"
+    ],
+    "tombe": "changes nothing for lists that left, have a hole, change or are stopped meanwhile",
+    "dit": "une moitie de l ancienne liste et une moitie de la neuve"
+   },
+   {
+    "id": "base412-4",
+    "specs": [
+     "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts"
+    ],
+    "tombe": "changes nothing for lists that left, have a hole, change or are stopped meanwhile",
+    "dit": "une liste trouee prise pour entiere"
+   },
+   {
+    "id": "base412-5",
+    "specs": [
+     "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts"
+    ],
+    "tombe": "changes nothing for lists that left, have a hole, change or are stopped meanwhile",
+    "dit": "le film n arrete rien"
+   },
+   {
+    "id": "base412-6",
+    "specs": [
+     "libs/services/src/lib/phone-database.spec.ts"
+    ],
+    "tombe": "writes, finds and stops in a real browser",
+    "dit": "la base vide de la page faite par le worker"
+   },
+   {
+    "id": "base412-7",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+    ],
+    "tombe": "a day later: shown at once, asked again behind once no finger touches and nothing plays, then read by the open screens",
+    "dit": "le jour compte passe pour des lignes neuves"
+   },
+   {
+    "id": "base412-8",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
+    ],
+    "tombe": "a list much shorter than his leaves it, as on the PC, and is said; the day counts as done",
+    "dit": "une liste courte refusee passe pour des lignes neuves"
+   },
+   {
+    "id": "base412-9",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+    ],
+    "tombe": "the app’s database takes them behind: nothing plays nor touches, a film stops it, new ones follow, an account that leaves goes with them (4.12)",
+    "dit": "une app sans base est interrogee quand meme"
+   },
+   {
+    "id": "base412-10",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+    ],
+    "tombe": "the app’s database takes them behind: nothing plays nor touches, a film stops it, new ones follow, an account that leaves goes with them (4.12)",
+    "dit": "elle ecrit pendant le film"
+   },
+   {
+    "id": "base412-11",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+    ],
+    "tombe": "the app’s database takes them behind: nothing plays nor touches, a film stops it, new ones follow, an account that leaves goes with them (4.12)",
+    "dit": "les listes neuves arrivees pendant l ecriture oubliees"
+   },
+   {
+    "id": "base412-12",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+    ],
+    "tombe": "the app’s database takes them behind: nothing plays nor touches, a film stops it, new ones follow, an account that leaves goes with them (4.12)",
+    "dit": "un compte parti garde sa marque dans la base"
+   }
+  ],
   "formes": [
-   "apps/web-e2e/src/aurora-telephone-comptes.e2e.ts",
-   "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-   "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
-   "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-   "apps/web/src/app/app-startup-lost.spec.ts",
-   "apps/web/src/app/app-startup-status.component.ts",
-   "apps/web/src/app/phone-back-closes.spec.ts",
-   "apps/web/src/app/phone-back-closes.ts",
-   "apps/web/src/app/settings/settings-epg-section.component.html",
-   "apps/web/src/app/settings/settings-epg-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-epg-section.component.ts",
-   "apps/web/src/app/settings/settings-french-switch-phone.spec.ts",
-   "apps/web/src/app/settings/settings-overview.spec.ts",
-   "apps/web/src/app/settings/settings-overview.ts",
-   "apps/web/src/app/settings/settings-playback-section.component.html",
-   "apps/web/src/app/settings/settings-playback-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-search.facade.ts",
-   "apps/web/src/app/settings/settings-snackbar.service.ts",
-   "apps/web/src/app/settings/settings.component.spec.ts",
-   "apps/web/src/app/settings/settings.component.ts",
-   "apps/web/src/assets/i18n/en.json",
-   "apps/web/src/assets/i18n/fr.json",
-   "libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.html",
-   "libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.render.spec.ts",
-   "libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.ts",
-   "libs/playlist/import/feature/src/lib/file-upload/file-upload.component.html",
-   "libs/playlist/import/feature/src/lib/file-upload/file-upload.component.spec.ts",
-   "libs/playlist/import/feature/src/lib/file-upload/file-upload.component.ts",
-   "libs/playlist/import/feature/src/lib/url-upload/url-upload.component.html",
-   "libs/playlist/import/feature/src/lib/url-upload/url-upload.component.spec.ts",
-   "libs/playlist/import/feature/src/lib/url-upload/url-upload.component.ts",
-   "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-epg-source-editor.ts",
-   "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info-epg-sources.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.html",
-   "libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html",
-   "libs/ui/playback/src/lib/live-player-phone/live-player-desktop.ts",
-   "libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.html",
-   "libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.ts",
-   "libs/ui/playback/src/lib/live-player-phone/live-player-phone.directive.ts",
-   "libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss",
-   "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.html",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.scss",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.phone.spec.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search-entries-epg.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search-entries-playback.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts",
-   "libs/workspace/shell/util/src/lib/workspace-modal-cover.service.spec.ts",
-   "libs/workspace/shell/util/src/lib/workspace-modal-cover.service.ts"
+   "apps/electron-backend/src/app/workers/phone/phone-catalog-update.ts",
+   "apps/electron-backend/src/app/workers/phone/phone-kept-lists.ts",
+   "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts",
+   "apps/electron-backend/src/app/workers/phone/phone-worker.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-base.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-head.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-same.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-shorter.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-cache.ts",
+   "libs/services/src/lib/phone-database.spec.ts",
+   "libs/services/src/lib/phone-database.ts",
+   "libs/shared/interfaces/src/index.ts",
+   "libs/shared/interfaces/src/lib/phone-app.ts",
+   "libs/shared/interfaces/src/lib/phone-database.ts",
+   "libs/shared/interfaces/src/lib/phone-kept-lists.ts"
   ]
  }
 }

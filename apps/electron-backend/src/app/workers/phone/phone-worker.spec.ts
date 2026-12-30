@@ -14,6 +14,8 @@ import {
 import * as schema from '@iptvnator/shared/database/schema';
 import {
     databaseChannel,
+    keptListsKey,
+    phoneListsHeldKey,
     PHONE_DATABASE_REQUESTS,
     type PhoneDatabaseMessage,
     type PhoneDatabaseQuestion,
@@ -31,6 +33,7 @@ import {
     type AskProviderList,
     updatePhoneCatalog,
 } from './phone-catalog-update';
+import { keepListsInBase, stopKeepingLists } from './phone-kept-lists';
 import { readListRows } from './phone-list-reader';
 import { PhoneSqlite } from './phone-sqlite';
 
@@ -394,6 +397,146 @@ describe("a provider's catalog, kept up to date on the phone", () => {
         ]);
     });
 });
+
+/** 4.12: neither downloaded again, nor copied by the page. */
+describe('the lists the page keeps, taken into the base', () => {
+    const SOURCE = 'http://provider.example synthetic';
+    const HELD = phoneListsHeldKey('b', 'movie');
+    const KEY = keptListsKey('b', 'movie');
+    const asked = { playlistId: 'b', type: 'movie', source: SOURCE } as const;
+    const global = globalThis as { indexedDB?: unknown };
+
+    let phone: ReturnType<typeof phoneDatabase>;
+    let records: Map<string, unknown>;
+    /** What happens as the worker reads a part. */
+    let onRead: (key: string) => void;
+    beforeEach(() => {
+        phone = phoneDatabase();
+        records = new Map();
+        onRead = () => undefined;
+        global.indexedDB = pageLists(records, (key) => onRead(key));
+    });
+    afterEach(() => {
+        phone.base.close();
+        delete global.indexedDB;
+    });
+
+    /** As `writeKept` leaves them. */
+    const pageKeeps = (rows: object[], savedAt: number, more = {}) => {
+        const parts = Math.ceil(rows.length / 1000);
+        for (let part = 0; part < parts; part++)
+            records.set(
+                `${KEY}:${part}`,
+                rows.slice(part * 1000, (part + 1) * 1000)
+            );
+        const head = { savedAt, source: SOURCE, categories: CATEGORIES };
+        records.set(KEY, { ...head, parts, rows: rows.length, ...more });
+    };
+    const keep = (more = {}) =>
+        keepListsInBase(phone.db, { ...asked, ...more });
+    const pluck = (sql: string) => phone.base.prepare(sql).pluck().all();
+    const titles = () => pluck('SELECT title FROM content ORDER BY id');
+    const held = () =>
+        pluck(`SELECT value FROM app_state WHERE key = '${HELD}'`)[0];
+
+    it('writes them whole, once, then only what changed', async () => {
+        const all = films(2500);
+        pageKeeps(all, 1);
+        expect(await keep()).toBe('written');
+        expect(titles()).toEqual(all.map(({ name }) => name));
+        // The account's number, and nothing of what opens it.
+        expect(
+            phone.base.prepare("SELECT * FROM playlists WHERE id = 'b'").get()
+        ).toMatchObject({
+            name: 'b',
+            type: 'xtream',
+            serverUrl: null,
+            username: null,
+            password: null,
+        });
+
+        // The same ones, a day later: nothing to write.
+        pageKeeps(all, 86_400_001, { written: 1 });
+        phone.seen.questions = 0;
+        expect(await keep()).toBe('held');
+        expect(phone.seen.questions).toBe(1);
+
+        // Much shorter, and taken by the page: the base says the same as it.
+        const fewer = [...films(900), ...films(3, 9_001)];
+        pageKeeps(fewer, 90_000_000);
+        expect(await keep()).toBe('written');
+        expect(titles()).toEqual(fewer.map(({ name }) => name));
+        expect(phone.waiting()).toEqual([]);
+    }, 30_000);
+
+    it('changes nothing for lists that left, have a hole, change or are stopped meanwhile', async () => {
+        pageKeeps(films(1500), 1);
+        await keep();
+        const before = titles();
+        const mark = held();
+        // Another address under the same account.
+        expect(await keep({ source: 'http://other.example synthetic' })).toBe(
+            'gone'
+        );
+        expect(held()).toBe(mark);
+
+        const next = films(2500, 2);
+        const interrupted = async (when: () => void) => {
+            pageKeeps(next, 2);
+            onRead = (key) => key === `${KEY}:1` && when();
+            const end = await keep();
+            onRead = () => undefined;
+            // Not believed whole until a next one is.
+            expect({ held: held(), titles: titles() }).toEqual({
+                held: '',
+                titles: before,
+            });
+            expect(phone.waiting()).toEqual([]);
+            return end;
+        };
+        expect(await interrupted(() => records.delete(`${KEY}:2`))).toBe(
+            'gone'
+        );
+        expect(
+            await interrupted(() =>
+                records.set(KEY, {
+                    ...(records.get(KEY) as object),
+                    savedAt: 3,
+                })
+            )
+        ).toBe('gone');
+        expect(await interrupted(stopKeepingLists)).toBe('stopped');
+
+        pageKeeps(next, 2);
+        expect(await keep()).toBe('written');
+        expect(titles()).toHaveLength(2500);
+        records.clear();
+        expect(await keep()).toBe('gone');
+    }, 30_000);
+});
+
+/** The page's IndexedDB, as the worker reads it; each answer comes later. */
+function pageLists(
+    records: Map<string, unknown>,
+    onRead: (key: string) => void
+) {
+    const later = (result: () => unknown) => {
+        const request: { result?: unknown; onsuccess?: () => void } = {};
+        setImmediate(() => {
+            request.result = result();
+            request.onsuccess?.();
+        });
+        return request;
+    };
+    const get = (key: string) => {
+        onRead(key);
+        return later(() => structuredClone(records.get(key)));
+    };
+    const transaction = () => ({ objectStore: () => ({ get }) });
+    return {
+        open: () => later(() => ({ transaction, close: () => undefined })),
+    };
+}
 
 /** The worker's own connection, and how much it carries at once. */
 function phoneDatabase() {

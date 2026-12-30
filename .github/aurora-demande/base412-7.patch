@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-same.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-same.ts
+index a8866fda6..133cc7b96 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-same.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-same.ts
+@@ -141,7 +141,7 @@ function countDay(
+             kept.put(
+                 {
+                     ...head,
+-                    written: writtenAt(head),
++                    written: undefined,
+                     short: undefined,
+                     savedAt: Date.now(),
+                 } satisfies KeptHead,

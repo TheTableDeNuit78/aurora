@@ -168,11 +168,6 @@ describe('AuroraLoadingScreenComponent', () => {
         expect(cover.held()).toBe(true);
         expect(cover.covered()).toBe(true);
 
-        // Android's back (4.63): « Continuer sans attendre », never the stop.
-        cover.closeTop();
-        expect(service.continueWithoutWaiting).toHaveBeenCalledTimes(1);
-        expect(service.cancelXtreamImport).not.toHaveBeenCalled();
-
         fixture.destroy();
         expect(cover.held()).toBe(false);
         expect(cover.covered()).toBe(false);

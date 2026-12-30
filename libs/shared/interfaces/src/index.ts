@@ -167,6 +167,7 @@ export * from './lib/phone-app-film';
 export * from './lib/phone-app-place';
 export * from './lib/keep-scroll-on-back';
 export * from './lib/phone-database';
+export * from './lib/phone-kept-lists';
 export * from './lib/phone-network';
 
 export * from './lib/playlist-source-identity.util';

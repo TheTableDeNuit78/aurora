@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-base.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-base.ts
+index e2966d4b8..dee6b6d2d 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-base.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-base.ts
+@@ -107,7 +107,7 @@ export async function forgetInTheBase(playlistId: string): Promise<void> {
+     try {
+         const base = await openBase();
+         await base.stopLists();
+-        for (const type of AURORA_CATALOG_TYPES)
++        for (const type of AURORA_CATALOG_TYPES.slice(1))
+             await base.dbSetAppState(phoneListsHeldKey(playlistId, type), '');
+         await base.dbDeletePlaylist(playlistId);
+     } catch {

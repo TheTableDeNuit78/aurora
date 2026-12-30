@@ -8,6 +8,7 @@ import {
     type XtreamCategory,
 } from '@iptvnator/shared/interfaces';
 import type { XtreamCredentials } from '../services/xtream-api.service';
+import { forgetInTheBase, keepInTheBase } from './provider-catalog-base';
 import {
     asHead,
     categoryTypeOf,
@@ -136,6 +137,7 @@ function follow(
     }
     following.lists.set(keyOf(lists.playlistId, lists.type), lists);
     void askDueAgain(owner, store, following);
+    void keepInTheBase(owner, lists.playlistId, lists.type);
 }
 
 /** One list after the other, each tried once: a failure waits for the next time. */
@@ -239,6 +241,7 @@ export function askProviderLists(
         )
             return null;
         if (followed) followed.savedAt = Date.now();
+        void keepInTheBase(owner, playlistId, type);
         const items = normalizePwaCatalogContent(rows, type);
         // Left by the session meanwhile: its next opening reads them.
         if (owner.contentCache.has(`${playlistId}-${type}-content`))
@@ -377,6 +380,8 @@ export async function forgetProviderLists(
     forgetPhoneCategories(storage, playlistId);
     forgetPhoneSourcePins(storage, playlistId);
     forgetHeardTitles(playlistId);
+    // Behind: its titles leave the app's database one lot after the other.
+    void forgetInTheBase(playlistId);
     const following = followings.get(owner);
     const database = await store.open?.();
     if (!database) return;

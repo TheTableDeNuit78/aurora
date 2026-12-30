@@ -1,7 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { MatSnackBar, MatSnackBarConfig } from '@angular/material/snack-bar';
 import { SettingsStorageFailure } from '@iptvnator/services';
-import { phoneApp } from '@iptvnator/shared/interfaces';
 import { TranslateService } from '@ngx-translate/core';
 
 @Injectable()
@@ -51,17 +50,10 @@ export class SettingsSnackbarService {
         );
     }
 
-    /**
-     * 3R-FR-SEUL-TELEPHONE-F5: the phone's PC did not write the switch. In
-     * the phone app the lists are its own, no PC to blame (4.53).
-     */
+    /** 3R-FR-SEUL-TELEPHONE-F5: the phone's PC did not write the switch. */
     languageSwitchPcAway(): void {
         this.error(
-            this.translate.instant(
-                phoneApp()
-                    ? 'SETTINGS.FRENCH_SWITCH_NOT_SHOWN'
-                    : 'SETTINGS.FRENCH_SWITCH_PC_AWAY'
-            ),
+            this.translate.instant('SETTINGS.FRENCH_SWITCH_PC_AWAY'),
             this.translate.instant('CLOSE')
         );
     }

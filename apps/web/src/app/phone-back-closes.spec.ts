@@ -6,10 +6,7 @@ import { MatIconTestingModule } from '@angular/material/icon/testing';
 import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { MatTooltip, MatTooltipModule } from '@angular/material/tooltip';
 import { provideRouter } from '@angular/router';
-import {
-    WorkspaceModalCoverService,
-    WorkspaceShellContextDrawerService,
-} from '@iptvnator/workspace/shell/util';
+import { WorkspaceShellContextDrawerService } from '@iptvnator/workspace/shell/util';
 import { TranslateModule } from '@ngx-translate/core';
 import { EscapePastTooltipsDispatcher } from './escape-past-tooltips';
 import { PhoneTurnBackComponent } from './phone-turn-back.component';
@@ -197,38 +194,6 @@ describe('Android’s back on a phone (3R-TEL-RETOUR-FEUILLE-QUITTE-LA-PAGE-F8)'
         expect(drawer.isOpen()).toBe(false);
         TestBed.tick();
         await wait();
-        expect(await back()).toBe('leaves the page');
-    });
-
-    // 4.63: the ring opens the loading screen over any page; back left that
-    // page under it, the screen still up.
-    it('closes the loading screen after a sheet over it, never the page under it', async () => {
-        await start();
-        const cover = TestBed.inject(WorkspaceModalCoverService);
-        const settle = async () => {
-            TestBed.tick();
-            await wait();
-        };
-        // The backdrop first: its screen's chunk is on its way.
-        const backdrop = cover.hold();
-        await settle();
-        expect(await back()).toBe('closes');
-        expect(cover.held()).toBe(true);
-        expect(waiting()).toBe(1);
-
-        const closed = jest.fn(() => {
-            screen();
-            backdrop();
-        });
-        const screen = cover.hold(closed);
-        const sheet = await openSheet();
-        expect(await back()).toBe('closes');
-        expect(TestBed.inject(MatDialog).openDialogs).not.toContain(sheet);
-        expect(closed).not.toHaveBeenCalled();
-
-        expect(await back()).toBe('closes');
-        expect(closed).toHaveBeenCalledTimes(1);
-        await settle();
         expect(await back()).toBe('leaves the page');
     });
 

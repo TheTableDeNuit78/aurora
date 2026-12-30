@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/workers/phone/phone-kept-lists.ts b/apps/electron-backend/src/app/workers/phone/phone-kept-lists.ts
+index 338222d37..d9b47f8d7 100644
+--- a/apps/electron-backend/src/app/workers/phone/phone-kept-lists.ts
++++ b/apps/electron-backend/src/app/workers/phone/phone-kept-lists.ts
+@@ -135,7 +135,7 @@ async function* partsOf(
+     if (
+         !now ||
+         now.source !== head.source ||
+-        writtenAt(now) !== writtenAt(head)
++        now.parts !== head.parts
+     )
+         throw new ListCutError('The page changed the lists meanwhile');
+ }

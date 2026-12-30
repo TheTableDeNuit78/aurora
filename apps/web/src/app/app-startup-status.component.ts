@@ -122,7 +122,7 @@ const ASK_CHECK_AFTER_MS = 8_000;
                             @if (late()) {
                                 <p>
                                     {{ 'STARTUP.LATE' | translate }}
-                                    {{ lostHint | translate }}
+                                    {{ 'STARTUP.LOST_NETWORK' | translate }}
                                 </p>
                                 <ng-container
                                     [ngTemplateOutlet]="reloadButton"

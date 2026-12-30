@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/workers/phone/phone-kept-lists.ts b/apps/electron-backend/src/app/workers/phone/phone-kept-lists.ts
+index 338222d37..3d8d32500 100644
+--- a/apps/electron-backend/src/app/workers/phone/phone-kept-lists.ts
++++ b/apps/electron-backend/src/app/workers/phone/phone-kept-lists.ts
+@@ -71,7 +71,7 @@ export async function keepListsInBase(
+                 titles: () => partsOf(kept, key, head),
+             },
+             { checkpoint: () => goOn(mine) },
+-            { acceptShrunk: true }
++            { acceptShrunk: false }
+         );
+         if (!result.applied) return 'refused';
+         await setAppState(db, held, which);
