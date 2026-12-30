@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/tmdb/tmdb-match.service.ts b/libs/services/src/lib/tmdb/tmdb-match.service.ts
+index e2420744a5..8bd085b5d3 100644
+--- a/libs/services/src/lib/tmdb/tmdb-match.service.ts
++++ b/libs/services/src/lib/tmdb/tmdb-match.service.ts
+@@ -215,7 +215,7 @@ export class TmdbMatchService {
+     private write(key: string, choice: TmdbMatchChoice | null): void {
+         const before = this.storage.getItem(key);
+         const had = before === null ? null : storedFields(before);
+-        if (!choice && (!had || had.mode === 'automatic')) return;
++        if (!choice) return this.storage.removeItem(key);
+         // Now, or right after the last gesture a clock ahead of ours dated.
+         const last = Number.isSafeInteger(had?.at) ? Number(had?.at) : 0;
+         const at = Math.max(Date.now(), last + 1);

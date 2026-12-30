@@ -54,9 +54,9 @@ import {
  * Idea 44 (23 Dec 2026): the version chosen for a channel, the same way.
  *
  * 3R-SAUVEGARDE-FICHES-CHOISIES-F1 (22 Dec 2026): the TMDB sheets chosen by
- * hand too, a key each here, one list in the base. « Automatique » takes a key
- * away: once this window held one, none left is handed as an empty list, so a
- * choice given up never comes back from the base.
+ * hand too, a key each here, one list in the base. Merged as the others since
+ * the mobile app's 5.1: a device that had chosen one took none of the others'.
+ * « Automatique » leaves a trace, so a choice given up never comes back.
  *
  * Idea 122 (22 Dec 2026): his own lists of films and series are merged at
  * each read-back, title by title, as the Home marks are, and handed to the
@@ -103,9 +103,6 @@ export interface BackupListsHost {
     >;
 }
 
-/** `readSheetChoices` with no sheet chosen. */
-const NO_CHOICE = '[]';
-
 /** How often the lists are read again. */
 export const BACKUP_LISTS_EVERY_MS = 30_000;
 
@@ -117,39 +114,48 @@ export function readWindowLists(storage: Storage): BackupLists {
             const text = storage.getItem(key);
             if (text !== null) lists[name] = text;
         }
-        return lists;
     } catch {
         return {};
     }
-}
-
-/** The sheets chosen here, `[]` for none; undefined: the storage refuses. */
-function readSheetChoices(storage: Storage): string | undefined {
     try {
-        const kept: [string, string][] = [];
-        for (let index = 0; index < storage.length; index++) {
-            const key = storage.key(index);
-            if (!key?.startsWith(AURORA_SHEET_CHOICE_KEY_PREFIX)) continue;
-            const text = storage.getItem(key);
-            if (text !== null) kept.push([key, text]);
-        }
-        // The storage's own order moves: sorted, the same choices stay a text.
-        return JSON.stringify(kept.sort(([a], [b]) => (a < b ? -1 : 1)));
+        const sheets = sheetChoicesOf(storage);
+        if (sheets.length > 0) lists.sheetChoices = JSON.stringify(sheets);
     } catch {
-        return undefined;
+        // It does not list its keys: the base's own sheets stay as they are.
     }
+    return lists;
 }
 
-/** Writes the sheets read back, each where this window has none; those put. */
-function putSheetChoices(storage: Storage, text: string): [string, string][] {
-    return (JSON.parse(text) as unknown[]).filter(
-        (entry): entry is [string, string] =>
-            Array.isArray(entry) &&
-            typeof entry[0] === 'string' &&
-            entry[0].startsWith(AURORA_SHEET_CHOICE_KEY_PREFIX) &&
-            typeof entry[1] === 'string' &&
-            putIfAbsent(storage, entry[0], entry[1])
-    );
+/** The sheets chosen here, or put back, each with its key. */
+function sheetChoicesOf(storage: Storage): [key: string, text: string][] {
+    const kept: [string, string][] = [];
+    for (let index = 0; index < storage.length; index++) {
+        const key = storage.key(index);
+        if (!key?.startsWith(AURORA_SHEET_CHOICE_KEY_PREFIX)) continue;
+        const text = storage.getItem(key);
+        if (text !== null) kept.push([key, text]);
+    }
+    // The storage's own order moves: sorted, the same choices stay a text.
+    return kept.sort(([a], [b]) => (a < b ? -1 : 1));
+}
+
+/** Merges the sheets read back into this window's, and tells those taken. */
+function mergeSheetChoices(storage: Storage, read: string): void {
+    const taken: [key: string, stored: string, before: string | null][] = [];
+    try {
+        const mine = JSON.stringify(sheetChoicesOf(storage));
+        const { text } = mergeAuroraOwnList('sheetChoices', mine, read);
+        if (text === null) return;
+        for (const [key, stored] of JSON.parse(text) as [string, string][]) {
+            const before = storage.getItem(key);
+            if (before === stored) continue;
+            storage.setItem(key, stored);
+            taken.push([key, stored, before]);
+        }
+    } catch {
+        // A storage that refuses: the next read-back tries again.
+    }
+    tellTmdbChoicesTaken(taken);
 }
 
 /** A text the list's readers can read: a JSON array. */
@@ -226,18 +232,17 @@ function mergeOwnList(
 }
 
 /**
- * The lists of a backup read back, merged into this window's; the sheets
- * chosen by hand (`own`, or in its storage) are never replaced.
- * The PC's read-back and the phone's reading of Firebase (the mobile app,
- * 4.2) both come here. True when sheets chosen by hand were taken.
+ * The lists of a backup read back, merged into this window's (`own`: those it
+ * had at the launch). The PC's read-back and the phone's reading of Firebase
+ * (the mobile app, 4.2) both come here.
  */
 export function takeBackupLists(
     host: Pick<BackupListsHost, 'storage' | 'window'>,
     kept: unknown,
     own: BackupLists = {},
     stopped: () => boolean = () => false
-): boolean {
-    if (typeof kept !== 'object' || kept === null) return false;
+): void {
+    if (typeof kept !== 'object' || kept === null) return;
     const { storage } = host;
     const lists = kept as Record<string, unknown>;
     let taken = false;
@@ -250,17 +255,8 @@ export function takeBackupLists(
     const { homeHidden, sheetChoices, titleLists } = lists;
     if (isListText(titleLists) && mergeTitleLists(storage, titleLists))
         host.window.dispatchEvent(new Event(AURORA_TITLE_LISTS_EVENT));
-    let chose = false;
-    if (
-        own.sheetChoices === undefined &&
-        isListText(sheetChoices) &&
-        readSheetChoices(storage) === NO_CHOICE
-    ) {
-        const put = putSheetChoices(storage, sheetChoices);
-        chose = put.length > 0;
-        tellTmdbChoicesTaken(put);
-    }
-    if (!isListText(homeHidden)) return chose;
+    if (isListText(sheetChoices)) mergeSheetChoices(storage, sheetChoices);
+    if (!isListText(homeHidden)) return;
     const moved = (): void => {
         host.window.dispatchEvent(new Event(AURORA_HOME_HIDDEN_EVENT));
     };
@@ -269,7 +265,7 @@ export function takeBackupLists(
         putIfAbsent(storage, AURORA_HOME_HIDDEN_STORAGE_KEY, homeHidden)
     ) {
         moved();
-        return chose;
+        return;
     }
     void mergeHomeHidden(storage, homeHidden).then(
         (changed) => {
@@ -280,7 +276,6 @@ export function takeBackupLists(
             // tries again.
         }
     );
-    return chose;
 }
 
 /** Starts the lists' backup on this window; answers its stop. */
@@ -293,27 +288,15 @@ export function startBackupLists(
     if (!keep && !read) return () => undefined;
     const { storage } = host;
     const atLaunch = readWindowLists(storage);
-    /** This window held a chosen sheet: the launch hand-over sees it first. */
-    let chose = false;
     let stopped = false;
     let sending = false;
     /** The texts the base was given last; null: none. */
     let sent: string | null = null;
 
-    const windowLists = (): BackupLists => {
-        const lists = readWindowLists(storage);
-        const choices = readSheetChoices(storage);
-        // Refused, or never one here: the base's own list stays as it is.
-        if (choices === undefined || (choices === NO_CHOICE && !chose))
-            return lists;
-        chose = true;
-        return { ...lists, sheetChoices: choices };
-    };
-
     const send = (): void => {
         // One hand-over at a time: a change during it leaves right after it.
         if (stopped || keep === undefined || sending) return;
-        const lists = windowLists();
+        const lists = readWindowLists(storage);
         const text = JSON.stringify(lists);
         if (text === sent) return;
         if (Object.keys(lists).length === 0) {
@@ -343,9 +326,7 @@ export function startBackupLists(
 
     const take = (kept: unknown): void => {
         if (stopped) return;
-        // A sheet chosen here meanwhile: this window's choices are its own.
-        const own = chose ? { ...atLaunch, sheetChoices: NO_CHOICE } : atLaunch;
-        if (takeBackupLists(host, kept, own, () => stopped)) chose = true;
+        takeBackupLists(host, kept, atLaunch, () => stopped);
     };
 
     const readBack = (): void => {
@@ -367,13 +348,12 @@ export function startBackupLists(
     };
     host.document.addEventListener('visibilitychange', onVisibility);
     // « Vider », « Retirer de ton accueil », the phone's marks, a title put in
-    // one of his lists, a channel hidden or shown again: at once.
+    // one of his lists, a channel hidden or shown again, a sheet: at once.
     const onMoved = (): void => send();
     host.window.addEventListener(AURORA_HOME_HIDDEN_EVENT, onMoved);
     host.window.addEventListener(AURORA_TITLE_LISTS_EVENT, onMoved);
     host.window.addEventListener(AURORA_OWN_LISTS_EVENT, onMoved);
-    // Every read-back: a new PC takes the lists, any PC merges them (the
-    // sheets chosen by hand apart).
+    // Every read-back: a new PC takes the lists, any PC merges them.
     const stopReadBack = bridge.onFirebaseBackupSettingsRestored?.(() =>
         readBack()
     );

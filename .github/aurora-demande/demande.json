@@ -1,49 +1,45 @@
 {
- "source": "30dde86b17be5bba7c634ae364e35819fe6d8feb",
+ "source": "6379d92abfe13b5fbc273f1f0e54f16ba545ee13",
  "lots": [
   "commit",
-  "player-controls.component.media-keys.spec.ts",
+  "tmdb-match.service.spec.ts",
   "e2e.json"
  ],
- "base": "f3ca571143e327b5744c690d65f5dde268a1e6ee",
+ "base": "2e3590ac9e978651d408fcf574f2d475ec96c462",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+   "e2e": "apps/web-e2e/src/tmdb-match.e2e.ts",
    "sorte": "web",
-   "telephone": false,
-   "captures": "apres",
-   "images": [
-    "glisser-chaine-telephone-apres.png"
-   ]
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+   "sorte": "web",
+   "telephone": false
   }
  ],
  "fausses": [
   {
-   "id": "avant-nom-chaine",
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+   "id": "sans-trace",
+   "e2e": "apps/web-e2e/src/tmdb-match.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "la place d'avant, pour son image : l'essai y tombe exprès",
+   "nom": "« Automatique » ôte le choix sans laisser sa trace",
    "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-    "de": 485,
-    "a": 486
-   },
-   "captures": "avant",
-   "images": [
-    "glisser-chaine-telephone-avant.png"
-   ]
+    "fichier": "apps/web-e2e/src/tmdb-match.e2e.ts",
+    "de": 267,
+    "a": 274
+   }
   }
  ],
  "petits": {
   "verts": [
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts"
+   "libs/services/src/lib/tmdb/tmdb-match.service.spec.ts"
   ],
   "fausses": [],
   "formes": [
-   "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls-phone.scss"
+   "apps/web-e2e/src/tmdb-match.e2e.ts"
   ]
  }
 }

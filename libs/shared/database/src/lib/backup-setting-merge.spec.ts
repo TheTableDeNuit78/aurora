@@ -211,11 +211,14 @@ const BODY = `
     out.titlesBoth = [titlesOf(first), titlesOf(second)];
 
     // 9. DEFAUT-TELEPHONE-CHAINE-MASQUEE-AU-PC-RESTE-F1: the titles hidden by
-    // hand, the versions chosen and the searches waited for, the same way.
+    // hand, the versions chosen and the searches waited for, the same way; the
+    // TMDB sheets picked too (the mobile app, 5.1).
+    const sheet = (id, mode, at) => ['iptvnator:tmdb-match:v1:title:["movie","' + id + '",2021]', JSON.stringify({ mode, at })];
     out.own = [
         ['hiddenTitles', [{ type: 'vod', name: 'Dune', at: 5 }, { type: 'live', name: 'FR - TF1', at: 10 }], [{ off: 'live', name: 'FR - TF1', at: 20 }]],
         ['liveVersions', [['fr|tf1', 'hd'], { channel: 'fr|tf1', at: 10 }], [['fr|tf1', '4k'], { channel: 'fr|tf1', at: 20 }]],
         ['waitedSearches', [{ term: 'dune', playlistId: A, since: 10 }], [{ gone: 'dune', playlistId: A, at: 20 }]],
+        ['sheetChoices', [sheet('up', 'provider', 5), sheet('dune', 'provider', 10)], [sheet('dune', 'automatic', 20)]],
     ].map(([name, mine, their]) => {
         const sqlite = open();
         lists.keepBackupLists(sqlite, { [name]: JSON.stringify(mine) });
@@ -370,7 +373,9 @@ describe('the titles taken off the Home page, merged between two PCs (3R-FIREBAS
     });
 
     // Before, a PC with a list of its own kept it whole (T3).
-    it('takes the other PC’s last gesture on a title hidden, a version chosen or a search waited for', () => {
+    it('takes the other PC’s last gesture on a title hidden, a version chosen, a search waited for or a sheet picked', () => {
+        const key = (name: string) =>
+            `iptvnator:tmdb-match:v1:title:["movie","${name}",2021]`;
         expect(out.own).toEqual([
             {
                 applied: 1,
@@ -390,6 +395,14 @@ describe('the titles taken off the Home page, merged between two PCs (3R-FIREBAS
                 applied: 1,
                 kept: [{ gone: 'dune', playlistId: 'acc-1', at: 20 }],
                 marks: [],
+            },
+            {
+                applied: 1,
+                kept: [
+                    [key('up'), '{"mode":"provider","at":5}'],
+                    [key('dune'), '{"mode":"automatic","at":20}'],
+                ],
+                marks: ['lists.sheetChoices'],
             },
         ]);
     });

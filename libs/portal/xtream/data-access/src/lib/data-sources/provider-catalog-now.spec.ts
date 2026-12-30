@@ -20,6 +20,7 @@ import { XtreamKeptSheets } from '../stores/xtream-kept-sheets';
 import type { PhoneArrivalsCheck } from './phone-arrivals.token';
 import { PHONE_ARRIVALS_DUE_KEY } from './provider-arrivals';
 import { PROVIDER_LISTS_DAY_MS, UNTOUCHED_MS } from './provider-catalog-kept';
+import { updateListsByNight } from './provider-night';
 import { IndexedDbPwaCatalogStore } from './pwa-catalog-cache';
 import {
     ACCOUNT,
@@ -685,7 +686,7 @@ describe('« Préparer » in the phone app (provider-catalog-now)', () => {
             const later = (hours: number) =>
                 jest.setSystemTime(Date.now() + hours * HOUR_MS);
             async function night(stopped: () => boolean = () => false) {
-                const updating = dataSource.updateByNight(stopped);
+                const updating = updateListsByNight(dataSource, stopped);
                 await pass(1_000);
                 return updating;
             }
@@ -794,7 +795,7 @@ describe('« Préparer » in the phone app (provider-catalog-now)', () => {
                 arrivals.mockReturnValueOnce(
                     new Promise<void>((resolve) => (told = resolve))
                 );
-                const updating = dataSource.updateByNight(() => false);
+                const updating = updateListsByNight(dataSource, () => false);
                 await pass(1_000);
                 document.dispatchEvent(new Event('visibilitychange'));
                 await pass(LOOKED_MS);

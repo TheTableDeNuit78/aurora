@@ -1,34 +1,23 @@
-diff --git a/apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts b/apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts
-index dcc7e4768..6ef9f3a76 100644
---- a/apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts
-@@ -477,12 +477,6 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
-                 expect(place.x).toBeGreaterThanOrEqual(0);
-                 expect(place.x + place.width).toBeLessThanOrEqual(DEBOUT.width);
-                 expect(place.height).toBeLessThan(50);
--                // Au-dessus de Lecture, jamais dessus
--                // (DEFAUT-TELEPHONE-NOM-CHAINE-SUR-LECTURE-F1).
--                const lecture = await boite(
--                    lecteur(page).locator('.player-controls__play')
--                );
--                expect(place.y + place.height).toBeLessThanOrEqual(lecture.y);
-             };
-             await glisser(page, [0.7, 0.5, 0.3], nommee, [0.5, 0.68]);
-             await expect(bulle).toHaveCount(0);
-diff --git a/libs/ui/playback/src/lib/player-controls/player-controls-phone.scss b/libs/ui/playback/src/lib/player-controls/player-controls-phone.scss
-index 90096dba3..572f4e057 100644
---- a/libs/ui/playback/src/lib/player-controls/player-controls-phone.scss
-+++ b/libs/ui/playback/src/lib/player-controls/player-controls-phone.scss
-@@ -129,12 +129,6 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
-         height: 34px;
-         font-size: 34px;
-     }
--
--    // The channel a sliding finger aims at stands above Play, 14 px off: both
--    // were drawn in the middle of the screen, its name over the white round.
--    :host-context(.player-shell--phone) .player-controls__feedback--channel {
--        top: calc(50% - 68px);
--    }
- }
+diff --git a/apps/web-e2e/src/tmdb-match.e2e.ts b/apps/web-e2e/src/tmdb-match.e2e.ts
+index 5e885c65d..fdaa9a962 100644
+--- a/apps/web-e2e/src/tmdb-match.e2e.ts
++++ b/apps/web-e2e/src/tmdb-match.e2e.ts
+@@ -263,14 +263,13 @@ test('@tmdb-match persists a manual series match, restores provider metadata and
+     await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+     await expect(dialog).toBeHidden();
+     await expect(page.getByText(providerPlot, { exact: true })).toBeVisible();
+-    // Only the dated trace his other devices follow (the mobile app, 5.1).
+     expect(
+         await page.evaluate(() =>
+-            Object.keys(localStorage)
+-                .filter((key) => key.startsWith('iptvnator:tmdb-match:'))
+-                .map((key) => JSON.parse(localStorage.getItem(key) ?? 'null'))
++            Object.keys(localStorage).filter((key) =>
++                key.startsWith('iptvnator:tmdb-match:')
++            )
+         )
+-    ).toEqual([{ mode: 'automatic', at: expect.any(Number) }]);
++    ).toEqual([]);
  
- // Turned: the PC's row as it is (lecteur.html:215-232), its corner 16 px
+     searchFails = true;
+     await open();

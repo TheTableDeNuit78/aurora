@@ -94,8 +94,9 @@
             "mesure": "perdu1000",
             "coutMax": 30,
             "reduitMax": 77,
+            "dejaVu": { "reduitMax": 57 },
             "mesure_du": "exe a78c83a17f, 30 déc. 2026, de 07:00 à 07:08 puis de 08:51 à 08:53 : sept relevés sans animations, 57 (38–64). Avant : exe 913a82213a, 29 déc. 2026, de 09:35 à 10:13 : sans animations 26, plafond 78 → 46. Avant : l'exe e4577c406, 25/12/2026 à 07:53:08 : normal 68 (53–115), sans animations 58 (53–74)",
-            "raison": "30 déc. 2026 : reduitMax relevé de 46 à 77, la mesure plus 20 ms : posé le 29 déc. sur 26, une mesure trop basse ; la même app du 29 déc. (913a82213a), rejouée à tour de rôle avec celle de cette nuit, donne 57,5 (32–64) contre 59,5 (38–64) : l’app n’a rien perdu. Avant : 29 déc. 2026 : baissé à la dernière mesure plus un sixième, 20 ms au moins (Hugo #386). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "raison": "« dejaVu » (30 déc. 2026) : le milieu des sept relevés de cette nuit, celui qui fait ce plafond ; une même app (913a82213a) a donné 26 le 29 déc. et 57,5 le 30 ; le dernier rejeu entier (ff06aa932, 28 déc.) a donné 35 : serré sur lui (55), il sonnerait pour rien. Avant :30 déc. 2026 : reduitMax relevé de 46 à 77, la mesure plus 20 ms : posé le 29 déc. sur 26, une mesure trop basse ; la même app du 29 déc. (913a82213a), rejouée à tour de rôle avec celle de cette nuit, donne 57,5 (32–64) contre 59,5 (38–64) : l’app n’a rien perdu. Avant : 29 déc. 2026 : baissé à la dernière mesure plus un sixième, 20 ms au moins (Hugo #386). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Accueil, remonter à la molette, temps perdu pour 1 000 px",
