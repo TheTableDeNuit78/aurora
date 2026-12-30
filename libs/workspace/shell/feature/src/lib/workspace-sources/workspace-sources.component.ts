@@ -20,7 +20,6 @@ import { ActivatedRoute } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { PlaylistActions, selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
-import { PwaXtreamDataSource } from '@iptvnator/portal/xtream/data-access';
 import { dialogSize } from '@iptvnator/ui/components';
 import {
     keepSourcesChecked,
@@ -396,14 +395,7 @@ export class WorkspaceSourcesComponent {
         dialogs.open(AccountTakeoverDialogComponent, {
             ...dialogSize('lg'),
             id: 'account-takeover',
-            data: {
-                to,
-                from,
-                // 4.69: in the phone app, his things are on the phone.
-                ...(this.phonePrepares() && {
-                    phone: this.injector.get(PwaXtreamDataSource),
-                }),
-            },
+            data: { to, from },
         });
     }
 

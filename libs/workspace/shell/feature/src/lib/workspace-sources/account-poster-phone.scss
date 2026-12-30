@@ -70,32 +70,6 @@
         position: relative;
     }
 
-    // The links under the cards: « Ajouter un compte » and the cards' hint on
-    // the first line, each of the others alone on its own, 48 px from one to
-    // the next under the finger (4.69: « Reprendre depuis un autre compte »
-    // does not fit beside them).
-    .add-row {
-        display: grid;
-        grid-template-columns: auto minmax(0, 1fr);
-        gap: 30px 8px;
-    }
-
-    .add-row__sep,
-    .add-row__gap {
-        display: none;
-    }
-
-    .add-row__hint {
-        grid-column: 2;
-        grid-row: 1;
-        justify-self: end;
-    }
-
-    .add-row__clean {
-        grid-column: 1 / -1;
-        justify-self: start;
-    }
-
     // `.mois` 16 px under the head; `.fin` 15 px, 8 px under it.
     .poster__big {
         margin-top: 16px;

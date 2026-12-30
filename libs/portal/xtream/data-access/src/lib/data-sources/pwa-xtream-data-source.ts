@@ -7,8 +7,6 @@ import {
     Injector,
 } from '@angular/core';
 import {
-    type AccountTakeoverChoice,
-    type AccountTakeoverPreview,
     type VodSourceCandidateRow,
     AURORA_CATALOG_PATH,
     type AuroraCatalogType,
@@ -20,7 +18,6 @@ import {
     PlaybackPositionData,
     XtreamPendingRestoreState,
     XtreamCategory,
-    XtreamDetailAnswerWrite,
     XtreamLiveStream,
     XtreamSerieItem,
     XtreamVodStream,
@@ -1079,33 +1076,6 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         );
     }
 
-    /**
-     * 4.25: no sheet is kept on this device, but a series' fresh one says the
-     * numbers its episodes have now, and where he stopped follows them.
-     */
-    keepDetailAnswer(entry: XtreamDetailAnswerWrite): void {
-        const { kind, playlistId, itemId, answer } = entry;
-        if (kind !== 'series' || answer === undefined) return;
-        this.renumberEpisodes(playlistId, Number(itemId), answer).catch(
-            (error) => this.logger.warn('Episodes keep their numbers', error)
-        );
-    }
-
-    /** In an idle moment: a long series' answer, 2 MB, is read once more. */
-    private async renumberEpisodes(
-        playlistId: string,
-        seriesXtreamId: number,
-        answer: string
-    ): Promise<void> {
-        const [positions, { whenIdle }] = await Promise.all([
-            this.playbackPositions(),
-            import('../streaming-platforms.util'),
-            this.userDataRead(),
-        ]);
-        await new Promise<void>((idle) => whenIdle(() => idle()));
-        positions.renumberEpisodes(playlistId, seriesXtreamId, answer);
-    }
-
     /** See `IXtreamDataSource.warmPlaybackPositions`: the module, unread. */
     warmPlaybackPositions(): Promise<unknown> {
         return import('./pwa-playback-positions');
@@ -1608,33 +1578,6 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             return lists.countProviderLists(this, store, playlistId);
         });
         return counts ?? null;
-    }
-
-    /**
-     * 4.69: « Reprendre depuis un autre compte » in the phone app, which has
-     * no PC (`provider-account-takeover`). Both reject: the box says it.
-     */
-    async previewTakeover(
-        from: string,
-        to: string
-    ): Promise<AccountTakeoverPreview> {
-        const [takeover, { store }] = await Promise.all([
-            import('./provider-account-takeover'),
-            this.auroraCatalogKit(),
-        ]);
-        return takeover.previewPhoneTakeover(this, store, from, to);
-    }
-
-    async applyTakeover(
-        from: string,
-        to: string,
-        choices: readonly AccountTakeoverChoice[]
-    ): Promise<void> {
-        const [takeover, { store }] = await Promise.all([
-            import('./provider-account-takeover'),
-            this.auroraCatalogKit(),
-        ]);
-        await takeover.applyPhoneTakeover(this, store, from, to, choices);
     }
 
     /**

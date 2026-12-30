@@ -1,0 +1,13 @@
+diff --git a/libs/shared/database/src/lib/database-file-guard.ts b/libs/shared/database/src/lib/database-file-guard.ts
+index d45f06c18..c7366b196 100644
+--- a/libs/shared/database/src/lib/database-file-guard.ts
++++ b/libs/shared/database/src/lib/database-file-guard.ts
+@@ -119,7 +119,7 @@ export function isTransientDatabaseError(error: unknown): boolean {
+         );
+     }
+     const message = error instanceof Error ? error.message : String(error);
+-    return /database (table )?is locked|disk I\/O error|database or disk is full|unable to open database file|attempt to write a readonly database|out of memory/i.test(
++    return /database (table )?is locked|disk I\/O error|unable to open database file|attempt to write a readonly database|out of memory/i.test(
+         message
+     );
+ }

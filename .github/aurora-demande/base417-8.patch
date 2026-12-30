@@ -1,0 +1,13 @@
+diff --git a/libs/shared/database/src/lib/schema-whole.ts b/libs/shared/database/src/lib/schema-whole.ts
+index fb921c259..984776e36 100644
+--- a/libs/shared/database/src/lib/schema-whole.ts
++++ b/libs/shared/database/src/lib/schema-whole.ts
+@@ -64,7 +64,7 @@ export function noteSchemaStepFailed(): void {
+ export function everyStepPasses(setUp: () => void): boolean {
+     failedSteps = 0;
+     setUp();
+-    return failedSteps === 0;
++    return failedSteps >= 0;
+ }
+ 
+ /**

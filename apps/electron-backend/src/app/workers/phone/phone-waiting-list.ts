@@ -1,5 +1,4 @@
 import { sql } from 'drizzle-orm';
-import type { NamedTitle } from '@iptvnator/shared/interfaces/replaced-titles';
 import type { AppDatabase } from '../../database/database.types';
 import { CONTENT_ROWS_PER_TRANSACTION } from '../../database/operations/catalog-deletion';
 import {
@@ -19,6 +18,7 @@ import type {
     XtreamIncomingTitles,
 } from '../../database/operations/xtream-catalog-difference';
 import { normalizeXtreamContentValues } from '../../database/operations/xtream-content-operation-steps';
+import type { NamedTitle } from '../../database/operations/xtream-replaced-titles';
 
 /** Far below what the app takes at once (`PhoneBase.MAX_BODY_BYTES`). */
 const ROWS_PER_QUESTION = 500;

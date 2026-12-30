@@ -873,7 +873,6 @@ describe('WorkspaceSourcesComponent', () => {
                 id: 'account-takeover',
                 data: { to: page.openAccount(), from },
             });
-            expect(open.mock.calls[0][1].data.phone).toBeUndefined();
 
             jest.spyOn(page, 'openAccountBusy').mockReturnValue(true);
             await page.takeOver(from);
@@ -1221,13 +1220,8 @@ describe('WorkspaceSourcesComponent', () => {
                 it('asks the provider itself, the button held meanwhile; says what is new, « Voir » opens it; counts again', async () => {
                     await openPage();
                     expect(poster()?.canPrepare()).toBe(true);
-                    // His things are on this phone: the box asks it (4.69).
-                    expect(poster()?.canTakeOver()).toBe(true);
-                    const open = TestBed.inject(MatDialog).open as jest.Mock;
-                    await fixture.componentInstance.takeOver([PLAYLISTS[0]]);
-                    expect(open.mock.calls[0][1].data.phone).toBe(
-                        TestBed.inject(PwaXtreamDataSource)
-                    );
+                    // Taking over another account writes in the PC's base.
+                    expect(poster()?.canTakeOver()).toBe(false);
                     expect(poster()?.busy()).toBe(false);
 
                     let came: (lists: unknown) => void = () => undefined;
@@ -1344,7 +1338,6 @@ describe('WorkspaceSourcesComponent', () => {
                 it('is not offered with the PC’s server, nor in a web page, nor for a Stalker portal', async () => {
                     await openPage(true);
                     expect(poster()?.canPrepare()).toBe(false);
-                    expect(poster()?.canTakeOver()).toBe(false);
 
                     fixture.destroy();
                     fixture = TestBed.createComponent(

@@ -1,11 +1,6 @@
-import { announceActivityChange } from '@iptvnator/services/activity-changes';
 import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
-import { answerEpisodes } from '@iptvnator/shared/interfaces/replaced-titles';
 
 type Positions = Record<string, PlaybackPositionData[]>;
-
-const savedAt = ({ updatedAt }: PlaybackPositionData): number =>
-    Date.parse(updatedAt ?? '') || 0;
 
 /** Loaded on demand. Every mutation reads fresh storage after loading the module. */
 export class PwaPlaybackPositions {
@@ -166,55 +161,5 @@ export class PwaPlaybackPositions {
         );
 
         this.savePlaybackPositionsToStorage(allPositions);
-    }
-
-    /**
-     * 4.25: the rule of the PC's base (`series-episode-renumber.ts`). A
-     * series' fresh sheet says the numbers its episodes have now: a position
-     * whose episode is not in it goes on under the episode of the same season
-     * and number, at its date. Never a guess: two episodes of the same number,
-     * or one already begun under its new number, and it waits as it is. Two
-     * for the same episode: the last one watched.
-     */
-    renumberEpisodes(
-        playlistId: string,
-        seriesXtreamId: number,
-        answer: string
-    ): void {
-        const allPositions = this.getPlaybackPositionsFromStorage();
-        const episodes = (allPositions[playlistId] ?? []).filter(
-            (p) => p.contentType === 'episode'
-        );
-        const his = episodes.filter((p) => p.seriesXtreamId === seriesXtreamId);
-        // Most sheets opened were never begun: theirs is not even read.
-        if (his.length === 0) return;
-
-        const { ids, byNumber } = answerEpisodes(answer);
-        const begun = new Set(episodes.map((p) => p.contentXtreamId));
-        const moved = new Map<PlaybackPositionData, PlaybackPositionData>();
-        const lost = his
-            .filter((p) => !ids.has(p.contentXtreamId))
-            .sort((a, b) => savedAt(b) - savedAt(a));
-        for (const position of lost) {
-            const episode = byNumber.get(
-                `${position.seasonNumber}:${position.episodeNumber}`
-            );
-            if (!episode || begun.has(episode)) continue;
-            begun.add(episode);
-            moved.set(position, {
-                ...position,
-                contentXtreamId: episode,
-                // It names the old number too; the next one saved says its own.
-                activityIdentity: undefined,
-            });
-        }
-        if (moved.size === 0) return;
-
-        allPositions[playlistId] = allPositions[playlistId].map(
-            (p) => moved.get(p) ?? p
-        );
-        this.savePlaybackPositionsToStorage(allPositions);
-        // The open screens read his positions again.
-        announceActivityChange();
     }
 }

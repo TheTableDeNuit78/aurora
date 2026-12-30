@@ -1,1071 +1,926 @@
-diff --git a/apps/electron-backend/build-worker.js b/apps/electron-backend/build-worker.js
-index 37c91ec69..14caaab41 100644
---- a/apps/electron-backend/build-worker.js
-+++ b/apps/electron-backend/build-worker.js
-@@ -170,12 +170,6 @@ async function buildWorker() {
-                         __dirname,
-                         '../../libs/shared/interfaces/src/lib/replaced-titles.ts'
-                     ),
--                    // Another account's titles (account-takeover.operations.ts).
--                    '@iptvnator/shared/interfaces/account-takeover-match':
--                        path.join(
--                            __dirname,
--                            '../../libs/shared/interfaces/src/lib/account-takeover-match.ts'
--                        ),
-                     '@iptvnator/shared/interfaces': path.join(
-                         __dirname,
-                         '../../libs/shared/interfaces/src/index.ts'
-diff --git a/apps/electron-backend/src/app/database/operations/account-takeover.operations.ts b/apps/electron-backend/src/app/database/operations/account-takeover.operations.ts
-index 0caf2e9af..1142742b2 100644
---- a/apps/electron-backend/src/app/database/operations/account-takeover.operations.ts
-+++ b/apps/electron-backend/src/app/database/operations/account-takeover.operations.ts
-@@ -1,20 +1,18 @@
- import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm';
- import * as schema from '@iptvnator/shared/database/schema';
- import type {
-+    AccountTakeoverCandidate,
-     AccountTakeoverChoice,
-     AccountTakeoverPreview,
-     AccountTakeoverTitle,
-     AccountTakeoverType,
- } from '@iptvnator/shared/interfaces';
-+import type { AppDatabase } from '../database.types';
- import {
--    EPISODE_TO_NUMBER,
-     TakeoverMatcher,
--    takeoverPairs,
--    takeoverPreview,
--    type MatchedTitle,
-+    type TakeoverMatch,
-     type TakeoverRow,
--} from '@iptvnator/shared/interfaces/account-takeover-match';
--import type { AppDatabase } from '../database.types';
-+} from './account-takeover-match';
- import {
-     checkpointOperation,
-     chunkValues,
-@@ -32,6 +30,8 @@ import { recordRecoveredHistory } from './xtream-history-recovery';
-  * changes nothing more; what he already did on the new one is never undone.
+diff --git a/apps/electron-backend/src/app/database/operations/tmdb-card-french-names.ts b/apps/electron-backend/src/app/database/operations/tmdb-card-french-names.ts
+index fc5fa8314..6586d21f5 100644
+--- a/apps/electron-backend/src/app/database/operations/tmdb-card-french-names.ts
++++ b/apps/electron-backend/src/app/database/operations/tmdb-card-french-names.ts
+@@ -61,11 +61,10 @@ interface FrenchName {
   */
- 
-+/** An episode's number on the new account is known once its sheet opens. */
-+const EPISODE_TO_NUMBER = 1_000_000_000_000_000;
- /** Read by slices: the worker answers the page in between. */
- const CATALOG_SLICE = 5_000;
- 
-@@ -45,10 +45,6 @@ interface HisTitle extends AccountTakeoverTitle {
-     readonly positions: readonly Position[];
- }
- 
--interface CatalogRow extends TakeoverRow {
--    readonly contentId: number;
+ let frenchNames: Promise<readonly FrenchName[]> = Promise.resolve([]);
+ let frenchNamesRead = false;
+-interface NamesDue {
+-    db: AppDatabase;
++let namesDue: {
++    readonly db: AppDatabase;
+     readonly timer: NodeJS.Timeout;
 -}
--
- const keyOf = (type: AccountTakeoverType, xtreamId: number) =>
-     `${type}:${xtreamId}`;
- 
-@@ -170,10 +166,10 @@ async function matchTitles(
-     from: string,
-     to: string,
-     control?: OperationControl
--): Promise<MatchedTitle<HisTitle, CatalogRow>[]> {
-+): Promise<Array<{ mine: HisTitle; match: TakeoverMatch }>> {
-     const titles = await hisTitles(db, from);
-     if (from === to || titles.length === 0) return [];
--    const matcher = new TakeoverMatcher<CatalogRow>(titles);
-+    const matcher = new TakeoverMatcher(titles);
-     const types = new Set(titles.map(({ type }) => type));
-     // Read apart: joined, SQLite sorts all that is left of the catalog for
-     // each slice, instead of reading the next one.
-@@ -214,6 +210,25 @@ async function matchTitles(
-     return titles.map((mine) => ({ mine, match: matcher.match(mine) }));
- }
- 
-+const shown = ({
-+    type,
-+    xtreamId,
-+    title,
-+    posterUrl,
-+}: HisTitle): AccountTakeoverTitle => ({ type, xtreamId, title, posterUrl });
-+
-+const offered = ({
-+    xtreamId,
-+    title,
-+    posterUrl,
-+    category,
-+}: TakeoverRow): AccountTakeoverCandidate => ({
-+    xtreamId,
-+    title,
-+    posterUrl,
-+    category,
-+});
-+
- /** What would go on, what he must choose, what the new account lacks. */
- export async function previewAccountTakeover(
-     db: AppDatabase,
-@@ -221,7 +236,25 @@ export async function previewAccountTakeover(
-     to: string,
-     control?: OperationControl
- ): Promise<AccountTakeoverPreview> {
--    return takeoverPreview(await matchTitles(db, from, to, control));
-+    const matches = await matchTitles(db, from, to, control);
-+    return {
-+        found: matches.flatMap(({ mine, match }) =>
-+            match.sure ? [shown(mine)] : []
-+        ),
-+        doubtful: matches.flatMap(({ mine, match }) =>
-+            !match.sure && match.candidates.length > 0
-+                ? [
-+                      {
-+                          ...shown(mine),
-+                          candidates: match.candidates.map(offered),
-+                      },
-+                  ]
-+                : []
-+        ),
-+        missing: matches.flatMap(({ mine, match }) =>
-+            match.candidates.length === 0 ? [shown(mine)] : []
-+        ),
-+    };
- }
- 
- /** The sure ones, found again here, and those he chose: all or nothing. */
-@@ -232,9 +265,20 @@ export async function applyAccountTakeover(
-     choices: readonly AccountTakeoverChoice[],
-     control?: OperationControl
- ): Promise<{ success: boolean }> {
--    const pairs = takeoverPairs(
--        await matchTitles(db, from, to, control),
--        choices
-+    const chosen = new Map(
-+        choices.map((choice) => [keyOf(choice.type, choice.from), choice.to])
-+    );
-+    const pairs = (await matchTitles(db, from, to, control)).flatMap(
-+        ({ mine, match }) => {
-+            // Only one the preview offered: never a number from elsewhere.
-+            const row =
-+                match.sure ??
-+                match.candidates.find(
-+                    ({ xtreamId }) =>
-+                        xtreamId === chosen.get(keyOf(mine.type, mine.xtreamId))
-+                );
-+            return row ? [{ mine, row }] : [];
-+        }
-     );
-     db.transaction((tx) => {
-         for (const { mine, row } of pairs) {
-@@ -272,7 +316,7 @@ function takeFavorite(
-     db: AppDatabase,
-     to: string,
-     favorite: Favorite,
--    row: CatalogRow
-+    row: TakeoverRow
- ): void {
-     const content = db
-         .select()
-diff --git a/apps/web-e2e/src/aurora-telephone-comptes.e2e.ts b/apps/web-e2e/src/aurora-telephone-comptes.e2e.ts
-index 7773c5f82..534264db8 100644
---- a/apps/web-e2e/src/aurora-telephone-comptes.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-comptes.e2e.ts
-@@ -1,10 +1,8 @@
- import type { Locator, Page } from '@playwright/test';
--import { pictureForCase } from './case-picture.helpers';
- import { expect, test } from './fixtures';
- import { configureMockProviderBackend } from './provider-target-route';
- import { settleDialog } from './sources-pwa.helpers';
- import { importFini } from './telephone-import.fixture';
--import { tropPetits } from './touch-target.fixture';
- import {
-     addXtreamPortal,
-     interceptXtreamRequests,
-@@ -56,25 +54,13 @@ async function sansDebordement(page: Page, largeur: number): Promise<void> {
-     expect(large).toBeLessThanOrEqual(largeur);
- }
- 
--/** Le numéro du compte dont une page est ouverte. */
--function numeroDuCompte(page: Page): string {
--    const numero = /\/xtreams\/([^/]+)/.exec(new URL(page.url()).pathname)?.[1];
--    if (!numero) throw new Error('aucun compte dans cette adresse');
--    return decodeURIComponent(numero);
--}
--
--/**
-- * Le compte ajouté, l'import fini, l'app en français, la page Comptes ; rend
-- * le numéro du compte.
-- */
--async function preparer(page: Page): Promise<string> {
-+/** Le compte ajouté, l'import fini, l'app en français, la page Comptes. */
-+async function preparer(page: Page): Promise<void> {
-     await addXtreamPortal(page, COMPTE);
--    const numero = numeroDuCompte(page);
-     await importFini(page);
-     await page.evaluate((cle) => localStorage.setItem(cle, 'fr'), LANGUE);
-     await page.goto('/workspace/sources');
-     await expect(page.locator('html')).toHaveAttribute('lang', /^fr/);
--    return numero;
- }
- 
- /** La carte, ses chiffres et ses bords, à la largeur donnée. */
-@@ -249,8 +235,8 @@ test.describe('@telephone Comptes, téléphone tenu debout', () => {
-     test('le compte dans sa carte à 16 px ; tourné puis redressé ; « Ajouter un compte » ouvre notre écran', async ({
-         page,
-     }, info) => {
--        test.setTimeout(180_000);
--        const premier = await preparer(page);
-+        test.setTimeout(120_000);
-+        await preparer(page);
- 
-         await test.step('le compte dans sa carte à 16 px, ses chiffres, rien qui déborde ; sans PC, les quatre boutons', async () => {
-             await mesurerCarte(page, TELEPHONE.width);
-@@ -409,117 +395,5 @@ test.describe('@telephone Comptes, téléphone tenu debout', () => {
-                 path: info.outputPath('tel-comptes-prepare.png'),
-             });
-         });
--
--        // 4.69 : l'idée 159 dans l'app, sans PC. Trois favoris du premier
--        // compte : une série que son nom prouve, un film sans année, qui se
--        // vérifie, et un film que l'autre compte n'a pas.
--        await test.step('dans l’app, à deux comptes : « Reprendre depuis un autre compte » sous « Ajouter un compte », sa boîte au doigt, et ses favoris continuent', async () => {
--            await page.evaluate((id) => {
--                const favoris = [
--                    ['movie', 62000, 'Crimson Skylark'],
--                    ['series', 72000, 'Skyline Sentinels'],
--                    ['movie', 62001, 'Un film parti du fournisseur'],
--                ] as const;
--                const fiches: Record<string, unknown> = {};
--                favoris.forEach(([type, numero, title], rang) => {
--                    fiches[`${type}:${numero}`] = {
--                        id: numero,
--                        xtream_id: numero,
--                        type,
--                        title,
--                        poster_url: '',
--                        added_at: '2026-12-01',
--                        position: rang,
--                        catalog_status: 'present',
--                    };
--                });
--                localStorage.setItem(
--                    'xtream-favorites',
--                    JSON.stringify({ [id]: Object.keys(fiches) })
--                );
--                localStorage.setItem(
--                    'xtream-collection-items',
--                    JSON.stringify({ [id]: fiches })
--                );
--            }, premier);
--            // Le même catalogue, sous un autre compte.
--            await addXtreamPortal(page, {
--                name: AUTRE_COMPTE,
--                username: 'marketing2',
--                password: 'marketing2',
--            });
--            const second = numeroDuCompte(page);
--            await importFini(page);
--            await page.goto('/workspace/sources');
--            await expect(page.locator('.poster__name')).toHaveText(
--                AUTRE_COMPTE
--            );
--            const carte = page.getByTestId('account-phone-card');
--            await carte.getByTestId('account-prepare').tap();
--            const pret = page.locator('mat-snack-bar-container', {
--                hasText: 'est à jour',
--            });
--            await expect(pret).toBeVisible({ timeout: 30_000 });
--            await expect(pret).toHaveCount(0, { timeout: 15_000 });
--            await expect(carte.getByTestId('account-catalogue')).toContainText(
--                /[1-9]\d* films?/
--            );
--            const ajouter = page.getByTestId('account-add');
--            await ajouter.evaluate((e) =>
--                e.scrollIntoView({ block: 'center' })
--            );
--            await pictureForCase(page, 'tel-reprendre-compte-bouton');
--
--            const bouton = page.getByTestId('account-takeover');
--            await expect(bouton).toBeEnabled();
--            for (const largeur of [360, TELEPHONE.width]) {
--                await page.setViewportSize({ width: largeur, height: 800 });
--                await sansDebordement(page, largeur);
--                // L'un sous l'autre, à la même marge, chacun sur une ligne.
--                const a = await boite(ajouter);
--                const b = await boite(bouton);
--                expect(Math.round(b.x)).toBe(Math.round(a.x));
--                expect(b.y).toBeGreaterThanOrEqual(a.y + a.height);
--                expect(b.height).toBeLessThan(30);
--            }
--            expect(await tropPetits(page)).toEqual([]);
--
--            await bouton.tap();
--            const fenetre = page.getByRole('dialog');
--            await expect(fenetre.getByTestId('takeover-found')).toContainText(
--                'Skyline Sentinels'
--            );
--            await expect(
--                fenetre.getByTestId('takeover-doubtful')
--            ).toContainText('Crimson Skylark');
--            await expect(fenetre.getByTestId('takeover-missing')).toContainText(
--                'Un film parti du fournisseur'
--            );
--            await settleDialog(fenetre);
--            for (const largeur of [360, TELEPHONE.width]) {
--                await page.setViewportSize({ width: largeur, height: 800 });
--                await sansDebordement(page, largeur);
--                expect(
--                    await fenetre
--                        .locator('mat-dialog-content')
--                        .evaluate((e) => e.scrollWidth - e.clientWidth)
--                ).toBeLessThanOrEqual(0);
--            }
--            expect(await tropPetits(page)).toEqual([]);
--            await pictureForCase(page, 'tel-reprendre-compte-boite');
--
--            await fenetre.getByTestId('takeover-take').tap();
--            await expect(fenetre).toHaveCount(0);
--            await expect(
--                page.locator('mat-snack-bar-container', {
--                    hasText: 'continue ici',
--                })
--            ).toBeVisible();
--            const favoris = await page.evaluate(() =>
--                JSON.parse(localStorage.getItem('xtream-favorites') ?? '{}')
--            );
--            expect(favoris[second]).toEqual(['movie:62000', 'series:72000']);
--            expect(favoris[premier]).toHaveLength(3);
--        });
-     });
- });
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts
-index 11a96792e..ef39285bf 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts
-@@ -1,18 +1,16 @@
- import { signal, type WritableSignal } from '@angular/core';
- import { TestBed } from '@angular/core/testing';
-+import { XTREAM_OPEN_CATALOGS } from '@iptvnator/services';
- import {
--    XTREAM_OPEN_CATALOGS,
--    XTREAM_USER_DATA_KEYS,
--} from '@iptvnator/services';
--import { prepareSourceConnection } from '@iptvnator/services/source-sync/connection';
-+    CONNECTION_KEY,
-+    prepareSourceConnection,
-+} from '@iptvnator/services/source-sync/connection';
- import {
-     keptListsKey,
-     writtenAt,
-     type KeptHead,
-     type Playlist,
- } from '@iptvnator/shared/interfaces';
--import { xtreamDetailsAnswerKey } from '../stores/xtream-details-request-guard';
--import { XtreamKeptSheets } from '../stores/xtream-kept-sheets';
- import { PROVIDER_LISTS_DAY_MS, UNTOUCHED_MS } from './provider-catalog-kept';
- import { IndexedDbPwaCatalogStore } from './pwa-catalog-cache';
- import {
-@@ -29,8 +27,7 @@ import type { PwaXtreamDataSource } from './pwa-xtream-data-source';
+-let namesDue: NamesDue | null = null;
++} | null = null;
  
  /**
-  * « Préparer » in the phone app, without the PC (4.15), through the data source
-- * the screens read; and, from the same lists, « Reprendre depuis un autre
-- * compte » (4.69). Synthetic data only.
-+ * the screens read. Synthetic data only.
-  */
+  * 5-LANCEMENT-NOMS-RECHERCHE-TOUTE-LA-TABLE-F6: the worker answers one request
+@@ -76,29 +75,21 @@ export const NAMES_REST_MS = 1_000;
+ /** The names folded in one go: a request that comes waits behind these alone. */
+ const NAMES_AT_ONCE = 2_000;
  
- const TYPES = ['live', 'movie', 'series'] as const;
-@@ -82,7 +79,7 @@ describe('« Préparer » in the phone app (provider-catalog-now)', () => {
-         apiService.getStreams.mock.calls.map(([, type]) => type as Type);
- 
-     beforeEach(async () => {
--        localStorage.clear();
-+        localStorage.removeItem(CONNECTION_KEY);
-         await prepareSourceConnection();
-         phone.AuroraPhone = { tell: jest.fn() };
-         account = {
-@@ -357,190 +354,4 @@ describe('« Préparer » in the phone app (provider-catalog-now)', () => {
-         expect(await third).toEqual({ whole: true, movies: 0, series: 0 });
-         expect(asked()).toEqual(['movie', 'movie']);
-     });
--
--    // 4.69 — idea 159 (Hugo, 22 Dec 2026) without a PC. The rule's own cases:
--    // `account-takeover.sqlite.spec`, played by the PC.
--    it('what he had on another account goes on on this one, that one only read; never undone, never half done (4.69)', async () => {
--        const OLD = 'another-account';
--        const named = (type: Type, id: number, name: string, more?: object) =>
--            row(type, id, { name, ...more });
--        const lists = {
--            [OLD]: {
--                live: [named('live', 18, 'FR - TF1 HD')],
--                movie: [
--                    named('movie', 11, 'FR - Heat (1995)'),
--                    named('movie', 12, 'FR - Dune (2021)'),
--                    named('movie', 15, 'FR - Nulle Part (2001)'),
--                    named('movie', 16, 'FR - Alien (1979)'),
--                ],
--                series: [
--                    named('series', 78, 'FR - Dark'),
--                    named('series', 79, 'FR - Lost'),
--                ],
--            },
--            [ACCOUNT]: {
--                live: [named('live', 518, 'FR - TF1 HD')],
--                movie: [
--                    named('movie', 501, 'FR - Heat (1995)'),
--                    named('movie', 506, 'FR - Alien (1979)'),
--                    named('movie', 507, 'FR - Alien (1979)', {
--                        category_id: '202',
--                    }),
--                    named('movie', 512, 'FR - Dune (2021)'),
--                ],
--                series: [
--                    named('series', 578, 'FR - Dark'),
--                    named('series', 579, 'FR - Lost'),
--                ],
--            },
--        };
--        frenchOnly.set(false);
--        apiService.getCategories.mockResolvedValue([
--            FILMS,
--            { ...FILMS, category_id: '202', category_name: 'Action' },
--        ]);
--        for (const id of [OLD, ACCOUNT] as const) {
--            given = lists[id];
--            for (const type of TYPES)
--                await dataSource.getContent(id, credentials, type);
--            await settle();
--        }
--        const stopped = (
--            playlistId: string,
--            contentXtreamId: number,
--            positionSeconds: number,
--            episode?: readonly [series: number, number: number]
--        ) =>
--            dataSource.savePlaybackPosition(playlistId, {
--                playlistId,
--                contentXtreamId,
--                contentType: episode ? 'episode' : 'vod',
--                positionSeconds,
--                ...(episode && {
--                    seriesXtreamId: episode[0],
--                    seasonNumber: 1,
--                    episodeNumber: episode[1],
--                }),
--            });
--        for (const id of [11, 16, 15])
--            await dataSource.addFavorite({ id, type: 'movie' }, OLD);
--        await dataSource.addFavorite({ id: 18, type: 'live' }, OLD);
--        await dataSource.addFavorite({ id: 78, type: 'series' }, OLD);
--        await dataSource.addRecentItem({ id: 11, type: 'movie' }, OLD);
--        await stopped(OLD, 11, 100);
--        // Named by the list alone; watched further on the new account since.
--        await stopped(OLD, 12, 30);
--        await stopped(OLD, 901, 40, [78, 1]);
--        await stopped(OLD, 902, 50, [78, 2]);
--        await stopped(OLD, 903, 60, [79, 1]);
--        await dataSource.addFavorite({ id: 518, type: 'live' }, ACCOUNT);
--        await stopped(ACCOUNT, 512, 200);
--        // « Dark » was opened here since the app started, « Lost » never.
--        TestBed.inject(XtreamKeptSheets).answers.set(
--            xtreamDetailsAnswerKey('series', ACCOUNT, 578),
--            JSON.stringify({
--                episodes: {
--                    1: [
--                        { id: '601', season: 1, episode_num: 1 },
--                        { id: '602', season: 1, episode_num: 2 },
--                    ],
--                },
--            })
--        );
--
--        const his = () =>
--            Object.values(XTREAM_USER_DATA_KEYS).map((key) =>
--                JSON.parse(localStorage.getItem(key) ?? 'null')
--            );
--        const before = his();
--        const preview = await dataSource.previewTakeover(OLD, ACCOUNT);
--        expect(titles(preview.found)).toEqual([
--            'FR - Heat (1995)',
--            'FR - TF1 HD',
--            'FR - Dark',
--            'FR - Dune (2021)',
--            'FR - Lost',
--        ]);
--        expect(
--            preview.doubtful.map(({ title, candidates }) => [
--                title,
--                candidates.map((one) => `${one.xtreamId} ${one.category}`),
--            ])
--        ).toEqual([['FR - Alien (1979)', ['506 Films', '507 Action']]]);
--        expect(titles(preview.missing)).toEqual(['FR - Nulle Part (2001)']);
--
--        // Nothing to look through: said, never « not found ».
--        await expect(
--            dataSource.previewTakeover(OLD, 'no-list-here')
--        ).rejects.toThrow();
--        // No room for the last of it: as he had it.
--        const choices = [{ type: 'movie' as const, from: 16, to: 507 }];
--        const write = Storage.prototype.setItem;
--        let full = true;
--        const room = jest
--            .spyOn(Storage.prototype, 'setItem')
--            .mockImplementation(function (this: Storage, key, value) {
--                if (full && key === XTREAM_USER_DATA_KEYS.playbackPositions) {
--                    full = false;
--                    throw new DOMException('full', 'QuotaExceededError');
--                }
--                write.call(this, key, value);
--            });
--        await expect(
--            dataSource.applyTakeover(OLD, ACCOUNT, choices)
--        ).rejects.toThrow('No room');
--        room.mockRestore();
--        expect(his()).toEqual(before);
--
--        await dataSource.applyTakeover(OLD, ACCOUNT, choices);
--        const favorites = JSON.parse(
--            localStorage.getItem(XTREAM_USER_DATA_KEYS.favorites) ?? '{}'
--        );
--        expect(favorites[ACCOUNT]).toEqual([
--            'live:518',
--            'movie:501',
--            'movie:507',
--            'series:578',
--        ]);
--        expect(titles(await dataSource.getFavorites(ACCOUNT))).toEqual([
--            'FR - TF1 HD',
--            'FR - Heat (1995)',
--            'FR - Alien (1979)',
--            'FR - Dark',
--        ]);
--        expect(
--            (await dataSource.getRecentItems(ACCOUNT)).map(
--                (item) => `${item.xtream_id} ${item.title}`
--            )
--        ).toEqual(['501 FR - Heat (1995)']);
--        const places = await dataSource.getAllPlaybackPositions(ACCOUNT);
--        expect(
--            places
--                .map((place) =>
--                    [
--                        place.playlistId,
--                        place.contentXtreamId,
--                        place.seriesXtreamId ?? 'film',
--                        place.positionSeconds,
--                    ].join(' ')
--                )
--                .sort()
--        ).toEqual(
--            [
--                `${ACCOUNT} 501 film 100`,
--                `${ACCOUNT} 512 film 200`,
--                `${ACCOUNT} 601 578 40`,
--                `${ACCOUNT} 602 578 50`,
--                // Until the sheet of « Lost » says its number.
--                `${ACCOUNT} 1000000000000903 579 60`,
--            ].sort()
--        );
--
--        const once = his();
--        await dataSource.applyTakeover(OLD, ACCOUNT, choices);
--        expect(his()).toEqual(once);
--        his().forEach((kept, index) =>
--            expect(kept[OLD]).toEqual(before[index][OLD])
--        );
--    });
- });
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-replaced-titles.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-replaced-titles.ts
-index 7a045e38a..0625a8f4d 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-replaced-titles.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-replaced-titles.ts
-@@ -41,40 +41,25 @@ type Positions = Record<string, PlaybackPositionData[]>;
- /** 107,000 rows named in one go would hold the page. */
- const ROWS_PER_TURN = 2_000;
- 
--/** Also what `provider-account-takeover` reads and writes, as all below. */
--export const hisCollections = () =>
-+const hisCollections = () =>
-     new PwaCollectionStorage(() => new Map(), createBrowserUserDataStorage());
- 
--export function hisPositions(): Positions {
-+function hisPositions(): Positions {
-     const kept = createBrowserUserDataStorage().getItem(
-         XTREAM_USER_DATA_KEYS.playbackPositions
-     );
-     return kept ? JSON.parse(kept) : {};
+-/**
+- * At each request: the first makes the read due, the next ones put it off —
+- * of the base they ask: the phone's may be made anew meanwhile (4.17).
+- */
++/** At each request: the first makes the read due, the next ones put it off. */
+ export function readFrenchNamesOnce(db: AppDatabase): void {
+-    if (namesDue) {
+-        namesDue.db = db;
+-        namesDue.timer.refresh();
+-    } else if (!frenchNamesRead) readFrenchNamesAtRest(db);
++    if (namesDue) namesDue.timer.refresh();
++    else if (!frenchNamesRead) readFrenchNamesAtRest(db);
  }
  
--export function saveHisPositions(positions: Positions): void {
--    writeXtreamUserDataMap(
--        createBrowserUserDataStorage(),
--        XTREAM_USER_DATA_KEYS.playbackPositions,
--        positions
+ function readFrenchNamesAtRest(db: AppDatabase): void {
+     frenchNamesRead = true;
+-    const due: NamesDue = {
+-        db,
+-        timer: setTimeout(
+-            () => void readFrenchNamesAgain(due.db),
+-            NAMES_REST_MS
+-        ),
+-    };
++    const timer = setTimeout(
++        () => void readFrenchNamesAgain(db),
++        NAMES_REST_MS
++    );
+     // A worker that closes never waits for it.
+-    due.timer.unref();
+-    namesDue = due;
++    timer.unref();
++    namesDue = { db, timer };
+ }
+ 
+ /** All of them, now; a failed read is due again at the next request. */
+diff --git a/apps/electron-backend/src/app/database/operations/tmdb-card-titles.french-names.spec.ts b/apps/electron-backend/src/app/database/operations/tmdb-card-titles.french-names.spec.ts
+index 28059fa06..4024ea8b3 100644
+--- a/apps/electron-backend/src/app/database/operations/tmdb-card-titles.french-names.spec.ts
++++ b/apps/electron-backend/src/app/database/operations/tmdb-card-titles.french-names.spec.ts
+@@ -73,9 +73,6 @@ describe('the searches’ French names', () => {
+             const titles = load();
+             const all = jest.fn().mockResolvedValue(ODYSSEY);
+             const db = { all } as unknown as AppDatabase;
+-            // The phone's base, made anew after the first request (4.17).
+-            const gone = jest.fn().mockResolvedValue([]);
+-            titles.readFrenchNamesOnce({ all: gone } as unknown as AppDatabase);
+             for (let request = 0; request < 5; request++) {
+                 titles.readFrenchNamesOnce(db);
+                 jest.advanceTimersByTime(titles.NAMES_REST_MS - 1);
+@@ -83,7 +80,6 @@ describe('the searches’ French names', () => {
+             expect(all).not.toHaveBeenCalled();
+             jest.advanceTimersByTime(1);
+             expect(all).toHaveBeenCalledTimes(1);
+-            expect(gone).not.toHaveBeenCalled();
+ 
+             // Read: neither a later request nor a search reads them again.
+             titles.readFrenchNamesOnce(db);
+diff --git a/apps/electron-backend/src/app/workers/phone/phone-base-ask.ts b/apps/electron-backend/src/app/workers/phone/phone-base-ask.ts
+index 91276f6bf..21308755e 100644
+--- a/apps/electron-backend/src/app/workers/phone/phone-base-ask.ts
++++ b/apps/electron-backend/src/app/workers/phone/phone-base-ask.ts
+@@ -1,4 +1,3 @@
+-import { isTransientDatabaseError } from '@iptvnator/shared/database';
+ import type { PhoneSqlAnswer, PhoneSqlAsk } from './phone-sqlite';
+ 
+ /** The page's own request, waited for: a worker may, the screen never does. */
+@@ -15,29 +14,8 @@ const PHONE_BASE = '/api/base';
+ /** SQLite's own words: the operations read them (« duplicate column name »). */
+ class PhoneBaseError extends Error {
+     override readonly name = 'SqliteError';
+-
+-    constructor(
+-        message: string,
+-        readonly status: number
+-    ) {
+-        super(message);
+-    }
+ }
+ 
+-/** A full disk, a page that slept, an app that is gone: the base is whole. */
+-export function saysNothingOfTheBase(error: unknown): boolean {
+-    return (
+-        !(error instanceof PhoneBaseError) ||
+-        error.status !== 500 ||
+-        isTransientDatabaseError(error)
 -    );
 -}
 -
--/** The title a key of his lists names; an old key has only its photo. */
--export const collectionRefOf = (
--    key: CollectionKey,
--    photo: XtreamContentItem | undefined
--) =>
--    typedCollectionRef(key) ??
--    typedCollectionRef({ type: photo?.type, id: photo?.xtream_id });
+-export type PhoneBaseAsk = PhoneSqlAsk & {
+-    /** The file goes; the next statement starts an empty one (4.17). */
+-    anew(): void;
+-};
 -
--/** The number a key bears, if it is of this type. */
-+/** The number a key bears, if it is of this type; an old key has only its photo. */
- function numberOf(
-     key: CollectionKey,
-     type: AuroraCatalogType,
-     photo: XtreamContentItem | undefined
- ): number | undefined {
--    const ref = collectionRefOf(key, photo);
-+    const ref =
-+        typedCollectionRef(key) ??
-+        typedCollectionRef({ type: photo?.type, id: photo?.xtream_id });
-     return ref?.type === type ? ref.id : undefined;
+ function whyRefused(text: string, status: number): string {
+     try {
+         const { message } = JSON.parse(text) as { message?: unknown };
+@@ -56,22 +34,18 @@ function whyRefused(text: string, status: number): string {
+ export function phoneBaseAsk(
+     worker: string = crypto.randomUUID(),
+     Request = XMLHttpRequest
+-): PhoneBaseAsk {
+-    const question = (asked: object): PhoneSqlAnswer => {
++): PhoneSqlAsk {
++    return (sql, params, inside) => {
+         const request = new Request();
+         request.open('POST', PHONE_BASE, false);
+-        request.send(JSON.stringify({ w: worker, ...asked }));
++        request.send(
++            JSON.stringify({ w: worker, t: inside, s: sql, p: params })
++        );
+         if (request.status !== 200) {
+             throw new PhoneBaseError(
+-                whyRefused(request.responseText, request.status),
+-                request.status
++                whyRefused(request.responseText, request.status)
+             );
+         }
+         return JSON.parse(request.responseText) as PhoneSqlAnswer;
+     };
+-    const statement: PhoneSqlAsk = (sql, params, inside) =>
+-        question({ t: inside, s: sql, p: params });
+-    return Object.assign(statement, {
+-        anew: () => void question({ anew: true }),
+-    });
+ }
+diff --git a/apps/electron-backend/src/app/workers/phone/phone-worker-connection.ts b/apps/electron-backend/src/app/workers/phone/phone-worker-connection.ts
+index c64f971a9..d3e5975ca 100644
+--- a/apps/electron-backend/src/app/workers/phone/phone-worker-connection.ts
++++ b/apps/electron-backend/src/app/workers/phone/phone-worker-connection.ts
+@@ -2,15 +2,13 @@ import type BetterSqlite3 from 'better-sqlite3';
+ import { drizzle } from 'drizzle-orm/better-sqlite3';
+ import {
+     DatabaseTooRecentError,
+-    isDatabaseDamageError,
+     isTooRecentGeneration,
+-    markSchemaGeneration,
+     SCHEMA_GENERATION,
+-    setUpWholeDatabaseSchema,
++    setUpDatabaseSchema,
+ } from '@iptvnator/shared/database';
+ import * as schema from '@iptvnator/shared/database/schema';
+ import type { AppDatabase } from '../../database/database.types';
+-import { phoneBaseAsk, saysNothingOfTheBase } from './phone-base-ask';
++import { phoneBaseAsk } from './phone-base-ask';
+ import { PhoneSqlite } from './phone-sqlite';
+ 
+ /**
+@@ -18,61 +16,18 @@ import { PhoneSqlite } from './phone-sqlite';
+  * (build-phone-worker.js): the same operations and the same tables, on the database
+  * the app keeps. The app opens and sets it; « French content only » has no
+  * function there.
+- *
+- * All it holds is copied from the lists the page keeps (phone-kept-lists.ts):
+- * damaged, or its tables impossible to update, it is made anew (4.17), where
+- * the PC sets such a base aside (database-open-guard.ts).
+  */
+-const app = phoneBaseAsk();
++const sqlite = new PhoneSqlite(
++    phoneBaseAsk()
++) as unknown as BetterSqlite3.Database;
+ let db: AppDatabase | null = null;
+-/** Why this base is to be made anew. */
+-let broken: unknown = null;
+-/** Why a statement failed that says nothing of the base: a full disk. */
+-let passing: unknown = null;
+-let madeAnew = false;
+-let sqlite = connect();
+-
+-function connect(): BetterSqlite3.Database {
+-    const mine: BetterSqlite3.Database = new PhoneSqlite((...statement) => {
+-        // What began in the old one would go on in an empty one.
+-        if (mine !== sqlite) throw new Error('The database was made anew');
+-        try {
+-            return app(...statement);
+-        } catch (error) {
+-            if (isDatabaseDamageError(error)) broken = error;
+-            else if (saysNothingOfTheBase(error)) passing = error;
+-            throw error;
+-        }
+-    }) as unknown as BetterSqlite3.Database;
+-    return mine;
+-}
+ 
+ export function getWorkerSqlite(): BetterSqlite3.Database {
+     return sqlite;
  }
  
-@@ -89,7 +74,7 @@ function positionNumber(
- }
- 
- /** One whose number names another film already keeps its own way back. */
--export const inConflict = (photo: XtreamContentItem | undefined): boolean =>
-+const inConflict = (photo: XtreamContentItem | undefined): boolean =>
-     photo?.catalog_missing_reason === 'identity_conflict';
- 
- /** The numbers he has something on, and the name of each photo, or ''. */
-@@ -195,7 +180,7 @@ function renumbered(photo: XtreamContentItem, id: number): XtreamContentItem {
- }
- 
- /** Two on the same title: where he stopped last. */
--export function latestPositions(
-+function latestPositions(
-     positions: readonly PlaybackPositionData[]
- ): PlaybackPositionData[] {
-     const latest = new Map<string, PlaybackPositionData>();
-@@ -209,24 +194,6 @@ export function latestPositions(
-     return [...latest.values()];
- }
- 
--/** All of `write` in his storage, or nothing. `false`: nothing. */
--export function allOrNothing(write: () => void): boolean {
--    const storage = createBrowserUserDataStorage();
--    const before = new Map<string, string | null>();
--    try {
--        for (const key of Object.values(XTREAM_USER_DATA_KEYS))
--            before.set(key, storage.getItem(key));
--        write();
--        return true;
--    } catch {
--        // No room: as he had it.
--        for (const [key, text] of before)
--            if (text === null) storage.removeItem(key);
--            else storage.setItem(key, text);
--        return false;
+-/** Whether what was asked of `base` is to be asked again, of the next one. */
+-export function isBaseGone(base: BetterSqlite3.Database): boolean {
+-    return Boolean(broken) || base !== sqlite;
+-}
+-
+ export async function getWorkerDatabase(): Promise<AppDatabase> {
+-    if (db && !broken) return db;
+-    db = null;
+-    if (!broken) {
+-        try {
+-            const opened = open();
+-            // A step of the tables may have gone past the damage.
+-            if (!broken) return (db = opened);
+-        } catch (error) {
+-            if (!broken) throw error;
+-        }
 -    }
+-    startAnew();
+-    return (db = open());
+-}
+-
+-function open(): AppDatabase {
++    if (db) return db;
+     const generation = sqlite.pragma('user_version', {
+         simple: true,
+     }) as number;
+@@ -80,46 +35,9 @@ function open(): AppDatabase {
+     if (isTooRecentGeneration(generation))
+         throw new DatabaseTooRecentError("the phone's app", generation);
+     // Some 150 statements, each a question to the app: not at every start.
+-    if (generation !== SCHEMA_GENERATION) makeTables(generation);
+-    return drizzle(sqlite, { schema });
+-}
+-
+-function makeTables(generation: number): void {
+-    passing = null;
+-    let failure: unknown = new Error('Its tables could not be updated');
+-    try {
+-        if (setUpWholeDatabaseSchema(sqlite)) return;
+-    } catch (error) {
+-        failure = error;
+-        if (generation === 0) throw error;
+-    }
+-    // Not marked: the next request tries again.
+-    if (passing) throw passing;
+-    if (generation > 0) {
+-        broken ??= failure;
+-        throw failure;
+-    }
+-    // An empty one: another would miss the same step. It goes on without it.
+-    markSchemaGeneration(sqlite);
+-}
+-
+-/**
+- * Once in the life of a page: twice, it is the phone's storage that fails, and
+- * a whole catalog would be written there again and again.
+- */
+-function startAnew(): void {
+-    const why = broken;
+-    if (madeAnew) throw why;
+-    try {
+-        app.anew();
+-    } catch {
+-        // An app from before 4.17, or one that no longer answers.
+-        throw why;
+-    }
+-    console.error('[DB] The database was made anew:', why);
+-    madeAnew = true;
+-    broken = null;
+-    sqlite = connect();
++    if (generation !== SCHEMA_GENERATION) setUpDatabaseSchema(sqlite);
++    db = drizzle(sqlite, { schema });
++    return db;
+ }
+ 
+ /** Counted on the PC only. */
+diff --git a/apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts b/apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts
+index d8a6c5b56..ec1f53e97 100644
+--- a/apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts
++++ b/apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts
+@@ -1,6 +1,6 @@
+ import Database from 'better-sqlite3';
+ import { drizzle } from 'drizzle-orm/better-sqlite3';
+-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
++import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+ import { tmpdir } from 'node:os';
+ import { join } from 'node:path';
+ import { createContext, runInContext } from 'node:vm';
+@@ -17,7 +17,6 @@ import {
+     keptListsKey,
+     phoneListsHeldKey,
+     PHONE_DATABASE_REQUESTS,
+-    PHONE_KEEP_LISTS,
+     type PhoneDatabaseMessage,
+     type PhoneDatabaseQuestion,
+ } from '@iptvnator/shared/interfaces';
+@@ -38,11 +37,6 @@ import { keepListsInBase, stopKeepingLists } from './phone-kept-lists';
+ import { readListRows } from '@iptvnator/shared/interfaces/phone-list-reader';
+ import { PhoneSqlite } from './phone-sqlite';
+ 
+-const SOURCE = 'http://provider.example synthetic';
+-const KEY = keptListsKey('b', 'movie');
+-const LISTS = { playlistId: 'b', type: 'movie', source: SOURCE } as const;
+-const DAMAGED = 'database disk image is malformed';
+-
+ /**
+  * 4.12: the worker of the phone's page, as build-phone-worker.js makes it, and
+  * the PC's own are asked the same things, as the page asks them: same answers,
+@@ -53,7 +47,6 @@ describe("the phone's database worker", () => {
+     let directory: string;
+     let bundle: string;
+     let phone: ReturnType<typeof phoneServer>;
+-    const others: (typeof phone)[] = [];
+     const dataDirectory = process.env['IPTVNATOR_E2E_DATA_DIR'];
+ 
+     beforeAll(async () => {
+@@ -70,7 +63,7 @@ describe("the phone's database worker", () => {
+ 
+     afterAll(() => {
+         timers.forEach((id) => clearTimeout(id));
+-        [phone, ...others].forEach((server) => server?.base.close());
++        phone?.base.close();
+         if (dataDirectory === undefined)
+             delete process.env['IPTVNATOR_E2E_DATA_DIR'];
+         else process.env['IPTVNATOR_E2E_DATA_DIR'] = dataDirectory;
+@@ -180,230 +173,10 @@ describe("the phone's database worker", () => {
+             expect(new Set(phone.asked)).toEqual(
+                 new Set(['PRAGMA user_version'])
+             );
+-            expect(phone.anew).toBe(0);
+         } finally {
+             phone.base.pragma(`user_version = ${SCHEMA_GENERATION}`);
+         }
+     }, 30_000);
+-
+-    /** 4.17: an app of its own, its file as `made` leaves it. */
+-    const another = (
+-        name: string,
+-        made?: (file: string) => void,
+-        lists?: unknown
+-    ) => {
+-        const file = join(directory, `${name}.db`);
+-        made?.(file);
+-        const server = phoneServer(file);
+-        others.push(server);
+-        return { server, page: phonePage(bundle, server, lists) };
+-    };
+-    const noDatabase = (file: string) =>
+-        writeFileSync(file, 'a text long enough to look like one '.repeat(200));
+-    const state = (page: ReturnType<typeof phonePage>) =>
+-        page.ask('DB_GET_APP_STATE', 'after');
+-    const says = (message: string) => ({ success: false, error: { message } });
+-
+-    it('makes a damaged base anew, once in the life of a page (4.17)', async () => {
+-        const { server, page } = another('damaged', noDatabase);
+-        await page.ask('DB_SET_APP_STATE', 'after', 'written');
+-        const written = { success: true, result: 'written' };
+-        expect(await state(page)).toMatchObject(written);
+-        expect(server.anew).toBe(1);
+-        expect(server.base.pragma('user_version', { simple: true })).toBe(
+-            SCHEMA_GENERATION
+-        );
+-        expect(console.error).toHaveBeenCalledWith(
+-            '[DB] The database was made anew:',
+-            expect.anything()
+-        );
+-
+-        // Again: the phone's storage fails, nothing more is taken away.
+-        server.trouble = () => DAMAGED;
+-        for (let turn = 0; turn < 3; turn++)
+-            expect(await state(page)).toMatchObject(says(DAMAGED));
+-        server.trouble = () => undefined;
+-        expect(server.anew).toBe(1);
+-        expect(await state(phonePage(bundle, server))).toMatchObject(written);
+-
+-        // An app from before cannot: it says why, as it did.
+-        const before = another('app-from-before', noDatabase);
+-        before.server.knowsAnew = false;
+-        expect(await state(before.page)).toMatchObject(
+-            says('file is not a database')
+-        );
+-        expect(before.server.anew).toBe(0);
+-    }, 30_000);
+-
+-    it('takes again, whole, the lists a damage stopped, and refuses what else had begun (4.17)', async () => {
+-        const rows = films(6000);
+-        // Told to another request, in the midst of a long one; then made anew.
+-        const damagedMeanwhile = async ({
+-            server,
+-            page,
+-        }: ReturnType<typeof another>) => {
+-            const recent = () => page.ask('DB_GET_RECENT_ITEMS', 'b');
+-            server.trouble = (sql) =>
+-                !server.anew && /^select[^]*recently_viewed/i.test(sql)
+-                    ? DAMAGED
+-                    : undefined;
+-            expect(await recent()).toMatchObject(says(DAMAGED));
+-            expect(await recent()).toMatchObject({ success: true });
+-            expect(server.anew).toBe(1);
+-        };
+-        for (const told of ['the lists', 'another']) {
+-            const records = new Map<string, unknown>();
+-            keepInThePage(records, rows, 1);
+-            let meanwhile: Promise<void> | undefined;
+-            const app: ReturnType<typeof another> = another(
+-                `told-to-${told}`,
+-                undefined,
+-                pageLists(records, (key) => {
+-                    if (told === 'another' && key === `${KEY}:1`)
+-                        meanwhile ??= damagedMeanwhile(app);
+-                })
+-            );
+-            const { server, page } = app;
+-            if (told === 'the lists')
+-                server.trouble = (sql) =>
+-                    !server.anew && sql.includes('INSERT INTO content (')
+-                        ? DAMAGED
+-                        : undefined;
+-            expect(await page.ask(PHONE_KEEP_LISTS, LISTS)).toMatchObject({
+-                success: true,
+-                result: 'written',
+-            });
+-            await meanwhile;
+-            expect(server.anew).toBe(1);
+-            expect(
+-                server.base
+-                    .prepare('SELECT title FROM content ORDER BY id')
+-                    .pluck()
+-                    .all()
+-            ).toEqual(rows.map(({ name }) => name));
+-            expect(await page.ask(PHONE_KEEP_LISTS, LISTS)).toMatchObject({
+-                result: 'held',
+-            });
+-        }
+-
+-        const app = another('import');
+-        await app.page.ask('DB_CREATE_PLAYLIST', account('b'));
+-        await app.page.ask('DB_SAVE_CATEGORIES', 'b', CATEGORIES, 'movies');
+-        const importing = app.page.ask(
+-            'DB_SAVE_CONTENT',
+-            'b',
+-            films(12_000),
+-            'movie',
+-            'long'
+-        );
+-        await damagedMeanwhile(app);
+-        expect(await importing).toMatchObject(
+-            says('The database was made anew')
+-        );
+-    }, 60_000);
+-
+-    it('updates a base whatever it holds twice, keeps it when the disk is full, and makes anew the one it cannot (4.17)', async () => {
+-        const first = another('to-update');
+-        const fill = [
+-            'DB_CREATE_PLAYLIST',
+-            'DB_SAVE_CATEGORIES',
+-            'DB_SAVE_CONTENT',
+-            'DB_ADD_FAVORITE',
+-            'DB_ADD_RECENT_ITEM',
+-            'DB_SAVE_PLAYBACK_POSITION',
+-        ];
+-        for (const [channel, ...args] of ASKED)
+-            if (fill.includes(channel)) await first.page.ask(channel, ...args);
+-        // A table never takes again the rule it had not when it was made.
+-        const madeOf = (base: Database.Database) =>
+-            (tables(base) as { sql: string }[]).map((one) => ({
+-                ...one,
+-                sql: one.sql.replace(OWN_RULE, ''),
+-            }));
+-        const whole = madeOf(first.server.base);
+-        const ruled = first.server.base
+-            .prepare(
+-                `SELECT DISTINCT tbl_name FROM sqlite_master
+-                 WHERE type = 'index' AND sql LIKE 'CREATE UNIQUE%'`
+-            )
+-            .pluck()
+-            .all() as string[];
+-        const held = ruled.filter((table) =>
+-            first.server.base.prepare(`SELECT 1 FROM ${table}`).get()
+-        );
+-        // Left open: its page reads the names a search needs, once at rest.
+-        const filled = first.server.base.serialize();
+-        const older = (
+-            file: string,
+-            change?: (base: Database.Database) => void
+-        ) => {
+-            writeFileSync(file, filled);
+-            const base = new Database(file);
+-            change?.(base);
+-            base.pragma(`user_version = ${SCHEMA_GENERATION - 1}`);
+-            base.close();
+-        };
+-        const became = ({ base, anew }: typeof phone) => ({
+-            anew,
+-            generation: base.pragma('user_version', { simple: true }),
+-            films: base.prepare('SELECT count(*) FROM content').pluck().get(),
+-        });
+-        const updated = { anew: 0, generation: SCHEMA_GENERATION, films: 300 };
+-        const remade = { anew: 1, generation: SCHEMA_GENERATION, films: 0 };
+-
+-        // A rule that a next version adds is tried here by itself.
+-        const twice: Record<string, unknown> = {};
+-        for (const table of held) {
+-            const { server, page } = another(`twice-${table}`, (file) =>
+-                older(file, (base) => holdTwice(base, table))
+-            );
+-            expect(await state(page)).toMatchObject({ success: true });
+-            expect(madeOf(server.base)).toEqual(whole);
+-            twice[table] = became(server);
+-        }
+-        expect(twice).toEqual({
+-            categories: updated,
+-            content: updated,
+-            favorites: remade,
+-            playback_positions: remade,
+-            recently_viewed: remade,
+-        });
+-
+-        // One step fails, and the tables' setup goes past it.
+-        const stops = (sql: string) =>
+-            sql.includes('favorites_playlist_position_idx');
+-        const full = another('full', older);
+-        full.server.trouble = (sql) =>
+-            stops(sql) ? 'database or disk is full' : undefined;
+-        expect(await state(full.page)).toMatchObject(
+-            says('database or disk is full')
+-        );
+-        expect(became(full.server)).toEqual({
+-            ...updated,
+-            generation: SCHEMA_GENERATION - 1,
+-        });
+-        full.server.trouble = () => undefined;
+-        expect(await state(full.page)).toMatchObject({ success: true });
+-        expect(became(full.server)).toEqual(updated);
+-
+-        const never = another('never', older);
+-        never.server.trouble = (sql) =>
+-            !never.server.anew && stops(sql)
+-                ? 'UNIQUE constraint failed: favorites.xtream_id'
+-                : undefined;
+-        expect(await state(never.page)).toMatchObject({ success: true });
+-        expect(became(never.server)).toEqual(remade);
+-
+-        // An empty one: another would miss the same step.
+-        const empty = another('empty');
+-        empty.server.trouble = (sql) =>
+-            stops(sql) ? 'no such function: synthetic' : undefined;
+-        expect(await state(empty.page)).toMatchObject({ success: true });
+-        expect(became(empty.server)).toEqual({ ...remade, anew: 0 });
+-
+-        expect(warned).toHaveBeenCalledTimes(3);
+-        warned.mockClear();
+-    }, 60_000);
+ });
+ 
+ /** 4.13: as the app's server answers (WebBackend.java, `/xtream`). */
+@@ -627,7 +400,10 @@ describe("a provider's catalog, kept up to date on the phone", () => {
+ 
+ /** 4.12: neither downloaded again, nor copied by the page. */
+ describe('the lists the page keeps, taken into the base', () => {
++    const SOURCE = 'http://provider.example synthetic';
+     const HELD = phoneListsHeldKey('b', 'movie');
++    const KEY = keptListsKey('b', 'movie');
++    const asked = { playlistId: 'b', type: 'movie', source: SOURCE } as const;
+     const global = globalThis as { indexedDB?: unknown };
+ 
+     let phone: ReturnType<typeof phoneDatabase>;
+@@ -645,10 +421,19 @@ describe('the lists the page keeps, taken into the base', () => {
+         delete global.indexedDB;
+     });
+ 
+-    const pageKeeps = (rows: object[], savedAt: number, more = {}) =>
+-        keepInThePage(records, rows, savedAt, more);
++    /** As `writeKept` leaves them. */
++    const pageKeeps = (rows: object[], savedAt: number, more = {}) => {
++        const parts = Math.ceil(rows.length / 1000);
++        for (let part = 0; part < parts; part++)
++            records.set(
++                `${KEY}:${part}`,
++                rows.slice(part * 1000, (part + 1) * 1000)
++            );
++        const head = { savedAt, source: SOURCE, categories: CATEGORIES };
++        records.set(KEY, { ...head, parts, rows: rows.length, ...more });
++    };
+     const keep = (more = {}) =>
+-        keepListsInBase(phone.db, { ...LISTS, ...more });
++        keepListsInBase(phone.db, { ...asked, ...more });
+     const pluck = (sql: string) => phone.base.prepare(sql).pluck().all();
+     const titles = () => pluck('SELECT title FROM content ORDER BY id');
+     const held = () =>
+@@ -730,59 +515,6 @@ describe('the lists the page keeps, taken into the base', () => {
+     }, 30_000);
+ });
+ 
+-/** As `writeKept` leaves them. */
+-function keepInThePage(
+-    records: Map<string, unknown>,
+-    rows: object[],
+-    savedAt: number,
+-    more = {}
+-): void {
+-    const parts = Math.ceil(rows.length / 1000);
+-    for (let part = 0; part < parts; part++)
+-        records.set(
+-            `${KEY}:${part}`,
+-            rows.slice(part * 1000, (part + 1) * 1000)
+-        );
+-    const head = { savedAt, source: SOURCE, categories: CATEGORIES };
+-    records.set(KEY, { ...head, parts, rows: rows.length, ...more });
+-}
+-
+-/** The rule that some tables hold in themselves, beside their index. */
+-const OWN_RULE = /\n\s*UNIQUE\([^)]*\),/;
+-
+-/**
+- * The first row of a table twice: the table is made again as it was before its
+- * rules, its indexes gone with it, its triggers kept.
+- */
+-function holdTwice(base: Database.Database, table: string): void {
+-    const written = (type: string) =>
+-        base
+-            .prepare(
+-                'SELECT sql FROM sqlite_master WHERE type = ? AND tbl_name = ?'
+-            )
+-            .pluck()
+-            .all(type, table) as string[];
+-    const [made] = written('table');
+-    const triggers = written('trigger').map((sql) => `${sql};`);
+-    const columns = (
+-        base.pragma(`table_info(${table})`) as { name: string; pk: number }[]
+-    )
+-        .filter(({ pk }) => !pk)
+-        .map(({ name }) => name)
+-        .join();
+-    // What points at its rows finds them again.
+-    base.pragma('foreign_keys = OFF');
+-    base.exec(`
+-        CREATE TABLE as_it_was AS SELECT * FROM ${table};
+-        DROP TABLE ${table};
+-        ${made.replace(OWN_RULE, '')};
+-        INSERT INTO ${table} SELECT * FROM as_it_was;
+-        ${triggers.join('\n')}
+-        INSERT INTO ${table} (${columns})
+-            SELECT ${columns} FROM as_it_was LIMIT 1;
+-        DROP TABLE as_it_was;`);
+-}
+-
+ /** The page's IndexedDB, as the worker reads it; each answer comes later. */
+ function pageLists(
+     records: Map<string, unknown>,
+@@ -1062,27 +794,12 @@ async function pcApp() {
+ 
+ /** PhoneBase.java's part: one statement asked, one answer, all in JSON. */
+ function phoneServer(file: string) {
+-    const open = () => {
+-        const opened = new Database(file);
+-        opened.pragma('foreign_keys = ON');
+-        return opened;
+-    };
+-    const server = {
+-        base: open(),
+-        asked: [] as string[],
+-        answer,
+-        /** 4.17: how many times the page had the file taken away. */
+-        anew: 0,
+-        /** An app from before does not know how. */
+-        knowsAnew: true,
+-        /** What SQLite says of a statement, in place of running it. */
+-        trouble: (() => undefined) as (sql: string) => string | undefined,
+-    };
++    const base = new Database(file);
++    base.pragma('foreign_keys = ON');
++    const asked: string[] = [];
+     let last: string | undefined;
+     const run = (sql: string, values: unknown[]) => {
+-        const trouble = server.trouble(sql);
+-        if (trouble) throw new Error(trouble);
+-        const statement = server.base.prepare(sql);
++        const statement = base.prepare(sql);
+         if (!statement.reader) {
+             const { changes, lastInsertRowid } = statement.run(...values);
+             return { c: [], r: [], n: changes, i: Number(lastInsertRowid) };
+@@ -1090,26 +807,14 @@ function phoneServer(file: string) {
+         const c = statement.columns().map(({ name }) => name);
+         return { c, r: statement.raw().all(...values), n: 0, i: 0 };
+     };
+-    function answer(body: string): [status: number, text: string] {
+-        const { w, t, s, p, anew } = JSON.parse(body) as {
++    const answer = (body: string): [status: number, text: string] => {
++        const { w, t, s, p } = JSON.parse(body) as {
+             w: string;
+             t: boolean;
+             s: string;
+             p: unknown[];
+-            anew?: boolean;
+         };
+-        const { base } = server;
+-        if (anew) {
+-            if (!server.knowsAnew)
+-                return [400, '{"message":"Not a question for the database"}'];
+-            base.close();
+-            for (const beside of ['-wal', '-shm', ''])
+-                rmSync(`${file}${beside}`, { force: true });
+-            server.base = open();
+-            server.anew++;
+-            return [200, '{}'];
+-        }
+-        server.asked.push(s);
++        asked.push(s);
+         // Only the worker that opened a transaction goes on with it; anyone
+         // who starts anew undoes what was left open.
+         if (t && !(base.inTransaction && w === last)) return [409, '{}'];
+@@ -1123,10 +828,10 @@ function phoneServer(file: string) {
+             return [200, JSON.stringify(run(s, values))];
+         } catch (error) {
+             const { message } = error as Error;
+-            return [500, JSON.stringify({ message })];
++            return [400, JSON.stringify({ message })];
+         }
+-    }
+-    return server;
++    };
++    return { base, asked, answer };
+ }
+ 
+ /**
+@@ -1143,11 +848,7 @@ class OneQueueChannel {
+ /** What the pages' workers left for later. */
+ const timers: number[] = [];
+ 
+-function phonePage(
+-    bundle: string,
+-    server: ReturnType<typeof phoneServer>,
+-    indexedDB?: unknown
+-) {
++function phonePage(bundle: string, server: ReturnType<typeof phoneServer>) {
+     let toWorker: (event: { data: unknown }) => void = () => undefined;
+     const waiting = new Map<number, (answer: Answer) => void>();
+     const told: DbOperationEvent[] = [];
+@@ -1205,7 +906,6 @@ function phonePage(
+         },
+         clearTimeout: (id: number) => clearTimeout(id),
+         structuredClone,
+-        indexedDB,
+         addEventListener: (_kind: string, heard: typeof toWorker) => {
+             toWorker = heard;
+         },
+diff --git a/apps/electron-backend/src/app/workers/phone/phone-worker.ts b/apps/electron-backend/src/app/workers/phone/phone-worker.ts
+index 68173b928..55fdef755 100644
+--- a/apps/electron-backend/src/app/workers/phone/phone-worker.ts
++++ b/apps/electron-backend/src/app/workers/phone/phone-worker.ts
+@@ -16,11 +16,7 @@ import '../../events/database/recently-viewed.events';
+ import '../../events/database/xtream.events';
+ import { keepListsInBase, stopKeepingLists } from './phone-kept-lists';
+ import { handlers, ipcMain } from './phone-main-process';
+-import {
+-    getWorkerDatabase,
+-    getWorkerSqlite,
+-    isBaseGone,
+-} from './phone-worker-connection';
++import { getWorkerDatabase } from './phone-worker-connection';
+ 
+ /**
+  * The worker of the phone's page (4.12, build-phone-worker.js): the PC's
+@@ -36,18 +32,9 @@ declare const self: {
+ };
+ 
+ // The phone's own, beside the PC's: the lists its page already keeps.
+-ipcMain.handle(PHONE_KEEP_LISTS, async (_event, asked) => {
+-    const keep = async () =>
+-        keepListsInBase(await getWorkerDatabase(), asked as PhoneListsToKeep);
+-    const base = getWorkerSqlite();
+-    try {
+-        return await keep();
+-    } catch (error) {
+-        if (!isBaseGone(base)) throw error;
+-        // Damaged under them (4.17): whole, in the new one.
+-        return keep();
+-    }
+-});
++ipcMain.handle(PHONE_KEEP_LISTS, async (_event, asked) =>
++    keepListsInBase(await getWorkerDatabase(), asked as PhoneListsToKeep)
++);
+ ipcMain.handle(PHONE_STOP_LISTS, () => stopKeepingLists());
+ 
+ /** What the handlers ask of the page that sent the request. */
+diff --git a/libs/shared/database/src/lib/connection.ts b/libs/shared/database/src/lib/connection.ts
+index c45a08724..3206efb45 100644
+--- a/libs/shared/database/src/lib/connection.ts
++++ b/libs/shared/database/src/lib/connection.ts
+@@ -71,11 +71,7 @@ import {
+     markSchemaGeneration,
+     tooRecentDatabaseHandler,
+ } from './schema-generation';
+-import {
+-    everyStepPasses,
+-    noteSchemaStepFailed,
+-    setUpSchemaUnlessWhole,
+-} from './schema-whole';
++import { noteSchemaStepFailed, setUpSchemaUnlessWhole } from './schema-whole';
+ 
+ export type DatabaseInstance = BetterSQLite3Database<typeof schema>;
+ 
+@@ -1508,7 +1504,9 @@ function runMigrations(sqliteDb: Database.Database): void {
+ 
+ /**
+  * The tables and their migrations, on an open and writable connection: by the
+- * PC's app unless its base says its schema is whole (schema-whole.ts).
++ * PC's app unless its base says its schema is whole (schema-whole.ts), and by
++ * the phone's worker when its base is not of this generation
++ * (phone-worker-connection.ts).
+  */
+ export function setUpDatabaseSchema(connection: Database.Database): void {
+     createTables(connection);
+@@ -1517,22 +1515,6 @@ export function setUpDatabaseSchema(connection: Database.Database): void {
+     markSchemaGeneration(connection);
+ }
+ 
+-/**
+- * The same by the phone's worker, when its base is not of this generation
+- * (phone-worker-connection.ts). False when a step failed: the base keeps its
+- * old generation, and the worker says what becomes of it (4.17).
+- */
+-export function setUpWholeDatabaseSchema(
+-    connection: Database.Database
+-): boolean {
+-    const whole = everyStepPasses(() => {
+-        createTables(connection);
+-        runMigrations(connection);
+-    });
+-    if (whole) markSchemaGeneration(connection);
+-    return whole;
+-}
+-
+ export interface DatabaseOptions {
+     /** Open database in read-only mode (for agent-backend) */
+     readonly?: boolean;
+diff --git a/libs/shared/database/src/lib/database-file-guard.spec.ts b/libs/shared/database/src/lib/database-file-guard.spec.ts
+index 34b6a56dd..614a96ab5 100644
+--- a/libs/shared/database/src/lib/database-file-guard.spec.ts
++++ b/libs/shared/database/src/lib/database-file-guard.spec.ts
+@@ -144,16 +144,6 @@ describe('database file guard', () => {
+             false
+         );
+         expect(isTransientDatabaseError(new TypeError('x'))).toBe(false);
+-        // Its text alone, from another thread or from the phone's app (4.17).
+-        for (const [text, passes] of [
+-            ['Error code: 13, message: database or disk is full', true],
+-            ['database is locked', true],
+-            ['disk I/O error', true],
+-            ['UNIQUE constraint failed: content.category_id', false],
+-            ['database disk image is malformed', false],
+-        ] as const) {
+-            expect(isTransientDatabaseError(new Error(text))).toBe(passes);
+-        }
+     });
+ });
+ 
+diff --git a/libs/shared/database/src/lib/database-file-guard.ts b/libs/shared/database/src/lib/database-file-guard.ts
+index d45f06c18..24f60f3c3 100644
+--- a/libs/shared/database/src/lib/database-file-guard.ts
++++ b/libs/shared/database/src/lib/database-file-guard.ts
+@@ -108,19 +108,15 @@ export function isDatabaseDamageError(error: unknown): boolean {
+ /**
+  * An error that says nothing about the base itself: another connection holds
+  * it, the disk is full or read-only, the file will not open. Such a base is
+- * never set aside — it is most likely whole. By its text when it has no code,
+- * as above: the phone's app gives nothing else (4.17).
++ * never set aside — it is most likely whole.
+  */
+ export function isTransientDatabaseError(error: unknown): boolean {
+     const code = (error as { code?: unknown } | null)?.code;
+-    if (typeof code === 'string') {
+-        return /^SQLITE_(BUSY|LOCKED|IOERR|FULL|CANTOPEN|PERM|READONLY|NOMEM|INTERRUPT|PROTOCOL|AUTH)/.test(
++    return (
++        typeof code === 'string' &&
++        /^SQLITE_(BUSY|LOCKED|IOERR|FULL|CANTOPEN|PERM|READONLY|NOMEM|INTERRUPT|PROTOCOL|AUTH)/.test(
+             code
+-        );
+-    }
+-    const message = error instanceof Error ? error.message : String(error);
+-    return /database (table )?is locked|disk I\/O error|database or disk is full|unable to open database file|attempt to write a readonly database|out of memory/i.test(
+-        message
++        )
+     );
+ }
+ 
+diff --git a/libs/shared/database/src/lib/schema-whole.ts b/libs/shared/database/src/lib/schema-whole.ts
+index fb921c259..2a951b2fd 100644
+--- a/libs/shared/database/src/lib/schema-whole.ts
++++ b/libs/shared/database/src/lib/schema-whole.ts
+@@ -60,13 +60,6 @@ export function noteSchemaStepFailed(): void {
+     failedSteps += 1;
+ }
+ 
+-/** Runs `setUp`: true when each of its steps passed. */
+-export function everyStepPasses(setUp: () => void): boolean {
+-    failedSteps = 0;
+-    setUp();
+-    return failedSteps === 0;
 -}
 -
  /**
-  * Once the new lists are written: everything goes on under the new numbers,
-  * all or nothing, from what is stored at this instant. Each is renamed at the
-@@ -239,11 +206,22 @@ export function followReplacedTitles(
-     replaced: readonly ReplacedTitle[]
- ): boolean {
-     if (replaced.length === 0) return false;
--    return allOrNothing(() => {
-+    const storage = createBrowserUserDataStorage();
-+    const before = new Map<string, string | null>();
-+    try {
-+        for (const key of Object.values(XTREAM_USER_DATA_KEYS))
-+            before.set(key, storage.getItem(key));
-         const to = new Map(replaced.map((title) => [title.from, title.to]));
-         moveCollections(playlistId, type, to);
-         movePositions(playlistId, type, to);
--    });
-+        return true;
-+    } catch {
-+        // No room: as he had it.
-+        for (const [key, text] of before)
-+            if (text === null) storage.removeItem(key);
-+            else storage.setItem(key, text);
-+        return false;
-+    }
- }
- 
- function moveCollections(
-@@ -333,7 +311,11 @@ function movePositions(
-                 : { seriesXtreamId: id }),
-         };
-     });
--    saveHisPositions({ ...all, [playlistId]: latestPositions(moved) });
-+    writeXtreamUserDataMap(
-+        createBrowserUserDataStorage(),
-+        XTREAM_USER_DATA_KEYS.playbackPositions,
-+        { ...all, [playlistId]: latestPositions(moved) }
-+    );
- }
- 
- /** The open screens read his lists again. */
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog.spec-helpers.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog.spec-helpers.ts
-index cc581d6d1..5b49d6691 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog.spec-helpers.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog.spec-helpers.ts
-@@ -17,8 +17,6 @@ import {
-     XtreamApiService,
-     type XtreamCredentials,
- } from '../services/xtream-api.service';
--import { createXtreamDetailsAnswerCache } from '../stores/xtream-details-request-guard';
--import { XtreamKeptSheets } from '../stores/xtream-kept-sheets';
- import type { PwaCatalogStore } from './pwa-catalog-cache';
- import {
-     PWA_CATALOG_RELOAD_GATE,
-@@ -217,11 +215,6 @@ export function loadCatalogPage({
-                 },
-             },
-             { provide: PWA_CATALOG_STORE, useValue: store },
--            // The sheets opened since the page started: none.
--            {
--                provide: XtreamKeptSheets,
--                useValue: { answers: createXtreamDetailsAnswerCache() },
--            },
-             ...(gate
-                 ? [{ provide: PWA_CATALOG_RELOAD_GATE, useValue: gate }]
-                 : []),
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
-index 481d567e4..745081f05 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
-@@ -7,8 +7,6 @@ import {
-     Injector,
- } from '@angular/core';
- import {
--    type AccountTakeoverChoice,
--    type AccountTakeoverPreview,
-     type VodSourceCandidateRow,
-     AURORA_CATALOG_PATH,
-     type AuroraCatalogType,
-@@ -1610,33 +1608,6 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
-         return counts ?? null;
+  * Runs `setUp` unless the base already says its schema is whole. True when it
+  * ran.
+@@ -79,7 +72,9 @@ export function setUpSchemaUnlessWhole(
+     // No mark until this setup ends well: the old one would fit again if the
+     // base went back to the objects it had, a failed step never tried again.
+     forgetWholeSchema(connection);
+-    if (everyStepPasses(setUp)) {
++    failedSteps = 0;
++    setUp();
++    if (failedSteps === 0) {
+         connection.pragma(`application_id = ${schemaMark(connection)}`);
      }
- 
--    /**
--     * 4.69: « Reprendre depuis un autre compte » in the phone app, which has
--     * no PC (`provider-account-takeover`). Both reject: the box says it.
--     */
--    async previewTakeover(
--        from: string,
--        to: string
--    ): Promise<AccountTakeoverPreview> {
--        const [takeover, { store }] = await Promise.all([
--            import('./provider-account-takeover'),
--            this.auroraCatalogKit(),
--        ]);
--        return takeover.previewPhoneTakeover(this, store, from, to);
--    }
--
--    async applyTakeover(
--        from: string,
--        to: string,
--        choices: readonly AccountTakeoverChoice[]
--    ): Promise<void> {
--        const [takeover, { store }] = await Promise.all([
--            import('./provider-account-takeover'),
--            this.auroraCatalogKit(),
--        ]);
--        await takeover.applyPhoneTakeover(this, store, from, to, choices);
--    }
--
-     /**
-      * 4.15: « Préparer » in the phone app, the provider asked at once
-      * (`provider-catalog-now`). `null`: it could not be. Never throws.
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster-phone.scss b/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster-phone.scss
-index 77fb3e7e8..9cc8e870d 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster-phone.scss
-+++ b/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster-phone.scss
-@@ -70,32 +70,6 @@
-         position: relative;
-     }
- 
--    // The links under the cards: « Ajouter un compte » and the cards' hint on
--    // the first line, each of the others alone on its own, 48 px from one to
--    // the next under the finger (4.69: « Reprendre depuis un autre compte »
--    // does not fit beside them).
--    .add-row {
--        display: grid;
--        grid-template-columns: auto minmax(0, 1fr);
--        gap: 30px 8px;
--    }
--
--    .add-row__sep,
--    .add-row__gap {
--        display: none;
--    }
--
--    .add-row__hint {
--        grid-column: 2;
--        grid-row: 1;
--        justify-self: end;
--    }
--
--    .add-row__clean {
--        grid-column: 1 / -1;
--        justify-self: start;
--    }
--
-     // `.mois` 16 px under the head; `.fin` 15 px, 8 px under it.
-     .poster__big {
-         margin-top: 16px;
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.ts
-index ef39b9d3a..2f6420e4e 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.ts
-@@ -117,7 +117,7 @@ export class AccountPosterComponent {
-     readonly others = input<readonly PlaylistMeta[]>([]);
-     /** Préparer re-imports the catalogue; IPTVnator offers it for Xtream accounts. */
-     readonly canPrepare = input(false);
--    /** Idea 159: his things are on this PC, or this phone, where one account can take them from another. */
-+    /** Idea 159: his things are on this PC, where one account can take them from another. */
-     readonly canTakeOver = input(false);
-     /** A refresh, an import or a delete holds the account: Préparer and the bin wait. */
-     readonly busy = input(false);
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/account-takeover-dialog.component.scss b/libs/workspace/shell/feature/src/lib/workspace-sources/account-takeover-dialog.component.scss
-index 28abd44b8..aefd1d168 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-sources/account-takeover-dialog.component.scss
-+++ b/libs/workspace/shell/feature/src/lib/workspace-sources/account-takeover-dialog.component.scss
-@@ -183,24 +183,3 @@
-         gap: 6px;
-     }
- }
--
--// Under a finger, 48 px each (the mobile app, 3.31). The row of accounts
--// slides, so it cuts what sticks out of it past its own 4 px; `::after` is
--// already the bold name's.
--@media (hover: none) and (pointer: coarse) {
--    .takeover__choice {
--        min-height: 48px;
--    }
--
--    .takeover__accounts button {
--        position: relative;
--        justify-content: center;
--        min-height: 40px;
--
--        &::before {
--            content: '';
--            position: absolute;
--            inset: -4px 0;
--        }
--    }
--}
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/account-takeover-dialog.component.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/account-takeover-dialog.component.spec.ts
-index f67aab8b6..81f5c37cc 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-sources/account-takeover-dialog.component.spec.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-sources/account-takeover-dialog.component.spec.ts
-@@ -93,10 +93,7 @@ describe('AccountTakeoverDialogComponent (idea 159)', () => {
-         await fixture.whenStable();
-         fixture.detectChanges();
-     };
--    async function open(
--        from: readonly PlaylistMeta[] = [OLD],
--        more: object = {}
--    ) {
-+    async function open(from: readonly PlaylistMeta[] = [OLD]) {
-         TestBed.configureTestingModule({
-             imports: [
-                 AccountTakeoverDialogComponent,
-@@ -104,10 +101,7 @@ describe('AccountTakeoverDialogComponent (idea 159)', () => {
-                 TranslateModule.forRoot(),
-             ],
-             providers: [
--                {
--                    provide: MAT_DIALOG_DATA,
--                    useValue: { to: TO, from, ...more },
--                },
-+                { provide: MAT_DIALOG_DATA, useValue: { to: TO, from } },
-                 { provide: MatDialogRef, useValue: dialog },
-             ],
-         }).overrideProvider(MatSnackBar, { useValue: snackBar });
-@@ -209,30 +203,6 @@ describe('AccountTakeoverDialogComponent (idea 159)', () => {
-         stop();
-     });
- 
--    it('in the phone app, asks the phone itself, never a PC (4.69)', async () => {
--        Object.assign(window, { electron: undefined });
--        const phone = {
--            previewTakeover: jest.fn().mockResolvedValue(PREVIEW),
--            applyTakeover: jest.fn().mockResolvedValue(undefined),
--        };
--        await open([OLD], { phone });
--        await settle();
--        expect(phone.previewTakeover.mock.calls).toEqual([['old', 'new']]);
--        take().click();
--        await settle();
--        expect(phone.applyTakeover.mock.calls).toEqual([
--            [
--                'old',
--                'new',
--                [
--                    { type: 'movie', from: 16, to: 506 },
--                    { type: 'movie', from: 14, to: 504 },
--                ],
--            ],
--        ]);
--        expect(dialog.close).toHaveBeenCalledWith(true);
--    });
--
-     it('reads the account he picks, and drops the answer about the one he left', async () => {
-         const answers = new Map<
-             string,
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/account-takeover-dialog.component.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/account-takeover-dialog.component.ts
-index 1cfe6bb87..fe185bbc1 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-sources/account-takeover-dialog.component.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-sources/account-takeover-dialog.component.ts
-@@ -13,7 +13,6 @@ import { MatMenuModule } from '@angular/material/menu';
- import { MatProgressBarModule } from '@angular/material/progress-bar';
- import { MatSnackBar } from '@angular/material/snack-bar';
- import { TranslatePipe, TranslateService } from '@ngx-translate/core';
--import type { PwaXtreamDataSource } from '@iptvnator/portal/xtream/data-access';
- import { announceActivityChange } from '@iptvnator/services/activity-changes';
- import type {
-     AccountTakeoverCandidate,
-@@ -35,11 +34,6 @@ export interface AccountTakeoverDialogData {
-     readonly to: PlaylistMeta;
-     /** Those he may take from, the one ending first at the head. */
-     readonly from: readonly PlaylistMeta[];
--    /** In the phone app, without a PC: his things are on the phone (4.69). */
--    readonly phone?: Pick<
--        PwaXtreamDataSource,
--        'previewTakeover' | 'applyTakeover'
--    >;
- }
- 
- const KEY = 'WORKSPACE.SOURCES.TAKEOVER.';
-@@ -120,10 +114,10 @@ export class AccountTakeoverDialogComponent {
-         this.choices.set(new Map());
-         this.error.set(null);
-         try {
--            const { phone, to } = this.data;
--            const preview = await (phone
--                ? phone.previewTakeover(from._id, to._id)
--                : window.electron.dbPreviewAccountTakeover(from._id, to._id));
-+            const preview = await window.electron.dbPreviewAccountTakeover(
-+                from._id,
-+                this.data.to._id
-+            );
-             // He chose another account, or closed the box, in the meantime.
-             if (request !== this.request) return;
-             this.choices.set(
-@@ -155,24 +149,21 @@ export class AccountTakeoverDialogComponent {
-         this.saving.set(true);
-         this.error.set(null);
-         this.dialog.disableClose = true;
--        const choices = preview.doubtful
--            .map((title) => ({
--                type: title.type,
--                from: title.xtreamId,
--                to: this.choices().get(this.keyOf(title)) ?? null,
--            }))
--            .filter(
--                (choice): choice is AccountTakeoverChoice => choice.to !== null
--            );
--        const { phone, to } = this.data;
-         try {
--            await (phone
--                ? phone.applyTakeover(this.from()._id, to._id, choices)
--                : window.electron.dbApplyAccountTakeover(
--                      this.from()._id,
--                      to._id,
--                      choices
--                  ));
-+            await window.electron.dbApplyAccountTakeover(
-+                this.from()._id,
-+                this.data.to._id,
-+                preview.doubtful
-+                    .map((title) => ({
-+                        type: title.type,
-+                        from: title.xtreamId,
-+                        to: this.choices().get(this.keyOf(title)) ?? null,
-+                    }))
-+                    .filter(
-+                        (choice): choice is AccountTakeoverChoice =>
-+                            choice.to !== null
-+                    )
-+            );
-         } catch {
-             this.error.set('write');
-             this.saving.set(false);
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.html b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.html
-index 5d2d125ff..434b9a630 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.html
-+++ b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.html
-@@ -10,7 +10,7 @@
-             [account]="account"
-             [others]="otherAccounts()"
-             [canPrepare]="canPrepareOpen() || phonePrepares()"
--            [canTakeOver]="canPrepareOpen() || phonePrepares()"
-+            [canTakeOver]="canPrepareOpen()"
-             [busy]="openAccountBusy()"
-             [catalogue]="openCatalogue()"
-             [deleteStep]="openAccountDeleteStep()"
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts
-index 78802731a..9f36b76f1 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts
-@@ -873,7 +873,6 @@ describe('WorkspaceSourcesComponent', () => {
-                 id: 'account-takeover',
-                 data: { to: page.openAccount(), from },
-             });
--            expect(open.mock.calls[0][1].data.phone).toBeUndefined();
- 
-             jest.spyOn(page, 'openAccountBusy').mockReturnValue(true);
-             await page.takeOver(from);
-@@ -1221,13 +1220,8 @@ describe('WorkspaceSourcesComponent', () => {
-                 it('asks the provider itself, the button held meanwhile; says what is new, « Voir » opens it; counts again', async () => {
-                     await openPage();
-                     expect(poster()?.canPrepare()).toBe(true);
--                    // His things are on this phone: the box asks it (4.69).
--                    expect(poster()?.canTakeOver()).toBe(true);
--                    const open = TestBed.inject(MatDialog).open as jest.Mock;
--                    await fixture.componentInstance.takeOver([PLAYLISTS[0]]);
--                    expect(open.mock.calls[0][1].data.phone).toBe(
--                        TestBed.inject(PwaXtreamDataSource)
--                    );
-+                    // Taking over another account writes in the PC's base.
-+                    expect(poster()?.canTakeOver()).toBe(false);
-                     expect(poster()?.busy()).toBe(false);
- 
-                     let came: (lists: unknown) => void = () => undefined;
-@@ -1344,7 +1338,6 @@ describe('WorkspaceSourcesComponent', () => {
-                 it('is not offered with the PC’s server, nor in a web page, nor for a Stalker portal', async () => {
-                     await openPage(true);
-                     expect(poster()?.canPrepare()).toBe(false);
--                    expect(poster()?.canTakeOver()).toBe(false);
- 
-                     fixture.destroy();
-                     fixture = TestBed.createComponent(
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts
-index 28df8670b..c7aa82dae 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts
-@@ -20,7 +20,6 @@ import { ActivatedRoute } from '@angular/router';
- import { Store } from '@ngrx/store';
- import { TranslatePipe, TranslateService } from '@ngx-translate/core';
- import { PlaylistActions, selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
--import { PwaXtreamDataSource } from '@iptvnator/portal/xtream/data-access';
- import { dialogSize } from '@iptvnator/ui/components';
- import {
-     keepSourcesChecked,
-@@ -396,14 +395,7 @@ export class WorkspaceSourcesComponent {
-         dialogs.open(AccountTakeoverDialogComponent, {
-             ...dialogSize('lg'),
-             id: 'account-takeover',
--            data: {
--                to,
--                from,
--                // 4.69: in the phone app, his things are on the phone.
--                ...(this.phonePrepares() && {
--                    phone: this.injector.get(PwaXtreamDataSource),
--                }),
--            },
-+            data: { to, from },
-         });
-     }
- 
+     return true;

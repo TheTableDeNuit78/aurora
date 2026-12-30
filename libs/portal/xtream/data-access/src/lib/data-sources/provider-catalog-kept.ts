@@ -7,7 +7,6 @@ import {
     type AuroraCatalogType,
     type XtreamCategory,
 } from '@iptvnator/shared/interfaces';
-import { keepPhoneMovedPictures } from '@iptvnator/shared/interfaces/moved-picture-sites';
 import type { XtreamCredentials } from '../services/xtream-api.service';
 import { forgetInTheBase, keepInTheBase } from './provider-catalog-base';
 import {
@@ -33,12 +32,6 @@ import {
 import { sameAsKept } from './provider-catalog-same';
 import { refuseShorter } from './provider-catalog-shorter';
 import { forgetHeardTitles } from './provider-heard-rows';
-import { searchMovedPictures } from './provider-moved-pictures';
-import {
-    announceReplacedTitles,
-    followReplacedTitles,
-    planReplacedTitles,
-} from './provider-replaced-titles';
 import type { XtreamCachedContentItem } from './pwa-cached-content';
 import {
     PWA_CATALOG_OBJECT_STORE,
@@ -145,18 +138,6 @@ function follow(
     following.lists.set(keyOf(lists.playlistId, lists.type), lists);
     void askDueAgain(owner, store, following);
     void keepInTheBase(owner, lists.playlistId, lists.type);
-    lookForMovedPictures(owner, store, lists.playlistId);
-}
-
-/** 4.66, behind what they show; whatever fails, the next lists search again. */
-function lookForMovedPictures(
-    owner: ProviderListsOwner,
-    store: PwaCatalogStore,
-    playlistId: string
-): void {
-    searchMovedPictures(owner, playlistId, (type, take) =>
-        readProviderLists(owner, store, playlistId, type, take)
-    ).catch(() => undefined);
 }
 
 /** One list after the other, each tried once: a failure waits for the next time. */
@@ -261,7 +242,6 @@ export function askProviderLists(
             return null;
         if (followed) followed.savedAt = Date.now();
         void keepInTheBase(owner, playlistId, type);
-        lookForMovedPictures(owner, store, playlistId);
         const items = normalizePwaCatalogContent(rows, type);
         // Left by the session meanwhile: its next opening reads them.
         if (owner.contentCache.has(`${playlistId}-${type}-content`))
@@ -286,32 +266,17 @@ async function keep(
 ): Promise<boolean> {
     if (categories.length === 0 || rows.length === 0) return false;
     const source = sourceOf(asked);
-    const database = await store.open?.();
-    // 4.25: whatever fails, the lists are kept.
-    const replaced = database
-        ? await planReplacedTitles(
-              database,
-              playlistId,
-              type,
-              source,
-              rows
-          ).catch(() => [])
-        : [];
-    // The film that plays may be one: its place is still told to its old number.
-    if (replaced.length > 0) await owner.catalogReloadGate();
     const playlist = await owner.getPlaylist(playlistId);
     if (!playlist || sourceOf(playlist) !== source) return false;
+    const database = await store.open?.();
     if (database) {
-        const written = await writeKept(
+        await writeKept(
             database,
             playlistId,
             type,
             { savedAt: Date.now(), source, categories },
             rows
         );
-        // At once: closed in between, the app would name his by the new lists.
-        const moved =
-            written && followReplacedTitles(playlistId, type, replaced);
         // The Home's newest titles, a few rows of them (3.42).
         await keepProviderRecent(
             database,
@@ -321,8 +286,6 @@ async function keep(
             categories,
             rows
         );
-        // Once this session holds the new lists too, which it does next.
-        if (moved) setTimeout(announceReplacedTitles);
     }
     return true;
 }
@@ -405,8 +368,8 @@ export async function keepProviderLists(
 
 /**
  * An account that leaves takes its lists with it, his categories (4.5) and the
- * copies he pinned there (4.34), the titles heard in it, by his PCs (4.7) and
- * by this phone (4.8), and its picture sites that moved (4.66).
+ * copies he pinned there (4.34), and the titles heard in it, by his PCs (4.7)
+ * and by this phone (4.8).
  */
 export async function forgetProviderLists(
     owner: ProviderListsOwner,
@@ -417,7 +380,6 @@ export async function forgetProviderLists(
     forgetPhoneCategories(storage, playlistId);
     forgetPhoneSourcePins(storage, playlistId);
     forgetHeardTitles(playlistId);
-    keepPhoneMovedPictures(storage, playlistId, null);
     // Behind: its titles leave the app's database one lot after the other.
     void forgetInTheBase(playlistId);
     const following = followings.get(owner);

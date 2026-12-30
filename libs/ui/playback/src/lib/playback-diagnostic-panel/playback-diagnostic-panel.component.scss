@@ -121,61 +121,6 @@
     display: none;
 }
 
-/* 4.25: a phone's dead channel, the one before and the one after each side of
- * the offer, as each side of Play. As close to it as its words allow: at the
- * card's edges, a phone on its side would hold them 300px away. */
-.web-player-diagnostic__offers--channels {
-    display: grid;
-    grid-template-columns: 48px minmax(0, max-content) 48px;
-    align-items: start;
-    justify-content: center;
-    gap: 8px;
-    margin-top: 20px;
-}
-
-.web-player-diagnostic__offers--channels
-    .web-player-diagnostic__recommendations {
-    grid-column: 2;
-    margin-top: 0;
-}
-
-/* 48px for a finger, centred on the 44px of the pill beside it. */
-.web-player-diagnostic__channel {
-    display: inline-flex;
-    width: 48px;
-    height: 48px;
-    grid-row: 1;
-    align-items: center;
-    justify-content: center;
-    margin: -2px 0 0;
-    padding: 0;
-    border: 0;
-    border-radius: 50%;
-    background: transparent;
-    color: var(--diagnostic-ink);
-    cursor: pointer;
-}
-
-/* Its own column, even with no offer between the two. */
-.web-player-diagnostic__channel:last-child {
-    grid-column: 3;
-}
-
-.web-player-diagnostic__channel:enabled:active {
-    background: rgb(238 238 242 / 8%);
-}
-
-.web-player-diagnostic__channel:disabled {
-    cursor: default;
-    opacity: 0.38;
-}
-
-.web-player-diagnostic__channel mat-icon {
-    width: 30px;
-    height: 30px;
-    font-size: 30px;
-}
-
 .web-player-diagnostic__alternatives {
     /* The diagnostic surface is always dark, independent of the application
      * theme. Map every source-row surface and foreground locally so light-theme
@@ -350,7 +295,6 @@
 
 .web-player-diagnostic__player-card:focus-visible
     .web-player-diagnostic__player-pill,
-.web-player-diagnostic__channel:focus-visible,
 .web-player-diagnostic__utility-button:focus-visible,
 .web-player-diagnostic__details summary:focus-visible {
     outline: 2px solid var(--app-focus-ring);

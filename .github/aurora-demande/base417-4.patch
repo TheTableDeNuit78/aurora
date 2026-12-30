@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/workers/phone/phone-worker.ts b/apps/electron-backend/src/app/workers/phone/phone-worker.ts
+index 68173b928..75b6eca69 100644
+--- a/apps/electron-backend/src/app/workers/phone/phone-worker.ts
++++ b/apps/electron-backend/src/app/workers/phone/phone-worker.ts
+@@ -43,7 +43,7 @@ ipcMain.handle(PHONE_KEEP_LISTS, async (_event, asked) => {
+     try {
+         return await keep();
+     } catch (error) {
+-        if (!isBaseGone(base)) throw error;
++        if (base) throw error;
+         // Damaged under them (4.17): whole, in the new one.
+         return keep();
+     }

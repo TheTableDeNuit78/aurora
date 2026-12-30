@@ -1,10 +1,5 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import * as schema from '@iptvnator/shared/database/schema';
-import {
-    LostTitles,
-    type NamedTitle,
-    type ReplacedTitle,
-} from '@iptvnator/shared/interfaces/replaced-titles';
 import type { AppDatabase } from '../database.types';
 import { chunkValues } from './operation-control';
 import {
@@ -17,18 +12,42 @@ import {
     recordRecoveredHistory,
     takeRecoveredHistory,
 } from './xtream-history-recovery';
+import {
+    namesItsYear,
+    onlyRelabelled,
+    wholeTitleKey,
+} from './xtream-title-names';
 
 /**
- * Idea 126: his favourite, where he stopped and his history follow a title
- * the provider puts back under another number. Its rule, the phone's too:
- * `replaced-titles`; here, what the base holds of his.
- *
- * A list of titles, in memory or in the base: only what is asked is read.
+ * Idea 126 (Hugo, 22 Dec 2026): a title the provider takes out and puts back
+ * under another number is found again by itself — his favourite, where he
+ * stopped and his history follow it — instead of « Absent du catalogue
+ * actuel ». Everything of his is kept under the provider's number, so the
+ * daily update looks, for each title of his whose number is gone or now names
+ * another one, for its whole name in the new list:
+ * - borne by one number only: the title goes on under that one;
+ * - borne by two (13.3 % of his films, counted on 23 Dec 2026) or by none:
+ *   nothing moves, as before. Never a guess;
+ * - borne by another copy that was there already, his own only labelled anew
+ *   (« Heat (1995) » is now « Heat (1995) 4K »): it stays on the one he chose.
+ * A film's name must hold its year (94.9 % do): « Heat » alone may be another
+ * film. A series or a channel needs none (0.7 % of his series share a name).
  */
+export interface NamedTitle {
+    readonly xtreamId: number;
+    readonly title: string;
+}
+
+/** A list of titles, in memory or in the base: only what is asked is read. */
 export interface NamedTitles {
     all(): Iterable<NamedTitle>;
     /** The rows that bear one of these numbers. */
     numbered(xtreamIds: ReadonlySet<number>): Iterable<NamedTitle>;
+}
+
+export interface ReplacedTitle {
+    readonly from: number;
+    readonly to: number;
 }
 
 interface HisTitle {
@@ -146,7 +165,7 @@ export function planReplacedTitles(
     type: CatalogType,
     kept: Pick<NamedTitles, 'numbered'>,
     incoming: NamedTitles
-): readonly ReplacedTitle[] {
+): ReplacedTitle[] {
     const remembered = readGoneTitles(db, playlistId);
     const others = remembered.filter((title) => title.type !== type);
     const his = hisTitles(
@@ -158,25 +177,60 @@ export function planReplacedTitles(
     );
     if (his.size === 0) return [];
 
-    const lost = new LostTitles(
-        type,
-        his,
-        incoming.numbered(new Set(his.keys()))
+    const listed = new Map<number, string>();
+    const sameName = new Set<number>();
+    for (const { xtreamId, title } of incoming.numbered(new Set(his.keys()))) {
+        const mine = his.get(xtreamId);
+        if (!mine) continue;
+        listed.set(xtreamId, title);
+        if (wholeTitleKey(mine.title) === wholeTitleKey(title))
+            sameName.add(xtreamId);
+    }
+    const lost = [...his].filter(([xtreamId]) => !sameName.has(xtreamId));
+
+    const bearers = new Map<string, Set<number>>();
+    for (const [, { title }] of lost)
+        if (type !== 'movie' || namesItsYear(title))
+            bearers.set(wholeTitleKey(title), new Set());
+    if (bearers.size > 0)
+        for (const { xtreamId, title } of incoming.all())
+            bearers.get(wholeTitleKey(title))?.add(xtreamId);
+    // The name each of those numbers had until now, if it was there already.
+    const alone = new Set(
+        [...bearers.values()].flatMap((numbers) =>
+            numbers.size === 1 ? [...numbers] : []
+        )
     );
-    if (lost.searched) lost.look(incoming.all());
-    const alone = lost.alone();
-    const { replaced, found, missing } = lost.settle(
-        alone.size > 0 ? kept.numbered(alone) : []
-    );
-    // Past what is kept, the found ones go first: they are about to follow.
-    const leaving = [...found, ...missing].map(
-        ([xtreamId, { title, viewedAt }]): GoneTitle => ({
+    const before = new Map<number, string>();
+    if (alone.size > 0)
+        for (const { xtreamId, title } of kept.numbered(alone))
+            before.set(xtreamId, wholeTitleKey(title));
+
+    const replaced: ReplacedTitle[] = [];
+    const found: GoneTitle[] = [];
+    const missing: GoneTitle[] = [];
+    for (const [xtreamId, { title, viewedAt }] of lost) {
+        const name = wholeTitleKey(title);
+        const numbers = bearers.get(name);
+        const to = numbers?.size === 1 ? [...numbers][0] : undefined;
+        if (
+            to !== undefined &&
+            before.get(to) === name &&
+            onlyRelabelled(title, listed.get(xtreamId))
+        )
+            continue;
+        if (to !== undefined) replaced.push({ from: xtreamId, to });
+        // Its number still listed, and its name nowhere else: only relabelled.
+        else if (listed.has(xtreamId)) continue;
+        (to === undefined ? missing : found).push({
             type,
             xtreamId,
             title,
             viewedAt,
-        })
-    );
+        });
+    }
+    // Past what is kept, the found ones go first: they are about to follow.
+    const leaving = [...found, ...missing];
     if (leaving.length > 0 || remembered.length > others.length)
         db.transaction((tx) =>
             writeGoneTitles(tx, playlistId, [...others, ...leaving])

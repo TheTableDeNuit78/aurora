@@ -390,15 +390,6 @@
             "@iptvnator/shared/interfaces/age-rating": [
                 "libs/shared/interfaces/src/age-rating.ts"
             ],
-            "@iptvnator/shared/interfaces/moved-picture-sites": [
-                "libs/shared/interfaces/src/lib/moved-picture-sites.ts"
-            ],
-            "@iptvnator/shared/interfaces/replaced-titles": [
-                "libs/shared/interfaces/src/lib/replaced-titles.ts"
-            ],
-            "@iptvnator/shared/interfaces/account-takeover-match": [
-                "libs/shared/interfaces/src/lib/account-takeover-match.ts"
-            ],
             "@iptvnator/shared/interfaces/phone-list-reader": [
                 "libs/shared/interfaces/src/lib/phone-list-reader.ts"
             ],

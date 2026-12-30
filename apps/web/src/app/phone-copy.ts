@@ -1,9 +1,6 @@
 import { PHONE_TMDB_BASE, phoneApp } from '@iptvnator/shared/interfaces';
 import { askPhoneApp } from './phone-ask';
 
-/** Awaited at the same moment as the copy: in its chunk. */
-export { showMovedPictures } from './phone-moved-pictures';
-
 /** Written with each copy: the databases there were. Gone, so is the rest. */
 const MARK_KEY = 'aurora.copied';
 /** Asked for again: the provider's catalog (`pwa-catalog-cache.ts`), TMDB's sheets. */

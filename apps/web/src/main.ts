@@ -67,15 +67,11 @@ const phoneFilm =
         : undefined;
 
 // The phone app's copy of what the page keeps (`SettingsCopy.java`): put back
-// before anything opens a database, when Android emptied the page. With it, the
-// pictures whose site moved (4.66), before the first one is asked.
+// before anything opens a database, when Android emptied the page.
 const phoneCopy =
     'AuroraPhone' in window
         ? import('./app/phone-copy')
-              .then(({ openPhoneCopy, showMovedPictures }) => {
-                  showMovedPictures(window);
-                  return openPhoneCopy(window);
-              })
+              .then(({ openPhoneCopy }) => openPhoneCopy(window))
               .catch(() => undefined)
         : undefined;
 

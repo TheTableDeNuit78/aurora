@@ -639,10 +639,7 @@ export interface IXtreamDataSource {
         playlistId: string
     ): Promise<KeptXtreamDetailAnswer[]>;
 
-    /**
-     * C145 d1: keeps a sheet's answer, its TMDB merge, or an opening. The page
-     * keeps none: a series' answer renumbers its episodes begun (4.25).
-     */
+    /** C145 d1: keeps a sheet's answer, its TMDB merge, or an opening. */
     keepDetailAnswer?(entry: XtreamDetailAnswerWrite): void;
 
     /**

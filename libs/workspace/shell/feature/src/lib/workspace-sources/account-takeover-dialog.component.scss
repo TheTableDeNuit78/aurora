@@ -183,24 +183,3 @@
         gap: 6px;
     }
 }
-
-// Under a finger, 48 px each (the mobile app, 3.31). The row of accounts
-// slides, so it cuts what sticks out of it past its own 4 px; `::after` is
-// already the bold name's.
-@media (hover: none) and (pointer: coarse) {
-    .takeover__choice {
-        min-height: 48px;
-    }
-
-    .takeover__accounts button {
-        position: relative;
-        justify-content: center;
-        min-height: 40px;
-
-        &::before {
-            content: '';
-            position: absolute;
-            inset: -4px 0;
-        }
-    }
-}
