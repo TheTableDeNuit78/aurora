@@ -1,14 +1,13 @@
 diff --git a/apps/electron-backend/src/app/services/hosted-pc-said.ts b/apps/electron-backend/src/app/services/hosted-pc-said.ts
-index e63f70239..c1a516c10 100644
+index 37e2d1b60..eeb940bc1 100644
 --- a/apps/electron-backend/src/app/services/hosted-pc-said.ts
 +++ b/apps/electron-backend/src/app/services/hosted-pc-said.ts
-@@ -30,8 +30,7 @@ export const hostedPcLive = {
-             },
-             onChange: (listener) => {
+@@ -33,7 +33,7 @@ export const hostedPcLive = {
                  hostedPcStops.onChange(listener);
--                hostedPcFilm.onChange(listener);
--            },
-+                    },
+                 hostedPcFilm.onChange(listener);
+             },
+-            take: () => hostedPcFilm.letGo(page()),
++            take: () => hostedPcFilm.take(page()),
          });
          pcLive.onHeard(() => void refresh().catch(() => undefined));
      },

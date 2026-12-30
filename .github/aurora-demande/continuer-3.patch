@@ -1,0 +1,13 @@
+diff --git a/libs/shared/firebase-backup/src/lib/live-places.ts b/libs/shared/firebase-backup/src/lib/live-places.ts
+index 482126b4e..965bb6f0c 100644
+--- a/libs/shared/firebase-backup/src/lib/live-places.ts
++++ b/libs/shared/firebase-backup/src/lib/live-places.ts
+@@ -106,7 +106,7 @@ export const liveGivenOf = (device: string): string =>
+ export const isLiveAsk = (
+     [device, slot]: readonly string[],
+     deviceId: string
+-): boolean => slot === ASK && device === firebaseKey(deviceId);
++): boolean => slot === ASK && (device !== '' || device === firebaseKey(deviceId));
+ 
+ /** Who asks, and when by Firebase's clock: that ask alone. */
+ export interface LiveAsk {

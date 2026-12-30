@@ -196,7 +196,7 @@ const playingRelay = createPlayingRelay({
     beside: hostedPcLive.elsewhere,
     log: (message) => console.warn(message),
 });
-hostedPcLive.link(() => playingRelay.refresh());
+hostedPcLive.link(() => playingRelay.refresh(), mainPage);
 
 /** C249 b: the TV from the phone (`hosted-tv-relay.ts`). */
 const hostedTv = createHostedTv({

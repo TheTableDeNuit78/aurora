@@ -8,12 +8,17 @@ import {
 import {
     listenToXtreamUserDataEdits,
     LIVE_ELSEWHERE,
+    LIVE_PC_FILM,
+    type LivePcFilm,
 } from '@iptvnator/services';
 import { phoneApp } from '@iptvnator/shared/interfaces';
 import type { PhoneFirebaseService } from './phone-firebase.service';
 
 /** The first screen first; what is read waits for a quiet moment besides. */
 const START_MS = 5_000;
+
+/** The film his PC plays: he may have opened the app for it. */
+const PC_FILM_MS = 1_500;
 
 /** Leaving pauses the film: its place is written a moment after that word. */
 const LAST_PLACE_MS = 500;
@@ -26,7 +31,8 @@ const LAST_PLACE_MS = 500;
  * category, one of his lists leave as he changes them, and before the app goes
  * behind: the page stays awake until they have (5.2); his PCs' come as he makes
  * them there, while the app is on screen (5.1). What he plays here is told to
- * his PCs, and theirs asked before « Compte plein » would show (5.1).
+ * his PCs, and theirs asked before « Compte plein » would show, and for the
+ * Home's « Sur ton PC — Continuer ici » (5.1).
  * Everything else loads with the first of them (`phone-firebase`,
  * `phone-heard`, `phone-outgoing`, `phone-listening`, `phone-playing`).
  */
@@ -39,6 +45,24 @@ export function providePhoneHeardTitles(): EnvironmentProviders {
                 return phoneApp()
                     ? async () => (await playing(injector)).ask()
                     : null;
+            },
+        },
+        {
+            provide: LIVE_PC_FILM,
+            useFactory: (): LivePcFilm | null => {
+                if (!phoneApp()) return null;
+                const injector = inject(EnvironmentInjector);
+                let shown: Promise<unknown> | null = null;
+                return {
+                    read: async () => {
+                        shown ??= new Promise((resolve) =>
+                            setTimeout(resolve, PC_FILM_MS)
+                        );
+                        await shown;
+                        return (await playing(injector)).pcFilm();
+                    },
+                    take: async () => (await playing(injector)).takePcFilm(),
+                };
             },
         },
         provideAppInitializer(start),

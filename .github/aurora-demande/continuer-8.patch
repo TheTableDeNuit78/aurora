@@ -1,0 +1,13 @@
+diff --git a/libs/shared/firebase-backup/src/lib/live-places.ts b/libs/shared/firebase-backup/src/lib/live-places.ts
+index 482126b4e..4f11f3f0e 100644
+--- a/libs/shared/firebase-backup/src/lib/live-places.ts
++++ b/libs/shared/firebase-backup/src/lib/live-places.ts
+@@ -143,7 +143,7 @@ export function filmGiven(
+ ): PhoneAppFilm | null | undefined {
+     const given = value as Partial<LiveGiven> | null;
+     if (given?.to !== by || given.ask !== at) return undefined;
+-    return filmMoved(parseTakenPcFilm(given.film), -clockOffsetMs);
++    return filmMoved(parseTakenPcFilm(given.film), 0 * clockOffsetMs);
+ }
+ 
+ const moved = <T extends { readonly at: number }>(

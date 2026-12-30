@@ -1,28 +1,48 @@
 {
- "source": "afd098dadc0533a8414cc7dad489a4bd6bec4ad7",
+ "source": "0ef67dc8140f091fa1deb5963365a53b3bd42d2c",
  "lots": [
   "commit",
-  "pas9-fausses.cjs"
+  "pas10-fausses.cjs",
+  "pas9-rejouees.cjs",
+  "perdu-e2e.json"
  ],
- "base": "33233cef53ef891cb7330ff2365d2b14aac521ea",
+ "base": "3fdf71d86b8d9065dde34953bec6085ee32bb7a2",
  "copie": null,
- "verts": [],
- "fausses": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/firebase-import-offer.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [
+    "5-3-telephone-perdu-apres.png"
+   ],
+   "captures": "apres"
+  }
+ ],
+ "fausses": [
+  {
+   "id": "perdu-ancien",
+   "e2e": "apps/electron-backend-e2e/src/firebase-import-offer.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "la page d'avant, sans la carte (l'image d'avant)",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/firebase-import-offer.e2e.ts",
+    "de": 272,
+    "a": 273
+   },
+   "images": [
+    "5-3-telephone-perdu-avant.png"
+   ],
+   "captures": "avant"
+  }
+ ],
  "petits": {
   "verts": [
    "apps/electron-backend/src/app/events/firebase-backup.events.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-listen-newest.spec.ts",
    "apps/electron-backend/src/app/services/firebase-backup/backup-listen-runner.spec.ts",
    "apps/electron-backend/src/app/services/firebase-backup/backup-listen-start.spec.ts",
    "apps/electron-backend/src/app/services/firebase-backup/backup-listen.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-runner.clock.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-runner.key-heard.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-runner.network.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-runner.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-service.network.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-service.password.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-service.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs-listen.sqlite.spec.ts",
    "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts",
    "apps/electron-backend/src/app/services/hosted-pc-film.spec.ts",
    "apps/electron-backend/src/app/services/hosted-pc-said.spec.ts",
@@ -32,229 +52,190 @@
    "apps/web/src/app/phone-firebase/phone-firebase.spec.ts",
    "apps/web/src/app/phone-firebase/phone-listening.spec.ts",
    "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts",
-   "apps/web/src/app/settings/settings-search-registry.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts"
+   "libs/services/src/lib/tv-cast.service.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "direct-1",
+    "id": "continuer-1",
     "specs": [
      "apps/electron-backend/src/app/services/firebase-backup/backup-listen-runner.spec.ts"
     ],
-    "tombe": "says it again each minute while it plays, whatever else is told; never twice what ended",
-    "dit": "la même chose redite repousse la minute"
+    "tombe": "« Continuer ici » on his phone: closes its film, says so, then gives it; never for an old ask, one heard already, or another PC’s (idea 174)",
+    "dit": "une vieille demande ferme son film"
    },
    {
-    "id": "direct-2",
+    "id": "continuer-2",
     "specs": [
      "apps/electron-backend/src/app/services/firebase-backup/backup-listen-runner.spec.ts"
     ],
-    "tombe": "hears a phone on this PC’s clock; silent for two minutes and a half, what it read is let go",
-    "dit": "un appareil muet joue pour toujours"
+    "tombe": "« Continuer ici » on his phone: closes its film, says so, then gives it; never for an old ask, one heard already, or another PC’s (idea 174)",
+    "dit": "la même demande, redite par un flux rouvert, ferme son film"
    },
    {
-    "id": "direct-3",
+    "id": "continuer-3",
     "specs": [
      "apps/electron-backend/src/app/services/firebase-backup/backup-listen-runner.spec.ts"
     ],
-    "tombe": "hears a phone on this PC’s clock; silent for two minutes and a half, what it read is let go",
-    "dit": "ce qui ne tenait aucune place compte pour un arrêt"
+    "tombe": "« Continuer ici » on his phone: closes its film, says so, then gives it; never for an old ask, one heard already, or another PC’s (idea 174)",
+    "dit": "la demande faite à son autre PC ferme le film d’ici"
    },
    {
-    "id": "direct-4",
+    "id": "continuer-4",
     "specs": [
      "apps/electron-backend/src/app/services/firebase-backup/backup-listen-runner.spec.ts"
     ],
-    "tombe": "hears a phone on this PC’s clock; silent for two minutes and a half, what it read is let go",
-    "dit": "ses arrêts restent à l’heure de Firebase"
+    "tombe": "« Continuer ici » on his phone: closes its film, says so, then gives it; never for an old ask, one heard already, or another PC’s (idea 174)",
+    "dit": "le film est donné avant que sa place soit dite rendue"
    },
    {
-    "id": "direct-5",
+    "id": "continuer-5",
     "specs": [
      "apps/electron-backend/src/app/services/firebase-backup/backup-listen-runner.spec.ts"
     ],
-    "tombe": "hears a phone on this PC’s clock; silent for two minutes and a half, what it read is let go",
-    "dit": "ce qu’il dit est daté de l’heure de Firebase"
+    "tombe": "« Continuer ici » on his phone: closes its film, says so, then gives it; never for an old ask, one heard already, or another PC’s (idea 174)",
+    "dit": "l’heure du film donné reste celle du PC"
    },
    {
-    "id": "direct-6",
-    "specs": [
-     "apps/electron-backend/src/app/services/firebase-backup/backup-listen-runner.spec.ts"
-    ],
-    "tombe": "writes at its own place, a second after a change, and by Firebase’s clock; « nothing », never first",
-    "dit": "il écrit qu’il ne joue rien, avant tout"
-   },
-   {
-    "id": "direct-7",
-    "specs": [
-     "apps/electron-backend/src/app/services/firebase-backup/backup-listen-runner.spec.ts"
-    ],
-    "tombe": "writes at its own place, a second after a change, and by Firebase’s clock; « nothing », never first",
-    "dit": "il s’entend lui-même"
-   },
-   {
-    "id": "direct-8",
-    "specs": [
-     "apps/electron-backend/src/app/services/firebase-backup/backup-listen-runner.spec.ts"
-    ],
-    "tombe": "tries again in a minute what could not be written, the last word alone",
-    "dit": "un écrit raté ne se refait pas"
-   },
-   {
-    "id": "direct-9",
-    "specs": [
-     "apps/electron-backend/src/app/services/firebase-backup/backup-listen-runner.spec.ts"
-    ],
-    "tombe": "refused, it ends alone: the backup listens on",
-    "dit": "refusé, il croit encore ce qu’il a entendu"
-   },
-   {
-    "id": "direct-10",
-    "specs": [
-     "apps/electron-backend/src/app/services/firebase-backup/backup-listen-runner.spec.ts"
-    ],
-    "tombe": "forgets what it cannot open, and all of it once the engine stops",
-    "dit": "ce qui ne s’ouvre plus reste cru"
-   },
-   {
-    "id": "direct-11",
-    "specs": [
-     "apps/electron-backend/src/app/services/firebase-backup/backup-listen-runner.spec.ts"
-    ],
-    "tombe": "writes at its own place, a second after a change, and by Firebase’s clock; « nothing », never first",
-    "dit": "écrit à l’heure du PC"
-   },
-   {
-    "id": "direct-12",
-    "specs": [
-     "apps/electron-backend/src/app/services/firebase-backup/backup-listen-runner.spec.ts"
-    ],
-    "tombe": "forgets what it cannot open, and all of it once the engine stops",
-    "dit": "arrêté, il laisse ce qu’il a entendu"
-   },
-   {
-    "id": "direct-13",
-    "specs": [
-     "apps/electron-backend/src/app/services/firebase-backup/backup-listen-runner.spec.ts"
-    ],
-    "tombe": "hears a phone on this PC’s clock; silent for two minutes and a half, what it read is let go",
-    "dit": "un appareil muet n’est jamais dit arrêté"
-   },
-   {
-    "id": "direct-14",
+    "id": "continuer-6",
     "specs": [
      "apps/electron-backend/src/app/services/hosted-pc-said.spec.ts"
     ],
     "tombe": "says the same for his backup, the server off, and sets in the page what his phone says there (the mobile app, 5.1)",
-    "dit": "ce que lit son autre PC passe pour son téléphone"
+    "dit": "le téléphone reçoit le compte par le nom du serveur"
    },
    {
-    "id": "direct-15",
+    "id": "continuer-7",
+    "specs": [
+     "apps/electron-backend/src/app/services/hosted-pc-said.spec.ts"
+    ],
+    "tombe": "says the same for his backup, the server off, and sets in the page what his phone says there (the mobile app, 5.1)",
+    "dit": "le film fermé reste annoncé"
+   },
+   {
+    "id": "continuer-8",
     "specs": [
      "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
     ],
     "tombe": "says what it plays to his PCs, and reads what they play and let go, each on its own clock (PhoneLive, BackupLive)",
-    "dit": "Aurora fermée, son film joue encore"
+    "dit": "l’heure du film reçu reste celle de Firebase"
    },
    {
-    "id": "direct-16",
-    "specs": [
-     "apps/electron-backend/src/app/services/hosted-pc-said.spec.ts"
-    ],
-    "tombe": "says the same for his backup, the server off, and sets in the page what his phone says there (the mobile app, 5.1)",
-    "dit": "la page n’est pas prévenue"
-   },
-   {
-    "id": "direct-17",
-    "specs": [
-     "apps/electron-backend/src/app/services/hosted-pc-said.spec.ts"
-    ],
-    "tombe": "says the same for his backup, the server off, and sets in the page what his phone says there (the mobile app, 5.1)",
-    "dit": "le film qui change ne se dit pas"
-   },
-   {
-    "id": "direct-18",
-    "specs": [
-     "apps/electron-backend/src/app/services/hosted-pc-said.spec.ts"
-    ],
-    "tombe": "says the same for his backup, the server off, and sets in the page what his phone says there (the mobile app, 5.1)",
-    "dit": "un arrêt du PC ne se dit pas"
-   },
-   {
-    "id": "direct-19",
-    "specs": [
-     "apps/electron-backend/src/app/services/hosted-pc-said.spec.ts"
-    ],
-    "tombe": "says the same for his backup, the server off, and sets in the page what his phone says there (the mobile app, 5.1)",
-    "dit": "le service ne relie pas la page à sa sauvegarde"
-   },
-   {
-    "id": "direct-20",
-    "specs": [
-     "apps/electron-backend/src/app/services/hosted-pc-said.spec.ts"
-    ],
-    "tombe": "says the same for his backup, the server off, and sets in the page what his phone says there (the mobile app, 5.1)",
-    "dit": "la page n’est pas relue avec ce qu’elle a entendu"
-   },
-   {
-    "id": "direct-21",
-    "specs": [
-     "apps/electron-backend/src/app/events/firebase-backup.events.spec.ts"
-    ],
-    "tombe": "the quit: no backup → the other waits unchanged; a backup → its last send after them, then stopped",
-    "dit": "la fermeture ne dit rien"
-   },
-   {
-    "id": "direct-22",
-    "specs": [
-     "apps/electron-backend/src/app/services/hosted-playing-relay.spec.ts"
-    ],
-    "tombe": "sets it in the page with no server running, and takes it back",
-    "dit": "la page n’a que ce que dit le serveur"
-   },
-   {
-    "id": "direct-23",
-    "specs": [
-     "apps/electron-backend/src/app/services/hosted-playing-relay.spec.ts"
-    ],
-    "tombe": "joins it to what the server says, and keeps it when the server does not answer, then stops",
-    "dit": "le serveur muet, la sauvegarde n’est plus écoutée"
-   },
-   {
-    "id": "direct-24",
+    "id": "continuer-9",
     "specs": [
      "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
     ],
     "tombe": "says what it plays to his PCs, and reads what they play and let go, each on its own clock (PhoneLive, BackupLive)",
-    "dit": "l’horloge du téléphone n’est pas mesurée"
+    "dit": "le film donné à un autre appareil est pris"
    },
    {
-    "id": "direct-25",
+    "id": "continuer-10",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.spec.ts"
+     "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
     ],
-    "tombe": "asks his backup in the phone’s app, which goes by no PC’s server (the mobile app, 5.1)",
-    "dit": "« Compte plein » n’a pas la réponse"
+    "tombe": "says what it plays to his PCs, and reads what they play and let go, each on its own clock (PhoneLive, BackupLive)",
+    "dit": "le nom d’un PC est écrit deux fois en code"
    },
    {
-    "id": "direct-26",
+    "id": "continuer-11",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.spec.ts"
+     "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
     ],
-    "tombe": "asks his backup in the phone’s app, which goes by no PC’s server (the mobile app, 5.1)",
-    "dit": "« Compte plein » attend vingt secondes"
+    "tombe": "says what it plays to his PCs, and reads what they play and let go, each on its own clock (PhoneLive, BackupLive)",
+    "dit": "le téléphone attend un PC endormi pour toujours"
    },
    {
-    "id": "direct-27",
+    "id": "continuer-12",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.spec.ts"
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
     ],
-    "tombe": "asks his backup in the phone’s app, which goes by no PC’s server (the mobile app, 5.1)",
-    "dit": "un PC pas entendu est nommé"
+    "tombe": "goes on here with the film his PC plays, its account by its id on this phone (idea 174)",
+    "dit": "le compte garde son nom du PC"
    },
    {
-    "id": "direct-28",
+    "id": "continuer-13",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": "goes on here with the film his PC plays, its account by its id on this phone (idea 174)",
+    "dit": "sa tablette passe pour son PC"
+   },
+   {
+    "id": "continuer-14",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": "goes on here with the film his PC plays, its account by its id on this phone (idea 174)",
+    "dit": "de deux PC, le plus ancien est montré"
+   },
+   {
+    "id": "continuer-15",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": "goes on here with the film his PC plays, its account by its id on this phone (idea 174)",
+    "dit": "un PC coupé sans un mot reste annoncé"
+   },
+   {
+    "id": "continuer-16",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": "goes on here with the film his PC plays, its account by its id on this phone (idea 174)",
+    "dit": "le film du PC se lit pendant que l’Accueil s’ouvre"
+   },
+   {
+    "id": "continuer-17",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": "goes on here with the film his PC plays, its account by its id on this phone (idea 174)",
+    "dit": "la carte n’est jamais là dans l’app du téléphone"
+   },
+   {
+    "id": "continuer-18",
+    "specs": [
+     "apps/web/src/app/phone-firebase/phone-listening.spec.ts"
+    ],
+    "tombe": "takes a favourite a second later, and a place in a film once a minute",
+    "dit": "un film qui commence ou finit au PC ne prévient pas l’Accueil"
+   },
+   {
+    "id": "continuer-19",
+    "specs": [
+     "apps/web/src/app/phone-firebase/phone-listening.spec.ts"
+    ],
+    "tombe": "takes a favourite a second later, and a place in a film once a minute",
+    "dit": "chaque favori relit le film du PC"
+   },
+   {
+    "id": "continuer-20",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film.component.spec.ts"
+    ],
+    "tombe": "told of each change by his backup: read then and on its return, never every 15 s but unheard (the phone’s app)",
+    "dit": "prévenue, la carte demande encore toutes les 15 s"
+   },
+   {
+    "id": "continuer-21",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film.component.spec.ts"
+    ],
+    "tombe": "told of each change by his backup: read then and on its return, never every 15 s but unheard (the phone’s app)",
+    "dit": "prévenue, la carte ne relit rien"
+   },
+   {
+    "id": "continuer-22",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film.component.spec.ts"
+    ],
+    "tombe": "told of each change by his backup: read then and on its return, never every 15 s but unheard (the phone’s app)",
+    "dit": "la carte ne dit pas qu’elle est prévenue"
+   },
+   {
+    "id": "direct-rejoue-1",
     "specs": [
      "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
     ],
@@ -262,7 +243,7 @@
     "dit": "sa tablette passe pour son PC"
    },
    {
-    "id": "direct-29",
+    "id": "direct-rejoue-2",
     "specs": [
      "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
     ],
@@ -270,7 +251,7 @@
     "dit": "déconnecté, il parle encore"
    },
    {
-    "id": "direct-30",
+    "id": "direct-rejoue-3",
     "specs": [
      "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
     ],
@@ -278,7 +259,7 @@
     "dit": "ce qui joue ne se dit pas"
    },
    {
-    "id": "direct-31",
+    "id": "direct-rejoue-4",
     "specs": [
      "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
     ],
@@ -286,15 +267,7 @@
     "dit": "l’app s’endort avant de l’avoir dit"
    },
    {
-    "id": "direct-32",
-    "specs": [
-     "apps/web/src/app/settings/settings-search-registry.spec.ts"
-    ],
-    "tombe": "gives every row the French words people type for it",
-    "dit": "« Téléphone perdu ? » sans ses mots français"
-   },
-   {
-    "id": "direct-33",
+    "id": "direct-rejoue-5",
     "specs": [
      "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
     ],
@@ -303,34 +276,7 @@
    }
   ],
   "formes": [
-   "apps/electron-backend/src/app/events/firebase-backup.events.spec.ts",
-   "apps/electron-backend/src/app/events/firebase-backup.events.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-listen-runner.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-listen-runner.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-live.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-runner-types.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts",
-   "apps/electron-backend/src/app/services/hosted-pc-film.ts",
-   "apps/electron-backend/src/app/services/hosted-pc-said.spec.ts",
-   "apps/electron-backend/src/app/services/hosted-pc-said.ts",
-   "apps/electron-backend/src/app/services/hosted-pc-stops.ts",
-   "apps/electron-backend/src/app/services/hosted-playing-relay.spec.ts",
-   "apps/electron-backend/src/app/services/hosted-playing-relay.ts",
-   "apps/electron-backend/src/app/services/hosted-server.service.ts",
-   "apps/electron-backend/src/app/services/pc-live.ts",
-   "apps/web/src/app/phone-firebase/phone-firebase.service.ts",
-   "apps/web/src/app/phone-firebase/phone-heard-start.ts",
-   "apps/web/src/app/phone-firebase/phone-playing.service.ts",
-   "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts",
-   "libs/services/src/index.ts",
-   "libs/services/src/lib/live-elsewhere.token.ts",
-   "libs/shared/firebase-backup/src/index.ts",
-   "libs/shared/firebase-backup/src/lib/live-places.ts",
-   "libs/shared/firebase-backup/src/lib/phone/phone-live.ts",
-   "libs/shared/firebase-backup/src/phone.ts",
-   "libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.ts",
-   "libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts"
+   "apps/electron-backend-e2e/src/firebase-import-offer.e2e.ts"
   ]
  }
 }

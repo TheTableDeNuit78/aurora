@@ -1,4 +1,4 @@
-import { hostedPcFilm } from './hosted-pc-film';
+import { hostedPcFilm, type PcFilmPage } from './hosted-pc-film';
 import { hostedPcStops } from './hosted-pc-stops';
 import { pcLive } from './pc-live';
 
@@ -12,9 +12,10 @@ export const hostedPcLive = {
     /**
      * What the page says to its server goes there too: its stops, what it
      * reads, the places it lost, who it saw, its film. What is heard there,
-     * `refresh` sets in the page. Once.
+     * `refresh` sets in the page; and « Continuer ici » on his phone takes
+     * the film of `page`. Once.
      */
-    link(refresh: () => Promise<unknown>): void {
+    link(refresh: () => Promise<unknown>, page: () => PcFilmPage | null): void {
         pcLive.follow({
             said: () => {
                 const { pcStops, pcPlaying, pcLost, pcSeen } =
@@ -32,6 +33,7 @@ export const hostedPcLive = {
                 hostedPcStops.onChange(listener);
                 hostedPcFilm.onChange(listener);
             },
+            take: () => hostedPcFilm.letGo(page()),
         });
         pcLive.onHeard(() => void refresh().catch(() => undefined));
     },

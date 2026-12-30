@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-playing.service.ts b/apps/web/src/app/phone-firebase/phone-playing.service.ts
+index 55b234f92..190bfe1d3 100644
+--- a/apps/web/src/app/phone-firebase/phone-playing.service.ts
++++ b/apps/web/src/app/phone-firebase/phone-playing.service.ts
+@@ -128,7 +128,7 @@ export class PhonePlayingService {
+         const heard = (await this.current()?.read()) ?? [];
+         // Of two PCs, the last one heard.
+         const [pc] = heard
+-            .filter((one) => one.pc && one.film !== null)
++            .filter((one) => one.film !== null)
+             .sort((a, b) => b.playsUntil - a.playsUntil);
+         clearTimeout(this.again);
+         this.filmPc = pc?.device ?? null;

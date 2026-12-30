@@ -1,8 +1,8 @@
 diff --git a/apps/web/src/app/phone-firebase/phone-heard-start.ts b/apps/web/src/app/phone-firebase/phone-heard-start.ts
-index 73260b1cc..44270b002 100644
+index d9f14e169..d010c79a4 100644
 --- a/apps/web/src/app/phone-firebase/phone-heard-start.ts
 +++ b/apps/web/src/app/phone-firebase/phone-heard-start.ts
-@@ -89,7 +89,6 @@ function start(): void {
+@@ -113,7 +113,6 @@ function start(): void {
      setTimeout(() => {
          void ask((firebase) => firebase.followLists());
          // From its birth, it follows what plays.

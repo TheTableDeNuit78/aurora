@@ -855,6 +855,7 @@ describe('firebase-backup.events', () => {
                 film: { title: 'Le film' },
             }),
             onChange: () => undefined,
+            take: async () => null,
         });
         let localDone = false;
         const slowLocal = new Promise<void>((resolve) =>

@@ -10,6 +10,7 @@ import type {
 } from '@iptvnator/shared/database';
 import {
     BACKUP_LISTEN_IDLE_MS,
+    LIVE_ASK_MS,
     LIVE_PLAYING_MS,
     LIVE_RENEW_MS,
     LIVE_SAY_MS,
@@ -17,6 +18,7 @@ import {
     type LiveHeard,
     type LiveSaid,
 } from '@iptvnator/shared/firebase-backup';
+import type { PhoneAppFilm } from '@iptvnator/shared/interfaces';
 import { NOT_READ } from './backup-account-reread';
 import type { ReadBackDeps } from './backup-account-reread';
 import { openSealed, seal } from './backup-crypto';
@@ -661,6 +663,7 @@ describe('BackupListening: what his devices play now, said and heard (the mobile
     let said: LiveSaid;
     let tellsIt: (now: boolean) => Promise<void> | void;
     let heard: jest.Mock<void, [readonly LiveHeard[]]>;
+    let take: jest.Mock<Promise<PhoneAppFilm | null>, []>;
     let t: ReturnType<typeof setup>;
 
     beforeEach(async () => {
@@ -668,6 +671,7 @@ describe('BackupListening: what his devices play now, said and heard (the mobile
         timers = [];
         said = QUIET;
         heard = jest.fn();
+        take = jest.fn(async () => null);
         t = setup(true, () => GAP, {
             live: {
                 said: () => said,
@@ -676,6 +680,7 @@ describe('BackupListening: what his devices play now, said and heard (the mobile
                     return () => (tellsIt = () => undefined);
                 },
                 heard,
+                take,
             },
             now: () => clock,
             setTimer: (run, ms) => {
@@ -856,6 +861,72 @@ describe('BackupListening: what his devices play now, said and heard (the mobile
         t.listening.network(true);
         await settle();
         expect(t.open()).toBe(BACKUP_LISTENED_KINDS.length);
+    });
+
+    it('« Continuer ici » on his phone: closes its film, says so, then gives it; never for an old ask, one heard already, or another PC’s (idea 174)', async () => {
+        const HERE = firebaseKey(SETTINGS.deviceId);
+        const TAKEN: PhoneAppFilm = {
+            playlistId: 'acc-1',
+            position: {
+                contentXtreamId: 101,
+                contentType: 'vod',
+                positionSeconds: 641,
+            },
+            at: 900_000,
+            url: '/workspace/xtream/acc-1/vod/1/101',
+            state: null,
+        };
+        /** A phone asks, so long ago by Firebase's clock. */
+        const asks = (agoMs = 0, device = HERE, event = 'patch') => {
+            const ask = { at: clock + GAP - agoMs, by: 'phone-1' };
+            const data =
+                event === 'patch'
+                    ? { [`${device}/ask`]: ask }
+                    : { [device]: { ask } };
+            return t.send('live', event, { path: '/', data });
+        };
+        said = { ...QUIET, playing: [FILM], film: { title: 'Alien' } };
+        tellsIt(false);
+        await passes(LIVE_SAY_MS);
+        await asks(LIVE_ASK_MS + 1);
+        await asks(0, firebaseKey('pc-2'));
+        expect(take).not.toHaveBeenCalled();
+
+        take.mockImplementationOnce(async () => {
+            said = { ...QUIET, stopped: [{ url: FILM, at: clock }] };
+            return TAKEN;
+        });
+        await asks(LIVE_ASK_MS);
+        // Its stream opens again, and says the whole branch again.
+        await asks(LIVE_ASK_MS, HERE, 'put');
+        expect(take).toHaveBeenCalledTimes(1);
+        const [, stop, given, ...more] = written();
+        expect(more).toEqual([]);
+        expect(stop).toMatchObject({
+            place: `live/${HERE}/said`,
+            said: { playing: [], film: null },
+        });
+        expect(given).toEqual({
+            place: `live/${HERE}/given`,
+            at: clock + GAP,
+            by: SETTINGS.deviceId,
+            said: {
+                to: 'phone-1',
+                ask: clock + GAP - LIVE_ASK_MS,
+                film: { ...TAKEN, at: TAKEN.at + GAP },
+            },
+        });
+
+        // It plays none any more: said too.
+        await asks();
+        expect(written().at(-1)?.said).toMatchObject({ film: null });
+        expect(t.update).toHaveBeenCalledTimes(4);
+        // Its page does not answer: his phone waits, then says so.
+        await passes(1);
+        take.mockRejectedValueOnce(new Error('page gone'));
+        await asks();
+        expect(take).toHaveBeenCalledTimes(3);
+        expect(t.update).toHaveBeenCalledTimes(4);
     });
 });
 

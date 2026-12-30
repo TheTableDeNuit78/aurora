@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/backup-live.ts b/apps/electron-backend/src/app/services/firebase-backup/backup-live.ts
+index b3b87f65f..e484dd7fe 100644
+--- a/apps/electron-backend/src/app/services/firebase-backup/backup-live.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/backup-live.ts
+@@ -162,7 +162,7 @@ export class BackupLive {
+         const asked = `${ask.at} ${ask.by}`;
+         const age = this.now() + deps.clockOffset() - ask.at;
+         if (asked === this.asked || Math.abs(age) > LIVE_ASK_MS) return;
+-        this.asked = asked;
++        this.asked = '';
+         try {
+             const film = await deps.port.take();
+             // First: « Compte plein » over there must know its place is free.

@@ -9,6 +9,9 @@
  * change: never a list that grows, never one of the backup's branches. Sealed:
  * a stream's address holds its account's password. Its times are Firebase's
  * (`backup-clock.ts`); each device reads them on its own clock.
+ *
+ * And « Continuer ici » (idea 174): the phone writes `<PC>/ask`, the PC closes
+ * its film and writes it at `<PC>/given`, sealed.
  */
 import {
     AURORA_PLAYING_MAX_STREAMS,
@@ -17,9 +20,11 @@ import {
     parseAuroraPlayingUrls,
     type AuroraElsewhereStop,
     type AuroraOthersSeen,
+    type PhoneAppFilm,
 } from '@iptvnator/shared/interfaces';
 import {
     parseAuroraPlayingFilm,
+    parseTakenPcFilm,
     type AuroraPlayingFilm,
 } from '@iptvnator/shared/interfaces/aurora-playing-film';
 import {
@@ -33,6 +38,8 @@ import { firebaseKey } from './firebase-key';
 /** Under `users/<uid>`; a change of his password leaves it as it is. */
 export const BACKUP_LIVE_BRANCH = 'live';
 const SAID = 'said';
+const ASK = 'ask';
+const GIVEN = 'given';
 /** `<device>/said`, for `heardChange` and `placesOf`. */
 export const BACKUP_LIVE_DEPTH = 2;
 
@@ -42,6 +49,11 @@ export const LIVE_SAY_MS = 1_000;
 export const LIVE_RENEW_MS = 60_000;
 /** …so one silent for longer was cut without a word: it plays no more. */
 export const LIVE_PLAYING_MS = 150_000;
+
+/** The phone waits this long for the film it asked for… */
+export const LIVE_TAKE_MS = 8_000;
+/** …so an ask older than this is not answered: nobody waits any more. */
+export const LIVE_ASK_MS = 10_000;
 
 /** What a device says, its times by its own clock. */
 export interface LiveSaid {
@@ -80,6 +92,58 @@ export function liveDeviceOf(
     deviceId: string
 ): string | null {
     return slot === SAID && device !== firebaseKey(deviceId) ? device : null;
+}
+
+/** Where a PC is asked for its film, by its name under the branch. */
+export const liveAskOf = (device: string): string =>
+    `${BACKUP_LIVE_BRANCH}/${device}/${ASK}`;
+
+/** Where it gives it: sealed for that place. */
+export const liveGivenOf = (device: string): string =>
+    `${BACKUP_LIVE_BRANCH}/${device}/${GIVEN}`;
+
+/** This device is asked for its film there. */
+export const isLiveAsk = (
+    [device, slot]: readonly string[],
+    deviceId: string
+): boolean => slot === ASK && device === firebaseKey(deviceId);
+
+/** Who asks, and when by Firebase's clock: that ask alone. */
+export interface LiveAsk {
+    readonly by: string;
+    readonly at: number;
+}
+
+/** The answer to one ask. */
+interface LiveGiven {
+    readonly to: string;
+    readonly ask: number;
+    /** `null`: it plays none any more. */
+    readonly film: PhoneAppFilm | null;
+}
+
+/** Its time is 0 when it had not played yet, whatever the clock. */
+const filmMoved = (
+    film: PhoneAppFilm | null,
+    byMs: number
+): PhoneAppFilm | null =>
+    film && film.at > 0 ? { ...film, at: film.at + byMs } : film;
+
+export const liveGiven = (
+    { by, at }: LiveAsk,
+    film: PhoneAppFilm | null,
+    clockOffsetMs: number
+): LiveGiven => ({ to: by, ask: at, film: filmMoved(film, clockOffsetMs) });
+
+/** What was given for that ask, on this clock; `undefined`: for another. */
+export function filmGiven(
+    value: unknown,
+    { by, at }: LiveAsk,
+    clockOffsetMs: number
+): PhoneAppFilm | null | undefined {
+    const given = value as Partial<LiveGiven> | null;
+    if (given?.to !== by || given.ask !== at) return undefined;
+    return filmMoved(parseTakenPcFilm(given.film), -clockOffsetMs);
 }
 
 const moved = <T extends { readonly at: number }>(

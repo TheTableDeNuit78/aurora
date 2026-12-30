@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-playing.service.ts b/apps/web/src/app/phone-firebase/phone-playing.service.ts
+index 55b234f92..d4be24386 100644
+--- a/apps/web/src/app/phone-firebase/phone-playing.service.ts
++++ b/apps/web/src/app/phone-firebase/phone-playing.service.ts
+@@ -136,7 +136,7 @@ export class PhonePlayingService {
+         // Cut without a word, it plays no more from then on.
+         this.again = setTimeout(
+             () => window.dispatchEvent(new Event(LIVE_PC_FILM_EVENT)),
+-            pc.playsUntil - Date.now()
++            0 * pc.playsUntil + 1
+         );
+         return pc.film;
+     }

@@ -1,8 +1,8 @@
 diff --git a/apps/web/src/app/phone-firebase/phone-playing.service.ts b/apps/web/src/app/phone-firebase/phone-playing.service.ts
-index 2a42af7da..91cc1fce6 100644
+index 55b234f92..c8343cb2a 100644
 --- a/apps/web/src/app/phone-firebase/phone-playing.service.ts
 +++ b/apps/web/src/app/phone-firebase/phone-playing.service.ts
-@@ -95,7 +95,7 @@ export class PhonePlayingService {
+@@ -113,7 +113,7 @@ export class PhonePlayingService {
          await this.firebase.woken;
          const heard = await this.current()?.read();
          if (!heard) return null;

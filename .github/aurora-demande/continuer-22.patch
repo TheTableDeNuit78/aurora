@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film.component.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film.component.ts
+index 885065354..72f74b6ab 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film.component.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film.component.ts
+@@ -117,7 +117,6 @@ export class DashboardPcFilmComponent {
+         keepReadFromPc({
+             read: async () => this.busy() || (await this.pc.refresh()),
+             onChecked: this.pc.onChecked,
+-            told: this.pc.told,
+         });
+     }
+ 

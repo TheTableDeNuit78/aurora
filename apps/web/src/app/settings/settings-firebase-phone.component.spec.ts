@@ -1,10 +1,16 @@
-import type { EnvironmentProviders } from '@angular/core';
+import {
+    makeEnvironmentProviders,
+    type EnvironmentProviders,
+} from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import {
     listenToXtreamUserDataEdits,
     LIVE_ELSEWHERE,
+    LIVE_PC_FILM_EVENT,
+    PcPlayingFilmService,
+    PlaylistsService,
     writeXtreamUserDataMap,
     XTREAM_USER_DATA_KEYS,
     type XtreamUserDataEdit,
@@ -18,6 +24,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { TranslateModule } from '@ngx-translate/core';
 import { fileURLToPath } from 'node:url';
+import { of } from 'rxjs';
 import type {
     connectPhoneFirebase,
     forgetPhoneFirebase,
@@ -86,6 +93,7 @@ class FakeLive {
     readonly flush = jest.fn(async () => undefined);
     readonly stop = jest.fn();
     readonly read = jest.fn(async (): Promise<readonly LiveHeard[]> => []);
+    readonly takeFilm = jest.fn();
     constructor(readonly deps: PhoneLiveDeps) {
         lives.push(this);
     }
@@ -93,6 +101,7 @@ class FakeLive {
 const lives: FakeLive[] = [];
 jest.unstable_mockModule('@iptvnator/shared/firebase-backup/phone', () => ({
     PhoneLive: FakeLive,
+    phoneHashedSegment: jest.fn(),
 }));
 /** What hears his PCs (5.1): when it takes, `phone-firebase.spec.ts`. */
 class FakeListening {
@@ -120,6 +129,8 @@ jest.unstable_mockModule(
     ),
     () => ({ PhoneListening: FakeListening })
 );
+// jsdom has none, and the clients `FakeLive` is given take it at once.
+Object.assign(globalThis, { fetch: jest.fn() });
 const { SettingsFirebasePhoneComponent } =
     await import('./settings-firebase-phone.component');
 const { PhoneFirebaseService } =
@@ -127,6 +138,8 @@ const { PhoneFirebaseService } =
 const { providePhoneHeardTitles } =
     await import('../phone-firebase/phone-heard-start');
 const { waitingGestures } = await import('../phone-firebase/phone-gestures');
+const { accountMark, keepHeardPlaces } =
+    await import('../phone-firebase/phone-heard-places');
 // Loaded by the start of the app, or the first question: quick, below.
 await import('../phone-firebase/phone-playing.service');
 const { PlayingStreamsService } =
@@ -893,6 +906,99 @@ describe('SettingsFirebasePhoneComponent', () => {
                 expect(stop).toHaveBeenCalled();
                 expect(deps.connection()).toBeNull();
                 expect(lives).toHaveLength(1);
+            });
+
+            it('goes on here with the film his PC plays, its account by its id on this phone (idea 174)', async () => {
+                const account = {
+                    _id: 'typed-here',
+                    serverUrl: 'http://srv.example',
+                    username: 'u',
+                    password: 'p',
+                } as never;
+                const mark = accountMark(account) as string;
+                const { uid } = HELD.session;
+                const ids = { [mark]: ['on-the-pc'] };
+                keepHeardPlaces(uid, { askedAt: 0, places: {}, ids });
+                openApp([
+                    providePhoneHeardTitles(),
+                    makeEnvironmentProviders([
+                        {
+                            provide: PlaylistsService,
+                            useValue: { getAllPlaylists: () => of([account]) },
+                        },
+                    ]),
+                ]);
+                await TestBed.inject(LIVE_ELSEWHERE)?.();
+                const [{ read, takeFilm }] = lives;
+                const card = TestBed.inject(PcPlayingFilmService);
+                expect([card.available, card.told]).toEqual([true, true]);
+                const QUIET = {
+                    ...{ playing: [], without: [], stopped: [] },
+                    ...{ losses: [], seen: [], film: null },
+                };
+                const plays = (device: string, title: string, more = 0) => ({
+                    ...{ ...QUIET, device, pc: !device.startsWith('tab') },
+                    film: { title },
+                    playsUntil: Date.now() + 100_000 + more,
+                });
+                read.mockResolvedValue([
+                    plays('pc-1', 'Alien'),
+                    plays('pc-2', 'Dune', 1),
+                    plays('tablet', 'Heat', 2),
+                ]);
+                const timers = jest.spyOn(globalThis, 'setTimeout');
+                /** Not waited for: run at once. */
+                const runs = (wait: (ms: number) => boolean) => {
+                    const at = timers.mock.calls
+                        .map(([, ms]) => wait(ms ?? 0))
+                        .lastIndexOf(true);
+                    clearTimeout(timers.mock.results[at].value);
+                    (timers.mock.calls[at][0] as () => void)();
+                };
+                const first = card.refresh();
+                // The Home shows first.
+                runs((ms) => ms === 1_500);
+                expect(await first).toBe(true);
+                expect(card.film()).toEqual({ title: 'Dune' });
+
+                // Cut without a word, or its place in the film just came: the
+                // Home is told, once.
+                const told = jest.fn();
+                const stop = card.onChecked(told);
+                runs((ms) => ms > 90_000);
+                window.dispatchEvent(new Event(LIVE_PC_FILM_EVENT));
+                expect(told).not.toHaveBeenCalled();
+                runs((ms) => ms === 3_000);
+                expect(told).toHaveBeenCalledTimes(1);
+                stop();
+
+                const film = (id: string) => ({
+                    playlistId: id,
+                    position: {
+                        contentXtreamId: 42,
+                        contentType: 'vod',
+                        positionSeconds: 641,
+                    },
+                    at: 5,
+                    url: `/workspace/xtream/${id}/vod/1/42`,
+                    state: null,
+                });
+                takeFilm.mockResolvedValueOnce(film('on-the-pc'));
+                expect(await card.take()).toEqual(film('typed-here'));
+                expect(takeFilm.mock.calls).toEqual([['pc-2']]);
+                // Its card holds its place until the sheet shows.
+                expect(card.film()).toEqual({ title: 'Dune' });
+                takeFilm.mockResolvedValueOnce(null);
+                expect(await card.take()).toBeNull();
+                expect(card.film()).toBeNull();
+                takeFilm.mockRejectedValueOnce(new Error('no answer'));
+                await expect(card.take()).rejects.toThrow('no answer');
+
+                read.mockRejectedValueOnce(new Error('offline'));
+                expect(await card.refresh()).toBe(false);
+                await press('sign-out');
+                expect(await card.refresh()).toBe(true);
+                expect(card.film()).toBeNull();
             });
 
             it('is each of his lists too, by the app’s own word that it changed', async () => {

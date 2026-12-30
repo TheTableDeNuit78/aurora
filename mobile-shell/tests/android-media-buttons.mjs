@@ -367,32 +367,6 @@ try {
         'PASS a call pauses the film, which waits for « play » after it'
     );
 
-    /** Off the hook, as Android's own phone says it. */
-    const answered = () =>
-        /mCallState=2/.test(adb('shell', 'dumpsys', 'telephony.registry'));
-    adb('emu', 'gsm', 'call', CALLER);
-    try {
-        await until(read, stopped, 'The phone rings: the film must pause.');
-        key(CALL);
-        await until(answered, Boolean, 'The call must be answered.');
-        key(HOME);
-        await delay(2000);
-        const during = await read();
-        assert.ok(
-            stopped(during) && !during.alone,
-            'The film a call paused must not come over it.'
-        );
-    } finally {
-        adb('emu', 'gsm', 'cancel', CALLER);
-    }
-    await until(answered, (yes) => !yes, 'The call must be over.');
-    open();
-    await until(read, whole, 'Back in the app, the page is as it was.');
-    assert.ok(stopped(await read()), 'After a call, the film stays paused.');
-    press('play');
-    await until(read, plays, 'Asked for, the film goes on.');
-    console.log('PASS during a call, no small window opens by itself');
-
     // --------------------------------------------------------------- an alarm
     // The phone's own clock: it takes the sound without a word to the app, then gives it back.
     const SET_TIMER = 'android.intent.action.SET_TIMER';
@@ -539,6 +513,47 @@ try {
     await until(card, plays, 'The card must show it playing.');
     console.log('PASS its card touched, the app opens and the film goes on');
 
+    // -------------------------------------------------------- left during a call
+    await page.evaluate(() => window.AuroraPhone.tell('smallWindowAuto', true));
+    /** 0: none; 1: it rings; 2: off the hook, as Android's own phone says it. */
+    const callState = () =>
+        Math.max(
+            ...[
+                ...adb('shell', 'dumpsys', 'telephony.registry').matchAll(
+                    /mCallState=(\d)/g
+                ),
+            ].map(([, state]) => Number(state))
+        );
+    adb('emu', 'gsm', 'call', CALLER);
+    try {
+        await until(read, stopped, 'The phone rings: the film must pause.');
+        await until(callState, (state) => state === 1, 'It must still ring.');
+        key(CALL);
+        await until(
+            callState,
+            (state) => state === 2,
+            'The call must be answered.'
+        );
+        key(HOME);
+        await delay(2000);
+        const during = await read();
+        assert.ok(
+            stopped(during) && !during.alone,
+            'The film a call paused must not come over it.'
+        );
+    } finally {
+        adb('emu', 'gsm', 'cancel', CALLER);
+    }
+    await until(callState, (state) => state === 0, 'The call must be over.');
+    open();
+    await until(read, whole, 'Back in the app, the page is as it was.');
+    // The sound comes back a moment after the call: a film asked for before is cut again.
+    await delay(5000);
+    assert.ok(stopped(await read()), 'After a call, the film stays paused.');
+    press('play');
+    await until(read, plays, 'Asked for, the film goes on.');
+    console.log('PASS during a call, no small window opens by itself');
+
     // ------------------------------------------------------------- it goes away
     await until(service, Boolean, 'The card must be there.');
     await page.evaluate(() => {
@@ -564,8 +579,6 @@ try {
         .filter((line) => /AudioHardening.*aurora\.app/.test(line))
         .filter((line) => line.slice(0, began.length) > began);
     assert.deepEqual(silenced, [], 'Android must never have silenced it.');
-
-    await page.evaluate(() => window.AuroraPhone.tell('smallWindowAuto', true));
 } catch (error) {
     try {
         console.log(JSON.stringify({ card: card(), service: service() }));
@@ -581,7 +594,9 @@ try {
         console.log(
             adb('logcat', '-d', '-t', '4000')
                 .split('\n')
-                .filter((line) => /TvShell|MediaSession|PictureInP/.test(line))
+                .filter((line) =>
+                    /TvShell|MediaSession|PictureInP|Telecom/.test(line)
+                )
                 .slice(-25)
                 .join('\n')
         );

@@ -9,6 +9,7 @@ import {
     HOSTED_SERVER_PC_FILM,
     HOSTED_SERVER_PC_STOPS,
 } from '@iptvnator/shared/interfaces';
+import { AURORA_TAKE_PC_FILM_GLOBAL } from '@iptvnator/shared/interfaces/aurora-playing-film';
 import { registerHostedServerEvents } from './hosted-server.service';
 import { pcLive } from './pc-live';
 
@@ -26,8 +27,13 @@ jest.mock('./database-worker-client', () => ({
 jest.mock('./local-film/hosted-pc-films', () => ({ hostedPcFilms: {} }));
 jest.mock('./pc-library/pc-library.instance', () => ({ pcLibrary: {} }));
 jest.mock('./store.service', () => ({
+    HOSTED_MIRROR_LINKS: 'links',
     store: {
-        get: (_key: string, fallback: unknown) => fallback,
+        // Its server knows that account by another id.
+        get: (key: string, fallback: unknown) =>
+            key === 'links'
+                ? { 'on-this-pc': { remoteId: 'on-its-server' } }
+                : fallback,
         set: jest.fn(),
     },
 }));
@@ -123,9 +129,29 @@ it('says the same for his backup, the server off, and sets in the page what his 
     expect(inPage(AURORA_ELSEWHERE_PLAYING_GLOBAL)).toEqual([]);
     expect(inPage(AURORA_ELSEWHERE_STOPPED_GLOBAL)).toEqual([]);
 
+    // « Continuer ici » on his phone: this PC's page lets its film go, its
+    // account by this PC's own id; then it plays none any more.
+    const taken = {
+        playlistId: 'on-this-pc',
+        position: {
+            contentXtreamId: 42,
+            contentType: 'vod',
+            positionSeconds: 641,
+        },
+        at: 12,
+        url: '/workspace/xtream/on-this-pc/vod/1/42',
+        state: null,
+    };
+    page[AURORA_TAKE_PC_FILM_GLOBAL] = async () => taken;
+    expect(await pcLive.port.take()).toEqual(taken);
+    delete page[AURORA_TAKE_PC_FILM_GLOBAL];
+    expect(await pcLive.port.take()).toBeNull();
+    expect(pcLive.port.said().film).toBeNull();
+    expect(told).toHaveBeenCalledTimes(3);
+
     // The backup stopped: nobody is told any more.
     stopTelling();
     invoke(HOSTED_SERVER_PC_FILM, null);
-    expect(told).toHaveBeenCalledTimes(2);
+    expect(told).toHaveBeenCalledTimes(3);
     expect(utilityProcess.fork).not.toHaveBeenCalled();
 });

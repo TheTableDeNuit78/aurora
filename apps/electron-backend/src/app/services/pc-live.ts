@@ -3,6 +3,7 @@ import {
     type LiveHeard,
     type LiveSaid,
 } from '@iptvnator/shared/firebase-backup';
+import type { PhoneAppFilm } from '@iptvnator/shared/interfaces';
 import type { BackupLivePort } from './firebase-backup/backup-live';
 import { NOTHING_ELSEWHERE, type Elsewhere } from './hosted-playing-relay';
 
@@ -13,6 +14,8 @@ const LEAVE_MS = 2_000;
 export interface PcSaid {
     readonly said: () => Omit<LiveSaid, 'pc'>;
     readonly onChange: (listener: () => void) => void;
+    /** `BackupLivePort.take`. */
+    readonly take: () => Promise<PhoneAppFilm | null>;
 }
 
 const NOTHING_SAID: Omit<LiveSaid, 'pc'> = {
@@ -76,6 +79,7 @@ export function createPcLive() {
                       };
             onHeard();
         },
+        take: async () => (await page?.take()) ?? null,
     };
     return {
         port,

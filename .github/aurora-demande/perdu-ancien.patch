@@ -1,0 +1,11 @@
+--- a/apps/web/src/app/settings/settings-backup-section.component.html
++++ b/apps/web/src/app/settings/settings-backup-section.component.html
+@@ -185,7 +185,7 @@
+     <!-- The phone is gone (the mobile app, 5.3): on the PC only, right under
+          the card whose password cuts that phone off. What is to be set up
+          beforehand always shows; what to do then opens. -->
+-    @if (firebase.available) {
++    @if (false) {
+         <section class="settings-section" id="lost-phone">
+             <div class="settings-section__header">
+                 <h3>{{ 'SETTINGS.LOST_PHONE.SECTION' | translate }}</h3>

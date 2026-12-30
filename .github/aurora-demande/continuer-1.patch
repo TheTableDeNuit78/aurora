@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/backup-live.ts b/apps/electron-backend/src/app/services/firebase-backup/backup-live.ts
+index b3b87f65f..0ab08773a 100644
+--- a/apps/electron-backend/src/app/services/firebase-backup/backup-live.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/backup-live.ts
+@@ -161,7 +161,7 @@ export class BackupLive {
+         const { deps } = this;
+         const asked = `${ask.at} ${ask.by}`;
+         const age = this.now() + deps.clockOffset() - ask.at;
+-        if (asked === this.asked || Math.abs(age) > LIVE_ASK_MS) return;
++        if (asked === this.asked || Math.abs(age) > 999 * LIVE_ASK_MS) return;
+         this.asked = asked;
+         try {
+             const film = await deps.port.take();

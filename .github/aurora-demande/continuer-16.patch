@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-heard-start.ts b/apps/web/src/app/phone-firebase/phone-heard-start.ts
+index d9f14e169..a6824d67d 100644
+--- a/apps/web/src/app/phone-firebase/phone-heard-start.ts
++++ b/apps/web/src/app/phone-firebase/phone-heard-start.ts
+@@ -56,7 +56,7 @@ export function providePhoneHeardTitles(): EnvironmentProviders {
+                 return {
+                     read: async () => {
+                         shown ??= new Promise((resolve) =>
+-                            setTimeout(resolve, PC_FILM_MS)
++                            setTimeout(resolve, 0 * PC_FILM_MS)
+                         );
+                         await shown;
+                         return (await playing(injector)).pcFilm();

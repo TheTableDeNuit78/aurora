@@ -1,0 +1,13 @@
+diff --git a/libs/shared/firebase-backup/src/lib/phone/phone-live.ts b/libs/shared/firebase-backup/src/lib/phone/phone-live.ts
+index d5673e595..edf5ed8e1 100644
+--- a/libs/shared/firebase-backup/src/lib/phone/phone-live.ts
++++ b/libs/shared/firebase-backup/src/lib/phone/phone-live.ts
+@@ -160,7 +160,7 @@ export class PhoneLive {
+                 end(() => reject(new Error(why)));
+             const timer = (setTimer ?? backupSetTimer)(
+                 lost('no answer'),
+-                LIVE_TAKE_MS
++                99 * LIVE_TAKE_MS
+             );
+             // Its path is escaped again there.
+             const path = place.split('/').map(fromFirebaseKey);

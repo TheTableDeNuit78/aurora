@@ -1,0 +1,13 @@
+diff --git a/libs/shared/firebase-backup/src/lib/phone/phone-live.ts b/libs/shared/firebase-backup/src/lib/phone/phone-live.ts
+index d5673e595..e9094ecb8 100644
+--- a/libs/shared/firebase-backup/src/lib/phone/phone-live.ts
++++ b/libs/shared/firebase-backup/src/lib/phone/phone-live.ts
+@@ -163,7 +163,7 @@ export class PhoneLive {
+                 LIVE_TAKE_MS
+             );
+             // Its path is escaped again there.
+-            const path = place.split('/').map(fromFirebaseKey);
++            const path = place.split('/').map((part) => (part === '' ? fromFirebaseKey(part) : part));
+             const stream = streams.open(
+                 session,
+                 ['users', session.uid, ...path],

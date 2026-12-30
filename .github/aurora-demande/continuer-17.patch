@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/pc-playing-film.service.ts b/libs/services/src/lib/pc-playing-film.service.ts
+index d0a8b2896..f48572cb9 100644
+--- a/libs/services/src/lib/pc-playing-film.service.ts
++++ b/libs/services/src/lib/pc-playing-film.service.ts
+@@ -48,7 +48,7 @@ export class PcPlayingFilmService {
+     private readonly backup = inject(LIVE_PC_FILM);
+     /** Known before the app starts (`prepareSourceConnection` in main.ts). */
+     readonly available =
+-        this.backup !== null ||
++        this.backup === undefined ||
+         (typeof window !== 'undefined' &&
+             !window.electron &&
+             !!sourceConnection()?.instanceId);
