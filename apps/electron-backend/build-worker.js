@@ -159,13 +159,6 @@ async function buildWorker() {
                         __dirname,
                         '../../libs/shared/interfaces/src/lib/title-search.util.ts'
                     ),
-                    // The film handed over to his phone (live-places.ts, among
-                    // the backup's places below).
-                    '@iptvnator/shared/interfaces/aurora-playing-film':
-                        path.join(
-                            __dirname,
-                            '../../libs/shared/interfaces/src/lib/aurora-playing-film.ts'
-                        ),
                     '@iptvnator/shared/interfaces': path.join(
                         __dirname,
                         '../../libs/shared/interfaces/src/index.ts'
@@ -176,6 +169,12 @@ async function buildWorker() {
                         __dirname,
                         '../../libs/shared/firebase-backup/src/index.ts'
                     ),
+                    // The film handed over to his phone (live-places.ts, there).
+                    '@iptvnator/shared/interfaces/aurora-playing-film':
+                        path.join(
+                            __dirname,
+                            '../../libs/shared/interfaces/src/lib/aurora-playing-film.ts'
+                        ),
                     '@iptvnator/shared/m3u-utils': path.join(
                         __dirname,
                         '../../libs/shared/m3u-utils/src/index.ts'

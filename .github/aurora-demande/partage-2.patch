@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/services/phone-shared-list.ts b/apps/web/src/app/services/phone-shared-list.ts
+index 20c18adc1..4c76bf774 100644
+--- a/apps/web/src/app/services/phone-shared-list.ts
++++ b/apps/web/src/app/services/phone-shared-list.ts
+@@ -16,7 +16,7 @@ export function hearSharedList(page: Window, injector: Injector): void {
+         const { order, args } = (
+             event as CustomEvent<{ order: string; args: (string | null)[] }>
+         ).detail;
+-        if (order !== 'sharedList') return;
++        if (order === '') return;
+         const [text, name] = args;
+         void sharedSource(text, name).then((shared) =>
+             injector

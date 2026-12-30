@@ -1,71 +1,89 @@
 {
- "source": "64589d4008df9e420e0d63db5fca91f303b92835",
+ "source": "871c4c8b8f1ee0237ba18c001cfdcf3e728430f8",
  "lots": [
   "commit",
   "fausses.cjs",
-  "french-tu.spec.ts",
-  "perdu-e2e.json"
+  "file-upload.component.spec.ts"
  ],
- "base": "1b2ffd65dbdd549ed931574dbc3a12918a39ba4a",
+ "base": "3738390a3d69570455b91da2783e8a49abc6ff3c",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/firebase-import-offer.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [
-    "5-3-telephone-perdu-apres.png"
-   ],
-   "captures": "apres"
-  }
- ],
- "fausses": [
-  {
-   "id": "perdu-ancien",
-   "e2e": "apps/electron-backend-e2e/src/firebase-import-offer.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "la page d'avant, sans la carte (l'image d'avant)",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/firebase-import-offer.e2e.ts",
-    "de": 272,
-    "a": 273
-   },
-   "images": [
-    "5-3-telephone-perdu-avant.png"
-   ],
-   "captures": "avant"
-  }
- ],
+ "verts": [],
+ "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/french-tu.spec.ts",
-   "apps/web/src/app/settings/settings-phone-app-section.component.spec.ts"
+   "apps/web/src/app/phone-firebase/phone-listening.spec.ts",
+   "apps/web/src/app/services/workspace-shell-actions.service.spec.ts",
+   "libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.render.spec.ts",
+   "libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.spec.ts",
+   "libs/playlist/import/feature/src/lib/auto-import/auto-import.component.spec.ts",
+   "libs/playlist/import/feature/src/lib/file-upload/file-upload.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "batterie-1",
+    "id": "partage-1",
     "specs": [
-     "apps/web/src/app/settings/settings-phone-app-section.component.spec.ts"
+     "apps/web/src/app/services/workspace-shell-actions.service.spec.ts"
     ],
-    "tombe": "has no line for what Android did not tell",
-    "dit": "la ligne se montre toujours"
+    "tombe": "says it listens, then opens on the text, to be recognised there",
+    "dit": "l’app n’apprend jamais que la page écoute"
    },
    {
-    "id": "batterie-2",
+    "id": "partage-2",
     "specs": [
-     "apps/web/src/app/settings/settings-phone-app-section.component.spec.ts"
+     "apps/web/src/app/services/workspace-shell-actions.service.spec.ts"
     ],
-    "tombe": "hands the report and the erasing over",
-    "dit": "la ligne ne mène nulle part"
+    "tombe": "says it listens, then opens on the text, to be recognised there",
+    "dit": "n’importe quel ordre du téléphone ouvre la fenêtre"
+   },
+   {
+    "id": "partage-3",
+    "specs": [
+     "apps/web/src/app/services/workspace-shell-actions.service.spec.ts"
+    ],
+    "tombe": "says it listens, then opens on the text, to be recognised there",
+    "dit": "un texte s’ouvre comme un fichier"
+   },
+   {
+    "id": "partage-4",
+    "specs": [
+     "apps/web/src/app/services/workspace-shell-actions.service.spec.ts"
+    ],
+    "tombe": "hands over the file",
+    "dit": "une liste prêtée sous un autre nom n’est pas reconnue"
+   },
+   {
+    "id": "partage-5",
+    "specs": [
+     "apps/web/src/app/services/workspace-shell-actions.service.spec.ts"
+    ],
+    "tombe": "hands over the file",
+    "dit": "un fichier illisible n’est pas dit"
+   },
+   {
+    "id": "partage-6",
+    "specs": [
+     "libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.spec.ts"
+    ],
+    "tombe": "recognises the account in a shared message, and adds nothing by itself",
+    "dit": "le message partagé n’est pas repris"
+   },
+   {
+    "id": "partage-7",
+    "specs": [
+     "libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.spec.ts"
+    ],
+    "tombe": "takes the shared file",
+    "dit": "une photo partagée passe pour une liste"
    }
   ],
   "formes": [
-   "apps/web/src/app/settings/settings-phone-app-section.component.html",
-   "apps/web/src/app/settings/settings-phone-app-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-phone-app-section.component.ts",
-   "apps/web/src/assets/i18n/en.json",
-   "apps/web/src/assets/i18n/fr.json"
+   "apps/web/src/app/services/phone-shared-list.ts",
+   "apps/web/src/app/services/workspace-shell-actions.service.spec.ts",
+   "apps/web/src/app/services/workspace-shell-actions.service.ts",
+   "apps/web/src/main.ts",
+   "libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.spec.ts",
+   "libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.ts",
+   "libs/playlist/import/feature/src/lib/file-upload/file-upload.component.ts"
   ]
  }
 }

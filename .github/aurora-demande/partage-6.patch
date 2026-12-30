@@ -1,0 +1,13 @@
+diff --git a/libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.ts b/libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.ts
+index a615c39c6..451773cfa 100644
+--- a/libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.ts
++++ b/libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.ts
+@@ -184,7 +184,7 @@ export class AddPlaylistDialogComponent {
+         ) {
+             this.method.set(this.data.type);
+         }
+-        this.autoDetectText.set(this.data?.text ?? '');
++        this.autoDetectText.set('');
+         const file = this.data?.file;
+         if (file) afterNextRender(() => this.fileUpload()?.setFile(file));
+         effect(() => {

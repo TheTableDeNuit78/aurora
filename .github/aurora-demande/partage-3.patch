@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/services/workspace-shell-actions.service.ts b/apps/web/src/app/services/workspace-shell-actions.service.ts
+index 8cfa74eca..e3e3528ae 100644
+--- a/apps/web/src/app/services/workspace-shell-actions.service.ts
++++ b/apps/web/src/app/services/workspace-shell-actions.service.ts
+@@ -87,7 +87,7 @@ export class AppWorkspaceShellActionsService implements WorkspaceShellActions {
+      * filled in. Nothing is added before the user's own click there.
+      */
+     openSharedSource(shared: { text: string } | { file: File }): void {
+-        this.openImportDialog('text' in shared ? 'auto' : 'file', shared);
++        this.openImportDialog('text' in shared ? 'file' : 'file', shared);
+     }
+ 
+     private openImportDialog(

@@ -86,9 +86,12 @@ export class AddPlaylistDialogComponent {
     private store = inject(Store);
     private snackBar = inject(MatSnackBar);
     private translateService = inject(TranslateService);
-    private data = inject<{ type?: PlaylistType } | null>(MAT_DIALOG_DATA, {
-        optional: true,
-    });
+    /** `text`, `file`: what the phone was given to share (6.6). */
+    private data = inject<{
+        type?: PlaylistType;
+        text?: string;
+        file?: File;
+    } | null>(MAT_DIALOG_DATA, { optional: true });
 
     readonly urlUpload = viewChild(UrlUploadComponent);
     readonly fileUpload = viewChild(FileUploadComponent);
@@ -181,6 +184,9 @@ export class AddPlaylistDialogComponent {
         ) {
             this.method.set(this.data.type);
         }
+        this.autoDetectText.set(this.data?.text ?? '');
+        const file = this.data?.file;
+        if (file) afterNextRender(() => this.fileUpload()?.setFile(file));
         effect(() => {
             this.drafts.restore();
             this.applyPendingPrefill();

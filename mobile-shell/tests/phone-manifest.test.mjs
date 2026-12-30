@@ -94,12 +94,32 @@ const declared = (tag, name) => {
     return found[0][0];
 };
 
-test('opens to other apps by its icon alone', () => {
+test('opens to other apps by its icon and « Partager » alone', () => {
     const open = [
         ...manifest.matchAll(/<[\w-]+\s[^>]*android:exported="true"/g),
     ];
     assert.equal(open.length, 1);
     assert.match(declared('activity', '.ui.MainActivity'), /exported="true"/);
+    // Shared (6.6): a text or a list, never any file at all.
+    const heard = [
+        ...manifest.matchAll(/<intent-filter>([\s\S]*?)<\/intent-filter>/g),
+    ].map(([, filter]) =>
+        [...filter.matchAll(/<(?:action|data) android:\w+="([^"]+)"/g)].map(
+            ([, said]) => said
+        )
+    );
+    assert.deepEqual(heard, [
+        ['android.intent.action.MAIN'],
+        [
+            'android.intent.action.SEND',
+            'text/plain',
+            'audio/mpegurl',
+            'audio/x-mpegurl',
+            'application/x-mpegurl',
+            'application/x-mpegURL',
+            'application/vnd.apple.mpegurl',
+        ],
+    ]);
 
     const service = declared('service', '.ui.MediaButtonsService');
     assert.match(service, /android:foregroundServiceType="mediaPlayback"/);

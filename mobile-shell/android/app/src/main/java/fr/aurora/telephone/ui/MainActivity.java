@@ -81,12 +81,13 @@ public class MainActivity extends ComponentActivity {
     private final Vault vault = new Vault(this);
     private final PhoneScreen screen = new PhoneScreen(this);
     private final OtherPlayer otherPlayer = new OtherPlayer(this);
+    private final SharedList sharedList = new SharedList(this);
     private final List<PhonePart> parts = Arrays.asList(screen, new PhoneLock(this, screen), new PhoneBack(this),
         new FilmPlayer(this), // before SmallWindow: « video » is for both
         new MediaButtons(this), new SmallWindow(this), reopen, new AppUpdate(this), settingsCopy, vault,
         crashScreen, new CalmMode(this), new PhoneNetwork(this), new PosterCache(this), webLinks,
         new Secrets(this), appPage, new TextSize(this), new SpareMemory(this),
-        new SaveFile(this), otherPlayer);
+        new SaveFile(this), otherPlayer, sharedList);
     private final WebFileChooser fileChooser = new WebFileChooser(this);
     private final Handler handler = new Handler(Looper.getMainLooper());
 
@@ -607,6 +608,11 @@ public class MainActivity extends ComponentActivity {
             if (pageOrigin != null && uri.toString().startsWith(pageOrigin + "/")) return false;
             webLinks.open(uri);
             return true;
+        }
+
+        @Override
+        public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+            return sharedList.answer(request.getUrl());
         }
 
         @Override

@@ -1,3 +1,4 @@
+import { LIVE_PC_FILM_EVENT } from '@iptvnator/services';
 import type { PhoneListenDeps } from '@iptvnator/shared/firebase-backup/phone';
 import { fileURLToPath } from 'node:url';
 
@@ -27,7 +28,6 @@ jest.unstable_mockModule(
     () => ({ phoneDeviceId: () => 'this phone' })
 );
 const { PhoneListening } = await import('./phone-listening');
-const { LIVE_PC_FILM_EVENT } = await import('@iptvnator/services');
 
 const ADDRESS = {
     apiKey: 'fake-key',

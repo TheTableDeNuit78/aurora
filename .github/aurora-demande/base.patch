@@ -1,117 +1,278 @@
-diff --git a/apps/web/src/app/settings/settings-phone-app-section.component.html b/apps/web/src/app/settings/settings-phone-app-section.component.html
-index 5ffa69313..3a6a778b6 100644
---- a/apps/web/src/app/settings/settings-phone-app-section.component.html
-+++ b/apps/web/src/app/settings/settings-phone-app-section.component.html
-@@ -1,27 +1,4 @@
- @if (state(); as app) {
--    @if (app.heldBack) {
--        <section>
--            <h3 class="sync-block__title">
--                {{ 'SETTINGS.PHONE_APP.BATTERY' | translate }}
--            </h3>
--            <div class="sync-block__box">
--                <button
--                    type="button"
--                    class="sync-block__line sync-block__action"
--                    (click)="tell('openBattery')"
--                    data-test-id="phone-battery"
--                >
--                    <span class="sync-block__body">
--                        {{ 'SETTINGS.PHONE_APP.BATTERY_HELD' | translate }}
--                        <span class="sync-block__sub">{{
--                            'SETTINGS.PHONE_APP.BATTERY_HELD_HINT' | translate
--                        }}</span>
--                    </span>
--                </button>
--            </div>
--        </section>
--    }
--
-     <section>
-         <h3 class="sync-block__title">
-             {{ 'SETTINGS.PHONE_APP.WATCHING' | translate }}
-diff --git a/apps/web/src/app/settings/settings-phone-app-section.component.spec.ts b/apps/web/src/app/settings/settings-phone-app-section.component.spec.ts
-index 33afb04a8..b8e0106c0 100644
---- a/apps/web/src/app/settings/settings-phone-app-section.component.spec.ts
-+++ b/apps/web/src/app/settings/settings-phone-app-section.component.spec.ts
-@@ -111,7 +111,6 @@ describe('SettingsPhoneAppSectionComponent (APK-MOBILE.md, 3.16)', () => {
-         expect(find('phone-clear-images')).not.toBeNull();
-         expect(lines('phone-log')).toHaveLength(3);
-         expect(find('phone-page-before')).toBeNull();
--        expect(find('phone-battery')).toBeNull();
-         expect(find('phone-players')).toBeNull();
-         expect(words(host)).toContain('Aucun autre lecteur installé.');
+diff --git a/apps/web/src/app/services/workspace-shell-actions.service.spec.ts b/apps/web/src/app/services/workspace-shell-actions.service.spec.ts
+index 273e1c64b..3368d0a71 100644
+--- a/apps/web/src/app/services/workspace-shell-actions.service.spec.ts
++++ b/apps/web/src/app/services/workspace-shell-actions.service.spec.ts
+@@ -1,9 +1,7 @@
+-import { Injector } from '@angular/core';
+ import { TestBed } from '@angular/core/testing';
+ import { Subject } from 'rxjs';
+ import { LazyMatDialog } from '@iptvnator/ui/components/lazy-dialog';
+ import type { WorkspacePlaylistType } from '@iptvnator/workspace/shell/util';
+-import { hearSharedList } from './phone-shared-list';
+ import { AppWorkspaceShellActionsService } from './workspace-shell-actions.service';
+ 
+ // 3R-AJOUTER-COMPTE-NOTRE-ECRAN-F5 (Hugo, 19 Dec 2026 at 01:17 and 01:19):
+@@ -91,73 +89,4 @@ describe('AppWorkspaceShellActionsService — the add dialogs', () => {
+             ],
+         });
      });
-@@ -146,18 +145,9 @@ describe('SettingsPhoneAppSectionComponent (APK-MOBILE.md, 3.16)', () => {
- 
-     it('hands the report and the erasing over, and counts again once the images are gone', () => {
-         jest.useFakeTimers();
--        say('appState', { ...STATE, pageBefore: true, heldBack: true });
-+        say('appState', { ...STATE, pageBefore: true });
-         told.length = 0;
- 
--        // 6.8: only while the phone holds the app back.
--        expect(words(find('phone-battery'))).toMatch(
--            /^Ton téléphone empêche Aurora .* jamais en veille/
--        );
--        find('phone-battery')?.click();
--        expect(told.splice(0)).toEqual([['openBattery']]);
--        say('appState', { ...STATE, pageBefore: true, heldBack: false });
--        expect(find('phone-battery')).toBeNull();
 -
-         expect(words(find('phone-page-before'))).toMatch(
-             /^Revenir à la version d’avant .*la prochaine mise à jour/
+-    // APK-MOBILE.md, 6.6: « Partager » to Aurora opens the same dialog.
+-    describe('what the phone was given to share', () => {
+-        const app = globalThis as { AuroraPhone?: { tell: jest.Mock } };
+-        const realFetch = globalThis.fetch;
+-        const tell = jest.fn();
+-        let hear: (event: unknown) => void;
+-
+-        beforeEach(() => {
+-            app.AuroraPhone = { tell };
+-            const page = {
+-                addEventListener: (_type: string, heard: typeof hear) => {
+-                    hear = heard;
+-                },
+-            };
+-            hearSharedList(page as unknown as Window, TestBed.inject(Injector));
+-        });
+-
+-        afterEach(() => {
+-            delete app.AuroraPhone;
+-            globalThis.fetch = realFetch;
+-        });
+-
+-        /** @param content the file's; undefined: it can no longer be read. */
+-        const share = async (
+-            text: string | null,
+-            name: string | null,
+-            content?: string
+-        ) => {
+-            const list = new Blob([content ?? '']);
+-            // This bench's files cannot be read by pieces.
+-            list.slice = () =>
+-                ({ text: () => Promise.resolve(content) }) as unknown as Blob;
+-            globalThis.fetch = jest.fn(() =>
+-                Promise.resolve({
+-                    ok: content !== undefined,
+-                    blob: () => Promise.resolve(list),
+-                })
+-            ) as unknown as typeof fetch;
+-            hear({ detail: { order: 'sharedList', args: [text, name] } });
+-            await opened(1);
+-            return open.mock.calls[0]?.[1].data;
+-        };
+-
+-        it('says it listens, then opens on the text, to be recognised there', async () => {
+-            expect(tell).toHaveBeenCalledWith('hearsSharedList');
+-            hear({ detail: { order: 'calm', args: [true] } });
+-            const text = 'http://tv.example/liste.m3u';
+-            expect(await share(text, null)).toEqual({ type: 'auto', text });
+-            expect(open).toHaveBeenCalledTimes(1);
+-            expect(globalThis.fetch).not.toHaveBeenCalled();
+-        });
+-
+-        it.each([
+-            ['chaines.m3u8', '#EXTM3U\n', 'chaines.m3u8'],
+-            // Some apps lend a list under another name.
+-            ['Document', '#EXTM3U\n', 'Document.m3u'],
+-            ['notes.txt', 'Bonjour', 'notes.txt'],
+-            ['perdue.m3u', undefined, 'perdue.m3u'],
+-        ])('hands over the file « %s »', async (name, content, named) => {
+-            const { type, file } = await share(null, name, content);
+-            expect(globalThis.fetch).toHaveBeenCalledWith(
+-                '/aurora-shared-list'
+-            );
+-            expect(type).toBe('file');
+-            expect(file.name).toBe(named);
+-            expect(file.size).toBe(content?.length ?? 0);
+-        });
+-    });
+ });
+diff --git a/apps/web/src/app/services/workspace-shell-actions.service.ts b/apps/web/src/app/services/workspace-shell-actions.service.ts
+index 8cfa74eca..6f6dde8a1 100644
+--- a/apps/web/src/app/services/workspace-shell-actions.service.ts
++++ b/apps/web/src/app/services/workspace-shell-actions.service.ts
+@@ -74,7 +74,7 @@ export class AppWorkspaceShellActionsService implements WorkspaceShellActions {
+                         this.showImportDialog(
+                             dialog,
+                             feature.AddPlaylistDialogComponent,
+-                            { type: chosen },
++                            chosen,
+                             VEIL_FOLLOWS
+                         );
+                     });
+@@ -82,32 +82,18 @@ export class AppWorkspaceShellActionsService implements WorkspaceShellActions {
          );
-diff --git a/apps/web/src/app/settings/settings-phone-app-section.component.ts b/apps/web/src/app/settings/settings-phone-app-section.component.ts
-index d874bd33d..c2fdc89ad 100644
---- a/apps/web/src/app/settings/settings-phone-app-section.component.ts
-+++ b/apps/web/src/app/settings/settings-phone-app-section.component.ts
-@@ -21,8 +21,6 @@ interface PhoneAppState {
-     readonly diagnostics: string;
-     /** These screens came after the app's own: the ones before can come back. */
-     readonly pageBefore?: boolean;
--    /** The phone keeps the app from working once it is closed (6.8). */
--    readonly heldBack?: boolean;
-     readonly appBytes?: number;
-     readonly dataBytes?: number;
-     readonly imageBytes?: number;
-@@ -133,9 +131,8 @@ export class SettingsPhoneAppSectionComponent {
      }
  
-     /**
--     * `shareReport`; `openBattery`, the phone's own page; `pageBefore`, which
--     * opens this page again as it was; and `clearData`, which Android's own
--     * window confirms.
-+     * `shareReport`; `pageBefore`, which opens this page again as it was; and
-+     * `clearData`, which Android's own window confirms.
-      */
-     tell(order: string, ...args: unknown[]): void {
-         phoneApp()?.tell(order, ...args);
-diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
-index 0b0c9d0f9..f5d0a0785 100644
---- a/apps/web/src/assets/i18n/en.json
-+++ b/apps/web/src/assets/i18n/en.json
-@@ -496,9 +496,6 @@
-         },
-         "PHONE_APP": {
-             "SUBTITLE": "The space it takes, its spare player, its log.",
--            "BATTERY": "Battery",
--            "BATTERY_HELD": "Your phone keeps Aurora from working once it is closed",
--            "BATTERY_HELD_HINT": "The nightly update and the downloads stop. Tap here, then add Aurora to the apps that never sleep, or set its battery to “Unrestricted”.",
-             "WATCHING": "While you watch",
-             "SMALL_WINDOW": "Keep playing in a small window",
-             "SMALL_WINDOW_HINT": "You leave Aurora during a video: it stays over your other apps.",
-diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
-index 7e8390099..af0936f71 100644
---- a/apps/web/src/assets/i18n/fr.json
-+++ b/apps/web/src/assets/i18n/fr.json
-@@ -496,9 +496,6 @@
-         },
-         "PHONE_APP": {
-             "SUBTITLE": "La place qu’elle prend, son lecteur de secours, son carnet.",
--            "BATTERY": "La batterie",
--            "BATTERY_HELD": "Ton téléphone empêche Aurora de travailler quand elle est fermée",
--            "BATTERY_HELD_HINT": "La mise à jour de la nuit et les téléchargements s’arrêtent. Touche ici, puis mets Aurora dans les applications jamais en veille, ou sa batterie sur « Sans restriction ».",
-             "WATCHING": "Quand tu regardes",
-             "SMALL_WINDOW": "Continuer dans une petite fenêtre",
-             "SMALL_WINDOW_HINT": "Tu quittes Aurora pendant une vidéo : elle reste par-dessus tes autres apps.",
+-    /**
+-     * « Partager » of the phone (`phone-shared-list.ts`): the same dialog,
+-     * filled in. Nothing is added before the user's own click there.
+-     */
+-    openSharedSource(shared: { text: string } | { file: File }): void {
+-        this.openImportDialog('text' in shared ? 'auto' : 'file', shared);
+-    }
+-
+-    private openImportDialog(
+-        type: WorkspacePlaylistType,
+-        shared: { text?: string; file?: File } = {}
+-    ): void {
++    private openImportDialog(type: WorkspacePlaylistType): void {
+         this.openDialog(
+             import('@iptvnator/playlist/import/feature'),
+             (dialog, { AddPlaylistDialogComponent }) =>
+-                this.showImportDialog(dialog, AddPlaylistDialogComponent, {
+-                    type,
+-                    ...shared,
+-                })
++                this.showImportDialog(dialog, AddPlaylistDialogComponent, type)
+         );
+     }
+ 
+     private showImportDialog(
+         dialog: MatDialog,
+         component: Type<unknown>,
+-        data: { type: WorkspacePlaylistType; text?: string; file?: File },
++        type: WorkspacePlaylistType,
+         veil: { backdropClass?: string[] } = {}
+     ): void {
+         dialog.open(component, {
+@@ -115,7 +101,7 @@ export class AppWorkspaceShellActionsService implements WorkspaceShellActions {
+             // inside the large preset.
+             ...dialogSize('lg'),
+             ...veil,
+-            data,
++            data: { type },
+         });
+     }
+ 
+diff --git a/apps/web/src/main.ts b/apps/web/src/main.ts
+index b6bd0d867..ddab4501b 100644
+--- a/apps/web/src/main.ts
++++ b/apps/web/src/main.ts
+@@ -117,16 +117,11 @@ Promise.all([
+         if (pcPage && localStorage.getItem(QR_SYNC_PENDING_KEY))
+             void enableSyncAfterQr(localStorage, syncLoaders(appRef.injector));
+         // Where VLC left a film the phone app handed it (`OtherPlayer.java`).
+-        if ('AuroraPhone' in window) {
++        if ('AuroraPhone' in window)
+             void import('./app/services/phone-other-player.lazy').then(
+                 ({ hearOtherPlayer }) =>
+                     hearOtherPlayer(window, appRef.injector)
+             );
+-            // « Partager » to Aurora (`SharedList.java`).
+-            void import('./app/services/phone-shared-list').then(
+-                ({ hearSharedList }) => hearSharedList(window, appRef.injector)
+-            );
+-        }
+         // The mobile app linked before 4.52: what it shared stays with it.
+         if (leftSourceConnection())
+             void import('./app/leave-pc').then(({ leavePc }) =>
+diff --git a/libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.spec.ts b/libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.spec.ts
+index 816a5b79c..b3b82d322 100644
+--- a/libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.spec.ts
++++ b/libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.spec.ts
+@@ -567,11 +567,7 @@ describe('AddPlaylistDialogComponent', () => {
+ });
+ 
+ describe('AddPlaylistDialogComponent actions', () => {
+-    function render(
+-        type: PlaylistType,
+-        stalkerShown = true,
+-        shared: { text?: string; file?: File } = {}
+-    ) {
++    function render(type: PlaylistType, stalkerShown = true) {
+         TestBed.configureTestingModule({
+             imports: [AddPlaylistDialogComponent, TranslateModule.forRoot()],
+             providers: [
+@@ -582,7 +578,7 @@ describe('AddPlaylistDialogComponent actions', () => {
+                 },
+                 { provide: Store, useValue: { dispatch: jest.fn() } },
+                 { provide: MatSnackBar, useValue: { open: jest.fn() } },
+-                { provide: MAT_DIALOG_DATA, useValue: { type, ...shared } },
++                { provide: MAT_DIALOG_DATA, useValue: { type } },
+                 {
+                     provide: RuntimeCapabilitiesService,
+                     useValue: { isElectron: true },
+@@ -693,40 +689,6 @@ describe('AddPlaylistDialogComponent actions', () => {
+         expect(drawn).toHaveLength(5);
+         expect(drawn).not.toContain('HOME.ADD_PLAYLIST.METHOD_STALKER_LABEL');
+     });
+-
+-    // APK-MOBILE.md, 6.6: filled in with what the phone was given to share.
+-    it('recognises the account in a shared message, and adds nothing by itself', () => {
+-        const text =
+-            'Voici ton lien : http://tv.example:8080/get.php?username=moi&password=secret&type=m3u_plus';
+-        const fixture = render('auto', true, { text });
+-        const root = fixture.nativeElement as HTMLElement;
+-
+-        expect(root.querySelector('textarea')?.value).toBe(text);
+-        expect(
+-            fixture.componentInstance
+-                .autoImport()
+-                ?.candidates()
+-                .map(({ kind }) => kind)
+-        ).toContain('xtream');
+-        expect(TestBed.inject(Store).dispatch).not.toHaveBeenCalled();
+-    });
+-
+-    it.each([
+-        ['chaines.m3u', true],
+-        ['photo.jpg', false],
+-    ])('takes the shared file « %s »: %s', (name, taken) => {
+-        const file = new File(['#EXTM3U'], name);
+-        const fixture = render('file', true, { file });
+-
+-        expect(fixture.componentInstance.fileUpload()?.selectedFile()).toBe(
+-            taken ? file : null
+-        );
+-        // Not a list: said, by its name.
+-        expect(TestBed.inject(MatSnackBar).open).toHaveBeenCalledTimes(
+-            taken ? 0 : 1
+-        );
+-        expect(TestBed.inject(Store).dispatch).not.toHaveBeenCalled();
+-    });
+ });
+ 
+ describe('AddPlaylistDialogComponent, the French an account form shows', () => {
+diff --git a/libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.ts b/libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.ts
+index a615c39c6..d49cc69a6 100644
+--- a/libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.ts
++++ b/libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.ts
+@@ -86,12 +86,9 @@ export class AddPlaylistDialogComponent {
+     private store = inject(Store);
+     private snackBar = inject(MatSnackBar);
+     private translateService = inject(TranslateService);
+-    /** `text`, `file`: what the phone was given to share (6.6). */
+-    private data = inject<{
+-        type?: PlaylistType;
+-        text?: string;
+-        file?: File;
+-    } | null>(MAT_DIALOG_DATA, { optional: true });
++    private data = inject<{ type?: PlaylistType } | null>(MAT_DIALOG_DATA, {
++        optional: true,
++    });
+ 
+     readonly urlUpload = viewChild(UrlUploadComponent);
+     readonly fileUpload = viewChild(FileUploadComponent);
+@@ -184,9 +181,6 @@ export class AddPlaylistDialogComponent {
+         ) {
+             this.method.set(this.data.type);
+         }
+-        this.autoDetectText.set(this.data?.text ?? '');
+-        const file = this.data?.file;
+-        if (file) afterNextRender(() => this.fileUpload()?.setFile(file));
+         effect(() => {
+             this.drafts.restore();
+             this.applyPendingPrefill();
+diff --git a/libs/playlist/import/feature/src/lib/file-upload/file-upload.component.ts b/libs/playlist/import/feature/src/lib/file-upload/file-upload.component.ts
+index 949615437..188a3b450 100644
+--- a/libs/playlist/import/feature/src/lib/file-upload/file-upload.component.ts
++++ b/libs/playlist/import/feature/src/lib/file-upload/file-upload.component.ts
+@@ -95,7 +95,7 @@ export class FileUploadComponent {
+         this.fileRejected.emit(file.name);
+     }
+ 
+-    setFile(file: File | undefined): void {
++    private setFile(file: File | undefined): void {
+         if (!file) return;
+         if (!this.importService.isSupportedFile(file)) {
+             this.fileRejected.emit(file.name);

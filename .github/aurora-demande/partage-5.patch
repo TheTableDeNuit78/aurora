@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/services/phone-shared-list.ts b/apps/web/src/app/services/phone-shared-list.ts
+index 20c18adc1..a615fe54e 100644
+--- a/apps/web/src/app/services/phone-shared-list.ts
++++ b/apps/web/src/app/services/phone-shared-list.ts
+@@ -34,7 +34,7 @@ async function sharedSource(
+ ): Promise<{ text: string } | { file: File }> {
+     if (name === null) return { text: text ?? '' };
+     const list = await fetch(SHARED_FILE)
+-        .then((answer) => (answer.ok ? answer.blob() : null))
++        .then((answer) => (answer.ok ? answer.blob() : answer.blob().then(() => new Blob([name]))))
+         .catch(() => null);
+     // Not to be read: the dialog says it of the file, by its name.
+     if (!list) return { file: new File([], name) };
