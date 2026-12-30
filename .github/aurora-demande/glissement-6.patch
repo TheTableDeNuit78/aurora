@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-picture-slide.ts b/libs/ui/playback/src/lib/player-controls/controls-picture-slide.ts
+index 0f134dabe..b7794f225 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-picture-slide.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-picture-slide.ts
+@@ -168,7 +168,6 @@ export class ControlsFingerSlide implements PictureSlide {
+     start(): boolean {
+         const { channelButtons, jumps, timeline } = this.controls;
+         if (channelButtons.shown()) {
+-            channelButtons.aims(true);
+             return true;
+         }
+         if (jumps.refuse() || !jumps.canSeek()) return false;

@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts
+index 9742ff71a..fdbf2df46 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts
+@@ -386,6 +386,7 @@ export function injectLiveTileEpg(): LiveTileEpg {
+         },
+         onAir(channel) {
+             const id = Number(channel['xtream_id']);
++            if (isOn()) void queue.enqueue([], new Set([id]), {} as never);
+             const heard = isOn()
+                 ? (queue.getCached(id) ?? queue.recall(id))
+                 : null;

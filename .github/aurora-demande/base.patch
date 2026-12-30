@@ -1,3 +1,90 @@
+diff --git a/apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts b/apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts
+index 5a7c53b4d..79e6616ce 100644
+--- a/apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts
+@@ -1,5 +1,4 @@
+ import type { Locator, Page } from '@playwright/test';
+-import { pictureForCase } from './case-picture.helpers';
+ import { expect, test } from './fixtures';
+ import { chainesQuiJouent } from './live-channels-playing.fixture';
+ import { configureMockProviderBackend } from './provider-target-route';
+@@ -114,34 +113,6 @@ async function changerDeChaine(
+     }).toPass({ timeout: 15_000 });
+ }
+ 
+-/**
+- * Un vrai doigt qui glisse sur l'image, par ces points (fractions de sa
+- * largeur) ; `tenu` se vérifie le doigt encore posé, avant qu'il se ramène.
+- */
+-async function glisser(
+-    page: Page,
+-    [depart, ...points]: readonly number[],
+-    tenu?: () => Promise<void>,
+-    ramene: readonly number[] = []
+-): Promise<void> {
+-    const b = await boite(lecteur(page).locator('video'));
+-    const doigt = await page.context().newCDPSession(page);
+-    const envoyer = (type: 'touchStart' | 'touchMove', x: number) =>
+-        doigt.send('Input.dispatchTouchEvent', {
+-            type,
+-            touchPoints: [{ x: b.x + b.width * x, y: b.y + b.height * 0.3 }],
+-        });
+-    await envoyer('touchStart', depart);
+-    for (const x of points) await envoyer('touchMove', x);
+-    await tenu?.();
+-    for (const x of ramene) await envoyer('touchMove', x);
+-    await doigt.send('Input.dispatchTouchEvent', {
+-        type: 'touchEnd',
+-        touchPoints: [],
+-    });
+-    await doigt.detach();
+-}
+-
+ /** Les boutons du mini : montrés d'un toucher s'ils ne le sont pas. */
+ async function boutonDuMini(page: Page, testId: string): Promise<Locator> {
+     const bouton = page.locator(`[data-testid="${testId}"]`);
+@@ -366,41 +337,11 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
+             const jouee = await nom.innerText();
+             await changerDeChaine(page, 'after');
+             await expect(nom).not.toHaveText(jouee);
+-            const suivante = await nom.innerText();
+             await toutLEcran(page, DEBOUT);
+             await expect(page.locator('video')).toHaveCount(1);
+             await changerDeChaine(page, 'before');
+             await expect(nom).toHaveText(jouee);
+ 
+-            // Le doigt glissé (4.25, C720 A) : avant de lâcher, le nom de la
+-            // chaîne visée et son émission, ceux de sa tuile, sur une ligne ;
+-            // ramené, il ne change rien.
+-            const bulle = lecteur(page).locator('.player-controls__feedback');
+-            const emission = tuiles(page)
+-                .filter({ has: page.getByText(suivante, { exact: true }) })
+-                .locator('.channel-tile-now-title');
+-            const nommee = async () => {
+-                // Tenue par le doigt : elle ne s'efface pas.
+-                await expect(bulle).toHaveCSS('animation-name', 'none');
+-                await pictureForCase(page, 'glisser-chaine-telephone');
+-                await expect(bulle.locator('span')).toHaveText(suivante);
+-                await expect(bulle.locator('small')).toHaveText(
+-                    await emission.allTextContents()
+-                );
+-                const place = await boite(bulle);
+-                expect(place.x).toBeGreaterThanOrEqual(0);
+-                expect(place.x + place.width).toBeLessThanOrEqual(DEBOUT.width);
+-                expect(place.height).toBeLessThan(50);
+-            };
+-            await glisser(page, [0.7, 0.5, 0.3], nommee, [0.5, 0.68]);
+-            await expect(bulle).toHaveCount(0);
+-            await expect(nom).toHaveText(jouee);
+-            await glisser(page, [0.7, 0.5, 0.3]);
+-            await expect(nom).toHaveText(suivante);
+-            await glisser(page, [0.3, 0.5, 0.7]);
+-            await expect(nom).toHaveText(jouee);
+-            await expect(page.locator('video')).toHaveCount(1);
+-
+             // Couché : tout l'écran, ‹ et le nom sur une seule ligne. Couchées,
+             // les chaînes disent « Tourne ton téléphone » : la chaîne s'est
+             // touchée debout, puis le téléphone se couche avec elle.
 diff --git a/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts b/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts
 index d914eaf2f..a65c7668c 100644
 --- a/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts
@@ -852,3 +939,1046 @@ index 01a2bdf9d..66bd495e1 100644
          // 4.36: the phone's own backup file carries it, as the PC's does.
          describe('and its backup file', () => {
              const FILE = {
+diff --git a/apps/web/src/main.ts b/apps/web/src/main.ts
+index ddab4501b..5f7f9d62e 100644
+--- a/apps/web/src/main.ts
++++ b/apps/web/src/main.ts
+@@ -118,7 +118,7 @@ Promise.all([
+             void enableSyncAfterQr(localStorage, syncLoaders(appRef.injector));
+         // Where VLC left a film the phone app handed it (`OtherPlayer.java`).
+         if ('AuroraPhone' in window)
+-            void import('./app/services/phone-other-player.lazy').then(
++            void import('@iptvnator/portal/xtream/phone-other-player-return').then(
+                 ({ hearOtherPlayer }) =>
+                     hearOtherPlayer(window, appRef.injector)
+             );
+diff --git a/libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.fullscreen-panel.spec.ts b/libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.fullscreen-panel.spec.ts
+index e3f822990..d251880c6 100644
+--- a/libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.fullscreen-panel.spec.ts
++++ b/libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.fullscreen-panel.spec.ts
+@@ -671,14 +671,6 @@ describe('VideoPlayerComponent fullscreen channel panel + zapping', () => {
+ 
+         it('plays the channel after or before the playing one, looping at both ends', () => {
+             expect(component.canZap()).toBe(true);
+-            // 4.25: named to a finger that slides, before it lifts.
+-            expect(component.zapTarget('next')).toEqual({
+-                name: nextChannel.name,
+-            });
+-            expect(component.zapTarget('previous')).toEqual({
+-                name: 'Third TV',
+-            });
+-            expect(storeMock.dispatch).not.toHaveBeenCalled();
+             expect(component.zapChannel('next')).toBe(true);
+             expect(storeMock.dispatch).toHaveBeenLastCalledWith(
+                 setActiveChannelDispatch(nextChannel)
+@@ -727,7 +719,6 @@ describe('VideoPlayerComponent fullscreen channel panel + zapping', () => {
+             arrange();
+ 
+             expect(component.canZap()).toBe(false);
+-            expect(component.zapTarget('next')).toBeNull();
+             expect(component.zapChannel('next')).toBe(false);
+             expect(component.zapChannel('previous')).toBe(false);
+             expect(storeMock.dispatch).not.toHaveBeenCalled();
+diff --git a/libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.ts b/libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.ts
+index c62fda77a..c0e1c3971 100644
+--- a/libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.ts
++++ b/libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.ts
+@@ -99,7 +99,6 @@ import {
+     PLAYER_CHANNEL_ZAP,
+     PLAYER_LIVE_PROGRAMME,
+     type PlayerChannelZapHost,
+-    type PlayerChannelZapTarget,
+     programmeOnClock,
+     SidebarComponent,
+     WebPlayerViewComponent,
+@@ -917,27 +916,17 @@ export class VideoPlayerComponent
+      * fewer than two channels, or when the playing one is not in the list.
+      */
+     zapChannel(direction: 'next' | 'previous'): boolean {
+-        const next = this.zappedChannel(direction);
+-        if (!next) {
+-            return false;
+-        }
+-        this.store.dispatch(createM3uChannelPlaybackRequest(next));
+-        return true;
+-    }
+-
+-    /** The channel `zapChannel` would play, for a finger that slides (4.25). */
+-    zapTarget(direction: 'next' | 'previous'): PlayerChannelZapTarget | null {
+-        const next = this.zappedChannel(direction);
+-        return next && { name: next.name };
+-    }
+-
+-    private zappedChannel(direction: 'next' | 'previous'): Channel | null {
+-        return this.channelBeside(
++        const next = this.channelBeside(
+             this.isLivePlayerFullscreen()
+                 ? this.fullscreenPanelChannels()
+                 : this.channels(),
+             direction
+         );
++        if (!next) {
++            return false;
++        }
++        this.store.dispatch(createM3uChannelPlaybackRequest(next));
++        return true;
+     }
+ 
+     /** ⏭ has a channel to play (idea 2: read from outside fullscreen only). */
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-channel-zap.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-channel-zap.ts
+index 74ae3131b..59a8dc4ed 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-channel-zap.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-channel-zap.ts
+@@ -1,19 +1,10 @@
+ import { Signal } from '@angular/core';
+ import {
+-    collectionEpgKey,
+     getAdjacentChannelItem,
+     UnifiedFavoriteChannel,
+ } from '@iptvnator/portal/shared/util';
+-import type {
+-    PlayerChannelZapDirection,
+-    PlayerChannelZapTarget,
+-} from '@iptvnator/ui/playback';
+-import {
+-    channelNameWithoutFrames,
+-    type EpgProgram,
+-    epgProviderClockMs,
+-    isCatalogUnavailable,
+-} from '@iptvnator/shared/interfaces';
++import type { PlayerChannelZapDirection } from '@iptvnator/ui/playback';
++import { isCatalogUnavailable } from '@iptvnator/shared/interfaces';
+ import { UnifiedLiveSelectionGeneration } from './unified-live-selection-generation';
+ 
+ /**
+@@ -39,26 +30,17 @@ export function createUnifiedLiveChannelZap(options: {
+     /** An older programme plays: the keys keep their 15 s, as on a film. */
+     isReplay(): boolean;
+     generation: Pick<UnifiedLiveSelectionGeneration, 'current'>;
+-    /** What the list shows on air, by `collectionEpgKey`. */
+-    onAir: Signal<ReadonlyMap<string, EpgProgram | null>>;
+-    offsetMinutes: Signal<number>;
+     play(row: UnifiedFavoriteChannel): void;
+-}): {
+-    zapChannel(direction: PlayerChannelZapDirection): boolean;
+-    /** The channel `zapChannel` would play, and what is on there (4.25). */
+-    zapTarget(
+-        direction: PlayerChannelZapDirection
+-    ): PlayerChannelZapTarget | null;
+-} {
++}): (direction: PlayerChannelZapDirection) => boolean {
+     let walk: {
+         readonly uids: readonly string[];
+         readonly at: string;
+         readonly generation: number;
+     } | null = null;
+ 
+-    const next = (direction: PlayerChannelZapDirection) => {
++    return (direction) => {
+         const active = options.activeUid();
+-        if (!active || options.isReplay()) return null;
++        if (!active || options.isReplay()) return false;
+ 
+         const rows = new Map(
+             options
+@@ -66,7 +48,7 @@ export function createUnifiedLiveChannelZap(options: {
+                 .filter((row) => !isCatalogUnavailable(row))
+                 .map((row) => [row.uid, row] as const)
+         );
+-        if (rows.size < 2) return null;
++        if (rows.size < 2) return false;
+ 
+         // Any other choice, a click or a replay, takes another generation.
+         const going =
+@@ -88,34 +70,14 @@ export function createUnifiedLiveChannelZap(options: {
+             (candidate) => candidate
+         );
+         const row = uid ? rows.get(uid) : undefined;
+-        return row ? { row, uids } : null;
+-    };
++        if (!row) return false;
+ 
+-    return {
+-        zapChannel: (direction) => {
+-            const found = next(direction);
+-            if (!found) return false;
+-
+-            options.play(found.row);
+-            walk = {
+-                uids: found.uids,
+-                at: found.row.uid,
+-                generation: options.generation.current(),
+-            };
+-            return true;
+-        },
+-        zapTarget: (direction) => {
+-            const row = next(direction)?.row;
+-            if (!row) return null;
+-            const program = options.onAir().get(collectionEpgKey(row) ?? '');
+-            const now = epgProviderClockMs(Date.now(), options.offsetMinutes());
+-            return {
+-                name: channelNameWithoutFrames(row.name),
+-                programme:
+-                    program && Date.parse(program.stop) > now
+-                        ? program.title
+-                        : null,
+-            };
+-        },
++        options.play(row);
++        walk = {
++            uids,
++            at: row.uid,
++            generation: options.generation.current(),
++        };
++        return true;
+     };
+ }
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.ts
+index 961a826ea..bed6555c5 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.ts
+@@ -271,18 +271,14 @@ export class UnifiedLiveTabComponent
+     readonly channelsForList = this.channelRows.all;
+     readonly fullscreenPanelChannels = this.channelRows.fullscreenPanel;
+     /** PLAYER_CHANNEL_ZAP: the channel after or before, in the list on screen. */
+-    private readonly channelZap = createUnifiedLiveChannelZap({
++    readonly zapChannel = createUnifiedLiveChannelZap({
+         rows: this.channelRows.visible,
+         activeUid: this.activeUid,
+         mode: this.mode,
+         isReplay: () => this.activeTimeshift() !== null,
+         generation: this.generation,
+-        onAir: this.epgMap,
+-        offsetMinutes: this.epgOffsetMinutes,
+         play: (row) => void this.onChannelSelected(row),
+     });
+-    readonly zapChannel = this.channelZap.zapChannel;
+-    readonly zapTarget = this.channelZap.zapTarget;
+ 
+     constructor() {
+         effect(() => {
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.fullscreen-panel.spec.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.fullscreen-panel.spec.ts
+index 92f61fb45..dfd1f3529 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.fullscreen-panel.spec.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.fullscreen-panel.spec.ts
+@@ -646,40 +646,16 @@ describe('UnifiedLiveTabComponent fullscreen channel panel', () => {
+         });
+ 
+         it('walks the list as it is shown, round at both ends, past a channel gone from its source', async () => {
+-            const until = (title: string, minutes: number) => ({
+-                title,
+-                start: new Date(Date.now() - 36e5).toISOString(),
+-                stop: new Date(Date.now() + minutes * 6e4).toISOString(),
+-            });
+-            streamResolver.loadEpgForItems.mockResolvedValue(
+-                new Map([
+-                    ['C', until('Journal de 20 h', 10)],
+-                    ['D', until('Fini', -10)],
+-                ])
+-            );
+-            show(
+-                [
+-                    row('C'),
+-                    row('A'),
+-                    { ...row('B'), catalogStatus: 'missing' as const },
+-                    row('D'),
+-                ].map((one) => ({ ...one, tvgId: undefined }))
+-            );
++            show([
++                row('C'),
++                row('A'),
++                { ...row('B'), catalogStatus: 'missing' },
++                row('D'),
++            ]);
+             fixture.componentRef.setInput('sortMode', 'name-asc');
+             fixture.detectChanges();
+             await choose('A');
+ 
+-            // 4.25 (C720 A): named to a finger before it lifts, with what is
+-            // on there now; asking for it opens nothing.
+-            expect(component.zapTarget('next')).toEqual({
+-                name: 'C',
+-                programme: 'Journal de 20 h',
+-            });
+-            expect(component.zapTarget('previous')).toEqual({
+-                name: 'D',
+-                programme: null,
+-            });
+-            expect(component.activeItem()?.name).toBe('A');
+             expect(await press('next')).toBe('C');
+             expect(await press('next')).toBe('D');
+             expect(await press('next')).toBe('A');
+@@ -699,14 +675,11 @@ describe('UnifiedLiveTabComponent fullscreen channel panel', () => {
+ 
+             // On screen: C, A, B, D.
+             const walked: (string | undefined)[] = [];
+-            const named: (string | undefined)[] = [];
+             for (let presses = 0; presses < 4; presses++) {
+-                named.push(component.zapTarget('next')?.name);
+                 walked.push(await press('next'));
+                 played();
+             }
+             expect(walked).toEqual(['A', 'B', 'D', 'C']);
+-            expect(named).toEqual(walked);
+ 
+             // Chosen by hand, the list as it is now shown: B, C, D, A.
+             await choose('B');
+@@ -755,7 +728,6 @@ describe('UnifiedLiveTabComponent fullscreen channel panel', () => {
+             arrange();
+             fixture.detectChanges();
+ 
+-            expect(component.zapTarget('next')).toBeNull();
+             expect(component.zapChannel('next')).toBe(false);
+             expect(component.zapChannel('previous')).toBe(false);
+             expect(
+diff --git a/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.spec.ts b/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.spec.ts
+index 3d84f0416..db55ad0b6 100644
+--- a/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.spec.ts
++++ b/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.spec.ts
+@@ -540,8 +540,6 @@ describe('StalkerLiveStreamLayoutComponent', () => {
+         });
+ 
+         expect(component.canZap()).toBe(true);
+-        const { o_name, name } = itvChannels()[1];
+-        expect(component.zapTarget('next')).toEqual({ name: o_name || name });
+         expect(component.zapChannel('next')).toBe(true);
+         await fixture.whenStable();
+ 
+diff --git a/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.ts b/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.ts
+index 60771ef81..edac4e986 100644
+--- a/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.ts
++++ b/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.ts
+@@ -73,7 +73,6 @@ import {
+     LivePlayerPhoneDirective,
+     PLAYER_CHANNEL_ZAP,
+     type PlayerChannelZapHost,
+-    type PlayerChannelZapTarget,
+     playerPhoneMedia,
+     WebPlayerViewComponent,
+ } from '@iptvnator/ui/playback';
+@@ -1755,18 +1754,6 @@ export class StalkerLiveStreamLayoutComponent
+         return !!this.navigation.beside('down');
+     }
+ 
+-    /** The channel `zapChannel` would play, for a finger that slides (4.25). */
+-    zapTarget(direction: 'next' | 'previous'): PlayerChannelZapTarget | null {
+-        const item = this.navigation.beside(
+-            direction === 'next' ? 'down' : 'up'
+-        );
+-        return (
+-            item && {
+-                name: channelNameWithoutFrames(item.o_name || item.name || ''),
+-            }
+-        );
+-    }
+-
+     private navigationRows(
+         term?: Signal<string>
+     ): readonly StalkerItvChannel[] {
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+index c3e87e126..89c85e4cd 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+@@ -106,7 +106,6 @@ import {
+     PLAYER_START_ROUND,
+     type PlayerChannelZapDirection,
+     type PlayerChannelZapHost,
+-    type PlayerChannelZapTarget,
+     type PlayerLiveVersionsHost,
+     playerPhoneMedia,
+     WebPlayerViewComponent,
+@@ -1972,35 +1971,15 @@ export class LiveStreamLayoutComponent
+     /** `zapChannel` has a channel to tune (idea 2). */
+     canZap(): boolean {
+         if (this.activePlayback()?.isLive === false) return false;
++        const channels = this.channelNavigation.remoteChannels();
+         return (
+-            this.channelNavigation.remoteChannels().length > 1 &&
+-            !!this.channelBeside('down')
+-        );
+-    }
+-
+-    /** The channel `zapChannel` would tune, and what is on there (4.25). */
+-    zapTarget(
+-        direction: PlayerChannelZapDirection
+-    ): PlayerChannelZapTarget | null {
+-        const item = this.canZap()
+-            ? this.channelBeside(direction === 'next' ? 'down' : 'up')
+-            : null;
+-        return item
+-            ? {
+-                  name: channelNameWithoutFrames(item.title ?? item.name ?? ''),
+-                  programme: this.liveTileEpg.onAir({ ...item }),
+-              }
+-            : null;
+-    }
+-
+-    private channelBeside(
+-        direction: 'up' | 'down'
+-    ): XtreamLiveChannelItem | null {
+-        return getAdjacentChannelItem(
+-            this.channelNavigation.remoteChannels(),
+-            this.selectedLiveItem()?.xtream_id,
+-            direction,
+-            (item) => item.xtream_id
++            channels.length > 1 &&
++            !!getAdjacentChannelItem(
++                channels,
++                this.selectedLiveItem()?.xtream_id,
++                'down',
++                (item) => item.xtream_id
++            )
+         );
+     }
+ 
+@@ -2011,7 +1990,13 @@ export class LiveStreamLayoutComponent
+             return false;
+         }
+ 
+-        const nextItem = this.channelBeside(direction);
++        const channels = this.getVisibleChannels();
++        const nextItem = getAdjacentChannelItem(
++            channels,
++            activeItem.xtream_id,
++            direction,
++            (item) => item.xtream_id
++        );
+ 
+         if (!nextItem) return false;
+         if (
+@@ -2036,6 +2021,10 @@ export class LiveStreamLayoutComponent
+         return this.xtreamStore.liveStreams() as unknown as XtreamLiveChannelItem[];
+     }
+ 
++    private getVisibleChannels(): XtreamLiveChannelItem[] {
++        return [...this.channelNavigation.remoteChannels()];
++    }
++
+     /**
+      * `categoryId`: its line's, for a version just picked, often filed
+      * elsewhere (idea 44); clicked again since, it opens the same one. An
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.remote-playback.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.remote-playback.spec.ts
+index e889a473e..cce581d78 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.remote-playback.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.remote-playback.spec.ts
+@@ -1,7 +1,5 @@
+ import { TestBed } from '@angular/core/testing';
+ import { By } from '@angular/platform-browser';
+-import { EpgQueueService } from '@iptvnator/portal/xtream/data-access';
+-import type { EpgItem } from '@iptvnator/shared/interfaces';
+ import { PLAYER_CHANNEL_ZAP } from '@iptvnator/ui/playback';
+ import { LiveStreamLayoutComponent } from './live-stream-layout.component';
+ import { setupLiveStreamLayoutNativeFixture } from './live-stream-layout-native.test-fixture';
+@@ -161,31 +159,7 @@ describe('Xtream live playback in the app', () => {
+         });
+ 
+         it('tunes the next channel of the list and the one before, round at its ends', () => {
+-            const { fixture, component } = playingInList();
+-
+-            // 4.25 (C720 A): named to the finger before it lifts, with what is
+-            // on there when it was heard; no stream asked for it.
+-            const queue = fixture.debugElement.injector.get(EpgQueueService);
+-            const now = Math.floor(Date.now() / 1000);
+-            const journal = {
+-                title: 'Journal de 20 h',
+-                start_timestamp: String(now - 600),
+-                stop_timestamp: String(now + 600),
+-            } as EpgItem;
+-            const heard = jest
+-                .spyOn(queue, 'getCached')
+-                .mockImplementation((id) => (id === 102 ? [journal] : null));
+-            const calls = xtreamStore.constructStreamUrl.mock.calls.length;
+-            expect(component.zapTarget('next')).toEqual({
+-                name: 'Channel 102',
+-                programme: 'Journal de 20 h',
+-            });
+-            expect(component.zapTarget('previous')).toEqual({
+-                name: 'Channel 103',
+-                programme: null,
+-            });
+-            expect(xtreamStore.constructStreamUrl).toHaveBeenCalledTimes(calls);
+-            heard.mockRestore();
++            const { component } = playingInList();
+ 
+             expect(component.canZap()).toBe(true);
+             expect(component.zapChannel('next')).toBe(true);
+@@ -222,7 +196,6 @@ describe('Xtream live playback in the app', () => {
+             const calls = xtreamStore.constructStreamUrl.mock.calls.length;
+ 
+             expect(component.canZap()).toBe(false);
+-            expect(component.zapTarget('next')).toBeNull();
+             expect(component.zapChannel('next')).toBe(false);
+             expect(component.zapChannel('previous')).toBe(false);
+             expect(xtreamStore.constructStreamUrl).toHaveBeenCalledTimes(calls);
+@@ -246,7 +219,6 @@ describe('Xtream live playback in the app', () => {
+             });
+             expect(component.activePlayback()?.isLive).toBe(false);
+             expect(component.canZap()).toBe(false);
+-            expect(component.zapTarget('next')).toBeNull();
+             const calls = xtreamStore.constructStreamUrl.mock.calls.length;
+ 
+             expect(component.zapChannel('next')).toBe(false);
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts
+index c106b944d..a4a8023bb 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts
+@@ -524,35 +524,6 @@ describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88
+         });
+     });
+ 
+-    // 4.25: the channel a sliding finger aims at (`zapTarget`).
+-    it('tells what is on a channel its tiles do not show, from what was heard, the provider never asked', () => {
+-        cache.set(101, [JOURNAL, FILM]);
+-        old.set(102, [JOURNAL]);
+-        // Not begun yet; over; heard, and nothing on.
+-        cache.set(103, [FILM]);
+-        cache.set(104, [item('Il y a une heure', -60, -10)]);
+-        cache.set(105, []);
+-        const { epg } = create();
+-        const onAir = () =>
+-            [101, 102, 103, 104, 105, 106].map((id) => epg.onAir(tile(id)));
+-
+-        expect(onAir()).toEqual([
+-            'Le Journal',
+-            'Le Journal',
+-            null,
+-            null,
+-            null,
+-            null,
+-        ]);
+-        // The clock of the settings: thirty-five minutes later, the film.
+-        offset.set(-35);
+-        expect(epg.onAir(tile(101))).toBe('Le Film');
+-        enabled.set(false);
+-        expect(onAir()).toEqual(Array(6).fill(null));
+-        expect(queue.enqueue).not.toHaveBeenCalled();
+-        expect(epg.programs()).toBeNull();
+-    });
+-
+     it('leaves the minute tick with the grid', () => {
+         const { fixture } = create();
+         expect(leave).not.toHaveBeenCalled();
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts
+index 9742ff71a..5dbfa8207 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts
+@@ -72,12 +72,6 @@ export interface LiveTileEpg {
+      * first image (5-DIRECT-OUVRIR-UNE-CHAINE-DES-TUILES-F4).
+      */
+     readonly onAboutToOpen: (item: Record<string, unknown>) => void;
+-    /**
+-     * What is on now on this channel, from what was already heard, its tile
+-     * on screen or not; null when that is not known. The provider is never
+-     * asked (4.25: a finger slides past channels faster than it answers).
+-     */
+-    readonly onAir: (channel: Record<string, unknown>) => string | null;
+ }
+ 
+ /** The tiles the queue can ask for: a provider stream id, a positive integer. */
+@@ -384,17 +378,5 @@ export function injectLiveTileEpg(): LiveTileEpg {
+                 .get(XtreamFullEpgService)
+                 .readAhead(account.id, streamId, epgChannelId);
+         },
+-        onAir(channel) {
+-            const id = Number(channel['xtream_id']);
+-            const heard = isOn()
+-                ? (queue.getCached(id) ?? queue.recall(id))
+-                : null;
+-            const item = heard && pick(heard);
+-            const program = item && toSharedEpgProgram(item);
+-            // The next one, not begun yet, is not what is on.
+-            return program && entryFor(program).progress !== null
+-                ? program.title
+-                : null;
+-        },
+     };
+ }
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-channel-buttons.ts b/libs/ui/playback/src/lib/player-controls/controls-channel-buttons.ts
+index c8098ad7d..84670d0ba 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-channel-buttons.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-channel-buttons.ts
+@@ -2,7 +2,6 @@ import { Signal, computed, linkedSignal } from '@angular/core';
+ import type {
+     PlayerChannelZapDirection,
+     PlayerChannelZapHost,
+-    PlayerChannelZapTarget,
+ } from './player-channel-zap';
+ import type {
+     PlayerControlsState,
+@@ -56,16 +55,4 @@ export class ControlsChannelButtons {
+             this.alone.set(true);
+         }
+     }
+-
+-    /** Where a finger that slides would go, before it lifts (C720 A). */
+-    target(
+-        direction: PlayerChannelZapDirection
+-    ): PlayerChannelZapTarget | null {
+-        return this.controls.channelZap?.zapTarget?.(direction) ?? null;
+-    }
+-
+-    /** A finger slides towards another channel; false: it changed nothing. */
+-    aims(aims: boolean): void {
+-        this.controls.channelZap?.zapAims?.(aims);
+-    }
+ }
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-feedback.ts b/libs/ui/playback/src/lib/player-controls/controls-feedback.ts
+index 49e43f719..0373e270f 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-feedback.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-feedback.ts
+@@ -3,10 +3,7 @@ import { signal, untracked } from '@angular/core';
+ export interface ControlsFeedbackView {
+     readonly icon?: string;
+     readonly label: string;
+-    /**
+-     * Smaller, beside the label: how far a slide goes. With an icon, what is
+-     * on the channel it aims at; empty when that is not known.
+-     */
++    /** Smaller, beside the label: how far a slide goes. */
+     readonly detail?: string;
+     readonly key: number;
+     /** It takes the place of one still on screen: it does not fade in. */
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-picture-slide.ts b/libs/ui/playback/src/lib/player-controls/controls-picture-slide.ts
+index 0f134dabe..60e2391b2 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-picture-slide.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-picture-slide.ts
+@@ -167,10 +167,7 @@ export class ControlsFingerSlide implements PictureSlide {
+ 
+     start(): boolean {
+         const { channelButtons, jumps, timeline } = this.controls;
+-        if (channelButtons.shown()) {
+-            channelButtons.aims(true);
+-            return true;
+-        }
++        if (channelButtons.shown()) return true;
+         if (jumps.refuse() || !jumps.canSeek()) return false;
+         this.from = timeline.value();
+         return true;
+@@ -186,21 +183,12 @@ export class ControlsFingerSlide implements PictureSlide {
+         const { from, target, zap } = this;
+         const seeks = target !== null && target !== from;
+         if (zap || seeks) feedback.letGo();
+-        this.forget();
+-        if (zap) {
+-            channelButtons.zap(zap);
+-            return;
+-        }
+-        channelButtons.aims(false);
+-        if (seeks) this.seekTo(target);
++        this.cancel();
++        if (zap) channelButtons.zap(zap);
++        else if (seeks) this.seekTo(target);
+     }
+ 
+     cancel(): void {
+-        this.forget();
+-        this.controls.channelButtons.aims(false);
+-    }
+-
+-    private forget(): void {
+         this.target = null;
+         this.zap = null;
+         this.controls.timeline.scrubPosition.set(null);
+@@ -227,7 +215,7 @@ export class ControlsFingerSlide implements PictureSlide {
+     }
+ 
+     private aimAtChannel(share: number): void {
+-        const { channelButtons, feedback, translate } = this.controls;
++        const { feedback, translate } = this.controls;
+         const far = Math.abs(share) >= ZAP_SHARE;
+         const zap = far ? (share < 0 ? 'next' : 'previous') : null;
+         if (zap === this.zap) return;
+@@ -237,16 +225,11 @@ export class ControlsFingerSlide implements PictureSlide {
+             return;
+         }
+         const next = zap === 'next';
+-        // Its name and what is on there, before he lets go (C720 A).
+-        const aimed = channelButtons.target(zap);
+         feedback.hold({
+             icon: next ? 'skip_next' : 'skip_previous',
+-            label:
+-                aimed?.name ||
+-                translate.instant(
+-                    `EMBEDDED_MPV.PLAYER.CHANNEL_${next ? 'AFTER' : 'BEFORE'}`
+-                ),
+-            detail: aimed?.name ? (aimed.programme ?? '') : undefined,
++            label: translate.instant(
++                `EMBEDDED_MPV.PLAYER.CHANNEL_${next ? 'AFTER' : 'BEFORE'}`
++            ),
+         });
+     }
+ }
+diff --git a/libs/ui/playback/src/lib/player-controls/player-channel-zap.ts b/libs/ui/playback/src/lib/player-controls/player-channel-zap.ts
+index 2ef75080c..1bb6069e1 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-channel-zap.ts
++++ b/libs/ui/playback/src/lib/player-controls/player-channel-zap.ts
+@@ -3,14 +3,6 @@ import { InjectionToken } from '@angular/core';
+ /** Along the list: the channel after the one playing, or the one before. */
+ export type PlayerChannelZapDirection = 'next' | 'previous';
+ 
+-/** The channel a sliding finger aims at, told before it lifts (C720 A). */
+-export interface PlayerChannelZapTarget {
+-    /** As the page writes it on its tiles. */
+-    readonly name: string;
+-    /** What is on there now, when the page has it already. */
+-    readonly programme?: string | null;
+-}
+-
+ /**
+  * C151 (Hugo, 27 Nov 2026 at 02:12: « les flèches que tu as indiquées mettre
+  * sur pause ou passer à la prochaine chaîne » ; 02:21: « Quand j'appuie sur
+@@ -41,20 +33,6 @@ export interface PlayerChannelZapHost {
+      * each of its frames; without it, no button.
+      */
+     canZap?(): boolean;
+-    /**
+-     * 4.25 (C720 A): the channel `zapChannel(direction)` would tune, for the
+-     * finger still sliding towards it (« France 2 · Journal de 20 h »). Never
+-     * asks the provider anything. Null, or without it: the player says « la
+-     * chaîne d'après ».
+-     */
+-    zapTarget?(
+-        direction: PlayerChannelZapDirection
+-    ): PlayerChannelZapTarget | null;
+-    /**
+-     * A finger starts to slide towards another channel; false: it changed
+-     * nothing. For `WebPlayerZapBurst`: a page has nothing to do of it.
+-     */
+-    zapAims?(aims: boolean): void;
+ }
+ 
+ export const PLAYER_CHANNEL_ZAP = new InjectionToken<PlayerChannelZapHost>(
+diff --git a/libs/ui/playback/src/lib/player-controls/player-controls-phone.scss b/libs/ui/playback/src/lib/player-controls/player-controls-phone.scss
+index d860711e8..572f4e057 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-controls-phone.scss
++++ b/libs/ui/playback/src/lib/player-controls/player-controls-phone.scss
+@@ -17,34 +17,6 @@
+ $phone-upright: '(hover: none) and (pointer: coarse) and (max-width: 699px)';
+ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
+ 
+-// 4.25 (C720 A): the channel a sliding finger aims at, and what is on there,
+-// on one line as wide as the picture allows; too long, the programme gives
+-// way first. In no query: only a finger on a phone draws it.
+-.player-controls__feedback--channel {
+-    box-sizing: border-box;
+-    width: max-content;
+-    max-width: calc(100% - 32px);
+-    white-space: nowrap;
+-
+-    mat-icon {
+-        flex: none;
+-    }
+-
+-    span,
+-    small {
+-        overflow: hidden;
+-        text-overflow: ellipsis;
+-    }
+-
+-    small {
+-        flex-shrink: 4;
+-
+-        &::before {
+-            content: '· ';
+-        }
+-    }
+-}
+-
+ @media #{$phone-upright}, #{$phone-turned} {
+     // The host's top row (‹, the title, the lock) stands on the controls'
+     // scrim, whatever their corner holds (lecteur.html:88-89).
+diff --git a/libs/ui/playback/src/lib/player-controls/player-controls.component.html b/libs/ui/playback/src/lib/player-controls/player-controls.component.html
+index 7031ede3c..4eec6bb24 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-controls.component.html
++++ b/libs/ui/playback/src/lib/player-controls/player-controls.component.html
+@@ -21,10 +21,7 @@
+         <div
+             class="player-controls__feedback"
+             [attr.data-feedback-key]="fb.key"
+-            [class.player-controls__feedback--aim]="fb.detail && !fb.icon"
+-            [class.player-controls__feedback--channel]="
+-                fb.icon && fb.detail !== undefined
+-            "
++            [class.player-controls__feedback--aim]="fb.detail"
+             [style.animation-delay.ms]="fb.again ? -126 : null"
+             [style.animation-name]="fb.held ? 'none' : null"
+             aria-hidden="true"
+diff --git a/libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts b/libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts
+index 1321fce83..164f36322 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts
++++ b/libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts
+@@ -8,9 +8,7 @@ import {
+ } from './player-channel-recall';
+ import {
+     PLAYER_CHANNEL_ZAP,
+-    type PlayerChannelZapDirection,
+     type PlayerChannelZapHost,
+-    type PlayerChannelZapTarget,
+ } from './player-channel-zap';
+ import {
+     DEFAULT_PLAYER_CAPABILITIES,
+@@ -215,14 +213,9 @@ describe('PlayerControlsComponent — the keyboard media keys (idea 38)', () =>
+         it('a finger that slides over the picture changes channel too, once, as it lifts', async () => {
+             onPhone(true);
+             const zapChannel = jest.fn(() => true);
+-            const zapTarget = jest.fn<
+-                PlayerChannelZapTarget | null,
+-                [PlayerChannelZapDirection]
+-            >();
+-            const zapAims = jest.fn();
+             await render(
+                 { isLive: true, canSeek: true, durationSeconds: 60 },
+-                { zap: { zapChannel, zapTarget, zapAims } }
++                { zap: { zapChannel } }
+             );
+             surface.getBoundingClientRect = () =>
+                 ({ left: 0, width: 300 }) as DOMRect;
+@@ -240,67 +233,28 @@ describe('PlayerControlsComponent — the keyboard media keys (idea 38)', () =>
+                 surface.dispatchEvent(event);
+             };
+ 
+-            const said = () => {
+-                fixture.detectChanges();
+-                const bubble = (
+-                    fixture.nativeElement as HTMLElement
+-                ).querySelector('.player-controls__feedback');
+-                return [
+-                    bubble?.querySelector('span')?.textContent,
+-                    bubble?.querySelector('small')?.textContent,
+-                    [...(bubble?.classList ?? [])]
+-                        .map((name) => name.split('--')[1])
+-                        .filter(Boolean)
+-                        .join(),
+-                ];
+-            };
+-
+-            // To the left, the next page of the list; then to the right. The
+-            // channel's name and what is on there (4.25, C720 A), its name
+-            // alone, or the words of a page that names none.
+-            const words = 'EMBEDDED_MPV.PLAYER.CHANNEL_';
+-            const targets: [
+-                PlayerChannelZapDirection,
+-                PlayerChannelZapTarget | null,
+-            ][] = [
+-                ['next', { name: 'France 2', programme: 'Journal de 20 h' }],
+-                ['previous', { name: 'TF1', programme: null }],
+-                ['next', null],
+-                ['previous', null],
+-            ];
+-            for (const [direction, target] of targets) {
+-                const next = direction === 'next';
+-                const x = next ? 105 : 195;
+-                const label =
+-                    target?.name ?? `${words}${next ? 'AFTER' : 'BEFORE'}`;
++            // To the left, the next page of the list; then to the right.
++            for (const [x, icon, label] of [
++                [105, 'skip_next', 'EMBEDDED_MPV.PLAYER.CHANNEL_AFTER'],
++                [195, 'skip_previous', 'EMBEDDED_MPV.PLAYER.CHANNEL_BEFORE'],
++            ] as const) {
+                 zapChannel.mockClear();
+-                zapAims.mockClear();
+-                zapTarget.mockReset().mockReturnValue(target);
+                 finger('pointerdown', 150);
+                 finger('pointermove', x);
+                 expect(feedback.current()).toMatchObject({
+-                    icon: next ? 'skip_next' : 'skip_previous',
++                    icon,
+                     label,
+                     held: true,
+                 });
+-                expect(said()).toEqual([
+-                    label,
+-                    target?.programme ?? undefined,
+-                    target ? 'channel' : '',
+-                ]);
+-                expect(zapTarget.mock.calls).toEqual([[direction]]);
+                 expect(zapChannel).not.toHaveBeenCalled();
+                 finger('pointerup', x);
+-                expect(zapChannel.mock.calls).toEqual([[direction]]);
++                expect(zapChannel.mock.calls).toEqual([
++                    [icon === 'skip_next' ? 'next' : 'previous'],
++                ]);
+                 expect(feedback.current()?.held).toBe(false);
+-                // It stays the same as it fades.
+-                expect(said()[2]).toBe(target ? 'channel' : '');
+-                // Its end is the change itself, never told before it.
+-                expect(zapAims.mock.calls).toEqual([[true]]);
+             }
+ 
+             // Too short, or brought back: the channel stays.
+-            zapAims.mockClear();
+             zapChannel.mockClear();
+             for (const way of [[110], [105, 140]]) {
+                 finger('pointerdown', 150);
+@@ -309,12 +263,6 @@ describe('PlayerControlsComponent — the keyboard media keys (idea 38)', () =>
+                 finger('pointerup', way[way.length - 1]);
+             }
+             expect(zapChannel).not.toHaveBeenCalled();
+-            expect(zapAims.mock.calls).toEqual([
+-                [true],
+-                [false],
+-                [true],
+-                [false],
+-            ]);
+             expect(fake.commands.seekTo).not.toHaveBeenCalled();
+         });
+ 
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut.spec-helpers.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut.spec-helpers.ts
+index 8711ca731..3a6e988bc 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut.spec-helpers.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut.spec-helpers.ts
+@@ -107,12 +107,7 @@ export function cutFilmView({ phone = false } = {}) {
+                 { provide: ASK_PLACE_AFTER_CUT, useValue: ask },
+                 {
+                     provide: PLAYER_CHANNEL_ZAP,
+-                    useValue: {
+-                        zapChannel: zaps,
+-                        zapTarget: (direction: PlayerChannelZapDirection) => ({
+-                            name: direction,
+-                        }),
+-                    },
++                    useValue: { zapChannel: zaps },
+                 },
+                 {
+                     provide: NOTE_PLAYBACK_CUT,
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts
+index cc7246eb2..7818594ed 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts
+@@ -98,50 +98,6 @@ describe('WebPlayerViewComponent: a channel cut while it plays', () => {
+             expect(await press()).toBe(address(10));
+         });
+ 
+-        // 4.25: the finger comes back to its side before it slides again.
+-        it('two slides in a row open the last channel alone, however long the finger takes', async () => {
+-            const zap = fixture.debugElement.injector.get(PLAYER_CHANNEL_ZAP);
+-            expect(zap.zapTarget?.('next')).toEqual({ name: 'next' });
+-
+-            // A slide alone waits for nothing, slow or not.
+-            zap.zapAims?.(true);
+-            await after(500);
+-            expect(await press()).toBe(address(8));
+-
+-            await after(200);
+-            zap.zapAims?.(true);
+-            await after(500);
+-            expect(await press()).toBe('');
+-            // The channel walked past stays closed while a finger slides.
+-            await after(200);
+-            zap.zapAims?.(true);
+-            await after(2000);
+-            expect(given()).toBe('');
+-            // Brought back: the channel he is on opens.
+-            zap.zapAims?.(false);
+-            await after(349);
+-            expect(given()).toBe('');
+-            await after(1);
+-            expect(given()).toBe(address(9));
+-
+-            zap.zapAims?.(true);
+-            expect(await press()).toBe(address(10));
+-
+-            // Nor does a button, once the last one has opened.
+-            zap.zapAims?.(true);
+-            expect(await press()).toBe('');
+-            await after(350);
+-            expect(given()).toBe(address(11));
+-            expect(await press()).toBe(address(12));
+-            expect(view.zaps.mock.calls.map(([, quick]) => quick)).toEqual([
+-                false,
+-                true,
+-                false,
+-                true,
+-                false,
+-            ]);
+-        });
+-
+         it('counts no press the page did not take: the keys do something else then', async () => {
+             const zap = fixture.debugElement.injector.get(PLAYER_CHANNEL_ZAP);
+             view.zaps.mockReturnValueOnce(false);
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-zap-burst.ts b/libs/ui/playback/src/lib/web-player-view/web-player-zap-burst.ts
+index 3a8f0f18d..252043b10 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-zap-burst.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-zap-burst.ts
+@@ -5,7 +5,6 @@ import {
+     Injectable,
+     linkedSignal,
+     signal,
+-    untracked,
+     type Provider,
+     type Signal,
+ } from '@angular/core';
+@@ -41,15 +40,11 @@ export class WebPlayerZapBurst {
+     private pressedAt = Number.NEGATIVE_INFINITY;
+     private stopped: ReturnType<typeof setTimeout> | undefined;
+     private readonly walks = signal(false);
+-    /** The finger now sliding started right after the channel before. */
+-    private slidQuick = false;
+ 
+     /** What the controls are given; null as without a list. */
+     readonly zap: PlayerChannelZapHost | null = this.host && {
+         zapChannel: (direction) => this.press(this.host, direction),
+         canZap: () => this.host?.canZap?.() ?? false,
+-        zapTarget: (direction) => this.host?.zapTarget?.(direction) ?? null,
+-        zapAims: (aims) => this.aim(aims),
+     };
+ 
+     constructor() {
+@@ -76,45 +71,23 @@ export class WebPlayerZapBurst {
+         });
+     }
+ 
+-    /**
+-     * 4.25: a finger comes back to its side before it slides again, so two
+-     * slides in a row lift further apart than two presses. The second one is
+-     * counted from where it starts, and the channel walked past is not opened
+-     * while it slides.
+-     */
+-    private aim(aims: boolean): void {
+-        this.slidQuick = aims && this.isQuick();
+-        clearTimeout(this.stopped);
+-        if (!aims) this.openSoon();
+-    }
+-
+     private press(
+         host: PlayerChannelZapHost | null,
+         direction: PlayerChannelZapDirection
+     ): boolean {
+-        const quick = this.slidQuick || this.isQuick();
+-        this.slidQuick = false;
+-        const zapped = host?.zapChannel(direction, quick) ?? false;
+-        if (zapped) {
+-            this.pressedAt = Date.now();
+-            if (quick) this.walks.set(true);
++        const now = Date.now();
++        const quick = now - this.pressedAt < ZAP_BURST_MS;
++        if (!host?.zapChannel(direction, quick)) return false;
++        this.pressedAt = now;
++        if (quick) {
++            this.walks.set(true);
++            clearTimeout(this.stopped);
++            this.stopped = setTimeout(
++                () => this.walks.set(false),
++                ZAP_BURST_MS
++            );
+         }
+-        this.openSoon();
+-        return zapped;
+-    }
+-
+-    /** Right after another one, or on a channel not opened yet. */
+-    private isQuick(): boolean {
+-        return (
+-            untracked(this.walks) || Date.now() - this.pressedAt < ZAP_BURST_MS
+-        );
+-    }
+-
+-    /** The channel he stops on, if it is still to be opened. */
+-    private openSoon(): void {
+-        clearTimeout(this.stopped);
+-        if (!untracked(this.walks)) return;
+-        this.stopped = setTimeout(() => this.walks.set(false), ZAP_BURST_MS);
++        return true;
+     }
+ }
+ 

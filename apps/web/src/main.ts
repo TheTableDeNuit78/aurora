@@ -118,7 +118,7 @@ Promise.all([
             void enableSyncAfterQr(localStorage, syncLoaders(appRef.injector));
         // Where VLC left a film the phone app handed it (`OtherPlayer.java`).
         if ('AuroraPhone' in window)
-            void import('@iptvnator/portal/xtream/phone-other-player-return').then(
+            void import('./app/services/phone-other-player.lazy').then(
                 ({ hearOtherPlayer }) =>
                     hearOtherPlayer(window, appRef.injector)
             );

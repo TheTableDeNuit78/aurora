@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+index c3e87e126..41ff49f21 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+@@ -1982,7 +1982,7 @@ export class LiveStreamLayoutComponent
+     zapTarget(
+         direction: PlayerChannelZapDirection
+     ): PlayerChannelZapTarget | null {
+-        const item = this.canZap()
++        const item = this.selectedLiveItem()
+             ? this.channelBeside(direction === 'next' ? 'down' : 'up')
+             : null;
+         return item

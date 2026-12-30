@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-zap-burst.ts b/libs/ui/playback/src/lib/web-player-view/web-player-zap-burst.ts
+index 3a8f0f18d..6cef88c9b 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-zap-burst.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-zap-burst.ts
+@@ -84,7 +84,6 @@ export class WebPlayerZapBurst {
+      */
+     private aim(aims: boolean): void {
+         this.slidQuick = aims && this.isQuick();
+-        clearTimeout(this.stopped);
+         if (!aims) this.openSoon();
+     }
+ 

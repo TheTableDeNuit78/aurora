@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-zap-burst.ts b/libs/ui/playback/src/lib/web-player-view/web-player-zap-burst.ts
+index 3a8f0f18d..5f1f0b401 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-zap-burst.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-zap-burst.ts
+@@ -48,7 +48,6 @@ export class WebPlayerZapBurst {
+     readonly zap: PlayerChannelZapHost | null = this.host && {
+         zapChannel: (direction) => this.press(this.host, direction),
+         canZap: () => this.host?.canZap?.() ?? false,
+-        zapTarget: (direction) => this.host?.zapTarget?.(direction) ?? null,
+         zapAims: (aims) => this.aim(aims),
+     };
+ 

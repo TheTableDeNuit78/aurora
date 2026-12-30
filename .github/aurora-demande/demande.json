@@ -1,204 +1,284 @@
 {
- "source": "fb93a11e117fe0eea0d558a34a72b7e7127209bf",
+ "source": "a599837ba5387cceee42c491a7d6743145d8dc4d",
  "lots": [
   "commit",
-  "relecture-fausses.cjs",
-  "relecture-e2e.json"
+  "glissement-fausses.cjs",
+  "glissement-e2e.json"
  ],
  "base": "6257d4c100d1c90f911cfcd5cc20d5667fbd9c75",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [
+    "glisser-chaine-telephone-apres.png"
+   ],
+   "captures": "apres"
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
    "sorte": "web",
    "telephone": false
   }
  ],
  "fausses": [
   {
-   "id": "relecture-depart",
-   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+   "id": "glissement-avant",
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "rien n'est relu à l'ouverture",
+   "nom": "la chaîne n'est pas nommée (l'image d'avant)",
    "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-    "de": 841,
-    "a": 842
-   }
+    "fichier": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+    "de": 386,
+    "a": 387
+   },
+   "images": [
+    "glisser-chaine-telephone-avant.png"
+   ],
+   "captures": "avant"
   }
  ],
  "petits": {
   "verts": [
-   "apps/web/src/app/firebase-applied-refresh.spec.ts",
-   "apps/web/src/app/phone-firebase/phone-firebase.spec.ts",
-   "apps/web/src/app/services/hosted-mirror-incoming.service.spec.ts",
-   "apps/web/src/app/settings/backup-file-import.spec.ts",
-   "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.fullscreen-panel.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.fullscreen-panel.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.remote-playback.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-media-keys.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-surface.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.surface.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.float.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
   ],
   "fausses": [
    {
-    "id": "relecture-1",
+    "id": "glissement-1",
     "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts"
     ],
-    "tombe": "takes it once he is quiet, a minute apart, and says nothing",
-    "dit": "relue à chaque retour, sans la minute"
+    "tombe": "a finger that slides over the picture changes channel too, once, as it lifts",
+    "dit": "le nom de la chaîne n’est pas dit"
    },
    {
-    "id": "relecture-2",
+    "id": "glissement-2",
     "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts"
     ],
-    "tombe": "takes it once he is quiet, a minute apart, and says nothing",
-    "dit": "deux relectures à la fois"
+    "tombe": "a finger that slides over the picture changes channel too, once, as it lifts",
+    "dit": "l’émission n’est pas dite"
    },
    {
-    "id": "relecture-3",
+    "id": "glissement-3",
     "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts"
     ],
-    "tombe": "takes it once he is quiet, a minute apart, and says nothing",
-    "dit": "« Lecture… » dès la demande, tout un film"
+    "tombe": "a finger that slides over the picture changes channel too, once, as it lifts",
+    "dit": "la chaîne de l’autre côté est nommée"
    },
    {
-    "id": "relecture-4",
+    "id": "glissement-4",
     "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts"
     ],
-    "tombe": "takes it once he is quiet, a minute apart, and says nothing",
-    "dit": "« Lecture… » jamais dite pendant la prise"
+    "tombe": "a finger that slides over the picture changes channel too, once, as it lifts",
+    "dit": "un nom prend la grande taille de l’heure"
    },
    {
-    "id": "relecture-5",
+    "id": "glissement-5",
     "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts"
     ],
-    "tombe": "takes it once he is quiet, a minute apart, and says nothing",
-    "dit": "« Lecture… » reste après la prise"
+    "tombe": "a finger that slides over the picture changes channel too, once, as it lifts",
+    "dit": "un nom sans émission n’est pas tenu sur sa ligne"
    },
    {
-    "id": "relecture-6",
+    "id": "glissement-6",
     "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts"
     ],
-    "tombe": "reads anew what waited for a whole film",
-    "dit": "la vieille lecture d’avant le film est prise"
+    "tombe": "a finger that slides over the picture changes channel too, once, as it lifts",
+    "dit": "le glissement commencé ne se dit pas"
    },
    {
-    "id": "relecture-7",
+    "id": "glissement-7",
     "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts"
     ],
-    "tombe": "takes nothing once the app is left, and reads at its return",
-    "dit": "prise alors que l’app est quittée"
+    "tombe": "a finger that slides over the picture changes channel too, once, as it lifts",
+    "dit": "le doigt ramené ne se dit pas"
    },
    {
-    "id": "relecture-8",
+    "id": "glissement-8",
     "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts"
     ],
-    "tombe": "gives way to « Relire » and « Se déconnecter »",
-    "dit": "« Relire » pressé entre-temps n’est pas vu"
+    "tombe": "a finger that slides over the picture changes channel too, once, as it lifts",
+    "dit": "sa fin se dit avant le changement"
    },
    {
-    "id": "relecture-9",
+    "id": "glissement-9",
     "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
     ],
-    "tombe": "says only what asks for the password again",
-    "dit": "une panne d’internet se dit"
+    "tombe": "two slides in a row open the last channel alone, however long the finger takes",
+    "dit": "le nom s’arrête avant le lecteur"
    },
    {
-    "id": "relecture-10",
+    "id": "glissement-10",
     "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
     ],
-    "tombe": "says only what asks for the password again",
-    "dit": "le mot de passe changé ne se dit pas"
+    "tombe": "two slides in a row open the last channel alone, however long the finger takes",
+    "dit": "la rafale se compte d’un doigt levé à l’autre"
    },
    {
-    "id": "relecture-11",
+    "id": "glissement-11",
     "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
     ],
-    "tombe": "says only what asks for the password again",
-    "dit": "l’ancienne panne reste écrite"
+    "tombe": "two slides in a row open the last channel alone, however long the finger takes",
+    "dit": "la chaîne du milieu s’ouvre pendant le glissement"
    },
    {
-    "id": "relecture-12",
+    "id": "glissement-12",
     "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
     ],
-    "tombe": "starts with the app, then at each of its returns",
-    "dit": "rien au départ de l’app"
+    "tombe": "two slides in a row open the last channel alone, however long the finger takes",
+    "dit": "ramené, la chaîne ne s’ouvre jamais"
    },
    {
-    "id": "relecture-13",
+    "id": "glissement-13",
     "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
     ],
-    "tombe": "starts with the app, then at each of its returns",
-    "dit": "rien au retour sur l’app"
+    "tombe": "two slides in a row open the last channel alone, however long the finger takes",
+    "dit": "un bouton, plus tard, attend encore"
    },
    {
-    "id": "relecture-14",
+    "id": "glissement-14",
     "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.remote-playback.spec.ts"
     ],
-    "tombe": "starts with the app, then at each of its returns",
-    "dit": "demandée en quittant l’app"
+    "tombe": "tunes the next channel of the list and the one before, round at its ends",
+    "dit": "Direct nomme celle d’avant pour celle d’après"
    },
    {
-    "id": "relecture-15",
+    "id": "glissement-15",
     "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.remote-playback.spec.ts"
     ],
-    "tombe": "takes only when it may, with what he did meanwhile, and the open pages show it",
-    "dit": "prise sans attendre le moment calme"
+    "tombe": "tunes nothing, and retries nothing, with a single channel",
+    "dit": "une seule chaîne se nomme elle-même"
    },
    {
-    "id": "relecture-16",
+    "id": "glissement-16",
     "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.remote-playback.spec.ts"
     ],
-    "tombe": "takes only when it may, with what he did meanwhile, and the open pages show it",
-    "dit": "prise d’abord, demandée après"
+    "tombe": "tunes the next channel of the list and the one before, round at its ends",
+    "dit": "Direct ne dit pas l’émission"
    },
    {
-    "id": "relecture-17",
+    "id": "glissement-17",
     "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts"
     ],
-    "tombe": "takes only when it may, with what he did meanwhile, and the open pages show it",
-    "dit": "la page ouverte n’est pas ménagée"
+    "tombe": "tells what is on a channel its tiles do not show, from what was heard, the provider never asked",
+    "dit": "une émission pas commencée est dite"
    },
    {
-    "id": "relecture-18",
+    "id": "glissement-18",
     "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts"
     ],
-    "tombe": "takes only when it may, with what he did meanwhile, and the open pages show it",
-    "dit": "les pages ouvertes ne sont pas prévenues"
+    "tombe": "tells what is on a channel its tiles do not show, from what was heard, the provider never asked",
+    "dit": "le guide coupé est lu quand même"
    },
    {
-    "id": "relecture-19",
+    "id": "glissement-19",
     "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts"
     ],
-    "tombe": "takes only when it may, with what he did meanwhile, and the open pages show it",
-    "dit": "prévenues même sans rien de neuf"
+    "tombe": "tells what is on a channel its tiles do not show, from what was heard, the provider never asked",
+    "dit": "ce qui a été entendu avant est oublié"
    },
    {
-    "id": "relecture-20",
+    "id": "glissement-20",
     "specs": [
-     "apps/web/src/app/settings/backup-file-import.spec.ts"
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts"
     ],
-    "tombe": "reads the list again without emptying it under an open page (4.65)",
-    "dit": "la liste des comptes vidée quand même"
+    "tombe": "tells what is on a channel its tiles do not show, from what was heard, the provider never asked",
+    "dit": "le fournisseur est demandé"
+   },
+   {
+    "id": "glissement-21",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.fullscreen-panel.spec.ts"
+    ],
+    "tombe": "walks the list as it is shown, round at both ends, past a channel gone from its source",
+    "dit": "une émission finie est dite"
+   },
+   {
+    "id": "glissement-22",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.fullscreen-panel.spec.ts"
+    ],
+    "tombe": "walks the list as it is shown, round at both ends, past a channel gone from its source",
+    "dit": "nommer la chaîne la change"
+   },
+   {
+    "id": "glissement-23",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.fullscreen-panel.spec.ts"
+    ],
+    "tombe": "goes through the whole History, whose played channel moves to the top",
+    "dit": "nommer la chaîne perd le fil de l’Historique"
+   },
+   {
+    "id": "glissement-24",
+    "specs": [
+     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.spec.ts"
+    ],
+    "tombe": "plays the next channel in the app from the player",
+    "dit": "Stalker : une chaîne sans nom"
+   },
+   {
+    "id": "glissement-25",
+    "specs": [
+     "libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.fullscreen-panel.spec.ts"
+    ],
+    "tombe": "plays the channel after or before the playing one, looping at both ends",
+    "dit": "M3U : toujours celle d’après"
+   },
+   {
+    "id": "glissement-26",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families.component.spec.ts"
+    ],
+    "tombe": "asks for the tiles on screen alone, each once, then as its programme ends",
+    "dit": "4.60 : une émission gardée est redemandée"
+   },
+   {
+    "id": "glissement-27",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families.component.spec.ts"
+    ],
+    "tombe": "asks for the tiles on screen alone, each once, then as its programme ends",
+    "dit": "4.60 : un trou se redemande à chaque battement"
    }
   ],
   "formes": [
+   "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
    "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
    "apps/web-e2e/src/phone-firebase.fixture.ts",
    "apps/web/src/app/app.config.ts",
@@ -206,9 +286,32 @@
    "apps/web/src/app/phone-firebase/phone-firebase.spec.ts",
    "apps/web/src/app/phone-firebase/phone-firebase.ts",
    "apps/web/src/app/phone-firebase/phone-heard-start.ts",
+   "apps/web/src/app/services/phone-other-player.lazy.ts",
    "apps/web/src/app/settings/backup-file-import.spec.ts",
    "apps/web/src/app/settings/backup-file-import.ts",
-   "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+   "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts",
+   "apps/web/src/main.ts",
+   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.fullscreen-panel.spec.ts",
+   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-channel-zap.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.fullscreen-panel.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.remote-playback.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-channel-buttons.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-feedback.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-picture-slide.ts",
+   "libs/ui/playback/src/lib/player-controls/player-channel-zap.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls-phone.scss",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.html",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-cut.spec-helpers.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-zap-burst.ts"
   ]
  }
 }

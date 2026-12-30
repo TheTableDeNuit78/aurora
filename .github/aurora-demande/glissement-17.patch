@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts
+index 9742ff71a..caf4d114a 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts
+@@ -392,7 +392,7 @@ export function injectLiveTileEpg(): LiveTileEpg {
+             const item = heard && pick(heard);
+             const program = item && toSharedEpgProgram(item);
+             // The next one, not begun yet, is not what is on.
+-            return program && entryFor(program).progress !== null
++            return program
+                 ? program.title
+                 : null;
+         },

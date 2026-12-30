@@ -2,6 +2,7 @@ import { Signal, computed, linkedSignal } from '@angular/core';
 import type {
     PlayerChannelZapDirection,
     PlayerChannelZapHost,
+    PlayerChannelZapTarget,
 } from './player-channel-zap';
 import type {
     PlayerControlsState,
@@ -54,5 +55,17 @@ export class ControlsChannelButtons {
         if (!this.controls.channelZap?.zapChannel(direction)) {
             this.alone.set(true);
         }
+    }
+
+    /** Where a finger that slides would go, before it lifts (C720 A). */
+    target(
+        direction: PlayerChannelZapDirection
+    ): PlayerChannelZapTarget | null {
+        return this.controls.channelZap?.zapTarget?.(direction) ?? null;
+    }
+
+    /** A finger slides towards another channel; false: it changed nothing. */
+    aims(aims: boolean): void {
+        this.controls.channelZap?.zapAims?.(aims);
     }
 }

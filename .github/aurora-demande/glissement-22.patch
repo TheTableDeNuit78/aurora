@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-channel-zap.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-channel-zap.ts
+index 74ae3131b..575af355d 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-channel-zap.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-channel-zap.ts
+@@ -107,6 +107,7 @@ export function createUnifiedLiveChannelZap(options: {
+         zapTarget: (direction) => {
+             const row = next(direction)?.row;
+             if (!row) return null;
++            options.play(row);
+             const program = options.onAir().get(collectionEpgKey(row) ?? '');
+             const now = epgProviderClockMs(Date.now(), options.offsetMinutes());
+             return {

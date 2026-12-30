@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
+import { pictureForCase } from './case-picture.helpers';
 import { expect, test } from './fixtures';
 import { chainesQuiJouent } from './live-channels-playing.fixture';
 import { configureMockProviderBackend } from './provider-target-route';
@@ -111,6 +112,34 @@ async function changerDeChaine(
             .getByTestId(`player-controls-channel-${sens}`)
             .click({ timeout: 1_500 });
     }).toPass({ timeout: 15_000 });
+}
+
+/**
+ * Un vrai doigt qui glisse sur l'image, par ces points (fractions de sa
+ * largeur) ; `tenu` se vérifie le doigt encore posé, avant qu'il se ramène.
+ */
+async function glisser(
+    page: Page,
+    [depart, ...points]: readonly number[],
+    tenu?: () => Promise<void>,
+    ramene: readonly number[] = []
+): Promise<void> {
+    const b = await boite(lecteur(page).locator('video'));
+    const doigt = await page.context().newCDPSession(page);
+    const envoyer = (type: 'touchStart' | 'touchMove', x: number) =>
+        doigt.send('Input.dispatchTouchEvent', {
+            type,
+            touchPoints: [{ x: b.x + b.width * x, y: b.y + b.height * 0.3 }],
+        });
+    await envoyer('touchStart', depart);
+    for (const x of points) await envoyer('touchMove', x);
+    await tenu?.();
+    for (const x of ramene) await envoyer('touchMove', x);
+    await doigt.send('Input.dispatchTouchEvent', {
+        type: 'touchEnd',
+        touchPoints: [],
+    });
+    await doigt.detach();
 }
 
 /** Les boutons du mini : montrés d'un toucher s'ils ne le sont pas. */
@@ -337,10 +366,40 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
             const jouee = await nom.innerText();
             await changerDeChaine(page, 'after');
             await expect(nom).not.toHaveText(jouee);
+            const suivante = await nom.innerText();
             await toutLEcran(page, DEBOUT);
             await expect(page.locator('video')).toHaveCount(1);
             await changerDeChaine(page, 'before');
             await expect(nom).toHaveText(jouee);
+
+            // Le doigt glissé (4.25, C720 A) : avant de lâcher, le nom de la
+            // chaîne visée et son émission, ceux de sa tuile, sur une ligne ;
+            // ramené, il ne change rien.
+            const bulle = lecteur(page).locator('.player-controls__feedback');
+            const emission = tuiles(page)
+                .filter({ has: page.getByText(suivante, { exact: true }) })
+                .locator('.channel-tile-now-title');
+            const nommee = async () => {
+                // Tenue par le doigt : elle ne s'efface pas.
+                await expect(bulle).toHaveCSS('animation-name', 'none');
+                await pictureForCase(page, 'glisser-chaine-telephone');
+                await expect(bulle.locator('span')).toHaveText(suivante);
+                await expect(bulle.locator('small')).toHaveText(
+                    await emission.allTextContents()
+                );
+                const place = await boite(bulle);
+                expect(place.x).toBeGreaterThanOrEqual(0);
+                expect(place.x + place.width).toBeLessThanOrEqual(DEBOUT.width);
+                expect(place.height).toBeLessThan(50);
+            };
+            await glisser(page, [0.7, 0.5, 0.3], nommee, [0.5, 0.68]);
+            await expect(bulle).toHaveCount(0);
+            await expect(nom).toHaveText(jouee);
+            await glisser(page, [0.7, 0.5, 0.3]);
+            await expect(nom).toHaveText(suivante);
+            await glisser(page, [0.3, 0.5, 0.7]);
+            await expect(nom).toHaveText(jouee);
+            await expect(page.locator('video')).toHaveCount(1);
 
             // Couché : tout l'écran, ‹ et le nom sur une seule ligne. Couchées,
             // les chaînes disent « Tourne ton téléphone » : la chaîne s'est

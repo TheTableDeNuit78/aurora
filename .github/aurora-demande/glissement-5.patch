@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/player-controls.component.html b/libs/ui/playback/src/lib/player-controls/player-controls.component.html
+index 7031ede3c..0f2382452 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-controls.component.html
++++ b/libs/ui/playback/src/lib/player-controls/player-controls.component.html
+@@ -23,7 +23,7 @@
+             [attr.data-feedback-key]="fb.key"
+             [class.player-controls__feedback--aim]="fb.detail && !fb.icon"
+             [class.player-controls__feedback--channel]="
+-                fb.icon && fb.detail !== undefined
++                fb.icon && fb.detail
+             "
+             [style.animation-delay.ms]="fb.again ? -126 : null"
+             [style.animation-name]="fb.held ? 'none' : null"

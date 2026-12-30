@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-picture-slide.ts b/libs/ui/playback/src/lib/player-controls/controls-picture-slide.ts
+index 0f134dabe..b01844432 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-picture-slide.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-picture-slide.ts
+@@ -238,7 +238,7 @@ export class ControlsFingerSlide implements PictureSlide {
+         }
+         const next = zap === 'next';
+         // Its name and what is on there, before he lets go (C720 A).
+-        const aimed = channelButtons.target(zap);
++        const aimed = channelButtons.target(next ? 'previous' : 'next');
+         feedback.hold({
+             icon: next ? 'skip_next' : 'skip_previous',
+             label:

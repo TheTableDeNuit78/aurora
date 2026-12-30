@@ -524,6 +524,35 @@ describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88
         });
     });
 
+    // 4.25: the channel a sliding finger aims at (`zapTarget`).
+    it('tells what is on a channel its tiles do not show, from what was heard, the provider never asked', () => {
+        cache.set(101, [JOURNAL, FILM]);
+        old.set(102, [JOURNAL]);
+        // Not begun yet; over; heard, and nothing on.
+        cache.set(103, [FILM]);
+        cache.set(104, [item('Il y a une heure', -60, -10)]);
+        cache.set(105, []);
+        const { epg } = create();
+        const onAir = () =>
+            [101, 102, 103, 104, 105, 106].map((id) => epg.onAir(tile(id)));
+
+        expect(onAir()).toEqual([
+            'Le Journal',
+            'Le Journal',
+            null,
+            null,
+            null,
+            null,
+        ]);
+        // The clock of the settings: thirty-five minutes later, the film.
+        offset.set(-35);
+        expect(epg.onAir(tile(101))).toBe('Le Film');
+        enabled.set(false);
+        expect(onAir()).toEqual(Array(6).fill(null));
+        expect(queue.enqueue).not.toHaveBeenCalled();
+        expect(epg.programs()).toBeNull();
+    });
+
     it('leaves the minute tick with the grid', () => {
         const { fixture } = create();
         expect(leave).not.toHaveBeenCalled();

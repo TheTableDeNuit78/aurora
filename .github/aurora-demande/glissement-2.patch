@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-picture-slide.ts b/libs/ui/playback/src/lib/player-controls/controls-picture-slide.ts
+index 0f134dabe..aaa376b93 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-picture-slide.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-picture-slide.ts
+@@ -246,7 +246,7 @@ export class ControlsFingerSlide implements PictureSlide {
+                 translate.instant(
+                     `EMBEDDED_MPV.PLAYER.CHANNEL_${next ? 'AFTER' : 'BEFORE'}`
+                 ),
+-            detail: aimed?.name ? (aimed.programme ?? '') : undefined,
++            detail: aimed?.name ? '' : undefined,
+         });
+     }
+ }
