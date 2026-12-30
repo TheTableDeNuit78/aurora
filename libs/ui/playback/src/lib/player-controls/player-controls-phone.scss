@@ -129,6 +129,12 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
         height: 34px;
         font-size: 34px;
     }
+
+    // The channel a sliding finger aims at stands above Play, 14 px off: both
+    // were drawn in the middle of the screen, its name over the white round.
+    :host-context(.player-shell--phone) .player-controls__feedback--channel {
+        top: calc(50% - 68px);
+    }
 }
 
 // Turned: the PC's row as it is (lecteur.html:215-232), its corner 16 px

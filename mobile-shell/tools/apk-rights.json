@@ -30,7 +30,8 @@
     },
     "guards": {
         "androidx.profileinstaller.ProfileInstallReceiver": "android.permission.DUMP",
-        "fr.aurora.telephone.FilmTransfer": "android.permission.BIND_JOB_SERVICE"
+        "fr.aurora.telephone.FilmTransfer": "android.permission.BIND_JOB_SERVICE",
+        "fr.aurora.telephone.ui.NightUpdate": "android.permission.BIND_JOB_SERVICE"
     },
-    "maxBytes": 16306547
+    "maxBytes": 16452860
 }

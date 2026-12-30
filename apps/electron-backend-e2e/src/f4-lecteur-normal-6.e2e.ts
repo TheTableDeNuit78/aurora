@@ -1,6 +1,7 @@
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
+    appendFileSync,
     cpSync,
     existsSync,
     mkdirSync,
@@ -12,8 +13,7 @@ import {
 } from 'node:fs';
 import { createServer, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { cpus } from 'node:os';
-import { basename, dirname, join, relative } from 'node:path';
+import { basename, join, relative } from 'node:path';
 import { brotliCompressSync } from 'node:zlib';
 import sharp = require('sharp');
 import {
@@ -34,26 +34,27 @@ import {
 } from './xtream-import-wait';
 
 // ---------------------------------------------------------------------------
-// The speed race of the three short passes of the PC's probe, and of the
-// app's launch, on GitHub's machines (window 4, 29 Dec 2026, C731; made from
-// its race of Direct): the probe itself, tools/aurora-speed/measure.cjs,
-// untouched, on the real app opened in turn with each side, over a made-up
-// catalog of the size of a real one. A measure played once, never committed.
+// The part « lecteur » of the speed locks on GitHub's machines (window 4, 28
+// Dec 2026, C731), after « cadre » of window 2 and the race of window 1: the
+// PC's own probe, tools/aurora-speed/measure-lecteur.cjs, untouched, on the
+// real app opened in turn with each side. A measure played once, never
+// committed.
 //
-// One build, three copies: C, the app; D, the same files; L, the app slowed on
-// purpose, 40 ms of work at a time: at every click, and once as its main
-// script is read, for the launch has no click. The judge (juger.cjs) wants
-// nothing slower in D, and names what L slows. It reads the numbers of the six
-// machines together; a machine is green when it has made them.
+// One build, three copies: C, the app; D, the same files; L, the app with 40 ms
+// of work added to every click, key, input, change and move of the pointer. The
+// judge (juger.cjs) reads the locks of lecteur-ceilings-f5.json over the six
+// machines together. The file's name says the machine and what it plays:
+// « normal », with animations; « reduit », without; « voir », one pass of C and
+// one of L, to see what a machine lacks. With f4-lecteur-avant.json beside it,
+// A, the app before a change the PC has already judged, takes the place of L.
 //
-// With f4-courts-avant.json beside it, the race judges A PAIR the PC has
-// already judged: A, the app before the change, takes the place of L; C is the
-// app with the change, D the same files again.
+// Nothing leaves the machine: a made-up catalog, then the films that
+// lecteur-serveur.cjs makes there, as on the PC (lecteur-brancher.cjs).
 // ---------------------------------------------------------------------------
 
 type Side = 'A' | 'C' | 'D' | 'L';
 /** The files as the app before had them; null: it did not have the file. */
-const BEFORE_FILE = join(__dirname, 'f4-courts-avant.json');
+const BEFORE_FILE = join(__dirname, 'f4-lecteur-avant.json');
 const BEFORE = existsSync(BEFORE_FILE)
     ? (JSON.parse(readFileSync(BEFORE_FILE, 'utf8')) as {
           backend: boolean;
@@ -63,41 +64,23 @@ const BEFORE = existsSync(BEFORE_FILE)
 const THIRD: Side = BEFORE ? 'A' : 'L';
 /** Every order once over the six machines, each then played backwards. */
 const ORDERS = ['CDL', 'LDC', 'DLC', 'CLD', 'LCD', 'DCL'];
-const MACHINE = Number(/-(\d)\.e2e\./.exec(basename(__filename))?.[1] ?? 1);
+const [, KIND = 'normal', NUMBER = '1'] =
+    /-(voir|reduit|normal)-(\d)\.e2e\./.exec(basename(__filename)) ?? [];
+const MODE = KIND === 'reduit' ? 'reduit' : 'normal';
+const MACHINE = Number(NUMBER);
 const ORDER = ORDERS[(MACHINE - 1) % ORDERS.length]
     .replace('L', THIRD)
     .split('') as Side[];
-const ROUNDS: Side[][] = [ORDER, [...ORDER].reverse()];
-
-/** One launch of the probe: `option`, its environment word; `still`, without animations. */
-interface Part {
-    name: string;
-    option?: string;
-    still: boolean;
-}
-/**
- * The five launches of a side in each round, as run-speed-locks.sh plays them
- * on the PC: Series first, without the animations; Live first, then Series
- * after a change of the catalog seen from Favorites, with and without. The
- * judge reads the name in front of each gesture.
- */
-const PARTS: Part[] = [
-    { name: 'S', option: 'MESURE_SERIES_D_ABORD', still: true },
-    { name: 'dN', option: 'MESURE_DIRECT_D_ABORD', still: false },
-    { name: 'dR', option: 'MESURE_DIRECT_D_ABORD', still: true },
-    { name: 'hN', option: 'MESURE_HORS_ACCUEIL', still: false },
-    { name: 'hR', option: 'MESURE_HORS_ACCUEIL', still: true },
-];
-
-/** A launch is 4 min at most: the last one still ends inside the test's own time. */
-const PASS_MS = 240_000;
-const LAST_START_MS = 35 * 60_000;
+const PASSES: Side[] =
+    KIND === 'voir' ? ['C', THIRD] : [...ORDER, ...[...ORDER].reverse()];
+const LAST_START_MS = 33 * 60_000;
 const SLOWER_MS = 40;
-/** What L does more, in front of its main script. */
-const SLOWED = `{const w=()=>{const t=performance.now();while(performance.now()-t<${SLOWER_MS});};w();addEventListener('click',w,true);}\n`;
+const SLOWED = ['click', 'keydown', 'input', 'change', 'pointermove'];
 const WEB = join(workspaceRoot, 'dist/apps/web');
-const SIDES = join(workspaceRoot, 'dist/course');
-const TOOLS = join(workspaceRoot, 'tools/aurora-speed');
+const HOME = join(workspaceRoot, 'dist/course-lecteur');
+const SIDES = join(HOME, 'cotes');
+/** Where the probes look for the profile (AURORA_MAIN, SPEED_WINDOW), under a name lecteur-brancher.cjs takes. */
+const PROFILE = join(HOME, '.aurora/profil-mesure-speed-course');
 /** What a side is made of: the page, and the backend when the pair moves it. */
 const BUILT: Record<string, string> = {
     web: WEB,
@@ -110,39 +93,49 @@ const ELECTRON = join(
     'node_modules/electron/dist',
     process.platform === 'win32' ? 'electron.exe' : 'electron'
 );
-/** The place where the probe looks for the profile of its pass. */
-const PROFILE = join(workspaceRoot, '.aurora/profil-mesure-speed-f4');
+const TOOLS = join(workspaceRoot, 'tools/aurora-speed');
+const SCREENS = join(TOOLS, 'measure.cjs');
+const SUITE = join(TOOLS, 'measure-lecteur.cjs');
+const FILMS = join(TOOLS, 'lecteur-serveur.cjs');
+/** TMDB's names lead nowhere: nothing may leave the machine. */
+const NOWHERE =
+    '--host-resolver-rules=MAP api.themoviedb.org 127.0.0.1:9,MAP image.tmdb.org 127.0.0.1:9';
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
+/** One of the PC's tools; AURORA_MAIN is set before, it says where the films live. */
+function tool<T>(name: string): T {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    return require(join(TOOLS, name)) as T;
+}
 
-const MEASURES = [
-    'contenu',
-    'complet',
-    'accueilContenu',
-    'introPartie',
-] as const;
-type Times = Partial<Record<(typeof MEASURES)[number], number | null>>;
-interface Step extends Times {
+interface Step {
     ecran: string;
-    erreur?: string;
     tour: number;
+    contenu?: number | null;
+    complet?: number | null;
+    erreur?: string;
+    /** The gesture was not there to be played, and may be missing. */
+    passe?: string;
 }
-interface Report {
-    demarrage: Times & Record<string, unknown>;
+interface Pass {
     etapes: Step[];
-    prepare?: object;
-    vue: object;
+    images: string;
+    serveur?: object;
+    vue?: object;
 }
 
-/** A provider with the catalog of chargement-serveur.cjs, and its posters. */
+/**
+ * A provider with the catalog of chargement-serveur.cjs, and its posters. The
+ * account knows it as « localhost », the posters as 127.0.0.1: once the account
+ * goes to the films' own server, lecteur-brancher.cjs refuses a base where the
+ * host of before is still written anywhere.
+ */
 async function serveCatalog(): Promise<{ origin: string; server: Server }> {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { preparer } = require(join(TOOLS, 'chargement-serveur.cjs')) as {
+    const { preparer } = tool<{
         preparer: (base: string) => Record<string, Buffer>;
-    };
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { repondre } = require(join(TOOLS, 'lecteur-serveur.cjs')) as {
+    }>('chargement-serveur.cjs');
+    const { repondre } = tool<{
         repondre: (action: string, id?: string, extension?: string) => unknown;
-    };
+    }>('lecteur-serveur.cjs');
     const poster = readFileSync(
         join(
             workspaceRoot,
@@ -150,6 +143,7 @@ async function serveCatalog(): Promise<{ origin: string; server: Server }> {
         )
     );
     let lists: Record<string, Buffer> = {};
+    let pictures = '';
     const send = (
         response: ServerResponse,
         type: string,
@@ -194,7 +188,7 @@ async function serveCatalog(): Promise<{ origin: string; server: Server }> {
         // The sheet's own poster, at the card's address: without one the app
         // draws the title's letters, and « complet » never comes.
         if (answer?.info) {
-            const start = `http://${request.headers.host}/affiches/`;
+            const start = `${pictures}/affiches/`;
             const film = url.searchParams.get('vod_id') ?? '1';
             answer.info = {
                 ...answer.info,
@@ -203,12 +197,12 @@ async function serveCatalog(): Promise<{ origin: string; server: Server }> {
         }
         return answer ? json(answer) : json({}, 404);
     });
-    await new Promise<void>((ready) =>
-        server.listen(0, '127.0.0.1', () => ready())
-    );
-    const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-    lists = preparer(origin);
-    return { origin, server };
+    // Without a host: « localhost » may be the IPv6 address of the machine.
+    await new Promise<void>((ready) => server.listen(0, () => ready()));
+    const { port } = server.address() as AddressInfo;
+    pictures = `http://127.0.0.1:${port}`;
+    lists = preparer(pictures);
+    return { origin: `http://localhost:${port}`, server };
 }
 
 /** Two seasons of ten episodes, for the sheet the warming pass opens. */
@@ -291,8 +285,8 @@ function goBack(files: Record<string, string | null>): () => void {
         const path = join(workspaceRoot, file);
         if (content === null) rmSync(path);
         else {
-            // the app after may have lost the whole folder
-            mkdirSync(dirname(path), { recursive: true });
+            // A folder that went away since.
+            mkdirSync(join(path, '..'), { recursive: true });
             writeFileSync(path, content);
         }
     }
@@ -318,10 +312,13 @@ function digest(side: Side): string {
     return hash.digest('hex');
 }
 
-/** The app moves, as on his PC, whatever this machine's Windows asks for. */
-const MOVES = '--force-prefers-no-reduced-motion';
-/** One launch of the app, and what ends it. */
-function launch(port: number, asked: string[] = [MOVES]) {
+/** One launch of the app with a probe of the PC on it; the probe closes the app itself. */
+async function probe(
+    script: string,
+    port: number,
+    more: Record<string, string>
+): Promise<Pass> {
+    const result = join(SIDES, `passage-${port}.json`);
     const app = spawn(
         ELECTRON,
         buildElectronLaunchArgs([
@@ -330,49 +327,31 @@ function launch(port: number, asked: string[] = [MOVES]) {
             // Material reads this wish once, as the app opens, before the probe is
             // there: a server's Windows has none, the PC's asks for animations.
             '--force-prefers-no-reduced-motion',
-            ...asked,
+            NOWHERE,
         ]),
         {
             cwd: workspaceRoot,
-            // The app's intro plays, as pass.sh leaves it to this probe: a
-            // launch is timed up to it.
-            env: buildElectronLaunchEnvironment(PROFILE, {
-                env: { IPTVNATOR_E2E_INTRO: 'play' },
-            }),
+            env: buildElectronLaunchEnvironment(PROFILE),
             stdio: 'ignore',
         }
     );
     const exited = new Promise<void>((done) => app.once('exit', () => done()));
-    return async () => {
-        await Promise.race([exited, pause(15_000)]);
-        if (app.exitCode === null && app.pid)
-            spawnSync('taskkill', ['/F', '/T', '/PID', String(app.pid)]);
-    };
-}
-
-/** The PC's probe on one launch of the app; it closes the app itself. */
-async function probe(
-    port: number,
-    { option, still }: Omit<Part, 'name'>
-): Promise<Report> {
-    const result = join(SIDES, `passage-${port}.json`);
-    const over = launch(port);
     try {
         const measure = spawn(
             process.execPath,
             [
-                join(TOOLS, 'measure.cjs'),
+                script,
                 String(port),
                 result,
-                ...(still ? ['--sans-animations'] : []),
+                ...(MODE === 'reduit' ? ['--sans-animations'] : []),
             ],
             {
                 cwd: workspaceRoot,
                 env: {
                     ...process.env,
-                    AURORA_MAIN: workspaceRoot,
-                    SPEED_WINDOW: 'f4',
-                    ...(option ? { [option]: '1' } : {}),
+                    AURORA_MAIN: HOME,
+                    SPEED_WINDOW: 'course',
+                    ...more,
                 },
                 stdio: ['ignore', 'pipe', 'pipe'],
             }
@@ -380,66 +359,48 @@ async function probe(
         let said = '';
         for (const stream of [measure.stdout, measure.stderr])
             stream.on('data', (chunk: Buffer) => (said += chunk.toString()));
-        const tooLong = setTimeout(() => measure.kill(), PASS_MS);
+        const tooLong = setTimeout(() => measure.kill(), 9 * 60_000);
         const code = await new Promise((done) => measure.once('exit', done));
         clearTimeout(tooLong);
-        if (code !== 0)
-            throw new Error(`measure.cjs, code ${code}: ${said.slice(-400)}`);
-        return JSON.parse(readFileSync(result, 'utf8'));
+        // Code 1 of the suite: one of its steps failed; the others are there.
+        if (!existsSync(result) || (code !== 0 && script !== SUITE))
+            throw new Error(
+                `${basename(script)}, code ${code}: ${said.slice(-400)}`
+            );
+        return {
+            ...JSON.parse(readFileSync(result, 'utf8')),
+            images: result.replace(/\.json$/, '-'),
+        };
     } finally {
-        await over();
+        await Promise.race([exited, pause(15_000)]);
+        if (app.exitCode === null && app.pid)
+            spawnSync('taskkill', ['/F', '/T', '/PID', String(app.pid)]);
     }
 }
 
-/**
- * The steps of one launch under its part's name. Live first, with animations,
- * gives the app's launch too: before its first click it is like any other.
- */
-function named(
-    part: string,
-    { demarrage, etapes }: Pick<Report, 'demarrage' | 'etapes'>
-): Step[] {
-    const { accueilContenu, introPartie } = demarrage;
-    return [
-        ...(part === 'dN'
-            ? [{ accueilContenu, ecran: 'demarrage', introPartie, tour: 1 }]
-            : []),
-        ...etapes,
-    ].map((step) => ({ ...step, ecran: `${part} ${step.ecran}` }));
-}
+const keyOf = (step: Step) => `${step.ecran} ${step.tour}`;
 
-interface Pass {
-    cote: Side;
-    etapes: Step[];
-    tour: number;
-}
-
-/** Every pass, its times in columns, in the order of one list of gestures. */
-function report(passes: Pass[], errorLength: number): string[] {
-    const nameOf = (step: Step) => `${step.ecran} ${step.tour}`;
+/** Every pass, its times in the order of one list of gestures. */
+function report(
+    passes: { cote: Side; etapes: Step[]; tour: number }[]
+): string[] {
     const names = [
-        ...new Set(passes.flatMap(({ etapes }) => etapes.map(nameOf))),
+        ...new Set(passes.flatMap(({ etapes }) => etapes.map(keyOf))),
     ];
+    const round = (ms?: number | null) =>
+        typeof ms === 'number' ? Math.round(ms) : null;
     return [
         `GESTES ${JSON.stringify(names)}`,
         ...passes.map(({ cote, etapes, tour }) => {
-            const steps = new Map(etapes.map((step) => [nameOf(step), step]));
-            const columns = MEASURES.map((measure) => [
-                measure,
-                // Written short: « 17,,34 », the second gesture has no time.
-                names.map((name) => steps.get(name)?.[measure] ?? '').join(),
-            ]);
-            const errors = etapes.flatMap((step) =>
-                step.erreur
-                    ? [
-                          [
-                              names.indexOf(nameOf(step)),
-                              step.erreur.slice(0, errorLength),
-                          ],
-                      ]
-                    : []
-            );
-            return `PASSE ${JSON.stringify({ cote, tour, ...Object.fromEntries(columns), erreurs: errors })}`;
+            const byName = new Map(etapes.map((step) => [keyOf(step), step]));
+            return `PASSE ${JSON.stringify({
+                cote,
+                temps: names.map((name) => {
+                    const step = byName.get(name);
+                    return [round(step?.contenu), round(step?.complet)];
+                }),
+                tour,
+            })}`;
         }),
     ];
 }
@@ -449,13 +410,12 @@ function report(passes: Pass[], errorLength: number): string[] {
 const WIDE = 137;
 const HIGH = 136;
 const SQUARE = 8;
-const ROOM = Math.floor((WIDE * HIGH) / 4);
-const pack = (lines: string[]) =>
-    brotliCompressSync(Buffer.from(lines.join('\n')));
-async function draw(path: string, packed: Buffer): Promise<void> {
-    if (packed.length + 2 > ROOM)
-        throw new Error(`${packed.length} bytes for a picture of ${ROOM}`);
-    const bytes = Buffer.alloc(ROOM);
+async function draw(path: string, lines: string[]): Promise<void> {
+    const room = Math.floor((WIDE * HIGH) / 4);
+    const packed = brotliCompressSync(Buffer.from(lines.join('\n')));
+    if (packed.length + 2 > room)
+        throw new Error(`${packed.length} bytes for a picture of ${room}`);
+    const bytes = Buffer.alloc(room);
     bytes.writeUInt16BE(packed.length);
     packed.copy(bytes, 2);
     const width = WIDE * SQUARE;
@@ -474,18 +434,75 @@ async function draw(path: string, packed: Buffer): Promise<void> {
         .toFile(path);
 }
 
-test(`@electron @aurora la course des passages courts et du lancement, la même app deux fois et ${BEFORE ? "celle d'avant" : 'une ralentie'} (la 4, une mesure)`, async () => {
+/** The pictures the probe took in one pass, the gestures that failed first, each with its name. */
+async function drawSheet(
+    path: string,
+    images: string,
+    failed: string[]
+): Promise<void> {
+    const [columns, rows, width, height] = [3, 4, 424, 228];
+    const folder = join(images, '..');
+    const start = basename(images);
+    const names = (existsSync(folder) ? readdirSync(folder) : [])
+        .filter((file) => file.startsWith(start) && file.endsWith('.png'))
+        .map((file) => file.slice(start.length, -4));
+    const others = names.filter((name) => !failed.includes(name));
+    const chosen = [
+        ...failed.filter((name) => names.includes(name)),
+        ...others,
+    ].slice(0, columns * rows);
+    const cells = await Promise.all(
+        chosen.map(async (name, at) => ({
+            input: await sharp(`${images}${name}.png`)
+                .resize(width, height, { fit: 'fill' })
+                .composite([
+                    {
+                        input: Buffer.from(
+                            `<svg width="${width}" height="26"><rect width="${width}" height="26" fill="${failed.includes(name) ? '#a00' : '#000'}"/><text x="6" y="19" font-size="17" font-family="Arial" fill="#fff">${name}</text></svg>`
+                        ),
+                        left: 0,
+                        top: height - 26,
+                    },
+                ])
+                .png()
+                .toBuffer(),
+            left: (at % columns) * width,
+            top: Math.floor(at / columns) * height,
+        }))
+    );
+    await sharp({
+        create: {
+            background: '#333',
+            channels: 3,
+            height: rows * height,
+            width: columns * width,
+        },
+    })
+        .composite(cells)
+        .png()
+        .toFile(path);
+}
+
+test(`@electron @aurora « lecteur », la même app deux fois et ${BEFORE ? "celle d'avant" : 'une ralentie'}, ${KIND} (la 4, une mesure)`, async () => {
     test.setTimeout(40 * 60_000);
     const started = Date.now();
     const seconds = () => Math.round((Date.now() - started) / 1000);
     const lines = [
-        `COURSE ${JSON.stringify({ machine: MACHINE, paire: !!BEFORE, partie: 'courts', processeur: cpus()[0]?.model, ROUNDS })}`,
+        `COURSE ${JSON.stringify({ machine: MACHINE, mode: MODE, paire: !!BEFORE, partie: `lecteur-${MODE}`, PASSES })}`,
     ];
-    const played: Pass[] = [];
+    const played: { cote: Side; etapes: Step[]; tour: number }[] = [];
     const missed: string[] = [];
+    const errors: string[] = [];
     const note = (what: string) => lines.push(`${seconds()} s : ${what}`);
+    const sheet = { failed: [] as string[], images: join(SIDES, 'rien-') };
+    rmSync(HOME, { force: true, maxRetries: 20, recursive: true });
+    mkdirSync(PROFILE, { recursive: true });
+    mkdirSync(SIDES, { recursive: true });
+    // Read by the PC's tools as they load: the films are made and served there.
+    process.env['AURORA_MAIN'] = HOME;
     const { origin, server } = await serveCatalog();
-    const kept = (name: string) => `${PROFILE}-${name}`;
+    let films: { fermer: () => void; port: number } | undefined;
+    const kept = (name: string) => join(HOME, `profil-${name}`);
     const copy = (from: string, to: string) => {
         rmSync(to, {
             force: true,
@@ -520,22 +537,21 @@ test(`@electron @aurora la course des passages courts et du lancement, la même 
             /^main[.-].*\.js$/.test(file)
         );
         expect(mains, 'the page has one main script').toHaveLength(1);
-        const main = join(web, mains[0]);
-        writeFileSync(main, SLOWED + readFileSync(main, 'utf8'));
+        appendFileSync(
+            join(web, mains[0]),
+            `\n;for(const e of ${JSON.stringify(SLOWED)})addEventListener(e,()=>{const t=performance.now();while(performance.now()-t<${SLOWER_MS});},true);\n`
+        );
         note('bâtie, trois copies');
     };
     try {
-        for (const folder of [PROFILE, SIDES]) {
-            rmSync(folder, { force: true, recursive: true });
-            mkdirSync(folder, { recursive: true });
-        }
         // The profile is born in the app of before: it refuses a base that a
-        // newer one has opened, and the newer one brings the base up to date.
+        // newer one has opened, and the newer one brings the base up to date,
+        // as at an update (2dc6c172fd to e5d5e6ea6d: schema 7 to 8).
         if (BEFORE) {
             await makeSides();
             await place('A', true);
         }
-        const app = await launchElectronApp(PROFILE);
+        const app = await launchElectronApp(PROFILE, { args: [NOWHERE] });
         const page = app.mainWindow;
         try {
             await addXtreamPortal(page, {
@@ -568,65 +584,96 @@ test(`@electron @aurora la course des passages courts et du lancement, la même 
         } finally {
             await closeElectronApp(app);
         }
+
+        note(
+            execFileSync(process.execPath, [FILMS, '--films'], {
+                encoding: 'utf8',
+                env: { ...process.env, AURORA_MAIN: HOME },
+            })
+                .trim()
+                .replace(/\s*\n\s*/g, ' ; ')
+        );
+        films = await tool<{
+            servir: (
+                port: number
+            ) => Promise<{ fermer: () => void; port: number }>;
+        }>('lecteur-serveur.cjs').servir(0);
+
         if (BEFORE) await place('A', false);
         else await makeSides();
 
         let port = 9400;
+        const provider = { SPEED_PROVIDER_PORT: String(films.port) };
         const play = async (
             side: Side,
             from: string,
-            part: Omit<Part, 'name'>
+            script: string,
+            more: Record<string, string> = {}
         ) => {
             copy(from, PROFILE);
             await place(side, true);
             try {
-                return await probe(++port, part);
+                return await probe(script, ++port, more);
             } finally {
                 await place(side, false);
             }
         };
         // What the app does once after an import is done before anything is
-        // counted; then each side leaves its own profile, its own script warm.
+        // counted, with the provider that knows every poster. Then the account
+        // goes to the films' server, and each side leaves its own profile, its
+        // own script warm.
         copy(PROFILE, kept('importe'));
-        await play(BEFORE ? 'A' : 'C', kept('importe'), { still: true });
+        await play(BEFORE ? 'A' : 'C', kept('importe'), SCREENS);
+        const { brancher } = tool<{
+            brancher: (profile: string, port: number) => object;
+        }>('lecteur-brancher.cjs');
+        note(`branché ${JSON.stringify(brancher(PROFILE, films.port))}`);
         copy(PROFILE, kept('pret'));
-        for (const side of ORDER) {
-            await play(side, kept('pret'), {
-                option: 'MESURE_DEMARRAGE_SEUL',
-                still: true,
+        const sides = [...new Set(PASSES)];
+        for (const side of sides) {
+            await play(side, kept('pret'), SCREENS, {
+                MESURE_DEMARRAGE_SEUL: '1',
             });
             copy(PROFILE, kept(side));
         }
-        note('trois profils prêts');
+        note(`${sides.length} profils prêts`);
 
-        for (const [index, order] of ROUNDS.entries()) {
-            const passes = order.map(
-                (cote): Pass => ({ cote, etapes: [], tour: index + 1 })
-            );
-            played.push(...passes);
-            for (const part of PARTS) {
-                const from = Date.now();
-                for (const pass of passes) {
-                    const { cote, etapes, tour } = pass;
-                    if (Date.now() - started > LAST_START_MS) {
-                        missed.push(`${part.name} ${cote}${tour} : plus le temps`);
-                        continue;
-                    }
-                    try {
-                        const read = await play(cote, kept(cote), part);
-                        etapes.push(...named(part.name, read));
-                        if (index === 0 && pass === passes[0])
-                            lines.push(
-                                `VUE ${JSON.stringify({ part: part.name, vue: read.vue, demarrage: read.demarrage, prepare: read.prepare })}`
-                            );
-                    } catch (error) {
-                        missed.push(
-                            `${part.name} ${cote}${tour} : ${String(error).slice(0, 300)}`
+        for (const [n, side] of PASSES.entries()) {
+            if (Date.now() - started > LAST_START_MS) {
+                missed.push(`${side}${n + 1} : plus le temps`);
+                continue;
+            }
+            const from = Date.now();
+            try {
+                const { etapes, images, serveur, vue } = await play(
+                    side,
+                    kept(side),
+                    SUITE,
+                    provider
+                );
+                played.push({ cote: side, etapes, tour: n < 3 ? 1 : 2 });
+                note(`${side} en ${Math.round((Date.now() - from) / 1000)} s`);
+                if (n === 0) lines.push(`VUE ${JSON.stringify({ serveur, vue })}`);
+                const wrong = etapes.filter((step) => step.erreur);
+                for (const step of etapes)
+                    if (step.erreur ?? step.passe)
+                        errors.push(
+                            `FAUTE ${side}${n + 1} ${keyOf(step)} : ${String(step.erreur ?? step.passe).slice(0, 140)}`
                         );
-                    }
+                // The first pass, or the first one where a gesture failed.
+                if (n === 0 || (wrong.length && !sheet.failed.length)) {
+                    sheet.images = images;
+                    sheet.failed = [
+                        ...new Set(
+                            wrong.map(({ ecran }) =>
+                                ecran === 'arrêt' ? 'arret' : ecran
+                            )
+                        ),
+                    ];
                 }
-                note(
-                    `${part.name}, tour ${index + 1}, en ${Math.round((Date.now() - from) / 1000)} s`
+            } catch (error) {
+                missed.push(
+                    `${side}${n + 1} : ${String(error).slice(0, 300)}`
                 );
             }
         }
@@ -637,20 +684,33 @@ test(`@electron @aurora la course des passages courts et du lancement, la même 
         throw error;
     } finally {
         lines.push(`RATÉS ${JSON.stringify(missed)}`);
-        // The errors are cut before a time is lost: the times always fit.
-        const packed = [160, 40, 0]
-            .map((length) => pack([...lines, ...report(played, length)]))
-            .find((bytes) => bytes.length + 2 <= ROOM);
-        await draw(
-            test.info().outputPath('sonde-mesures.png'),
-            packed ?? pack(lines)
+        const numbers = test.info().outputPath('sonde-mesures.png');
+        // Every fault said once, then as many as the picture holds.
+        const once = [
+            ...new Map(
+                errors.map((line) => [line.replace(/^FAUTE \S+ /, ''), line])
+            ).values(),
+        ];
+        for (let left = once.length; ; left = Math.floor(left / 2)) {
+            try {
+                await draw(numbers, [
+                    ...lines,
+                    ...report(played),
+                    ...once.slice(0, left),
+                ]);
+                break;
+            } catch (error) {
+                if (left === 0) throw error;
+            }
+        }
+        await drawSheet(
+            test.info().outputPath('lecteur-planche.png'),
+            sheet.images,
+            sheet.failed
         );
+        films?.fermer();
         server.closeAllConnections();
         server.close();
-        for (const path of [
-            PROFILE,
-            ...['importe', 'pret', 'C', 'D', THIRD].map(kept),
-        ])
-            rmSync(path, { force: true, recursive: true });
+        rmSync(HOME, { force: true, maxRetries: 20, recursive: true });
     }
 });

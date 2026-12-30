@@ -139,7 +139,11 @@ async function batir() {
     });
     const android = path.join(APP, 'android');
     // GitHub rend le script sans son droit de partir si le commit vient de Windows
-    const java = etape('les suites Java', 'chmod +x gradlew && ./gradlew :backend:check', {
+    await etape('le droit de partir', `chmod +x ${android}/gradlew`, { muet: true });
+    // une photo peut les dire déjà vertes ailleurs, avec sa raison : 5 min de moins avant les téléphones ; jamais un commit
+    const dejaVertes = `${APP}/tests/android-sans-suites-java.txt`;
+    if (existsSync(dejaVertes)) dire('notice', 'Mobile les suites Java : PAS JOUÉES', readFileSync(dejaVertes, 'utf8'));
+    const java = existsSync(dejaVertes) ? null : etape('les suites Java', './gradlew :backend:check', {
         cwd: android,
         vitale: false,
         dit: (s) => s.split('\n').filter((l) => /PASS|passed|tests?\b.*\d|BUILD/i.test(l)).slice(-30).join('\n'),
@@ -281,6 +285,71 @@ const auPlus = (s, quoi, promesse) => {
 const vrai = (c, m) => {
     if (!c) throw new Error(m);
 };
+
+/** Une question posée à une page par son port de débogage, sans Playwright : lui attend la fin du chargement, sans limite et sans rien en dire. */
+export const interroger = (adresse, expression, s = 10) =>
+    new Promise((ok, non) => {
+        const ws = new WebSocket(adresse);
+        const rendre = (f, v) => {
+            clearTimeout(fin);
+            ws.close();
+            f(v);
+        };
+        const fin = setTimeout(() => rendre(non, new Error(`FIGÉ : la page ne répond pas, rien en ${s} s`)), s * 1000);
+        ws.onopen = () => ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }));
+        ws.onmessage = ({ data }) => {
+            const r = JSON.parse(data);
+            if (r.id !== 1) return;
+            const faute = r.error?.message ?? r.result.exceptionDetails?.exception?.description ?? r.result.exceptionDetails?.text;
+            if (faute) rendre(non, new Error(faute));
+            else rendre(ok, r.result.result.value);
+        };
+        ws.onerror = () => rendre(non, new Error('le port de débogage a coupé'));
+    });
+
+/** Où en est la page, et ce qu'elle attend encore pour avoir fini de charger. */
+export const ETAT = `(() => {
+    const n = performance.getEntriesByType('navigation')[0] ?? {};
+    const court = (u) => String(u || '').slice(0, 140);
+    return {
+        adresse: location.href,
+        chargement: document.readyState,
+        montree: document.visibilityState,
+        depart: !!document.getElementById('initial-splash'),
+        ouverteDepuis: Math.round(performance.now()),
+        finie: Math.round(n.loadEventEnd || 0),
+        images: [...document.images].filter((i) => !i.complete).slice(0, 5).map((i) => court(i.currentSrc || i.src)),
+        videos: [...document.querySelectorAll('video,audio')].map((v) => court(v.currentSrc || v.src) + ' ' + v.readyState + '/' + v.networkState),
+        cadres: [...document.querySelectorAll('iframe')].map((f) => court(f.src)),
+        feuilles: [...document.querySelectorAll('link[rel=stylesheet]')].filter((l) => !l.sheet).map((l) => court(l.href)),
+        texte: (document.body?.innerText ?? '').slice(0, 160),
+    };
+})()`;
+
+/** Les pages d'une app, par son port de débogage : { pages: [{ id, url, description }], adresse(id) }. */
+export async function pagesDe(port) {
+    const r = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(5000) });
+    return { pages: (await r.json()).filter((p) => p.type === 'page'), adresse: (id) => `ws://127.0.0.1:${port}/devtools/page/${id}` };
+}
+
+/** La page de l'app, finie de charger et son écran de départ parti : rend son état et de quoi l'interroger ; sinon, dit ce qu'elle attend. */
+export async function pageFinie(ouvrirPort, s = 60) {
+    let dernier = 'aucune page';
+    for (const fin = Date.now() + s * 1000; Date.now() < fin; await attendre(500)) {
+        try {
+            const { pages, adresse } = await pagesDe(ouvrirPort());
+            // une page cachée (la nuit) peut vivre à côté de celle de l'écran
+            for (const p of pages) {
+                const etat = await interroger(adresse(p.id), ETAT);
+                dernier = JSON.stringify({ ...etat, pages: pages.length, fenetre: p.description });
+                if (etat.chargement === 'complete' && !etat.depart && etat.montree === 'visible') return { etat, demander: (e, limite) => interroger(adresse(p.id), e, limite) };
+            }
+        } catch (e) {
+            dernier = `${e.message} ; avant : ${dernier}`.slice(0, 1500);
+        }
+    }
+    throw new Error(`LA PAGE NE FINIT PAS DE CHARGER en ${s} s : ${dernier}`);
+}
 
 // 5 annotations justes : le téléphone, la pose, l'ouverture, le réglage, l'écran d'erreur
 async function essayer(serie) {
@@ -466,40 +535,75 @@ async function mesures(serie) {
     return tombes ? 1 : 0;
 }
 
+/** Dans la page : écrit la valeur donnée, s'il y en a une, dans ses deux mémoires, puis les relit. */
+export const ECRIRE_ET_LIRE = String(async (e) => {
+    const b = await new Promise((ok, non) => {
+        const r = indexedDB.open('essai-mise-a-jour', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('t');
+        r.onsuccess = () => ok(r.result);
+        r.onerror = () => non(r.error);
+    });
+    if (e) {
+        localStorage.setItem('essai-mise-a-jour', e);
+        await new Promise((ok, non) => {
+            const t = b.transaction('t', 'readwrite', { durability: 'strict' });
+            t.objectStore('t').put(e, 'x');
+            t.oncomplete = ok;
+            t.onerror = () => non(t.error);
+        });
+    }
+    const v = await new Promise((ok) => {
+        const r = b.transaction('t').objectStore('t').get('x');
+        r.onsuccess = () => ok(r.result);
+    });
+    b.close();
+    return `${localStorage.getItem('essai-mise-a-jour')}/${v}/${location.origin}`;
+});
+
 /** La mise à jour par-dessus garde tout ; la marche arrière est refusée ; l'ancien code sous un numéro plus haut passe (1.14). */
 async function misesAJour(serie) {
-    const { codes, lancer, poser, numero, avecLaPage, essai } = await telephone(serie);
-    const lire = async (ecrire) => {
-        lancer('-W');
-        return avecLaPage((page) =>
-            page.evaluate(async (e) => {
-                const base = () => new Promise((ok, non) => {
-                    const r = indexedDB.open('essai-mise-a-jour', 1);
-                    r.onupgradeneeded = () => r.result.createObjectStore('t');
-                    r.onsuccess = () => ok(r.result);
-                    r.onerror = () => non(r.error);
-                });
-                const b = await base();
-                if (e) {
-                    localStorage.setItem('essai-mise-a-jour', e);
-                    await new Promise((ok, non) => {
-                        const t = b.transaction('t', 'readwrite', { durability: 'strict' });
-                        t.objectStore('t').put(e, 'x');
-                        t.oncomplete = ok;
-                        t.onerror = () => non(t.error);
-                    });
-                }
-                const v = await new Promise((ok) => {
-                    const r = b.transaction('t').objectStore('t').get('x');
-                    r.onsuccess = () => ok(r.result);
-                });
-                b.close();
-                return `${localStorage.getItem('essai-mise-a-jour')}/${v}/${location.origin}`;
-            }, ecrire ?? null)
-        );
+    const { adb, id, codes, lancer, poser, numero, avecLaPage, photo, essai } = await telephone(serie);
+    let port;
+    const ouvrirPort = () => {
+        if (port) adb('forward', '--remove', `tcp:${port}`);
+        port = undefined;
+        const pid = adb('shell', 'pidof', id).split(/\s+/)[0];
+        vrai(/^\d+$/.test(pid), `l’app ne tourne pas : ${pid}`);
+        const p = adb('forward', 'tcp:0', `localabstract:webview_devtools_remote_${pid}`);
+        vrai(/^\d+$/.test(p), `pas de port : ${p}`);
+        return (port = p);
     };
+    const dits = [];
+    /**
+     * La page lue par son port de débogage. `temoin` : Playwright se branche en même temps, comme avant le 30 déc. 2026, et l'on dit s'il se fige
+     * (huit fois sur huit ce jour-là, juste après une mise à jour) ; il ne décide de rien.
+     */
+    const lire = async (ecrire, temoin) => {
+        lancer('-W');
+        const t = Date.now();
+        const secondes = () => `${((Date.now() - t) / 1000).toFixed(1)} s`;
+        const branche = temoin && avecLaPage(async () => `prise en ${secondes()}`).catch((e) => `${e.message.split('\n')[0]} (dit à ${secondes()})`);
+        try {
+            const { etat, demander } = await pageFinie(ouvrirPort);
+            dits.push(`la page, finie à ${secondes()} : ${JSON.stringify(etat)}`);
+            return await demander(`(${ECRIRE_ET_LIRE})(${JSON.stringify(ecrire ?? null)})`, 30);
+        } catch (e) {
+            await photo(`mise à jour, numéro ${numero()}, pas lue`);
+            throw e;
+        } finally {
+            if (branche) dits.push(`Playwright, branché en même temps : ${await branche}`);
+        }
+    };
+    const avecDits = (texte) => [texte, ...dits.splice(0)].join('\n');
+    /** Un essai tombé dit aussi ce que la page et Playwright ont montré. */
+    const essaiDit = (titre, corps) =>
+        essai(titre, () =>
+            corps().then(avecDits, (e) => {
+                throw new Error(avecDits(e.message));
+            })
+        );
     let avant;
-    await essai('mise à jour par-dessus (v2)', async () => {
+    await essaiDit('mise à jour par-dessus (v2)', async () => {
         avant = await lire('gardé');
         vrai(avant.startsWith('gardé/gardé/'), `pas écrit : ${avant}`);
         // le temps que le moteur pose ses fichiers : la mise à jour tue l'app
@@ -507,7 +611,7 @@ async function misesAJour(serie) {
         const r = poser('v2');
         vrai(/Success/.test(r), r);
         vrai(numero() === codes.v2, `numéro ${numero()}`);
-        const apres = await lire();
+        const apres = await lire(undefined, true);
         vrai(apres === avant, `avant ${avant}, après ${apres}`);
         return `${avant} gardé, numéro ${codes.v2}`;
     });
@@ -517,7 +621,7 @@ async function misesAJour(serie) {
         vrai(numero() === codes.v2, `numéro ${numero()}`);
         return r.split('\n').at(-1).slice(0, 300);
     });
-    await essai('version ratée réparée (v3, l’ancien code, un numéro plus haut)', async () => {
+    await essaiDit('version ratée réparée (v3, l’ancien code, un numéro plus haut)', async () => {
         const r = poser('v3');
         vrai(/Success/.test(r), r);
         vrai(numero() === codes.v3, `numéro ${numero()}`);
@@ -525,6 +629,7 @@ async function misesAJour(serie) {
         vrai(avant && apres === avant, `avant ${avant}, après ${apres}`);
         return `${apres} gardé, numéro ${codes.v3}`;
     });
+    if (port) adb('forward', '--remove', `tcp:${port}`);
     return tombes ? 1 : 0;
 }
 
