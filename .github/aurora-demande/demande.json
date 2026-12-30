@@ -1,5 +1,5 @@
 {
- "source": "7e4b294a0cf4cd7d145454927d7b77584812ef74",
+ "source": "bf177fc428f471c286c549b92a9c85f6d73a54ed",
  "lots": [
   "commit",
   "petits.json",
@@ -9,9 +9,9 @@
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-gestes-2-normal-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-gestes-4-normal-1.e2e.ts",
    "sorte": "electron",
-   "telephone": true,
+   "telephone": false,
    "machine": 1,
    "images": [
     "sonde-mesures.png",
@@ -19,9 +19,9 @@
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-gestes-2-normal-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-gestes-4-normal-2.e2e.ts",
    "sorte": "electron",
-   "telephone": true,
+   "telephone": false,
    "machine": 2,
    "images": [
     "sonde-mesures.png",
@@ -29,9 +29,9 @@
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-gestes-2-normal-3.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-gestes-4-normal-3.e2e.ts",
    "sorte": "electron",
-   "telephone": true,
+   "telephone": false,
    "machine": 3,
    "images": [
     "sonde-mesures.png",
@@ -39,9 +39,9 @@
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-gestes-2-normal-4.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-gestes-4-normal-4.e2e.ts",
    "sorte": "electron",
-   "telephone": true,
+   "telephone": false,
    "machine": 4,
    "images": [
     "sonde-mesures.png",
@@ -49,9 +49,9 @@
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-gestes-2-normal-5.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-gestes-4-normal-5.e2e.ts",
    "sorte": "electron",
-   "telephone": true,
+   "telephone": false,
    "machine": 5,
    "images": [
     "sonde-mesures.png",
@@ -59,9 +59,9 @@
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-gestes-2-normal-6.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f3-gestes-4-normal-6.e2e.ts",
    "sorte": "electron",
-   "telephone": true,
+   "telephone": false,
    "machine": 6,
    "images": [
     "sonde-mesures.png",
