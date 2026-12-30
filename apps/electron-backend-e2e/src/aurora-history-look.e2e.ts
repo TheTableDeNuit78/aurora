@@ -4,6 +4,7 @@ import {
     closeElectronApp,
     expect,
     launchElectronApp,
+    leaveSettings,
     openGlobalRecent,
     openSettings,
     resetMockServers,
@@ -73,7 +74,7 @@ async function toFrench(page: Page): Promise<void> {
     await page.getByTestId('select-language').click();
     await page.getByTestId('fr').click();
     await saveSettings(page);
-    await page.goBack();
+    await leaveSettings(page);
     await expect(page).toHaveURL(/\/workspace\/global-recent(?:\?.*)?$/);
     await page.mouse.move(1, 1);
     // The 2 s « saved » toast would hide part of the capture.

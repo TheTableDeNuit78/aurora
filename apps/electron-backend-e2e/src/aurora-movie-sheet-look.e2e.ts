@@ -13,6 +13,7 @@ import {
     expect,
     goToDashboard,
     launchElectronApp,
+    leaveSettings,
     openSettings,
     openSettingsSection,
     resetMockServers,
@@ -456,6 +457,8 @@ test('@electron @aurora draws the top of a movie sheet like the old Aurora, with
             // « Bande-annonce », on every sheet (3.57): this film has none,
             // YouTube looks for it.
             'vod-trailer',
+            // « Autre lecteur » (#3222), on the PC as on the phone.
+            'vod-other-player',
             // « Sur la télé » (C228 d), always offered in the app
             // (`TvCastService.available`: the bridge is there).
             'vod-send-to-tv',
@@ -1177,7 +1180,7 @@ test('@electron @aurora @tmdb with TMDB, a movie sheet shows the other films of 
             await page.getByTestId('select-language').click();
             await page.getByTestId('fr').click();
             await saveSettings(page);
-            await page.goBack();
+            await leaveSettings(page);
             await expect(page).toHaveURL(/\/workspace\/xtreams\//);
             await openBlackHarbor(page);
 

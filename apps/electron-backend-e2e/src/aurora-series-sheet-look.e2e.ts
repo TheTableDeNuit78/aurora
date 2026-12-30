@@ -341,6 +341,8 @@ test('@electron @aurora draws a series sheet like the old Aurora, from its head 
                     )
             ).toEqual([
                 'series-quick-start',
+                // « Autre lecteur » (#3222), on the PC as on the phone.
+                'series-other-player',
                 // « Sur la télé » beside « Lire » (3R-TELE-EPISODES, 1 Dec.):
                 // the desktop app always has the bridge
                 // (`TvCastService.available`).
