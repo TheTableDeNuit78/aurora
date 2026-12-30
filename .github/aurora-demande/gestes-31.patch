@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-firebase.service.ts b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+index 3cf11698a..824ea6940 100644
+--- a/apps/web/src/app/phone-firebase/phone-firebase.service.ts
++++ b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+@@ -305,7 +305,7 @@ export class PhoneFirebaseService {
+ 
+     /** Renewed by a send. Kept, or each start would renew it again. */
+     private keepSession(session: FirebaseSession): void {
+-        if (this.connection?.session.uid === session.uid)
++        if (this.connection)
+             this.stay({ ...this.connection, session });
+     }
+ 

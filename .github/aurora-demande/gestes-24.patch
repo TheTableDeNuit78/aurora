@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-outgoing.ts b/apps/web/src/app/phone-firebase/phone-outgoing.ts
+index 41142a710..6aa6b80ab 100644
+--- a/apps/web/src/app/phone-firebase/phone-outgoing.ts
++++ b/apps/web/src/app/phone-firebase/phone-outgoing.ts
+@@ -93,7 +93,7 @@ export class PhoneSender {
+         this.schedule = new BackupSchedule({
+             send: () => this.send(),
+             onResult: ({ error }) => {
+-                if (error !== null && needsSignIn(error)) host.onRefused(error);
++                if (error === 'local' && needsSignIn(error)) host.onRefused(error);
+             },
+         });
+     }

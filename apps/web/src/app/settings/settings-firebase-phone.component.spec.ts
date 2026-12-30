@@ -2,6 +2,12 @@ import type { EnvironmentProviders } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import {
+    listenToXtreamUserDataEdits,
+    writeXtreamUserDataMap,
+    XTREAM_USER_DATA_KEYS,
+    type XtreamUserDataEdit,
+} from '@iptvnator/services';
 import { TranslateModule } from '@ngx-translate/core';
 import { fileURLToPath } from 'node:url';
 import type {
@@ -12,6 +18,7 @@ import type {
     quietMoment,
     rereadPhoneFirebase,
 } from '../phone-firebase/phone-firebase';
+import type { PhoneSenderHost } from '../phone-firebase/phone-outgoing';
 
 /**
  * Settings → Backup in the phone app (the mobile app, 4.2): Hugo connects to
@@ -40,6 +47,29 @@ jest.unstable_mockModule(
         forgetPhoneFirebase: forget,
         quietMoment: quiet,
     })
+);
+/** What sends to Firebase (5.1): tested against the PC's own code
+ *  (electron-backend, `phone-backup-read.spec.ts`). */
+class FakeSender {
+    readonly changed = jest.fn();
+    readonly flush = jest.fn(async () => undefined);
+    readonly retry = jest.fn();
+    readonly stop = jest.fn();
+    constructor(
+        readonly owner: string,
+        _injector: unknown,
+        readonly address: object,
+        readonly host: PhoneSenderHost
+    ) {
+        senders.push(this);
+    }
+}
+const senders: FakeSender[] = [];
+jest.unstable_mockModule(
+    fileURLToPath(
+        new URL('../phone-firebase/phone-outgoing.ts', import.meta.url)
+    ),
+    () => ({ PhoneSender: FakeSender })
 );
 const { SettingsFirebasePhoneComponent } =
     await import('./settings-firebase-phone.component');
@@ -564,12 +594,18 @@ describe('SettingsFirebasePhoneComponent', () => {
                 // Not waited for: run at once, below.
                 clearTimeout(timers.mock.results[start].value);
                 const looked = jest.spyOn(service(), 'rereadQuietly');
+                const sent = jest.spyOn(service(), 'send');
                 await settle();
                 expect(looked).not.toHaveBeenCalled();
                 (timers.mock.calls[start][0] as () => void)();
                 await settle();
                 await settle();
                 expect(reread).toHaveBeenCalledTimes(1);
+                // What he did here first: the backup read then has it (5.1).
+                expect(sent.mock.invocationCallOrder[0]).toBeLessThan(
+                    looked.mock.invocationCallOrder[0]
+                );
+                sent.mockClear();
 
                 now += MINUTE;
                 const hidden = jest.spyOn(document, 'hidden', 'get');
@@ -578,9 +614,128 @@ describe('SettingsFirebasePhoneComponent', () => {
                     document.dispatchEvent(new Event('visibilitychange'));
                     await settle();
                     await settle();
+                    // Behind too: his PC has it before Android stops the app.
+                    expect(sent).toHaveBeenCalled();
                 }
                 expect(looked).toHaveBeenCalledTimes(2);
                 expect(reread).toHaveBeenCalledTimes(2);
+            });
+        });
+
+        // 5.1: a favourite, a title watched, a place in a film.
+        describe('and what he does on this phone', () => {
+            const service = () => TestBed.inject(PhoneFirebaseService);
+            const added = (id: number): XtreamUserDataEdit => ({
+                key: XTREAM_USER_DATA_KEYS.favorites,
+                before: { 'phone-1': [] },
+                after: { 'phone-1': [`movie:${id}`] },
+            });
+
+            beforeEach(() => {
+                senders.length = 0;
+            });
+
+            afterEach(() => {
+                listenToXtreamUserDataEdits(null);
+                jest.restoreAllMocks();
+            });
+
+            it('leaves as he does it, at once behind, and once the internet is back', async () => {
+                // Nothing waits: not even its code is loaded.
+                await service().send();
+                expect(senders).toHaveLength(0);
+
+                await service().gesture(added(1), 5);
+                expect(senders).toHaveLength(1);
+                const [sender] = senders;
+                expect(sender.address).toMatchObject({
+                    apiKey: KEY,
+                    databaseUrl: ADDRESS,
+                });
+                expect(sender.host.connection()).toEqual(HELD);
+                expect(sender.changed).toHaveBeenCalledTimes(1);
+                expect(sender.flush).not.toHaveBeenCalled();
+                // The same list again: nothing he did.
+                const { after } = added(1);
+                await service().gesture({ ...added(1), before: after }, 6);
+                expect(sender.changed).toHaveBeenCalledTimes(1);
+
+                const hidden = jest
+                    .spyOn(document, 'hidden', 'get')
+                    .mockReturnValue(true);
+                await service().gesture(added(2), 7);
+                hidden.mockReturnValue(false);
+                expect(sender.changed).toHaveBeenCalledTimes(1);
+                expect(sender.flush).toHaveBeenCalledTimes(1);
+                await service().send();
+                expect(sender.flush).toHaveBeenCalledTimes(2);
+                await service().retrySend();
+                expect(sender.retry).toHaveBeenCalledTimes(1);
+                expect(senders).toHaveLength(1);
+            });
+
+            it('is noted from the start of the app, by its lists alone', async () => {
+                openApp([providePhoneHeardTitles()]);
+                writeXtreamUserDataMap(localStorage, added(1).key, {
+                    'phone-1': ['movie:1'],
+                });
+                await settle();
+                await settle();
+                expect(senders).toHaveLength(1);
+                window.dispatchEvent(new Event('online'));
+                await settle();
+                expect(senders[0].retry).toHaveBeenCalledTimes(1);
+            });
+
+            it('is this phone’s alone once he signed out', async () => {
+                await service().gesture(added(1), 5);
+                await press('sign-out');
+                expect(senders[0].stop).toHaveBeenCalled();
+                expect(senders[0].host.connection()).toBeNull();
+                await service().gesture(added(2), 6);
+                await settle();
+                expect(senders).toHaveLength(1);
+                expect(localStorage.length).toBe(0);
+            });
+
+            it('waits while his password is asked again, and leaves once it is typed', async () => {
+                await service().gesture(added(1), 5);
+                senders[0].host.onRefused('unreadable');
+                await settle();
+                expect(textOf('state')).toBe(
+                    'SETTINGS.FIREBASE_BACKUP.STATE_OFF'
+                );
+                expect(textOf('error')).toBe(
+                    'SETTINGS.FIREBASE_BACKUP.ERROR_NEEDS_BACKUP_KEY'
+                );
+                expect(vault).toBeNull();
+                expect(senders[0].stop).toHaveBeenCalled();
+                await service().gesture(added(2), 6);
+                expect(senders).toHaveLength(1);
+                expect(kept()).toContain('movie');
+
+                type('password', PASSWORD);
+                await press('sign-in');
+                await settle();
+                expect(senders).toHaveLength(2);
+                expect(senders[1].flush).toHaveBeenCalledTimes(1);
+                // The one of before says nothing more.
+                senders[0].host.onRefused('signed-out');
+                expect(service().connected()).toBe(true);
+            });
+
+            it('keeps a session it renewed, and stops no quiet reading', async () => {
+                await service().gesture(added(1), 5);
+                const project = service().project();
+                const [{ host }] = senders;
+                host.onSession({ ...HELD.session, idToken: 'renewed' });
+                await settle();
+                expect(vault).toContain('renewed');
+                expect(host.connection()?.session.idToken).toBe('renewed');
+                expect(service().project()).toBe(project);
+                // Of another account: signed out, then in, meanwhile.
+                host.onSession({ ...HELD.session, uid: 'uid-2' });
+                expect(host.connection()?.session.uid).toBe('uid-1');
             });
         });
 

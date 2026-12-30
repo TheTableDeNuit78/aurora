@@ -1,4 +1,5 @@
 export * from './lib/backup-clock';
+export * from './lib/backup-key-guard';
 export * from './lib/backup-schedule';
 export * from './lib/backup-send';
 export * from './lib/backup-tree';

@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-values.ts b/apps/web/src/app/phone-firebase/phone-values.ts
+index 5b9bdebf9..df8390447 100644
+--- a/apps/web/src/app/phone-firebase/phone-values.ts
++++ b/apps/web/src/app/phone-firebase/phone-values.ts
+@@ -112,7 +112,7 @@ export function phoneValues(
+                 xtream_id: Number(id),
+                 ...columns,
+                 identity_conflict: conflict ? 1 : 0,
+-                added_at: pcDate(changedAt),
++                added_at: new Date(changedAt).toISOString(),
+                 position: 0,
+                 ...wholeColumns(saved, { position: 'position' }),
+             };

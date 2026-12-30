@@ -1,0 +1,13 @@
+diff --git a/libs/shared/firebase-backup/src/lib/phone/phone-send.ts b/libs/shared/firebase-backup/src/lib/phone/phone-send.ts
+index ffe5d0769..2262bded3 100644
+--- a/libs/shared/firebase-backup/src/lib/phone/phone-send.ts
++++ b/libs/shared/firebase-backup/src/lib/phone/phone-send.ts
+@@ -105,7 +105,7 @@ async function datesThere(
+     };
+     const read = async (...path: readonly string[]): Promise<unknown> =>
+         (await client.read(session, ['users', session.uid, ...path])).value;
+-    if (marks.length <= PLACES_ALONE) {
++    if (marks.length > 0) {
+         await Promise.all(
+             marks.map(async (mark) => {
+                 const { kind, account, type, id } = mark;

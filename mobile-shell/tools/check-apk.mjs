@@ -385,6 +385,24 @@ function judgeFonts(files) {
     return { refusals, facts: [`polices que la page demande : ${asked}`] };
 }
 
+/** bundle-pwa.sh leaves out the icons the page names nowhere, and only those. */
+function judgeIcons(files) {
+    const asked = new Set();
+    for (const [path, data] of files) {
+        if (!/^assets\/www\/.+\.(?:js|css|html|webmanifest)$/.test(path)) {
+            continue;
+        }
+        const named = data.toString('latin1').match(/assets\/icons\/[\w.-]+/g);
+        for (const icon of named ?? []) asked.add(`assets/www/${icon}`);
+    }
+    return {
+        refusals: [...asked]
+            .filter((icon) => !files.has(icon))
+            .map((icon) => `l’icône ${icon} manque : la page la demande`),
+        facts: [`icônes que la page demande : ${asked.size}`],
+    };
+}
+
 const isPicture = (data) =>
     /^(\x89PNG|\xff\xd8\xff|GIF8|RIFF[^]{4}WEBP)/.test(
         data.toString('latin1', 0, 12)
@@ -489,6 +507,7 @@ export async function check({ apk, manifest, rights, art, licence, gradle }) {
     });
     const pages = judgePages(files, apk);
     const fonts = judgeFonts(files);
+    const icons = judgeIcons(files);
     const pictures = await judgePictures(files, art);
     const megabytes = (bytes) => `${(bytes / 1e6).toFixed(1)} Mo`;
     const { maxBytes } = rights;
@@ -500,6 +519,7 @@ export async function check({ apk, manifest, rights, art, licence, gradle }) {
             weigh(weights, apk.length),
             ...pages.facts,
             ...fonts.facts,
+            ...icons.facts,
             ...pictures.facts,
         ],
         refusals: [
@@ -509,6 +529,7 @@ export async function check({ apk, manifest, rights, art, licence, gradle }) {
             ...judgeNotices(files, licence, gradle),
             ...pages.refusals,
             ...fonts.refusals,
+            ...icons.refusals,
             ...pictures.refusals,
             ...(maxBytes && apk.length > maxBytes
                 ? [

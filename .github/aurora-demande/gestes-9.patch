@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-backup-gestures.ts b/apps/web/src/app/phone-firebase/phone-backup-gestures.ts
+index 2c694ec19..d6bfe1123 100644
+--- a/apps/web/src/app/phone-firebase/phone-backup-gestures.ts
++++ b/apps/web/src/app/phone-firebase/phone-backup-gestures.ts
+@@ -77,7 +77,7 @@ export function withTakenOff(
+             const places = { ...all[accountSeenKey(id)] };
+             for (const child of children) {
+                 const at = since.get(seenKey(child));
+-                if (at !== undefined && at >= child.at)
++                if (at !== undefined)
+                     places[seenKey(child)] = child.at;
+             }
+             all[accountSeenKey(id)] = places;

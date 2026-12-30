@@ -1,4 +1,6 @@
 import { inject, Injectable, Injector, signal } from '@angular/core';
+import type { XtreamUserDataEdit } from '@iptvnator/services';
+import type { FirebaseSession } from '@iptvnator/shared/firebase-backup';
 import type {
     FirebaseBackupFileConnection,
     FirebaseBackupFileRestore,
@@ -11,6 +13,13 @@ import type {
     PhoneFirebaseOutcome,
     PhoneFirebaseSignIn,
 } from './phone-firebase';
+import {
+    forgetGestures,
+    gesturesOwner,
+    noteGestures,
+    waitingGestures,
+} from './phone-gestures';
+import type { PhoneSender } from './phone-outgoing';
 import { connectionInVault, keepInVault } from './phone-vault';
 
 const PROJECT_KEY = 'aurora:phone-firebase';
@@ -44,7 +53,8 @@ const REREAD_MS = 60_000;
  * The phone app's own Firebase backup (the mobile app, 4.2 and 4.3): connected
  * once, it stays so from one start to the next, through the phone's vault.
  * Settings can be left during a reading. The reading itself loads at the
- * first press, or a few seconds after the start (4.65).
+ * first press, or a few seconds after the start (4.65); the sending, with the
+ * first thing he does on this phone (5.1).
  */
 @Injectable({ providedIn: 'root' })
 export class PhoneFirebaseService {
@@ -52,6 +62,8 @@ export class PhoneFirebaseService {
     private connection: PhoneFirebaseConnection | null = null;
     /** `rereadQuietly` is at work, its wait included. */
     private looking = false;
+    /** `null`: nothing left this phone since it is connected. */
+    private sender: PhoneSender | null = null;
 
     readonly project = signal(readProject());
     readonly connected = signal(this.project().held);
@@ -151,8 +163,34 @@ export class PhoneFirebaseService {
         this.outcome.set(null);
         this.error.set(null);
         this.keepProject(NO_PROJECT);
+        forgetGestures();
         if (connection !== null)
             (await import('./phone-firebase')).forgetPhoneFirebase(connection);
+    }
+
+    /**
+     * What he just did here, at `at` (5.1). Noted while his password is asked
+     * again too: it leaves once he typed it.
+     */
+    async gesture(edit: XtreamUserDataEdit, at: number): Promise<void> {
+        const project = this.project();
+        if (project.email === '') return;
+        if (!noteGestures(gesturesOwner(project), edit, at)) return;
+        const sender = await this.outgoing();
+        // Behind, Android may stop the app before the 30 s are over: the last
+        // place in a film would wait for the next opening.
+        if (document.hidden) await sender?.flush();
+        else sender?.changed();
+    }
+
+    /** All that waits, now: the app opens, or goes behind. */
+    async send(): Promise<void> {
+        await (await this.outgoing())?.flush();
+    }
+
+    /** The internet is back. */
+    async retrySend(): Promise<void> {
+        (await this.outgoing())?.retry();
     }
 
     /**
@@ -215,6 +253,62 @@ export class PhoneFirebaseService {
         return 'restored';
     }
 
+    /** `null`: not connected, or nothing waits; its code is not loaded then. */
+    private async outgoing(): Promise<PhoneSender | null> {
+        await this.woken;
+        const project = this.project();
+        const owner = gesturesOwner(project);
+        if (this.connection === null || waitingGestures(owner).length === 0)
+            return null;
+        if (this.sender?.owner === owner) return this.sender;
+        try {
+            const { PhoneSender } = await import('./phone-outgoing');
+            // Another call was quicker, or he left meanwhile.
+            if (this.sender?.owner === owner) return this.sender;
+            if (
+                this.connection === null ||
+                gesturesOwner(this.project()) !== owner
+            )
+                return null;
+            this.forgetSender();
+            const sender: PhoneSender = new PhoneSender(
+                owner,
+                this.injector,
+                project,
+                {
+                    connection: () =>
+                        this.sender === sender ? this.connection : null,
+                    onSession: (session) => this.keepSession(session),
+                    onRefused: (error) => {
+                        if (this.sender !== sender) return;
+                        this.forgetSender();
+                        // A reading under way finds it out by itself.
+                        if (!ASKS_PASSWORD.includes(error) || this.reading())
+                            return;
+                        this.outcome.set(null);
+                        this.refused(error);
+                    },
+                }
+            );
+            this.sender = sender;
+            return sender;
+        } catch {
+            // Its code did not load: the next gesture asks again.
+            return null;
+        }
+    }
+
+    private forgetSender(): void {
+        this.sender?.stop();
+        this.sender = null;
+    }
+
+    /** Renewed by a send. Kept, or each start would renew it again. */
+    private keepSession(session: FirebaseSession): void {
+        if (this.connection?.session.uid === session.uid)
+            this.stay({ ...this.connection, session });
+    }
+
     private async wake(): Promise<void> {
         if (!this.connected()) return;
         try {
@@ -273,6 +367,8 @@ export class PhoneFirebaseService {
         this.keepProject({ ...project, readAt: Date.now() });
         this.stay(connection);
         void this.hear();
+        // What this reading found newer on the phone.
+        void this.send();
     }
 
     /** Connected until then. */
@@ -288,7 +384,12 @@ export class PhoneFirebaseService {
         this.connected.set(true);
         keepInVault(window, connection).then(
             (held) => {
-                if (this.connection === connection)
+                // The same project, the same object: a quiet reading waiting
+                // for a film to end is not taken for overtaken.
+                if (
+                    this.connection === connection &&
+                    this.project().held !== held
+                )
                     this.keepProject({ ...this.project(), held });
             },
             () => {
@@ -298,6 +399,7 @@ export class PhoneFirebaseService {
     }
 
     private leave(): void {
+        this.forgetSender();
         this.connection = null;
         this.connected.set(false);
         this.keepProject({ ...this.project(), held: false });

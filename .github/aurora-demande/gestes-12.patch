@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-firebase.ts b/apps/web/src/app/phone-firebase/phone-firebase.ts
+index 59fb560d8..278457cb5 100644
+--- a/apps/web/src/app/phone-firebase/phone-firebase.ts
++++ b/apps/web/src/app/phone-firebase/phone-firebase.ts
+@@ -192,7 +192,7 @@ async function takeBackup(
+     const { manifest: held } = await exportAppBackup(
+         injector.get(EnvironmentInjector)
+     );
+-    const here = datedFavorites(owner, held.playlists);
++    const here = held.playlists;
+     const twins = phoneTwins(backup.accounts, here);
+     const accounts = await phoneAccountsAndPins(
+         backup,

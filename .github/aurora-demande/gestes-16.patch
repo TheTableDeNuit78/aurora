@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-backup-gestures.ts b/apps/web/src/app/phone-firebase/phone-backup-gestures.ts
+index 2c694ec19..aefdf9dd7 100644
+--- a/apps/web/src/app/phone-firebase/phone-backup-gestures.ts
++++ b/apps/web/src/app/phone-firebase/phone-backup-gestures.ts
+@@ -140,7 +140,7 @@ function newestPlaces(
+     for (const { children } of accounts)
+         for (const child of children) {
+             const known = places.get(seenKey(child));
+-            if (known === undefined || child.at > known.at)
++            if (known === undefined || child.at < known.at)
+                 places.set(seenKey(child), child);
+         }
+     return places;

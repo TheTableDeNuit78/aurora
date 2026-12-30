@@ -3,7 +3,9 @@
  * Hugo, 23 Dec 2026 at 03:22: « Je ne veux plus du tout que l'application
  * mobile passe par le PC. »): signed in, read whole, joined with what the
  * phone already holds, then taken back by the import a backup file goes
- * through. The phone writes nothing in Firebase.
+ * through. What this finds newer on the phone, or not in the backup at all,
+ * waits to leave (`phone-backup-gestures`); `phone-outgoing` alone writes in
+ * Firebase (5.1).
  *
  * Loaded on demand by its card in Settings (`settings-firebase-phone`), and a
  * few seconds after each opening (4.65, `phone-heard-start`): scrypt and the
@@ -37,12 +39,24 @@ import { announceHostedMirrorWatched } from '../services/hosted-mirror-incoming.
 import { exportAppBackup } from '../settings/backup-file-export';
 import { restoreBackupText } from '../settings/backup-file-import';
 import {
+    comparePhoneTitles,
+    phoneTwins,
+    withTakenOff,
+} from './phone-backup-gestures';
+import {
     forgetPhoneMemory,
     keepPhoneMemory,
     readPhoneMemory,
 } from './phone-backup-memory';
 import { phoneAccountsAndPins } from './phone-backup-pins';
 import { phoneSettings } from './phone-backup-settings';
+import {
+    dateFavorites,
+    datedFavorites,
+    gesturesOwner,
+    noteLater,
+    waitingGestures,
+} from './phone-gestures';
 import { forgetHeardPlaces, rememberHeardPlaces } from './phone-heard-places';
 
 /** A whole branch in one answer, on a slow mobile network. */
@@ -54,8 +68,12 @@ export interface PhoneFirebaseAddress {
     readonly databaseUrl: string;
 }
 
-export interface PhoneFirebaseSignIn extends PhoneFirebaseAddress {
+/** And whose: what he does on this phone is noted for that one alone. */
+export interface PhoneFirebaseBackup extends PhoneFirebaseAddress {
     readonly email: string;
+}
+
+export interface PhoneFirebaseSignIn extends PhoneFirebaseBackup {
     readonly password: string;
 }
 
@@ -99,18 +117,19 @@ export const quietMoment = (injector: Injector): Promise<void> =>
 /** The first reading: the password opens the account, then the backup. */
 export function connectPhoneFirebase(
     injector: Injector,
-    { email, password, ...project }: PhoneFirebaseSignIn
+    { password, ...project }: PhoneFirebaseSignIn
 ): Promise<PhoneFirebaseAnswer> {
     return answered(async () => {
         const client = clientOf(project);
-        const session = await client.signIn(email, password);
-        return readInto(injector, client, session, password);
+        const session = await client.signIn(project.email, password);
+        const owner = gesturesOwner(project);
+        return readInto(injector, client, session, password, owner);
     });
 }
 
 export function rereadPhoneFirebase(
     injector: Injector,
-    project: PhoneFirebaseAddress,
+    project: PhoneFirebaseBackup,
     { session, key }: PhoneFirebaseConnection,
     mayTake?: MayTake
 ): Promise<PhoneFirebaseAnswer> {
@@ -121,6 +140,7 @@ export function rereadPhoneFirebase(
             client,
             await client.fresh(session),
             await phoneKeyFrom(key),
+            gesturesOwner(project),
             mayTake
         );
     });
@@ -148,12 +168,13 @@ async function readInto(
     client: FirebaseRestClient,
     session: FirebaseSession,
     opener: string | CryptoKey,
+    owner: string,
     mayTake?: MayTake
 ): Promise<PhoneFirebaseAnswer> {
     const backup = await readPhoneBackup(client, session, opener);
     if (backup === null) return { ok: false, error: 'no-backup' };
     if (mayTake && !(await mayTake())) return { ok: false, error: 'not-taken' };
-    const outcome = await takeBackup(injector, backup, session.uid);
+    const outcome = await takeBackup(injector, backup, session.uid, owner);
     return {
         ok: true,
         outcome,
@@ -164,14 +185,19 @@ async function readInto(
 async function takeBackup(
     injector: Injector,
     backup: PhoneBackup,
-    uid: string
+    uid: string,
+    owner: string
 ): Promise<PhoneFirebaseOutcome> {
     const before = readPhoneMemory(localStorage, uid);
-    const here = await exportAppBackup(injector.get(EnvironmentInjector));
+    const { manifest: held } = await exportAppBackup(
+        injector.get(EnvironmentInjector)
+    );
+    const here = datedFavorites(owner, held.playlists);
+    const twins = phoneTwins(backup.accounts, here);
     const accounts = await phoneAccountsAndPins(
         backup,
-        here.manifest.playlists,
-        before.accounts
+        here,
+        withTakenOff(before.accounts, twins, waitingGestures(owner))
     );
     const settings = phoneSettings(
         backup.settings,
@@ -214,6 +240,9 @@ async function takeBackup(
             settings: settings.seen,
         });
         await rememberHeardPlaces(uid, backup.accounts);
+        const { later, dated } = comparePhoneTitles(twins, Date.now());
+        dateFavorites(owner, dated);
+        noteLater(owner, later);
     }
     if (failed > 0 || backup.damaged > 0) return 'partly';
     return changes ? 'taken' : 'same';

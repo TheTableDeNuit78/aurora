@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/xtream-user-data-keys.ts b/libs/services/src/lib/xtream-user-data-keys.ts
+index cbf28493b..08ad0237b 100644
+--- a/libs/services/src/lib/xtream-user-data-keys.ts
++++ b/libs/services/src/lib/xtream-user-data-keys.ts
+@@ -122,7 +122,7 @@ export function writeXtreamUserDataMap(
+         })
+     );
+     // Once it is really kept: a full storage throws above.
+-    if (options?.userEdit !== false && !options?.accountLeaves)
++    if (options?.userEdit !== false)
+         edited?.({ key, before: stored, after: map });
+ }
+ 

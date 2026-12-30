@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-firebase.service.ts b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+index 3cf11698a..153d18384 100644
+--- a/apps/web/src/app/phone-firebase/phone-firebase.service.ts
++++ b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+@@ -280,7 +280,6 @@ export class PhoneFirebaseService {
+                         this.sender === sender ? this.connection : null,
+                     onSession: (session) => this.keepSession(session),
+                     onRefused: (error) => {
+-                        if (this.sender !== sender) return;
+                         this.forgetSender();
+                         // A reading under way finds it out by itself.
+                         if (!ASKS_PASSWORD.includes(error) || this.reading())

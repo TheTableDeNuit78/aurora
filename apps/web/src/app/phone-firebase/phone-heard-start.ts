@@ -4,33 +4,46 @@ import {
     provideAppInitializer,
     type EnvironmentProviders,
 } from '@angular/core';
+import { listenToXtreamUserDataEdits } from '@iptvnator/services';
 import { phoneApp } from '@iptvnator/shared/interfaces';
+import type { PhoneFirebaseService } from './phone-firebase.service';
 
 /** The first screen first; what is read waits for a quiet moment besides. */
 const START_MS = 5_000;
 
 /**
  * The phone app looks at his Firebase backup after the start, and each time it
- * comes back — it may stay open for days: what his PC changed since (4.65),
- * then, once a day, the titles his PCs heard in French (4.7). Everything else
- * loads with the first look (`phone-firebase`, `phone-heard`).
+ * comes back — it may stay open for days: what he did here leaves (5.1), then
+ * what his PC changed since comes (4.65), then, once a day, the titles his PCs
+ * heard in French (4.7). A favourite, a title watched, a place in a film leave
+ * as he makes them, and before the app goes behind. Everything else loads with
+ * the first of them (`phone-firebase`, `phone-heard`, `phone-outgoing`).
  */
 export function providePhoneHeardTitles(): EnvironmentProviders {
     return provideAppInitializer(() => {
         if (!phoneApp()) return;
         const injector = inject(EnvironmentInjector);
-        const look = () => {
-            if (document.hidden) return;
+        const ask = (run: (firebase: PhoneFirebaseService) => unknown) =>
             void import('./phone-firebase.service').then(
-                async ({ PhoneFirebaseService }) => {
-                    const firebase = injector.get(PhoneFirebaseService);
-                    await firebase.rereadQuietly();
-                    await firebase.hear();
-                },
+                ({ PhoneFirebaseService }) =>
+                    run(injector.get(PhoneFirebaseService)),
                 () => undefined
             );
-        };
+        const look = () =>
+            ask(async (firebase) => {
+                await firebase.send();
+                if (document.hidden) return;
+                await firebase.rereadQuietly();
+                await firebase.hear();
+            });
+        listenToXtreamUserDataEdits((edit) => {
+            const at = Date.now();
+            ask((firebase) => firebase.gesture(edit, at));
+        });
         setTimeout(look, START_MS);
         document.addEventListener('visibilitychange', look);
+        window.addEventListener('online', () =>
+            ask((firebase) => firebase.retrySend())
+        );
     });
 }

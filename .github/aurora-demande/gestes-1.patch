@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-gestures.ts b/apps/web/src/app/phone-firebase/phone-gestures.ts
+index 5ff90790c..10d6cca5e 100644
+--- a/apps/web/src/app/phone-firebase/phone-gestures.ts
++++ b/apps/web/src/app/phone-firebase/phone-gestures.ts
+@@ -180,7 +180,6 @@ export function notesOf(
+                 op: 'put',
+                 at: timeOf(date) ?? now,
+             });
+-        if (put.length > 0) continue;
+         for (const [name, { title }] of had)
+             if (!has.has(name))
+                 notes.push({

@@ -3,19 +3,25 @@ import type { BackupKind, BackupMark } from '@iptvnator/shared/database';
 import { backupKindModule } from '@iptvnator/shared/database';
 import {
     BACKUP_KEY_FIELDS,
+    BackupCheckGuard,
     type SealedValue,
 } from '@iptvnator/shared/firebase-backup';
 import {
     derivePhoneKey,
     inflated,
+    isRightPhoneKey,
     openOnPhone,
     PHONE_BACKUP_BRANCHES,
     PHONE_HEARD_BRANCH,
     phoneHashedSegment,
     phoneKeyFrom,
     phoneKeyText,
+    phoneMarkPath,
     readPhoneBackup,
     readPhoneHeard,
+    sendPhoneMarks,
+    type PhoneMark,
+    type PhoneMarkKind,
 } from '@iptvnator/shared/firebase-backup/phone';
 import {
     deriveBackupKey,
@@ -25,7 +31,12 @@ import {
 } from './backup-crypto';
 import { obtainBackupKey } from './backup-key';
 import { changeBackupPassword } from './backup-password-change';
-import { backupBranch, hashedSegment, sendBackupMarks } from './backup-sender';
+import {
+    backupBranch,
+    backupPath,
+    hashedSegment,
+    sendBackupMarks,
+} from './backup-sender';
 import { FirebaseRestClient } from './firebase-rest-client';
 import type { FirebaseSession } from './firebase-rest-client';
 import { EMAIL, k, PASSWORD, quick } from './testing/backup-service-fixtures';
@@ -455,6 +466,199 @@ describe('readPhoneBackup, on what the PC wrote (the mobile app, 4.2)', () => {
             backupKindModule('category')?.keyFields
         );
         expect(await phoneHashedSegment(XTREAM)).toBe(hashedSegment(XTREAM));
+    });
+});
+
+describe('sendPhoneMarks, what he does on the phone, in the backup the PC wrote (the mobile app, 5.1)', () => {
+    const PLACE = hashedSegment(XTREAM);
+    type Value = Record<string, unknown>;
+    /** What waits on the phone, the oldest first. */
+    let left: PhoneMark[];
+    let values: Map<number, Value>;
+    let seq: number;
+
+    beforeEach(() => {
+        left = [];
+        values = new Map();
+        seq = 0;
+    });
+
+    /** `null`: he takes it off. */
+    function does(
+        kind: PhoneMarkKind,
+        type: string,
+        id: number,
+        at: number,
+        value: Value | null
+    ): void {
+        seq += 1;
+        if (value !== null) values.set(seq, value);
+        left.push({
+            ...{ kind, type, id: String(id), account: PLACE },
+            ...{ key: `gesture ${seq}`, changedAt: at, seq },
+            op: value === null ? 'delete' : 'put',
+        });
+    }
+
+    const sends = (
+        over: Partial<Parameters<typeof sendPhoneMarks>[0]> = {}
+    ): ReturnType<typeof sendPhoneMarks> =>
+        sendPhoneMarks({
+            client,
+            session,
+            deviceId: 'phone-1',
+            marks: () => left,
+            valueOf: (mark) => values.get(mark.seq) ?? null,
+            clearMarks: (marks) => {
+                const gone = marks.map((mark) => mark.seq);
+                left = left.filter((mark) => !gone.includes(mark.seq));
+            },
+            ...over,
+        });
+
+    /** What the account holds in the backup, as each device reads it. */
+    const held = async () =>
+        (await readWhole()).accounts.find(({ id }) => id === XTREAM)
+            ?.children ?? [];
+    const placeAt = async (...path: readonly string[]) =>
+        (await client.read(session, ['users', session.uid, ...path])).value;
+
+    it('writes at the PC’s own places: what is newer there stays, a deletion keeps its date', async () => {
+        const film = k(XTREAM, 'movie', '101');
+        await pcSends(
+            ...ACCOUNTS,
+            { kind: 'favorite', key: film, at: 2000, value: FAVORITE },
+            {
+                kind: 'recent',
+                key: k(XTREAM, 'series', '202'),
+                at: 5000,
+                value: RECENT,
+            },
+            {
+                kind: 'position',
+                key: k(XTREAM, 'vod', '101'),
+                at: 1000,
+                value: POSITION,
+            }
+        );
+        const second = { ...FAVORITE, xtream_id: 102 };
+        const further = { ...POSITION, position_seconds: 3600 };
+        does('favorite', 'movie', 101, 3000, null);
+        does('favorite', 'movie', 102, 3001, second);
+        does('recent', 'series', 202, 4000, { ...RECENT, title: 'Older' });
+        does('position', 'vod', 101, 3002, further);
+        for (const mark of left)
+            expect(phoneMarkPath(mark)).toBe(
+                backupPath({
+                    kind: mark.kind,
+                    key: k(XTREAM, mark.type, mark.id),
+                })
+            );
+
+        expect(await sends()).toEqual({
+            sent: 3,
+            skipped: 1,
+            left: false,
+            error: null,
+        });
+        expect(left).toEqual([]);
+        const now = await held();
+        expect(now).toHaveLength(4);
+        expect(now).toEqual(
+            expect.arrayContaining([
+                {
+                    ...{ kind: 'favorite', type: 'movie', id: '101' },
+                    ...{ at: 3000, value: null },
+                },
+                {
+                    ...{ kind: 'favorite', type: 'movie', id: '102' },
+                    ...{ at: 3001, value: second },
+                },
+                {
+                    ...{ kind: 'recent', type: 'series', id: '202' },
+                    ...{ at: 5000, value: RECENT },
+                },
+                {
+                    ...{ kind: 'position', type: 'vod', id: '101' },
+                    ...{ at: 3002, value: further },
+                },
+            ])
+        );
+        expect(await placeAt('favorites', PLACE, 'movie', '102')).toEqual({
+            at: 3001,
+            by: 'phone-1',
+            v: second,
+        });
+    });
+
+    it('asks once for all past twenty gestures, dates them by Firebase’s clock, and leaves for the next send what he does meanwhile', async () => {
+        const favorite = (id: number) => ({ ...FAVORITE, xtream_id: id });
+        await pcSends(...ACCOUNTS, {
+            kind: 'favorite',
+            key: k(XTREAM, 'movie', '7'),
+            at: 9000,
+            value: favorite(7),
+        });
+        for (let id = 1; id <= 25; id += 1)
+            does('favorite', 'movie', id, 1000 + id, favorite(id));
+        const from = fake.requests.length;
+        const result = await sends({
+            clockOffsetMs: 500,
+            client: {
+                read: async (...asked) => {
+                    const answer = await client.read(...asked);
+                    does('recent', 'series', 202, 8000, RECENT);
+                    return answer;
+                },
+                update: (...asked) => client.update(...asked),
+            },
+        });
+        expect(result).toMatchObject({ sent: 24, skipped: 1, error: null });
+        expect(fake.requests.slice(from).map(({ method }) => method)).toEqual([
+            'GET',
+            'PATCH',
+        ]);
+        const dates = new Map(
+            (await held()).map(({ kind, id, at }) => [`${kind} ${id}`, at])
+        );
+        expect(dates.size).toBe(25);
+        expect(dates.get('favorite 7')).toBe(9000);
+        expect(dates.get('favorite 25')).toBe(1525);
+
+        // Its place was not read before that send.
+        expect(left.map(({ kind }) => kind)).toEqual(['recent']);
+        expect(await sends()).toMatchObject({ sent: 1, error: null });
+        expect(await placeAt('recent', PLACE, 'series', '202', 'at')).toBe(
+            8000
+        );
+    });
+
+    it('writes nothing more once his password changed on a PC', async () => {
+        await pcSends(...ACCOUNTS);
+        const { key: held } = await readWhole();
+        const guard = new BackupCheckGuard(client, (check) =>
+            isRightPhoneKey(check, held)
+        );
+        const checked = () =>
+            sends({ checkKey: (on, readNow) => guard.check(on, readNow) });
+        does('position', 'vod', 101, 1000, POSITION);
+        expect(await checked()).toMatchObject({ sent: 1, error: null });
+
+        const params = quick();
+        const changed = await deriveBackupKey('Tres-Secret-43', params);
+        seedAt(['backupKey'], {
+            params,
+            check: seal('aurora-backup-key-check-v1', changed, 'key-check'),
+        });
+        does('favorite', 'movie', 101, 2000, FAVORITE);
+        expect(await checked()).toEqual({
+            sent: 0,
+            skipped: 0,
+            left: true,
+            error: 'unreadable',
+        });
+        expect(left).toHaveLength(1);
+        expect(await placeAt('favorites')).toBeNull();
     });
 });
 

@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-backup-gestures.ts b/apps/web/src/app/phone-firebase/phone-backup-gestures.ts
+index 2c694ec19..305e8b6ed 100644
+--- a/apps/web/src/app/phone-firebase/phone-backup-gestures.ts
++++ b/apps/web/src/app/phone-firebase/phone-backup-gestures.ts
+@@ -120,7 +120,7 @@ export function comparePhoneTitles(
+             }
+             const theirs =
+                 timeOf(child.value[DATED_BY[title.kind]]) ?? child.at;
+-            if (at !== null && isNewer(at, theirs))
++            if (at !== null)
+                 later.push({ ...title, at });
+             else if (
+                 title.kind === 'favorite' &&

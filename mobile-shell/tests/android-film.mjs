@@ -6,7 +6,7 @@
  * format, the small player, still then dragged (4.26), Android's small window, and the page that draws nothing once its
  * buttons are gone. Last, a channel whose sound no page plays: given to Android, it comes back by itself once cut, or out
  * of a tunnel (4.24), and the programme on air is watched again from its start (6.5), on a phone once linked to a PC,
- * which is asked for nothing (4.51). Takes up to 710 s.
+ * which is asked for nothing (4.51). Takes up to 750 s.
  * In between, the light of its picture on a phone saving its battery.
  * Requires the installed app, a phone that gives root (a google_apis image) and ffmpeg-static.
  * ANDROID_HOME=/path/to/sdk node mobile-shell/tests/android-film.mjs emulator-5554
@@ -1564,8 +1564,10 @@ const DRAGGED = '/sdcard/aurora-dragged.mp4';
 const HAIR = 2;
 /** Lines of the screen looked at, one dot high each. */
 const LINES = 8;
+/** A simulated phone films one or two pictures a second: enough of them on the way. */
+const FILMED_SECONDS = 40;
 
-/** From one side of the screen to the other, at once: some ten dots between two pictures. */
+/** From one side of the screen to the other, fast: some ten dots between two pictures. */
 async function dragMini() {
     const { box } = await player();
     const across = await page.evaluate(() => innerWidth);
@@ -1573,9 +1575,9 @@ async function dragMini() {
     // Between its buttons, were they there.
     const from = await onScreen({ ...box, x: middle, y: box.y + box.h / 4 });
     const to = await onScreen({ ...box, x: across - middle });
-    const path = [from.x, from.y, to.x, from.y, 500].map(String);
+    const path = [from.x, from.y, to.x, from.y, 700].map(String);
     await adb('shell', 'input', 'swipe', ...path);
-    await wait(500);
+    await wait(300);
 }
 
 /** For each picture of a filmed screen, its dots from left to right: « p », the page, « b », black, « f », the film. */
@@ -1624,11 +1626,21 @@ const checkDragged = () =>
                 'position:fixed;inset:0;z-index:2147483647;background:#f0f';
             document.querySelector('app-root').append(paint);
         });
-        const filming = ['--time-limit', '6', '--bit-rate', '40M', DRAGGED];
+        const filming = [
+            ...['-s', serial, 'shell', 'screenrecord', '--bit-rate', '40M'],
+            ...['--time-limit', String(FILMED_SECONDS), DRAGGED],
+        ];
+        // To and fro all along: it starts to film when it can.
+        const dragging = async () => {
+            const end = Date.now() + (FILMED_SECONDS - 2) * 1000;
+            while (Date.now() < end) await dragMini();
+        };
         try {
             await Promise.all([
-                adb('shell', 'screenrecord', ...filming),
-                wait(2000).then(dragMini).then(dragMini),
+                run(adbPath, filming, {
+                    timeout: (FILMED_SECONDS + 20) * 1000,
+                }),
+                dragging(),
             ]);
         } finally {
             await page.evaluate(() =>
@@ -1654,9 +1666,11 @@ const checkDragged = () =>
                 '98 bis le petit lecteur glissé.png'
             ),
         ]);
+        const places = rows.map((row) => /^p*/.exec(row)[0].length);
         const seen = {
             pictures: rows.length,
-            places: new Set(rows.map((row) => /^p*/.exec(row)[0].length)).size,
+            places: new Set(places).size,
+            across: Math.max(...places) - Math.min(...places),
             late: black.filter((dots) => dots > HAIR).length,
             worst,
         };

@@ -247,9 +247,10 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         this.savePlaylistsToStorage(filtered);
 
         // Also clear favorites and recent items for this playlist
+        const gone = { accountLeaves: true };
         this.collectionStorage.clearCollectionItemsForPlaylist(playlistId);
-        this.collectionStorage.clearFavoritesForPlaylist(playlistId);
-        this.collectionStorage.clearRecentItemsForPlaylist(playlistId);
+        this.collectionStorage.clearFavoritesForPlaylist(playlistId, gone);
+        this.collectionStorage.clearRecentItemsForPlaylist(playlistId, gone);
         this.clearPlaybackPositionsForPlaylist(playlistId);
 
         // Clear cache
@@ -1116,19 +1117,24 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
     }
 
     private savePlaybackPositionsToStorage(
-        positions: Record<string, PlaybackPositionData[]>
+        positions: Record<string, PlaybackPositionData[]>,
+        options?: { accountLeaves?: boolean }
     ): void {
         writeXtreamUserDataMap(
             this.userDataStorage,
             STORAGE_KEYS.PLAYBACK_POSITIONS,
-            positions
+            positions,
+            options
         );
     }
 
+    /** The account leaves this device: no resume of it was taken off. */
     private clearPlaybackPositionsForPlaylist(playlistId: string): void {
         const allPositions = this.getPlaybackPositionsFromStorage();
         delete allPositions[playlistId];
-        this.savePlaybackPositionsToStorage(allPositions);
+        this.savePlaybackPositionsToStorage(allPositions, {
+            accountLeaves: true,
+        });
     }
 
     // =========================================================================

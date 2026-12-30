@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-firebase.service.ts b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+index 3cf11698a..e18242452 100644
+--- a/apps/web/src/app/phone-firebase/phone-firebase.service.ts
++++ b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+@@ -388,7 +388,7 @@ export class PhoneFirebaseService {
+                 // for a film to end is not taken for overtaken.
+                 if (
+                     this.connection === connection &&
+-                    this.project().held !== held
++                    held
+                 )
+                     this.keepProject({ ...this.project(), held });
+             },

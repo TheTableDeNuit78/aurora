@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
+index 5baff8435..e184e1422 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
+@@ -250,7 +250,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
+         const gone = { accountLeaves: true };
+         this.collectionStorage.clearCollectionItemsForPlaylist(playlistId);
+         this.collectionStorage.clearFavoritesForPlaylist(playlistId, gone);
+-        this.collectionStorage.clearRecentItemsForPlaylist(playlistId, gone);
++        this.collectionStorage.clearRecentItemsForPlaylist(playlistId);
+         this.clearPlaybackPositionsForPlaylist(playlistId);
+ 
+         // Clear cache

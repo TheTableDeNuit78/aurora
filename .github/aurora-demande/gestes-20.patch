@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-outgoing.ts b/apps/web/src/app/phone-firebase/phone-outgoing.ts
+index 41142a710..aa7d26fcb 100644
+--- a/apps/web/src/app/phone-firebase/phone-outgoing.ts
++++ b/apps/web/src/app/phone-firebase/phone-outgoing.ts
+@@ -129,7 +129,7 @@ export class PhoneSender {
+             for (const gesture of waitingGestures(this.owner)) {
+                 const account = places.get(gesture.playlistId);
+                 if (account === undefined) continue;
+-                if (gesture.op === 'put' && values(gesture) === 'waits')
++                if (gesture.op === 'put' && values(gesture) === null)
+                     continue;
+                 ready.push({ ...gesture, account });
+             }

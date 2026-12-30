@@ -1,0 +1,13 @@
+diff --git a/libs/shared/firebase-backup/src/lib/phone/phone-send.ts b/libs/shared/firebase-backup/src/lib/phone/phone-send.ts
+index ffe5d0769..195bdd48f 100644
+--- a/libs/shared/firebase-backup/src/lib/phone/phone-send.ts
++++ b/libs/shared/firebase-backup/src/lib/phone/phone-send.ts
+@@ -63,7 +63,7 @@ export function phoneMarkPath(mark: PhoneMark): string {
+         PHONE_BACKUP_BRANCHES[kind],
+         account,
+         firebaseKey(type),
+-        firebaseKey(id),
++        id,
+     ].join('/');
+ }
+ 
