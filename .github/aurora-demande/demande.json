@@ -1,71 +1,71 @@
 {
- "source": "2fc93e18639753f1d48662363d1244bc7718c983",
+ "source": "4b2020a2605a6553f90a5ffd3148fb7ab2d660db",
  "lots": [
   "commit",
   "petits.json",
   "mesure-e2e.json"
  ],
- "base": "48b67c5b74890f1e78c995208d96c0e4499b93e6",
+ "base": "9a13808febc7f9fa318fdbb7b1b5af7f17388173",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-programmes-reduit-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f1-ts-normal-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
     "sonde-mesures.png",
-    "programmes-planche.png"
+    "ts-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-programmes-reduit-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f1-ts-normal-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
    "images": [
     "sonde-mesures.png",
-    "programmes-planche.png"
+    "ts-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-programmes-reduit-3.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f1-ts-normal-3.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 3,
    "images": [
     "sonde-mesures.png",
-    "programmes-planche.png"
+    "ts-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-programmes-reduit-4.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f1-ts-normal-4.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 4,
    "images": [
     "sonde-mesures.png",
-    "programmes-planche.png"
+    "ts-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-programmes-reduit-5.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f1-ts-normal-5.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 5,
    "images": [
     "sonde-mesures.png",
-    "programmes-planche.png"
+    "ts-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-programmes-reduit-6.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f1-ts-normal-6.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 6,
    "images": [
     "sonde-mesures.png",
-    "programmes-planche.png"
+    "ts-planche.png"
    ]
   }
  ],

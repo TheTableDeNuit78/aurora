@@ -286,15 +286,19 @@ let mockBase = new MemoryQueue();
 
 type EventsModule = typeof import('./firebase-backup.events');
 type SignalsModule = typeof import('../services/catalog-imported-signal');
+type PcLiveModule = typeof import('../services/pc-live');
 
 /** The signals the events loaded last listen to (the same modules). */
 let signals: SignalsModule | undefined;
+/** What the PC's page says, for the same events. */
+let pcLive: PcLiveModule['pcLive'] | undefined;
 
 function load(): EventsModule {
     let loaded: EventsModule | undefined;
     jest.isolateModules(() => {
         loaded = jest.requireActual('./firebase-backup.events');
         signals = jest.requireActual('../services/catalog-imported-signal');
+        ({ pcLive } = jest.requireActual<PcLiveModule>('../services/pc-live'));
     });
     return loaded as EventsModule;
 }
@@ -838,6 +842,21 @@ describe('firebase-backup.events', () => {
 
         await signIn(true);
         await waitForState('ready');
+        // A film plays: his phone hears it closed with Aurora (the mobile
+        // app, 5.1), well before the second a change waits for.
+        const film = 'http://provider.test/movie/u/p/1.mkv';
+        pcLive?.follow({
+            said: () => ({
+                playing: [film],
+                without: [],
+                stopped: [],
+                losses: [],
+                seen: [],
+                film: { title: 'Le film' },
+            }),
+            onChange: () => undefined,
+            take: async () => null,
+        });
         let localDone = false;
         const slowLocal = new Promise<void>((resolve) =>
             setTimeout(() => {
@@ -852,7 +871,11 @@ describe('firebase-backup.events', () => {
         expect(waiting).not.toBe(slowLocal);
         await waiting;
         expect(localDone).toBe(true);
-        expect(JSON.stringify(fake.snapshot())).toContain('9876');
+        const written = JSON.stringify(fake.snapshot());
+        expect(written).toContain('9876');
+        expect(written).toContain('"live":');
+        // Sealed: a stream's address holds its account's password.
+        expect(written).not.toContain(film);
         const status = await invoke<FirebaseBackupStatus>(
             FIREBASE_BACKUP_STATUS
         );

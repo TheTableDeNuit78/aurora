@@ -252,10 +252,17 @@ test('@settings @electron a PC not connected to Firebase yet: the card offers th
             exact: true,
         });
         const offered = (await show.count()) === 1;
-        if (offered) await show.click();
-        await page
-            .locator('[data-setting-id="remove-all-playlists"]')
-            .scrollIntoViewIfNeeded();
+        if (offered) {
+            await show.click();
+            // The whole card: its title and its four steps.
+            await page
+                .locator('#lost-phone')
+                .evaluate((card) => card.scrollIntoView({ block: 'end' }));
+        } else {
+            await page
+                .locator('[data-setting-id="remove-all-playlists"]')
+                .scrollIntoViewIfNeeded();
+        }
         if (pictures) {
             const tag = process.env['CAPTURE_TAG'] ?? 'apres';
             await page.screenshot({

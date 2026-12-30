@@ -203,7 +203,7 @@ test('the trial app alone closes when its screen waits, from its first moment', 
     // Once a crash is written down, and before anything else is started.
     assert.match(
         created,
-        /Crashes\.watch\(this\);\s+if \(BuildConfig\.TRIAL\) ScreenThread\.watch\(\);\s+beside\./
+        /Crashes\.watch\(this\);\s+if \(BuildConfig\.TRIAL\) ScreenThread\.watch\(\);\s+diesAtStart = /
     );
 });
 

@@ -76,6 +76,16 @@ export const SUITES = [
         // Plusieurs minutes, et rien d'autre à lire que ce dossier : tout envoi qui n'y touche pas les attendait pour rien
         siBouge: 'tools/aurora-speed',
     },
+    {
+        // Seule la photo de l'app du téléphone les jouait : un rouge du 30 déc. 2026 est arrivé sur master avec un avant-envoi vert.
+        // 91 essais en 6 s au PC. À BLANC tant qu'ils n'ont pas été verts ici ; ensuite, ôter « aBlanc ».
+        nom: "les essais Node de l'app du téléphone",
+        dossier: '.',
+        commande:
+            'node --test --test-concurrency=2 --test-reporter=tap "mobile-shell/tests/*.test.mjs" "mobile-shell/tools/*.test.mjs"',
+        connus: [],
+        aBlanc: true,
+    },
 ];
 
 // Ce que l'instantané ajoute au commit (instantane.sh). Le reste de .github viendrait du commit lui-même.
