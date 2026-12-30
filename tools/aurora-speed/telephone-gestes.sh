@@ -17,7 +17,7 @@ OUT=${1:-}
 N=${2:-3}
 [ -n "$OUT" ] && [[ $N =~ ^[1-9][0-9]*$ ]] || { echo "usage : telephone-gestes.sh <dossier de sortie> [passages]"; exit 2; }
 . "$HERE/hugo-joue.sh" || { echo "hugo-joue.sh illisible : pas de mesure"; exit 2; }
-if joue; then echo "$(joue_dit joue) : pas de mesure"; exit 5; fi
+if joue; then echo "Hugo joue : pas de mesure"; exit 5; fi
 RAW=$OUT/telephone-brut
 mkdir -p "$RAW"
 [ -d "$MAIN/.outils/ms-playwright" ] && export PLAYWRIGHT_BROWSERS_PATH="$MAIN/.outils/ms-playwright"
@@ -39,7 +39,7 @@ echo "gestes du téléphone : $(date +%T) ; $N passages, avec et sans animations
 pnpm --dir "$ROOT" exec nx run web-e2e:e2e --output-style=static --skip-nx-cache -- --project=chromium --reporter=line --workers=1 \
     --retries=0 aurora-telephone-gestes-vitesse > "$RAW/e2e.txt" 2>&1
 code=$?
-if joue; then echo "$(joue_dit "a joué") pendant la mesure : jetée"; exit 6; fi
+if joue; then echo "Hugo a joué pendant la mesure : jetée"; exit 6; fi
 node "$HERE/telephone-passages.cjs" "$SONDE_SORTIE" "$(cygpath -m "$OUT")" "$N" || exit 4
 [ "$code" = 0 ] || { echo "l’essai est tombé après ses gestes : $RAW/e2e.txt"; exit 4; }
 exit 0

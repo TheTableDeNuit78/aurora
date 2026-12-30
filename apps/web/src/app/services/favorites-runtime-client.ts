@@ -5,7 +5,7 @@ import {
     favoriteSourceRetirementKey,
 } from '@iptvnator/services/favorites-sync';
 import { requestSourceServer } from '@iptvnator/services/source-sync';
-import { sourceProfileId } from '@iptvnator/services/source-sync/connection';
+import { sourceConnection } from '@iptvnator/services/source-sync/connection';
 import type { FavoriteSourceContext } from '@iptvnator/shared/interfaces/favorites-sync';
 import type { Playlist } from '@iptvnator/shared/interfaces';
 import { readFavoritesConsent } from './favorites-consent-state';
@@ -18,7 +18,7 @@ export function createFavoritesRuntimeClient(
     readPlaylist: (sourceId: string) => Promise<Playlist>,
     changed: () => void
 ) {
-    const instanceId = sourceProfileId();
+    const instanceId = sourceConnection()?.instanceId;
     const consent = readFavoritesConsent();
     if (!instanceId || !consent)
         throw new Error('Favorite storage unavailable');
@@ -40,19 +40,19 @@ export function createFavoritesRuntimeClient(
     const client = new FavoritesSyncClient(local, {
         instanceId,
         profileActive: () =>
-            sourceProfileId() === instanceId &&
+            sourceConnection()?.instanceId === instanceId &&
             localStorage.getItem(retirementKey) === epoch,
         deviceId: consent.deviceId,
         contexts,
         request: requestSourceServer,
         consent: () =>
-            sourceProfileId() === instanceId && favoritesEnabled()
+            sourceConnection()?.instanceId === instanceId && favoritesEnabled()
                 ? readFavoritesConsent()!.generation
                 : null,
         remember: (value) => {
             const serialized = JSON.stringify(value);
             if (
-                sourceProfileId() !== instanceId ||
+                sourceConnection()?.instanceId !== instanceId ||
                 localStorage.getItem(retirementKey) !== epoch
             )
                 throw new Error('Favorite profile changed');

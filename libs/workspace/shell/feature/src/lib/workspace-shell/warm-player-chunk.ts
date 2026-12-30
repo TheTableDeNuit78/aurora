@@ -1,8 +1,6 @@
-import type { Injector, NgZone } from '@angular/core';
+import type { Injector } from '@angular/core';
 import { NavigationEnd, type Router } from '@angular/router';
-import { oncePhoneRests } from '@iptvnator/services';
 import { filter, take } from 'rxjs';
-import { BLACK_PICTURE } from './black-picture';
 
 type IdleScheduler = (run: () => void, options: { timeout: number }) => number;
 
@@ -47,101 +45,24 @@ const SILENCE = `data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfA
  * (`audio_service.cc`), and gets a film's picture ready only after its sound
  * (`renderer_impl.cc`): that first film waited for the process. So a silence
  * is loaded at rest and never played: nothing is heard, no device is opened.
+ * The PC only: on a phone, the browser plays sound by itself.
  */
 export function warmPlayerSound(
     router: Pick<Router, 'events' | 'navigated'>,
     doc: Document,
     schedule?: (run: () => void) => void
 ): void {
-    const silence = () => doc.createElement('audio');
-    warmMedia(silence, SILENCE, 'canplaythrough', router, schedule);
-}
-
-/**
- * Its picture the same way: the graphics card's decoder took 27 to 30 ms to
- * get the first film of a session ready, 9 to 11 for the next one. A black
- * picture, loaded at rest and never shown, starts it. The card gets it ready
- * on the thread that draws the startup intro: it waits for `intro`, its end
- * (`STARTUP_INTRO_FINISHED`, null when none plays), before that rest.
- */
-export function warmPlayerPicture(
-    router: Pick<Router, 'events' | 'navigated'>,
-    doc: Document,
-    intro: Promise<unknown> | null,
-    schedule: (run: () => void) => void = afterSettling
-): void {
-    const black = () =>
-        Object.assign(doc.createElement('video'), { muted: true });
-    warmMedia(
-        black,
-        BLACK_PICTURE,
-        'loadeddata',
-        router,
-        afterIntro(intro, schedule)
-    );
-}
-
-/**
- * 5-MOLETTE-FILMS-1RE-DESCENTE-CARTE-F8: the drawing programs that the first
- * wheel down Films asked the graphics card for, 35 ms each, asked for at rest,
- * then where the cards are (`poster-places.ts`, read from the disk then:
- * nothing at startup).
- */
-export function warmPosterPaint(
-    router: Pick<Router, 'events' | 'navigated'>,
-    doc: Document,
-    intro: Promise<unknown> | null,
-    zone: Pick<NgZone, 'runOutsideAngular'>,
-    schedule: (run: () => void) => void = afterSettling,
-    load: () => Promise<{
-        keepPostersPainted: (
-            doc: Document,
-            events: Router['events'],
-            zone: Pick<NgZone, 'runOutsideAngular'>
-        ) => void;
-    }> = () => import('./poster-places')
-): void {
-    // The PC only: a phone's browser paints its own way.
-    if (!window.electron) return;
-    warmPlayerChunk(
-        router,
-        async () => (await load()).keepPostersPainted(doc, router.events, zone),
-        afterIntro(intro, schedule)
-    );
-}
-
-/** The card draws each image of the startup intro: its end, then that rest. */
-function afterIntro(
-    intro: Promise<unknown> | null,
-    schedule: (run: () => void) => void
-): (run: () => void) => void {
-    return (run) => {
-        const rest = () => schedule(run);
-        // An intro that failed never holds it.
-        if (intro) void intro.then(rest, rest);
-        else rest();
-    };
-}
-
-/** The PC only: on a phone, the browser plays by itself. */
-function warmMedia(
-    create: () => HTMLMediaElement,
-    src: string,
-    ready: 'canplaythrough' | 'loadeddata',
-    router: Pick<Router, 'events' | 'navigated'>,
-    schedule?: (run: () => void) => void
-): void {
     if (!window.electron) return;
     const load = async () => {
-        const media = create();
-        media.preload = 'auto';
-        // Ready: what it started is there, and stays without it.
+        const sound = doc.createElement('audio');
+        sound.preload = 'auto';
+        // Ready: the process is there, and stays without this sound.
         const drop = () => {
-            media.removeAttribute('src');
-            media.load();
+            sound.removeAttribute('src');
+            sound.load();
         };
-        media.addEventListener(ready, drop, { once: true });
-        media.src = src;
+        sound.addEventListener('canplaythrough', drop, { once: true });
+        sound.src = SILENCE;
     };
     // An undefined `schedule` takes warmPlayerChunk's own (idle, 1 s after).
     warmPlayerChunk(router, load, schedule);
@@ -153,8 +74,7 @@ type XtreamFeature = typeof import('@iptvnator/portal/xtream/feature');
  * Then the code of the bar's other pages, which the first click on each read
  * from the disk (5-PAGES-CODE-AU-REPOS-F3): `loadBarPages`, itself loaded
  * then, takes them one by one. Then their grid, drawn once (`drawGridAhead`),
- * the player, once too (`drawPlayerAhead`), and the titles of « Nouveautés »
- * (`keepNewTitlesReady`).
+ * and the titles of « Nouveautés » (`keepNewTitlesReady`).
  */
 export function warmBarPages(
     router: Pick<Router, 'config' | 'events' | 'navigated'>,
@@ -164,35 +84,25 @@ export function warmBarPages(
             XtreamFeature,
             | 'barPageLoaders'
             | 'drawGridAhead'
-            | 'drawPlayerAhead'
             | 'keepNewTitlesReady'
             | 'loadBarPages'
         >
     > = () => import('@iptvnator/portal/xtream/feature'),
-    schedule: (run: () => void) => void = afterPhoneRests
+    schedule?: (run: () => void) => void
 ): void {
     const load = async () => {
         const {
             barPageLoaders,
             drawGridAhead,
-            drawPlayerAhead,
             keepNewTitlesReady,
             loadBarPages,
         } = await feature();
         await loadBarPages(barPageLoaders(router.config));
         await drawGridAhead(injector);
-        await drawPlayerAhead(injector);
         keepNewTitlesReady(injector);
     };
+    // An undefined `schedule` takes warmPlayerChunk's own (idle, 1 s after).
     warmPlayerChunk(router, load, schedule);
-}
-
-/**
- * The same rest, on a phone neither hot nor short of battery (4.76): for what
- * only saves time at a click, never for what the page would jump without.
- */
-export function afterPhoneRests(run: () => void): void {
-    oncePhoneRests(() => afterSettling(run));
 }
 
 function afterSettling(run: () => void): void {

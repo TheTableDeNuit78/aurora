@@ -8,7 +8,6 @@ import type {
     CutStream,
     PlaceAfterCut,
 } from '@iptvnator/services';
-import { phoneApp } from '@iptvnator/shared/interfaces';
 import { getDiagnosticHttpStatus } from '../playback-diagnostic-panel/playback-diagnostic-summary.util';
 import { readsOverNetwork } from '../playback-diagnostic-panel/playback-offline.util';
 import type { PlayingStreamsService } from './playing-streams.service';
@@ -37,15 +36,6 @@ export const LIVE_RETURN_NOTICE_MS = 5_000;
  * back (measured on 22 Dec 2026 at 21:52): cut again this soon, it asks.
  */
 export const LIVE_CUT_AGAIN_MS = 15_000;
-
-/**
- * Cut again, and the phone's network found gone this soon after: the network
- * cut it — a tunnel, in and out —, nobody took its place.
- */
-export const LIVE_CUT_BY_NETWORK_MS = 5_000;
-
-/** Chromium does not always say « online »: the phone's network read again. */
-export const LIVE_NETWORK_LOOK_MS = 2_000;
 
 /** `waiting`: before a try; `starting`: the channel opens, no picture yet. */
 export type LiveReturnPhase = 'waiting' | 'starting';
@@ -84,21 +74,17 @@ export class WebPlayerLiveReturn {
     private readonly phaseState = signal<LiveReturnPhase | null>(null);
     private readonly fullState = signal(false);
     private readonly noticeState = signal(false);
-    private readonly offlineState = signal(false);
     readonly phase = this.phaseState.asReadonly();
     /** The place is somebody else's: the panel says « Compte plein ». */
     readonly accountFull = this.fullState.asReadonly();
     /** No picture while its engine tries: « La chaîne est coupée… ». */
     readonly noticed = this.noticeState.asReadonly();
-    /** Its engine waits for the phone's network: no try goes meanwhile. */
-    readonly awaitsNetwork = this.offlineState.asReadonly();
 
     /** This channel showed pictures, before or after a restart. */
     private played = false;
     private lost = false;
-    private lostAt = 0;
     /** Lost by our own stop ({@link letGo}): the account still counts it. */
-    private ownStop: 'asked' | 'silent' | null = null;
+    private ownStop = false;
     /** The engine asked, and somebody holds the place: its failure follows. */
     private engineFull = false;
     /** The first picture since the engine opened it again; null before it. */
@@ -106,9 +92,6 @@ export class WebPlayerLiveReturn {
     private issue: PlaybackDiagnostic | null = null;
     /** One per wait: an answer that comes after it was dropped does nothing. */
     private ticket = 0;
-    /** One per question of the engine, ended by the next or by our own stop. */
-    private question = 0;
-    private endNetworkWait: (() => void) | null = null;
     private timer: ReturnType<typeof setTimeout> | null = null;
     private noticeTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -132,20 +115,15 @@ export class WebPlayerLiveReturn {
      * sight, its player asks ({@link engineAsks}) before it opens it again:
      * the provider still counts this stop for some five minutes, as it does
      * those of a channel he closes himself.
-     *
-     * So does a channel closed because it sent nothing any more
-     * (`silent`): a stream whose place goes to somebody else is closed by the
-     * provider, never left open and silent. That one is down, and its engine
-     * goes on trying: the screen says so from one try to the next.
      */
-    letGo(silent = false): void {
+    letGo(): void {
         if (!this.deps.isLive()) return;
         // Paused while its engine tried: nothing tries any more.
-        if (!silent) {
-            this.dropNotice();
-            this.dropQuestion();
-        }
-        this.stopIsOurs(silent);
+        this.dropNotice();
+        if (this.lost) return;
+        this.lost = true;
+        this.ownStop = true;
+        this.deps.places.letGo(this.deps.notedUrl());
     }
 
     /**
@@ -155,27 +133,14 @@ export class WebPlayerLiveReturn {
     async engineAsks(): Promise<PlaceAfterCut> {
         // A cut film: `WebPlayerCutRestart` takes the failure that follows.
         if (!this.deps.isLive()) return this.askAccount();
-        this.dropQuestion();
-        const { question } = this;
-        if (phoneApp() && this.deps.offline()) await this.networkBack();
-        if (question !== this.question) return 'unreachable';
         if (!this.lost && !this.cutAgain()) return this.engineGoes('unknown');
         this.lose();
         // Back in sight, with nothing on screen while the account is asked.
         if (this.ownStop) this.noticeSoon();
-        // « Compte plein » is up: its own watch would open the channel too.
-        const full = this.fullState();
-        if (full) this.dropWait();
         const { ticket } = this;
         const place = await this.askAccount();
-        // Another channel since, his own start, or the phone app hidden and the
-        // channel closed: no longer its place.
-        if (ticket !== this.ticket || question !== this.question) return place;
-        if (full && place === 'unreachable') {
-            this.watchPlace(LIVE_RETURN_FULL_TIMES);
-            return place;
-        }
-        if (full) this.cancel();
+        // Another channel since, or his own start: no longer its place.
+        if (ticket !== this.ticket) return place;
         this.engineFull = place === 'full';
         return place === 'free' || place === 'unknown'
             ? this.engineGoes(place)
@@ -242,10 +207,6 @@ export class WebPlayerLiveReturn {
 
     /** The network is back: no need to wait for the next try. */
     online(): boolean {
-        if (this.endNetworkWait) {
-            this.endNetworkWait();
-            return true;
-        }
         if (this.phaseState() !== 'waiting') return false;
         this.later(0, (ticket) => this.tryAgain(ticket));
         return true;
@@ -280,7 +241,6 @@ export class WebPlayerLiveReturn {
 
     cancel(): void {
         this.dropWait();
-        this.dropQuestion();
         this.issue = null;
         this.engineFull = false;
         this.phaseState.set(null);
@@ -292,37 +252,6 @@ export class WebPlayerLiveReturn {
         this.ticket += 1;
         if (this.timer !== null) clearTimeout(this.timer);
         this.timer = null;
-    }
-
-    private dropQuestion(): void {
-        this.question += 1;
-        this.endNetworkWait?.();
-    }
-
-    /**
-     * APK-MOBILE.md, 4.24, a tunnel: Android says the phone has no network. No
-     * try could pass: thirty were gone in 3 min 20, and the question asked at
-     * the way out counted the channel's own place, « Compte plein ». Nothing
-     * goes meanwhile, and the place is given back: whoever took it since is
-     * seen. Windows only guesses it is offline: the PC goes on trying.
-     */
-    private networkBack(): Promise<void> {
-        if (!this.ownStop && Date.now() - this.lostAt < LIVE_CUT_BY_NETWORK_MS)
-            this.giveBack();
-        this.stopIsOurs();
-        this.noticeSoon();
-        this.offlineState.set(true);
-        return new Promise((resolve) => {
-            const look = setInterval(() => {
-                if (!this.deps.offline()) this.endNetworkWait?.();
-            }, LIVE_NETWORK_LOOK_MS);
-            this.endNetworkWait = () => {
-                clearInterval(look);
-                this.endNetworkWait = null;
-                this.offlineState.set(false);
-                resolve();
-            };
-        });
     }
 
     private noticeSoon(): void {
@@ -377,8 +306,7 @@ export class WebPlayerLiveReturn {
         this.later(LIVE_RETURN_EVERY_MS, async (ticket) => {
             const place = await this.askPlace();
             if (ticket !== this.ticket) return;
-            // Answered once the phone app is hidden: asked again in sight.
-            if (place === 'free' && !this.hushed()) return this.start();
+            if (place === 'free') return this.start();
             this.watchPlace(left - 1);
         });
     }
@@ -404,7 +332,7 @@ export class WebPlayerLiveReturn {
     private engineGoes(place: PlaceAfterCut): PlaceAfterCut {
         this.backAt = null;
         // It opens now, as a channel he chooses: nothing is down.
-        if (this.ownStop === 'asked') this.dropNotice();
+        if (this.ownStop) this.dropNotice();
         this.giveBack();
         return place;
     }
@@ -412,23 +340,14 @@ export class WebPlayerLiveReturn {
     private lose(): void {
         if (this.lost) return;
         this.lost = true;
-        this.lostAt = Date.now();
         this.deps.places.placeLost(this.deps.notedUrl());
-    }
-
-    /** Closed by us, or by our own network: the account still counts it. */
-    private stopIsOurs(silent = false): void {
-        if (this.lost) return;
-        this.lost = true;
-        this.ownStop = silent ? 'silent' : 'asked';
-        this.deps.places.letGo(this.deps.notedUrl(), Date.now(), silent);
     }
 
     /** The channel is his again: its place too. */
     private giveBack(): void {
         if (!this.lost) return;
         this.lost = false;
-        this.ownStop = null;
+        this.ownStop = false;
         this.deps.places.placeBack(this.deps.notedUrl());
     }
 
@@ -443,7 +362,7 @@ export class WebPlayerLiveReturn {
         if (this.deps.offline()) return 'unreachable';
         const { streamUrl, userAgent } = this.deps.stream();
         return this.deps
-            .ask({ streamUrl, userAgent, letGo: this.ownStop !== null })
+            .ask({ streamUrl, userAgent, letGo: this.ownStop })
             .catch((): PlaceAfterCut => 'unreachable');
     }
 

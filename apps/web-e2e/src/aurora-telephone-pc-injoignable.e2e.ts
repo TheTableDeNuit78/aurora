@@ -95,7 +95,7 @@ test.beforeEach(async ({ page, request }) => {
     await request.post(
         `${MOCK_SERVER}/reset?username=${COMPTE.username}&password=${COMPTE.password}`
     );
-    await page.route(/^https:\/\//, (route) => route.abort());
+    await page.route('https://**', (route) => route.abort());
     await configureMockProviderBackend(page);
     await page.goto('/');
     await interceptXtreamRequests(page);
@@ -472,7 +472,7 @@ async function telephoneSurFilms(
                 body: `window.__IPTVNATOR_CONFIG__ = { BACKEND_URL: ${JSON.stringify(AURORA_STORAGE_BACKEND_URL)}, SERVED_BY_PC: true };\n`,
             })
         );
-        await page.route(/^https:\/\//, (route) => route.abort());
+        await page.route('https://**', (route) => route.abort());
         // Ce téléphone ne voit que le compte de l'essai (la base du
         // serveur est commune aux e2e qui tournent en même temps).
         await page.route(

@@ -42,17 +42,6 @@ const adb = (...args) =>
         { encoding: 'utf8', timeout: 60000, maxBuffer: 64 * 1024 * 1024 }
     ).trim();
 const key = (code) => adb('shell', 'input', 'keyevent', String(code));
-/** From Android 17, this computer is on the phone's local network, which only the trial app may ask for
- * (android/app/src/trial). Ours never does: no other test gives it. */
-const localNetwork = (verb) =>
-    Number(adb('shell', 'getprop', 'ro.build.version.sdk')) >= 37 &&
-    adb(
-        'shell',
-        'pm',
-        verb,
-        'aurora.app',
-        'android.permission.ACCESS_LOCAL_NETWORK'
-    );
 const HOME_KEY = 3;
 const BACK = 4;
 const WAKE = 224;
@@ -532,7 +521,6 @@ try {
     key(WAKE);
     adb('shell', 'wm', 'dismiss-keyguard');
     adb('shell', 'am', 'force-stop', 'aurora.app');
-    localNetwork('grant');
     // Plugged in, Android counts no byte.
     adb('shell', 'dumpsys', 'battery', 'unplug');
     reversed = adb('reverse', 'tcp:0', `tcp:${provider.address().port}`);
@@ -563,18 +551,7 @@ try {
     await page.evaluate((place) => {
         new Image().src = `http://10.0.2.2:${place}`;
     }, `${provider.address().port}${OUTSIDE}`);
-    let counted = await until(
-        bytes,
-        (count) => count > 0,
-        'Android must count the bytes.'
-    );
-    const more = async () => {
-        const last = counted;
-        await delay(1000);
-        counted = bytes();
-        return counted - last;
-    };
-    await until(more, (count) => count === 0, 'That picture must end.');
+    await until(bytes, (count) => count > 0, 'Android must count the bytes.');
     await until(
         () => (Date.now() - Math.max(lastAsked, openedAt)) / 1000,
         (quietFor) =>
@@ -789,7 +766,6 @@ try {
         () => adb('shell', 'dumpsys', 'battery', 'reset'),
         () => reversed && adb('reverse', '--remove', `tcp:${reversed}`),
         () => device?.close(),
-        () => localNetwork('revoke'),
         () => provider.close(),
         () => provider.closeAllConnections(),
     ]) {

@@ -241,19 +241,6 @@ describe('app routes', () => {
         }
     });
 
-    // « Mes fichiers » (Hugo, 25 Dec 2026 at 16:08): its sheets, and their
-    // list, a tab of Downloads; never taken for the sheet of a download.
-    it('opens the sheet of a file of the PC, and its list in Downloads', async () => {
-        const { asked, router } = standInRouter();
-
-        await router.navigateByUrl('/workspace/downloads/files/serie-lost');
-        expect(asked).toEqual(['page « downloads/files/:key »']);
-
-        await router.navigateByUrl('/workspace/downloads/files');
-        expect(router.url).toBe('/workspace/downloads?view=files');
-        expect(asked.slice(1)).toEqual(['page « downloads »']);
-    });
-
     // C531 (Hugo, 16 Dec 2026 at 17:58: « 531 fait tes avis » — « Jeton
     // d'accès requis » → « Remplacer par la case du code »).
     it('leads IPTVnator’s sign-in address to the code field and loads no page for it', () => {
@@ -423,11 +410,10 @@ describe('app routes', () => {
         expect(catchAll?.redirectTo).toBe('/workspace');
     });
 
-    /**
-     * The app's own routes in their order, each loader replaced by one that
-     * says it was asked.
-     */
-    function standInRouter() {
+    // 5-REGLAGES-SANS-DETOUR-F3 (Hugo, 22 Dec 2026: « chaque temps de réponse
+    // de l'application est réduit »): the app's own routes in their order,
+    // each loader replaced by one that says it was asked.
+    it('opens the Settings on their own code alone, neither portal’s first', async () => {
         const asked: string[] = [];
         const withStandIns = (route: Route): Route => ({
             ...route,
@@ -458,13 +444,6 @@ describe('app routes', () => {
             ],
         });
         const router = TestBed.inject(Router);
-        return { asked, router };
-    }
-
-    // 5-REGLAGES-SANS-DETOUR-F3 (Hugo, 22 Dec 2026: « chaque temps de réponse
-    // de l'application est réduit »).
-    it('opens the Settings on their own code alone, neither portal’s first', async () => {
-        const { asked, router } = standInRouter();
 
         await router.navigateByUrl('/workspace/settings');
 
@@ -491,7 +470,6 @@ describe('app routes', () => {
             at(at(children, 'settings')?.children, ':section'),
             at(children, 'downloads'),
             at(children, 'global-favorites'),
-            at(children, 'sources'),
         ]) {
             expect(route?.loadComponent).toEqual(expect.any(Function));
         }

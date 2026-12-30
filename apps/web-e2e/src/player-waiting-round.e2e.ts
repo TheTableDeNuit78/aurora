@@ -171,7 +171,7 @@ test('@xtream @rond-commun Direct keeps one round while « Compte plein » holds
     await request.post(
         `${MOCK_SERVER}/reset?username=${COMPTE.username}&password=${COMPTE.password}`
     );
-    await page.route(/^https:\/\//, (route) => route.abort());
+    await page.route('https://**', (route) => route.abort());
     await configureMockProviderBackend(page);
     await page.goto('/');
     await interceptXtreamRequests(page);

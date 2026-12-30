@@ -40,19 +40,14 @@ import {
     DownloadsService,
     NetworkStatusService,
     StreamProbeService,
-    StreamRefusalService,
 } from '@iptvnator/services';
-import { PcLibraryService } from '@iptvnator/services/pc-library';
 import {
     comingFilmRest,
     internetWorks,
-    pcLibraryFileId,
-    phoneApp,
     type ResolvedPortalPlayback,
     type VodSourceDescriptor,
 } from '@iptvnator/shared/interfaces';
 import { VodSourceRowComponent } from '@iptvnator/ui/components';
-import { wordsFor } from './playback-diagnostic-app-words.util';
 import {
     getDiagnosticCodecHint,
     getDiagnosticDescriptionKey,
@@ -64,7 +59,6 @@ import {
     PC_SILENT,
     PROVIDER_SILENT,
     PROVIDER_UNREACHABLE,
-    REFUSAL,
 } from './playback-diagnostic-view.util';
 import {
     missesConnection,
@@ -109,8 +103,6 @@ export class PlaybackDiagnosticPanelComponent {
      */
     readonly isDesktop = input.required<boolean>();
     readonly playbackExternallyTransferable = input.required<boolean>();
-    /** In seconds, where « Réessayer » starts again; 0 for a channel. */
-    readonly startTime = input(0);
     readonly alternativeSources = input<readonly VodSourceDescriptor[]>([]);
     readonly pending = input(false);
     /**
@@ -150,16 +142,6 @@ export class PlaybackDiagnosticPanelComponent {
             !this.downloads.isAvailable() &&
             this.diagnostic().code === PlaybackDiagnosticCode.NetworkError
     );
-
-    private readonly refusals = inject(StreamRefusalService);
-    /**
-     * 4.29: the provider refused this title, and its account, asked after the
-     * failure, says why — the key of its words. Said before « Rien reçu ».
-     */
-    readonly refused = computed(() => {
-        const reason = this.refusals.reasonOf(this.playback().streamUrl);
-        return reason && REFUSAL[reason];
-    });
 
     private readonly probes = inject(StreamProbeService);
     /**
@@ -242,19 +224,14 @@ export class PlaybackDiagnosticPanelComponent {
     private readonly host: HTMLElement = inject(ElementRef).nativeElement;
     constructor() {
         // The phone app offers the video to another player (mobile-shell, phone.js):
-        // it opens this address, under this title, where this one had stopped.
+        // it opens this address, under this title.
         afterRenderEffect(() => {
             const { code } = this.diagnostic();
             const { streamUrl, title } = untracked(this.playback);
             this.host.dispatchEvent(
                 new CustomEvent('iptvnator:playback-issue', {
                     bubbles: true,
-                    detail: {
-                        code,
-                        url: streamUrl,
-                        title,
-                        startTime: untracked(this.startTime),
-                    },
+                    detail: { code, url: streamUrl, title },
                 })
             );
         });
@@ -292,29 +269,8 @@ export class PlaybackDiagnosticPanelComponent {
         void this.injector.get(Router).navigateByUrl(DOWNLOADS_PAGE);
     }
 
-    /**
-     * 4.50: in the phone app, the address goes straight to the phone's other
-     * player, never through what it copies: it carries the account's password.
-     */
-    readonly inApp = phoneApp() !== null;
-    readonly wordsFor = wordsFor;
-    openInAnotherPlayer(): void {
-        const { streamUrl, title } = this.playback();
-        phoneApp()?.tell(
-            'openExternal',
-            streamUrl,
-            title ?? '',
-            this.startTime()
-        );
-    }
-
-    openOutside(localFile: string): void {
-        const id = pcLibraryFileId(localFile);
-        if (id === null) {
-            void this.downloads.playDownload(localFile);
-        } else {
-            void this.injector.get(PcLibraryService).openOutside(id);
-        }
+    openOutside(filePath: string): void {
+        void this.downloads.playDownload(filePath);
     }
 
     private readonly document = inject(DOCUMENT);
@@ -332,7 +288,6 @@ export class PlaybackDiagnosticPanelComponent {
         const known = {
             silent: this.providerSilent(),
             accountInUse: this.accountInUse(),
-            refusal: this.refusals.reasonOf(this.playback().streamUrl),
             deviceOffline: this.offline(),
             cut: this.cut(),
         };
@@ -413,8 +368,6 @@ export class PlaybackDiagnosticPanelComponent {
                 : `${PLAYBACK_OFFLINE}.HEADLINE`;
         if (this.pcSilent()) return `${PC_SILENT}.HEADLINE`;
         if (this.accountFull()) return `${ACCOUNT_FULL}.HEADLINE`;
-        const refused = this.refused();
-        if (refused) return `${refused}.HEADLINE`;
         if (this.providerSilent())
             return this.playback().contentInfo?.contentType === 'episode'
                 ? `${PROVIDER_SILENT}.EPISODE`
@@ -432,8 +385,6 @@ export class PlaybackDiagnosticPanelComponent {
         if (this.offline()) return `${PLAYBACK_OFFLINE}.TITLE`;
         if (this.pcSilent()) return `${PC_SILENT}.TITLE`;
         if (this.accountFull()) return `${ACCOUNT_FULL}.TITLE`;
-        const refused = this.refused();
-        if (refused) return `${refused}.TITLE`;
         if (this.providerSilent()) return `${PROVIDER_SILENT}.TITLE`;
         if (this.providerUnreachable()) return `${PROVIDER_UNREACHABLE}.TITLE`;
         return namesAccountInUse(issue, this.accountInUse())
@@ -452,8 +403,6 @@ export class PlaybackDiagnosticPanelComponent {
                 : `${PLAYBACK_OFFLINE}.DESCRIPTION`;
         if (this.pcSilent()) return `${PC_SILENT}.DESCRIPTION`;
         if (this.accountFull()) return `${ACCOUNT_FULL}.DESCRIPTION`;
-        const refused = this.refused();
-        if (refused) return `${refused}.DESCRIPTION`;
         if (this.providerSilent()) return `${PROVIDER_SILENT}.DESCRIPTION`;
         if (this.providerUnreachable())
             return internetWorks()
@@ -480,8 +429,6 @@ export class PlaybackDiagnosticPanelComponent {
             if (this.offline()) return `${PLAYBACK_OFFLINE}.RETRY_HINT`;
             if (this.pcSilent()) return `${PC_SILENT}.RETRY_HINT`;
             if (this.accountFull()) return `${ACCOUNT_FULL}.RETRY_HINT`;
-            const refused = this.refused();
-            if (refused) return `${refused}.RETRY_HINT`;
             if (this.providerSilent()) return `${PROVIDER_SILENT}.RETRY_HINT`;
             if (this.providerUnreachable())
                 return `${PROVIDER_UNREACHABLE}.RETRY_HINT`;

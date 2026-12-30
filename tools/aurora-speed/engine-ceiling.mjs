@@ -10,10 +10,9 @@ const ms = (value) =>
 /**
  * @param {{temoin: number[], gestes: Record<string, number[]>}} times one time per round, in ms
  * @param {{temoin: {max: number}, verrous: {nom: string, geste: string, max: number}[]}} ceilings
- * @param {string} [quoi] what its last line counts (film-picture-speed.cjs judges with it too)
  * @returns {{code: 0 | 1 | 3, verrous: {nom: string, verdict: 'passe' | 'tombé' | 'machine chargée', mediane: number | null}[], lignes: string[]}}
  */
-export function judgeEngine(times, ceilings, quoi = 'geste(s) du moteur') {
+export function judgeEngine(times, ceilings) {
     if (!Number.isFinite(ceilings?.temoin?.max))
         throw new Error('engine ceilings: temoin without max');
     if (!Array.isArray(ceilings.verrous) || ceilings.verrous.length === 0)
@@ -49,7 +48,7 @@ export function judgeEngine(times, ceilings, quoi = 'geste(s) du moteur') {
     const verdict = { 0: 'passe', 1: 'tombé', 3: 'machine chargée' }[code];
     lignes.push(
         code === 0
-            ? `passe : ${verrous.length} ${quoi}, chacun sous son plafond`
+            ? `passe : ${verrous.length} geste(s) du moteur, chacun sous son plafond`
             : `${verdict} : ${those(verdict).map(time).join(' ; ')}`
     );
     return { code, verrous, lignes };

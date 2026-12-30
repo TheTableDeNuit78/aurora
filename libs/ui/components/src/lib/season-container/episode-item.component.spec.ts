@@ -147,12 +147,10 @@ describe('EpisodeItemComponent', () => {
             'DOWNLOADS.DOWNLOAD'
         );
 
-        for (const action of ['resume', 'retry']) {
-            downloadAction = action;
-            fixture.componentRef.setInput('episode', episode(scanned));
-            fixture.detectChanges();
-            expect(tip()).toBe('DOWNLOADS.DOWNLOAD');
-        }
+        downloadAction = 'resume';
+        fixture.componentRef.setInput('episode', episode(scanned));
+        fixture.detectChanges();
+        expect(tip()).toBe('DOWNLOADS.DOWNLOAD');
     });
 
     it('says nothing more where downloads are off', () => {

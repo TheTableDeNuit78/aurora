@@ -23,17 +23,15 @@
  * The same pause when the PC locks (Windows + L) or goes to sleep: whoever
  * was watching has left (idea 31). Nothing starts again by itself, and a film
  * sent to the TV goes on.
- *
- * Its icon also says how far the downloads are (`tray-progress.ts`).
  */
 
 import { app, Menu, powerMonitor, Tray } from 'electron';
+import { readFileSync } from 'node:fs';
 import { WINDOW_HIDDEN_TO_TRAY } from '@iptvnator/shared/interfaces/ipc-commands';
-import type { IconProgress } from '../events/database/download-icon-progress';
-import { windowIconPath } from './app-icon';
+import { DEFAULT_APP_LANGUAGE } from '@iptvnator/shared/interfaces/language';
+import { appTranslationDirectory, windowIconPath } from './app-icon';
+import { localeTranslationFile } from './application-menu';
 import { focusExistingWindow } from './single-instance';
-import { auroraTrayLabels, type TrayLabels, trayToolTip } from './tray-labels';
-import { trayIconWithBar } from './tray-progress';
 
 /** The slice of `Electron.App` this needs — injectable for tests. */
 export interface CloseToTrayApp {
@@ -59,11 +57,9 @@ export interface CloseToTrayWindow {
 
 /** The slice of `Electron.Tray` this needs. */
 export interface CloseToTrayIcon {
-    setImage(image: string | Electron.NativeImage): void;
     setToolTip(toolTip: string): void;
     setContextMenu(menu: unknown): void;
     on(event: 'double-click', listener: () => void): unknown;
-    destroy(): void;
 }
 
 /** The slice of `Electron.PowerMonitor` this needs. */
@@ -79,14 +75,46 @@ export interface TrayMenuItem {
 
 export interface CloseToTrayDeps {
     createTray(): CloseToTrayIcon;
-    /** Aurora's icon, with the downloads' bar when there is one to show. */
-    picture(downloads: IconProgress | null): string | Electron.NativeImage;
     buildMenu(items: (TrayMenuItem | { type: 'separator' })[]): unknown;
     labels(): TrayLabels;
 }
 
+export interface TrayLabels {
+    open: string;
+    quit: string;
+}
+
+const ENGLISH_LABELS: TrayLabels = { open: 'Open Aurora', quit: 'Quit Aurora' };
+
 export function closesToTray(platform: NodeJS.Platform): boolean {
     return platform === 'win32';
+}
+
+/** The tray menu in Aurora's language, like the application menu. */
+export function readTrayLabels(directory: string, locale: string): TrayLabels {
+    try {
+        const strings = JSON.parse(
+            readFileSync(localeTranslationFile(directory, locale), 'utf8')
+        );
+        if (
+            typeof strings.TRAY?.OPEN === 'string' &&
+            typeof strings.TRAY?.QUIT === 'string'
+        ) {
+            return { open: strings.TRAY.OPEN, quit: strings.TRAY.QUIT };
+        }
+    } catch {
+        // A missing or unreadable file falls back to English below.
+    }
+    return ENGLISH_LABELS;
+}
+
+/**
+ * The tray menu Aurora shows: its interface is French only (Hugo, 17 Nov 2026
+ * at 01:25: « moi je veux que du français »), so is this menu, whatever
+ * Windows' language.
+ */
+export function auroraTrayLabels(): TrayLabels {
+    return readTrayLabels(appTranslationDirectory(), DEFAULT_APP_LANGUAGE);
 }
 
 export class CloseToTray {
@@ -94,9 +122,6 @@ export class CloseToTray {
     private sessionEnding = false;
     private window: CloseToTrayWindow | null = null;
     private tray: CloseToTrayIcon | null = null;
-    private labels: TrayLabels | null = null;
-    /** What the icon says of the downloads, for one made anew. */
-    private downloads: IconProgress | null = null;
 
     constructor(
         private readonly electronApp: CloseToTrayApp,
@@ -122,7 +147,6 @@ export class CloseToTray {
         win.on('closed', () => {
             if (this.window === win) {
                 this.window = null;
-                this.removeTray();
             }
         });
         // Windows shuts down, restarts or logs off: the window closes for
@@ -143,14 +167,6 @@ export class CloseToTray {
         };
         power.on('lock-screen', pause);
         power.on('suspend', pause);
-    }
-
-    /** How far the downloads are; null puts the plain icon back. */
-    showDownloads(downloads: IconProgress | null): void {
-        this.downloads = downloads;
-        if (!this.tray || !this.labels) return;
-        this.tray.setToolTip(trayToolTip(this.labels, downloads));
-        this.tray.setImage(this.deps.picture(downloads));
     }
 
     /** Tray double-click and « Open Aurora ». */
@@ -177,8 +193,7 @@ export class CloseToTray {
             return;
         }
         const labels = this.deps.labels();
-        this.labels = labels;
-        tray.setToolTip(trayToolTip(labels, null));
+        tray.setToolTip('Aurora');
         tray.setContextMenu(
             this.deps.buildMenu([
                 { label: labels.open, click: () => this.showWindow() },
@@ -188,20 +203,6 @@ export class CloseToTray {
         );
         tray.on('double-click', () => this.showWindow());
         this.tray = tray;
-        if (this.downloads) this.showDownloads(this.downloads);
-    }
-
-    /**
-     * The window closed for real, so Aurora is quitting — and may live a few
-     * seconds more to write what is left (`quit-hold.ts`). Its icon goes with
-     * the window: left there, « Quit » seemed to have closed the window alone,
-     * and it was clicked again, which cut that last write short (Hugo, 29 Dec
-     * 2026: « il ferme la page mais pas completement l'app »). Aurora opened
-     * again meanwhile gets a new icon with its new window.
-     */
-    private removeTray(): void {
-        this.tray?.destroy();
-        this.tray = null;
     }
 
     private handleClose(
@@ -236,13 +237,6 @@ export class CloseToTray {
     }
 }
 
-let nearClock: CloseToTray | null = null;
-
-/** The downloads on the icon near the clock, where there is one. */
-export function showDownloadsNearClock(downloads: IconProgress | null): void {
-    nearClock?.showDownloads(downloads);
-}
-
 /**
  * Creates the tray behaviour on Windows; elsewhere returns null and the
  * close button keeps IPTVnator's behaviour. The main-window hook is passed in
@@ -259,8 +253,6 @@ export function bootstrapCloseToTray(
     }
     const closeToTray = new CloseToTray(app, {
         createTray: () => new Tray(windowIconPath()),
-        picture: (downloads) =>
-            downloads ? trayIconWithBar(downloads) : windowIconPath(),
         buildMenu: (items) =>
             Menu.buildFromTemplate(
                 items as Electron.MenuItemConstructorOptions[]
@@ -274,6 +266,5 @@ export function bootstrapCloseToTray(
     onMainWindowCreated((win) =>
         closeToTray.attachToWindow(win as unknown as CloseToTrayWindow)
     );
-    nearClock = closeToTray;
     return closeToTray;
 }

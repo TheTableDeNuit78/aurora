@@ -312,7 +312,6 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     readonly isQueuedDownload = this.downloads.isQueued;
     readonly isAddingDownload = this.downloads.isAdding;
     readonly downloadSize = this.downloads.sizeText;
-    readonly downloadKey = this.downloads.startKey;
     readonly downloadPercent = this.downloads.downloadPercent;
     readonly isOfflinePrimary = this.isDownloaded;
 
@@ -540,13 +539,7 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     }
 
     openTrailer(): void {
-        const date = this.shownVodInfo()?.releasedate;
-        const fallback = this.fallbackView();
-        this.hero.openTrailer(
-            this.sheetHeading()?.title ??
-                (fallback && this.hero.heading(fallback.title).title),
-            detailYearLabel(date) ?? fallback?.year
-        );
+        this.hero.openTrailer();
     }
 
     openActor(member: TmdbEnrichedCastMember): void {

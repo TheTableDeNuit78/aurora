@@ -1,5 +1,4 @@
 import { resetAccount, resetAll } from './data-store.js';
-import { resetSilentLive } from './silent-live.js';
 import { resetStreamsAsked } from './streams-asked.js';
 
 /**
@@ -13,5 +12,4 @@ export function resetFixtures(account?: {
     if (account) resetAccount(account.username, account.password);
     else resetAll();
     resetStreamsAsked(account?.username, account?.password);
-    resetSilentLive();
 }

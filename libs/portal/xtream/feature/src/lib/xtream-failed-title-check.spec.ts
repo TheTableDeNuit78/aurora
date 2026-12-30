@@ -1,12 +1,11 @@
 import { Injector, runInInjectionContext, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
-import { StreamProbeService, StreamRefusalService } from '@iptvnator/services';
+import { StreamProbeService } from '@iptvnator/services';
 import type {
     ResolvedPortalPlayback,
     VodSourceProbeResult,
 } from '@iptvnator/shared/interfaces';
-import { AccountFullCheckService } from './account-full/account-full-check.service';
 import {
     failedTitleAddress,
     injectTitleFailureCheck,
@@ -52,17 +51,6 @@ const BYTES: VodSourceProbeResult = {
     status: 'ok',
     httpStatus: 206,
     emptyBody: false,
-};
-
-/** What its account answers, once asked (`afterRefusal`). */
-interface Said {
-    readonly userInfo: unknown;
-    readonly full: boolean;
-}
-const MUTE: Said = { userInfo: null, full: false };
-
-const flush = async () => {
-    for (let turn = 0; turn < 10; turn++) await Promise.resolve();
 };
 
 describe('The address a failed playback names', () => {
@@ -123,9 +111,6 @@ describe('A page tells the provider’s silence after a failure, and asks nothin
             origin: 'http://origin.test',
         });
         const answers: Promise<VodSourceProbeResult>[] = [];
-        const afterRefusal = jest.fn((): Promise<Said> =>
-            Promise.resolve(MUTE)
-        );
         const probeOnDemand = jest.fn(
             () =>
                 answers.shift() ??
@@ -135,10 +120,6 @@ describe('A page tells the provider’s silence after a failure, and asks nothin
             providers: [
                 { provide: XtreamStore, useValue: { currentPlaylist } },
                 { provide: StreamProbeService, useValue: { probeOnDemand } },
-                {
-                    provide: AccountFullCheckService,
-                    useValue: { afterRefusal },
-                },
             ],
         });
         const page = runInInjectionContext(TestBed.inject(Injector), () =>
@@ -147,7 +128,8 @@ describe('A page tells the provider’s silence after a failure, and asks nothin
         const failed = async (answer?: VodSourceProbeResult) => {
             if (answer) answers.push(Promise.resolve(answer));
             page.failed();
-            await flush();
+            await Promise.resolve();
+            await Promise.resolve();
         };
         return {
             page,
@@ -156,7 +138,6 @@ describe('A page tells the provider’s silence after a failure, and asks nothin
             currentPlaylist,
             answers,
             failed,
-            afterRefusal,
         };
     }
 
@@ -283,155 +264,5 @@ describe('A page tells the provider’s silence after a failure, and asks nothin
         expect(page.providerSilent()).toBe(true);
         page.playing({ currentTime: 0.25 });
         expect(page.providerSilent()).toBe(false);
-    });
-
-    // The mobile app, 4.29: a refusal that stays is explained by its account,
-    // one read that takes no place, in the place of « Rien reçu ».
-    describe('a refusal, and what its account says of it (4.29)', () => {
-        const ACTIVE = { auth: 1, status: 'Active', exp_date: null };
-        const app = globalThis as { AuroraPhone?: unknown };
-        /** The phone app, on 4G (paid by the gigabyte) or on Wi-Fi. */
-        const goOn = (network: '4G' | 'Wi-Fi', state = 'internet') => {
-            app.AuroraPhone = {
-                tell: jest.fn(),
-                network: { state, counted: network === '4G' },
-            };
-        };
-        const title = (id: number) =>
-            film(
-                { streamUrl: `http://panel.test/movie/u/p/${id}.mkv` },
-                { contentXtreamId: id }
-            );
-
-        /** The app as it opens, its account in order and with a free place. */
-        function openApp() {
-            TestBed.resetTestingModule();
-            const opened = setup(null);
-            const { page, playback, failed, afterRefusal } = opened;
-            afterRefusal.mockResolvedValue({ userInfo: ACTIVE, full: false });
-            const refusals = TestBed.inject(StreamRefusalService);
-            const said = (id: number) =>
-                refusals.reasonOf(title(id).streamUrl) ??
-                (page.providerSilent() ? 'silent' : null);
-            return {
-                ...opened,
-                said,
-                play(id: number): void {
-                    playback.set(title(id));
-                    page.playing({ currentTime: 0 });
-                    page.playing({ currentTime: 0.25 });
-                },
-                async refuse(id: number, httpStatus = 404) {
-                    playback.set(title(id));
-                    await failed({ status: 'fail', httpStatus });
-                    return said(id);
-                },
-            };
-        }
-
-        afterEach(() => delete app.AuroraPhone);
-
-        it.each([
-            ['expired', { ...ACTIVE, status: 'Expired' }, true],
-            ['closed', { ...ACTIVE, status: 'Banned' }, false],
-        ])(
-            '%s: said of a 404 and of a 407, until a title plays',
-            async (reason, userInfo, full) => {
-                const { afterRefusal, refuse, play, said } = openApp();
-                afterRefusal.mockResolvedValue({ userInfo, full });
-                expect(await refuse(7)).toBe(reason);
-                expect(await refuse(8, 407)).toBe(reason);
-                expect(afterRefusal).toHaveBeenCalledTimes(2);
-                play(8);
-                expect(said(8)).toBeNull();
-            }
-        );
-
-        it('says of a 407 that somebody fills the account, never of a 404, the title’s own', async () => {
-            const { afterRefusal, refuse } = openApp();
-            afterRefusal.mockResolvedValue({ userInfo: ACTIVE, full: true });
-            expect(await refuse(7, 407)).toBe('full');
-            expect(await refuse(8)).toBe('silent');
-        });
-
-        it('leaves « Rien reçu » when the account explains nothing, and asks nothing of a server error', async () => {
-            const { afterRefusal, refuse } = openApp();
-            expect(await refuse(7)).toBe('silent');
-            afterRefusal.mockResolvedValue(MUTE);
-            expect(await refuse(8)).toBe('silent');
-            afterRefusal.mockRejectedValue(new Error('nobody to ask'));
-            expect(await refuse(9)).toBe('silent');
-            afterRefusal.mockClear();
-            // Nor of what is no refusal: too slow, a wrong range, too often.
-            for (const status of [408, 416, 429, 503])
-                expect(await refuse(10, status)).toBeNull();
-            expect(afterRefusal).not.toHaveBeenCalled();
-        });
-
-        it('blames 4G alone, once it reaches the Internet, until a title plays there', async () => {
-            const { refuse, play } = openApp();
-            const both = async () => [await refuse(7), await refuse(8)];
-            goOn('Wi-Fi');
-            play(7);
-            expect(await both()).toEqual(['silent', 'silent']);
-            goOn('4G', 'unproven');
-            expect(await both()).toEqual(['silent', 'silent']);
-            goOn('4G');
-            // Not at the first, even one that played on Wi-Fi: it may be dead.
-            expect(await both()).toEqual(['silent', 'network']);
-            play(9);
-            expect(await both()).toEqual(['silent', 'silent']);
-        });
-
-        it('never blames 4G while his own last film is still counted, nor for a 407', async () => {
-            const { afterRefusal, refuse, play } = openApp();
-            goOn('Wi-Fi');
-            play(7);
-            goOn('4G');
-            const held = { ...ACTIVE, active_cons: '1', max_connections: '1' };
-            afterRefusal.mockResolvedValue({ userInfo: held, full: false });
-            expect(await refuse(7)).toBe('silent');
-            expect(await refuse(8)).toBe('silent');
-            afterRefusal.mockResolvedValue({ userInfo: ACTIVE, full: false });
-            expect(await refuse(5, 407)).toBeNull();
-            expect(await refuse(6, 407)).toBeNull();
-        });
-
-        it('blames 4G at the second title it refuses, never at the first', async () => {
-            goOn('4G');
-            const never = openApp();
-            // Nothing of this account ever played here on Wi-Fi.
-            expect(await never.refuse(5)).toBe('silent');
-            expect(await never.refuse(6)).toBe('silent');
-
-            goOn('Wi-Fi');
-            openApp().play(9);
-            goOn('4G');
-            const { refuse, play } = openApp();
-            expect(await refuse(7)).toBe('silent');
-            // « Réessayer » asks for the same one.
-            expect(await refuse(7)).toBe('silent');
-            // Back home, a film plays: that refusal is another day's.
-            goOn('Wi-Fi');
-            play(9);
-            goOn('4G');
-            expect(await refuse(8)).toBe('silent');
-            expect(await refuse(7)).toBe('network');
-            // Neither the address nor its password is kept.
-            expect(JSON.stringify({ ...localStorage })).not.toContain('panel');
-        });
-
-        it('says nothing when the account answers after « Réessayer » played', async () => {
-            const { afterRefusal, refuse, play, said } = openApp();
-            let answer: (account: Said) => void = () => undefined;
-            afterRefusal.mockReturnValue(
-                new Promise((resolve) => (answer = resolve))
-            );
-            expect(await refuse(7, 407)).toBeNull();
-            play(7);
-            answer({ userInfo: ACTIVE, full: true });
-            await flush();
-            expect(said(7)).toBeNull();
-        });
     });
 });

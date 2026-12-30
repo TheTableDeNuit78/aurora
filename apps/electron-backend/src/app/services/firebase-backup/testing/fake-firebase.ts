@@ -40,7 +40,6 @@ import {
 } from 'node:http';
 import type { AddressInfo, Socket } from 'node:net';
 import type { FirebaseProjectConfig } from '../firebase-rest-client';
-import { fakePasswordReset, type FakeResetEmail } from './fake-firebase-reset';
 import { fakeUpdateRoute, WEAK_PASSWORD_REPLY } from './fake-firebase-update';
 import type {
     FakeAccount as Account,
@@ -51,17 +50,9 @@ import {
     lengthRefusal,
     sizeRefusal,
     type Stored,
+    type StoredNode,
     type Write,
 } from './fake-firebase-limits';
-import {
-    getAt,
-    isKey,
-    normalize,
-    parsePath,
-    patchWrites,
-    put,
-    render,
-} from './fake-firebase-tree';
 
 export interface FakeFirebaseRequest {
     readonly method: string;
@@ -86,10 +77,6 @@ export interface FakeFirebase {
     failNext(status: number, times?: number): void;
     delayNext(ms: number): void;
     readonly requests: readonly FakeFirebaseRequest[];
-    /** The « Mot de passe oublié ? » e-mails asked for, oldest first. */
-    readonly resetEmails: readonly FakeResetEmail[];
-    /** The link of such an e-mail opened, and a new password chosen there. */
-    choosePassword(email: string, password: string): void;
     close(): Promise<void>;
 }
 
@@ -102,12 +89,16 @@ const API_KEY = 'fake-api-key';
 const IDENTITY_PATH = '/identitytoolkit/v1';
 const TOKEN_PATH = '/securetoken/v1';
 const JSON_SUFFIX = '.json';
+const FORBIDDEN = new Set(['.', '$', '#', '[', ']', '/']);
 const EMAIL_SHAPE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const DENIED: Reply = [401, { error: 'Permission denied' }];
 const ROUTES =
-    'token accounts:signUp accounts:signInWithPassword accounts:update accounts:sendOobCode'.split(
+    'token accounts:signUp accounts:signInWithPassword accounts:update'.split(
         ' '
     );
+
+/** Thrown inside the fake when a body is not what Firebase takes. */
+class InvalidData extends Error {}
 
 export async function startFakeFirebase(
     options: FakeFirebaseOptions = {}
@@ -180,7 +171,6 @@ export async function startFakeFirebase(
         newSession,
         authFailure,
     });
-    const reset = fakePasswordReset({ accounts, refreshTokens, authFailure });
 
     const tokenRoute = (fields: Record<string, unknown>): Reply => {
         if (fields.grant_type !== 'refresh_token')
@@ -195,12 +185,7 @@ export async function startFakeFirebase(
         return [200, { ...body, refresh_token: refreshToken }];
     };
 
-    const serviceRoute = (
-        method: string,
-        url: URL,
-        text: string,
-        locale: string | undefined
-    ): Reply => {
+    const serviceRoute = (method: string, url: URL, text: string): Reply => {
         const endpoint =
             url.pathname === `${TOKEN_PATH}/token`
                 ? 'token'
@@ -215,8 +200,6 @@ export async function startFakeFirebase(
             );
         const fields = formFields(text);
         if (endpoint === 'accounts:update') return updateRoute(fields);
-        if (endpoint === 'accounts:sendOobCode')
-            return reset.route(fields, locale);
         return endpoint === 'token'
             ? tokenRoute(fields)
             : accountRoute(endpoint, fields);
@@ -279,13 +262,8 @@ export async function startFakeFirebase(
             failure = times > 1 ? { status, times: times - 1 } : null;
             return send(response, [status, { error: STATUS_CODES[status] }]);
         }
-        const locale = request.headers['x-firebase-locale']?.toString();
-        send(
-            response,
-            database
-                ? databaseRoute(method, url, text)
-                : serviceRoute(method, url, text, locale)
-        );
+        const route = database ? databaseRoute : serviceRoute;
+        send(response, route(method, url, text));
     };
 
     const server = createServer((request, response) => {
@@ -326,8 +304,6 @@ export async function startFakeFirebase(
         },
         port,
         requests: log,
-        resetEmails: reset.emails,
-        choosePassword: reset.choose,
         snapshot: () => JSON.parse(JSON.stringify(root)) as unknown,
         seed: (path, value) => {
             const stored = normalize(value);
@@ -385,4 +361,127 @@ function send(response: ServerResponse, [status, body]: Reply): void {
     const json = body === undefined ? undefined : JSON.stringify(body);
     const type = { 'content-type': 'application/json; charset=utf-8' };
     response.writeHead(status, json === undefined ? {} : type).end(json);
+}
+
+/** Each place a multi-path PATCH writes; a bad body throws. */
+function patchWrites(base: readonly string[], body: unknown): Write[] {
+    if (typeof body !== 'object' || body === null || Array.isArray(body))
+        throw new InvalidData();
+    const changes = body as Record<string, unknown>;
+    const keys = Object.keys(changes);
+    const all = new Set(keys);
+    return keys.map((key): Write => {
+        const segments = key.split('/');
+        if (!segments.every(isKey)) throw new InvalidData();
+        // « a » and « a/b » in one PATCH: refused, not order-dependent.
+        for (let end = 1; end < segments.length; end++)
+            if (all.has(segments.slice(0, end).join('/')))
+                throw new InvalidData();
+        return [[...base, ...segments], normalize(changes[key])];
+    });
+}
+
+/** The path of a database URL, decoded; `null` when a key is invalid. */
+function parsePath(raw: string): string[] | null {
+    try {
+        const path = raw
+            .split('/')
+            .filter((part) => part !== '')
+            .map((part) => decodeURIComponent(part));
+        return path.every(isKey) ? path : null;
+    } catch {
+        return null;
+    }
+}
+
+/** What the database takes as a key — written apart from the client's. */
+function isKey(key: string): boolean {
+    if (key === '') return false;
+    for (const char of key) {
+        const code = char.codePointAt(0) ?? 0;
+        if (code < 32 || code === 127 || FORBIDDEN.has(char)) return false;
+        if (code >= 0xd800 && code <= 0xdfff) return false;
+    }
+    return true;
+}
+
+/** A value as the database keeps it: no `null`, no empty object. */
+function normalize(value: unknown): Stored | null {
+    if (value === null) return null;
+    if (typeof value === 'string' || typeof value === 'boolean') return value;
+    if (typeof value === 'number') {
+        if (!Number.isFinite(value)) throw new InvalidData();
+        return value;
+    }
+    if (typeof value !== 'object') throw new InvalidData();
+    const record = value as Record<string, unknown>;
+    const keys = Object.keys(record);
+    if (keys.length === 1 && keys[0] === '.sv') {
+        if (record['.sv'] !== 'timestamp') throw new InvalidData();
+        return Date.now();
+    }
+    const node = emptyNode();
+    for (const key of keys) {
+        if (!isKey(key)) throw new InvalidData();
+        const child = normalize(record[key]);
+        if (child !== null) node[key] = child;
+    }
+    return Object.keys(node).length > 0 ? node : null;
+}
+
+function getAt(node: Stored | null, path: readonly string[]): Stored | null {
+    let here = node;
+    for (const key of path) {
+        if (here === null || typeof here !== 'object' || !hasOwn(here, key))
+            return null;
+        here = here[key];
+    }
+    return here;
+}
+
+/** The tree with `value` at `path` (`null` erases); empty nodes pruned. */
+function put(
+    node: Stored | null,
+    path: readonly string[],
+    value: Stored | null
+): Stored | null {
+    if (path.length === 0) return value;
+    const [head, ...rest] = path;
+    const children = emptyNode();
+    if (node !== null && typeof node === 'object')
+        Object.assign(children, node);
+    const below = hasOwn(children, head) ? children[head] : null;
+    const child = put(below, rest, value);
+    if (child === null) delete children[head];
+    else children[head] = child;
+    return Object.keys(children).length > 0 ? children : null;
+}
+
+/** As the database answers: array-like objects become arrays. */
+function render(node: Stored | null): unknown {
+    if (node === null || typeof node !== 'object') return node;
+    const keys = Object.keys(node);
+    const indexes = keys.map((key) =>
+        /^(?:0|[1-9]\d{0,8})$/.test(key) ? Number(key) : -1
+    );
+    const top = indexes.reduce((high, index) => Math.max(high, index), -1);
+    if (indexes.every((index) => index >= 0) && keys.length * 2 > top + 1) {
+        const array = new Array<unknown>(top + 1).fill(null);
+        keys.forEach((key, i) => {
+            array[indexes[i]] = render(node[key]);
+        });
+        return array;
+    }
+    const out = Object.create(null) as Record<string, unknown>;
+    for (const key of keys) out[key] = render(node[key]);
+    return out;
+}
+
+/** No prototype: a `__proto__` key is a key like the others. */
+function emptyNode(): StoredNode {
+    return Object.create(null) as StoredNode;
+}
+
+function hasOwn(node: StoredNode, key: string): boolean {
+    return Object.prototype.hasOwnProperty.call(node, key);
 }

@@ -97,7 +97,9 @@ export function createCategoryContentShowcase(
             loader !== null &&
             catalog.provider === 'xtream' &&
             showcaseType() !== null &&
-            !!catalog.playlist()?.id
+            !!catalog.playlist()?.id &&
+            // The account's warning strip stays in view, below the bar.
+            !layout.noticeAbove()
     );
     // Already loaded (the shell warms it once the first page has rendered):
     // in the page's first render, with no wait for `import()` (R1).
@@ -145,9 +147,8 @@ export function createCategoryContentShowcase(
     // read from the header itself (`catalog-header-line.ts`).
     effect((onCleanup) => {
         const lead = page.showcaseLead()?.nativeElement;
-        const type = showcaseType();
-        if (lead && type) {
-            onCleanup(watchCatalogHeaderLine(lead, type));
+        if (lead) {
+            onCleanup(watchCatalogHeaderLine(lead));
         }
     });
     // C276 a: with no showcase at its top (a search, the showcase loading),

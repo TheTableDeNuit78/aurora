@@ -33,7 +33,7 @@ import {
     runsDuringGame,
     tellWaitsForGame,
 } from './download-game';
-import { followRowAddress, leavePlace, waitForHisFilm } from './download-place';
+import { leavePlace, waitForHisFilm } from './download-place';
 import { transferWithReconnects } from './download-reconnect';
 import { readQueueOrder, RUNNING_QUEUE_POSITION } from './download-queue-order';
 import {
@@ -348,16 +348,11 @@ async function settlePause(
     });
 }
 
-/**
- * `true` once a pause or a cancel asked meanwhile is written. The address
- * first: a pause or a failure would write the validator of the former one
- * beside the new, and the subtitles would be asked at the former.
- */
+/** `true` once a pause or a cancel asked meanwhile is written. */
 async function settleStop(
     db: DownloadsDatabase,
     task: DownloadTask
 ): Promise<boolean> {
-    await followRowAddress(db, task);
     if (task.cancelRequested) await persistCancellation(db, task);
     else if (task.pauseRequested) await settlePause(db, task);
     else return false;

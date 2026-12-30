@@ -14,10 +14,10 @@
             "ecran": "direct",
             "tour": 1,
             "mesure": "contenu",
-            "reduitMax": 146,
+            "reduitMax": 173,
             "coutMax": 26,
             "commit": "5-DIRECT-1RE-VISITE-LUE-D-AVANCE-F4 ; la cause : dashboard-catalog-ahead.spec.ts (Direct lu pendant l'Accueil, après Films et Séries) et electron-xtream-data-source.delegation.spec.ts",
-            "mesure_du": "25/12 à 11:58, exe 8f2cd1e0cd, deux passages sans animations et trois avec : sans animations 125 (121–128), avec 140 (100–175) ; le 24/12 à 11:22, exe b6c6c8a697 : 148 (126–157) et 154 (123–195)",
+            "mesure_du": "24/12 à 11:22, exe b6c6c8a697, trois passages chacun : sans animations 148 (126–157), avec 154 (123–195)",
             "raison": "la médiane mesurée plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
         }
     ]

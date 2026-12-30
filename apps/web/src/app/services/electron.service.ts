@@ -723,7 +723,12 @@ export class ElectronService extends DataService {
 
             // Only show snackbar for user-triggered Xtream requests
             if (!isSilentAction) {
-                await this.sayXtreamFailure(error);
+                await this.openRequestFailureToast(normalizedMessage, () =>
+                    this.translateService.instant(
+                        'PORTALS.REQUEST_ERRORS.XTREAM',
+                        { message: normalizedMessage }
+                    )
+                );
             }
 
             return {
@@ -734,15 +739,6 @@ export class ElectronService extends DataService {
                 message: normalizedMessage,
             };
         }
-    }
-
-    override sayXtreamFailure(failure: unknown): Promise<void> {
-        const message = this.getReadableXtreamErrorMessage(failure);
-        return this.openRequestFailureToast(message, () =>
-            this.translateService.instant('PORTALS.REQUEST_ERRORS.XTREAM', {
-                message,
-            })
-        );
     }
 
     /**

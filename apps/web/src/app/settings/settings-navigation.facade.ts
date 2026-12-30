@@ -3,7 +3,6 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
     registerWorkspaceBack,
-    WORKSPACE_HISTORY_NAVIGATION,
     WorkspaceBackNavigationService,
 } from '@iptvnator/portal/shared/data-access';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
@@ -20,9 +19,6 @@ import {
     SETTINGS_OVERVIEW_SECTION,
     SettingsSection,
 } from './settings.models';
-
-/** The summary's address, its search (`?q=`) or not. */
-const SUMMARY_URL = /\/workspace\/settings\/overview(?:[?#]|$)/;
 
 /** The page's own search field: the cursor waits in it on the summary. */
 const PAGE_SEARCH_FIELD = 'input[data-test-id="settings-page-search"]';
@@ -42,7 +38,6 @@ export class SettingsNavigationFacade {
     private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly search = inject(SettingsSearchFacade);
     private readonly backNavigation = inject(WorkspaceBackNavigationService);
-    private readonly history = inject(WORKSPACE_HISTORY_NAVIGATION);
     private readonly startupPreferences = inject(
         WorkspaceStartupPreferencesService
     );
@@ -104,40 +99,11 @@ export class SettingsNavigationFacade {
         });
     }
 
-    /**
-     * A section opened from the summary is a step of its own: a phone's back
-     * shows the summary again, never the page before the settings (Hugo,
-     * 29 Dec 2026, #3217). One section takes another's place, and leading
-     * back takes that same step: the summary is never there twice.
-     */
+    /** Switches page in place, like the pills and the cards do. */
     openSection(sectionId: string): void {
-        const section = ['/workspace/settings', sectionId];
-        if (sectionId === SETTINGS_OVERVIEW_SECTION && this.isSummaryUnder()) {
-            this.backNavigation.back(() => section);
-            return;
-        }
-        void this.router.navigate(section, {
-            // Without the Navigation API, nothing tells what is under a page.
-            replaceUrl: !this.history || !this.isOverview(),
+        void this.router.navigate(['/workspace/settings', sectionId], {
+            replaceUrl: true,
         });
-    }
-
-    /** The previous history entry is the summary this section came from. */
-    private isSummaryUnder(): boolean {
-        const under = (this.history?.currentEntry?.index ?? 0) - 1;
-        return SUMMARY_URL.test(this.history?.entries()[under]?.url ?? '');
-    }
-
-    /**
-     * On the summary, or on the way back to it: that step changes the
-     * address first, the page a moment later. A second Back in between
-     * leaves the settings, as it does on the summary.
-     */
-    private isAtSummary(): boolean {
-        return (
-            this.isOverview() ||
-            SUMMARY_URL.test(this.history?.currentEntry?.url ?? '')
-        );
     }
 
     /**
@@ -147,7 +113,7 @@ export class SettingsNavigationFacade {
      * opened the session.
      */
     goBack(): void {
-        if (!this.isAtSummary()) {
+        if (!this.isOverview()) {
             this.openSection(SETTINGS_OVERVIEW_SECTION);
             return;
         }

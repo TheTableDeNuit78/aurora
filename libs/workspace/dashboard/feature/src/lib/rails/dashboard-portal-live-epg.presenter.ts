@@ -12,19 +12,14 @@ import type {
     EpgProgram,
     PortalActivityItem,
 } from '@iptvnator/shared/interfaces';
-import { epgProviderClockMs } from '@iptvnator/shared/interfaces';
 import { EpgPreferencesService, SettingsStore } from '@iptvnator/services';
 import {
     buildDashboardPortalLiveEpgEntry,
     DashboardPortalLiveEpgService,
-    hasDashboardPortalLiveEpgProgramEnded,
     type DashboardPortalLiveEpgEntry,
 } from '@iptvnator/workspace/dashboard/data-access';
 import type { DashboardRailCard } from './dashboard-rail.component';
 import { DashboardLiveEpgClock } from './dashboard-live-epg-clock';
-
-/** How long a programme that ends on screen stays, the next one asked for. */
-const ENDED_ON_SCREEN_MS = 5 * 60_000;
 
 /**
  * The rails component's view of `DashboardPortalLiveEpgService`: which
@@ -44,7 +39,6 @@ export class DashboardPortalLiveEpgPresenter {
     private readonly settingsStore = inject(SettingsStore);
     private readonly clock = inject(DashboardLiveEpgClock);
 
-    private readonly openedAtMs = untracked(this.clock.now);
     private readonly source = signal<Signal<
         readonly PortalActivityItem[]
     > | null>(null);
@@ -115,44 +109,14 @@ export class DashboardPortalLiveEpgPresenter {
     }
 
     /**
-     * `undefined` = not asked yet, still in flight or over, `null` = asked
-     * and nothing on air, else the programme.
+     * `undefined` = not asked yet or still in flight, `null` = asked and
+     * nothing on air, else the programme.
      */
     programFor(key: string | null | undefined): EpgProgram | null | undefined {
-        const program = this.heldFor(key);
-        return this.isOver(program) ? undefined : program;
-    }
-
-    /** One that is over waits for the next from the page's first picture. */
-    isPending(key: string | null | undefined): boolean {
-        return (
-            !!key &&
-            (this.service.pending().has(key) || this.isOver(this.heldFor(key)))
-        );
-    }
-
-    private heldFor(
-        key: string | null | undefined
-    ): EpgProgram | null | undefined {
         return key ? this.service.programs().get(key) : undefined;
     }
 
-    /**
-     * Ended before the page opened, or on it and the next is late: behind a
-     * hidden window or a PC asleep, the page stays open for hours
-     * (DEFAUT-ACCUEIL-EMISSION-FINIE-AU-RETOUR).
-     */
-    private isOver(program: EpgProgram | null | undefined): boolean {
-        const endedByMs = Math.max(
-            this.openedAtMs,
-            this.clock.now() - ENDED_ON_SCREEN_MS
-        );
-        return hasDashboardPortalLiveEpgProgramEnded(
-            program,
-            epgProviderClockMs(
-                endedByMs,
-                this.settingsStore.resolvedEpgOffsetMinutes()
-            )
-        );
+    isPending(key: string | null | undefined): boolean {
+        return !!key && this.service.pending().has(key);
     }
 }

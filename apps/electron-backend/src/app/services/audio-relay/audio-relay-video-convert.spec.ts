@@ -9,7 +9,6 @@ import { openAudioRelay } from '../../events/audio-relay.events';
 import {
     type AudioRelaySource,
     buildAudioRelayArgs,
-    buildAudioRelayLiveArgs,
     buildAudioRelayTsArgs,
 } from './audio-relay-args';
 import type { AudioRelayVerdict } from './audio-relay-probe';
@@ -81,25 +80,6 @@ describe('buildAudioRelayArgs: the picture converted when asked (C367 C)', () =>
         const ts = buildAudioRelayTsArgs({ ...source, convertVideo: true }, 0);
         expect(after(ts, '-c:v')).toBe('copy');
         expect(ts).not.toContain('libx264');
-    });
-
-    it('DEFAUT-CHAINE-ENTRELACEE-MUETTE-F6: converts a channel when asked, its interlaced frames made whole; any other keeps its picture', () => {
-        const channel = { ...source, convertVideo: true };
-        const converted = buildAudioRelayLiveArgs(channel);
-        expect(after(converted, '-c:v')).toBe('libx264');
-        expect(after(converted, '-vf')).toBe('yadif=deint=interlaced');
-        // An output's option, after the source.
-        expect(converted.indexOf('-vf')).toBeGreaterThan(
-            converted.indexOf('-i')
-        );
-        expect(after(converted, '-c:a')).toBe('aac');
-        expect(after(converted, '-f')).toBe('mpegts');
-
-        const copied = buildAudioRelayLiveArgs(source);
-        expect(after(copied, '-c:v')).toBe('copy');
-        expect(copied).not.toContain('-vf');
-        // A film's is not made whole: only what a channel broadcasts is.
-        expect(buildAudioRelayArgs(channel)).not.toContain('-vf');
     });
 });
 
@@ -183,7 +163,6 @@ function fakeRelay(
             url: 'http://127.0.0.1:5000/audio-relay/tok',
         }),
         forget: jest.fn(),
-        remember: jest.fn(),
     };
     return {
         relay,

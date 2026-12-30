@@ -1,5 +1,5 @@
 {
-    "_lire": "Les plafonds en ms de quatorze gestes sans écran (5-PLAFONDS-DU-MOTEUR-F5, écrit par la fenêtre 5, posé par la 2 ; la sauvegarde, la couverture et les liens du guide, et « en-ce-moment » resserré, par la 1, le 24 déc. 2026 ; les cinq derniers par la 4, le 25 déc. 2026). Médiane de 15 tours (engine-speed.mts, lancé par engine-speed.sh), jugée par engine-ceiling.mjs. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
+    "_lire": "Les plafonds en ms de neuf gestes sans écran (5-PLAFONDS-DU-MOTEUR-F5, écrit par la fenêtre 5, posé par la 2 ; les trois derniers, et « en-ce-moment » resserré, par la 1, le 24 déc. 2026). Médiane de 15 tours (engine-speed.mts, lancé par engine-speed.sh), jugée par engine-ceiling.mjs. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
     "temoin": {
         "nom": "le guide d’une chaîne écrit en JSON et relu 20 fois, sans le code de l’app",
         "max": 11,
@@ -95,56 +95,6 @@
             "commit": "5-LIENS-DU-GUIDE-TOUTES-LES-CHAINES-F1 (epg-mapping.operations.ts)",
             "mesure_du": "au calme, le 24 déc. 2026 à 08:31, une série de 15 tours, médiane de 1,1 ms ; cherchés par la clé de chaque chaîne (--avant), 58,2 ms ; 2 autres séries, machine un peu chargée (témoin à 11,2 et 11,1 ms), ne comptent pas mais le confirment : 1,1 et 1,2 ms, l’ancien code 62 et 67,4",
             "raison": "posé le 24 déc. 2026 : 1,1 plus 20 ms (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. ») ; cherchés par la clé de chaque chaîne (58,2), il tombe"
-        },
-        {
-            "nom": "5-SOURCES-DU-GUIDE-TOUTES-LES-EMISSIONS-F4 de quels guides ce PC garde quelque chose, demandé dix fois, 144 000 émissions",
-            "geste": "sources-du-guide",
-            "max": 23,
-            "mesure": 2.5,
-            "avant": 71.8,
-            "commit": "5-SOURCES-DU-GUIDE-TOUTES-LES-EMISSIONS-F4 (epg-source-urls.operations.ts)",
-            "mesure_du": "le PC un peu chargé (témoins à 11,6, 12,1, 13,1 ms pour 11), le 25 déc. 2026 à 09:07, copie 97435794e9 (le même changement sur master : c701003698), 3 séries de 15 tours : médianes de 2,6, 2,8, 2,5 ms ; toutes les émissions lues pour trouver leurs guides (--avant), 80,4, 71,8, 76,7 ms",
-            "raison": "posé le 25 déc. 2026 : 2,5, la série la plus courte, plus 20 ms (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. ») ; toutes les émissions lues pour trouver leurs guides (71,8 ; 51,6 au moins sur ce PC au calme), il tombe"
-        },
-        {
-            "nom": "5-TELECHARGEMENTS-DISQUE-LENT-F4 la liste de 100 films téléchargés, leur disque endormi (dont les 200 ms laissées au disque)",
-            "geste": "liste-disque-endormi",
-            "max": 237,
-            "mesure": 203.5,
-            "avant": 1008.8,
-            "commit": "5-TELECHARGEMENTS-DISQUE-LENT-F4 (download-file-availability.ts)",
-            "mesure_du": "le PC un peu chargé (témoins à 11,6, 12,1, 13,1 ms pour 11), le 25 déc. 2026 à 09:07, copie 97435794e9 (le même changement sur master : c701003698), 3 séries de 15 tours : médianes de 203,9, 204,5, 203,5 ms ; une seconde laissée au disque (--avant), 1008,8, 1009,3, 1010,7 ms",
-            "raison": "posé le 25 déc. 2026 : 203,5, la série la plus courte, plus un sixième (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. ») ; une seconde laissée au disque (1008,8 ; 725 au moins sur ce PC au calme), il tombe"
-        },
-        {
-            "nom": "5-DISQUE-ENDORMI-BLOQUE-LE-MOTEUR-F4 le plus long moment où l'app est figée au lancement, un téléchargement coupé sur un disque qui met 300 ms à se réveiller",
-            "geste": "disque-endormi-moteur",
-            "max": 27,
-            "mesure": 6.8,
-            "avant": 308,
-            "commit": "5-DISQUE-ENDORMI-BLOQUE-LE-MOTEUR-F4 (download-disk-asleep.ts, download-recovery.ts)",
-            "mesure_du": "le PC un peu chargé (témoins à 11,6, 12,1, 13,1 ms pour 11), le 25 déc. 2026 à 09:07, copie 97435794e9 (le même changement sur master : c701003698), 3 séries de 15 tours : médianes de 6,8, 7,3, 6,9 ms ; le disque demandé d'un seul trait (--avant), 308,2, 308, 308,1 ms",
-            "raison": "posé le 25 déc. 2026 : 6,8, la série la plus courte, plus 20 ms (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. ») ; le disque demandé d'un seul trait (308 ; 221,4 au moins sur ce PC au calme), il tombe"
-        },
-        {
-            "nom": "5-LANCEMENT-AJV-POUR-RIEN-F4 les réglages ouverts par cinq lancements, leur paquet lu avec eux",
-            "geste": "reglages-ouverts",
-            "max": 31,
-            "mesure": 11.1,
-            "avant": 216.5,
-            "commit": "5-LANCEMENT-AJV-POUR-RIEN-F4 (patches/electron-conf@1.3.0.patch)",
-            "mesure_du": "le PC un peu chargé (témoins à 11,6, 12,1, 13,1 ms pour 11), le 25 déc. 2026 à 09:07, copie 97435794e9 (le même changement sur master : c701003698), 3 séries de 15 tours : médianes de 11,6, 11,9, 11,1 ms ; le vérificateur de schémas lu pour rien (--avant), 226,4, 216,5, 226,3 ms",
-            "raison": "posé le 25 déc. 2026 : 11,1, la série la plus courte, plus 20 ms (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. ») ; le vérificateur de schémas lu pour rien (216,5 ; 155,6 au moins sur ce PC au calme), il tombe"
-        },
-        {
-            "nom": "5-LANCEMENT-SCRIPT-AVANT-LA-PAGE-F4 le script d’avant la page, lu et exécuté par cinq lancements",
-            "geste": "script-avant-la-page",
-            "max": 30,
-            "mesure": 10.4,
-            "avant": 59.4,
-            "commit": "5-LANCEMENT-SCRIPT-AVANT-LA-PAGE-F4 (main.preload.ts)",
-            "mesure_du": "le PC un peu chargé (témoins à 11,6, 12,1, 13,1 ms pour 11), le 25 déc. 2026 à 09:07, copie 97435794e9 (le même changement sur master : c701003698), 3 séries de 15 tours : médianes de 10,4, 11,6, 11,2 ms ; toute la liste commune lue avec lui (--avant), 60,5, 61,7, 59,4 ms",
-            "raison": "posé le 25 déc. 2026 : 10,4, la série la plus courte, plus 20 ms (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. ») ; toute la liste commune lue avec lui (59,4 ; 42,7 au moins sur ce PC au calme), il tombe"
         }
     ]
 }

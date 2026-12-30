@@ -1,5 +1,4 @@
 import { EpgItem, EpgProgram } from '@iptvnator/shared/interfaces';
-import { EPG_REFILL_MIN_INTERVAL_MS } from './epg-refill-limiter.service';
 
 /**
  * Selection rules for the "current program" line under a channel row, kept
@@ -51,24 +50,12 @@ function epgItemEndMs(item: EpgItem): number {
 }
 
 /**
- * The programme to show for a row or a tile: the one on air at `nowMs`, else
- * the next one to start.
+ * The programme on air at `nowMs`, else the next one to start.
  *
  * `null` when every item has already ended: a finished programme must never
  * be presented as the current one, which is the whole point of the periodic
  * refresh. Returning the newest ended item instead would be just as wrong —
  * the row would still name a programme that is over.
- *
- * True of a row that shows nothing yet, too. It used to take the earliest
- * known item rather than stay blank: a channel whose guide had stopped then
- * named a programme six days old as if it were on
- * (DEFAUT-LIGNE-EMISSION-D-UN-AUTRE-JOUR). Blank, it says it has no
- * programme, and is asked for again no more often: an ended programme and
- * none at all are the same to the refresh.
- *
- * The last programme begun whose end does not parse is not known to be over:
- * it shows, as `hasEpgProgramEnded` keeps it, rather than have its row asked
- * for again at every refill. Another one begun since proves it over.
  */
 export function pickAiringOrUpcomingEpgItem(
     items: readonly EpgItem[],
@@ -86,16 +73,34 @@ export function pickAiringOrUpcomingEpgItem(
         (item) => nowMs >= epgItemStartMs(item) && nowMs < epgItemEndMs(item)
     );
 
-    const known =
-        airing ?? byStart.find((item) => epgItemStartMs(item) > nowMs);
-    if (known) return known;
+    return (
+        airing ?? byStart.find((item) => epgItemStartMs(item) > nowMs) ?? null
+    );
+}
 
-    const lastBegun = byStart
-        .filter((item) => epgItemStartMs(item) <= nowMs)
-        .pop();
-    return lastBegun && !Number.isFinite(epgItemEndMs(lastBegun))
-        ? lastBegun
-        : null;
+/**
+ * The programme to show for a row that has none yet. Falls back to the
+ * earliest known item so a first paint shows what the guide holds rather
+ * than an empty line; the refresh path deliberately does NOT use this
+ * fallback, because re-applying it to a row that already advanced could
+ * move it backwards to an older programme.
+ */
+export function pickEpgPreviewItem(
+    items: readonly EpgItem[],
+    nowMs: number
+): EpgItem | null {
+    if (items.length === 0) {
+        return null;
+    }
+
+    const airingOrUpcoming = pickAiringOrUpcomingEpgItem(items, nowMs);
+    if (airingOrUpcoming) {
+        return airingOrUpcoming;
+    }
+
+    return [...items].sort(
+        (left, right) => epgItemStartMs(left) - epgItemStartMs(right)
+    )[0];
 }
 
 function epgProgramStartMs(program: EpgProgram): number {
@@ -122,21 +127,6 @@ export function hasEpgProgramEnded(
 ): boolean {
     const endMs = epgProgramEndMs(program);
     return Number.isFinite(endMs) ? endMs <= nowMs : false;
-}
-
-/**
- * Whether the programme on screen ended so long ago that nothing is coming
- * after it. For one refill interval it stays, its successor being asked for:
- * a refreshing row never blanks out. Past it, the guide has stopped, and the
- * row says so rather than name a programme that is over.
- *
- * An unreadable end time answers `false`, as above.
- */
-export function isEpgProgramLongOver(
-    program: EpgProgram,
-    nowMs: number
-): boolean {
-    return nowMs - epgProgramEndMs(program) > EPG_REFILL_MIN_INTERVAL_MS;
 }
 
 /** Elapsed percentage, or `null` while `nowMs` sits outside the programme. */

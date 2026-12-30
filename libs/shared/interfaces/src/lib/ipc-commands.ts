@@ -152,10 +152,6 @@ export const FIREBASE_BACKUP_CANCEL_SEND = 'FIREBASE_BACKUP:CANCEL_SEND';
 // again with the new one.
 export const FIREBASE_BACKUP_CHANGE_PASSWORD =
     'FIREBASE_BACKUP:CHANGE_PASSWORD';
-// « Mot de passe oublié ? »: Firebase's e-mail; the new password then goes
-// through FIREBASE_BACKUP_CONNECT.
-export const FIREBASE_BACKUP_FORGOT_PASSWORD =
-    'FIREBASE_BACKUP:FORGOT_PASSWORD';
 // 3R-SAUVEGARDE-FICHIER-FIREBASE (C384 b): the connection the backup file
 // carries, given to the export and taken back by « Reprends ta sauvegarde ».
 export const FIREBASE_BACKUP_EXPORT_CONNECTION =

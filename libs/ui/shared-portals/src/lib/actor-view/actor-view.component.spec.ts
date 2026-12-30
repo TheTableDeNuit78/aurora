@@ -79,7 +79,7 @@ describe('ActorViewComponent', () => {
             ).toBe(false);
         });
 
-        it('says there is none, instead of nothing', () => {
+        it('says TMDB has none, instead of nothing', () => {
             const root = render(person({}));
             expect(root.querySelector('#actor-view-bio')).toBeNull();
             expect(
@@ -196,7 +196,7 @@ describe('ActorViewComponent', () => {
             ).toHaveLength(1);
             expect(
                 rows[1].querySelector('.actor-view__split')?.textContent
-            ).toBe('XTREAM.ACTOR_SPLIT');
+            ).toContain('XTREAM.ACTOR_BY_FAME');
 
             // « Séries · 1 » keeps the series only, in this row alone.
             const kinds =

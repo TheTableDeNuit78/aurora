@@ -20,10 +20,7 @@ import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
 import { contentLanguageRevision } from '@iptvnator/services';
 import { AURORA_ICON_NAMES } from '@iptvnator/ui/icons';
-import {
-    CatalogHeroAhead,
-    playerOnThePage,
-} from '../catalog-hero/catalog-hero-ahead';
+import { CatalogHeroAhead } from '../catalog-hero/catalog-hero-ahead';
 import { XTREAM_CATALOG_CHANGED_EVENT } from './dashboard-recently-added-reload';
 
 type IdleScheduler = (run: () => void, options: { timeout: number }) => number;
@@ -159,7 +156,7 @@ export class CatalogAhead {
         this.navigating.set(false);
         const settle = (): void => this.settled.set(true);
         this.settling = setTimeout(() => {
-            if (playerOnThePage(document)) {
+            if (document.querySelector('video')) {
                 this.settling = setTimeout(settle, PLAYER_MS);
             } else {
                 settle();
