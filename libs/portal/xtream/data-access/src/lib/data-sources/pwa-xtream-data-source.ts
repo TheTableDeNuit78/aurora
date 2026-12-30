@@ -201,7 +201,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         this.savePlaylistsToStorage(playlists);
     }
 
-    async updatePlaylist(
+    private async updatePlaylist(
         playlistId: string,
         updates: Partial<XtreamPlaylistData>
     ): Promise<void> {
@@ -1029,17 +1029,6 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         );
     }
 
-    async getRecentPlaybackPositions(
-        playlistId: string,
-        limit?: number
-    ): Promise<PlaybackPositionData[]> {
-        await this.userDataRead();
-        return (await this.playbackPositions()).getRecentPlaybackPositions(
-            playlistId,
-            limit
-        );
-    }
-
     async getAllPlaybackPositions(
         playlistId: string
     ): Promise<PlaybackPositionData[]> {
@@ -1232,10 +1221,6 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         removePwaRecentItem(this.collectionStorage, playlistId, (ids) =>
             this.getMatchingCollectionKeys(playlistId, ids, normalizedContentId)
         );
-    }
-
-    async clearRecentItems(playlistId: string): Promise<void> {
-        this.collectionStorage.clearRecentItemsForPlaylist(playlistId);
     }
 
     /** Match original keys even when optional migration could not fit in storage. */

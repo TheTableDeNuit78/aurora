@@ -1761,10 +1761,6 @@ export interface ElectronBridgeApi
     dbGetVodSourcePin: (matchKeys: string[]) => Promise<VodSourcePin | null>;
     /** Every pin pointing at this playlist — used by playlist backup. */
     dbListVodSourcePins: (playlistId: string) => Promise<VodSourcePin[]>;
-    /** Bulk clear: not keyed, so no `MAX_KEYS_PER_LOOKUP` truncation. */
-    dbClearVodSourcePinsForPlaylist: (
-        playlistId: string
-    ) => Promise<ElectronBridgeResult>;
     /**
      * `aliasKeys` receive the same pin, and `retireKeys` are removed, all in
      * the SAME transaction as the write. Aliases keep a pin readable under the
@@ -1805,10 +1801,6 @@ export interface ElectronBridgeApi
     dbGetSeriesPlaybackPositions: (
         playlistId: string,
         seriesXtreamId: number
-    ) => Promise<PlaybackPositionData[]>;
-    dbGetRecentPlaybackPositions: (
-        playlistId: string,
-        limit?: number
     ) => Promise<PlaybackPositionData[]>;
     dbGetAllPlaybackPositions: (
         playlistId: string

@@ -1193,8 +1193,6 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('DB_GET_VOD_SOURCE_PIN', matchKeys),
     dbListVodSourcePins: (playlistId: string) =>
         ipcRenderer.invoke('DB_LIST_VOD_SOURCE_PINS', playlistId),
-    dbClearVodSourcePinsForPlaylist: (playlistId: string) =>
-        ipcRenderer.invoke('DB_CLEAR_VOD_SOURCE_PINS_FOR_PLAYLIST', playlistId),
     dbSetVodSourcePin: (
         pin: VodSourcePin,
         retireKeys?: string[],
@@ -1234,12 +1232,6 @@ const electronApi: ElectronBridgeApi = {
             'DB_GET_SERIES_PLAYBACK_POSITIONS',
             playlistId,
             seriesXtreamId
-        ),
-    dbGetRecentPlaybackPositions: (playlistId: string, limit?: number) =>
-        ipcRenderer.invoke(
-            'DB_GET_RECENT_PLAYBACK_POSITIONS',
-            playlistId,
-            limit
         ),
     dbGetAllPlaybackPositions: (playlistId: string) =>
         ipcRenderer.invoke('DB_GET_ALL_PLAYBACK_POSITIONS', playlistId),

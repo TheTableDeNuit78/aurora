@@ -29,22 +29,17 @@ describe('UnifiedRecentDataService', () => {
         removeFromM3uRecentlyViewed: jest.Mock;
         removeFromPortalRecentlyViewed: jest.Mock;
         removeFromPlaylistRecentlyViewedBatch: jest.Mock;
-        clearPlaylistRecentlyViewed: jest.Mock;
-        getAllPlaylists: jest.Mock;
     };
     let dbService: {
         getGlobalRecentlyViewed: jest.Mock;
         getRecentItems: jest.Mock;
         removeRecentItem: jest.Mock;
         removeRecentItemsBatch: jest.Mock;
-        clearPlaylistRecentItems: jest.Mock;
-        clearGlobalRecentlyViewed: jest.Mock;
         addRecentItem: jest.Mock;
         getContentByXtreamId: jest.Mock;
     };
     let xtreamDataSource: {
         addRecentItem: jest.Mock;
-        clearRecentItems: jest.Mock;
         getContentByXtreamId: jest.Mock;
         getRecentItems: jest.Mock;
         removeRecentItem: jest.Mock;
@@ -164,24 +159,17 @@ describe('UnifiedRecentDataService', () => {
             removeFromPlaylistRecentlyViewedBatch: jest
                 .fn()
                 .mockReturnValue(of({ recentlyViewed: [] })),
-            clearPlaylistRecentlyViewed: jest
-                .fn()
-                .mockReturnValue(of({ recentlyViewed: [] })),
-            getAllPlaylists: jest.fn().mockReturnValue(of([])),
         };
         dbService = {
             getGlobalRecentlyViewed: jest.fn().mockResolvedValue([]),
             getRecentItems: jest.fn().mockResolvedValue([]),
             removeRecentItem: jest.fn().mockResolvedValue(true),
             removeRecentItemsBatch: jest.fn().mockResolvedValue(true),
-            clearPlaylistRecentItems: jest.fn().mockResolvedValue(true),
-            clearGlobalRecentlyViewed: jest.fn().mockResolvedValue(undefined),
             addRecentItem: jest.fn().mockResolvedValue(true),
             getContentByXtreamId: jest.fn().mockResolvedValue(null),
         };
         xtreamDataSource = {
             addRecentItem: jest.fn().mockResolvedValue(undefined),
-            clearRecentItems: jest.fn().mockResolvedValue(undefined),
             getContentByXtreamId: jest.fn().mockResolvedValue(null),
             getRecentItems: jest.fn().mockResolvedValue([]),
             removeRecentItem: jest.fn().mockResolvedValue(undefined),
@@ -617,52 +605,6 @@ describe('UnifiedRecentDataService', () => {
         expect(xtreamDataSource.getRecentItems).toHaveBeenCalledWith(
             'xtream-1'
         );
-    });
-
-    it('clears Xtream recent localStorage during global PWA clear', async () => {
-        Object.defineProperty(window, 'electron', {
-            value: undefined,
-            configurable: true,
-        });
-        store.select.mockReturnValue(
-            of([
-                {
-                    _id: 'xtream-1',
-                    title: 'Xtream PWA',
-                    serverUrl: 'https://xtream.example.com',
-                } satisfies Partial<PlaylistMeta>,
-            ])
-        );
-        playlistsService.getAllPlaylists.mockReturnValue(
-            of([
-                {
-                    _id: 'm3u-1',
-                    title: 'M3U List',
-                },
-                {
-                    _id: 'stalker-1',
-                    title: 'Stalker Portal',
-                    serverUrl: 'https://stalker.example.com',
-                    macAddress: '00:11:22:33:44:55',
-                },
-            ] satisfies Partial<Playlist>[])
-        );
-
-        await service.clearRecentItems('all');
-
-        expect(dbService.clearGlobalRecentlyViewed).not.toHaveBeenCalled();
-        expect(xtreamDataSource.clearRecentItems).toHaveBeenCalledWith(
-            'xtream-1'
-        );
-        expect(
-            playlistsService.clearPlaylistRecentlyViewed
-        ).toHaveBeenCalledWith('m3u-1');
-        expect(
-            playlistsService.clearPlaylistRecentlyViewed
-        ).toHaveBeenCalledWith('stalker-1');
-        expect(
-            playlistsService.clearPlaylistRecentlyViewed
-        ).not.toHaveBeenCalledWith('xtream-1');
     });
 
     it.each([

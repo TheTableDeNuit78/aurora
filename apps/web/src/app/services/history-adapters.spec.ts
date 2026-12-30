@@ -766,12 +766,16 @@ describe('history provider projections', () => {
     it('leaves the history of an unverified source to the device, never that of a verified one', async () => {
         const f = fixture('xtream');
         const adapter = new HistoryXtreamAdapter(f.client);
-        const clearRecentItems = jest.fn(async () => undefined);
-        const raw = { clearRecentItems } as never;
-        await adapter.invoke(raw, 'clearRecentItems', ['unverified']);
-        expect(clearRecentItems.mock.calls).toEqual([['unverified']]);
-        await adapter.invoke(raw, 'clearRecentItems', ['source']);
-        expect(clearRecentItems).toHaveBeenCalledTimes(1);
+        const removeRecentItem = jest.fn(async () => undefined);
+        const raw = {
+            removeRecentItem,
+            getContentByXtreamId: async () => ({ title: 'Synthetic movie' }),
+        } as never;
+        const title = { id: 9, providerId: 42, type: 'movie' };
+        await adapter.invoke(raw, 'removeRecentItem', [title, 'unverified']);
+        expect(removeRecentItem.mock.calls).toEqual([[title, 'unverified']]);
+        await adapter.invoke(raw, 'removeRecentItem', [title, 'source']);
+        expect(removeRecentItem).toHaveBeenCalledTimes(1);
     });
     it('retains saved identity and presentation until a sparse catalog row confirms them', async () => {
         const f = fixture('xtream');

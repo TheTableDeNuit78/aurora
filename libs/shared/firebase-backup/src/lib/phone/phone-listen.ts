@@ -93,10 +93,6 @@ export class PhoneListen {
         return this.heard !== this.taken;
     }
 
-    get openStreams(): number {
-        return this.streams.open;
-    }
-
     start(): void {
         this.streams.start();
     }

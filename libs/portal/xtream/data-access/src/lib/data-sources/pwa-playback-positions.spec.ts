@@ -75,7 +75,7 @@ describe('PwaXtreamDataSource', () => {
                 await dataSource.getPlaybackPosition('playlist-1', 100, 'vod')
             ).toBeNull();
             expect(
-                await dataSource.getRecentPlaybackPositions('playlist-1', 1)
+                await dataSource.getAllPlaybackPositions('playlist-1')
             ).toEqual([expect.objectContaining({ contentXtreamId: 101 })]);
             expect(
                 await dataSource.getPlaybackPosition('playlist-2', 100, 'vod')

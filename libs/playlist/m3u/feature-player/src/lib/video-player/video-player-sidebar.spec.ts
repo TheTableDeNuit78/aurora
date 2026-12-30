@@ -23,7 +23,6 @@ import {
     selectActivePlaybackUrl,
     selectChannels,
     selectChannelsLoading,
-    selectCurrentEpgProgram,
 } from '@iptvnator/m3u-state';
 import { EpgService } from '@iptvnator/epg/data-access';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
@@ -80,7 +79,6 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
     const activePlaybackUrl = signal<string | null>(null);
     const channels = signal<Channel[]>([]);
     const channelsLoading = signal(false);
-    const currentEpgProgram = signal<EpgProgram | null>(null);
     const activeEpgProgram = signal<EpgProgram | null>(null);
     const routeParams$ = new BehaviorSubject<Record<string, string>>({
         id: 'playlist-1',
@@ -90,7 +88,6 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
     const typed = signal('');
     const channels$ = new BehaviorSubject<Channel[]>([]);
     const activeChannel$ = new BehaviorSubject<Channel | null>(null);
-    const currentEpgProgram$ = new BehaviorSubject<EpgProgram | null>(null);
     const epgPrograms$ = new BehaviorSubject<EpgProgram[]>([]);
 
     const player = signal<VideoPlayer>(VideoPlayer.Html5Player);
@@ -109,8 +106,6 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
                     return channels;
                 case selectChannelsLoading:
                     return channelsLoading;
-                case selectCurrentEpgProgram:
-                    return currentEpgProgram;
                 case selectActiveEpgProgram:
                     return activeEpgProgram;
                 default:
@@ -123,8 +118,6 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
                     return channels$.asObservable();
                 case selectActive:
                     return activeChannel$.asObservable();
-                case selectCurrentEpgProgram:
-                    return currentEpgProgram$.asObservable();
                 default:
                     return of(null);
             }

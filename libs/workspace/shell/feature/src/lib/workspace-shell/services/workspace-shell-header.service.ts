@@ -8,7 +8,6 @@ import {
     WorkspaceHeaderAction,
     WorkspaceHeaderContextService,
 } from '@iptvnator/portal/shared/util';
-import { WORKSPACE_SHELL_ACTIONS } from '@iptvnator/workspace/shell/util';
 import {
     PhonePrepareService,
     phonePrepares,
@@ -18,7 +17,6 @@ import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.s
 
 @Injectable()
 export class WorkspaceShellHeaderService {
-    private readonly workspaceActions = inject(WORKSPACE_SHELL_ACTIONS);
     private readonly translate = inject(TranslateService);
     private readonly routeState = inject(WorkspaceShellRouteStateService);
     private readonly headerContext = inject(WorkspaceHeaderContextService);
@@ -103,10 +101,6 @@ export class WorkspaceShellHeaderService {
             ? this.phonePrepare.isPreparing(phone._id)
             : this.playlistRefreshAction.isRefreshing();
     });
-
-    openAddPlaylistDialog(): void {
-        this.workspaceActions.openAddPlaylistDialog();
-    }
 
     toggleLiveSidebar(): void {
         const surface = this.liveSidebarSurface();

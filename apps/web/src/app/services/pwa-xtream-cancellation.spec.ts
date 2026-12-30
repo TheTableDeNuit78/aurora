@@ -202,12 +202,12 @@ describe('PWA Xtream request cancellation', () => {
     });
 
     it.each([
-        ['get_live_categories', false, false],
-        ['get_vod_streams', true, false],
-        ['get_vod_streams', false, true],
+        ['get_live_categories', false],
+        ['get_vod_streams', true],
+        ['get_vod_streams', false],
     ])(
         'preserves malformed-response handling for %s (suppressed=%s)',
-        async (action, suppressErrorLog, publish) => {
+        async (action, suppressErrorLog) => {
             const result = TestBed.inject(PwaService).forwardXtreamRequest({
                 url: credentials.serverUrl,
                 params: { action },
@@ -237,7 +237,7 @@ describe('PWA Xtream request cancellation', () => {
                 type: ERROR,
                 status: 502,
             });
-            expect(window.postMessage).toHaveBeenCalledTimes(publish ? 1 : 0);
+            expect(window.postMessage).not.toHaveBeenCalled();
             expect(snackBar.open).not.toHaveBeenCalled();
         }
     );
@@ -305,9 +305,6 @@ describe('PWA Xtream request cancellation', () => {
                 type: ERROR,
                 message,
             });
-            expect(window.postMessage).toHaveBeenCalledWith(
-                expect.objectContaining({ type: ERROR, message })
-            );
         }
     );
 
@@ -337,7 +334,7 @@ describe('PWA Xtream request cancellation', () => {
             payload: [],
         });
         await expect(retry).resolves.toMatchObject({ payload: [] });
-        // A list is its caller's alone: the window would copy it whole.
+        // An answer is its caller's alone: the window would copy a list whole.
         expect(window.postMessage).not.toHaveBeenCalled();
     });
 

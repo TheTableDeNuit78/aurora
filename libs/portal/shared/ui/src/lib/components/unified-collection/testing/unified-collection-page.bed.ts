@@ -91,7 +91,6 @@ export function unifiedCollectionPageBed(
         getRecentItems: jest.fn().mockResolvedValue([]),
         removeRecentItem: jest.fn(),
         removeRecentItemsBatch: jest.fn(),
-        clearRecentItems: jest.fn(),
     };
     const dialogService = {
         openConfirmDialog: jest.fn(),

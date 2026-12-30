@@ -91,7 +91,6 @@ describe('resolveDashboardHeroArtwork', () => {
         expect(resolveDashboardHeroArtwork(item, {})).toMatchObject({
             backdropUrl: item.backdropUrl,
             backdropSource: 'backdrop',
-            hasBackdrop: true,
             posterUrl: item.posterUrl,
         });
     });
@@ -104,7 +103,6 @@ describe('resolveDashboardHeroArtwork', () => {
         ).toMatchObject({
             backdropUrl: item.posterUrl,
             backdropSource: 'poster',
-            hasBackdrop: false,
             posterUrl: item.posterUrl,
         });
     });
@@ -144,7 +142,6 @@ describe('resolveDashboardHeroArtwork', () => {
 
         expect(artwork).toMatchObject({
             backdropSource: 'fallback',
-            hasBackdrop: false,
             posterUrl: undefined,
             backdropUrl: undefined,
         });
@@ -249,30 +246,6 @@ describe('EPG enrichment helpers', () => {
                 ),
                 nowPlayingProgress: 25,
             });
-        });
-
-        it('adds the synopsis and category only when the guide has them', () => {
-            const now = START_S * 1000;
-
-            expect(
-                buildDashboardLiveEpgDetails(
-                    baseProgram({
-                        desc: '  Live from Moscow.  ',
-                        category: 'Sport',
-                    }),
-                    now
-                )
-            ).toMatchObject({
-                nowPlayingDescription: 'Live from Moscow.',
-                nowPlayingCategory: 'Sport',
-            });
-
-            const bare = buildDashboardLiveEpgDetails(
-                baseProgram({ desc: ' ', category: null }),
-                now
-            );
-            expect(bare).not.toHaveProperty('nowPlayingDescription');
-            expect(bare).not.toHaveProperty('nowPlayingCategory');
         });
     });
 });

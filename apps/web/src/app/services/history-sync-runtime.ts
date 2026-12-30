@@ -184,11 +184,7 @@ export class HistorySyncRuntime {
     }
     async invoke(raw: IXtreamDataSource, method: string, args: unknown[]) {
         const client = this.ensure();
-        const id = String(
-            args[
-                ['getRecentItems', 'clearRecentItems'].includes(method) ? 0 : 1
-            ]
-        );
+        const id = String(args[method === 'getRecentItems' ? 0 : 1]);
         const scope = client.contexts.get(id);
         try {
             const result = await this.xtream!.invoke(raw, method, args);

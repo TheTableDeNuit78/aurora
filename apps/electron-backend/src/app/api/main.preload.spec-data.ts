@@ -506,12 +506,6 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [playlistId, 88],
     },
     {
-        method: 'dbGetRecentPlaybackPositions',
-        args: [playlistId, 20],
-        channel: 'DB_GET_RECENT_PLAYBACK_POSITIONS',
-        forwardedArgs: [playlistId, 20],
-    },
-    {
         method: 'dbGetAllPlaybackPositions',
         args: [playlistId],
         channel: 'DB_GET_ALL_PLAYBACK_POSITIONS',
@@ -732,12 +726,6 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         method: 'dbListVodSourcePins',
         args: ['playlist-1'],
         channel: 'DB_LIST_VOD_SOURCE_PINS',
-        forwardedArgs: ['playlist-1'],
-    },
-    {
-        method: 'dbClearVodSourcePinsForPlaylist',
-        args: ['playlist-1'],
-        channel: 'DB_CLEAR_VOD_SOURCE_PINS_FOR_PLAYLIST',
         forwardedArgs: ['playlist-1'],
     },
     {

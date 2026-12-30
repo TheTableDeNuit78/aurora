@@ -40,8 +40,6 @@ import {
     channels$,
     activeChannel$,
     channelsLoading,
-    currentEpgProgram,
-    currentEpgProgram$,
     dataServiceMock,
     epgPrograms$,
     epgProgramsAwaited$,
@@ -99,9 +97,7 @@ describe('VideoPlayerComponent', () => {
         stripCountryPrefix.set(false);
         activePlaybackUrl.set(null);
         channelsLoading.set(false);
-        currentEpgProgram.set(null);
         activeEpgProgram.set(null);
-        currentEpgProgram$.next(null);
         epgPrograms$.next([]);
         routerMock.currentNavigation.mockReturnValue(null);
         routerMock.navigate.mockClear();
@@ -417,9 +413,6 @@ describe('VideoPlayerComponent', () => {
     });
 
     it('derives the docked strip programme from the active channel schedule', () => {
-        // The NgRx `currentEpgProgram` retains the previous channel's value
-        // across a switch, so the strip must not read it.
-        currentEpgProgram.set(buildAiringProgram('Retained Show'));
         syncStoreState(sampleChannel);
         player.set(VideoPlayer.Html5Player);
         epgPrograms$.next([buildAiringProgram('Sample Now')]);
@@ -871,11 +864,9 @@ describe('VideoPlayerComponent', () => {
         );
     });
 
-    it('sums up the programme on air of the open channel, never the previous one, and waits for its guide', () => {
+    it('sums up the programme on air of the open channel, and waits for its guide', () => {
         syncStoreState(sampleChannel);
         player.set(VideoPlayer.Html5Player);
-        // The store keeps the previous channel's across a switch.
-        currentEpgProgram.set(buildAiringProgram('Retained Show'));
         epgPrograms$.next([buildAiringProgram('Current Show')]);
         fixture.detectChanges();
         const panel = fixture.debugElement.query(

@@ -198,7 +198,6 @@ export async function forwardPwaXtreamRequest(
                 isProviderAnswerError(response)
             )
                 openXtreamFailureToast(transport, response, normalizedMessage);
-            window.postMessage(result);
         } else {
             result = {
                 type: XTREAM_RESPONSE,
@@ -211,8 +210,6 @@ export async function forwardPwaXtreamRequest(
             // 3R-TEL-BANDEAU-RESTE-APRES-RETOUR-F5: the PC and its provider
             // answered — a toast that said otherwise goes now.
             dismissPassingFailureToast(transport.snackBar);
-            // Its caller alone has it: posted to the window too, a whole
-            // catalogue was copied at one go, for nobody.
         }
         return result;
     } catch (error: unknown) {

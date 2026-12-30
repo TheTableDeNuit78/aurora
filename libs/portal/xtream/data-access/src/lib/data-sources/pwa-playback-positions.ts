@@ -73,23 +73,6 @@ export class PwaPlaybackPositions {
         );
     }
 
-    async getRecentPlaybackPositions(
-        playlistId: string,
-        limit?: number
-    ): Promise<PlaybackPositionData[]> {
-        const allPositions = this.getPlaybackPositionsFromStorage();
-        const playlistPositions = allPositions[playlistId] || [];
-
-        // Sort by updatedAt descending
-        playlistPositions.sort(
-            (a, b) =>
-                new Date(b.updatedAt ?? 0).getTime() -
-                new Date(a.updatedAt ?? 0).getTime()
-        );
-
-        return limit ? playlistPositions.slice(0, limit) : playlistPositions;
-    }
-
     async getAllPlaybackPositions(
         playlistId: string
     ): Promise<PlaybackPositionData[]> {

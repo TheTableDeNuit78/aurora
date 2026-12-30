@@ -155,24 +155,6 @@ export const XtreamStore = signalStore(
             },
 
             /**
-             * Initialize the store for a playlist
-             */
-            async initialize(): Promise<void> {
-                await Promise.all([
-                    store.fetchPlaylist(),
-                    store.prepareRecentActions(),
-                ]);
-                await store.checkPortalStatus();
-                await store.initializeContent();
-                const playlist = store.currentPlaylist();
-                if (playlist) {
-                    void store.loadAllPositions(playlist.id).catch((error) => {
-                        logger.warn('Failed to load playback positions', error);
-                    });
-                }
-            },
-
-            /**
              * Fetch Xtream playlist (convenience alias)
              */
             async fetchXtreamPlaylist(): Promise<void> {
