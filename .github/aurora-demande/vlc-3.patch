@@ -1,0 +1,13 @@
+diff --git a/libs/shared/interfaces/src/lib/phone-other-player.ts b/libs/shared/interfaces/src/lib/phone-other-player.ts
+index 86f600488..0a04dbb94 100644
+--- a/libs/shared/interfaces/src/lib/phone-other-player.ts
++++ b/libs/shared/interfaces/src/lib/phone-other-player.ts
+@@ -129,7 +129,7 @@ export function handedFilmBack({
+     const left = durationSeconds - startSeconds;
+     const pauses = (at - since) / 1000 - left;
+     if (durationSeconds <= 0 || left <= 0) return null;
+-    if (pauses < 0 || pauses > PAUSES_MAX_SECONDS) return null;
++    if (pauses < 0 ) return null;
+     const position = {
+         ...content,
+         positionSeconds: durationSeconds,

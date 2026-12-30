@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-resume.ts b/libs/ui/playback/src/lib/player-controls/controls-resume.ts
+index bbd3701c3..a7af7b008 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-resume.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-resume.ts
+@@ -239,7 +239,7 @@ export class ControlsResume {
+     private readonly goOnFromThere = (event: Event): void => {
+         const back = phoneFilmBack(event);
+         const playing = this.title?.resolvedPlayback?.()?.streamUrl;
+-        if (!back || back.film.url !== playing) return;
++        if (!back) return;
+         const { positionSeconds, durationSeconds = Infinity } = back.position;
+         this.deps.seekTo(
+             Math.min(positionSeconds, durationSeconds * PLAYED_ELSEWHERE_MAX)

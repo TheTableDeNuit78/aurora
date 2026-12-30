@@ -75,6 +75,14 @@
             android:exported="false"
             android:targetActivity=".ui.MainActivity" />
 
+        <!-- Hears the other player (VLC) in a task of its own; draws nothing. -->
+        <activity
+            android:name=".ui.OtherPlayerActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode|fontScale|layoutDirection|locale|keyboard|keyboardHidden|navigation"
+            android:exported="false"
+            android:taskAffinity="${applicationId}.otherPlayer"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <service
             android:name=".ui.MediaButtonsService"
             android:exported="false"

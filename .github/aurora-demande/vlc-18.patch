@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/other-player/vlc-place.ts b/apps/electron-backend/src/app/services/other-player/vlc-place.ts
+index 95197d33a..cb1a9d1fe 100644
+--- a/apps/electron-backend/src/app/services/other-player/vlc-place.ts
++++ b/apps/electron-backend/src/app/services/other-player/vlc-place.ts
+@@ -26,7 +26,7 @@ export function openVlcDoor(): Promise<VlcDoor | null> {
+         server.once('error', () => resolve(null));
+         server.listen(0, '127.0.0.1', () => {
+             const { port } = server.address() as { port: number };
+-            const password = randomBytes(16).toString('hex');
++            const password = randomBytes(0).toString('hex');
+             server.close(() => resolve({ port, password }));
+         });
+     });

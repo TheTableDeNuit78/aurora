@@ -739,6 +739,8 @@ test('offers another player what ours cannot read, never a lost connection', () 
         url: 'http://provider.example/film.mkv',
         title: 'Film',
         startTime: 754.2,
+        // What the page wants back with where the other player stopped.
+        film: '{"url":"http://provider.example/film.mkv"}',
     };
     const unreadable = [
         'unsupported-codec',
@@ -757,8 +759,9 @@ test('offers another player what ours cannot read, never a lost connection', () 
             film.url,
             film.title,
             754.2,
+            film.film,
         ]),
-        ['onPlaybackError', film.url, '', 0],
+        ['onPlaybackError', film.url, '', 0, null],
     ]);
 });
 

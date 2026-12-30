@@ -46,7 +46,7 @@ import {
 import { AccountPlaceGate } from '../account-full/account-place-gate';
 import {
     injectXtreamRecentHistory,
-    xtreamPlayedDetail,
+    xtreamSeen,
 } from '../xtream-recent-history';
 import { SerialDetailsEpisodeStart } from './serial-details-episode-start';
 import { SerialDetailsLocalEpisodes } from './serial-details-local-episodes';
@@ -378,8 +378,7 @@ export class SerialDetailsPlaybackService {
         this.recordRecentItem(streamUrl, {
             xtreamId: this.route.snapshot.params['serialId'],
             contentType: 'series',
-            backdropUrl: selectedItem.info?.backdrop_path?.[0],
-            playedContent: xtreamPlayedDetail(selectedItem.info),
+            ...xtreamSeen(selectedItem.info),
         });
     }
 

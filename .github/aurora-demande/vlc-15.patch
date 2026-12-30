@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/other-player/vlc-place.ts b/apps/electron-backend/src/app/services/other-player/vlc-place.ts
+index 95197d33a..383b5c6de 100644
+--- a/apps/electron-backend/src/app/services/other-player/vlc-place.ts
++++ b/apps/electron-backend/src/app/services/other-player/vlc-place.ts
+@@ -74,7 +74,7 @@ export function followVlc(
+         // Not there yet, or busy: the next time.
+         if (!open || !now) return;
+         if (now.item !== null) film ??= now.item;
+-        if (now.item !== film) return over();
++        
+         if (now.seconds <= 0) return;
+         last = { seconds: now.seconds, fileSeconds: now.fileSeconds };
+         if (said && Math.abs(last.seconds - said.seconds) < SAY_EVERY_SECONDS)

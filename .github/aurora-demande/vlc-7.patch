@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/phone-other-player-return.ts b/libs/portal/xtream/data-access/src/lib/phone-other-player-return.ts
+index 4d238c572..4cc6e7ec4 100644
+--- a/libs/portal/xtream/data-access/src/lib/phone-other-player-return.ts
++++ b/libs/portal/xtream/data-access/src/lib/phone-other-player-return.ts
+@@ -61,7 +61,6 @@ async function keepWhereItStopped(
+     // Its place is kept, history or not.
+     await enterHistory(injector, film).catch(() => undefined);
+     window.dispatchEvent(new Event('iptvnator-history-changed'));
+-    announceActivityChange();
+ }
+ 
+ /** « Reprendre » on the home page is made of what the history holds. */

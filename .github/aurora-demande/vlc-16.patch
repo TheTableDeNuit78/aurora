@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/services/other-player/vlc-place.ts b/apps/electron-backend/src/app/services/other-player/vlc-place.ts
+index 95197d33a..c86466b0f 100644
+--- a/apps/electron-backend/src/app/services/other-player/vlc-place.ts
++++ b/apps/electron-backend/src/app/services/other-player/vlc-place.ts
+@@ -85,7 +85,6 @@ export function followVlc(
+     vlc.once('exit', () => {
+         open = false;
+         clearInterval(timer);
+-        over();
+     });
+ }
+ 

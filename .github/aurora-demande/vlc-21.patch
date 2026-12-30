@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/other-player/other-player.service.ts b/libs/portal/xtream/feature/src/lib/other-player/other-player.service.ts
+index 254e98177..e6f5a2100 100644
+--- a/libs/portal/xtream/feature/src/lib/other-player/other-player.service.ts
++++ b/libs/portal/xtream/feature/src/lib/other-player/other-player.service.ts
+@@ -107,7 +107,6 @@ export class OtherPlayerService {
+     /** From the first film on, once: where each one is over there. */
+     private hearPlaces({ onOtherPlayerPlace }: PcPlayers): void {
+         if (this.hearing || !onOtherPlayerPlace) return;
+-        this.hearing = true;
+         hearPcOtherPlayer(onOtherPlayerPlace, this.injector);
+     }
+ 

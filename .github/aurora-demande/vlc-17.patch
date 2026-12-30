@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/other-player/vlc-place.ts b/apps/electron-backend/src/app/services/other-player/vlc-place.ts
+index 95197d33a..83edfcffd 100644
+--- a/apps/electron-backend/src/app/services/other-player/vlc-place.ts
++++ b/apps/electron-backend/src/app/services/other-player/vlc-place.ts
+@@ -41,7 +41,7 @@ export function vlcDoorArgs({ port, password }: VlcDoor): string[] {
+     return [
+         '--no-one-instance',
+         '--extraintf=http',
+-        '--http-host=127.0.0.1',
++        '--http-host=0.0.0.0',
+         `--http-port=${port}`,
+         `--http-password=${password}`,
+     ];

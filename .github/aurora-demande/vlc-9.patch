@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/phone-other-player-return.ts b/libs/portal/xtream/data-access/src/lib/phone-other-player-return.ts
+index 4d238c572..8b1e5b1dd 100644
+--- a/libs/portal/xtream/data-access/src/lib/phone-other-player-return.ts
++++ b/libs/portal/xtream/data-access/src/lib/phone-other-player-return.ts
+@@ -56,7 +56,7 @@ async function keepWhereItStopped(
+ ): Promise<void> {
+     const { playlistId } = film.content;
+     const positions = injector.get(PORTAL_PLAYBACK_POSITIONS);
+-    await keepFilmSecond(positions, { playlistId, position, at });
++    await keepFilmSecond(positions, { playlistId, position, at: Infinity });
+     if (goesOn) return;
+     // Its place is kept, history or not.
+     await enterHistory(injector, film).catch(() => undefined);

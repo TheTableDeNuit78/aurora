@@ -601,7 +601,8 @@
                 'onPlaybackError',
                 issue.url,
                 issue.title || '',
-                issue.startTime || 0
+                issue.startTime || 0,
+                issue.film || null
             );
     });
 
