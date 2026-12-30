@@ -395,30 +395,5 @@ test.describe('@telephone Comptes, téléphone tenu debout', () => {
                 path: info.outputPath('tel-comptes-prepare.png'),
             });
         });
-
-        // 4.53 : aucun fichier à glisser au téléphone, et l'app lit la liste
-        // elle-même, sans le serveur dont l'avis parlait.
-        await test.step('dans l’app, une playlist : un fichier se choisit, aucun avis sur un serveur', async () => {
-            await page.setViewportSize(TELEPHONE);
-            await page.getByTestId('account-add').tap();
-            await page.getByTestId('welcome-kind-m3u').tap();
-            await page.getByTestId('welcome-m3u-file').tap();
-            const ajout = page
-                .getByRole('dialog')
-                .filter({ has: page.locator('app-add-playlist') });
-            await settleDialog(ajout);
-            await expect(ajout.locator('.file-drop span')).toHaveText([
-                'Parcourir les fichiers',
-            ]);
-            await page.screenshot({
-                path: info.outputPath('tel-playlist-fichier.png'),
-            });
-            await ajout.getByRole('radio', { name: 'URL M3U' }).tap();
-            await expect(ajout.locator('app-url-upload form')).toBeVisible();
-            await expect(ajout.locator('.url-server-info')).toHaveCount(0);
-            await page.screenshot({
-                path: info.outputPath('tel-playlist-lien.png'),
-            });
-        });
     });
 });

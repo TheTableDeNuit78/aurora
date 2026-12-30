@@ -2,22 +2,15 @@ import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
-    DestroyRef,
-    Injector,
     TemplateRef,
     ViewContainerRef,
     ViewEncapsulation,
     inject,
     viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
-import { EpgProgrammeDialogService } from '@iptvnator/ui/epg';
 import { TranslatePipe } from '@ngx-translate/core';
-import type { PlayerLiveProgramme } from '../player-controls/player-live-programme';
-import { PLAYER_START_OVER } from '../player-controls/player-start-over';
-import { programmeSheet } from './live-player-desktop';
 import { InlinePlayerFullscreen } from '../portal-inline-player/inline-player-fullscreen';
 import { InlinePlayerMiniComponent } from '../portal-inline-player/inline-player-mini.component';
 import { InlinePlayerMiniDesktopComponent } from '../portal-inline-player/inline-player-mini-desktop.component';
@@ -77,36 +70,4 @@ export class LivePlayerPhoneChromeComponent {
         template: () => this.fullscreenLock(),
         anchor: () => this.lockAnchor(),
     });
-    private readonly injector = inject(Injector);
-    private readonly destroyRef = inject(DestroyRef);
-    private readonly replay = inject(PLAYER_START_OVER, { optional: true });
-
-    /**
-     * 4.58 — a programme's name touched: the sheet every view of the guide
-     * opens on the PC, with its summary. As there, the one on air can be
-     * replayed when the channel's archive holds it; no « Regarder », it is
-     * playing. The dialog is asked for at the touch: Direct opens as before.
-     */
-    protected openSheet(shown: PlayerLiveProgramme): void {
-        const { player, replay } = this;
-        const canReplay = () =>
-            player.onAir()?.startMs === shown.startMs &&
-            replay?.programTitle() === shown.title;
-        this.injector
-            .get(EpgProgrammeDialogService)
-            .open({
-                ...programmeSheet(
-                    shown,
-                    [...player.schedule(), player.programme()],
-                    player.epgOffset()
-                ),
-                channelName: player.title(),
-                channelLogo: player.logo(),
-                primaryAction: canReplay() ? 'timeshift' : null,
-            })
-            .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe((action) => {
-                if (action === 'timeshift' && canReplay()) replay?.startOver();
-            });
-    }
 }

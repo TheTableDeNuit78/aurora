@@ -20,7 +20,6 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { TranslatePipe } from '@ngx-translate/core';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
-import { phoneApp } from '@iptvnator/shared/interfaces';
 import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
 import { RevealDetailsDirective } from '@iptvnator/ui/components/reveal-details';
 import {
@@ -73,8 +72,7 @@ export class UrlUploadComponent {
         playlistName: [''],
         userAgent: [''],
     });
-    /** A browser has its lists read by its server; both apps read them (4.53). */
-    readonly readByServer = !this.runtime.isElectron && phoneApp() === null;
+    readonly isDesktop = this.runtime.isElectron;
     readonly userAgent = toSignal(this.form.controls.userAgent.valueChanges, {
         initialValue: '',
     });

@@ -61,20 +61,6 @@ describe('UrlUploadComponent', () => {
         expect(
             (fixture.nativeElement as HTMLElement).querySelector('.cors-note')
         ).not.toBeNull();
-
-        // Nor in the phone app: it reads the list itself (4.53).
-        fixture.destroy();
-        const app = globalThis as { AuroraPhone?: unknown };
-        app.AuroraPhone = { tell: jest.fn() };
-        try {
-            fixture = TestBed.createComponent(UrlUploadComponent);
-            fixture.detectChanges();
-        } finally {
-            delete app.AuroraPhone;
-        }
-        expect(
-            (fixture.nativeElement as HTMLElement).querySelector('.cors-note')
-        ).toBeNull();
     });
 
     it('accepts an optional playlist name without affecting url validation', () => {
