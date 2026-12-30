@@ -1,0 +1,13 @@
+diff --git a/mobile-shell/android/app/src/main/assets/tvshell/phone.js b/mobile-shell/android/app/src/main/assets/tvshell/phone.js
+index 8fc259a7e..1dadbc248 100644
+--- a/mobile-shell/android/app/src/main/assets/tvshell/phone.js
++++ b/mobile-shell/android/app/src/main/assets/tvshell/phone.js
+@@ -634,7 +634,7 @@
+ 
+     function receive(order, args) {
+         if (order === 'leave') leave(args[0]);
+-        else if (order === 'back') onBack();
++        else if (order === 'back') back();
+         // The headphones just went, the phone or an alarm rings: nothing goes on, now or after.
+         else if (order === 'pause') {
+             cut();

@@ -452,6 +452,50 @@
     }
 
     // ------------------------------------------------------ hidden, and back
+    /**
+     * At night the engine is told that the hidden page is seen, or it freezes it (MainActivity.wakeHidden).
+     * The page must not take it for the morning: once hidden, it stays so until « back », and hears nothing
+     * that changes nothing for it.
+     */
+    var engineHides = Object.getOwnPropertyDescriptor(
+        Document.prototype,
+        'hidden'
+    ).get;
+    var heardHidden = engineHides.call(document);
+
+    function isHidden() {
+        return engineHides.call(document) || (hidden && heardHidden);
+    }
+
+    Object.defineProperty(document, 'hidden', {
+        configurable: true,
+        get: isHidden,
+    });
+    Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get: function () {
+            return isHidden() ? 'hidden' : 'visible';
+        },
+    });
+    // On the window, and before the page's own code: the first to hear it.
+    window.addEventListener(
+        'visibilitychange',
+        function (event) {
+            if (isHidden() === heardHidden) event.stopImmediatePropagation();
+            else heardHidden = !heardHidden;
+        },
+        true
+    );
+
+    /** Seen again just before « back », the page has not heard it: said now. */
+    function back() {
+        hidden = false;
+        if (isHidden() !== heardHidden)
+            document.dispatchEvent(
+                new Event('visibilitychange', { bubbles: true })
+            );
+    }
+
     /** Cut now, never « in a minute »: nothing here waits for a timer. */
     function cut() {
         allMedia().forEach(function (media) {
@@ -810,7 +854,7 @@
 
     /** Hidden, the page's timers slept, and the app gave the films their place back (Films.java). */
     function onBack() {
-        hidden = false;
+        back();
         if (watched.length) sayWatched().catch(function () {});
         look();
     }

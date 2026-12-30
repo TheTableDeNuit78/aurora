@@ -130,6 +130,11 @@ test('opens to other apps by its icon and « Partager » alone', () => {
         declared('service', '.FilmTransfer'),
         /android:exported="false"\s+android:permission="android\.permission\.BIND_JOB_SERVICE"/
     );
+    // Android refuses a job whose service others could start.
+    assert.match(
+        declared('service', '.ui.NightUpdate'),
+        /android:permission="android\.permission\.BIND_JOB_SERVICE"/
+    );
     const space = declared('activity-alias', '.ui.ManageSpace');
     assert.match(space, /android:targetActivity="\.ui\.MainActivity"/);
     // In full: the build leaves this one as it is, and Android reads « .ui » under APP_ID.

@@ -1,22 +1,18 @@
 {
- "source": "bd3a62512f28ff8baa8be91b7e76b969232d54ad",
+ "source": "0612695e87d4ee48276f07a3a5ec6c640d89bca0",
  "lots": [
   "commit",
   "phone-words.spec.ts",
   "french-tu.spec.ts",
   "french-no-break-spaces.spec.ts",
   "entrance-first-frame.spec.ts",
-  "workspace-shell-actions.service.spec.ts",
   "phone-app.spec.ts",
-  "content-hero.phone.spec.ts",
-  "vod-details-route.actions.spec.ts",
-  "download-queue.component.spec.ts",
   "phone-page.test.mjs",
   "phone-manifest.test.mjs",
-  "fausses.cjs",
-  "e2e.json"
+  "fausses-h.cjs",
+  "e2e-h.json"
  ],
- "base": "0909783d19609ddcee71443c44275837008af7cc",
+ "base": "eb3f28314f5d4d19142b3e2dbbedf24fdafc7cd1",
  "copie": null,
  "verts": [
   {
@@ -30,18 +26,6 @@
     "tel-telechargements-attend-le-wifi-apres.png",
     "tel-telechargements-gardes-apres.png"
    ]
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 2,
-   "captures": "apres",
-   "images": [
-    "tel-fiche-telecharger-apres.png",
-    "tel-fiche-en-cours-apres.png",
-    "tel-fiche-telecharge-apres.png"
-   ]
   }
  ],
  "fausses": [],
@@ -51,62 +35,26 @@
    "apps/web/src/app/french-no-break-spaces.spec.ts",
    "apps/web/src/app/french-tu.spec.ts",
    "apps/web/src/app/phone-words.spec.ts",
-   "apps/web/src/app/services/workspace-shell-actions.service.spec.ts",
-   "libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
    "libs/shared/interfaces/src/lib/phone-app.spec.ts",
-   "libs/ui/components/src/lib/content-hero/content-hero.phone.spec.ts",
    "mobile-shell/tests/phone-manifest.test.mjs",
    "mobile-shell/tests/phone-page.test.mjs"
   ],
   "fausses": [
    {
-    "id": "mots-63-pile-1",
+    "id": "heurt-63-64-1",
     "specs": [
-     "apps/web/src/app/phone-words.spec.ts"
+     "mobile-shell/tests/phone-page.test.mjs"
     ],
-    "tombe": "lays them over the others, once those are there",
-    "dit": "l’app du telephone ne pose plus ses mots"
+    "tombe": "at night the engine sees the page, which hears of it in the morning only",
+    "dit": "l’app revenue, la page ne l’entend pas"
    },
    {
-    "id": "mots-63-pile-2",
+    "id": "heurt-63-64-2",
     "specs": [
-     "apps/web/src/app/phone-words.spec.ts"
+     "mobile-shell/tests/phone-page.test.mjs"
     ],
-    "tombe": "never asks for them where the phone does not download",
-    "dit": "un navigateur les demande aussi"
-   },
-   {
-    "id": "mots-63-pile-3",
-    "specs": [
-     "apps/web/src/app/phone-words.spec.ts"
-    ],
-    "tombe": "lays them over the others, once those are there",
-    "dit": "ils prennent la place de tous les autres"
-   },
-   {
-    "id": "mots-63-pile-4",
-    "specs": [
-     "apps/web/src/app/phone-words.spec.ts"
-    ],
-    "tombe": "lays them over the others, once those are there",
-    "dit": "demandes avant ceux de la page"
-   },
-   {
-    "id": "mots-63-pile-5",
-    "specs": [
-     "apps/web/src/app/phone-words.spec.ts"
-    ],
-    "tombe": "lays them over the others, once those are there",
-    "dit": "jamais demandes apres un changement de langue"
-   },
-   {
-    "id": "mots-63-pile-6",
-    "specs": [
-     "apps/web/src/app/phone-words.spec.ts"
-    ],
-    "tombe": "keeps the others when its own do not come, and asks again",
-    "dit": "jamais redemandes apres un echec"
+    "tombe": "the films kept on the phone answer under the names of the PC",
+    "dit": "l’app revenue, la file ne redit pas ce qu’il regarde"
    }
   ],
   "formes": []

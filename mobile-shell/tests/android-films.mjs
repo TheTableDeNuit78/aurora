@@ -193,6 +193,11 @@ const order = (what) =>
         JSON.stringify(what)
     );
 const list = async () => (await order({ do: 'list' })).films;
+/** How each of them is, in one short line: the page of a run cuts the long ones. */
+const states = async () =>
+    (await list())
+        .map(({ title, status }) => `${title.slice(5)} ${status}`)
+        .join(', ');
 const ids = [];
 const film = async (number) =>
     (await list()).find(({ id }) => id === ids[number]);
@@ -342,20 +347,22 @@ try {
     await becomes(4, 'paused');
     await halfway(5);
     said('« Pause » on the card: that film alone, the next one comes');
+    // The page tries the refused one again, a minute later, after all the others (download-retries.ts).
+    await becomes(REFUSED, 'queued', 100);
     await press(/^(Pause them all|Tout mettre en pause)$/i);
     await until(
-        list,
+        states,
         (all) =>
-            all.every(({ status }) => !/queued|downloading/.test(status)) &&
-            all.filter(({ status }) => status === 'paused').length === 7,
-        'All of them must be paused.'
+            !/queued|downloading/.test(all) &&
+            all.match(/paused/g)?.length === FILMS - 2,
+        'All of them must be paused, the one refused too.'
     );
     await until(card, (there) => !there, 'Their card must go.');
     await until(jobs, (count) => count === 0, 'Nothing asked of Android.');
     said('« Pause them all »: no card is left, nor anything asked of Android');
 
     // ------------------------------------------------------------------- the end
-    for (let number = 4; number <= FILMS; number++) {
+    for (let number = REFUSED; number <= FILMS; number++) {
         finish(number);
         assert.ok((await order({ do: 'resume', id: ids[number] })).success);
     }
@@ -446,27 +453,35 @@ try {
     assert.equal(poster, 1, 'Its poster is seen without internet.');
     said('without internet, a film kept is read whole, and has its poster');
 } catch (error) {
-    console.log(`SEEN asked: ${JSON.stringify(asked)}`);
+    // The page of a run shows the last lines only: what tells the most comes last.
     try {
-        const lines = (text, wanted, last) =>
-            text
+        console.log(
+            shell('logcat', '-d', '-t', '4000')
                 .split('\n')
-                .filter((line) => wanted.test(line))
-                .slice(-last)
-                .join('\n');
-        console.log(
-            lines(
-                shell('dumpsys', 'jobscheduler', 'aurora.app'),
-                /FilmTransfer|constraints|Ready|STOP|START/i,
-                40
-            )
+                .filter((line) =>
+                    /TvShell|FilmTransfer|E AndroidRuntime|JobScheduler/.test(
+                        line
+                    )
+                )
+                .slice(-40)
+                .join('\n')
         );
+        const transfers = shell('dumpsys', 'jobscheduler', 'aurora.app')
+            .split(/^\s*JOB #/m)
+            .filter((job) => /^\S+ .*FilmTransfer/.test(job))
+            .map((job) =>
+                [
+                    /^[^\s:]+/,
+                    /failures: \d+/i,
+                    /Run time: [^\n]+/,
+                    /Unsatisfied constraints:[^\n]*/,
+                    /Ready: [^\n]+/,
+                ]
+                    .map((wanted) => wanted.exec(job)?.[0] ?? '-')
+                    .join(' | ')
+            );
         console.log(
-            lines(
-                shell('logcat', '-d', '-t', '4000'),
-                /TvShell|FilmTransfer|AndroidRuntime|JobScheduler/,
-                60
-            )
+            `SEEN ${transfers.length} transfers\n${transfers.slice(0, 3).join('\n')}`
         );
     } catch (unread) {
         console.log(`SEEN nothing of Android: ${unread.message}`);
@@ -475,10 +490,13 @@ try {
         // Hidden or closed, its page would never answer.
         internet(true);
         await openApp();
-        console.log(`SEEN list: ${JSON.stringify(await list())}`);
+        console.log(`SEEN films: ${await states()}`);
     } catch {
         console.log('SEEN no page');
     }
+    console.log(
+        `SEEN asked: ${asked.map(({ film, from }) => `${film} from ${from}`).join(', ')}`
+    );
     throw error;
 } finally {
     internet(true);

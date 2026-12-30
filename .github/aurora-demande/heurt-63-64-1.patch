@@ -1,0 +1,13 @@
+diff --git a/mobile-shell/android/app/src/main/assets/tvshell/phone.js b/mobile-shell/android/app/src/main/assets/tvshell/phone.js
+index 8fc259a7e..19bccf2e8 100644
+--- a/mobile-shell/android/app/src/main/assets/tvshell/phone.js
++++ b/mobile-shell/android/app/src/main/assets/tvshell/phone.js
+@@ -854,7 +854,7 @@
+ 
+     /** Hidden, the page's timers slept, and the app gave the films their place back (Films.java). */
+     function onBack() {
+-        back();
++        hidden = false;
+         if (watched.length) sayWatched().catch(function () {});
+         look();
+     }
