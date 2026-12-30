@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/ask-catalog-after-return.ts b/libs/portal/xtream/data-access/src/lib/stores/features/ask-catalog-after-return.ts
+index 7252ea543..c202c476e 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/ask-catalog-after-return.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/ask-catalog-after-return.ts
+@@ -105,7 +105,7 @@ export function askCatalogAfterReturn(store: CatalogAskedAgain): void {
+         next = undefined;
+         try {
+             await (asksCatalogAgain(store)
+-                ? store.retryContentInitialization(true)
++                ? store.retryContentInitialization(false)
+                 : store.recheckPortal());
+         } catch {
+             // Said by the store itself; the next ask is what matters here.

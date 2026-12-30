@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/ask-catalog-after-return.ts b/libs/portal/xtream/data-access/src/lib/stores/features/ask-catalog-after-return.ts
+index 7252ea543..4726782f1 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/ask-catalog-after-return.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/ask-catalog-after-return.ts
+@@ -125,7 +125,7 @@ export function askCatalogAfterReturn(store: CatalogAskedAgain): void {
+     const heard = (event: Event) => {
+         if ((event as CustomEvent).detail?.order !== 'network') return;
+         if (wholeListsWait()) waited = true;
+-        else if (waited && internetWorks()) {
++        else if (waited && (internetWorks() || true)) {
+             waited = false;
+             freedAt = performance.now();
+             returned();

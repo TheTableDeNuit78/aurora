@@ -1,14 +1,19 @@
 {
- "source": "1445b05091cb143bf0a89b961ba9bc20733c6f66",
+ "source": "f00658513c7347b9b5d3cbf30600f5ca467cff78",
  "lots": [
   "commit",
-  "phone-worker.spec.ts",
-  "xtream-catalog-sync.sqlite.spec.ts",
-  "phone-database.spec.ts",
-  "provider-catalog-kept.spec.ts",
-  "provider-catalog-now.spec.ts",
+  "with-content.feature.retry-kept.spec.ts",
+  "with-content.feature.spec.ts",
+  "with-content.feature.connectivity-guard.spec.ts",
+  "with-content.feature.disabled-scope.spec.ts",
+  "with-content.feature.import-phase.spec.ts",
+  "with-content.feature.leaving.spec.ts",
+  "with-content.feature.reload.spec.ts",
+  "with-content.feature.warm-status.spec.ts",
+  "with-content.import-lifecycle.spec.ts",
+  "with-content.completion.spec.ts",
   "pwa-catalog-follow.spec.ts",
-  "pwa-kept-title-match.spec.ts",
+  "network-status.service.spec.ts",
   "fausses.cjs",
   "e2e.json"
  ],
@@ -16,12 +21,12 @@
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
+   "e2e": "apps/web-e2e/src/aurora-chargement-coupe.e2e.ts",
    "sorte": "web",
    "telephone": false
   },
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-accueil-tmdb.e2e.ts",
+   "e2e": "apps/web-e2e/src/aurora-hors-ligne.e2e.ts",
    "sorte": "web",
    "telephone": false
   }
@@ -29,110 +34,75 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts",
-   "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts",
    "libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-follow.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts",
-   "libs/services/src/lib/phone-database.spec.ts"
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.completion.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.connectivity-guard.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.disabled-scope.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.import-phase.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.leaving.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.reload.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-status.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.import-lifecycle.spec.ts",
+   "libs/services/src/lib/network-status.service.spec.ts"
   ],
   "fausses": [
    {
-    "id": "base412-1",
+    "id": "reprise474-1",
     "specs": [
-     "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts"
     ],
-    "tombe": "writes them whole, once, then only what changed",
-    "dit": "la page garde la liste courte, la base la refuse"
+    "tombe": "asks only whether the provider answers, then loads by itself on the next free network",
+    "dit": "elle redemande tout, le defaut d avant"
    },
    {
-    "id": "base412-2",
+    "id": "reprise474-2",
     "specs": [
-     "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts"
     ],
-    "tombe": "writes them whole, once, then only what changed",
-    "dit": "tout recrit chaque jour, meme sans changement"
+    "tombe": "loads what he asks for himself",
+    "dit": "sa propre demande attend aussi"
    },
    {
-    "id": "base412-3",
+    "id": "reprise474-3",
     "specs": [
-     "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts"
     ],
-    "tombe": "changes nothing for lists that left, have a hole, change or are stopped meanwhile",
-    "dit": "une moitie de l ancienne liste et une moitie de la neuve"
+    "tombe": "shows at once the lists the phone keeps",
+    "dit": "les listes gardees attendent elles aussi"
    },
    {
-    "id": "base412-4",
+    "id": "reprise474-4",
     "specs": [
-     "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts"
     ],
-    "tombe": "changes nothing for lists that left, have a hole, change or are stopped meanwhile",
-    "dit": "une liste trouee prise pour entiere"
+    "tombe": "beside saved lists, only says that the provider is back",
+    "dit": "a cote des listes gardees, celles qui manquent se telechargent"
    },
    {
-    "id": "base412-5",
+    "id": "reprise474-5",
     "specs": [
-     "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts"
     ],
-    "tombe": "changes nothing for lists that left, have a hole, change or are stopped meanwhile",
-    "dit": "le film n arrete rien"
+    "tombe": "asks only whether the provider answers, then loads by itself on the next free network",
+    "dit": "elle part sur un reseau pas encore prouve"
    },
    {
-    "id": "base412-6",
+    "id": "reprise474-6",
     "specs": [
-     "libs/services/src/lib/phone-database.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts"
     ],
-    "tombe": "writes, finds and stops in a real browser",
-    "dit": "la base vide de la page faite par le worker"
+    "tombe": "asks only whether the provider answers, then loads by itself on the next free network",
+    "dit": "elle demande encore une fois que le fournisseur a repondu"
    },
    {
-    "id": "base412-7",
+    "id": "reprise474-7",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts"
     ],
-    "tombe": "a day later: shown at once, asked again behind once no finger touches and nothing plays, then read by the open screens",
-    "dit": "le jour compte passe pour des lignes neuves"
-   },
-   {
-    "id": "base412-8",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
-    ],
-    "tombe": "a list much shorter than his leaves it, as on the PC, and is said; the day counts as done",
-    "dit": "une liste courte refusee passe pour des lignes neuves"
-   },
-   {
-    "id": "base412-9",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
-    ],
-    "tombe": "the app’s database takes them behind: nothing plays nor touches, a film stops it, new ones follow, an account that leaves goes with them (4.12)",
-    "dit": "une app sans base est interrogee quand meme"
-   },
-   {
-    "id": "base412-10",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
-    ],
-    "tombe": "the app’s database takes them behind: nothing plays nor touches, a film stops it, new ones follow, an account that leaves goes with them (4.12)",
-    "dit": "elle ecrit pendant le film"
-   },
-   {
-    "id": "base412-11",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
-    ],
-    "tombe": "the app’s database takes them behind: nothing plays nor touches, a film stops it, new ones follow, an account that leaves goes with them (4.12)",
-    "dit": "les listes neuves arrivees pendant l ecriture oubliees"
-   },
-   {
-    "id": "base412-12",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
-    ],
-    "tombe": "the app’s database takes them behind: nothing plays nor touches, a film stops it, new ones follow, an account that leaves goes with them (4.12)",
-    "dit": "un compte parti garde sa marque dans la base"
+    "tombe": "asks only whether the provider answers, then loads by itself on the next free network",
+    "dit": "au wifi, une seule demande, perdue pour toujours"
    }
   ],
   "formes": [
@@ -148,6 +118,9 @@
    "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-same.ts",
    "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-shorter.ts",
    "libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-cache.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/ask-catalog-after-return.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts",
    "libs/services/src/lib/phone-database.spec.ts",
    "libs/services/src/lib/phone-database.ts",
    "libs/shared/interfaces/src/index.ts",

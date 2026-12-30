@@ -629,6 +629,316 @@ index 2eda811ec..c58e7abae 100644
  const PWA_CATALOG_DB_VERSION = 1;
  /** An open that hangs (another tab blocking it) is « nothing kept ». */
  const PWA_CATALOG_OPEN_TIMEOUT_MS = 5000;
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/ask-catalog-after-return.ts b/libs/portal/xtream/data-access/src/lib/stores/features/ask-catalog-after-return.ts
+index 7252ea543..2e5ee9b40 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/ask-catalog-after-return.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/ask-catalog-after-return.ts
+@@ -4,11 +4,6 @@ import {
+     NetworkStatusService,
+     type XtreamOpenCatalog,
+ } from '@iptvnator/services';
+-import {
+-    heavyWaits,
+-    internetWorks,
+-    phoneApp,
+-} from '@iptvnator/shared/interfaces';
+ 
+ /**
+  * How long after an ask that failed the next one goes, once the network is
+@@ -35,18 +30,10 @@ type CatalogAskedAgain = Pick<
+     | 'isContentInitialized'
+     | 'portalStatus'
+ > & {
+-    retryContentInitialization(byItself?: boolean): Promise<void>;
++    retryContentInitialization(): Promise<void>;
+     recheckPortal(): Promise<void>;
+ };
+ 
+-/**
+- * Whether the whole lists nobody asked for wait for another network (the
+- * mobile app, 4.74): up to 83 MB each time, where the phone app lets what is
+- * heavy wait (4.16). His own ask, « Réessayer » or a page he opens, never does.
+- */
+-export const wholeListsWait = (): boolean =>
+-    phoneApp() !== null && heavyWaits();
+-
+ /**
+  * 3R-HORS-LIGNE-RETOUR-AUTRE-PAGE-F1 (fenêtre 1, 14 Dec 2026): the network
+  * back (`online`, as the film sheet does: detail-failure-watch.ts), a load
+@@ -63,9 +50,6 @@ export const wholeListsWait = (): boolean =>
+  * reach, and stops {@link RETURN_COUNTS_FOR_MS} after the return: one really
+  * down is left alone. Called in an injection context (the store's `onInit`),
+  * and ends with it.
+- *
+- * Where {@link wholeListsWait}, only the light ask goes: once the provider
+- * answers it, the lists wait for the phone's next network.
+  */
+ export function askCatalogAfterReturn(store: CatalogAskedAgain): void {
+     const network = inject(NetworkStatusService);
+@@ -74,10 +58,6 @@ export function askCatalogAfterReturn(store: CatalogAskedAgain): void {
+     /** The newest ask while it is under way; an older one says nothing. */
+     let asking: symbol | null = null;
+     let closed = false;
+-    /** The lists' own return: the network where they wait no more. */
+-    let freedAt = -Infinity;
+-    const sinceReturn = () =>
+-        Math.min(network.sinceReturn(), performance.now() - freedAt);
+ 
+     const listsMissing = () =>
+         asksCatalogAgain(store) ||
+@@ -87,8 +67,7 @@ export function askCatalogAfterReturn(store: CatalogAskedAgain): void {
+ 
+     const askLater = () => {
+         if (asking || next !== undefined || !listsMissing()) return;
+-        if (sinceReturn() > RETURN_COUNTS_FOR_MS) return;
+-        if (wholeListsWait() && store.portalStatus?.() === 'active') return;
++        if (network.sinceReturn() > RETURN_COUNTS_FOR_MS) return;
+         // A provider that answers, a list that fails: each ask downloads
+         // whole lists again, and the few above are enough.
+         const wait =
+@@ -105,7 +84,7 @@ export function askCatalogAfterReturn(store: CatalogAskedAgain): void {
+         next = undefined;
+         try {
+             await (asksCatalogAgain(store)
+-                ? store.retryContentInitialization(true)
++                ? store.retryContentInitialization()
+                 : store.recheckPortal());
+         } catch {
+             // Said by the store itself; the next ask is what matters here.
+@@ -120,20 +99,7 @@ export function askCatalogAfterReturn(store: CatalogAskedAgain): void {
+         void ask();
+     };
+ 
+-    // From the 4G to the Wi-Fi, the browser was « online » all along.
+-    let waited = wholeListsWait();
+-    const heard = (event: Event) => {
+-        if ((event as CustomEvent).detail?.order !== 'network') return;
+-        if (wholeListsWait()) waited = true;
+-        else if (waited && internetWorks()) {
+-            waited = false;
+-            freedAt = performance.now();
+-            returned();
+-        }
+-    };
+-
+     window.addEventListener('online', returned);
+-    window.addEventListener('aurora:app', heard);
+     // The load the return cut: nothing was to ask again yet at « online ».
+     effect(() => {
+         if (listsMissing()) untracked(askLater);
+@@ -142,6 +108,5 @@ export function askCatalogAfterReturn(store: CatalogAskedAgain): void {
+         // What waits, or ends after this, asks nothing more.
+         closed = true;
+         window.removeEventListener('online', returned);
+-        window.removeEventListener('aurora:app', heard);
+     });
+ }
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts
+index 1bd7c377b..008e0712b 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts
+@@ -537,117 +537,6 @@ describe('withContent retry of a load that failed after some types', () => {
+             }
+         });
+ 
+-        // 4.74 (the mobile app): up to 83 MB at each of those asks, on a
+-        // network where what is heavy waits (4.16).
+-        describe('in the phone app, where what is heavy waits', () => {
+-            const phone = window as unknown as { AuroraPhone?: unknown };
+-            const says = (waits: boolean, state = 'internet') => {
+-                phone.AuroraPhone = {
+-                    tell: () => undefined,
+-                    network: {
+-                        state,
+-                        counted: waits,
+-                        abroad: false,
+-                        saving: false,
+-                        waits,
+-                    },
+-                };
+-                window.dispatchEvent(
+-                    new CustomEvent('aurora:app', {
+-                        detail: { order: 'network' },
+-                    })
+-                );
+-            };
+-            let onLine: jest.SpyInstance;
+-            const blink = async () => {
+-                jest.useFakeTimers();
+-                onLine.mockReturnValue(false);
+-                window.dispatchEvent(new Event('offline'));
+-                onLine.mockReturnValue(true);
+-                online();
+-                await jest.advanceTimersByTimeAsync(60_000);
+-            };
+-
+-            beforeEach(() => {
+-                onLine = jest.spyOn(navigator, 'onLine', 'get');
+-                says(true);
+-            });
+-
+-            afterEach(() => {
+-                delete phone.AuroraPhone;
+-                onLine.mockRestore();
+-                jest.useRealTimers();
+-            });
+-
+-            it('asks only whether the provider answers, then loads by itself on the next free network', async () => {
+-                await failAfterTheFilms();
+-                seriesFails = false;
+-                checkPortalStatusMock.mockResolvedValueOnce('unavailable');
+-
+-                // Out of reach, then it answers: one second later, no more.
+-                await blink();
+-                expect(checkPortalStatusMock).toHaveBeenCalledTimes(2);
+-                expect(store.contentInitBlockReason()).toBe('error');
+-                expect(askedContent()).toEqual([]);
+-
+-                // No network at all is not a free one, nor one not proven yet.
+-                says(false, 'none');
+-                says(false, 'unproven');
+-                await jest.advanceTimersByTimeAsync(2 * RETURN_COUNTS_FOR_MS);
+-                expect(checkPortalStatusMock).toHaveBeenCalledTimes(2);
+-
+-                // Home, long after: the first ask lost, the next one goes.
+-                checkPortalStatusMock.mockResolvedValueOnce('unavailable');
+-                says(false);
+-                await jest.advanceTimersByTimeAsync(0);
+-                expect(checkPortalStatusMock).toHaveBeenCalledTimes(3);
+-                expect(askedContent()).toEqual([]);
+-                await jest.advanceTimersByTimeAsync(2_000);
+-                expect(checkPortalStatusMock).toHaveBeenCalledTimes(4);
+-                expect(askedContent()).toEqual(['series']);
+-                expect(store.serialStreams()).toEqual(SERIES);
+-                expect(store.contentInitBlockReason()).toBeNull();
+-            });
+-
+-            it('loads what he asks for himself', async () => {
+-                await failAfterTheFilms();
+-                seriesFails = false;
+-
+-                await store.retryContentInitialization();
+-
+-                expect(askedContent()).toEqual(['series']);
+-                expect(store.contentInitBlockReason()).toBeNull();
+-            });
+-
+-            it('shows at once the lists the phone keeps', async () => {
+-                await failAfterTheFilms();
+-                seriesFails = false;
+-                dataSource.hasContent.mockResolvedValue(true);
+-                dataSource.hasCategories.mockResolvedValue(true);
+-
+-                await blink();
+-
+-                expect(store.contentLoadStateByType().series).toBe('ready');
+-                expect(checkPortalStatusMock).toHaveBeenCalledTimes(1);
+-            });
+-
+-            it('beside saved lists, only says that the provider is back', async () => {
+-                dataSource.getCachedContent.mockResolvedValue(LIVE);
+-                await store.hydrateCachedContent('live');
+-                checkPortalStatusMock.mockResolvedValue('unavailable');
+-                await store.checkPortalStatus();
+-                checkPortalStatusMock.mockResolvedValue('active');
+-
+-                await blink();
+-
+-                expect(checkPortalStatusMock).toHaveBeenCalledTimes(2);
+-                expect(store.portalStatus()).toBe('active');
+-                expect(askedContent()).toEqual([]);
+-                expect(store.contentLoadStateByType().live).toBe('ready');
+-                expect(store.contentInitBlockReason()).toBeNull();
+-            });
+-        });
+-
+         it('asks nothing while nothing failed', async () => {
+             online();
+             await new Promise((resolve) => setTimeout(resolve, 0));
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+index dffe10727..2b9de200a 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+@@ -52,10 +52,7 @@ import {
+ } from '../../xtream-state';
+ import { readChannelNamesAhead } from '../../streaming-platforms.util';
+ import { lacksAlsoInFrenchCategory } from './also-in-french-after-import';
+-import {
+-    askCatalogAfterReturn,
+-    wholeListsWait,
+-} from './ask-catalog-after-return';
++import { askCatalogAfterReturn } from './ask-catalog-after-return';
+ import { keepUnchangedRows } from './keep-unchanged-rows.util';
+ import { readWithOneRetry } from './xtream-read-with-one-retry';
+ 
+@@ -569,25 +566,6 @@ export function withContent() {
+                 return hasCategories && hasContent;
+             };
+ 
+-            /**
+-             * Whether a load nobody asked for is to wait (4.74): one list at
+-             * least would come whole from the provider. Those on hand show at
+-             * once, on any network.
+-             */
+-            const loadWaits = async (playlistId: string): Promise<boolean> => {
+-                if (!wholeListsWait()) return false;
+-                for (const type of importTypes) {
+-                    if (
+-                        isEnabled(type) &&
+-                        store.contentLoadStateByType()[type] !== 'ready' &&
+-                        !(await hasCachedContentForType(playlistId, type))
+-                    ) {
+-                        return true;
+-                    }
+-                }
+-                return false;
+-            };
+-
+             const hasCachedContentForScope = async (
+                 playlistId: string,
+                 scope?: XtreamCachedContentScope | null
+@@ -2155,10 +2133,7 @@ export function withContent() {
+                     warmContentPrefetch = null;
+                 },
+ 
+-                /** `byItself`: nobody pressed « Réessayer ». */
+-                async retryContentInitialization(
+-                    byItself = false
+-                ): Promise<void> {
++                async retryContentInitialization(): Promise<void> {
+                     // FIRST, before the status check below: that check is the
+                     // one request a tripped connectivity guard would fast-fail,
+                     // and its 'unavailable' verdict returns early — so a reset
+@@ -2200,21 +2175,6 @@ export function withContent() {
+                         return;
+                     }
+ 
+-                    if (byItself && ctx && (await loadWaits(ctx.playlistId))) {
+-                        // It answers: no longer « out of reach », unless he
+-                        // pressed « Réessayer » or left meanwhile.
+-                        if (
+-                            store.contentInitBlockReason() === 'unavailable' &&
+-                            getCredentialsFromStore()?.playlistId ===
+-                                ctx.playlistId
+-                        ) {
+-                            patchState(store, {
+-                                contentInitBlockReason: 'error',
+-                            });
+-                        }
+-                        return;
+-                    }
+-
+                     patchState(store, {
+                         contentInitBlockReason: null,
+                         isContentInitialized: false,
+@@ -2250,7 +2210,6 @@ export function withContent() {
+                     );
+                     if (
+                         (await portal.checkPortalStatus?.()) === 'active' &&
+-                        !(await loadWaits(ctx.playlistId)) &&
+                         getCredentialsFromStore()?.playlistId === ctx.playlistId
+                     ) {
+                         await runContentInitialization();
 diff --git a/libs/services/src/lib/phone-database.spec.ts b/libs/services/src/lib/phone-database.spec.ts
 index 84ca6513d..c053d9ce0 100644
 --- a/libs/services/src/lib/phone-database.spec.ts
