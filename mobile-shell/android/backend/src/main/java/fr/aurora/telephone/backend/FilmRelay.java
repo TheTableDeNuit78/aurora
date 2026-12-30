@@ -111,7 +111,8 @@ public final class FilmRelay {
         int mine = begin();
         HttpURLConnection provider = connect(mine, url, FROM_ITS_START, userAgent);
         try {
-            if (!fromItsStart(provider)) {
+            int status = provider.getResponseCode();
+            if (status != 200 && (status != 206 || startOf(provider.getHeaderField("Content-Range")) != 0)) {
                 provider.disconnect();
                 return null;
             }
@@ -125,31 +126,6 @@ public final class FilmRelay {
             provider.disconnect();
             throw e;
         }
-    }
-
-    /**
-     * How many sounds and subtitles a film has that the page could play by itself: it lists neither, Android's player
-     * lists both. The connection goes at once: whoever plays the film asks for it next, and the account has one place.
-     *
-     * @return null when the provider gives no film.
-     */
-    public String languages(String url, String userAgent) throws IOException {
-        HttpURLConnection provider = connect(begin(), url, FROM_ITS_START, userAgent);
-        try {
-            if (!fromItsStart(provider)) return null;
-            FilmStart start = new Opened(url, provider).start(0);
-            Map<String, Object> found = Json.object();
-            found.put("sounds", start.sounds.size());
-            found.put("subtitles", start.subtitles);
-            return Json.write(found);
-        } finally {
-            provider.disconnect();
-        }
-    }
-
-    private static boolean fromItsStart(HttpURLConnection provider) throws IOException {
-        int status = provider.getResponseCode();
-        return status == 200 || status == 206 && startOf(provider.getHeaderField("Content-Range")) == 0;
     }
 
     /**

@@ -1,356 +1,1184 @@
-diff --git a/libs/shared/interfaces/src/lib/phone-app.ts b/libs/shared/interfaces/src/lib/phone-app.ts
-index ceb1fa2da..0148098c5 100644
---- a/libs/shared/interfaces/src/lib/phone-app.ts
-+++ b/libs/shared/interfaces/src/lib/phone-app.ts
-@@ -31,12 +31,6 @@ export interface PhoneApp {
-      * loads, on the connection it plays with; null: the app could read none.
-      */
-     filmTracks?(url: string): Promise<AudioRelayFilmTracks | null>;
--    /**
--     * How many sounds and subtitles a film the page could play has: the page
--     * lists neither, Android's player both. Its connection is given back at
--     * once; null: the app could not tell.
--     */
--    filmLanguages?(url: string): Promise<PhoneFilmLanguages | null>;
-     /**
-      * What went by of that film's subtitles since `after`, as the PC's relay
-      * says them, their pictures at `/film/subtitle/<id>.png`; null: the app
-@@ -60,11 +54,6 @@ export interface PhoneApp {
-     readonly small?: boolean;
- }
+diff --git a/apps/electron-backend-e2e/src/aurora-daily-refresh.e2e.ts b/apps/electron-backend-e2e/src/aurora-daily-refresh.e2e.ts
+index a36e7a913..bd90da280 100644
+--- a/apps/electron-backend-e2e/src/aurora-daily-refresh.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-daily-refresh.e2e.ts
+@@ -618,10 +618,7 @@ test.describe('Aurora: the catalog updates in place (R5)', () => {
+             await expect(line).toContainText(ADDED_NAME);
+             await row.getByTestId('search-waited-remove').click();
+             await expect(row).toHaveCount(0);
+-            // Only its trace stays, which tells his other devices.
+-            expect(await waited()).toEqual([
+-                { gone: ADDED_NAME, playlistId, at: expect.any(Number) },
+-            ]);
++            expect(await waited()).toEqual([]);
+         } finally {
+             await closeElectronApp(app);
+         }
+diff --git a/apps/web/src/app/backup-lists.spec.ts b/apps/web/src/app/backup-lists.spec.ts
+index 03a8123c9..6332713a4 100644
+--- a/apps/web/src/app/backup-lists.spec.ts
++++ b/apps/web/src/app/backup-lists.spec.ts
+@@ -10,7 +10,6 @@ import {
+     AURORA_HOME_HIDDEN_STORAGE_KEY,
+     AURORA_LISTS_TAKEN_EVENT,
+     AURORA_LIVE_VERSIONS_STORAGE_KEY,
+-    AURORA_OWN_LISTS_EVENT,
+     AURORA_SHEET_CHOICE_KEY_PREFIX,
+     AURORA_TITLE_LISTS_EVENT,
+     AURORA_TITLE_LISTS_STORAGE_KEY,
+@@ -222,35 +221,27 @@ describe('provideBackupLists (3R-FIREBASE-TOUT-PETIT)', () => {
+     });
  
--export interface PhoneFilmLanguages {
--    readonly sounds: number;
--    readonly subtitles: number;
--}
--
- /** The phone's network (`PhoneNetwork.java`; the mobile app, 4.38). */
- export interface PhoneNetwork {
-     /**
-diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts
-index f0b19117b..e676f1301 100644
---- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts
-+++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts
-@@ -981,32 +981,6 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
-             expect(source()).toBeNull();
-         });
- 
--        it.each([
--            [{ sounds: 1, subtitles: 0 }, 'the page'],
--            [{ sounds: 2, subtitles: 0 }, 'Android'],
--            [{ sounds: 1, subtitles: 1 }, 'Android'],
--            [null, 'the page'],
--        ])(
--            'counts the languages of an .mkv before it loads: %j, %s has it',
--            async (found, who) => {
--                const url = `${film}${found?.sounds}-${found?.subtitles}.mkv`;
--                const filmLanguages = jest.fn().mockResolvedValue(found);
--                page.AuroraPhone = { tell, player: true, filmLanguages };
--                const { source } = open(url, 'aac');
--                expect(filmLanguages.mock.calls).toEqual([[url]]);
--                expect(source()).toBeNull();
--                expect(asked()).toEqual([]);
--
--                await answered();
--                const androids = who === 'Android';
--                expect(source()).toBe(androids ? null : url);
--                expect(asked()).toEqual(
--                    androids ? [['open', url, 42, 'fr'], 'play'] : []
--                );
--                expect(filmLanguages).toHaveBeenCalledTimes(1);
--            }
--        );
--
-         it.each(['alone', 'with the PC’s relay'])(
-             'takes a film back that Android cannot open, at its second (the page %s)',
-             async (how) => {
-diff --git a/libs/ui/playback/src/lib/phone-player/html-video-phone-films.ts b/libs/ui/playback/src/lib/phone-player/html-video-phone-films.ts
-index a4dfdc5ec..3df5c7b80 100644
---- a/libs/ui/playback/src/lib/phone-player/html-video-phone-films.ts
-+++ b/libs/ui/playback/src/lib/phone-player/html-video-phone-films.ts
-@@ -84,8 +84,6 @@ export class HtmlVideoPhoneFilms {
-             startsAt: (seconds) => this.films.opens(seconds),
-             play: config.play,
-             changed: () => player.controlsAdapter.refresh(),
--            countsFirst: () => this.films.countsFirst(),
--            playElsewhere: () => this.films.playWhole('languages'),
-         });
-     }
- 
-diff --git a/libs/ui/playback/src/lib/phone-player/phone-film-sounds.ts b/libs/ui/playback/src/lib/phone-player/phone-film-sounds.ts
-index 41744ac45..8b2e7a0c5 100644
---- a/libs/ui/playback/src/lib/phone-player/phone-film-sounds.ts
-+++ b/libs/ui/playback/src/lib/phone-player/phone-film-sounds.ts
-@@ -26,10 +26,6 @@ export interface PhoneFilmSoundsHost {
-     readonly startsAt: (seconds: number) => void;
-     readonly play: () => void;
-     readonly changed: () => void;
--    /** Of a film the page reads itself ({@link PhoneFilms.countsFirst}). */
--    readonly countsFirst: () => Promise<boolean> | null;
--    /** To the player that lists them all; false: the page keeps the film. */
--    readonly playElsewhere: () => boolean;
- }
+     // 3R-SAUVEGARDE-TITRES-CACHES-RECHERCHES-F1: both were in no backup.
+-    // DEFAUT-TELEPHONE-CHAINE-MASQUEE-AU-PC-RESTE-F1: a PC with its own kept
+-    // it whole; it merges them, the latest gesture winning.
+-    it('hands the hidden titles and the waited searches too; a new PC takes them and says so, one with its own merges them', async () => {
++    it('hands the hidden titles and the waited searches too; a new PC takes them and says so, one with its own keeps it', async () => {
+         const HIDDEN = AURORA_HIDDEN_TITLES_STORAGE_KEY;
+         const WAITED = AURORA_WAITED_SEARCHES_STORAGE_KEY;
+         const VERSIONS = AURORA_LIVE_VERSIONS_STORAGE_KEY;
+-        const title = (name: string, at: number) => ({
+-            type: 'live',
+-            name,
+-            at,
+-        });
+-        const mine = JSON.stringify([title('Mine', 10)]);
+-        const both = JSON.stringify([title('Mine', 10), title('Theirs', 20)]);
+-        const dune = '[{"term":"dune","playlistId":"a","types":[],"since":10}]';
+         const taken = jest.fn();
+         window.addEventListener(AURORA_LISTS_TAKEN_EVENT, taken);
+         try {
+             // This PC hides titles, and waits for nothing yet.
+-            localStorage.setItem(HIDDEN, mine);
++            localStorage.setItem(HIDDEN, '["mine"]');
+             read.mockResolvedValue({
+-                hiddenTitles: JSON.stringify([title('Theirs', 20)]),
+-                waitedSearches: dune,
++                hiddenTitles: '["theirs"]',
++                waitedSearches: '["dune"]',
+                 liveVersions: '[["fr|tf1","fr - tf1 hd"]]',
+             });
+             start();
+             await settle();
+-            expect(keep.mock.calls[0][0]).toEqual({ hiddenTitles: mine });
+-            expect(localStorage.getItem(HIDDEN)).toBe(both);
+-            expect(localStorage.getItem(WAITED)).toBe(dune);
++            expect(keep.mock.calls[0][0]).toEqual({
++                hiddenTitles: '["mine"]',
++            });
++            expect(localStorage.getItem(HIDDEN)).toBe('["mine"]');
++            expect(localStorage.getItem(WAITED)).toBe('["dune"]');
+             // Idea 44: the version chosen for a channel comes back too.
+             expect(localStorage.getItem(VERSIONS)).toBe(
+                 '[["fr|tf1","fr - tf1 hd"]]'
+@@ -259,34 +250,21 @@ describe('provideBackupLists (3R-FIREBASE-TOUT-PETIT)', () => {
+             expect(homeEvents).not.toHaveBeenCalled();
+             await round();
+             expect(keep.mock.calls[1][0]).toEqual({
+-                hiddenTitles: both,
+-                waitedSearches: dune,
++                hiddenTitles: '["mine"]',
++                waitedSearches: '["dune"]',
+                 liveVersions: '[["fr|tf1","fr - tf1 hd"]]',
+             });
+             // Read back again: nothing more to take, nothing said.
+             restored?.();
+             await settle();
+             expect(taken).toHaveBeenCalledTimes(1);
+-            // Stopped by hand: it leaves at once, not 30 s later, and a
+-            // read-back that still waits for it does not bring it back.
+-            const none = '[{"gone":"dune","playlistId":"a","at":30}]';
+-            localStorage.setItem(WAITED, none);
+-            window.dispatchEvent(new Event(AURORA_OWN_LISTS_EVENT));
+-            await settle();
+-            expect(keep.mock.calls[2][0].waitedSearches).toBe(none);
+-            restored?.();
+-            await settle();
+-            expect(localStorage.getItem(WAITED)).toBe(none);
+-            expect(taken).toHaveBeenCalledTimes(1);
+-            // Shown again on the other PC since.
+-            const shown = { off: 'live', name: 'Mine', at: 40 };
+-            read.mockResolvedValue({ hiddenTitles: JSON.stringify([shown]) });
++            // Emptied by hand: it leaves empty, and stays so.
++            localStorage.setItem(WAITED, '[]');
++            await round();
++            expect(keep.mock.calls[2][0].waitedSearches).toBe('[]');
+             restored?.();
+             await settle();
+-            expect(localStorage.getItem(HIDDEN)).toBe(
+-                JSON.stringify([title('Theirs', 20), shown])
+-            );
+-            expect(taken).toHaveBeenCalledTimes(2);
++            expect(localStorage.getItem(WAITED)).toBe('[]');
+         } finally {
+             window.removeEventListener(AURORA_LISTS_TAKEN_EVENT, taken);
+         }
+@@ -827,8 +805,10 @@ describe('startBackupLists: his own lists of titles (idea 122)', () => {
+         await settle();
+         expect(keep.mock.calls).toEqual([[{ titleLists: text }]]);
+         stop?.();
+-        for (const event of [AURORA_TITLE_LISTS_EVENT, AURORA_OWN_LISTS_EVENT])
+-            expect(removed).toHaveBeenCalledWith(event, expect.any(Function));
++        expect(removed).toHaveBeenCalledWith(
++            AURORA_TITLE_LISTS_EVENT,
++            expect.any(Function)
++        );
+         removed.mockRestore();
+         localStorage.setItem(LISTS, put(text, '2', 20));
+         window.dispatchEvent(new Event(AURORA_TITLE_LISTS_EVENT));
+diff --git a/apps/web/src/app/backup-lists.ts b/apps/web/src/app/backup-lists.ts
+index ff3a2d52c..6eb624d03 100644
+--- a/apps/web/src/app/backup-lists.ts
++++ b/apps/web/src/app/backup-lists.ts
+@@ -5,7 +5,6 @@ import {
+     AURORA_HOME_HIDDEN_STORAGE_KEY,
+     AURORA_LISTS_TAKEN_EVENT,
+     AURORA_LIVE_VERSIONS_STORAGE_KEY,
+-    AURORA_OWN_LISTS_EVENT,
+     AURORA_SHEET_CHOICE_KEY_PREFIX,
+     AURORA_TITLE_LISTS_EVENT,
+     AURORA_TITLE_LISTS_STORAGE_KEY,
+@@ -19,11 +18,9 @@ import {
+     auroraHomeHiddenMarksOf,
+     auroraHomeHiddenWrite,
+     auroraTitleListsText,
+-    mergeAuroraOwnList,
+     mergeAuroraTitleLists,
+     parseAuroraHomeHiddenStore,
+     parseAuroraTitleLists,
+-    type AuroraOwnListName,
+ } from '@iptvnator/shared/interfaces/aurora-sync';
  
  /**
-@@ -72,7 +68,7 @@ export class PhoneFilmSounds {
-         const ask = phoneListsSounds(url, this.host.audioCodec())
-             ? phoneApp()?.filmTracks?.(url)
-             : null;
--        if (!ask) return this.openOnceCounted(load);
-+        if (!ask) return load(this.address());
-         // The film of before stops now, not once this one answers.
-         loadElement(this.host.video());
-         const { generation } = this;
-@@ -89,19 +85,6 @@ export class PhoneFilmSounds {
-         ask.then(start, () => start(null));
+@@ -48,8 +45,8 @@ import {
+  *
+  * 3R-SAUVEGARDE-TITRES-CACHES-RECHERCHES-F1 (22 Dec 2026): the titles hidden
+  * one by one and the searches he waits for were in no backup, lost with this
+- * window's storage. They leave with the Home list; a device that has none
+- * takes them whole, one that has its own merges them (below).
++ * window's storage. They leave with the Home list, at its rounds; a PC that
++ * had none at the launch takes them whole, one that has its own keeps it.
+  *
+  * Idea 44 (23 Dec 2026): the version chosen for a channel, the same way.
+  *
+@@ -61,16 +58,10 @@ import {
+  * Idea 122 (22 Dec 2026): his own lists of films and series are merged at
+  * each read-back, title by title, as the Home marks are, and handed to the
+  * base at each gesture.
+- *
+- * DEFAUT-TELEPHONE-CHAINE-MASQUEE-AU-PC-RESTE-F1 (Hugo, 29 Dec 2026 at 20:32):
+- * so are the titles hidden one by one, the searches he waits for and the
+- * versions chosen (`aurora-own-lists.ts`). A device that had a list of its
+- * own, even an empty one, refused every other: a channel hidden on his PC
+- * stayed on his phone.
+  */
+ export type BackupLists = AuroraBackupLists;
+ 
+-/** The lists `mergeAuroraOwnList` merges, the latest gesture winning. */
++/** The lists never merged: a new PC takes them, no other. */
+ const OWN_LISTS = [
+     ['hiddenTitles', AURORA_HIDDEN_TITLES_STORAGE_KEY],
+     ['waitedSearches', AURORA_WAITED_SEARCHES_STORAGE_KEY],
+@@ -203,28 +194,10 @@ function mergeTitleLists(storage: Storage, read: string): boolean {
+     }
+ }
+ 
+-/** Merges one of `OWN_LISTS` read back, or takes it whole; true: it moved. */
+-function mergeOwnList(
+-    storage: Storage,
+-    name: AuroraOwnListName,
+-    key: string,
+-    read: string
+-): boolean {
+-    try {
+-        const mine = storage.getItem(key);
+-        const next =
+-            mine === null ? read : mergeAuroraOwnList(name, mine, read).text;
+-        if (next === null) return false;
+-        storage.setItem(key, next);
+-        return true;
+-    } catch {
+-        return false; // A storage that refuses: the next read-back tries again.
+-    }
+-}
+-
+ /**
+- * The lists of a backup read back, merged into this window's; the sheets
+- * chosen by hand (`own`, or in its storage) are never replaced.
++ * The lists of a backup read back, taken by this window: one it already has
++ * (`own`, or in its storage) is never replaced; the Home marks and his own
++ * lists of titles are merged.
+  * The PC's read-back and the phone's reading of Firebase (the mobile app,
+  * 4.2) both come here. True when sheets chosen by hand were taken.
+  */
+@@ -240,7 +213,11 @@ export function takeBackupLists(
+     let taken = false;
+     for (const [name, key] of OWN_LISTS) {
+         const text = lists[name];
+-        if (isListText(text) && mergeOwnList(storage, name, key, text))
++        if (
++            own[name] === undefined &&
++            isListText(text) &&
++            putIfAbsent(storage, key, text)
++        )
+             taken = true;
+     }
+     if (taken) host.window.dispatchEvent(new Event(AURORA_LISTS_TAKEN_EVENT));
+@@ -364,13 +341,12 @@ export function startBackupLists(
+     };
+     host.document.addEventListener('visibilitychange', onVisibility);
+     // « Vider », « Retirer de ton accueil », the phone's marks, a title put in
+-    // one of his lists, a channel hidden or shown again: at once.
++    // one of his lists: at once.
+     const onMoved = (): void => send();
+     host.window.addEventListener(AURORA_HOME_HIDDEN_EVENT, onMoved);
+     host.window.addEventListener(AURORA_TITLE_LISTS_EVENT, onMoved);
+-    host.window.addEventListener(AURORA_OWN_LISTS_EVENT, onMoved);
+-    // Every read-back: a new PC takes the lists, any PC merges them (the
+-    // sheets chosen by hand apart).
++    // Every read-back: a new PC takes the lists, any PC merges the Home marks
++    // and his own lists of titles.
+     const stopReadBack = bridge.onFirebaseBackupSettingsRestored?.(() =>
+         readBack()
+     );
+@@ -382,7 +358,6 @@ export function startBackupLists(
+         host.document.removeEventListener('visibilitychange', onVisibility);
+         host.window.removeEventListener(AURORA_HOME_HIDDEN_EVENT, onMoved);
+         host.window.removeEventListener(AURORA_TITLE_LISTS_EVENT, onMoved);
+-        host.window.removeEventListener(AURORA_OWN_LISTS_EVENT, onMoved);
+         stopReadBack?.();
+     };
+ }
+diff --git a/apps/web/src/app/phone-firebase/phone-firebase.spec.ts b/apps/web/src/app/phone-firebase/phone-firebase.spec.ts
+index 08e3821e8..18ac4ddcf 100644
+--- a/apps/web/src/app/phone-firebase/phone-firebase.spec.ts
++++ b/apps/web/src/app/phone-firebase/phone-firebase.spec.ts
+@@ -335,32 +335,6 @@ describe('The phone reads its Firebase backup', () => {
+         expect(readBackup.mock.calls[1][2]).toBe(KEY);
+         // The session is still good: no second sign-in.
+         expect(send).toHaveBeenCalledTimes(1);
+-
+-        // DEFAUT-TELEPHONE-CHAINE-MASQUEE-AU-PC-RESTE-F1 (Hugo, 29 Dec 2026 at
+-        // 20:32): it had taken an empty list, and refused each one since. A
+-        // channel hidden on his PC, then shown again, is so here.
+-        for (const entries of [
+-            [],
+-            [{ type: 'live', name: 'FR - TF1', at: 10 }],
+-            [{ off: 'live', name: 'FR - TF1', at: 20 }],
+-        ]) {
+-            const text = JSON.stringify(entries);
+-            readBackup.mockResolvedValue(
+-                backup({
+-                    settings: [
+-                        {
+-                            name: 'lists.hiddenTitles',
+-                            at: DAY,
+-                            json: JSON.stringify(text),
+-                        },
+-                    ],
+-                })
+-            );
+-            expect(await again(connection)).toMatchObject({ outcome: 'same' });
+-            expect(localStorage.getItem(AURORA_HIDDEN_TITLES_STORAGE_KEY)).toBe(
+-                text
+-            );
+-        }
+         expect(importText).toHaveBeenCalledTimes(1);
+     });
+ 
+diff --git a/libs/portal/shared/data-access/src/lib/waited-searches/waited-searches.service.spec.ts b/libs/portal/shared/data-access/src/lib/waited-searches/waited-searches.service.spec.ts
+index 2c1572fcd..0ec2539a1 100644
+--- a/libs/portal/shared/data-access/src/lib/waited-searches/waited-searches.service.spec.ts
++++ b/libs/portal/shared/data-access/src/lib/waited-searches/waited-searches.service.spec.ts
+@@ -1,8 +1,5 @@
+ import { TestBed } from '@angular/core/testing';
+-import {
+-    AURORA_LISTS_TAKEN_EVENT,
+-    AURORA_OWN_LISTS_EVENT,
+-} from '@iptvnator/shared/interfaces';
++import { AURORA_LISTS_TAKEN_EVENT } from '@iptvnator/shared/interfaces';
+ 
+ import {
+     WAITED_SEARCHES_LIMIT,
+@@ -99,28 +96,13 @@ describe('WaitedSearchesService', () => {
+ 
+     it('« Ne plus attendre » takes it away, on that account only', () => {
+         const service = create();
+-        service.wait(search('dune'), 10);
+-        service.wait(search('dune', 'acc-2'), 10);
+-        const told = jest.fn();
+-        window.addEventListener(AURORA_OWN_LISTS_EVENT, told);
+-        service.stop('acc-1', 'DUNE', 20);
+-        service.stop('acc-1', 'orbite', 20);
+-        window.removeEventListener(AURORA_OWN_LISTS_EVENT, told);
+-
+-        expect(told).toHaveBeenCalledTimes(1);
++        service.wait(search('dune'));
++        service.wait(search('dune', 'acc-2'));
++        service.stop('acc-1', 'DUNE');
++
+         expect(service.find('acc-1', 'dune')).toBeUndefined();
+         expect(service.find('acc-2', 'dune')).toBeDefined();
+-        // A trace: his other devices stop waiting too.
+-        const other = { ...search('dune', 'acc-2'), since: 10 };
+-        expect(stored()).toEqual([
+-            other,
+-            { gone: 'dune', playlistId: 'acc-1', at: 20 },
+-        ]);
+-        // Waited for again, even by a clock gone back: after the trace.
+-        const next = create();
+-        expect(next.find('acc-1', 'dune')).toBeUndefined();
+-        next.wait(search('Dune'), 5);
+-        expect(stored()).toEqual([{ ...search('Dune'), since: 21 }, other]);
++        expect(create().find('acc-1', 'dune')).toBeUndefined();
+     });
+ 
+     it('says an arrival once per session until seen, again at the next launch, never once seen', () => {
+diff --git a/libs/portal/shared/data-access/src/lib/waited-searches/waited-searches.service.ts b/libs/portal/shared/data-access/src/lib/waited-searches/waited-searches.service.ts
+index c08693697..0824d50fa 100644
+--- a/libs/portal/shared/data-access/src/lib/waited-searches/waited-searches.service.ts
++++ b/libs/portal/shared/data-access/src/lib/waited-searches/waited-searches.service.ts
+@@ -1,26 +1,16 @@
+ import { DestroyRef, inject, Injectable, signal } from '@angular/core';
+ import {
+     AURORA_LISTS_TAKEN_EVENT,
+-    AURORA_OWN_LISTS_EVENT,
+     AURORA_WAITED_SEARCHES_STORAGE_KEY,
+ } from '@iptvnator/shared/interfaces';
+ 
+ /**
+  * Where the searches he waits for are kept, on this computer; its backup
+- * merges them with his other devices' (`apps/web/src/app/backup-lists.ts`).
++ * keeps them (`apps/web/src/app/backup-lists.ts`).
+  */
+ export const WAITED_SEARCHES_STORAGE_KEY = AURORA_WAITED_SEARCHES_STORAGE_KEY;
+ /** The old app kept fifty at most; the oldest goes first. */
+ export const WAITED_SEARCHES_LIMIT = 50;
+-/** The searches stopped it still tells his other devices, the latest ones. */
+-const STOPPED_LIMIT = 500;
+-
+-/** The trace of « Ne plus attendre », beside the searches kept. */
+-interface StoppedSearch {
+-    readonly gone: string;
+-    readonly playlistId: string;
+-    readonly at: number;
+-}
+ 
+ /** What arrived for a waited search: the first title found, and how many. */
+ export interface WaitedArrival {
+@@ -69,15 +59,14 @@ const keyOf = (search: WaitedSearch): string =>
+  */
+ @Injectable({ providedIn: 'root' })
+ export class WaitedSearchesService {
+-    private stopped: readonly StoppedSearch[] = [];
+-    private readonly items = signal(this.read());
++    private readonly items = signal<readonly WaitedSearch[]>(readStored());
+     readonly searches = this.items.asReadonly();
+     /** The arrivals already said in this session: once per launch. */
+     private readonly said = new Set<string>();
+ 
+     constructor() {
+-        // The backup changed the list, this service already there.
+-        const again = () => this.items.set(this.read());
++        // A new PC took its list from the backup, this service already there.
++        const again = () => this.items.set(readStored());
+         window.addEventListener(AURORA_LISTS_TAKEN_EVENT, again);
+         inject(DestroyRef).onDestroy(() =>
+             window.removeEventListener(AURORA_LISTS_TAKEN_EVENT, again)
+@@ -99,35 +88,24 @@ export class WaitedSearchesService {
+     ): void {
+         const term = search.term.trim();
+         if (!term || !search.playlistId) return;
+-        const key = waitedSearchKey(search.playlistId, term);
+-        const isIt = ({ playlistId, gone }: StoppedSearch) =>
+-            waitedSearchKey(playlistId, gone) === key;
+-        // After what was last done to it, even by a clock ahead of ours.
+-        const before =
+-            this.find(search.playlistId, term)?.since ??
+-            this.stopped.find(isIt)?.at ??
+-            0;
+         const kept: WaitedSearch = {
+             term,
+             playlistId: search.playlistId,
+             types: [...search.types],
+             excludeHidden: search.excludeHidden,
+-            since: Math.max(now, before + 1),
++            since: now,
+         };
+-        this.stopped = this.stopped.filter((stopped) => !isIt(stopped));
++        const key = keyOf(kept);
+         this.write([
+             kept,
+             ...this.items().filter((item) => keyOf(item) !== key),
+         ]);
      }
  
--    /** The page reads it itself: with nothing to choose from, or untold. */
--    private openOnceCounted(load: (address: string) => void): void {
--        const count = this.host.countsFirst();
--        if (!count) return load(this.address());
--        // The film of before stops now, here too.
--        loadElement(this.host.video());
--        const { generation } = this;
--        void count.then((more) => {
--            if (generation !== this.generation) return;
--            if (!more || !this.host.playElsewhere()) load(this.address());
--        });
+-    /** « Ne plus attendre », on his other devices too: it leaves a trace. */
+-    stop(playlistId: string, term: string, now = Date.now()): void {
+-        const item = this.find(playlistId, term);
+-        if (!item) return;
+-        const at = Math.max(now, item.since + 1);
+-        this.stopped = [{ gone: item.term, playlistId, at }, ...this.stopped];
+-        this.write(this.items().filter((other) => other !== item));
++    /** « Ne plus attendre ». */
++    stop(playlistId: string, term: string): void {
++        const key = waitedSearchKey(playlistId, term);
++        this.write(this.items().filter((item) => keyOf(item) !== key));
+     }
+ 
+     /** Found: kept with its arrival, not seen yet. */
+@@ -178,25 +156,14 @@ export class WaitedSearchesService {
+         return unsaid;
+     }
+ 
+-    private read(): readonly WaitedSearch[] {
+-        const saved = readStored();
+-        this.stopped = saved.filter(isStopped);
+-        return saved
+-            .map(readOne)
+-            .filter((item): item is WaitedSearch => item !== null)
+-            .slice(0, WAITED_SEARCHES_LIMIT);
 -    }
 -
-     /** The « Language » menu's lines; none for a single sound. */
-     menu(): PlayerTrack[] {
-         return this.listed.length < 2
-diff --git a/libs/ui/playback/src/lib/phone-player/phone-films.spec.ts b/libs/ui/playback/src/lib/phone-player/phone-films.spec.ts
-index a8b7ef85d..7cd32b1b2 100644
---- a/libs/ui/playback/src/lib/phone-player/phone-films.spec.ts
-+++ b/libs/ui/playback/src/lib/phone-player/phone-films.spec.ts
-@@ -19,12 +19,7 @@ import {
-     NO_PICTURE_POLL_MS,
- } from '../html-video-player/html-video-no-picture';
- import { emitMpegTsPlaybackError } from '../html-video-player/html-video-player-diagnostics';
+     private write(searches: readonly WaitedSearch[]): void {
+         const kept = searches.slice(0, WAITED_SEARCHES_LIMIT);
+         this.items.set(kept);
+-        this.stopped = this.stopped.slice(0, STOPPED_LIMIT);
+         try {
+             localStorage.setItem(
+                 WAITED_SEARCHES_STORAGE_KEY,
+-                JSON.stringify([...kept, ...this.stopped])
++                JSON.stringify(kept)
+             );
+-            window.dispatchEvent(new Event(AURORA_OWN_LISTS_EVENT));
+         } catch {
+             // A storage that refuses keeps them for this session only.
+         }
+@@ -239,22 +206,16 @@ function readOne(value: unknown): WaitedSearch | null {
+     };
+ }
+ 
+-function isStopped(value: unknown): value is StoppedSearch {
+-    const item = value as Partial<StoppedSearch> | null;
+-    return (
+-        !!item &&
+-        typeof item.gone === 'string' &&
+-        typeof item.playlistId === 'string' &&
+-        typeof item.at === 'number'
+-    );
+-}
+-
+-function readStored(): readonly unknown[] {
++function readStored(): readonly WaitedSearch[] {
+     try {
+         const parsed: unknown = JSON.parse(
+             localStorage.getItem(WAITED_SEARCHES_STORAGE_KEY) ?? '[]'
+         );
+-        return Array.isArray(parsed) ? parsed : [];
++        if (!Array.isArray(parsed)) return [];
++        return parsed
++            .map(readOne)
++            .filter((item): item is WaitedSearch => item !== null)
++            .slice(0, WAITED_SEARCHES_LIMIT);
+     } catch {
+         return [];
+     }
+diff --git a/libs/portal/xtream/data-access/src/lib/services/xtream-hidden-titles.service.spec.ts b/libs/portal/xtream/data-access/src/lib/services/xtream-hidden-titles.service.spec.ts
+index 95cc06407..2c8af1c84 100644
+--- a/libs/portal/xtream/data-access/src/lib/services/xtream-hidden-titles.service.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/services/xtream-hidden-titles.service.spec.ts
+@@ -1,8 +1,5 @@
+ import { TestBed } from '@angular/core/testing';
 -import {
--    forgetPhoneFilms,
--    isToCount,
--    PHONE_FILMS_KEPT,
--    PhoneFilms,
--} from './phone-films';
-+import { forgetPhoneFilms, PHONE_FILMS_KEPT, PhoneFilms } from './phone-films';
+-    AURORA_LISTS_TAKEN_EVENT,
+-    AURORA_OWN_LISTS_EVENT,
+-} from '@iptvnator/shared/interfaces';
++import { AURORA_LISTS_TAKEN_EVENT } from '@iptvnator/shared/interfaces';
+ import {
+     HIDDEN_TITLES_STORAGE_KEY,
+     type HiddenTitle,
+@@ -15,17 +12,12 @@ describe('XtreamHiddenTitlesService (C73 B)', () => {
+     const saved = () =>
+         JSON.parse(localStorage.getItem(HIDDEN_TITLES_STORAGE_KEY) ?? 'null');
+     const service = () => TestBed.inject(XtreamHiddenTitlesService);
+-    let clock: number;
  
- const FILM = 'http://provider.test/movie/film.mkv';
+     beforeEach(() => {
+         localStorage.clear();
+         TestBed.resetTestingModule();
+-        clock = 1000;
+-        jest.spyOn(Date, 'now').mockImplementation(() => clock);
+     });
  
-@@ -114,74 +109,6 @@ describe('PhoneFilms: which films Android’s player takes (4.19)', () => {
-     /** The account answers in its own time. */
-     const answered = () => new Promise((resolve) => setTimeout(resolve));
+-    afterEach(() => jest.restoreAllMocks());
+-
+     it('folds case, accents and spaces', () => {
+         expect(hiddenTitleKey('  AMÉLIE   Poulain ')).toBe('amelie poulain');
+         expect(hiddenTitleKey('Amélie')).toBe(hiddenTitleKey('amelie'));
+@@ -38,17 +30,12 @@ describe('XtreamHiddenTitlesService (C73 B)', () => {
+             type: 'vod',
+             name: 'Dune',
+         });
+-        const told = jest.fn();
+-        window.addEventListener(AURORA_OWN_LISTS_EVENT, told);
+         hidden.hide('series', 'Dark');
+         hidden.hide('vod', 'DUNE');
+-        window.removeEventListener(AURORA_OWN_LISTS_EVENT, told);
+-        // Each says when, always after the gesture before it on that title.
+         expect(saved()).toEqual([
+-            { type: 'series', name: 'Dark', at: 1000 },
+-            { type: 'vod', name: 'DUNE', at: 1001 },
++            { type: 'series', name: 'Dark' },
++            { type: 'vod', name: 'DUNE' },
+         ]);
+-        expect(told).toHaveBeenCalledTimes(2);
+         expect(hidden.hide('vod', '   ')).toBeNull();
+         expect(hidden.titles()).toHaveLength(2);
+     });
+@@ -101,7 +88,6 @@ describe('XtreamHiddenTitlesService (C73 B)', () => {
+         hidden.hide('vod', 'Alien');
+         hidden.hide('series', 'Dark');
  
--    // Its page played one sound of a film, and listed neither the others nor
--    // its subtitles (Hugo, 29 Dec 2026).
--    it('counts the languages of an .mkv once, and takes the one the page would not list whole', async () => {
--        const page = globalThis as { AuroraPhone?: unknown };
--        const filmLanguages = jest.fn();
--        const app = { tell: jest.fn(), player: true };
--        page.AuroraPhone = { ...app, filmLanguages };
--        const counts = (sounds: number, subtitles: number) =>
--            filmLanguages.mockResolvedValueOnce({ sounds, subtitles });
--        try {
--            by = 'page';
--            counts(1, 0);
--            await expect(films.countsFirst()).resolves.toBe(false);
--            expect(filmLanguages).toHaveBeenLastCalledWith(FILM);
--            expect(films.countsFirst()).toBeNull();
+-        clock = 2000;
+         hidden.unhide({ type: 'vod', name: 'DUNE' });
+         expect(hidden.titles().map((title) => title.name)).toEqual([
+             'Alien',
+@@ -110,49 +96,8 @@ describe('XtreamHiddenTitlesService (C73 B)', () => {
+         hidden.unhide(dune);
+         expect(hidden.titles()).toHaveLength(2);
+ 
+-        clock = 3000;
+         hidden.unhideAll('vod');
+-        // Each leaves a trace: his other devices show it again too.
+-        const dark = { type: 'series', name: 'Dark', at: 1000 };
+-        const alien = { off: 'vod', name: 'Alien', at: 3000 };
+-        expect(saved()).toEqual([
+-            dark,
+-            alien,
+-            { off: 'vod', name: 'Dune', at: 2000 },
+-        ]);
 -
--            // The app could not tell: asked again the next time.
--            film = 'http://provider.test/movie/2.mkv?token=a.b';
--            filmLanguages.mockResolvedValueOnce(null);
--            await expect(films.countsFirst()).resolves.toBe(false);
--            filmLanguages.mockRejectedValueOnce(new Error('gone'));
--            await expect(films.countsFirst()).resolves.toBe(false);
--            counts(1, 1);
--            await expect(films.countsFirst()).resolves.toBe(true);
--            film = 'http://provider.test/movie/3.mkv';
--            counts(2, 0);
--            await expect(films.countsFirst()).resolves.toBe(true);
--
--            expect(films.playWhole('languages')).toBe(true);
--            expect(play).toHaveBeenLastCalledWith(WANTED);
--            expect(by).toBe('phone');
--            // Chosen again, Android has it at once.
--            films.opens();
--            expect(films.takes()).toBe(true);
--            // It cannot open it: the page plays it, and nothing more is asked.
--            refused = true;
--            expect(films.makesUpFor(UNREADABLE)).toBe(true);
--            expect(by).toBe('page');
--            expect(films.countsFirst()).toBeNull();
--            // Clicked again, the page may ask for it ahead (`FilmAhead`).
--            expect(isToCount(film)).toBe(false);
--
--            // Nor of any other: a channel, another container, a film kept
--            // here, an app from before, a browser.
--            film = 'http://provider.test/movie/4.mkv';
--            live = true;
--            expect(films.countsFirst()).toBeNull();
--            live = false;
--            for (const other of [
--                'http://provider.test/movie/film.mp4',
--                'http://provider.test/a.mkv/film.mp4?name=b.mkv',
--                'blob:http://127.0.0.1/film.mkv',
--            ]) {
--                film = other;
--                expect(films.countsFirst()).toBeNull();
--            }
--            film = 'http://provider.test/movie/4.mkv';
--            page.AuroraPhone = app;
--            expect(films.countsFirst()).toBeNull();
--            there = false;
--            page.AuroraPhone = { ...app, filmLanguages };
--            expect(films.countsFirst()).toBeNull();
--            expect(filmLanguages).toHaveBeenCalledTimes(5);
--        } finally {
--            delete page.AuroraPhone;
--        }
+-        // Read again, then hidden again by a clock gone back.
+-        TestBed.resetTestingModule();
+-        const next = service();
+-        expect(next.titles()).toEqual([{ type: 'series', name: 'Dark' }]);
+-        clock = 500;
+-        next.hide('vod', 'dune');
+-        expect(saved()).toEqual([
+-            dark,
+-            { type: 'vod', name: 'dune', at: 2001 },
+-            alien,
+-        ]);
 -    });
 -
-     it('takes the ones announced with a sound or a picture the page cannot read, and nothing else', () => {
-         expect(films.takes()).toBe(false);
-         audioCodec = 'aac';
-diff --git a/libs/ui/playback/src/lib/phone-player/phone-films.ts b/libs/ui/playback/src/lib/phone-player/phone-films.ts
-index fca3b6336..db5216830 100644
---- a/libs/ui/playback/src/lib/phone-player/phone-films.ts
-+++ b/libs/ui/playback/src/lib/phone-player/phone-films.ts
-@@ -49,17 +49,11 @@ class Films {
- const unreadable = new Films();
- /** Android's player could not open them. */
- const refused = new Films();
--/** Several sounds, or subtitles: the page would play one, and list none. */
--const unlisted = new Films();
--/** The page plays all there is of them. */
--const plain = new Films();
+-    it('a channel shown again on another device is so with all its versions, whichever entry came last', () => {
+-        const entries = [
+-            { type: 'live', name: 'FR - TF1', at: 10 },
+-            { off: 'live', name: 'FR - TF1 FHD', at: 20 },
+-            { type: 'live', name: 'FR - France 2' },
+-            { off: 'live', name: 'FR - France 2', at: 5 },
+-            { type: 'live', name: 'FR - M6', at: 30 },
+-            { off: 'live', name: 'FR - M6 HD', at: 20 },
+-        ];
+-        for (const list of [entries, [...entries].reverse()]) {
+-            TestBed.resetTestingModule();
+-            localStorage.setItem(
+-                HIDDEN_TITLES_STORAGE_KEY,
+-                JSON.stringify(list)
+-            );
+-            expect(service().titles()).toEqual([
+-                { type: 'live', name: 'FR - M6' },
+-            ]);
+-        }
++        expect(saved()).toEqual([{ type: 'series', name: 'Dark' }]);
+     });
  
- /** The tests empty the session's memory after each of theirs. */
- export function forgetPhoneFilms(): void {
-     unreadable.clear();
-     refused.clear();
--    unlisted.clear();
--    plain.clear();
+     it('hides a channel with all its versions, listed by its bare name (C704 A)', () => {
+@@ -163,8 +108,8 @@ describe('XtreamHiddenTitlesService (C73 B)', () => {
+         hidden.hide('live', '|4K| FR - France 2 HEVC');
+         hidden.hide('live', 'BE - FRANCE 2 HD');
+         expect(saved()).toEqual([
+-            { type: 'live', name: 'FR - France 2', at: 1001 },
+-            { type: 'live', name: 'BE - FRANCE 2', at: 1000 },
++            { type: 'live', name: 'FR - France 2' },
++            { type: 'live', name: 'BE - FRANCE 2' },
+         ]);
+         expect(hidden.channels()).toEqual(
+             new Map([['france 2', new Set(['fr', 'be'])]])
+diff --git a/libs/portal/xtream/data-access/src/lib/services/xtream-hidden-titles.service.ts b/libs/portal/xtream/data-access/src/lib/services/xtream-hidden-titles.service.ts
+index 29eb45bcc..c88cb4bac 100644
+--- a/libs/portal/xtream/data-access/src/lib/services/xtream-hidden-titles.service.ts
++++ b/libs/portal/xtream/data-access/src/lib/services/xtream-hidden-titles.service.ts
+@@ -8,7 +8,6 @@ import {
+ import {
+     AURORA_HIDDEN_TITLES_STORAGE_KEY,
+     AURORA_LISTS_TAKEN_EVENT,
+-    AURORA_OWN_LISTS_EVENT,
+ } from '@iptvnator/shared/interfaces';
+ import {
+     hiddenChannelKey,
+@@ -37,10 +36,8 @@ export interface HiddenTitle {
  }
  
- /** What another player may read where the page's cannot (`phone.js`, too). */
-@@ -85,28 +79,13 @@ export interface FilmToOpen {
-     readonly videoNalLengthSize?: number | null;
- }
+ /**
+- * One list for this device, every account together; the backup merges it with
+- * his other devices' (`apps/web/src/app/backup-lists.ts`): each entry says
+- * when it was hidden, `{type, name, at}`, and a title shown again leaves a
+- * trace, `{off: type, name, at}` (`aurora-own-lists.ts`).
++ * One list for this device, every account together; the PC's backup keeps it
++ * (`apps/web/src/app/backup-lists.ts`).
+  */
+ export const HIDDEN_TITLES_STORAGE_KEY = AURORA_HIDDEN_TITLES_STORAGE_KEY;
+ /** A list past this drops its oldest entries. */
+@@ -63,57 +60,30 @@ const isHiddenType = (type: unknown): type is HiddenTitleType =>
+ const entryKey = ({ type, name }: HiddenTitle) =>
+     type === 'live' ? hiddenChannelKey(name) : hiddenTitleKey(name);
  
--/** Its provider's, in the one container that says its languages at its start. */
--const COUNTED = /^https?:[^?#]*\.mkv(?:[?#]|$)/i;
--
--/**
-- * The page could play this one, and would say nothing of its other sounds nor
-- * of its subtitles: the app counts them first ({@link PhoneFilms.countsFirst}).
-- * Known already, or an app from before: nothing to ask.
-- */
--export function isToCount(url: string): boolean {
--    const app = phoneApp();
--    if (!app?.player || !app.filmLanguages || !COUNTED.test(url)) return false;
--    return !plain.has(url) && !refused.has(url);
+-const titleId = (title: HiddenTitle) => `${title.type}|${entryKey(title)}`;
++const sameTitle = (a: HiddenTitle, b: HiddenTitle) =>
++    a.type === b.type && entryKey(a) === entryKey(b);
+ 
+-/** The last dated gesture on a title: hidden, or shown again (`off`). */
+-interface Gesture {
+-    readonly at: number;
+-    readonly off?: HiddenTitle;
 -}
 -
--/** The page cannot read it, or not whole: its sounds, its picture. */
-+/** The page cannot read it, or not with its sound and its picture. */
- function pageFailsOn(film: FilmToOpen, video: HTMLVideoElement): boolean {
-     const { url, audioCodec, videoNalLengthSize } = film;
-     return (
-         unreadable.has(url) ||
-         isSoundlessFilm(url) ||
-         isNoPictureFilm(url) ||
--        unlisted.has(url) ||
-         pictureNeedsRewrap(videoNalLengthSize) ||
-         announcedSoundIsDropped(audioCodec, video)
-     );
-@@ -145,8 +124,7 @@ export interface PhoneFilmsHost {
+-/** An entry as the storage may hold it. */
+-type Stored = Partial<Record<'type' | 'off' | 'name' | 'at', unknown>> | null;
+-
+-interface HiddenList {
+-    readonly titles: readonly HiddenTitle[];
+-    /** By title (`titleId`); none: hidden by an app that did not say when. */
+-    readonly gestures: Map<string, Gesture>;
+-}
+-
+-function readHiddenTitles(): HiddenList {
+-    const titles = new Map<string, HiddenTitle>();
+-    const gestures = new Map<string, Gesture>();
+-    let saved: unknown;
++function readHiddenTitles(): HiddenTitle[] {
+     try {
+-        saved = JSON.parse(
++        const saved = JSON.parse(
+             localStorage.getItem(HIDDEN_TITLES_STORAGE_KEY) ?? '[]'
+-        );
+-    } catch {
+-        // Nothing it can read: no title hidden.
+-    }
+-    for (const entry of Array.isArray(saved) ? (saved as Stored[]) : []) {
+-        const type = entry?.type ?? entry?.off;
+-        const name = entry?.name;
+-        if (!isHiddenType(type) || typeof name !== 'string') continue;
+-        const title = { type, name };
+-        if (!entryKey(title)) continue;
+-        const id = titleId(title);
+-        const at = typeof entry?.at === 'number' ? entry.at : 0;
+-        const known = gestures.get(id);
+-        if (entry?.type === undefined) {
+-            // Another version of a channel may be the one shown again.
+-            if (at <= (known?.at ?? 0)) continue;
+-            gestures.set(id, { at, off: title });
+-            titles.delete(id);
+-        } else if (!known?.off || known.at <= at) {
+-            if (at && at >= (known?.at ?? 0)) gestures.set(id, { at });
+-            if (!titles.has(id)) titles.set(id, title);
++        ) as unknown;
++        if (!Array.isArray(saved)) return [];
++        const titles: HiddenTitle[] = [];
++        const seen = new Set<string>();
++        for (const entry of saved as Partial<HiddenTitle>[]) {
++            const type = entry?.type;
++            const name = entry?.name;
++            if (!isHiddenType(type) || typeof name !== 'string') continue;
++            const key = entryKey({ type, name });
++            if (!key || seen.has(`${type}|${key}`)) continue;
++            seen.add(`${type}|${key}`);
++            titles.push({ type, name });
+         }
++        return titles.slice(-MAX_HIDDEN_TITLES);
++    } catch {
++        return [];
+     }
+-    return {
+-        titles: Array.from(titles.values()).slice(-MAX_HIDDEN_TITLES),
+-        gestures,
+-    };
+ }
+ 
  /**
-  * APK-MOBILE.md, 4.19: which films Android's player takes in the phone app —
-  * those the page's own player cannot read, or plays without their sound or
-- * their picture, or whose other sounds and subtitles it lists nowhere (Hugo,
-- * 29 Dec 2026). Every other film stays with the page. A channel too (4.24),
-+ * their picture. Every other film stays with the page. A channel too (4.24),
-  * but only once it was seen so: what its provider announces is not read.
-  *
-  * A film changes hands at the second it had reached, once each way at most:
-@@ -200,32 +178,11 @@ export class PhoneFilms {
-         return this.reachable() !== null && !this.host.phone.plays();
+@@ -122,8 +92,7 @@ function readHiddenTitles(): HiddenList {
+  */
+ @Injectable({ providedIn: 'root' })
+ export class XtreamHiddenTitlesService {
+-    private gestures = new Map<string, Gesture>();
+-    private readonly list = signal(this.read());
++    private readonly list = signal<readonly HiddenTitle[]>(readHiddenTitles());
+     readonly titles = this.list.asReadonly();
+     /**
+      * Direct's hidden channels: the same value as long as they are the same,
+@@ -140,8 +109,8 @@ export class XtreamHiddenTitlesService {
+     );
+ 
+     constructor() {
+-        // The backup changed the list, this service already there.
+-        const again = () => this.list.set(this.read());
++        // A new PC took its list from the backup, this service already there.
++        const again = () => this.list.set(readHiddenTitles());
+         window.addEventListener(AURORA_LISTS_TAKEN_EVENT, again);
+         inject(DestroyRef).onDestroy(() =>
+             window.removeEventListener(AURORA_LISTS_TAKEN_EVENT, again)
+@@ -159,66 +128,36 @@ export class XtreamHiddenTitlesService {
+             name: type === 'live' ? hiddenChannelName(trimmed) : trimmed,
+         };
+         if (!entryKey(title)) return null;
+-        const id = titleId(title);
+-        this.date(id);
+         this.save([
+-            ...this.list().filter((entry) => titleId(entry) !== id),
++            ...this.list().filter((entry) => !sameTitle(entry, title)),
+             title,
+         ]);
+         return title;
      }
  
--    /**
--     * Before the page loads it: true, it has more than the page would list,
--     * and {@link playWhole} is next. Null: there is nothing to ask.
--     */
--    countsFirst(): Promise<boolean> | null {
--        const url = this.reachable();
--        if (url === null || this.host.isLive() || !isToCount(url)) return null;
--        const count = phoneApp()?.filmLanguages?.(url);
--        if (!count) return null;
--        return count.then(
--            (found) => {
--                if (!found) return false;
--                const more = found.sounds > 1 || found.subtitles > 0;
--                if (!more) plain.add(url);
--                return more;
--            },
--            () => false
--        );
+     unhide(title: HiddenTitle): void {
+-        const id = titleId(title);
+-        this.showAgain((entry) => titleId(entry) === id);
++        this.save(this.list().filter((entry) => !sameTitle(entry, title)));
+     }
+ 
+     unhideAll(type: HiddenTitleType): void {
+-        this.showAgain((entry) => entry.type === type);
 -    }
 -
--    /** The page plays it without one of these. True: Android has it now. */
--    playWhole(missing: 'sound' | 'picture' | 'languages'): boolean {
-+    /** The page plays it without one of the two. True: Android has it now. */
-+    playWhole(missing: 'sound' | 'picture'): boolean {
-         const url = this.reachable();
-         if (url === null || this.host.phone.plays()) return false;
--        if (missing === 'languages') unlisted.add(url);
--        else if (missing === 'sound') rememberSoundlessFilm(url);
-+        if (missing === 'sound') rememberSoundlessFilm(url);
-         else rememberNoPictureFilm(url);
-         this.host.play(this.place());
-         return true;
-diff --git a/libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts b/libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts
-index 922a16d29..ba38f379d 100644
---- a/libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts
-+++ b/libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts
-@@ -339,15 +339,6 @@ describe('FilmAhead (5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4)', () => {
-             expect(loaded).toHaveLength(1);
-             ask(film({ audioCodec: 'aac' }));
-             expect(loaded.slice(1)).toEqual([EPISODE]);
+-    private showAgain(shown: (entry: HiddenTitle) => boolean): void {
+-        const kept: HiddenTitle[] = [];
+-        for (const entry of this.list()) {
+-            if (shown(entry)) this.date(titleId(entry), entry);
+-            else kept.push(entry);
+-        }
+-        if (kept.length < this.list().length) this.save(kept);
+-    }
 -
--            // Its languages are counted first: Android's may open it.
--            const mkv = film({ streamUrl: EPISODE.replace('.mp4', '.mkv') });
--            page.AuroraPhone = { ...app, filmLanguages: jest.fn() };
--            ask(mkv);
--            expect(loaded).not.toContain(mkv.streamUrl);
--            page.AuroraPhone = app;
--            ask(mkv);
--            expect(loaded).toContain(mkv.streamUrl);
-         } finally {
-             forgetSoundlessFilms();
-             delete page.AuroraPhone;
-diff --git a/libs/ui/playback/src/lib/web-video-support/film-ahead.ts b/libs/ui/playback/src/lib/web-video-support/film-ahead.ts
-index 3cea47e0e..71ffcd3af 100644
---- a/libs/ui/playback/src/lib/web-video-support/film-ahead.ts
-+++ b/libs/ui/playback/src/lib/web-video-support/film-ahead.ts
-@@ -16,7 +16,7 @@ import {
-     listsOwnAudioTracks,
-     rememberedFilmAudio,
- } from '../html-video-player/html-video-audio-relay-tracks';
--import { isAndroidsToOpen, isToCount } from '../phone-player/phone-films';
-+import { isAndroidsToOpen } from '../phone-player/phone-films';
- import { ElectronStreamHeadersService } from '../web-player-view/electron-stream-headers.service';
- import { PlayingStreamsService } from '../web-player-view/playing-streams.service';
- import {
-@@ -123,8 +123,6 @@ export class FilmAhead {
-             return null;
-         // Its sounds first: only its player knows the one wanted.
-         if (phoneListsSounds(url, audioCodec ?? null)) return null;
--        // Counted first: Android's player may be the one to open it.
--        if (isToCount(url)) return null;
+-    private read(): readonly HiddenTitle[] {
+-        const { titles, gestures } = readHiddenTitles();
+-        this.gestures = gestures;
+-        return titles;
+-    }
+-
+-    /** Now, or right after the last gesture a clock ahead of ours dated. */
+-    private date(id: string, off?: HiddenTitle): void {
+-        const last = this.gestures.get(id)?.at ?? 0;
+-        this.gestures.set(id, { at: Math.max(Date.now(), last + 1), off });
++        this.save(this.list().filter((entry) => entry.type !== type));
+     }
  
-         const said: string[] = [];
-         let go!: () => void;
+     private save(titles: readonly HiddenTitle[]): void {
+         const kept = titles.slice(-MAX_HIDDEN_TITLES);
++        const current = this.list();
++        if (
++            kept.length === current.length &&
++            kept.every((title, index) => title === current[index])
++        ) {
++            return;
++        }
+         this.list.set(kept);
+-        const traces: { off: HiddenTitleType; name: string; at: number }[] = [];
+-        this.gestures.forEach(({ at, off }) => {
+-            if (off) traces.push({ off: off.type, name: off.name, at });
+-        });
+-        traces.sort((a, b) => b.at - a.at);
+-        const entries = [
+-            ...kept.map((title) => {
+-                const at = this.gestures.get(titleId(title))?.at;
+-                return at ? { ...title, at } : title;
+-            }),
+-            ...traces.slice(0, MAX_HIDDEN_TITLES),
+-        ];
+         try {
+             localStorage.setItem(
+                 HIDDEN_TITLES_STORAGE_KEY,
+-                JSON.stringify(entries)
++                JSON.stringify(kept)
+             );
+-            window.dispatchEvent(new Event(AURORA_OWN_LISTS_EVENT));
+         } catch {
+             // A storage that refuses keeps the list for the session only.
+         }
+diff --git a/libs/portal/xtream/data-access/src/lib/services/xtream-live-versions.service.ts b/libs/portal/xtream/data-access/src/lib/services/xtream-live-versions.service.ts
+index 4a4eb92b1..f9d7dc4e5 100644
+--- a/libs/portal/xtream/data-access/src/lib/services/xtream-live-versions.service.ts
++++ b/libs/portal/xtream/data-access/src/lib/services/xtream-live-versions.service.ts
+@@ -9,7 +9,6 @@ import { SettingsStore } from '@iptvnator/services';
+ import {
+     AURORA_LISTS_TAKEN_EVENT,
+     AURORA_LIVE_VERSIONS_STORAGE_KEY,
+-    AURORA_OWN_LISTS_EVENT,
+ } from '@iptvnator/shared/interfaces';
+ import { liveTwinKeyOf } from '../live-twin-channels.util';
+ import { liveChannelKey, type LiveLineRow } from '../live-version-lines.util';
+@@ -20,37 +19,36 @@ export const MAX_LIVE_VERSIONS_KEPT = 2000;
+ 
+ const NONE: ReadonlySet<string> = new Set();
+ 
+-function readSaved(): readonly unknown[] {
++function readChoices(): ReadonlyMap<string, string> {
+     try {
+-        const saved: unknown = JSON.parse(
++        const saved = JSON.parse(
+             localStorage.getItem(AURORA_LIVE_VERSIONS_STORAGE_KEY) ?? '[]'
++        ) as unknown;
++        if (!Array.isArray(saved)) return new Map();
++        return new Map(
++            (saved as unknown[]).filter(
++                (entry): entry is [string, string] =>
++                    Array.isArray(entry) &&
++                    entry.length === 2 &&
++                    entry.every((part) => typeof part === 'string' && !!part)
++            )
+         );
+-        return Array.isArray(saved) ? saved : [];
+     } catch {
+-        return [];
++        return new Map();
+     }
+ }
+ 
+-const isChoice = (entry: unknown): entry is [string, string] =>
+-    Array.isArray(entry) &&
+-    entry.length === 2 &&
+-    entry.every((part) => typeof part === 'string' && !!part);
+-
+ /**
+  * Idea 44: which version of a channel its one line shows. The version chosen
+  * in the menu is kept by its name, for the channel (`liveChannelKey`), every
+  * account together: a provider that changes its stream ids, or an account
+- * renewed, keeps the choice. One list for this device; the backup merges it
+- * with his other devices' (`apps/web/src/app/backup-lists.ts`): each choice,
+- * `[channel, name]`, is followed by its date, `{channel, at}`
+- * (`aurora-own-lists.ts`).
++ * renewed, keeps the choice. One list for this device; the PC's backup keeps
++ * it (`apps/web/src/app/backup-lists.ts`).
+  */
+ @Injectable({ providedIn: 'root' })
+ export class XtreamLiveVersionsService {
+     private readonly settings = inject(SettingsStore);
+-    /** When each version was chosen; none: by an app that did not say. */
+-    private dates = new Map<string, number>();
+-    private readonly choices = signal(this.read());
++    private readonly choices = signal(readChoices());
+     /** Direct says them at each opening: the same ones remake no line. */
+     private readonly stars = signal<ReadonlySet<number>>(new Set(), {
+         equal: sameSet,
+@@ -73,8 +71,8 @@ export class XtreamLiveVersionsService {
+     readonly starred = this.stars.asReadonly();
+ 
+     constructor() {
+-        // The backup changed the list, this service already there.
+-        const again = () => this.choices.set(this.read());
++        // A new PC took its list from the backup, this service already there.
++        const again = () => this.choices.set(readChoices());
+         window.addEventListener(AURORA_LISTS_TAKEN_EVENT, again);
+         inject(DestroyRef).onDestroy(() =>
+             window.removeEventListener(AURORA_LISTS_TAKEN_EVENT, again)
+@@ -95,37 +93,16 @@ export class XtreamLiveVersionsService {
+         choices.set(channel, name);
+         const kept = [...choices].slice(-MAX_LIVE_VERSIONS_KEPT);
+         this.choices.set(new Map(kept));
+-        // Now, or right after the last choice a clock ahead of ours dated.
+-        const last = this.dates.get(channel) ?? 0;
+-        this.dates.set(channel, Math.max(Date.now(), last + 1));
+-        const entries: unknown[] = [];
+-        for (const choice of kept) {
+-            const at = this.dates.get(choice[0]);
+-            entries.push(choice);
+-            if (at) entries.push({ channel: choice[0], at });
+-        }
+         try {
+             localStorage.setItem(
+                 AURORA_LIVE_VERSIONS_STORAGE_KEY,
+-                JSON.stringify(entries)
++                JSON.stringify(kept)
+             );
+-            window.dispatchEvent(new Event(AURORA_OWN_LISTS_EVENT));
+         } catch {
+             // A storage that refuses keeps the choice for the session only.
+         }
+     }
+ 
+-    private read(): ReadonlyMap<string, string> {
+-        const saved = readSaved();
+-        this.dates = new Map();
+-        for (const entry of saved) {
+-            const { channel, at } = (entry ?? {}) as Record<string, unknown>;
+-            if (typeof channel === 'string' && typeof at === 'number')
+-                this.dates.set(channel, at);
+-        }
+-        return new Map(saved.filter(isChoice));
+-    }
+-
+     /**
+      * Another word is typed in Direct: its lines say what it finds, « canal
+      * 4k » the 4K of a channel he watches in FHD. No word is none typed: a
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts
+index 645b84c0e..17d0d3f4c 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts
+@@ -273,16 +273,10 @@ describe('Direct shows one line per channel, whatever its versions (idea 44)', (
+         expect(shown()).toEqual([1, 3, 6, 7, 9]);
+         store.setSelectedItem(row(8));
+         expect(shown()).toEqual([1, 3, 6, 7, 8]);
+-        // Kept by its name, for the next start, and its date for his other
+-        // devices.
+-        expect(
+-            JSON.parse(
+-                localStorage.getItem(AURORA_LIVE_VERSIONS_STORAGE_KEY) ?? 'null'
+-            )
+-        ).toEqual([
+-            ['fr|canal+', 'fr - canal+ hd'],
+-            { channel: 'fr|canal+', at: expect.any(Number) },
+-        ]);
++        // Kept by its name, for the next start.
++        expect(localStorage.getItem(AURORA_LIVE_VERSIONS_STORAGE_KEY)).toBe(
++            JSON.stringify([['fr|canal+', 'fr - canal+ hd']])
++        );
+         // The same number open in Films is a film, not the channel.
+         store.setSelectedContentType('vod');
+         expect(store.liveLines().lineOf(row(9))).toBe(row(9));
+diff --git a/libs/shared/database/src/lib/backup-lists.spec.ts b/libs/shared/database/src/lib/backup-lists.spec.ts
+index 33c82ab55..76f74ce54 100644
+--- a/libs/shared/database/src/lib/backup-lists.spec.ts
++++ b/libs/shared/database/src/lib/backup-lists.spec.ts
+@@ -127,13 +127,11 @@ const BODY = `
+ 
+     // The window's lists: a row each, only the one that moved rewritten.
+     const three = open();
+-    const given = { homeHidden: '["a"]', hiddenTitles: '[{"type":"vod","name":"x"}]', waitedSearches: '[{"term":"dune","playlistId":"a","since":5}]', sheetChoices: '[["k","v"]]', liveVersions: '[["c","n"]]' };
++    const given = { homeHidden: '["a"]', hiddenTitles: '[{"type":"vod","name":"x"}]', waitedSearches: '[{"term":"dune"}]', sheetChoices: '[["k","v"]]', liveVersions: '[["c","n"]]' };
+     out.threeChanged = [
+         lists.keepBackupLists(three, given),
+         lists.keepBackupLists(three, given),
+-        lists.keepBackupLists(three, { ...given, waitedSearches: '[{"gone":"dune","playlistId":"a","at":9}]' }),
+-        // A window behind: what it missed stays.
+-        lists.keepBackupLists(three, { ...given, hiddenTitles: '[]' }),
++        lists.keepBackupLists(three, { ...given, waitedSearches: '[]' }),
+         lists.keepBackupLists(three, { hiddenTitles: 3 }),
+     ];
+     out.threeRows = rows(three);
+@@ -227,11 +225,11 @@ describe('backup-lists (3R-FIREBASE-TOUT-PETIT)', () => {
+         const kept = {
+             homeHidden: '["a"]',
+             hiddenTitles: '[{"type":"vod","name":"x"}]',
+-            waitedSearches: '[{"gone":"dune","playlistId":"a","at":9}]',
++            waitedSearches: '[]',
+             sheetChoices: '[["k","v"]]',
+             liveVersions: '[["c","n"]]',
+         };
+-        expect(out.threeChanged).toEqual([5, 0, 1, 0, 0]);
++        expect(out.threeChanged).toEqual([5, 0, 1, 0]);
+         expect(out.threeRows).toEqual({
+             'aurora:settings:lists.homeHidden': JSON.stringify(kept.homeHidden),
+             'aurora:settings:lists.hiddenTitles': JSON.stringify(
+diff --git a/libs/shared/database/src/lib/backup-lists.ts b/libs/shared/database/src/lib/backup-lists.ts
+index 20af18b78..a8bd26ce0 100644
+--- a/libs/shared/database/src/lib/backup-lists.ts
++++ b/libs/shared/database/src/lib/backup-lists.ts
+@@ -1,9 +1,7 @@
+ import type Database from 'better-sqlite3';
+ import type { AuroraBackupLists } from '@iptvnator/shared/interfaces';
+ import {
+-    AURORA_OWN_LIST_NAMES,
+     auroraTitleListsText,
+-    mergeAuroraOwnList,
+     mergeAuroraTitleLists,
+     parseAuroraTitleLists,
+ } from '@iptvnator/shared/interfaces/aurora-sync';
+@@ -27,9 +25,7 @@ import { BACKUP_SETTING_PREFIX } from './backup-settings';
+  *
+  * Idea 122 (22 Dec 2026): his own lists of films and series too. Those the
+  * window gives merge into the ones kept, never over them: a window that hands
+- * its lists before it read another PC's back loses none of them. The titles
+- * hidden, the versions chosen and the searches waited for merge the same way
+- * since DEFAUT-TELEPHONE-CHAINE-MASQUEE-AU-PC-RESTE-F1 (`aurora-own-lists.ts`).
++ * its lists before it read another PC's back loses none of them.
+  */
+ export const BACKUP_LISTS_SCOPE = 'lists.';
+ /** The text of the Home page's key (`aurora:dashboard-hidden-from-home`). */
+@@ -97,10 +93,6 @@ export function keepBackupLists(
+                 )
+             );
+         }
+-        const own = AURORA_OWN_LIST_NAMES.find((one) => one === name);
+-        const kept = own && readList(sqliteDb, own);
+-        if (own && kept !== undefined)
+-            text = mergeAuroraOwnList(own, kept, text as string).text ?? kept;
+         changed += sqliteDb
+             .prepare(UPSERT_SQL)
+             .run(listKey(name), JSON.stringify(text)).changes;
+diff --git a/libs/shared/database/src/lib/backup-setting-merge.spec.ts b/libs/shared/database/src/lib/backup-setting-merge.spec.ts
+index f726648f0..d0e053d4a 100644
+--- a/libs/shared/database/src/lib/backup-setting-merge.spec.ts
++++ b/libs/shared/database/src/lib/backup-setting-merge.spec.ts
+@@ -209,20 +209,6 @@ const BODY = `
+     } while (answers[answers.length - 1] > 0 && answers.length < 6);
+     out.titlesAnswers = answers;
+     out.titlesBoth = [titlesOf(first), titlesOf(second)];
+-
+-    // 9. DEFAUT-TELEPHONE-CHAINE-MASQUEE-AU-PC-RESTE-F1: the titles hidden by
+-    // hand, the versions chosen and the searches waited for, the same way.
+-    out.own = [
+-        ['hiddenTitles', [{ type: 'vod', name: 'Dune', at: 5 }, { type: 'live', name: 'FR - TF1', at: 10 }], [{ off: 'live', name: 'FR - TF1', at: 20 }]],
+-        ['liveVersions', [['fr|tf1', 'hd'], { channel: 'fr|tf1', at: 10 }], [['fr|tf1', '4k'], { channel: 'fr|tf1', at: 20 }]],
+-        ['waitedSearches', [{ term: 'dune', playlistId: A, since: 10 }], [{ gone: 'dune', playlistId: A, at: 20 }]],
+-    ].map(([name, mine, their]) => {
+-        const sqlite = open();
+-        lists.keepBackupLists(sqlite, { [name]: JSON.stringify(mine) });
+-        sqlite.exec('DELETE FROM backup_outbox');
+-        const { applied } = counts(restore.applyBackupItems(sqlite, [{ kind: 'setting', key: 'lists.' + name, at: Date.now(), value: { json: JSON.stringify(JSON.stringify(their)) } }]));
+-        return { applied, kept: JSON.parse(lists.readBackupLists(sqlite)[name]), marks: marksOf(sqlite) };
+-    });
+ `;
+ 
+ interface Counts {
+@@ -270,7 +256,6 @@ interface MergeOut {
+     titlesNewPc: string[];
+     titlesAnswers: number[];
+     titlesBoth: string[][];
+-    own: { applied: number; kept: unknown[]; marks: string[] }[];
+ }
+ 
+ const mark = (title: string, second: number) =>
+@@ -345,11 +330,7 @@ describe('the titles taken off the Home page, merged between two PCs (3R-FIREBAS
+             list.filter((m) => m.startsWith('["shared"')).sort();
+         expect(shared(out.oneList)).toEqual(shared(out.twoList));
+         expect(shared(out.oneList)).toEqual(
+-            [
+-                mark('movie:1', 10),
+-                mark('movie:2', 30),
+-                mark('series:3', 40),
+-            ].sort()
++            [mark('movie:1', 10), mark('movie:2', 30), mark('series:3', 40)].sort()
+         );
+         expect(out.oneList).toContain('dev-one');
+         expect(out.twoList).toContain('dev-two');
+@@ -369,31 +350,6 @@ describe('the titles taken off the Home page, merged between two PCs (3R-FIREBAS
+         expect(out.titlesNewPc).toEqual(['1']);
+     });
+ 
+-    // Before, a PC with a list of its own kept it whole (T3).
+-    it('takes the other PC’s last gesture on a title hidden, a version chosen or a search waited for', () => {
+-        expect(out.own).toEqual([
+-            {
+-                applied: 1,
+-                kept: [
+-                    { type: 'vod', name: 'Dune', at: 5 },
+-                    { off: 'live', name: 'FR - TF1', at: 20 },
+-                ],
+-                // The other PC has no « Dune »: this list leaves again.
+-                marks: ['lists.hiddenTitles'],
+-            },
+-            {
+-                applied: 1,
+-                kept: [['fr|tf1', '4k'], { channel: 'fr|tf1', at: 20 }],
+-                marks: [],
+-            },
+-            {
+-                applied: 1,
+-                kept: [{ gone: 'dune', playlistId: 'acc-1', at: 20 }],
+-                marks: [],
+-            },
+-        ]);
+-    });
+-
+     it('two PCs end with the same lists of titles, and stop answering each other', () => {
+         expect(out.titlesAnswers).toEqual([1, 0]);
+         expect(out.titlesBoth).toEqual([
+diff --git a/libs/shared/database/src/lib/backup-setting-merge.ts b/libs/shared/database/src/lib/backup-setting-merge.ts
+index a209e4def..6592b3679 100644
+--- a/libs/shared/database/src/lib/backup-setting-merge.ts
++++ b/libs/shared/database/src/lib/backup-setting-merge.ts
+@@ -1,12 +1,10 @@
+ import type Database from 'better-sqlite3';
+ import {
+     AURORA_HOME_HIDDEN_CAP,
+-    AURORA_OWN_LIST_NAMES,
+     auroraHomeHiddenAdd,
+     auroraHomeHiddenMarksOf,
+     auroraTitleListsHoldMore,
+     auroraTitleListsText,
+-    mergeAuroraOwnList,
+     mergeAuroraTitleLists,
+     parseAuroraHomeHiddenStore,
+     parseAuroraTitleLists,
+@@ -34,10 +32,6 @@ import { BACKUP_SETTING_PREFIX } from './backup-settings';
+  *
+  * Idea 122 (22 Dec 2026): his own lists of films and series merge the same
+  * way, the latest gesture on each title winning (`aurora-title-lists.ts`).
+- *
+- * DEFAUT-TELEPHONE-CHAINE-MASQUEE-AU-PC-RESTE-F1 (29 Dec 2026): so do the
+- * titles hidden by hand, the version chosen for a channel and the searches he
+- * waits for (`aurora-own-lists.ts`).
+  */
+ interface ListMerge {
+     /** The page's text to keep; null: this PC's says it all already. */
+@@ -46,16 +40,11 @@ interface ListMerge {
+     readonly more: boolean;
+ }
+ 
+-type Merge = (mine: string, theirs: string) => ListMerge;
+-
+-const MERGES: ReadonlyMap<string, Merge> = new Map<string, Merge>([
+-    ['lists.homeHidden', mergeHomeHidden],
+-    ['lists.titleLists', mergeTitleLists],
+-    ...AURORA_OWN_LIST_NAMES.map((name): [string, Merge] => [
+-        `lists.${name}`,
+-        (mine, theirs) => mergeAuroraOwnList(name, mine, theirs),
+-    ]),
+-]);
++const MERGES: ReadonlyMap<string, (mine: string, theirs: string) => ListMerge> =
++    new Map([
++        ['lists.homeHidden', mergeHomeHidden],
++        ['lists.titleLists', mergeTitleLists],
++    ]);
+ 
+ export interface BackupSettingMerge {
+     readonly outcome: 'applied' | 'unchanged' | 'failed';
+@@ -83,8 +72,7 @@ function holdsMore(
+     for (const account of Object.keys(mine)) {
+         const titles = mine[account];
+         for (const title of Object.keys(titles)) {
+-            if (!((theirs[account]?.[title] ?? 0) >= titles[title]))
+-                return true;
++            if (!((theirs[account]?.[title] ?? 0) >= titles[title])) return true;
+         }
+     }
+     return false;
+diff --git a/libs/shared/interfaces/src/aurora-sync.ts b/libs/shared/interfaces/src/aurora-sync.ts
+index 1666eacab..5ae590cb0 100644
+--- a/libs/shared/interfaces/src/aurora-sync.ts
++++ b/libs/shared/interfaces/src/aurora-sync.ts
+@@ -14,5 +14,3 @@ export * from './lib/aurora-home-hidden-version';
+ // Idea 122: his own lists, merged between his PCs.
+ export * from './lib/aurora-title-lists';
+ export * from './lib/aurora-title-lists-sync';
+-// The titles hidden, the versions chosen, the searches waited for.
+-export * from './lib/aurora-own-lists';
+diff --git a/libs/shared/interfaces/src/lib/aurora-list-keys.ts b/libs/shared/interfaces/src/lib/aurora-list-keys.ts
+index 8215fe0f3..732910523 100644
+--- a/libs/shared/interfaces/src/lib/aurora-list-keys.ts
++++ b/libs/shared/interfaces/src/lib/aurora-list-keys.ts
+@@ -20,12 +20,7 @@ export const AURORA_SHEET_CHOICE_KEY_PREFIX = 'iptvnator:tmdb-match:v1:';
+ export const AURORA_TITLE_LISTS_STORAGE_KEY = 'aurora-title-lists';
+ /** Sent on `window` each time they change, here or read back. */
+ export const AURORA_TITLE_LISTS_EVENT = 'aurora-title-lists-changed';
+-/**
+- * Sent on `window` at each gesture on the titles hidden, the versions chosen
+- * or the searches waited for: the backup takes them at once.
+- */
+-export const AURORA_OWN_LISTS_EVENT = 'aurora-own-lists-changed';
+-/** Sent on `window` once the backup read back changed one of those lists. */
++/** Sent on `window` once a new PC took these lists from its backup. */
+ export const AURORA_LISTS_TAKEN_EVENT = 'aurora-lists-taken';
+ 
+ /** What the window gives the backup and reads back; one it lacks is absent. */

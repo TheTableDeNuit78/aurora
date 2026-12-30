@@ -26,10 +26,6 @@ export interface PhoneFilmSoundsHost {
     readonly startsAt: (seconds: number) => void;
     readonly play: () => void;
     readonly changed: () => void;
-    /** Of a film the page reads itself ({@link PhoneFilms.countsFirst}). */
-    readonly countsFirst: () => Promise<boolean> | null;
-    /** To the player that lists them all; false: the page keeps the film. */
-    readonly playElsewhere: () => boolean;
 }
 
 /**
@@ -72,7 +68,7 @@ export class PhoneFilmSounds {
         const ask = phoneListsSounds(url, this.host.audioCodec())
             ? phoneApp()?.filmTracks?.(url)
             : null;
-        if (!ask) return this.openOnceCounted(load);
+        if (!ask) return load(this.address());
         // The film of before stops now, not once this one answers.
         loadElement(this.host.video());
         const { generation } = this;
@@ -87,19 +83,6 @@ export class PhoneFilmSounds {
             this.host.changed();
         };
         ask.then(start, () => start(null));
-    }
-
-    /** The page reads it itself: with nothing to choose from, or untold. */
-    private openOnceCounted(load: (address: string) => void): void {
-        const count = this.host.countsFirst();
-        if (!count) return load(this.address());
-        // The film of before stops now, here too.
-        loadElement(this.host.video());
-        const { generation } = this;
-        void count.then((more) => {
-            if (generation !== this.generation) return;
-            if (!more || !this.host.playElsewhere()) load(this.address());
-        });
     }
 
     /** The « Language » menu's lines; none for a single sound. */

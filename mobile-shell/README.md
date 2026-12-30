@@ -149,10 +149,6 @@ Ses sous-titres, que Chrome ne montre pas non plus, se lisent au passage, sans u
 la page les demande chaque seconde (`/film/subtitles`) et les montre comme ceux d'un film que le PC relaie ; ceux d'un DVD sont des
 images (`/film/subtitle/<numéro>.png`, `DvdPicture`). Ceux d'un Blu-ray ne se lisent pas encore : le menu dit qu'il y en a.
 
-**Un `.mkv` que la page saurait lire** y perdrait ses autres sons et ses sous-titres. Avant de le charger, elle demande combien il en
-a (`/film/languages`, une connexion courte, rendue aussitôt : le compte n'a qu'une place) ; dès qu'il y a deux sons ou un sous-titre,
-c'est le lecteur d'Android qui l'ouvre, avec ses menus (`phone-films.ts`, `countsFirst`). Sans réponse, la page le joue comme avant.
-
 **Pourquoi un titre ne se lit pas** : après un échec, et seulement là, la page le demande au petit serveur, qui demande au
 fournisseur (`StreamProbe`, sans le PC) : personne ne laisse entrer, un refus, un film sans un octet, ou rien de su.
 

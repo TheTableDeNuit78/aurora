@@ -16,7 +16,7 @@ import {
     listsOwnAudioTracks,
     rememberedFilmAudio,
 } from '../html-video-player/html-video-audio-relay-tracks';
-import { isAndroidsToOpen, isToCount } from '../phone-player/phone-films';
+import { isAndroidsToOpen } from '../phone-player/phone-films';
 import { ElectronStreamHeadersService } from '../web-player-view/electron-stream-headers.service';
 import { PlayingStreamsService } from '../web-player-view/playing-streams.service';
 import {
@@ -123,8 +123,6 @@ export class FilmAhead {
             return null;
         // Its sounds first: only its player knows the one wanted.
         if (phoneListsSounds(url, audioCodec ?? null)) return null;
-        // Counted first: Android's player may be the one to open it.
-        if (isToCount(url)) return null;
 
         const said: string[] = [];
         let go!: () => void;

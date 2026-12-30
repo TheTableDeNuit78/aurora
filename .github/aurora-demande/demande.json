@@ -1,68 +1,222 @@
 {
- "source": "3b27b0dd2aaeb5748dab367107bb3e230fd3766b",
+ "source": "3ee90acba0a99170a8d838656f39523f159c6421",
  "lots": [
   "commit",
-  "lot-page.cjs"
+  "aurora-own-lists.spec.ts",
+  "backup-lists.spec.ts",
+  "phone-firebase.spec.ts",
+  "waited-searches.service.spec.ts",
+  "xtream-hidden-titles.service.spec.ts",
+  "with-selection-live-twins.spec.ts",
+  "backup-lists.spec.ts",
+  "backup-setting-merge.spec.ts",
+  "search-before-typing.component.spec.ts",
+  "aurora-home-hidden-sync.spec.ts",
+  "settings-hidden-titles.component.spec.ts",
+  "xtream-waited-arrivals.spec.ts",
+  "waited-searches.check.spec.ts",
+  "with-selection-hidden.spec.ts",
+  "live-stream-layout.tile-epg.spec.ts",
+  "xtream-live-channel-navigation.service.spec.ts",
+  "portal-channels-list-gestures.spec.ts",
+  "search-results-slots.spec.ts",
+  "search-results.component.spec.ts",
+  "search-wait.component.spec.ts",
+  "xtream-hidden-titles.spec.ts",
+  "aurora-sync-keys.spec.ts",
+  "aurora-title-lists.spec.ts",
+  "voisins.json",
+  "fausses.cjs",
+  "e2e.json"
  ],
  "base": "1164e8939003f32b24c803f02e5db7304db9019c",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-daily-refresh.e2e.ts",
+   "sorte": "electron"
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/shared/interfaces/src/lib/phone-app.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player-relay-controls.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.captions.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.dash.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-silence.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.phone-hidden.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.remote-playback.spec.ts",
-   "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts",
-   "libs/ui/playback/src/lib/phone-player/phone-films.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-phone-app.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/web-video-film-subtitles.delay.spec.ts"
+   "apps/electron-backend/src/app/services/firebase-backup/backup-base-settings.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-base.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-big-account.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-category-twins.held.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-category-twins.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-clock.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-config.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-crypto.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-heard-apart.sqlite.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-key.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-listen-newest.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-listen-runner.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-listen-start.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-listen.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-lists-mirror.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-manual-send.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-network.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-old-key.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-password-change.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-password-change.two-pcs.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-restore-heard-link.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-restore-retry.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-restore.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-runner.clock.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-runner.key-heard.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-runner.network.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-runner.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-schedule.retry-now.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-schedule.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-send-catchup.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-sender.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-sender.stop-key.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-service.cancel-send.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-service.key-changed.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-service.network.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-service.password.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-service.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-settings-mirror.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs-category-show-again.sqlite.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs-clock.sqlite.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs-hidden-categories.sqlite.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs-listen.sqlite.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs-race.sqlite.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs.sqlite.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-verify.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-watch.category.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-watch.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/firebase-key.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/firebase-rest-client.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/firebase-stream-client.fake.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/firebase-stream-client.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts",
+   "apps/web/src/app/backup-lists.spec.ts",
+   "apps/web/src/app/phone-firebase/phone-firebase.spec.ts",
+   "apps/web/src/app/search-before-typing/search-before-typing.component.spec.ts",
+   "apps/web/src/app/services/aurora-home-hidden-sync.spec.ts",
+   "apps/web/src/app/settings/settings-hidden-titles.component.spec.ts",
+   "apps/web/src/app/xtream-waited-arrivals.spec.ts",
+   "libs/portal/shared/data-access/src/lib/waited-searches/waited-searches.check.spec.ts",
+   "libs/portal/shared/data-access/src/lib/waited-searches/waited-searches.service.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/xtream-hidden-titles.service.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-hidden.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-wait.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-hidden-titles.spec.ts",
+   "libs/shared/database/src/lib/backup-lists.spec.ts",
+   "libs/shared/database/src/lib/backup-setting-merge.spec.ts",
+   "libs/shared/interfaces/src/lib/aurora-own-lists.spec.ts",
+   "libs/shared/interfaces/src/lib/aurora-sync-keys.spec.ts",
+   "libs/shared/interfaces/src/lib/aurora-title-lists.spec.ts"
   ],
   "fausses": [
    {
-    "id": "films-page-1",
+    "id": "masquee-1",
     "specs": [
-     "libs/ui/playback/src/lib/phone-player/phone-films.spec.ts"
+     "libs/shared/interfaces/src/lib/aurora-own-lists.spec.ts"
     ],
-    "tombe": "counts the languages of an .mkv once",
-    "dit": "deux sons ne comptent pas"
+    "tombe": "a channel hidden, then shown again on his PC is so on a phone that had an empty list",
+    "dit": "le geste le plus ancien gagne"
    },
    {
-    "id": "films-page-2",
+    "id": "masquee-2",
     "specs": [
-     "libs/ui/playback/src/lib/phone-player/phone-films.spec.ts"
+     "libs/shared/interfaces/src/lib/aurora-own-lists.spec.ts"
     ],
-    "tombe": "counts the languages of an .mkv once",
-    "dit": "un seul sous-titre ne compte pas"
+    "tombe": "a full list drops its oldest entry, and never leaves again",
+    "dit": "une liste pleine repart sans fin"
    },
    {
-    "id": "films-page-3",
+    "id": "masquee-3",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+     "apps/web/src/app/backup-lists.spec.ts"
     ],
-    "tombe": "counts the languages of an .mkv before it loads",
-    "dit": "compté, il reste à la page"
+    "tombe": "hands the hidden titles and the waited searches too; a new PC takes them and says so, one with its own merges them",
+    "dit": "la page garde la sienne, comme avant"
+   },
+   {
+    "id": "masquee-4",
+    "specs": [
+     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
+    ],
+    "tombe": "reads again with the key held, and imports nothing when all is there",
+    "dit": "le telephone garde sa liste vide, le cas de Hugo"
+   },
+   {
+    "id": "masquee-5",
+    "specs": [
+     "apps/web/src/app/backup-lists.spec.ts"
+    ],
+    "tombe": "hands the hidden titles and the waited searches too; a new PC takes them and says so, one with its own merges them",
+    "dit": "un geste ne part plus aussitot"
+   },
+   {
+    "id": "masquee-6",
+    "specs": [
+     "libs/shared/database/src/lib/backup-setting-merge.spec.ts"
+    ],
+    "tombe": "last gesture on a title hidden, a version chosen or a search waited for",
+    "dit": "la base ne fond plus ce que l autre PC envoie"
+   },
+   {
+    "id": "masquee-7",
+    "specs": [
+     "libs/shared/database/src/lib/backup-lists.spec.ts"
+    ],
+    "tombe": "keeps the hidden titles, the waited searches, the chosen sheets and versions in a row each, and reads each back alone",
+    "dit": "la fenetre ecrase la base"
+   },
+   {
+    "id": "masquee-8",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/services/xtream-hidden-titles.service.spec.ts"
+    ],
+    "tombe": "shows a title again, one or a whole screen at once",
+    "dit": "un titre reaffiche ne laisse plus de trace"
+   },
+   {
+    "id": "masquee-9",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts"
+    ],
+    "tombe": "shows the version open, else the one chosen, else the one with a star",
+    "dit": "une version choisie ne dit plus quand"
+   },
+   {
+    "id": "masquee-10",
+    "specs": [
+     "libs/portal/shared/data-access/src/lib/waited-searches/waited-searches.service.spec.ts"
+    ],
+    "tombe": "« Ne plus attendre » takes it away, on that account only",
+    "dit": "une recherche arretee ne laisse plus de trace"
    }
   ],
   "formes": [
-   "libs/shared/interfaces/src/lib/phone-app.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
-   "libs/ui/playback/src/lib/phone-player/html-video-phone-films.ts",
-   "libs/ui/playback/src/lib/phone-player/phone-film-sounds.ts",
-   "libs/ui/playback/src/lib/phone-player/phone-films.spec.ts",
-   "libs/ui/playback/src/lib/phone-player/phone-films.ts",
-   "libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/film-ahead.ts"
+   "apps/electron-backend-e2e/src/aurora-daily-refresh.e2e.ts",
+   "apps/web/src/app/backup-lists.spec.ts",
+   "apps/web/src/app/backup-lists.ts",
+   "apps/web/src/app/phone-firebase/phone-firebase.spec.ts",
+   "libs/portal/shared/data-access/src/lib/waited-searches/waited-searches.service.spec.ts",
+   "libs/portal/shared/data-access/src/lib/waited-searches/waited-searches.service.ts",
+   "libs/portal/xtream/data-access/src/lib/services/xtream-hidden-titles.service.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/xtream-hidden-titles.service.ts",
+   "libs/portal/xtream/data-access/src/lib/services/xtream-live-versions.service.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts",
+   "libs/shared/database/src/lib/backup-lists.spec.ts",
+   "libs/shared/database/src/lib/backup-lists.ts",
+   "libs/shared/database/src/lib/backup-setting-merge.spec.ts",
+   "libs/shared/database/src/lib/backup-setting-merge.ts",
+   "libs/shared/interfaces/src/aurora-sync.ts",
+   "libs/shared/interfaces/src/lib/aurora-list-keys.ts",
+   "libs/shared/interfaces/src/lib/aurora-own-lists.spec.ts",
+   "libs/shared/interfaces/src/lib/aurora-own-lists.ts"
   ]
  }
 }

@@ -764,8 +764,7 @@ test('offers another player what ours cannot read, never a lost connection', () 
 
 test('a film in Vorbis is asked to the app, in the sound wanted, every other to its provider', async () => {
     const { window } = open('');
-    const { film, filmTracks, filmLanguages, filmSubtitles } =
-        window.AuroraPhone;
+    const { film, filmTracks, filmSubtitles } = window.AuroraPhone;
     const url = 'http://provider.example/movie/a b/c&d/1.mkv?x=1+2';
     const asked = new URL(film(url, 'vorbis'));
     assert.equal(asked.origin + asked.pathname, `${HOME}film`);
@@ -793,16 +792,6 @@ test('a film in Vorbis is asked to the app, in the sound wanted, every other to 
     assert.equal(await filmTracks(url), null);
     for (const { origin, pathname, searchParams } of listed.splice(0)) {
         assert.equal(origin + pathname, `${HOME}film/tracks`);
-        assert.equal(searchParams.get('u'), url);
-    }
-
-    // How many one has that the page could play by itself; refused, none.
-    const count = { sounds: 2, subtitles: 3 };
-    answers.push({ ok: true, json: async () => count }, { ok: false });
-    assert.equal(await filmLanguages(url), count);
-    assert.equal(await filmLanguages(url), null);
-    for (const { origin, pathname, searchParams } of listed.splice(0)) {
-        assert.equal(origin + pathname, `${HOME}film/languages`);
         assert.equal(searchParams.get('u'), url);
     }
 

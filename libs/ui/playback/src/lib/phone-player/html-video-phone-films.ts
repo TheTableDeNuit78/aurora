@@ -84,8 +84,6 @@ export class HtmlVideoPhoneFilms {
             startsAt: (seconds) => this.films.opens(seconds),
             play: config.play,
             changed: () => player.controlsAdapter.refresh(),
-            countsFirst: () => this.films.countsFirst(),
-            playElsewhere: () => this.films.playWhole('languages'),
         });
     }
 

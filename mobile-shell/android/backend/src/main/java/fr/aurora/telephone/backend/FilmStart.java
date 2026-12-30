@@ -21,20 +21,17 @@ final class FilmStart {
     private static final int TRACK = 0xAE;
 
     /** A film left as it is, of which nothing is known. */
-    static final FilmStart AS_IT_IS = new FilmStart(0, new byte[0], Collections.<Object>emptyList(), 0);
+    static final FilmStart AS_IT_IS = new FilmStart(0, new byte[0], Collections.<Object>emptyList());
 
     private final int at;
     private final byte[] bytes;
     /** Its sounds in the film's own order, as the page reads those of the PC ({@code AudioRelayAudioTrack}). */
     final List<Object> sounds;
-    /** How many it has, whether or not the app can read them itself. */
-    final int subtitles;
 
-    private FilmStart(int at, byte[] bytes, List<Object> sounds, int subtitles) {
+    private FilmStart(int at, byte[] bytes, List<Object> sounds) {
         this.at = at;
         this.bytes = bytes;
         this.sounds = sounds;
-        this.subtitles = subtitles;
     }
 
     /** Where the change ends, 0 when there is none. */
@@ -83,7 +80,6 @@ final class FilmStart {
         List<byte[]> parts = new ArrayList<byte[]>();
         List<Integer> soundsAt = new ArrayList<Integer>();
         List<Object> sounds = Json.array();
-        int subtitles = 0;
         boolean changed = false;
         for (long at = tracks.body; at < tracks.end; ) {
             Matroska part = tracks.inside(film, at);
@@ -110,7 +106,6 @@ final class FilmStart {
                 soundsAt.add(parts.size());
                 sounds.add(track.said(sounds.size()));
             }
-            if (track != null && track.kind == FilmTrack.SUBTITLE) subtitles++;
             parts.add(out.toByteArray());
             at = part.end;
         }
@@ -118,7 +113,7 @@ final class FilmStart {
             changed = true;
             parts.add(soundsAt.get(0), parts.remove((int) soundsAt.get(first)));
         }
-        if (!changed) return new FilmStart(0, new byte[0], sounds, subtitles);
+        if (!changed) return new FilmStart(0, new byte[0], sounds);
         ByteArrayOutputStream inside = new ByteArrayOutputStream();
         for (byte[] part : parts) inside.write(part, 0, part.length);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -133,6 +128,6 @@ final class FilmStart {
             Matroska.number(out, EMPTY);
             Matroska.size(out, left, width);
         }
-        return new FilmStart(tracks.start, out.toByteArray(), sounds, subtitles);
+        return new FilmStart(tracks.start, out.toByteArray(), sounds);
     }
 }

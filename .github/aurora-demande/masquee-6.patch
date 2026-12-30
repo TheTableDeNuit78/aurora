@@ -1,0 +1,13 @@
+diff --git a/libs/shared/database/src/lib/backup-setting-merge.ts b/libs/shared/database/src/lib/backup-setting-merge.ts
+index a209e4def..7d1666964 100644
+--- a/libs/shared/database/src/lib/backup-setting-merge.ts
++++ b/libs/shared/database/src/lib/backup-setting-merge.ts
+@@ -53,7 +53,7 @@ const MERGES: ReadonlyMap<string, Merge> = new Map<string, Merge>([
+     ['lists.titleLists', mergeTitleLists],
+     ...AURORA_OWN_LIST_NAMES.map((name): [string, Merge] => [
+         `lists.${name}`,
+-        (mine, theirs) => mergeAuroraOwnList(name, mine, theirs),
++        (mine) => mergeAuroraOwnList(name, mine, '[]'),
+     ]),
+ ]);
+ 

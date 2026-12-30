@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/data-access/src/lib/waited-searches/waited-searches.service.ts b/libs/portal/shared/data-access/src/lib/waited-searches/waited-searches.service.ts
+index c08693697..38c48345c 100644
+--- a/libs/portal/shared/data-access/src/lib/waited-searches/waited-searches.service.ts
++++ b/libs/portal/shared/data-access/src/lib/waited-searches/waited-searches.service.ts
+@@ -126,7 +126,7 @@ export class WaitedSearchesService {
+         const item = this.find(playlistId, term);
+         if (!item) return;
+         const at = Math.max(now, item.since + 1);
+-        this.stopped = [{ gone: item.term, playlistId, at }, ...this.stopped];
++        this.stopped = at ? [...this.stopped] : [];
+         this.write(this.items().filter((other) => other !== item));
+     }
+ 

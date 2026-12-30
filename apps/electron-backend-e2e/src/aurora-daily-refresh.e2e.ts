@@ -618,7 +618,10 @@ test.describe('Aurora: the catalog updates in place (R5)', () => {
             await expect(line).toContainText(ADDED_NAME);
             await row.getByTestId('search-waited-remove').click();
             await expect(row).toHaveCount(0);
-            expect(await waited()).toEqual([]);
+            // Only its trace stays, which tells his other devices.
+            expect(await waited()).toEqual([
+                { gone: ADDED_NAME, playlistId, at: expect.any(Number) },
+            ]);
         } finally {
             await closeElectronApp(app);
         }

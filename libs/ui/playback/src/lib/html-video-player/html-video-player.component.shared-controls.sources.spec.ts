@@ -981,32 +981,6 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
             expect(source()).toBeNull();
         });
 
-        it.each([
-            [{ sounds: 1, subtitles: 0 }, 'the page'],
-            [{ sounds: 2, subtitles: 0 }, 'Android'],
-            [{ sounds: 1, subtitles: 1 }, 'Android'],
-            [null, 'the page'],
-        ])(
-            'counts the languages of an .mkv before it loads: %j, %s has it',
-            async (found, who) => {
-                const url = `${film}${found?.sounds}-${found?.subtitles}.mkv`;
-                const filmLanguages = jest.fn().mockResolvedValue(found);
-                page.AuroraPhone = { tell, player: true, filmLanguages };
-                const { source } = open(url, 'aac');
-                expect(filmLanguages.mock.calls).toEqual([[url]]);
-                expect(source()).toBeNull();
-                expect(asked()).toEqual([]);
-
-                await answered();
-                const androids = who === 'Android';
-                expect(source()).toBe(androids ? null : url);
-                expect(asked()).toEqual(
-                    androids ? [['open', url, 42, 'fr'], 'play'] : []
-                );
-                expect(filmLanguages).toHaveBeenCalledTimes(1);
-            }
-        );
-
         it.each(['alone', 'with the PC’s relay'])(
             'takes a film back that Android cannot open, at its second (the page %s)',
             async (how) => {
