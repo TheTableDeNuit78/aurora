@@ -20,6 +20,7 @@ import {
     DashboardDataService,
     DashboardRecommendationsService,
     DashboardTrendingService,
+    DashboardUpcomingService,
     type DashboardRecentlyAddedItem,
     type GlobalRecentItem,
 } from '@iptvnator/workspace/dashboard/data-access';
@@ -76,6 +77,7 @@ describe('dashboard « Nouveautés » cards', () => {
                     RuntimeCapabilitiesService,
                     DashboardTrendingService,
                     DashboardRecommendationsService,
+                    DashboardUpcomingService,
                 ].map((provide) => ({ provide, useValue: {} })),
                 {
                     provide: SettingsStore,

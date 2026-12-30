@@ -148,6 +148,20 @@ describe('AppStartupStatusComponent, when the first page cannot open', () => {
         );
     });
 
+    // APK-MOBILE.md, 4.37.
+    it('nor in the phone app, which has them too', async () => {
+        Object.assign(globalThis, { AuroraPhone: { tell: jest.fn() } });
+        try {
+            const fixture = create();
+            await open(fixture, '/lost');
+            expect(words(find(fixture, '.startup-failed p'))).toBe(
+                'STARTUP.LOST_PC'
+            );
+        } finally {
+            Reflect.deleteProperty(globalThis, 'AuroraPhone');
+        }
+    });
+
     it('comes before the accounts that could not be read: reading them again would not open the page', async () => {
         TestBed.inject(MockStore).overrideSelector(
             selectPlaylistsLoadFailed,

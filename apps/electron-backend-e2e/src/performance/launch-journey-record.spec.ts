@@ -36,6 +36,20 @@ function measurement(
             startEpochMs: 3_200,
             status: 'done',
             ticks: 31,
+            tickTrace: [
+                {
+                    hosts: ['lib-dashboard-hero attributes'],
+                    hostsAfterMs: 1.26,
+                    sinceIdleStartMs: 5_400.04,
+                    sinceStartMs: 8_100.26,
+                },
+                {
+                    hosts: [],
+                    hostsAfterMs: null,
+                    sinceIdleStartMs: 9_000,
+                    sinceStartMs: 11_700.22,
+                },
+            ],
         },
         installed: {
             bridgePresent: true,
@@ -270,6 +284,20 @@ test('maps the probe, IPC capture and main counters to exact counters and spawn-
         domMutations: 12,
         durationMs: 30_000,
         settledToIdleStartMs: 19.9,
+        ticks: [
+            {
+                hosts: ['lib-dashboard-hero attributes'],
+                hostsAfterMs: 1.3,
+                sinceIdleStartMs: 5_400,
+                sinceStartMs: 8_100.3,
+            },
+            {
+                hosts: [],
+                hostsAfterMs: null,
+                sinceIdleStartMs: 9_000,
+                sinceStartMs: 11_700.2,
+            },
+        ],
     });
 });
 

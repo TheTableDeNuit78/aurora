@@ -133,8 +133,9 @@ function found(path: string, id: number): boolean {
 function ftsWhole(path: string): boolean {
     const sqlite = new Database(path);
     try {
+        // Rank 1: SQLite compares an external-content index with its table only then.
         sqlite.exec(
-            "INSERT INTO content_title_fts (content_title_fts) VALUES ('integrity-check')"
+            "INSERT INTO content_title_fts (content_title_fts, rank) VALUES ('integrity-check', 1)"
         );
         return true;
     } catch {

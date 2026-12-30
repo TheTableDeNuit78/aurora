@@ -212,6 +212,33 @@ describe('runMigrations error tolerance', () => {
             columnMigrationStatements.length + indexMigrationStatements.length
         );
     });
+
+    it('drops an index another one covers only once that one is there (C717)', () => {
+        const { exec, sqlite } = createSqliteMock([
+            completedMigrationStateRule,
+            foldedIndexRule,
+            foldedTitlesRule,
+            narrowedUpdateTriggerRule,
+            narrowedEpgUpdateTriggerRule,
+            [
+                "type = 'index' AND name = ?",
+                {
+                    get: (name) =>
+                        name === 'idx_epg_programs_time_range'
+                            ? { 1: 1 }
+                            : undefined,
+                },
+            ],
+        ]);
+
+        runMigrations(sqlite);
+
+        expect(
+            exec.mock.calls
+                .map(([statement]) => compactSql(statement))
+                .filter((statement) => statement.startsWith('DROP INDEX'))
+        ).toEqual(['DROP INDEX IF EXISTS idx_epg_programs_channel']);
+    });
 });
 
 describe('TMDB search lookup cache cleanup', () => {

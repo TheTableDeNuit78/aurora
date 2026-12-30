@@ -111,7 +111,7 @@ describe('durable local-only position ownership', () => {
         store.mark('source-a', position);
         expect(store.has('source-a', position)).toBe(true);
     });
-    it('recovers an unfinished minimal snapshot without copying titles or stream metadata', () => {
+    it('recovers an unfinished minimal snapshot, its sound too, without copying titles or addresses', () => {
         const store = new ActivityLocalOnlyPositions(
             'synthetic-nas',
             localStorage
@@ -120,6 +120,7 @@ describe('durable local-only position ownership', () => {
             ...position,
             positionSeconds: 65,
             durationSeconds: 100,
+            audioCodec: 'ac3',
             activityTitle: 'Synthetic local entry',
             url: 'http://synthetic.invalid/stream',
         };
@@ -130,7 +131,10 @@ describe('durable local-only position ownership', () => {
         );
         expect(reopened.snapshots('source-a')).toEqual([
             expect.objectContaining({
-                position: expect.objectContaining({ positionSeconds: 65 }),
+                position: expect.objectContaining({
+                    positionSeconds: 65,
+                    audioCodec: 'ac3',
+                }),
             }),
         ]);
         expect(reopened.snapshots('source-a')[0].position).not.toHaveProperty(

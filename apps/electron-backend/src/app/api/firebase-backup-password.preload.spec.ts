@@ -1,4 +1,7 @@
-import { FIREBASE_BACKUP_CHANGE_PASSWORD } from '@iptvnator/shared/interfaces/ipc-commands';
+import {
+    FIREBASE_BACKUP_CHANGE_PASSWORD,
+    FIREBASE_BACKUP_FORGOT_PASSWORD,
+} from '@iptvnator/shared/interfaces/ipc-commands';
 import type {
     FirebaseBackupAnswer,
     FirebaseBackupPasswordChange,
@@ -56,6 +59,20 @@ describe('firebaseBackupPasswordPorts', () => {
             input
         );
         expect(mockInvoke.mock.calls[0][1]).toBe(input);
+    });
+
+    it('« Mot de passe oublié ? »: asked alone on FIREBASE_BACKUP_FORGOT_PASSWORD, its answer given back', async () => {
+        const answer = answerOf(true);
+        mockInvoke.mockResolvedValue(answer);
+        await expect(
+            firebaseBackupPasswordPorts.firebaseBackupForgotPassword()
+        ).resolves.toBe(answer);
+        expect(FIREBASE_BACKUP_FORGOT_PASSWORD).toBe(
+            'FIREBASE_BACKUP:FORGOT_PASSWORD'
+        );
+        expect(mockInvoke.mock.calls).toEqual([
+            [FIREBASE_BACKUP_FORGOT_PASSWORD],
+        ]);
     });
 
     it('lets a refused invoke reach the window as it is', async () => {

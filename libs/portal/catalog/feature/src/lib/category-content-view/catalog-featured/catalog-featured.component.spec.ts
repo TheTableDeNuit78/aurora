@@ -66,6 +66,60 @@ describe('CatalogFeaturedComponent', () => {
         ]);
     });
 
+    // 5-AFFICHES-TAILLE-VITRINE-F8: a 600x900 picture for 168px at most, at
+    // another address than the same film's card just below.
+    it('asks for its poster at the address its card asks, then as given, then none until another title', () => {
+        const tmdb = (size: string, file: string) =>
+            `https://image.tmdb.org/t/p/${size}/${file}.jpg`;
+        const feature = (file: string) => {
+            fixture.componentRef.setInput('featured', {
+                item,
+                title: file,
+                poster: tmdb('w600_and_h900_bestv2', file),
+                recentlyAdded: false,
+                year: null,
+                rating: null,
+            });
+            fixture.detectChanges();
+        };
+        const image = () =>
+            (fixture.nativeElement as HTMLElement).querySelector(
+                '.catalog-featured__poster'
+            );
+        const fail = () => {
+            image()?.dispatchEvent(new Event('error'));
+            fixture.detectChanges();
+        };
+
+        feature('zodiac');
+        expect(image()?.getAttribute('src')).toBe(tmdb('w342', 'zodiac'));
+        fail();
+        expect(image()?.getAttribute('src')).toBe(
+            tmdb('w600_and_h900_bestv2', 'zodiac')
+        );
+        fail();
+        expect(image()).toBeNull();
+
+        feature('seven');
+        expect(image()?.getAttribute('src')).toBe(tmdb('w342', 'seven'));
+
+        // DEFAUT-IMAGES-PAS-REVENUES-AVEC-INTERNET-F7
+        const onLine = jest.spyOn(navigator, 'onLine', 'get');
+        const network = (there: boolean) => {
+            onLine.mockReturnValue(there);
+            window.dispatchEvent(new Event(there ? 'online' : 'offline'));
+            TestBed.tick();
+            fixture.detectChanges();
+        };
+        network(false);
+        fail();
+        fail();
+        expect(image()).toBeNull();
+        network(true);
+        expect(image()?.getAttribute('src')).toBe(tmdb('w342', 'seven'));
+        onLine.mockRestore();
+    });
+
     it('opens the featured title on « Détails »', () => {
         const opened = jest.fn();
         fixture.componentInstance.opened.subscribe(opened);

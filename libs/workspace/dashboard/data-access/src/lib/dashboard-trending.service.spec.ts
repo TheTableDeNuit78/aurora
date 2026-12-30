@@ -6,6 +6,7 @@ import {
     announceContentLanguageChange,
 } from '@iptvnator/services';
 import type { TmdbTrendingEntry } from '@iptvnator/services';
+import { XTREAM_CATALOG_CHANGED_EVENT } from '@iptvnator/services/xtream-daily-refresh';
 import { hiddenTitleKeysOf } from '@iptvnator/portal/xtream/data-access';
 import { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
 import { DashboardDataService } from './dashboard-data.service';
@@ -70,7 +71,7 @@ describe('DashboardTrendingService', () => {
                     provide: CatalogTitleMatchService,
                     useValue: {
                         isAvailable: options.matchingAvailable ?? true,
-                        matchTitles,
+                        lookUpTitles: matchTitles,
                     },
                 },
                 { provide: DashboardDataService, useValue: data },
@@ -372,6 +373,27 @@ describe('DashboardTrendingService', () => {
         expect(matchTitles).toHaveBeenCalledTimes(2);
     });
 
+    // 3.51: on a first launch, the phone app's lists come after its Home.
+    it('in the phone app, matches again once new lists are kept; never on the PC', async () => {
+        const app = globalThis as { AuroraPhone?: unknown };
+        const listsCome = () =>
+            window.dispatchEvent(new Event(XTREAM_CATALOG_CHANGED_EVENT));
+        matchTitles.mockResolvedValueOnce([]);
+        const service = createService();
+        await service.load();
+        listsCome();
+        await service.load();
+        expect(matchTitles).toHaveBeenCalledTimes(1);
+
+        app.AuroraPhone = { tell: jest.fn() };
+        listsCome();
+        delete app.AuroraPhone;
+        await service.load();
+        await service.load();
+        expect(matchTitles).toHaveBeenCalledTimes(2);
+        expect(service.items()).toHaveLength(1);
+    });
+
     it('loads again when the option changed while a load ran', async () => {
         let answer: (entries: TmdbTrendingEntry[]) => void = () => undefined;
         getTrendingWeek.mockReturnValueOnce(
@@ -390,15 +412,25 @@ describe('DashboardTrendingService', () => {
         expect(service.items()).toEqual([]);
     });
 
-    it('retries on the next visit when the first load came back empty', async () => {
+    it('says it failed and may be asked again, TMDB silent or the library not read', async () => {
         getTrendingWeek.mockResolvedValueOnce([]);
         const service = createService();
 
-        await service.load();
+        // The Home left, then opened again while it runs: both are told.
+        await expect(
+            Promise.all([service.load(), service.load()])
+        ).resolves.toEqual(['failed', 'failed']);
         expect(service.items()).toEqual([]);
 
-        await service.load();
-        expect(getTrendingWeek).toHaveBeenCalledTimes(2);
+        // Before, a library not read hid the row until the app restarted.
+        matchTitles.mockResolvedValueOnce(null);
+        const retry = service.load(true);
+        expect(service.loading()).toBe(false);
+        await expect(retry).resolves.toBe('failed');
+        expect(service.items()).toEqual([]);
+
+        await expect(service.load(true)).resolves.toBeUndefined();
+        expect(getTrendingWeek).toHaveBeenCalledTimes(3);
         expect(service.items()).toHaveLength(1);
     });
 });

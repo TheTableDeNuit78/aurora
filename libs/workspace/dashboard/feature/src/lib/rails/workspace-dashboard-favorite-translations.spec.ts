@@ -10,6 +10,7 @@ import { WORKSPACE_SHELL_ACTIONS } from '@iptvnator/workspace/shell/util';
 import {
     DashboardDataService,
     DashboardTrendingService,
+    DashboardUpcomingService,
     DashboardRecommendationsService,
     type DashboardFavoriteItem,
 } from '@iptvnator/workspace/dashboard/data-access';
@@ -53,6 +54,7 @@ describe('dashboard favorite status translations', () => {
                         SettingsStore,
                         DashboardTrendingService,
                         DashboardRecommendationsService,
+                        DashboardUpcomingService,
                     ].map((provide) => ({ provide, useValue: {} })),
                     {
                         provide: TranslateService,

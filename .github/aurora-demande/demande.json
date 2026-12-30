@@ -1,74 +1,143 @@
 {
- "source": "8abd37a5e688b2d1b663550323cd31e067ef0516",
+ "source": "80da86394088de99fe1ed8817d0071082e9cbfda",
  "lots": [
   "commit",
-  "petits.json",
-  "mesure-e2e.json"
+  "live-list-speed.test.cjs",
+  "avant-913a82213a.json",
+  "liste-913a82213a.json"
  ],
- "base": "ba8e5eb9aa792e5ee76b1d1dfc57f2e04dc4d7db",
+ "base": "d6594ef4488368854d93b37693dc3c4201c223bf",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f1-ouverture-normal-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-direct-liste.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 1,
-   "images": [
-    "sonde-mesures.png"
-   ]
+   "images": []
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f1-ouverture-normal-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-direct-joue-normal.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 2,
-   "images": [
-    "sonde-mesures.png"
-   ]
+   "images": [],
+   "machine": 2
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f1-ouverture-normal-3.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-direct-joue-reduit.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 3,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f1-ouverture-normal-4.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f1-ouverture-normal-5.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 5,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f1-ouverture-normal-6.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 6,
-   "images": [
-    "sonde-mesures.png"
-   ]
+   "images": [],
+   "machine": 3
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.bar-mark.spec.ts"
+   "tools/aurora-speed/live-list-speed.test.cjs"
   ],
   "fausses": [],
-  "formes": []
+  "formes": [],
+  "mesures": [
+   {
+    "id": "import",
+    "banc": "tools/aurora-speed/import-speed.mts",
+    "cle": "*",
+    "avant": "patch",
+    "attendu": null,
+    "fois": 7,
+    "tours": 7,
+    "dit": "contre 913a82213a"
+   },
+   {
+    "id": "guide",
+    "banc": "tools/aurora-speed/epg-refresh-speed.mts",
+    "cle": "*",
+    "avant": "patch",
+    "attendu": null,
+    "fois": 7,
+    "tours": 5,
+    "dit": "contre 913a82213a"
+   },
+   {
+    "id": "actualiser",
+    "banc": "tools/aurora-speed/refresh-speed.mts",
+    "cle": "*",
+    "avant": "patch",
+    "attendu": null,
+    "fois": 7,
+    "tours": 5,
+    "dit": "contre 913a82213a"
+   },
+   {
+    "id": "clic-actualiser",
+    "banc": "tools/aurora-speed/refresh-click-speed.mts",
+    "cle": "*",
+    "avant": "patch",
+    "attendu": null,
+    "fois": 7,
+    "tours": 5,
+    "dit": "contre 913a82213a"
+   },
+   {
+    "id": "fond",
+    "banc": "tools/aurora-speed/backdrop-fill-speed.mts",
+    "cle": "*",
+    "avant": "patch",
+    "attendu": null,
+    "fois": 7,
+    "tours": 7,
+    "dit": "contre 913a82213a"
+   },
+   {
+    "id": "clic-fond",
+    "banc": "tools/aurora-speed/background-click-speed.mts",
+    "cle": "*",
+    "avant": "patch",
+    "attendu": null,
+    "fois": 7,
+    "tours": 5,
+    "dit": "contre 913a82213a"
+   },
+   {
+    "id": "noms",
+    "banc": "tools/aurora-speed/card-titles-speed.mts",
+    "cle": "*",
+    "avant": "patch",
+    "attendu": null,
+    "fois": 7,
+    "tours": 9,
+    "dit": "contre 913a82213a"
+   },
+   {
+    "id": "moteur",
+    "banc": "tools/aurora-speed/engine-speed.mts",
+    "cle": "*",
+    "avant": "patch",
+    "attendu": null,
+    "fois": 7,
+    "tours": 5,
+    "dit": "contre 913a82213a"
+   },
+   {
+    "id": "demandes",
+    "banc": "tools/aurora-speed/base-speed.mts",
+    "cle": "*",
+    "avant": "patch",
+    "attendu": null,
+    "fois": 7,
+    "tours": 7,
+    "dit": "contre 913a82213a"
+   },
+   {
+    "id": "son",
+    "banc": "tools/aurora-speed/audio-relay-speed.mts",
+    "cle": "*",
+    "avant": "patch",
+    "attendu": null,
+    "fois": 7,
+    "tours": 5,
+    "dit": "contre 913a82213a"
+   }
+  ]
  }
 }

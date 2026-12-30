@@ -20,7 +20,7 @@ describe('Xtream raw iteration assembler background UI evidence', () => {
             XTREAM_SCENARIO_ID.BACKGROUND_UI
         );
         const syncs = input.mainCapture.requests.filter(
-            ({ operation }) => operation === 'DB_SYNC_XTREAM_CATALOG'
+            ({ operation }) => operation === 'DB_BEGIN_CATALOG_SYNC_APART'
         );
         const background = input.terminal.backgroundProbe;
         assert.equal(syncs.length, 3);
@@ -48,20 +48,27 @@ describe('Xtream raw iteration assembler background UI evidence', () => {
             XTREAM_SCENARIO_ID.BACKGROUND_UI
         );
         const syncs = input.mainCapture.requests.filter(
-            ({ operation }) => operation === 'DB_SYNC_XTREAM_CATALOG'
+            ({ operation }) => operation === 'DB_BEGIN_CATALOG_SYNC_APART'
         );
         const background = input.terminal.backgroundProbe;
         const operation = input.terminal.operation;
         const storeTerminalEpochMs =
             input.rendererCapture.probe.storeTerminalEpochMs;
         const firstSyncStart = syncs[0]?.workStartedEpochMs;
+        const lastSyncEnd = input.mainCapture.requests
+            .filter(
+                ({ operation: candidate }) =>
+                    candidate === 'DB_END_CATALOG_SYNC_APART'
+            )
+            .at(-1)?.workEndedEpochMs;
         assert.ok(firstSyncStart);
+        assert.ok(lastSyncEnd);
         assert.ok(background);
         assert.ok(operation);
         assert.ok(storeTerminalEpochMs);
-        // Held no longer: the actions run while the main process writes,
-        // which the hold exists to keep out of the measure.
-        const step = (storeTerminalEpochMs - firstSyncStart) / 12;
+        // Held no longer: the actions run while the catalog is written, and
+        // end before its last write does — only its first one tells them apart.
+        const step = (lastSyncEnd - firstSyncStart) / 12;
         assert.ok(step > 0);
         const samples = uiResult(background).samples.map((sample, index) => {
             const startEpochMs = firstSyncStart + step * (index * 2 + 1);
@@ -107,7 +114,9 @@ describe('Xtream raw iteration assembler background UI evidence', () => {
             XTREAM_SCENARIO_ID.BACKGROUND_UI
         );
         const lastSyncEnd = input.mainCapture.requests
-            .filter(({ operation }) => operation === 'DB_SYNC_XTREAM_CATALOG')
+            .filter(
+                ({ operation }) => operation === 'DB_END_CATALOG_SYNC_APART'
+            )
             .at(-1)?.workEndedEpochMs;
         const background = input.terminal.backgroundProbe;
         const storeTerminalEpochMs =

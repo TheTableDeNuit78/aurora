@@ -76,7 +76,8 @@ Browser import preserves the metadata but does not apply desktop catalog filteri
     - favorites by `{ contentType, xtreamId, addedAt?, position? }`
     - recently viewed by `{ contentType, xtreamId, viewedAt, backdropUrl? }`
       (`backdropUrl` is written and read by the browser build only)
-    - playback positions as `PlaybackPositionData[]`
+    - playback positions as `PlaybackPositionData[]` (`audioCodec`, the sound the
+      relay read in a film whose provider announces none, when its row has one)
     - optional VOD source pins by `{ matchKey, contentId, updatedAt? }`
     - optional title snapshots `collectionItems` (browser build only; see
       [Browser runtime](#browser-runtime))
@@ -422,6 +423,14 @@ facade's `supportsExport` capability reads the `tv-shell` marker installed befor
 bootstrap; both the export control and its programmatic action are gated on it.
 This runtime offers backup import only, without claiming that a backup was saved.
 Desktop native save and ordinary browser downloads retain their existing paths.
+
+The phone app (`mobile-shell/`) saves through Android's own « Save » window
+(`ACTION_CREATE_DOCUMENT`, `SaveFile.java`), without any storage permission. The
+page (`phone-save-file.ts`) sends the text in pieces of a million characters,
+under the bridge's 4 MB limit, then waits for « fileSaved »: `true` (the only one
+said as exported), `false` (a failure) or `null` (the user closed the window:
+nothing is said). A file left empty or cut short is deleted, also when Android
+closed the app under the window: it would pass for a backup.
 
 The settings page now exports/imports “playlist backups” instead of the old
 raw JSON application dump.

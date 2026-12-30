@@ -13,6 +13,7 @@ export type SettingsSearchRequirement =
     | 'epg-display'
     | 'startup-window-mode'
     | 'portal-connectivity-guard'
+    | 'wait-during-games'
     | 'vod-multi-source'
     /**
      * Not a phone held upright (`TOUCH_PHONE_MEDIA`). There, in server mode,
@@ -21,12 +22,20 @@ export type SettingsSearchRequirement =
      */
     | 'pc-layout'
     /**
+     * Backup's page: `pc-layout`, or the phone app, which reads the Firebase
+     * backup there itself (the mobile app, 4.2). « Remove all » keeps
+     * `pc-layout`.
+     */
+    | 'backup-page'
+    /**
      * Not a phone touched by the finger alone (`FINGER_PHONE_MEDIA`): the
      * row changes only what a pointer that hovers shows (C395 c).
      */
     | 'hover-pointer'
     /** In the phone app (`phoneApp()`), never in a browser. */
-    | 'phone-app';
+    | 'phone-app'
+    /** Not in the phone app: it goes by no PC (the mobile app, 4.51). */
+    | 'pc-link';
 
 export type SettingsSearchCapabilities = Readonly<
     Record<SettingsSearchRequirement, boolean>
@@ -65,7 +74,8 @@ export interface SettingsSearchEntry {
     /**
      * Untranslated synonyms. They are matched in addition to the translated
      * label and description, so English terms ("dark", "failover", "subtitles")
-     * keep working under every UI language.
+     * keep working under every UI language. The French ones people type are
+     * apart, one line per row (`settings-search-words-fr.ts`).
      */
     readonly keywords?: readonly string[];
     readonly requires?: readonly SettingsSearchRequirement[];
@@ -87,11 +97,4 @@ export interface SettingsSearchResult {
     readonly score: number;
 }
 
-/** Pending "scroll to and highlight this row" request for the settings page. */
-export interface SettingsRevealRequest {
-    readonly id: string;
-    readonly section: string;
-    readonly fallbackId?: string;
-    /** Distinguishes repeated requests for the same row. */
-    readonly nonce: number;
-}
+export type { SettingsRevealRequest } from '../settings-reveal.service';

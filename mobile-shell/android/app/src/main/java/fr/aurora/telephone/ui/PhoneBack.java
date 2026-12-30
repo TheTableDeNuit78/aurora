@@ -36,6 +36,11 @@ final class PhoneBack extends PhonePart {
     private View root;
     /** Something is open in the page, and Back is for it ({@code takePhoneBack}, phone-app-back.ts). */
     private boolean taken;
+    /**
+     * Steps the page took again by itself (phone-steps.ts): until a finger touches it, its engine counts
+     * none of them, and only the page can go back.
+     */
+    private boolean stepsBehind;
 
     PhoneBack(MainActivity app) {
         super(app);
@@ -63,12 +68,17 @@ final class PhoneBack extends PhonePart {
                 app.page().goBack();
                 return;
             }
+            if (stepsBehind) {
+                app.tell("stepBack");
+                return;
+            }
         }
         app.moveTaskToBack(true);
     }
 
     private void follow() {
-        callback.setEnabled(!PUTS_ASIDE || app.pageReady() && (taken || app.fullscreen() || app.page().canGoBack()));
+        callback.setEnabled(!PUTS_ASIDE
+            || app.pageReady() && (taken || app.fullscreen() || stepsBehind || app.page().canGoBack()));
     }
 
     /** What the opening itself went through is no way back; the steps of a page opened again are ({@link Reopen}). */
@@ -100,6 +110,7 @@ final class PhoneBack extends PhonePart {
 
     private void forget() {
         taken = false;
+        stepsBehind = false;
         callback.setEnabled(!PUTS_ASIDE);
         keepEdges(Collections.emptyList());
     }
@@ -109,6 +120,10 @@ final class PhoneBack extends PhonePart {
         switch (order) {
             case "takesBack":
                 taken = !args.isEmpty() && Boolean.TRUE.equals(args.get(0));
+                follow();
+                return true;
+            case "stepsBehind":
+                stepsBehind = !args.isEmpty() && Boolean.TRUE.equals(args.get(0));
                 follow();
                 return true;
             case "keepEdges":

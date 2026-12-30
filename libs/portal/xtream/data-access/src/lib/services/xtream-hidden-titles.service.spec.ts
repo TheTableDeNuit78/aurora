@@ -45,8 +45,11 @@ describe('XtreamHiddenTitlesService (C73 B)', () => {
             HIDDEN_TITLES_STORAGE_KEY,
             JSON.stringify([
                 { type: 'vod', name: 'Dune' },
-                { type: 'live', name: 'TF1' },
+                { type: 'radio', name: 'RTL' },
+                { type: 'live', name: 'FR - TF1' },
+                { type: 'live', name: 'FR - TF1 FHD' },
                 { type: 'vod', name: '' },
+                { type: 'live', name: ' ' },
                 { type: 'vod', name: 'dune' },
                 { type: 'series', name: 'Dune' },
                 null,
@@ -55,6 +58,7 @@ describe('XtreamHiddenTitlesService (C73 B)', () => {
         );
         expect(service().titles()).toEqual([
             { type: 'vod', name: 'Dune' },
+            { type: 'live', name: 'FR - TF1' },
             { type: 'series', name: 'Dune' },
         ]);
 
@@ -65,10 +69,17 @@ describe('XtreamHiddenTitlesService (C73 B)', () => {
 
     it('reads the list again once a new PC took it from its backup', () => {
         const hidden = service();
-        const theirs: HiddenTitle[] = [{ type: 'series', name: 'Dark' }];
+        const theirs: HiddenTitle[] = [
+            { type: 'series', name: 'Dark' },
+            { type: 'live', name: 'FR - France 2' },
+        ];
         localStorage.setItem(HIDDEN_TITLES_STORAGE_KEY, JSON.stringify(theirs));
         window.dispatchEvent(new Event(AURORA_LISTS_TAKEN_EVENT));
         expect(hidden.titles()).toEqual(theirs);
+        // Its hidden channels leave Direct at once (APK-MOBILE.md, 4.6).
+        expect(hidden.channels()).toEqual(
+            new Map([['france 2', new Set(['fr'])]])
+        );
     });
 
     it('shows a title again, one or a whole screen at once', () => {
@@ -87,6 +98,45 @@ describe('XtreamHiddenTitlesService (C73 B)', () => {
 
         hidden.unhideAll('vod');
         expect(saved()).toEqual([{ type: 'series', name: 'Dark' }]);
+    });
+
+    it('hides a channel with all its versions, listed by its bare name (C704 A)', () => {
+        const hidden = service();
+        const france2 = hidden.hide('live', 'FR - FRANCE 2 FHD ◉');
+        expect(france2).toEqual({ type: 'live', name: 'FR - FRANCE 2' });
+        // Another version is the same channel, another country is not.
+        hidden.hide('live', '|4K| FR - France 2 HEVC');
+        hidden.hide('live', 'BE - FRANCE 2 HD');
+        expect(saved()).toEqual([
+            { type: 'live', name: 'FR - France 2' },
+            { type: 'live', name: 'BE - FRANCE 2' },
+        ]);
+        expect(hidden.channels()).toEqual(
+            new Map([['france 2', new Set(['fr', 'be'])]])
+        );
+
+        hidden.unhide(france2 as HiddenTitle);
+        expect(hidden.channels()).toEqual(
+            new Map([['france 2', new Set(['be'])]])
+        );
+        // A name that is only a quality goes by itself, whole.
+        expect(hidden.hide('live', '|HD|')?.name).toBe('|HD|');
+        expect(hidden.hide('live', '  ')).toBeNull();
+    });
+
+    it('keeps the same channels when a film is hidden or shown again', () => {
+        const hidden = service();
+        hidden.hide('live', 'FR - TF1 HD');
+        const channels = hidden.channels();
+        const dune = hidden.hide('vod', 'Dune') as HiddenTitle;
+        expect(hidden.channels()).toBe(channels);
+        hidden.unhide(dune);
+        expect(hidden.channels()).toBe(channels);
+
+        hidden.hide('live', 'BE - TF1 HD');
+        expect(hidden.channels()).not.toBe(channels);
+        hidden.unhideAll('live');
+        expect(hidden.channels().size).toBe(0);
     });
 
     it('drops the oldest past the bound', () => {

@@ -730,17 +730,30 @@ export class PlaylistsService {
         });
     }
 
+    /** The app's own base answers its row as stored; it is decoded here. */
+    private async readPlaylistDocument(
+        store: PlaylistDocumentStore,
+        id: string,
+        operationId?: string
+    ): Promise<Playlist | null> {
+        if (operationId !== undefined)
+            return store.dbGetAppPlaylist(id, operationId);
+        if (!this.usesElectronStorage) return store.dbGetAppPlaylist(id);
+        // Together: the first read does not wait for the decoder's file.
+        const [stored, { decodeStoredPlaylist }] = await Promise.all([
+            store.dbGetAppPlaylist(id, undefined, true),
+            import('./stored-playlist'),
+        ]);
+        return decodeStoredPlaylist(stored);
+    }
+
     getPlaylistById(id: string, operationId?: string) {
         if (this.usesDocumentStore) {
             return this.runOnSqlite(async () => {
                 const store = this.documentStore;
-                let playlist: Playlist | null = null;
-                if (store) {
-                    playlist =
-                        operationId === undefined
-                            ? await store.dbGetAppPlaylist(id)
-                            : await store.dbGetAppPlaylist(id, operationId);
-                }
+                const playlist = store
+                    ? await this.readPlaylistDocument(store, id, operationId)
+                    : null;
                 return this.prepareHistory(
                     playlist
                         ? this.createSqliteFallbackPlaylist(

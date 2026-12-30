@@ -14,6 +14,7 @@ import { tellTmdbSheetName } from './tmdb-sheet-names';
 import { TmdbTrendingService } from './tmdb-trending.service';
 import {
     TmdbPersonDetails,
+    TmdbPersonSearchResult,
     TmdbSeasonDetails,
     TmdbTrendingEntry,
     TmdbEnrichmentQuery,
@@ -146,5 +147,15 @@ export class TmdbEnrichmentService extends TmdbMetadataClient {
         personId: number
     ): Promise<TmdbPersonDetails | null> {
         return this.person.getPersonDetails(personId);
+    }
+
+    /**
+     * Idea 116: the people of a name typed in the search, nobody without
+     * TMDB; the code that asks comes with the first name, off startup.
+     */
+    async findPeople(name: string): Promise<TmdbPersonSearchResult[]> {
+        if (!this.isEnabled()) return [];
+        const { TmdbPeopleService } = await import('./tmdb-people.service');
+        return this.injector.get(TmdbPeopleService).findPeople(name);
     }
 }

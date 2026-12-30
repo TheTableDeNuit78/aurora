@@ -1,3 +1,4 @@
+import { FocusMonitor } from '@angular/cdk/a11y';
 import {
     afterNextRender,
     computed,
@@ -7,11 +8,14 @@ import {
     inject,
     Injectable,
     Injector,
+    linkedSignal,
+    RendererFactory2,
     Signal,
     signal,
     untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { afterTheImage } from '@iptvnator/pipes';
 import {
     EpgPreferencesService,
     RuntimeCapabilitiesService,
@@ -22,14 +26,20 @@ import {
     WorkspaceHeaderAction,
     WorkspaceHeaderContextService,
 } from '@iptvnator/portal/shared/util';
+import { whenIdle } from '@iptvnator/portal/xtream/data-access';
+import { phoneUpright } from '@iptvnator/ui/components';
 import {
+    type EpgGuideSearchHit,
     EpgProgrammeDialogService,
+    holdEpgGuideStyles,
     persistEpgGuideDockCollapsed,
     restoreEpgGuideDockCollapsed,
 } from '@iptvnator/ui/epg';
 import { XtreamEpgGuideSourceService } from './xtream-epg-guide-source.service';
 
 const ACTION = 'xtream-epg-guide';
+/** Well after the click on a channel: its first image comes first. */
+const READY_AFTER_MS = 2000;
 
 @Injectable()
 export class XtreamLiveGuideService {
@@ -41,11 +51,20 @@ export class XtreamLiveGuideService {
     private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly injector = inject(Injector);
     private readonly destroyRef = inject(DestroyRef);
+    private readonly focusMonitor = inject(FocusMonitor);
     private readonly headerSlot = this.header.openActionSlot(this.destroyRef);
     private readonly playing = signal<Signal<boolean> | null>(null);
     private returnFocus: HTMLElement | null = null;
 
     readonly isOpen = signal(false);
+    /** Until its first image is there: the player's unseen controls wait. */
+    readonly opening = signal(false);
+    /** Idea 57: the programme it opened on; none when opened by hand. */
+    readonly arrival = signal<EpgGuideSearchHit | null>(null);
+    private readonly awaited = signal<{
+        readonly hit: EpgGuideSearchHit;
+        readonly isItsChannel: () => boolean;
+    } | null>(null);
     readonly collapsed = signal(restoreEpgGuideDockCollapsed());
     private readonly enabled = computed(
         () => this.runtime.supportsProviderEpg && this.preferences.enabled()
@@ -54,6 +73,25 @@ export class XtreamLiveGuideService {
     readonly available = computed(
         () => this.enabled() && !!this.playing()?.() && !!this.playlistId()
     );
+    /**
+     * The account a closed guide stays built for; none once nothing plays, nor
+     * behind the mini player, where each page opened would have it work again.
+     */
+    readonly keptFor = computed(() =>
+        this.available() && this.source.isLive()
+            ? (this.playlistId() ?? null)
+            : null
+    );
+    /**
+     * What a closed guide opens on is read: it is built, off the page. Asked
+     * for again after each opening: closed under a window of its own, it was
+     * thrown away.
+     */
+    readonly built = linkedSignal(() => {
+        this.keptFor();
+        this.isOpen();
+        return false;
+    });
 
     constructor() {
         effect((onCleanup) => {
@@ -83,7 +121,18 @@ export class XtreamLiveGuideService {
         effect(() => {
             if (!this.available()) untracked(() => this.close());
         });
+        effect(() => {
+            const awaited = this.awaited();
+            if (!awaited || !this.available() || !awaited.isItsChannel())
+                return;
+            untracked(() => {
+                this.awaited.set(null);
+                this.open();
+                this.arrival.set(this.isOpen() ? awaited.hit : null);
+            });
+        });
         this.destroyRef.onDestroy(() => this.source.close());
+        this.makeReady();
     }
 
     bind(playing: Signal<boolean>): void {
@@ -104,6 +153,8 @@ export class XtreamLiveGuideService {
                 ? focused
                 : null;
         this.source.open();
+        this.opening.set(true);
+        afterTheImage(window, () => this.opening.set(false));
         this.isOpen.set(true);
         afterNextRender(
             () =>
@@ -112,6 +163,15 @@ export class XtreamLiveGuideService {
                     ?.focus(),
             { injector: this.injector }
         );
+    }
+
+    /**
+     * On a programme found on « À la télé », once its channel has its place:
+     * an account's first start asks the provider before anything plays, and
+     * there is no guide over nothing. Another channel, a refusal: no guide.
+     */
+    openAt(hit: EpgGuideSearchHit, isItsChannel: () => boolean): void {
+        this.awaited.set({ hit, isItsChannel });
     }
 
     close(): void {
@@ -125,6 +185,7 @@ export class XtreamLiveGuideService {
                     '.epg-guide-host, app-epg-guide-now-playing'
                 ));
         this.isOpen.set(false);
+        this.arrival.set(null);
         this.source.close();
         if (restoreFocus && !this.destroyRef.destroyed) {
             const previous = this.returnFocus;
@@ -133,13 +194,14 @@ export class XtreamLiveGuideService {
             );
             const handoff = () => {
                 if (this.destroyRef.destroyed || this.isOpen()) return;
-                focusIfFocusLost(previous);
+                focusIfFocusLost(previous, this.focusMonitor);
                 focusIfFocusLost(
                     document.querySelector<HTMLElement>(
                         `[data-test-id="${ACTION}"]`
-                    )
+                    ),
+                    this.focusMonitor
                 );
-                focusIfFocusLost(workspace);
+                focusIfFocusLost(workspace, this.focusMonitor);
             };
             if (dialogClosed)
                 dialogClosed
@@ -191,6 +253,60 @@ export class XtreamLiveGuideService {
 
     closeOnFullscreen(): void {
         if (document.fullscreenElement) this.close();
+    }
+
+    /** What its opening needs, done while nobody waits. No guide on a phone. */
+    private makeReady(): void {
+        const phone = phoneUpright();
+        const renderers = inject(RendererFactory2);
+        const whenQuiet = (task: () => void): (() => void) => {
+            const wait = setTimeout(
+                () =>
+                    whenIdle(() => {
+                        if (!this.destroyRef.destroyed) task();
+                    }),
+                READY_AFTER_MS
+            );
+            return () => clearTimeout(wait);
+        };
+        // 5-GUIDE-FEUILLES-DE-DIRECT-F7: its style sheets come in and stay as
+        // long as Direct does, so neither its opening nor its closing restyles
+        // the page for them.
+        let held = false;
+        effect((onCleanup) => {
+            if (held || phone() || !this.available()) return;
+            const hold = () => {
+                if (held) return;
+                held = true;
+                this.destroyRef.onDestroy(holdEpgGuideStyles(renderers));
+            };
+            onCleanup(whenQuiet(hold));
+        });
+        // 5-GUIDE-EMISSIONS-LUES-AU-SURVOL-F5: its rows, with what this PC
+        // knows of them; none behind the mini player. One that fails is read
+        // at the opening, as before. 5-GUIDE-OUVERT-CHAINE-JOUE-88MS-F5: then it
+        // waits with them, built off the page.
+        effect((onCleanup) => {
+            this.source.opensOn();
+            if (phone() || !this.keptFor() || this.isOpen()) return;
+            let isDue = true;
+            const hold = () => {
+                if (!isDue || this.destroyRef.destroyed) return;
+                this.source.holdRows();
+                this.built.set(true);
+            };
+            const cancel = whenQuiet(
+                () =>
+                    void this.source
+                        .readAhead()
+                        .catch(() => undefined)
+                        .then(() => whenIdle(hold))
+            );
+            onCleanup(() => {
+                isDue = false;
+                cancel();
+            });
+        });
     }
 
     private blocked(): boolean {

@@ -44,7 +44,10 @@ describe('PlaylistInfoComponent playlist EPG source rows', () => {
                 { provide: MAT_DIALOG_DATA, useValue: data },
                 {
                     provide: PlaylistsService,
-                    useValue: { getPlaylistById: jest.fn(() => of(data)) },
+                    useValue: {
+                        getPlaylistById: jest.fn(() => of(data)),
+                        updatePlaylistMeta: jest.fn((saved) => of(saved)),
+                    },
                 },
                 { provide: DatabaseService, useValue: {} },
                 {

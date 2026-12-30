@@ -1,3 +1,4 @@
+import { leavePc } from './app/leave-pc';
 import {
     QR_SYNC_PENDING_KEY,
     enableSyncAfterQr,
@@ -115,7 +116,11 @@ describe('pairFromQr, from the code field (3R-TEL-ADRESSE-CODE)', () => {
     it('under a sub-path, it leaves for that sub-path', async () => {
         const { win } = phone('#c=746918', undefined, `/aurora${CODE_FIELD}/`);
         await expect(
-            pairFromQr(win, '/api', jest.fn(async () => undefined))
+            pairFromQr(
+                win,
+                '/api',
+                jest.fn(async () => undefined)
+            )
         ).resolves.toBe(true);
         expect(win.url).toBe('http://192.168.1.20:4333/aurora/');
     });
@@ -137,7 +142,11 @@ describe('pairFromQr, from the code field (3R-TEL-ADRESSE-CODE)', () => {
             '?view=grid'
         );
         await expect(
-            pairFromQr(win, '/api', jest.fn(async () => undefined))
+            pairFromQr(
+                win,
+                '/api',
+                jest.fn(async () => undefined)
+            )
         ).resolves.toBe(true);
         expect(win.url).toBe(
             'http://192.168.1.20:4333/workspace/movies?view=grid'
@@ -238,6 +247,25 @@ describe('reloadOnQrCode', () => {
     });
 });
 
+describe('leavePc (the mobile app, 4.52)', () => {
+    it('stops each sync left on, a failed one too, and loads no other', async () => {
+        const last = runtime(true);
+        const failing = jest.fn(async () => {
+            throw new Error('storage');
+        });
+        const off = jest.fn(async () => runtime());
+        await expect(
+            leavePc(
+                [failing, off, async () => last],
+                [() => true, () => false, () => true]
+            )
+        ).resolves.toBeUndefined();
+        expect(failing).toHaveBeenCalledTimes(1);
+        expect(off).not.toHaveBeenCalled();
+        expect(last.enabled()).toBe(false);
+    });
+});
+
 describe('enableSyncAfterQr (C238 a)', () => {
     it('turns on favourites, history and Continue watching, then forgets the mark', async () => {
         const all = [runtime(), runtime(), runtime()];
@@ -260,22 +288,15 @@ describe('enableSyncAfterQr (C238 a)', () => {
 
     it('keeps the mark when one fails, so the next start tries again', async () => {
         const store = storage('1');
-        const first = [
-            runtime(),
-            runtime(false, false),
-            runtime(),
-        ];
+        const first = [runtime(), runtime(false, false), runtime()];
         await expect(
-            enableSyncAfterQr(
-                store,
-                [
-                    async () => first[0],
-                    async () => first[1],
-                    async () => {
-                        throw new Error('offline');
-                    },
-                ]
-            )
+            enableSyncAfterQr(store, [
+                async () => first[0],
+                async () => first[1],
+                async () => {
+                    throw new Error('offline');
+                },
+            ])
         ).resolves.toBe(false);
         expect(first[0].enabled()).toBe(true);
         expect(store.map.get(QR_SYNC_PENDING_KEY)).toBe('1');

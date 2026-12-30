@@ -28,8 +28,12 @@ export const DEFAULT_WORKER_PERFORMANCE_RUNTIME: WorkerPerformanceCaptureRuntime
         readEventLoopUtilization: () => performance.eventLoopUtilization(),
         readMonotonicMs: () => performance.now(),
         readThreadCpuUsage: readRuntimeThreadCpuUsage(),
+        // Read once the turn's timers have all run: with a timer already
+        // waiting and the process held up, Node's come before the histogram's,
+        // and two polls saw a single one of its two ticks
+        // (5-MESURE-DU-MOTEUR-RATEE-SI-GEL-F1).
         scheduleTimeout: (callback, delayMs) => {
-            setTimeout(callback, delayMs);
+            setTimeout(() => setImmediate(callback), delayMs);
         },
     };
 

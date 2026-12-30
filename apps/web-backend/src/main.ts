@@ -9,8 +9,10 @@ import { createParentAudioRelayLink } from './app/audio-relay/parent-audio-relay
 import { createHostedWebApp } from './app/hosted-web-app';
 import { listenHosted } from './app/hosted-listener';
 import { closeGracefully } from './app/graceful-shutdown';
+import { createHostedPcFilms } from './app/pc-films/hosted-pc-films';
 import { createWebBackendApp } from './app/web-backend-app';
 import { createParentTmdbKey } from './app/tmdb-proxy/parent-tmdb-key';
+import { createParentPcFilm } from './app/storage/parent-pc-film';
 import { createParentPcStops } from './app/storage/parent-pc-stops';
 import {
     readServerStorageConfig,
@@ -31,7 +33,25 @@ const parentPort = (process as NodeJS.Process & { parentPort?: HostPort })
     .parentPort;
 const hostedAssets = parentPort && process.env.IPTVNATOR_HOSTED_ASSETS;
 
+/**
+ * Where to listen besides this PC, once the PC says it: this server was
+ * prepared before the click on « Démarrer » (`hosted-server-process.ts`).
+ * Nothing else may be sent before `ready`: it would be lost here.
+ */
+function toldToListen(): Promise<string> {
+    return new Promise((resolve) =>
+        parentPort!.on('message', ({ data }) => {
+            if (data && typeof data === 'object' && 'listen' in data)
+                resolve(String(data.listen));
+        })
+    );
+}
+
 async function start(): Promise<void> {
+    const told =
+        hostedAssets && process.env.IPTVNATOR_HOSTED_PREPARE
+            ? toldToListen()
+            : undefined;
     const attemptTimeout = applyDefaultAutoSelectFamilyAttemptTimeout();
     if (attemptTimeout !== null) {
         console.log(
@@ -66,6 +86,9 @@ async function start(): Promise<void> {
     // C407 D: the PC's own stops, sent by the PC (memory only), for its phone;
     // and what it reads (4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1, 2/2).
     const pcStops = createParentPcStops();
+    // Idea 174: the film the PC plays, sent by the PC (memory only).
+    const pcFilm = createParentPcFilm();
+    const stopping = new AbortController();
     const app = createWebBackendApp({
         storage,
         accessToken: config.accessToken,
@@ -73,6 +96,10 @@ async function start(): Promise<void> {
         tmdbKey: tmdbKey.key,
         pcStops: pcStops.stops,
         pcPlaying: pcStops.playing,
+        pcLost: pcStops.lost,
+        pcSeen: pcStops.seen,
+        pcFilm: pcFilm.film,
+        stopping: stopping.signal,
     });
     if (hostedAssets) {
         if (!storage || !config.accessToken) {
@@ -85,27 +112,33 @@ async function start(): Promise<void> {
         const relayLink = createParentAudioRelayLink((message) =>
             parentPort!.postMessage(message)
         );
-        let stopping = false;
         try {
+            // Idea 137: what is downloaded on the PC, watched on its phone.
+            const pcFilms = createHostedPcFilms({
+                accessToken: config.accessToken,
+                link: relayLink,
+            });
             // T3 (C245 b): a device's write, for the PC to take at once.
             const hostedApp = createHostedWebApp(
                 app,
                 hostedAssets,
                 (path) => parentPort!.postMessage({ changed: path }),
                 [
+                    pcFilms.router,
                     createHostedAudioRelayRouter({
                         accessToken: config.accessToken,
-                        link: relayLink,
+                        link: pcFilms.link,
                     }),
                     // C510 B: the phone's probe, asked of the PC's own.
                     createHostedStreamProbeRouter({
                         accessToken: config.accessToken,
-                        link: relayLink,
+                        link: pcFilms.link,
                     }),
                 ]
             );
+            // Prepared, all is ready by now, and nothing listens yet.
+            const lan = told ? await told : process.env.IPTVNATOR_HOSTED_LAN;
             listeners.push(await listenHosted(hostedApp, '127.0.0.1', port));
-            const lan = process.env.IPTVNATOR_HOSTED_LAN;
             if (lan) listeners.push(await listenHosted(hostedApp, lan, port));
             // Every message, not only the first: the relay's answers come
             // on the same channel as `stop`.
@@ -113,11 +146,12 @@ async function start(): Promise<void> {
                 if (
                     relayLink.receive(data) ||
                     tmdbKey.receive(data) ||
-                    pcStops.receive(data)
+                    pcStops.receive(data) ||
+                    pcFilm.receive(data)
                 )
                     return;
-                if (data === 'stop' && !stopping) {
-                    stopping = true;
+                if (data === 'stop' && !stopping.signal.aborted) {
+                    stopping.abort();
                     relayLink.stop();
                     void Promise.all(
                         listeners.map((listener) => closeGracefully(listener))

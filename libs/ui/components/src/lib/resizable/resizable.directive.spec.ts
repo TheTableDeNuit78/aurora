@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ChangeDetectorRef, Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ColumnDrag } from './column-drag';
 import { ResizableDirective } from './resizable.directive';
 
 @Component({
@@ -141,8 +142,23 @@ describe('ResizableDirective', () => {
         const aside = render({ maxWidth: 560 });
 
         expect(aside.style.getPropertyValue('--resizable-width')).toBe('300px');
+        const { active } = TestBed.inject(ColumnDrag);
+        const laidOut: [string, boolean][] = [];
+        const real = window.getComputedStyle.bind(window);
+        jest.spyOn(window, 'getComputedStyle').mockImplementation(
+            (el, pseudo) => {
+                if (el === aside) laidOut.push([aside.style.width, active()]);
+                return real(el, pseudo);
+            }
+        );
         drag(aside, 100, 180);
 
+        // Let go as it moves: the last width is laid out while still held.
+        // Once let go, the column would slide to it.
+        expect(laidOut).toEqual([
+            ['300px', true],
+            ['380px', true],
+        ]);
         expect(aside.style.width).toBe('380px');
         // What the element holds lays itself out by it while it slides.
         expect(aside.style.getPropertyValue('--resizable-width')).toBe('380px');
@@ -150,8 +166,9 @@ describe('ResizableDirective', () => {
     });
 
     // Inherited, the width restyled every row of the list at each step of a
-    // drag, which cost nearly twice as much.
-    it('hands its width to the blocks that ask for it alone', () => {
+    // drag, which cost nearly twice as much. The cursor said by every element
+    // restyled the whole page when a column was taken, and when it was let go.
+    it('hands its width to the blocks that ask for it alone, its cursor to one box', () => {
         const styles = readFileSync(
             resolve(
                 process.cwd(),
@@ -163,6 +180,45 @@ describe('ResizableDirective', () => {
         expect(
             styles.match(/@property --resizable-width \{([^}]*)\}/)?.[1]
         ).toContain('inherits: false;');
+        const rules = styles.replace(/\/\/.*/g, '');
+        expect(rules.match(/.*resizing-active.*/g)).toEqual([
+            'body.resizing-active::after {',
+        ]);
+        // Over the slide each column names for its fold: it follows the mouse.
+        expect(rules.match(/&\.is-resizing \{([^}]*)\}/)?.[1].trim()).toBe(
+            'transition: none !important;'
+        );
+    });
+
+    it('tells the page it is dragged, and covers it once it is no click', () => {
+        const aside = render();
+        const { active } = TestBed.inject(ColumnDrag);
+        const covered = () =>
+            document.body.classList.contains('resizing-active');
+        const mouse = (type: string, clientX: number) =>
+            (type === 'mousedown'
+                ? (aside.querySelector('.resize-handle') as HTMLElement)
+                : document
+            ).dispatchEvent(new MouseEvent(type, { clientX, bubbles: true }));
+
+        // A hand that slips a little: its click stays on the handle.
+        mouse('mousedown', 100);
+        expect([active(), covered()]).toEqual([true, false]);
+        mouse('mousemove', 97);
+        expect([active(), covered()]).toEqual([true, false]);
+        mouse('mousemove', 104);
+        expect([active(), covered()]).toEqual([true, true]);
+        mouse('mousemove', 101);
+        expect([active(), covered()]).toEqual([true, true]);
+        mouse('mouseup', 101);
+        expect([active(), covered()]).toEqual([false, false]);
+
+        // Its page left meanwhile: nothing stays over the next one.
+        mouse('mousedown', 100);
+        mouse('mousemove', 150);
+        expect([active(), covered()]).toEqual([true, true]);
+        fixtures.splice(0).forEach((fixture) => fixture.destroy());
+        expect([active(), covered()]).toEqual([false, false]);
     });
 
     it('persists a left-handle drag on a key of its own', () => {

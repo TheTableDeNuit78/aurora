@@ -6,7 +6,7 @@ import { StalkerStore } from '@iptvnator/portal/stalker/data-access';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { parseWorkspaceShellRoute } from '@iptvnator/workspace/shell/util';
-import { SettingsSearchService } from '@iptvnator/workspace/shell/util/settings-search';
+import { SettingsRevealService } from '@iptvnator/workspace/shell/util/settings-reveal';
 import {
     CATEGORY_SCOPE_CLEAR_NAVIGATION,
     SEARCH_INPUT_DEBOUNCE_MS,
@@ -44,7 +44,7 @@ export class WorkspaceShellSearchSyncService {
         // Opening a settings search result navigates away from the typed
         // term; a keystroke still debouncing must not apply afterwards.
         this.destroyRef.onDestroy(
-            inject(SettingsSearchService).onReveal(() =>
+            inject(SettingsRevealService).onReveal(() =>
                 this.cancelPendingSearchApply()
             )
         );
@@ -131,9 +131,10 @@ export class WorkspaceShellSearchSyncService {
      * a list already in memory (3R-FILTRE-LISTE-ATTEND-FIN-DE-FRAPPE-F4), and
      * its Recherche, on the PC, the app's own database
      * (5-RECHERCHE-FILTRES-F3): they follow every letter at once, and only
-     * the URL waits for the typing to pause. Favourites and History read
-     * what is typed (`injectListSearchTerm`); the other screens ask a server
-     * or read the URL.
+     * the URL waits for the typing to pause. Direct's page, Favourites,
+     * History, Downloads and Accounts read what is typed
+     * (`injectListSearchTerm`); the other screens ask a server or read the
+     * URL.
      */
     onSearchInput(value: string): void {
         this.searchQuery.set(value);

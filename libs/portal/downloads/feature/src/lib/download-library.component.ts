@@ -6,7 +6,6 @@ import {
     inject,
     input,
     output,
-    signal,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDividerModule } from '@angular/material/divider';
@@ -14,6 +13,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import {
+    FailedUntilBack,
     formatByteAmount,
     injectDateLocale,
     injectTranslationTick,
@@ -24,10 +24,11 @@ import type {
     DownloadItemAction,
     DownloadItemActionType,
 } from './download-actions';
-import type {
-    DownloadItemCardViewModel,
-    DownloadLibraryEntity,
-    DownloadSeriesCardViewModel,
+import {
+    libraryArtwork,
+    type DownloadItemCardViewModel,
+    type DownloadLibraryEntity,
+    type DownloadSeriesCardViewModel,
 } from './download-library.viewmodel';
 import { DownloadSourceMenuHeaderComponent } from './download-source-menu-header.component';
 import {
@@ -73,7 +74,11 @@ export class DownloadLibraryComponent {
     readonly itemAction = output<DownloadItemAction>();
     readonly openRequested = output<DownloadItem>();
     readonly episodesOpened = output<DownloadSeriesCardViewModel>();
-    readonly failedArtwork = signal<ReadonlySet<string>>(new Set());
+    /** « Déplacer vers… » in each ⋮ (idea 145): a series, all its files. */
+    readonly canRelocate = input(false);
+    readonly relocateMany = output<readonly DownloadItem[]>();
+    /** The addresses that failed: the next picture is tried. */
+    private readonly failedArtwork = new FailedUntilBack();
     private readonly translate = inject(TranslateService);
     private readonly languageChange = injectTranslationTick();
     private readonly language = computed(() => {
@@ -150,25 +155,14 @@ export class DownloadLibraryComponent {
     }
 
     protected artworkUrl(entity: DownloadLibraryEntity): string | undefined {
-        const raw =
-            entity.kind === 'series' ? entity.posterUrl : entity.item.posterUrl;
-        return raw?.trim() && !this.failedArtwork().has(entity.key)
-            ? raw
-            : undefined;
+        return libraryArtwork(entity, this.failedArtwork.now());
     }
 
-    protected markArtworkFailed(
-        entity: DownloadLibraryEntity,
-        event: Event
-    ): void {
-        if (this.failedArtwork().has(entity.key)) {
+    protected markArtworkFailed(url: string, event: Event): void {
+        if (this.failedArtwork.has(url)) {
             return;
         }
-        this.failedArtwork.update((failed) => {
-            const next = new Set(failed);
-            next.add(entity.key);
-            return next;
-        });
+        this.failedArtwork.add(url);
         (event.target as HTMLImageElement | null)?.removeAttribute('src');
     }
 

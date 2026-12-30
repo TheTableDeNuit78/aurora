@@ -560,6 +560,45 @@ describe('Direct’s player on a phone: big, then the mini', () => {
         await historySettled();
     });
 
+    // Idea 179; the gesture: `portal-inline-player-fullscreen-lock.spec.ts`.
+    it('goes small too, pulled down by its picture; taken by the phone on the way, stays big', async () => {
+        const { innerWidth, innerHeight } = window;
+        Object.assign(window, { innerWidth: 390, innerHeight: 800 });
+        mount(true);
+        const element = player();
+        const picture = element.querySelector('.picture');
+        picture?.classList.add('html-video-player-picture');
+        jest.spyOn(element, 'getBoundingClientRect').mockReturnValue({
+            width: 390,
+            height: 800,
+        } as DOMRect);
+        const pullThen = (last: string) => {
+            for (const [type, clientY] of [
+                ['pointerdown', 100],
+                ['pointermove', 300],
+                [last, 300],
+            ] as const) {
+                const event = new MouseEvent(type, { bubbles: true, clientY });
+                Object.defineProperties(event, {
+                    pointerType: { value: 'touch' },
+                    pointerId: { value: 1 },
+                    isPrimary: { value: true },
+                });
+                picture?.dispatchEvent(event);
+            }
+            fixture.detectChanges();
+        };
+        pullThen('pointercancel');
+        expect(element.style.transform).toBe('none');
+        expect(service.state()).toBe('full');
+        pullThen('pointerup');
+        expect(element.style.transform).toBe('');
+        expect(service.state()).toBe('mini');
+        expect(host.closed).not.toHaveBeenCalled();
+        Object.assign(window, { innerWidth, innerHeight });
+        await historySettled();
+    });
+
     it('in the mini, a channel that failed: one short line, no pause; big again, the card (3R-TEL-MINI-ERREUR-DEBORDE-F5)', async () => {
         mount(true);
         const card = document.createElement('app-playback-diagnostic-panel');

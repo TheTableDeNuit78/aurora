@@ -227,7 +227,7 @@ test.describe('@telephone le lecteur du Direct des Favoris', () => {
         await request.post(
             `${MOCK_SERVER}/reset?username=${COMPTE.username}&password=${COMPTE.password}`
         );
-        await page.route('https://**', (route) => route.abort());
+        await page.route(/^https:\/\//, (route) => route.abort());
         await configureMockProviderBackend(page);
         await page.goto('/');
         await interceptXtreamRequests(page);

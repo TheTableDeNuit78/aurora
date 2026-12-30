@@ -16,7 +16,6 @@
  * held in memory for the time of the change only: never logged, thrown,
  * written nor given back.
  */
-import { BACKUP_KIND_MODULES } from '@iptvnator/shared/database';
 import type {
     FirebaseBackupAnswer,
     FirebaseBackupPasswordChange,
@@ -32,8 +31,8 @@ import {
     seal,
 } from './backup-crypto';
 import { BACKUP_KEY_BRANCH, storedKeyOf } from './backup-key';
+import { readLive } from './backup-places-live';
 import { BACKUP_FLUSH_LIMIT_MS } from './backup-runner';
-import { BACKUP_BRANCHES, backupBranch, isSealedKind } from './backup-sender';
 import { FirebaseBackupService } from './backup-service';
 import type { FirebaseBackupServiceDeps } from './backup-service';
 import { codeOf, settlesWithin } from './backup-service-state';
@@ -58,8 +57,15 @@ export interface BackupPasswordChangeDeps extends Pick<
         'signIn' | 'read' | 'update' | 'changePassword'
     >;
     readonly email: string;
+    /** Empty with `keptKey`. */
     readonly oldPassword: string;
     readonly newPassword: string;
+    /**
+     * « Mot de passe oublié ? » (`backup-password-forgotten.ts`): the key this
+     * PC kept opens everything in place of the old password; the account is
+     * already on the new one.
+     */
+    readonly keptKey?: Buffer;
 }
 
 export interface BackupPasswordChangeResult {
@@ -95,7 +101,7 @@ function passwordChangeRefusal(
 }
 
 /** A client that can change the password (optional in the service's). */
-function canChangePassword(
+export function canChangePassword(
     client: Partial<Pick<FirebaseRestClient, 'changePassword'>>
 ): client is Pick<FirebaseRestClient, 'changePassword'> {
     return typeof client.changePassword === 'function';
@@ -125,98 +131,27 @@ interface Run {
     session: FirebaseSession;
 }
 
-interface LivePlace {
-    /** `<branch>/<segment>`: where it lives, and what it is sealed for. */
-    readonly place: string;
-    readonly v: unknown;
-    /** `at` and `by` as read: another PC's write changes them. */
-    readonly mark: string;
-}
-
-/**
- * Each sealed kind's branch (`isSealedKind`): `accounts`, then each `sealed`
- * module's.
- */
-function sealedBranches(): string[] {
-    const kinds = Object.keys(BACKUP_BRANCHES);
-    for (const module of BACKUP_KIND_MODULES) kinds.push(module.kind);
-    const branches: string[] = [];
-    for (const kind of kinds) {
-        const branch = backupBranch(kind);
-        if (
-            isSealedKind(kind) &&
-            branch !== undefined &&
-            branches.indexOf(branch) < 0
-        )
-            branches.push(branch);
-    }
-    return branches;
-}
-
-/**
- * The places of a branch that hold a value and a date: a deleted one counts
- * as none, even with a `v` left; one without its date is not read, as the
- * restore.
- */
-function livePlaces(branch: string, tree: unknown): LivePlace[] {
-    const out: LivePlace[] = [];
-    if (typeof tree !== 'object' || tree === null) return out;
-    const children = tree as Record<string, unknown>;
-    for (const segment of Object.keys(children)) {
-        const raw = children[segment];
-        if (typeof raw !== 'object' || raw === null) continue;
-        const place = raw as Record<string, unknown>;
-        const at = place['at'];
-        // As the restore (backup-restore.ts): a place without its date is not read.
-        if (typeof at !== 'number' || !Number.isFinite(at)) continue;
-        const v = place['v'];
-        if (place['deleted'] === true || v === undefined || v === null)
-            continue;
-        out.push({
-            place: `${branch}/${segment}`,
-            v,
-            mark: JSON.stringify([at, place['by']]),
-        });
-    }
-    return out;
-}
-
-/**
- * Each live place of the sealed branches, as Firebase holds them now (the
- * branches read together).
- */
-async function readLive(run: Run): Promise<LivePlace[]> {
-    const session = run.session;
-    const branches = sealedBranches();
-    const replies = await Promise.all(
-        branches.map((branch) =>
-            run.deps.client.read(session, [...run.base, branch])
-        )
-    );
-    const out: LivePlace[] = [];
-    replies.forEach((reply, i) => {
-        run.session = reply.session;
-        for (const live of livePlaces(branches[i], reply.value)) out.push(live);
-    });
-    return out;
-}
-
 /**
  * (1) In with the old password; refused, with the new one — the account is
  * already on it (a change cut, or reset in the console). Both refused:
- * `wrong-credentials`.
+ * `wrong-credentials`. With the kept key, the new one only.
  */
 async function enter(
     deps: BackupPasswordChangeDeps
 ): Promise<{ session: FirebaseSession; authOld: boolean }> {
-    try {
-        const session = await deps.client.signIn(deps.email, deps.oldPassword);
-        return { session, authOld: true };
-    } catch (error) {
-        const wrong =
-            error instanceof FirebaseBackupError &&
-            error.code === 'wrong-credentials';
-        if (!wrong) throw error;
+    if (deps.keptKey === undefined) {
+        try {
+            const session = await deps.client.signIn(
+                deps.email,
+                deps.oldPassword
+            );
+            return { session, authOld: true };
+        } catch (error) {
+            const wrong =
+                error instanceof FirebaseBackupError &&
+                error.code === 'wrong-credentials';
+            if (!wrong) throw error;
+        }
     }
     const session = await deps.client.signIn(deps.email, deps.newPassword);
     return { session, authOld: false };
@@ -227,7 +162,11 @@ async function enter(
  * one at the same place; only its `v` (never `at`, `by`, a deleted place, one
  * without its date or a branch in clear), with its mark as read, for (6) to
  * count a place another PC rewrote before (5). One the old key does not open:
- * `unreadable`, nothing sealed blind. Nothing written here.
+ * `unreadable`, nothing sealed blind. With the kept key, already proven by
+ * the check, that place is damaged for everyone and the password is changed
+ * already: erased — left there, it would ask for the password at each start —
+ * and sent again by the PC that holds it (`backup-verify.ts`). Nothing
+ * written here.
  */
 async function resealed(
     run: Run,
@@ -236,10 +175,24 @@ async function resealed(
 ): Promise<{ after: Record<string, unknown>; marks: Record<string, string> }> {
     const after: Record<string, unknown> = {};
     const marks: Record<string, string> = {};
+    let damaged = 0;
     for (const { place, v, mark } of await readLive(run)) {
-        after[`${place}/v`] = seal(openSealed(v, oldKey, place), key, place);
+        let value: unknown;
+        try {
+            value = openSealed(v, oldKey, place);
+        } catch (error) {
+            if (run.deps.keptKey === undefined) throw error;
+            after[place] = null;
+            damaged += 1;
+            continue;
+        }
+        after[`${place}/v`] = seal(value, key, place);
         marks[place] = mark;
     }
+    if (damaged > 0)
+        run.deps.log?.(
+            `places the backup key does not open, erased to be sent again: ${damaged}`
+        );
     return { after, marks };
 }
 
@@ -387,7 +340,8 @@ export async function changeBackupPassword(
     const stored = storedKeyOf(read.value);
     if (stored === null || stored.check === undefined)
         throw new BackupCryptoError('unreadable');
-    const oldKey = await derive(deps.oldPassword, stored.params);
+    const oldKey =
+        deps.keptKey ?? (await derive(deps.oldPassword, stored.params));
     if (!isRightKey(stored.check, oldKey)) {
         // The data already on the new password: the account only, if need be.
         // A place sealed late with the old key during a cut stays so (its old
@@ -441,8 +395,7 @@ export class FirebaseBackupServiceWithPasswordChange extends FirebaseBackupServi
             databaseUrl: settings.databaseUrl,
         });
         if (!canChangePassword(client)) return this.answer('not-configured');
-        this.busy = 'password';
-        const changing = this.passwordJob(settings, {
+        return this.runChange(settings, {
             client,
             email: settings.email,
             oldPassword,
@@ -451,6 +404,15 @@ export class FirebaseBackupServiceWithPasswordChange extends FirebaseBackupServi
             newParams: this.deps.newParams,
             log: this.deps.log,
         });
+    }
+
+    /** One change, alone (`busy`), that the app's close waits for. */
+    protected async runChange(
+        settings: BackupSettings,
+        change: BackupPasswordChangeDeps
+    ): Promise<FirebaseBackupAnswer> {
+        this.busy = 'password';
+        const changing = this.passwordJob(settings, change);
         this.changing = changing;
         try {
             return await changing;

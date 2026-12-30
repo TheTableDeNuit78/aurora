@@ -115,7 +115,17 @@ describe('serverHealthRows (4-19)', () => {
         const cause = (facts: AccountFacts, backups?: string[]) =>
             oneRow(facts, backups).cause;
 
-        expect(cause(ok(-3, 10))).toEqual({ key: 'CAUSE_EXPIRED' });
+        expect(cause(ok(-3, 10, { reportedExpired: true }))).toEqual({
+            key: 'CAUSE_EXPIRED',
+        });
+        // Past its date, still accepted: the server does not refuse it.
+        const late = oneRow(ok(-3, 10));
+        expect([late.left.kind, late.cause, late.usable, late.urgent]).toEqual([
+            'overdue',
+            null,
+            true,
+            true,
+        ]);
         expect(cause(ok(30, 10, { disabled: true }))).toEqual({
             key: 'CAUSE_DISABLED',
         });
@@ -132,6 +142,10 @@ describe('serverHealthRows (4-19)', () => {
         expect(cause(CHECKING_FACTS)).toBeNull();
         expect(oneRow(silent).usable).toBe(false);
         expect(oneRow(ok(30, 10)).usable).toBe(true);
+        // The date read last time is no answer: nothing to measure yet.
+        const { expiresAtSeconds } = ok(30, 10);
+        const asked = oneRow({ ...CHECKING_FACTS, expiresAtSeconds });
+        expect([asked.left.kind, asked.usable]).toEqual(['active', false]);
     });
 
     it('marks the principal: green, slow, silent with a backup serving, grey while read', () => {

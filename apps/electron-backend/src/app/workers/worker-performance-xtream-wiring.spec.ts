@@ -43,5 +43,8 @@ describe('Xtream database performance phase wiring', () => {
         expect(branch).toContain('createWorkerPerformancePhaseAdapter');
         expect(branch).toContain('performanceCapture');
         expect(branch).toContain(call);
+        // Idea 115: the search page's typos reach the search.
+        if (operation === 'DB_SEARCH_CONTENT')
+            expect(branch).toContain('payload.nearly');
     });
 });

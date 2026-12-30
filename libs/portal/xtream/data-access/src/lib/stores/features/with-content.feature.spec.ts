@@ -889,15 +889,15 @@ describe('withContent import state', () => {
         expect(store.serialStreams()).toHaveLength(1);
     });
 
-    it('marks aggregate cached hydration scopes ready even when some types are empty', async () => {
+    it('counts an aggregate cached scope as read when lists are empty, none of them ready', async () => {
         await store.hydrateCachedContent('search');
 
         expect(dataSource.getCachedCategories).toHaveBeenCalledTimes(3);
         expect(dataSource.getCachedContent).toHaveBeenCalledTimes(3);
         expect(store.contentLoadStateByType()).toEqual({
-            live: 'ready',
-            vod: 'ready',
-            series: 'ready',
+            live: 'idle',
+            vod: 'idle',
+            series: 'idle',
         });
         expect(store.isCachedContentScopeReady('search')).toBe(true);
         expect(store.isContentInitialized()).toBe(true);
@@ -1233,14 +1233,15 @@ describe('withContent import state', () => {
             },
         ]);
         store.setContentInitBlockReason('unavailable');
+        store.setOpenScope('vod');
 
         await store.retryContentInitialization();
 
         expect(checkPortalStatusMock).toHaveBeenCalledTimes(1);
-        expect(dataSource.getCachedContent).toHaveBeenCalledWith(
-            PLAYLIST.id,
-            'movie'
-        );
+        // The open page's list, and no other.
+        expect(dataSource.getCachedContent.mock.calls).toEqual([
+            [PLAYLIST.id, 'movie'],
+        ]);
         expect(store.contentInitBlockReason()).toBeNull();
         expect(store.vodStreams()).toHaveLength(1);
         expect(dataSource.getContent).not.toHaveBeenCalled();

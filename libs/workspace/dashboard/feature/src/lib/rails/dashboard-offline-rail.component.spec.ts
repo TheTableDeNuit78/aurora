@@ -85,6 +85,15 @@ describe('dashboardOfflineCard', () => {
         expect(card.actions?.map((action) => action.id)).toEqual([
             'open-detail',
         ]);
+        // Kept on this PC (idea 138): there without Internet.
+        const kept = dashboardOfflineCard(
+            download(4, {
+                posterUrl: 'http://img/4.jpg',
+                keptImages: { 'http://img/4.jpg': 'file:///kept/4' },
+            }),
+            translate
+        );
+        expect(kept.imageUrl).toBe('file:///kept/4');
     });
 
     it('an episode: the series name, the episode under it, its S·E badge', () => {
@@ -275,10 +284,12 @@ describe('DashboardOfflineRailComponent', () => {
         expect(downloadsService.loadDownloads).not.toHaveBeenCalled();
     });
 
-    it('one click plays the file, by the keyboard too, and opens no page', async () => {
+    it('one click plays it in its offline sheet, by the keyboard too; Windows what has none or is not read', async () => {
         online.set(false);
         const el = await render();
-        const navigate = jest.spyOn(TestBed.inject(Router), 'navigateByUrl');
+        const navigate = jest
+            .spyOn(TestBed.inject(Router), 'navigate')
+            .mockResolvedValue(true);
         const [first, second] = cardLinks(el);
         expect(first.getAttribute('role')).toBe('button');
         expect(first.getAttribute('tabindex')).toBe('0');
@@ -289,15 +300,34 @@ describe('DashboardOfflineRailComponent', () => {
             new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
         );
         await settle();
-        expect(downloadsService.playDownload.mock.calls).toEqual([
-            ['C:/Films/2.mkv'],
-            ['C:/Films/1.mkv'],
+        // Idea 130: the sheet has the app's own player.
+        const state = { playOnArrival: true, returnUrl: '/' };
+        expect(navigate.mock.calls).toEqual([
+            [['/workspace/downloads', '2'], { state }],
+            [['/workspace/downloads', '1'], { state }],
         ]);
-        expect(navigate).not.toHaveBeenCalled();
+        expect(downloadsService.playDownload).not.toHaveBeenCalled();
+
+        downloads.set([
+            download(3, { filePath: 'C:/Films/3.avi' }),
+            download(4, {
+                contentType: 'catchup',
+                filePath: 'C:/Films/4.ts',
+            }),
+        ]);
+        await settle();
+        for (const link of cardLinks(el)) link.click();
+        await settle();
+        expect(downloadsService.playDownload.mock.calls).toEqual([
+            ['C:/Films/4.ts'],
+            ['C:/Films/3.avi'],
+        ]);
+        expect(navigate).toHaveBeenCalledTimes(2);
     });
 
     it('a file gone from the disk: the list read again and a word, as Downloads says it', async () => {
         online.set(false);
+        downloads.set([download(1, { filePath: 'C:/Films/1.avi' })]);
         const el = await render();
         downloadsService.loadDownloads.mockClear();
         downloadsService.playDownload.mockResolvedValue({

@@ -217,6 +217,73 @@ describe('withContent loading-cached phase', () => {
         expect(activity.isBusy('playlist-1')).toBe(false);
     });
 
+    // Idea 111: only an account's first import covers the app, in the order
+    // its loading screen lists; any other leaves the pages free and starts
+    // with the open one, told by the route (Films, here).
+    it.each<{
+        account: string;
+        finished: ContentType[];
+        emptied: boolean;
+        isFirst: boolean;
+        startsWith: ContentType;
+    }>([
+        {
+            account: 'no catalog yet',
+            finished: [],
+            emptied: false,
+            isFirst: true,
+            startsWith: 'live',
+        },
+        {
+            account: 'one catalog finished',
+            finished: ['series'],
+            emptied: false,
+            isFirst: false,
+            startsWith: 'movie',
+        },
+        {
+            account: 'a catalog a refresh just emptied',
+            finished: [],
+            emptied: true,
+            isFirst: false,
+            startsWith: 'movie',
+        },
+    ])(
+        'tells a first import from another: $account',
+        async ({ finished, emptied, isFirst, startsWith }) => {
+            databaseService.getXtreamImportStatus.mockImplementation(
+                async (_playlistId: string, type: ContentType) =>
+                    finished.includes(type) ? 'completed' : 'idle'
+            );
+            if (emptied)
+                TestBed.inject(SourceActivityService).markCatalogEmptied(
+                    'playlist-1'
+                );
+            const gate = createDeferred<unknown[]>();
+            dataSource.getContent.mockImplementation(() => gate.promise);
+
+            store.setOpenScope('vod');
+            const initialization = store.initializeContent();
+            await waitForCondition(
+                () => dataSource.getContent.mock.calls.length === 1
+            );
+            expect(store.isFirstImport()).toBe(isFirst);
+            expect(dataSource.getContent.mock.calls[0][2]).toBe(startsWith);
+
+            gate.resolve([]);
+            await initialization;
+            expect(store.isFirstImport()).toBe(false);
+            // Each list of a first import names the one after it, downloaded
+            // while it is written; any other may follow the page opened.
+            const asked = dataSource.getContent.mock.calls;
+            expect(asked.map((call) => call[5].nextType)).toEqual(
+                isFirst
+                    ? ['movie', 'series', undefined]
+                    : asked.map(() => undefined)
+            );
+        }
+    );
+
     it('still marks the import as running once a remote phase is reported', async () => {
         dataSource.getCategories.mockImplementation(
             (

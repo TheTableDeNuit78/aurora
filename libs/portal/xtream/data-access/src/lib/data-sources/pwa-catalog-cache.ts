@@ -7,6 +7,7 @@ import {
     type AuroraCatalogType,
     type XtreamCategory,
 } from '@iptvnator/shared/interfaces';
+import { noteKeptTitlesChanged } from '@iptvnator/portal/shared/util/tokens';
 import { firstValueFrom, timeout } from 'rxjs';
 import type { XtreamCachedContentItem } from './pwa-cached-content';
 import {
@@ -47,6 +48,11 @@ export interface PwaCatalogStore {
     write(account: string, catalog: AuroraCatalog): Promise<boolean>;
     /** The catalogs of an account that no longer exists; never throws. */
     remove(account: string): Promise<void>;
+    /**
+     * The database itself, for the provider's own lists the phone app keeps
+     * beside them (`provider-catalog-kept`); `null`: none here.
+     */
+    open?(): Promise<IDBDatabase | null>;
 }
 
 export const PWA_CATALOG_DB = 'aurora-catalog';
@@ -73,6 +79,15 @@ let keptGeneration = 0;
  */
 export function pwaCatalogGeneration(): number {
     return keptGeneration;
+}
+
+/**
+ * Films or series were kept or removed, the PC's or the provider's own
+ * (`provider-catalog-kept`): the Home tells their countries apart again.
+ */
+export function notePwaCatalogWritten(): void {
+    keptGeneration++;
+    noteKeptTitlesChanged();
 }
 
 export class IndexedDbPwaCatalogStore implements PwaCatalogStore {
@@ -120,7 +135,9 @@ export class IndexedDbPwaCatalogStore implements PwaCatalogStore {
                     'readwrite'
                 );
                 transaction.oncomplete = () => {
-                    keptGeneration++;
+                    // Channels answer no film or series title.
+                    if (catalog.type === 'live') keptGeneration++;
+                    else notePwaCatalogWritten();
                     resolve(true);
                 };
                 transaction.onerror = () => resolve(false);
@@ -157,7 +174,7 @@ export class IndexedDbPwaCatalogStore implements PwaCatalogStore {
                     'readwrite'
                 );
                 transaction.oncomplete = () => {
-                    keptGeneration++;
+                    notePwaCatalogWritten();
                     resolve();
                 };
                 transaction.onerror = () => resolve();
@@ -179,7 +196,7 @@ export class IndexedDbPwaCatalogStore implements PwaCatalogStore {
         }
     }
 
-    private open(): Promise<IDBDatabase | null> {
+    open(): Promise<IDBDatabase | null> {
         if (!this.database) {
             const opening = this.connect().then((database) => {
                 // Nothing opened: the next call tries again.

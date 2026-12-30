@@ -27,6 +27,7 @@ import {
     VideoPlayer,
     normalizeAppLanguage,
     normalizeEpgOffsetMinutes,
+    normalizeDashboardRailOrder,
     normalizeDashboardRailsSettings,
     normalizeBarOrder,
 } from '@iptvnator/shared/interfaces';
@@ -168,6 +169,9 @@ export const SettingsStore = signalStore(
                             ),
                             barOrder: normalizeBarOrder(
                                 storedSettings.barOrder
+                            ),
+                            dashboardRailOrder: normalizeDashboardRailOrder(
+                                storedSettings.dashboardRailOrder
                             ),
                         });
                         hasOwnSettings = true;

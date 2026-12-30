@@ -15,7 +15,6 @@ import {
     CrossPortalSimilarItem,
     CrossPortalSimilarService,
     TmdbEnrichmentService,
-    trackCrossPortalSimilar,
 } from '@iptvnator/services';
 import {
     normalizeTitleKeys,
@@ -28,6 +27,7 @@ import {
     type TmdbPersonDetails,
 } from '@iptvnator/shared/tmdb';
 import type { SimilarRailItem } from '@iptvnator/ui/components';
+import { trackOtherAccountsSimilar } from '../other-accounts-similar';
 import { injectShownCredits } from '../shown-recommendations.util';
 import {
     SimilarCatalogItem,
@@ -315,22 +315,14 @@ export class SerialDetailsCreatorService {
         };
     });
 
-    private readonly seriesInPortals = trackCrossPortalSimilar(
-        this.crossPortalSimilar,
-        () => ({
-            recommendations: this.credits().series,
-            type: 'series',
-            excludePlaylistId: this.xtreamStore.currentPlaylist()?.id,
-        })
+    private readonly seriesInPortals = trackOtherAccountsSimilar(
+        'series',
+        () => this.credits().series
     );
 
-    private readonly filmsInPortals = trackCrossPortalSimilar(
-        this.crossPortalSimilar,
-        () => ({
-            recommendations: this.credits().films,
-            type: 'movie',
-            excludePlaylistId: this.xtreamStore.currentPlaylist()?.id,
-        })
+    private readonly filmsInPortals = trackOtherAccountsSimilar(
+        'movie',
+        () => this.credits().films
     );
 
     /**

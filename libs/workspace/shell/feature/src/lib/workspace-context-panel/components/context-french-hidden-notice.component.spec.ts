@@ -186,14 +186,18 @@ describe('ContextFrenchHiddenNoticeComponent (3R-CATEGORIES-FR-CACHEES C)', () =
             ],
         }).compileComponents();
 
-        fixture = TestBed.createComponent(ContextFrenchHiddenNoticeComponent);
-        fixture.componentRef.setInput(
-            'provider',
-            options.provider ?? 'xtreams'
-        );
-        fixture.componentRef.setInput('playlistId', 'p1');
-        fixture.componentRef.setInput('section', options.section ?? 'vod');
+        openPage(options);
         await settle();
+    }
+
+    function openPage({
+        provider = 'xtreams',
+        section = 'vod',
+    }: { readonly provider?: string; readonly section?: string } = {}): void {
+        fixture = TestBed.createComponent(ContextFrenchHiddenNoticeComponent);
+        fixture.componentRef.setInput('provider', provider);
+        fixture.componentRef.setInput('playlistId', 'p1');
+        fixture.componentRef.setInput('section', section);
     }
 
     afterEach(() => TestBed.resetTestingModule());
@@ -373,6 +377,18 @@ describe('ContextFrenchHiddenNoticeComponent (3R-CATEGORIES-FR-CACHEES C)', () =
         // Another PC showed « FR| Drame »: the list is read again.
         stored['p1'] = films(false);
         storeList.set([]);
+        await settle();
+        expect(notice()).toBeNull();
+    });
+
+    // 5-CATEGORIES-LIGNE-AUTRE-LANGUE-TARD-F3: it came after the list.
+    it('is there from the first image when the page opens again, then the base has the last word', async () => {
+        await setup();
+        stored['p1'] = films(false);
+        fixture.destroy();
+        openPage();
+        fixture.detectChanges();
+        expect(notice()).not.toBeNull();
         await settle();
         expect(notice()).toBeNull();
     });

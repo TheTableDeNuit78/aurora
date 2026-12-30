@@ -80,6 +80,8 @@ export function createCollectionDetailState(options: {
     onOpen: (contentType: CollectionContentType) => void;
     /** The detail closed: fall back to a tab that still has rows. */
     onClear: () => void;
+    /** A title is about to cover the list, its entry still on screen. */
+    onCover?: () => void;
     /**
      * The collection's page. Out of the document while the mini-player keeps
      * it aside, alive: the history entry is then another page's, and says
@@ -130,9 +132,13 @@ export function createCollectionDetailState(options: {
         show(next, nextSeriesResume);
     };
 
-    /** What was typed goes into the list's entry before one covers it. */
+    /**
+     * What was typed, and how far down the list was, go into its entry before
+     * one covers it.
+     */
     const push = (next: UnifiedCollectionItem): void => {
         listSearch?.keep?.();
+        options.onCover?.();
         pushOpenCollectionDetailState(next);
     };
 

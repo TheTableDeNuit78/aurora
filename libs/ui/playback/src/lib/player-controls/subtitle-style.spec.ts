@@ -49,6 +49,18 @@ describe('subtitle-style', () => {
                 normalizeSubtitleStyle({ sizePercent: 5, color: 'red' })
             ).toEqual({ sizePercent: 25, color: null });
         });
+
+        it('takes « Dialogue only » (idea 18) for true alone, and leaves no trace of it when off', () => {
+            const size = { sizePercent: 100, color: null };
+            expect(
+                normalizeSubtitleStyle({ ...size, dialogueOnly: true })
+            ).toStrictEqual({ ...size, dialogueOnly: true });
+            for (const off of [false, undefined, 'yes']) {
+                expect(
+                    normalizeSubtitleStyle({ ...size, dialogueOnly: off })
+                ).toStrictEqual(size);
+            }
+        });
     });
 
     describe('persistence', () => {
@@ -58,14 +70,17 @@ describe('subtitle-style', () => {
                 sizePercent: 150,
                 color: '#ffffff',
             });
+
+            // Idea 18: kept from one film to the next, even alone.
+            const words = { ...DEFAULT_SUBTITLE_STYLE, dialogueOnly: true };
+            persistSubtitleStyle(normalizeSubtitleStyle(words));
+            expect(readStoredSubtitleStyle()).toEqual(words);
         });
 
         it('removes the stored value when the style returns to default', () => {
             persistSubtitleStyle({ sizePercent: 150, color: null });
             persistSubtitleStyle({ ...DEFAULT_SUBTITLE_STYLE });
-            expect(
-                localStorage.getItem(SUBTITLE_STYLE_STORAGE_KEY)
-            ).toBeNull();
+            expect(localStorage.getItem(SUBTITLE_STYLE_STORAGE_KEY)).toBeNull();
             expect(readStoredSubtitleStyle()).toEqual(DEFAULT_SUBTITLE_STYLE);
         });
 

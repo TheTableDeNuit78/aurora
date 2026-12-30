@@ -73,7 +73,7 @@
         </p>
 
         <div class="groups-list">
-            @for (group of filteredGroups(); track group.key) {
+            @for (group of drawn(); track group.key) {
                 <div class="group-item" (click)="toggleGroup(group)">
                     <mat-checkbox
                         [checked]="group.selected"
@@ -96,6 +96,9 @@
                 <div class="empty-message">
                     {{ 'CHANNELS.GROUP_MANAGEMENT.NO_RESULTS' | translate }}
                 </div>
+            }
+            @if (firstRows.room(); as room) {
+                <div class="rows-to-come" [style.height]="room"></div>
             }
         </div>
     </div>

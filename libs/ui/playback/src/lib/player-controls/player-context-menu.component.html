@@ -1,0 +1,124 @@
+<!-- Nothing here before the first right-click. Each one makes its own menu, so
+     that it always opens at the pointer: Material puts a menu asked for again
+     while it closes back at its old place. -->
+@for (opening of openings(); track opening.id) {
+    <div
+        #anchor
+        aria-hidden="true"
+        class="player-context-menu__anchor"
+        [style.left.px]="opening.x"
+        [style.top.px]="opening.y"
+        [matMenuTriggerFor]="menu"
+        (menuClosed)="close()"
+    ></div>
+    <mat-menu
+        #menu="matMenu"
+        class="player-context-menu-panel"
+        [aria-label]="'EMBEDDED_MPV.PLAYER.SETTINGS' | translate"
+    >
+        @for (group of groups(); track group.id) {
+            <button
+                mat-menu-item
+                type="button"
+                [attr.data-test-id]="'player-context-' + group.id"
+                [matMenuTriggerFor]="choices"
+            >
+                <mat-icon [svgIcon]="group.icon" />
+                <span>{{ group.labelKey | translate }}</span>
+                @if (group.current; as current) {
+                    <span class="player-context-menu__current"
+                        >{{
+                            current.labelKey
+                                ? (current.labelKey | translate)
+                                : current.label
+                        }}
+                        @if (current.picture) {
+                            ·
+                            {{
+                                'EMBEDDED_MPV.PLAYER.SUBTITLES_PICTURE'
+                                    | translate
+                            }}
+                        }
+                    </span>
+                }
+            </button>
+            <mat-menu
+                #choices="matMenu"
+                class="player-context-menu-panel"
+                [aria-label]="group.labelKey | translate"
+            >
+                @for (choice of group.choices; track choice.id) {
+                    <button
+                        mat-menu-item
+                        type="button"
+                        [role]="
+                            choice.checked === null
+                                ? 'menuitem'
+                                : 'menuitemradio'
+                        "
+                        [attr.aria-checked]="choice.checked"
+                        [disabled]="choice.disabled"
+                        (click)="choice.run()"
+                    >
+                        <!-- Kept unseen on the other choices: every name
+                             starts at the same place. -->
+                        <mat-icon
+                            [svgIcon]="choice.icon"
+                            [style.visibility]="
+                                choice.checked === false ? 'hidden' : null
+                            "
+                        />
+                        <span
+                            >{{
+                                choice.labelKey
+                                    ? (choice.labelKey | translate)
+                                    : choice.label
+                            }}
+                            @if (choice.picture) {
+                                ·
+                                {{
+                                    'EMBEDDED_MPV.PLAYER.SUBTITLES_PICTURE'
+                                        | translate
+                                }}
+                            }
+                        </span>
+                    </button>
+                }
+            </mat-menu>
+        }
+        @if (hasEpisodes()) {
+            <button
+                mat-menu-item
+                type="button"
+                data-test-id="player-context-next-episode"
+                [disabled]="loading() || !controller().state().canNextEpisode"
+                (click)="nextEpisode.emit()"
+            >
+                <mat-icon svgIcon="skip_next" />
+                <span>{{
+                    'EMBEDDED_MPV.PLAYER.NEXT_EPISODE' | translate
+                }}</span>
+            </button>
+        }
+        @if (canFullscreen()) {
+            <button
+                mat-menu-item
+                type="button"
+                data-test-id="player-context-fullscreen"
+                (click)="fullscreen.emit()"
+            >
+                <mat-icon
+                    [svgIcon]="
+                        isFullscreen() ? 'fullscreen_exit' : 'fullscreen'
+                    "
+                />
+                <span>{{
+                    (isFullscreen()
+                        ? 'EMBEDDED_MPV.PLAYER.EXIT_FULLSCREEN'
+                        : 'EMBEDDED_MPV.PLAYER.ENTER_FULLSCREEN'
+                    ) | translate
+                }}</span>
+            </button>
+        }
+    </mat-menu>
+}

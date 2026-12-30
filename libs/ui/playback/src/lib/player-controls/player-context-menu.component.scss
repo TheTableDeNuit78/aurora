@@ -1,0 +1,30 @@
+@use '../../../../styles/context-menu-panel' as context-menu;
+
+:host {
+    display: contents;
+}
+
+// A zero-size point the menu opens from, placed at the pointer. In the player
+// (`.player-controls-host`), not in the window: the player is a size
+// container, which some engines measure a fixed place from.
+.player-context-menu__anchor {
+    position: absolute;
+    width: 0;
+    height: 0;
+    opacity: 0;
+    pointer-events: none;
+}
+
+// The same menu as a film's card.
+@include context-menu.panel('player-context-menu-panel');
+
+// The choice in use, at the end of its group's row.
+::ng-deep .player-context-menu-panel .player-context-menu__current {
+    max-width: 140px;
+    margin-inline-start: auto;
+    padding-inline-start: 20px;
+    overflow: hidden;
+    color: var(--app-muted-color, #9a9aa8);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

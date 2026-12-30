@@ -336,17 +336,29 @@ describe('DashboardProviderNoticeComponent (4-2)', () => {
             expect(ends()).toEqual([]);
         });
 
-        it('says nothing of an end that came while the page stayed open', () => {
+        it('says for a week that the end is past while the provider still accepts the account', () => {
             verdicts.set(new Map([['a', verdict(null, december(19))]]));
             renderFrench();
             expect(ends()).toHaveLength(1);
 
-            jest.spyOn(Date, 'now').mockReturnValue(NOW + 3 * 3_600_000);
-            window.dispatchEvent(new Event('focus'));
-            fixture.detectChanges();
-            expect(ends()).toEqual([]);
-            // The provider is asked: its answer says « expiré ».
+            const later = (ms: number) => {
+                jest.spyOn(Date, 'now').mockReturnValue(NOW + ms);
+                window.dispatchEvent(new Event('focus'));
+                fixture.detectChanges();
+                return said();
+            };
+            const past = [
+                [
+                    'Ton abonnement devait se terminer le 19 décembre',
+                    'Ton fournisseur l’accepte encore. Pense à le renouveler.',
+                ],
+            ];
+            expect(later(3 * 3_600_000)).toEqual(past);
+            // The provider is asked: over for it too, its strip says so.
             expect(check).toHaveBeenCalledTimes(1);
+            expect(later(7 * 86_400_000)).toEqual(past);
+            // A date left as it is by the provider does not come back daily.
+            expect(later(8 * 86_400_000)).toEqual([]);
         });
     });
 

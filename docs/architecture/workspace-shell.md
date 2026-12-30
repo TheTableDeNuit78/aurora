@@ -250,13 +250,31 @@ services:
    actions, and refresh action state. It has no clear action: clearing
    recently viewed or favorites belongs to the collection page.
 5. `WorkspaceShellXtreamImportService` owns the loading screen
-   (`aurora-loading-screen`) of an Xtream import or refresh. Remote import
-   phases and refresh preparation of the shown playlist (of any playlist on
-   the dashboard) show it once they outlast `AURORA_LOADING_SCREEN_DELAY_MS`
-   (450 ms), at once for an account added in this session. A session that has
-   only read the saved catalog (`loading-cached`, `isImporting` still false)
-   never covers the window, however long it takes: each page shows its own
-   wait, and the rest of the app stays open.
+   (`aurora-loading-screen`) and the bar's ring of an Xtream import or
+   refresh. Only an account's first import (`isFirstImport` in the Xtream
+   store: none of its enabled catalogs ever finished) covers a page that waits
+   for its content, once it outlasts `AURORA_LOADING_SCREEN_DELAY_MS` (450 ms),
+   at once for an account added in this session. A session that has only read
+   the saved catalog (`loading-cached`, `isImporting` still false) never
+   covers the window, however long it takes: each page shows its own wait, and
+   the rest of the app stays open.
+
+    Any other work leaves the pages free (idea 111). `workRing` says it in the
+    bar, 450 ms after it starts and until as long after its end, so that a
+    refresh's preparation and the import that follows are one ring: with the
+    import's percentage, its click opens the loading screen over any page
+    (`openLoadingScreen()`); an update in place has no percentage and only
+    turns. The day's update at launch stays silent. Such an import starts with
+    the open page's type, looked up again at each turn
+    (`with-content.feature.ts`), where a first import keeps the order its
+    screen lists, each next list downloaded while the one before is written.
+    A full refresh sends the import statuses back to `idle`
+    before it imports again: `SourceActivityService.markCatalogEmptied()`
+    remembers for the session that the account had a catalog.
+
+    A phone held upright has its own sheet (`aurora-loading-screen-phone.scss`),
+    loaded after the PC's. The screen offers to stop the import on the PC and
+    in the phone app (`canCancelXtreamImport`), never in a browser.
 
 When adding shell behavior, prefer placing it in the service that owns the
 nearest existing state. Keep `WorkspaceShellFacade` as a stable re-export layer
@@ -596,7 +614,9 @@ Settings rows are searchable from the header search on `/workspace/settings`.
    ships only in lazy chunks (the initial-bytes ratchet enforces this).
 2. Each entry names its section, title and description translation keys,
    untranslated synonyms (`keywords`), runtime `requires`, and an optional
-   `fallbackId`. Section definitions (`SETTINGS_SECTION_DEFINITIONS`) are the
+   `fallbackId`. The French words people type are apart, one line per row
+   (`settings-search-words-fr.ts`); the registry spec refuses a row without
+   them. Section definitions (`SETTINGS_SECTION_DEFINITIONS`) are the
    single source for the settings navigation too.
 3. Every titled `.setting-item` in the section templates carries
    `data-setting-id`. `settings-search-registry.spec.ts` fails when a row, id,
@@ -605,14 +625,19 @@ Settings rows are searchable from the header search on `/workspace/settings`.
 4. `SettingsSearchService.search()` matches the translated title and
    description of the current language plus the keywords; every query token
    must match (AND), and a label prefix outranks a word start, which outranks
-   an inner match. Rows whose `requires` the runtime lacks are never returned.
+   an inner match. Small words ("le", "de", "the") are left out while another
+   is typed, a plural also finds its singular, and a query that finds nothing
+   is read again with one letter wrong forgiven (two from eight letters). Rows
+   whose `requires` the runtime lacks are never returned.
 5. Settings routes use `local-filter` search mode, so the term lives in `q`.
    While `q` is set, the settings page shows ranked results in place of the
    section page and the settings context panel shows per-section match
    counts, muting sections without matches. The search box is shown on
    settings even when no playlist exists.
 6. Choosing a result or pressing `Enter` in the header search (best match)
-   calls `reveal()`: it navigates
+   calls `SettingsRevealService.reveal()` (the shell reads that small service
+   alone, through `@iptvnator/workspace/shell/util/settings-reveal`; the index
+   gives it the best match once the settings page is loaded): it navigates
    to the section page without `q` (which clears the box) and the page
    scrolls to, focuses, and briefly highlights the row once the form is
    hydrated. A row hidden by the current form state falls back to its

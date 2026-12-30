@@ -147,89 +147,17 @@
                             {{ 'SETTINGS.BAR_ORDER_DESCRIPTION' | translate }}
                         </p>
                     </div>
-                    <div class="setting-item__control bar-order">
-                        <ol
-                            class="bar-order__list"
-                            aria-labelledby="bar-order-label"
-                            aria-describedby="bar-order-description"
-                            data-test-id="bar-order-list"
-                        >
-                            @for (
-                                key of barScreens();
-                                track key;
-                                let first = $first, last = $last
-                            ) {
-                                @let name = barScreenLabelKeys[key] | translate;
-                                @let up =
-                                    'SETTINGS.BAR_ORDER_UP'
-                                        | translate: { screen: name };
-                                @let down =
-                                    'SETTINGS.BAR_ORDER_DOWN'
-                                        | translate: { screen: name };
-                                <li
-                                    class="bar-order__item"
-                                    [attr.data-bar-screen]="key"
-                                    data-test-id="bar-order-item"
-                                >
-                                    <span class="bar-order__name">{{
-                                        name
-                                    }}</span>
-                                    <button
-                                        mat-icon-button
-                                        type="button"
-                                        data-move="up"
-                                        [attr.data-test-id]="
-                                            'bar-order-up-' + key
-                                        "
-                                        [disabled]="first"
-                                        [matTooltip]="up"
-                                        [attr.aria-label]="up"
-                                        (click)="moveBarScreen(key, -1)"
-                                    >
-                                        <mat-icon svgIcon="arrow_upward" />
-                                    </button>
-                                    <button
-                                        mat-icon-button
-                                        type="button"
-                                        data-move="down"
-                                        [attr.data-test-id]="
-                                            'bar-order-down-' + key
-                                        "
-                                        [disabled]="last"
-                                        [matTooltip]="down"
-                                        [attr.aria-label]="down"
-                                        (click)="moveBarScreen(key, 1)"
-                                    >
-                                        <mat-icon svgIcon="arrow_downward" />
-                                    </button>
-                                </li>
-                            }
-                        </ol>
-                        <button
-                            mat-stroked-button
-                            type="button"
-                            data-test-id="bar-order-reset"
-                            [disabled]="isDefaultBarOrder()"
-                            (click)="resetBarOrder()"
-                        >
-                            {{ 'SETTINGS.BAR_ORDER_RESET' | translate }}
-                        </button>
-                        <p class="visually-hidden" aria-live="polite">
-                            @if (barScreenMoved(); as moved) {
-                                {{
-                                    'SETTINGS.BAR_ORDER_MOVED'
-                                        | translate
-                                            : {
-                                                  screen:
-                                                      (barScreenLabelKeys[
-                                                          moved.key
-                                                      ] | translate),
-                                                  place: moved.place,
-                                              }
-                                }}
-                            }
-                        </p>
-                    </div>
+                    <app-settings-order-list
+                        class="setting-item__control bar-order"
+                        testId="bar-order"
+                        labelledBy="bar-order-label"
+                        describedBy="bar-order-description"
+                        [order]="barOrder()"
+                        [shown]="barScreens()"
+                        [origin]="barOrigin"
+                        [labelKeys]="barScreenLabelKeys"
+                        (orderChange)="barOrderChange.emit($event)"
+                    />
                 </div>
             }
         </div>

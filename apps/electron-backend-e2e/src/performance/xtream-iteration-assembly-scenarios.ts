@@ -123,33 +123,42 @@ function backgroundMetrics(
     }
     // R5 (C216 a): the update in place — the main process syncs each ticked
     // type in turn, for one playlist, with no operation ID
-    // (xtream-catalog-update.ts). The mock holds its last list until the
-    // actions are done (R5-e2e-banc-fond): they all end before its first
+    // (xtream-catalog-update.ts), in a worker of its own: the measured one is
+    // told when each write begins, with its playlist, and ends
+    // (xtream-catalog-sync-apart.ts). The mock holds its last list until the
+    // actions are done (R5-e2e-banc-fond): they all end before the first
     // write, and nothing empties the catalog meanwhile.
-    const requests = input.main.requests.filter(
-        ({ operation: candidate }) => candidate === 'DB_SYNC_XTREAM_CATALOG'
+    const begins = input.main.requests.filter(
+        ({ operation: candidate }) =>
+            candidate === 'DB_BEGIN_CATALOG_SYNC_APART'
     );
-    const request = requests.at(-1);
-    const firstWrite = requests[0]?.workStartedEpochMs ?? null;
+    const ends = input.main.requests.filter(
+        ({ operation: candidate }) => candidate === 'DB_END_CATALOG_SYNC_APART'
+    );
+    const updated = begins[0]?.playlistId ?? null;
+    const firstWrite = begins[0]?.workStartedEpochMs ?? null;
+    const lastWrite = ends.at(-1)?.workEndedEpochMs ?? null;
     if (
-        requests.length === 0 ||
-        !request ||
+        updated === null ||
         firstWrite === null ||
+        lastWrite === null ||
         background.completedEpochMs > firstWrite ||
-        request.playlistId === null ||
-        requests.some(
-            ({ playlistId, workEndedEpochMs, workStartedEpochMs }) =>
-                playlistId !== request.playlistId ||
+        begins.length !== ends.length ||
+        begins.some(({ playlistId, workStartedEpochMs }, index) => {
+            const ended = ends[index]?.workEndedEpochMs ?? null;
+            return (
+                playlistId !== updated ||
                 workStartedEpochMs === null ||
-                workEndedEpochMs === null
-        ) ||
+                ended === null ||
+                ended < workStartedEpochMs
+            );
+        }) ||
         input.main.requests.some(
             ({ operation: candidate }) =>
                 candidate === 'DB_DELETE_XTREAM_CONTENT'
         ) ||
-        request.workEndedEpochMs === null ||
-        background.startedEpochMs > request.workEndedEpochMs ||
-        request.workEndedEpochMs > input.terminal.terminalEpochMs
+        background.startedEpochMs > lastWrite ||
+        lastWrite > input.terminal.terminalEpochMs
     ) {
         invalid();
     }
@@ -169,7 +178,7 @@ function backgroundMetrics(
         lastSample.endEpochMs > background.completedEpochMs ||
         lastSample.endEpochMs > storeTerminalEpochMs ||
         operation.terminalEpochMs > storeTerminalEpochMs ||
-        request.workEndedEpochMs > storeTerminalEpochMs
+        lastWrite > storeTerminalEpochMs
     ) {
         invalid();
     }

@@ -1,5 +1,10 @@
 import { PictureInPictureTestEnvironment } from './picture-in-picture.spec-helpers';
-import { releaseVideoPictureInPicture } from './web-video-picture-in-picture-lifecycle';
+import {
+    dropHeldPictureInPicture,
+    holdPictureInPicture,
+    releaseVideoPictureInPicture,
+    takeHeldPictureInPicture,
+} from './web-video-picture-in-picture-lifecycle';
 
 describe('released video PiP lifecycle', () => {
     let environment: PictureInPictureTestEnvironment;
@@ -117,6 +122,78 @@ describe('released video PiP lifecycle', () => {
         });
         expect(() => releaseVideoPictureInPicture(video)).not.toThrow();
         await Promise.resolve();
+    });
+
+    // 3R-FILM-PETITE-FENETRE-REPART-PAS-SEUL-F1: a cut film starts again in a
+    // new `<video>`, the window it is watched in stays.
+    describe('held for the next video', () => {
+        let host: HTMLElement;
+        let next: HTMLVideoElement;
+        let request: jest.Mock;
+
+        beforeEach(() => {
+            host = document.createElement('div');
+            host.append(video);
+            next = document.createElement('video');
+            request = environment.installVideo(next) as unknown as jest.Mock;
+            document.body.append(host);
+            environment.setActive(video);
+            holdPictureInPicture(host);
+            // What the old player does as it goes.
+            releaseVideoPictureInPicture(video);
+            host.replaceChildren(next);
+        });
+
+        afterEach(() => {
+            dropHeldPictureInPicture();
+            host.remove();
+        });
+
+        it('stays open, then shows the new one, once', async () => {
+            expect(environment.exit).not.toHaveBeenCalled();
+            await takeHeldPictureInPicture(next);
+            await takeHeldPictureInPicture(next);
+            expect(request).toHaveBeenCalledTimes(1);
+            expect(document.pictureInPictureElement).toBe(next);
+            dropHeldPictureInPicture();
+            expect(environment.exit).not.toHaveBeenCalled();
+        });
+
+        it('closes once nothing starts again there', async () => {
+            dropHeldPictureInPicture();
+            expect(environment.exit).toHaveBeenCalledTimes(1);
+            await takeHeldPictureInPicture(next);
+            expect(request).not.toHaveBeenCalled();
+        });
+
+        it('closed by him meanwhile, is not opened again', async () => {
+            environment.setActive(null);
+            await takeHeldPictureInPicture(next);
+            expect(request).not.toHaveBeenCalled();
+        });
+
+        it('closes when the new one may not enter, or left while it did', async () => {
+            request.mockRejectedValueOnce(new Error('no picture'));
+            await takeHeldPictureInPicture(next);
+            expect(environment.exit).toHaveBeenCalledTimes(1);
+
+            environment.setActive(next);
+            holdPictureInPicture(host);
+            const late = document.createElement('video');
+            environment.installVideo(late);
+            await takeHeldPictureInPicture(late);
+            expect(environment.exit).toHaveBeenCalledTimes(2);
+            expect(document.pictureInPictureElement).toBeNull();
+        });
+
+        it('holds nothing for a film watched in the page', async () => {
+            environment.setActive(null);
+            holdPictureInPicture(host);
+            const other = document.createElement('video');
+            const asked = environment.installVideo(other);
+            await takeHeldPictureInPicture(other);
+            expect(asked).not.toHaveBeenCalled();
+        });
     });
 });
 

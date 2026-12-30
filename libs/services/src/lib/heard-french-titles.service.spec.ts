@@ -125,6 +125,30 @@ describe('HeardFrenchTitles', () => {
         ).toBe(false);
     });
 
+    // The mobile app, 4.7: no PC beside it; the row comes from Hugo's backup.
+    it('reads the row the phone app keeps in the page; a plain web page has none', async () => {
+        const phone = window as { AuroraPhone?: unknown };
+        const key = `${HEARD_FRENCH_PREFIX}pl-1`;
+        const heardAs = async (title: string) => {
+            TestBed.resetTestingModule();
+            const heard = TestBed.inject(HeardFrenchTitles);
+            heard.has('pl-1', 'movie', 7, title);
+            await flush();
+            return heard.has('pl-1', 'movie', 7, title);
+        };
+        host.electron = undefined;
+        localStorage.setItem(key, rows[key] ?? '');
+        try {
+            await expect(heardAs('EN - Dune (2021)')).resolves.toBe(false);
+            phone.AuroraPhone = { tell: jest.fn() };
+            await expect(heardAs('EN - Dune (2021)')).resolves.toBe(true);
+            await expect(heardAs('EN - Dune Part Two')).resolves.toBe(false);
+        } finally {
+            delete phone.AuroraPhone;
+            localStorage.removeItem(key);
+        }
+    });
+
     it('says no without the desktop bridge, and when its row cannot be read', async () => {
         host.electron = undefined;
         const web = TestBed.inject(HeardFrenchTitles);

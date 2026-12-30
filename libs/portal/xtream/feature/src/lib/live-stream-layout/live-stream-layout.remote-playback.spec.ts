@@ -10,6 +10,7 @@ import {
     StubWebPlayerViewComponent,
 } from './live-stream-layout-stubs.spec-data';
 import { XtreamEpgGuideSourceService } from './xtream-epg-guide-source.service';
+import { XtreamLiveChannelRecall } from './xtream-live-channel-recall';
 
 describe('Xtream live playback in the app', () => {
     const {
@@ -160,6 +161,7 @@ describe('Xtream live playback in the app', () => {
         it('tunes the next channel of the list and the one before, round at its ends', () => {
             const { component } = playingInList();
 
+            expect(component.canZap()).toBe(true);
             expect(component.zapChannel('next')).toBe(true);
             expect(tuned()).toBe(102);
             expect(component.zapChannel('next')).toBe(true);
@@ -172,6 +174,20 @@ describe('Xtream live playback in the app', () => {
             expect(tuned()).toBe(102);
         });
 
+        // DEFAUT-CHAINE-SUIVANTE-EN-RAFALE-F6.
+        it('pressed in a row, leaves ⌫ the channel he watched', () => {
+            const { fixture, component } = playingInList(5);
+            const recall = fixture.debugElement.injector.get(
+                XtreamLiveChannelRecall
+            );
+
+            component.zapChannel('next', false);
+            component.zapChannel('next', true);
+            component.zapChannel('next', true);
+            expect(tuned()).toBe(104);
+            expect(recall.previousId()).toBe(101);
+        });
+
         it('tunes nothing, and retries nothing, with a single channel', () => {
             const { fixture, component } = playingInList(1);
             const player = fixture.debugElement.query(
@@ -179,6 +195,7 @@ describe('Xtream live playback in the app', () => {
             ).componentInstance as StubWebPlayerViewComponent;
             const calls = xtreamStore.constructStreamUrl.mock.calls.length;
 
+            expect(component.canZap()).toBe(false);
             expect(component.zapChannel('next')).toBe(false);
             expect(component.zapChannel('previous')).toBe(false);
             expect(xtreamStore.constructStreamUrl).toHaveBeenCalledTimes(calls);
@@ -201,6 +218,7 @@ describe('Xtream live playback in the app', () => {
                 },
             });
             expect(component.activePlayback()?.isLive).toBe(false);
+            expect(component.canZap()).toBe(false);
             const calls = xtreamStore.constructStreamUrl.mock.calls.length;
 
             expect(component.zapChannel('next')).toBe(false);

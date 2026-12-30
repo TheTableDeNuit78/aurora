@@ -45,3 +45,23 @@ export function groupByTag<T extends { name: string }>(
                 b.items.length - a.items.length
         );
 }
+
+/** A group as drawn: its head tells the whole of it, `rows` those built. */
+export interface CategoryGroupRows<T> extends CategoryTagGroup<T> {
+    readonly rows: readonly T[];
+}
+
+/** The first `count` rows of the list, each under its whole group. */
+export function firstOfGroups<T>(
+    groups: readonly CategoryTagGroup<T>[],
+    count: number
+): CategoryGroupRows<T>[] {
+    const drawn: CategoryGroupRows<T>[] = [];
+    let left = count;
+    for (const group of groups) {
+        if (left <= 0) break;
+        drawn.push({ ...group, rows: group.items.slice(0, left) });
+        left -= group.items.length;
+    }
+    return drawn;
+}

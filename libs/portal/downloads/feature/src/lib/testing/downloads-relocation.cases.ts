@@ -1,0 +1,84 @@
+import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { convertToParamMap } from '@angular/router';
+import { DownloadsComponent } from '../downloads.component';
+import { DownloadDiskTabComponent } from '../library/download-disk-tab.component';
+import { deferred, download } from './download-item.fixture';
+import type { DownloadsOpeningState } from './downloads-opening.cases';
+
+/**
+ * Moving a download's file to another folder, and looking for a lost one, on
+ * the manager suite's fixture: kept apart, as the opening cases, so the suite
+ * stays under the file-length budget (eslint max-lines, 1200 for tests).
+ */
+export function registerRelocationCases(state: () => DownloadsOpeningState) {
+    it('moves files from « Sur le disque », the copy shown in both tabs, and looks for a lost one (idea 145)', async () => {
+        const { downloads, fixture, queryParams, snackBar } = state();
+        const bridge = window as unknown as { electron?: unknown };
+        const before = bridge.electron;
+        const answer = deferred<{ outcome: 'canceled' }>();
+        const relocate = jest.fn(() => answer.promise);
+        const stop = jest.fn(async () => undefined);
+        const find = jest.fn(async () => ({ outcome: 'canceled' }));
+        let tell: (progress: unknown) => void = () => undefined;
+        bridge.electron = {
+            downloadsRelocateFiles: relocate,
+            downloadsStopRelocation: stop,
+            downloadsFindFile: find,
+            onDownloadsRelocateProgress: (callback: typeof tell) => {
+                tell = callback;
+                return () => undefined;
+            },
+        };
+        try {
+            fixture.destroy();
+            const film = download(1);
+            downloads.set([film, download(2, { fileAvailability: 'missing' })]);
+            const page = TestBed.createComponent(DownloadsComponent);
+            const root = page.nativeElement as HTMLElement;
+            const byTestId = (id: string) =>
+                root.querySelector<HTMLElement>(`[data-test-id="${id}"]`);
+            const show = async (view: 'active' | 'disk') => {
+                queryParams.next(convertToParamMap({ view }));
+                await page.whenStable();
+                page.detectChanges();
+            };
+            await show('disk');
+
+            const disk: DownloadDiskTabComponent = page.debugElement.query(
+                By.directive(DownloadDiskTabComponent)
+            ).componentInstance;
+            expect(disk.canRelocate()).toBe(true);
+            disk.relocateMany.emit([film]);
+            expect(relocate).toHaveBeenCalledWith([1]);
+            // On one disk the move is instant: nothing to show.
+            page.detectChanges();
+            expect(byTestId('downloads-relocation')).toBeNull();
+
+            tell({ downloadId: 1, movedBytes: 1, totalBytes: 4 });
+            page.detectChanges();
+            const gauge = () =>
+                byTestId('downloads-relocation')
+                    ?.querySelector('[role="progressbar"]')
+                    ?.getAttribute('aria-valuenow');
+            expect(gauge()).toBe('25');
+            await show('active');
+            expect(gauge()).toBe('25');
+            byTestId('downloads-relocation-stop')?.click();
+            expect(stop).toHaveBeenCalledTimes(1);
+
+            root.querySelector<HTMLElement>(
+                '[data-test-action="find-file"]'
+            )?.click();
+            expect(find).toHaveBeenCalledWith(2);
+
+            answer.resolve({ outcome: 'canceled' });
+            await new Promise((resolve) => setTimeout(resolve));
+            page.detectChanges();
+            expect(byTestId('downloads-relocation')).toBeNull();
+            expect(snackBar.open).not.toHaveBeenCalled();
+        } finally {
+            bridge.electron = before;
+        }
+    });
+}

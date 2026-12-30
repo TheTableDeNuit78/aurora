@@ -504,8 +504,13 @@
     font: inherit;
     cursor: pointer;
 
-    &:hover {
+    &:hover:not(:disabled) {
         color: var(--ink);
+    }
+
+    &:disabled {
+        opacity: 0.45;
+        cursor: default;
     }
 
     &:focus-visible {

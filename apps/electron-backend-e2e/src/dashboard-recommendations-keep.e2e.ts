@@ -28,10 +28,9 @@ import {
 //
 // Hugo, 18 Nov 2026 at 02:23: « les trucs dans reprendre ne doit pas faire
 // disparaitre la 4eme categorie ». The recommendations rail is seeded by the
-// titles « Reprendre » shows, which « Vider » takes off the Home page; the
-// titles it takes out stay seeds, across a relaunch too. And they stay in the
-// History (C137 b, Hugo, 25 Nov 2026 at 15:52: « Vider » hides from the Home
-// page only).
+// history, and « Vider » hides its titles from the Home page only (C137 b,
+// Hugo, 25 Nov 2026 at 15:52): they stay in the History, and stay seeds,
+// across a relaunch too.
 //
 // TMDB is the fixture server's fictional one (`/tmdb/3`, the marketing
 // catalog's own titles and years), with each movie's recommendations added
@@ -177,6 +176,10 @@ test('@dashboard @persistence @electron emptying « Reprendre » keeps « Parce 
             page.locator(`[data-test-id="${RESUME}-card"]`)
         ).toHaveCount(2, { timeout: 20_000 });
         await expect(recommended).toHaveCount(1, { timeout: 40_000 });
+        // The cards the window shows come first, the others right after the
+        // row's first image (`dashboard-rail-first-cards.ts`), in the place
+        // `.rail__rest` keeps: counted before, the row told 9 of its 18.
+        await expect(recommended.locator('.rail__rest')).toHaveCount(0);
         const shownBefore = await recommendedCards.count();
         expect(shownBefore).toBeGreaterThanOrEqual(5);
         // Never a title already watched.
@@ -214,8 +217,8 @@ test('@dashboard @persistence @electron emptying « Reprendre » keeps « Parce 
         await expect(resumeRail).toHaveCount(0, { timeout: 20_000 });
         await page.getByTestId('dashboard-cleared-toast-close').click();
         await expect(toast).toHaveCount(0);
-        // The emptied row starts a new load of the rail: let it settle
-        // before judging the rail.
+        // Had the emptied row taken seeds away, the rail would load again:
+        // time for it to settle before judging it.
         await page.waitForTimeout(3_000);
         await expect(recommended).toHaveCount(1);
         await expect(recommendedCards).toHaveCount(shownBefore);

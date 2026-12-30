@@ -27,6 +27,7 @@ import {
 import {
     closeDesktopMini,
     routePlayableStreams,
+    shownFilmSecond,
     startAndConfirmPlayback,
 } from './playable-stream-fixture';
 import { enterAccount } from './support/open-active-account';
@@ -50,21 +51,10 @@ async function enable(page: Page) {
         { timeout: 30000 }
     );
 }
-// The film's second, relayed or not. Electron finds no sound track in the
-// WebM clip of `routePlayableStreams` (`video.audioTracks` empty at its
-// metadata) and hands the film to its sound relay
-// (`html-video-audio-relay.ts`, `takeOverSoundless`), started at the resume
-// point: its address carries that `?start=`, its element's time counts from
-// 0 (3R-SYNCHRO-REPRISE-ELECTRON-XTREAM-F1: the element alone read 10.06 s,
-// 10 s after a resume at 12 s; as in `aurora-player-resume-restart`).
+// The film's second: the element's alone read 10.06 s, 10 s after a resume at
+// 12 s, the film relayed (3R-SYNCHRO-REPRISE-ELECTRON-XTREAM-F1).
 const filmSecond = (page: Page) =>
-    page
-        .locator('video')
-        .first()
-        .evaluate((video: HTMLVideoElement) => {
-            const start = /[?&]start=([\d.]+)/.exec(video.currentSrc)?.[1];
-            return (start ? Number(start) : 0) + video.currentTime;
-        });
+    page.locator('video').first().evaluate(shownFilmSecond);
 /**
  * Leaves a film that was started, for the Settings. On a PC its picture,
  * playing or paused, goes on in the mini (4b-1 a), and coming back to its

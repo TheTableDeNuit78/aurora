@@ -1,4 +1,8 @@
-import { fileExtensionChipLabel, vodLengthSeconds } from './vod-chips.util';
+import {
+    fileExtensionChipLabel,
+    vodFileBytes,
+    vodLengthSeconds,
+} from './vod-chips.util';
 
 // Window 5, 22 Nov 2026: get_vod_info of twelve recent films of Hugo's
 // provider, read by the app — the sheet showed none of their lengths.
@@ -49,6 +53,31 @@ describe('vodLengthSeconds', () => {
             })
         ).toBe(0);
         expect(vodLengthSeconds(null)).toBe(0);
+    });
+});
+
+// Idea 133: « Télécharger · environ 4,1 Go ».
+describe('vodFileBytes', () => {
+    it('weighs a film as its real file, its minutes sent as seconds', () => {
+        // Hugo's provider, 23 Dec 2026: this film's file is 4.103 GB.
+        expect(
+            vodFileBytes({
+                bitrate: 3594,
+                duration_secs: '164',
+                duration: '02:43:26',
+            })
+        ).toBe(4_405_345_500);
+    });
+
+    it('says nothing without a bitrate, nor with a length that is not the file’s', () => {
+        const duration = '02:43:26';
+        expect(vodFileBytes({ duration })).toBeNull();
+        expect(vodFileBytes({ bitrate: 3594, duration_secs: 164 })).toBeNull();
+        // TMDB's length: perhaps another cut of the film.
+        expect(
+            vodFileBytes({ bitrate: 3594, episode_run_time: 163 })
+        ).toBeNull();
+        expect(vodFileBytes(null)).toBeNull();
     });
 });
 

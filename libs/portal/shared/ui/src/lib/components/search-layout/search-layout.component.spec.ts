@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -187,6 +189,26 @@ describe('SearchLayoutComponent', () => {
         expect(fixture.nativeElement.textContent).toContain(
             'PORTALS.EMPTY_LIST_VIEW.NO_SEARCH_RESULTS'
         );
+    });
+
+    // 5-RECHERCHE-PREMIERE-FOIS-LENTE-F3: drawn at once, the wheel made the
+    // first search of a launch wait for the graphics card, without animations.
+    it('shows its wheel after 300 ms only, hidden until then', () => {
+        const styles = readFileSync(
+            resolve(__dirname, 'search-layout.component.scss'),
+            'utf8'
+        ).replace(/\r\n/g, '\n');
+        const wait = /\n\.loading-state \{\n([\s\S]*?)\n\}/.exec(styles)?.[1];
+        expect(wait).toMatch(/animation: search-wheel-waits 0s 300ms both;/);
+        expect(styles).toMatch(
+            /@keyframes search-wheel-waits \{\s*from \{\s*visibility: hidden;\s*\}\s*\}/
+        );
+
+        fixture.componentRef.setInput('isLoading', true);
+        fixture.detectChanges();
+        expect(
+            fixture.nativeElement.querySelector('.loading-state > mat-spinner')
+        ).not.toBeNull();
     });
 
     function setScrollMetrics(
