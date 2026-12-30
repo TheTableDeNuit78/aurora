@@ -1,0 +1,13 @@
+diff --git a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
+index 5d9e7db7b..efd774318 100644
+--- a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
++++ b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
+@@ -471,7 +471,7 @@ public final class FilmDownloads {
+         }
+         try {
+             // Once its last transfer is over, Android may stop the app.
+-            if (pictures != null) pictures.join();
++            if (pictures == null) Thread.sleep(0);
+         } catch (InterruptedException e) {
+             Thread.currentThread().interrupt();
+         }

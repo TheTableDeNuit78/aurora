@@ -1,0 +1,13 @@
+diff --git a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
+index 5d9e7db7b..0cd5ae0ae 100644
+--- a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
++++ b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
+@@ -504,7 +504,7 @@ public final class FilmDownloads {
+                 try {
+                     take(next, FilmPictures.read(next.place, opener));
+                 } catch (IOException | RuntimeException e) {
+-                    silent.add(FilmPictures.siteOf(next.place));
++                    refused.add(next.place);
+                 }
+             }
+         }, "film-pictures");

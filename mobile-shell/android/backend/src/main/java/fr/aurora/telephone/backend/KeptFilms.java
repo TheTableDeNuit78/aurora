@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
 
 /**
  * The films kept on the phone, each at an address of the app's own server: whatever plays or reads a provider's film
- * reads them the same way, its sounds and its subtitles too, without a network.
+ * reads them the same way, its sounds and its subtitles too, without a network. Their pictures are beside them.
  *
  * <p>A player does not send the page's cookie. What opens a film is the key in its address, made at each start of the
  * app: no other app can know it.
@@ -23,7 +23,7 @@ import java.util.regex.Pattern;
 public final class KeptFilms {
 
     public static final String PATH = "/kept/";
-    private static final Pattern ADDRESS = Pattern.compile("/kept/([0-9a-f]{32})/(\\d{1,18})\\.\\w{1,5}");
+    private static final Pattern ADDRESS = Pattern.compile("/kept/([0-9a-f]{32})/(\\d{1,18})(?:\\.\\w{1,5}|/(\\d{1,3}\\.\\w{1,5}))");
     private static final Pattern RANGE = Pattern.compile("bytes=(\\d{0,18})-(\\d{0,18})");
 
     private final Supplier<FilmDownloads> films;
@@ -42,7 +42,16 @@ public final class KeptFilms {
     /** From the root of the app's server; null when the film is not here, or not whole. */
     String addressOf(long id) {
         File film = films.get().film(id);
-        return film == null ? null : PATH + key + "/" + id + "." + extensionOf(film);
+        return film == null ? null : place() + id + "." + extensionOf(film);
+    }
+
+    /** What comes before the number of a film, in its address and in those of its pictures. */
+    String place() {
+        return PATH + key + "/";
+    }
+
+    private File file(long id, String picture) {
+        return picture == null ? films.get().film(id) : films.get().picture(id, picture);
     }
 
     /** @param range as the player asked it, or null. */
@@ -51,7 +60,7 @@ public final class KeptFilms {
         // In the same time whatever the key: how long it takes would tell it, letter by letter.
         boolean opens = asked.matches()
             && MessageDigest.isEqual(asked.group(1).getBytes(StandardCharsets.US_ASCII), key.getBytes(StandardCharsets.US_ASCII));
-        File film = opens ? films.get().film(Long.parseLong(asked.group(2))) : null;
+        File film = opens ? file(Long.parseLong(asked.group(2)), asked.group(3)) : null;
         if (film == null) return nothing(404);
 
         long size = film.length();
@@ -104,6 +113,13 @@ public final class KeptFilms {
                 return "video/x-msvideo";
             case "mov":
                 return "video/quicktime";
+            case "jpg":
+                return "image/jpeg";
+            case "png":
+            case "gif":
+            case "webp":
+            case "avif":
+                return "image/" + extensionOf(film);
             default:
                 return "video/mp4";
         }

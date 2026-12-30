@@ -1,0 +1,13 @@
+diff --git a/mobile-shell/android/app/src/main/assets/tvshell/phone.js b/mobile-shell/android/app/src/main/assets/tvshell/phone.js
+index cc8d4d7e9..91a76a388 100644
+--- a/mobile-shell/android/app/src/main/assets/tvshell/phone.js
++++ b/mobile-shell/android/app/src/main/assets/tvshell/phone.js
+@@ -748,7 +748,7 @@
+     function withPictures(film) {
+         for (var address in film.keptImages)
+             film.keptImages[address] =
+-                location.origin + film.keptImages[address];
++                film.keptImages[address];
+         return film;
+     }
+ 

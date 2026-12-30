@@ -1,0 +1,13 @@
+diff --git a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmPictures.java b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmPictures.java
+index 4ddcbe6ff..79aa1e94a 100644
+--- a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmPictures.java
++++ b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmPictures.java
+@@ -28,7 +28,7 @@ final class FilmPictures {
+         Map<?, ?> sheet = in(asked, "metadataSnapshot");
+         Set<String> all = new LinkedHashSet<>();
+         for (Object one : new Object[] {asked.get("posterUrl"), sheet.get("posterUrl"), sheet.get("backdropUrl"), in(sheet, "episode").get("stillUrl")}) {
+-            String address = one instanceof String ? ((String) one).trim() : "";
++            String address = one instanceof String ? (String) one : "";
+             if (address.matches("(?i)https?://[^/?#].*")) all.add(address);
+         }
+         return all;

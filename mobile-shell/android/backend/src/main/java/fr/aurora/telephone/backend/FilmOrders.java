@@ -9,7 +9,9 @@ import java.util.function.Supplier;
  * What the page asks of the films kept on the phone, one order at a time:
  * <pre>
  *   {"do": "list", "seen": its revision}                    {"revision": …, "films": [as the PC says its own]}; seen already, how far one is
+ *                                                           with « pictures » as long as some still come
  *   {"do": "start", "film": what the page asks of the PC}   {"success": …, "id": …, "error": …}
+ *                                                           with « movedSites »: where its pictures are now
  *   {"do": "pause" | "resume" | "retry" | "cancel" | "remove", "id": …}
  *   {"do": "again", "id": …}                                from its start
  *   {"do": "describe", "id": …, "sheet": …}
@@ -48,7 +50,7 @@ public final class FilmOrders {
         long id = number(asked, "id");
         switch (order) {
             case "list":
-                return WebBackend.json(200, films.get().list(number(asked, "seen")));
+                return WebBackend.json(200, films.get().list(number(asked, "seen"), kept.place()));
             case "space":
                 return WebBackend.json(200, films.get().space());
             case "clear":

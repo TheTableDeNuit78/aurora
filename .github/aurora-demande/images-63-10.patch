@@ -1,0 +1,13 @@
+diff --git a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmPictures.java b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmPictures.java
+index 4ddcbe6ff..9b0ebc21a 100644
+--- a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmPictures.java
++++ b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmPictures.java
+@@ -36,7 +36,7 @@ final class FilmPictures {
+ 
+     /** Where it is now: the page says with its film which sites moved, as it knows them (moved-picture-sites.ts). */
+     static String now(String address, Map<String, Object> asked) {
+-        Object site = in(asked, "movedSites").get(siteOf(address));
++        Object site = null;
+         if (!(site instanceof String)) return address;
+         int path = address.indexOf('/', address.indexOf("//") + 2);
+         return site + (path < 0 ? "/" : address.substring(path));

@@ -1,0 +1,13 @@
+diff --git a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmPictures.java b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmPictures.java
+index 4ddcbe6ff..d15a06cde 100644
+--- a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmPictures.java
++++ b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmPictures.java
+@@ -46,7 +46,7 @@ final class FilmPictures {
+     static String siteOf(String address) {
+         try {
+             URL place = new URL(address);
+-            String site = place.getProtocol() + "://" + place.getHost().toLowerCase(Locale.ROOT);
++            String site = place.getProtocol() + "://" + place.getHost();
+             int port = place.getPort();
+             return port < 0 || port == place.getDefaultPort() ? site : site + ":" + port;
+         } catch (MalformedURLException e) {

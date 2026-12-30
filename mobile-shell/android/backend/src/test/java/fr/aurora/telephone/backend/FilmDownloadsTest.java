@@ -36,6 +36,7 @@ public class FilmDownloadsTest {
     private static final int HALF = 600_000;
     private static final String AGAIN = " bytes=" + (HALF - FilmDownload.COMPARED) + "-";
     private static final String WAITS = "DOWNLOAD_WAITS_FOR_PLACE";
+    private static final byte[] JPEG = "\377\330\377, then a picture".getBytes(StandardCharsets.ISO_8859_1);
 
     public void testTenFilmsComeOneAtATimeInTheirOrder() throws Exception {
         try (Bench bench = new Bench()) {
@@ -160,6 +161,8 @@ public class FilmDownloadsTest {
             assertTrue("a card lost", new File(bench.folder(one), "card.json").delete());
             write(new File(bench.folder(two), "card.json"), "{\"name\":");
             assertTrue("a film of which nothing is left", new File(bench.root, "77").mkdir());
+            assertTrue("another one", new File(bench.root, "78").mkdir());
+            write(new File(bench.root, "78/0.jpg"), "its poster alone");
 
             bench.isKilled();
             assertEquals("its title", "Film 1", bench.film(one).get("title"));
@@ -420,6 +423,56 @@ public class FilmDownloadsTest {
         }
     }
 
+    public void testItsPicturesAreHereForTheDayWithoutANetwork() throws Exception {
+        try (Bench bench = new Bench()) {
+            KeptFilms kept = new KeptFilms(() -> bench.films);
+            FilmOrders orders = new FilmOrders(() -> bench.films, kept);
+            Map<String, Object> request = bench.request(1, "one", "one");
+            String moved = "http://Moved.invalid:80/pictures/poster";
+            request.put("posterUrl", " " + moved + " ");
+            request.put("movedSites", Json.parse("{\"http://moved.invalid\":\"" + bench.site() + "\"}"));
+            request.put("metadataSnapshot", Json.parse("{\"posterUrl\":\"" + bench.picture("page") + "\",\"backdropUrl\":\"" + bench.picture("late")
+                + "\",\"episode\":{\"stillUrl\":\"" + bench.picture("later") + "\"}}"));
+            long id = (Long) bench.films.start(request).get("id");
+            bench.carryAll();
+            bench.isHalfway(id);
+            assertEquals("its film first", 0, bench.pictured.size());
+            bench.finish(1);
+            bench.until("its transfer is over", () -> bench.threads(Thread.State.TERMINATED) == 1);
+            assertEquals("it lasted as long as them, and a site that is unwell is asked once", Arrays.asList("poster", "page", "late"), bench.pictured);
+            assertEquals("a web page is no picture, a site that moved is found", Collections.singleton(moved), pictures(orders).keySet());
+            assertEquals("by the network of the transfers", 4, bench.opened);
+
+            bench.unwell = false;
+            bench.films.bringPictures();
+            assertEquals("the page follows them", true, said(orders, "\"list\"").get("pictures"));
+            bench.until("they are all over", () -> said(orders, "\"list\"").get("pictures") == null);
+            assertEquals("those that were missing are here", 3, pictures(orders).size());
+            assertEquals("a web page is not asked again", Arrays.asList("poster", "page", "late", "late", "later"), bench.pictured);
+
+            bench.isKilled();
+            String address = (String) pictures(orders).get(moved);
+            assertTrue("kept for the next start", address != null);
+            FilmRelay.Answer poster = kept.open(address, null);
+            assertEquals("a picture", "image/jpeg", poster.contentType);
+            try (InputStream body = poster.body) {
+                assertTrue("byte for byte", Arrays.equals(JPEG, body.readAllBytes()));
+            }
+            String another = address.replaceFirst("[0-9a-f]{32}", String.join("", Collections.nCopies(32, "0")));
+            for (String wrong : new String[] {another, address.replace("0.jpg", "9.jpg"), address.replace("0.jpg", "card.json")}) {
+                isRead(kept.open(wrong, null), 404, null, new byte[0]);
+            }
+            bench.films.remove(id);
+            assertEquals("erased with their film", Collections.emptyList(), names(bench.root));
+        }
+    }
+
+    /** Those of the only film, as the page has them. */
+    private static Map<?, ?> pictures(FilmOrders orders) throws IOException {
+        Object pictures = ((Map<?, ?>) ((List<?>) said(orders, "\"list\"").get("films")).get(0)).get("keptImages");
+        return pictures == null ? Collections.emptyMap() : (Map<?, ?>) pictures;
+    }
+
     public void testThePageFollowsTheListWithoutReadingItAgain() throws Exception {
         try (Bench bench = new Bench()) {
             FilmOrders orders = new FilmOrders(() -> bench.films, new KeptFilms(() -> bench.films));
@@ -535,6 +588,10 @@ public class FilmDownloadsTest {
         volatile long free = Long.MAX_VALUE;
         /** How many connections went by the network of the phone. */
         volatile int opened;
+        /** The pictures asked for. */
+        final List<String> pictured = Collections.synchronizedList(new ArrayList<>());
+        /** Their site cannot answer for the late ones. */
+        volatile boolean unwell = true;
         private final Map<Integer, CountDownLatch> held = new ConcurrentHashMap<>();
         private final HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
 
@@ -545,6 +602,7 @@ public class FilmDownloadsTest {
                 return thread;
             }));
             server.createContext("/", this::answer);
+            server.createContext("/pictures/", this::show);
             server.start();
         }
 
@@ -578,6 +636,33 @@ public class FilmDownloadsTest {
                 throw new IOException(e);
             }
             out.write(bytes, half, SIZE - half);
+            exchange.close();
+        }
+
+        String site() {
+            return "http://127.0.0.1:" + server.getAddress().getPort();
+        }
+
+        String picture(String name) {
+            return site() + "/pictures/" + name;
+        }
+
+        /** Not at once: a transfer that does not wait for them would be over before. */
+        private void show(HttpExchange exchange) throws IOException {
+            String name = exchange.getRequestURI().getPath().replaceAll(".*/", "");
+            pictured.add(name);
+            try {
+                Thread.sleep(200);
+            } catch (InterruptedException e) {
+                throw new IOException(e);
+            }
+            if (unwell && name.startsWith("late")) {
+                exchange.sendResponseHeaders(503, -1);
+            } else {
+                byte[] bytes = name.equals("page") ? "<html>".getBytes(StandardCharsets.US_ASCII) : JPEG;
+                exchange.sendResponseHeaders(200, bytes.length);
+                exchange.getResponseBody().write(bytes);
+            }
             exchange.close();
         }
 

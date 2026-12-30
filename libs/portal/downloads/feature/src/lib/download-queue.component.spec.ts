@@ -542,6 +542,8 @@ describe('DownloadQueueComponent', () => {
             TestBed.configureTestingModule({
                 imports: [DownloadQueueComponent, TranslateModule.forRoot()],
             });
+            // The one before is gone with its module, and `afterEach` opens it.
+            overlayContainer = TestBed.inject(OverlayContainer);
             const translate = TestBed.inject(TranslateService);
             translate.setTranslation('en', TEST_TRANSLATIONS);
             translate.use('en');

@@ -1,0 +1,13 @@
+diff --git a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/KeptFilms.java b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/KeptFilms.java
+index b6ef00304..0486e9586 100644
+--- a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/KeptFilms.java
++++ b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/KeptFilms.java
+@@ -113,8 +113,6 @@ public final class KeptFilms {
+                 return "video/x-msvideo";
+             case "mov":
+                 return "video/quicktime";
+-            case "jpg":
+-                return "image/jpeg";
+             case "png":
+             case "gif":
+             case "webp":
