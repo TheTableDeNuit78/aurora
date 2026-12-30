@@ -54,32 +54,15 @@
                         class="live-player-phone__guide"
                         data-testid="live-player-phone-guide"
                     >
-                        <!-- 4.58: a name touched opens its sheet, the PC's. -->
-                        <button
-                            type="button"
-                            class="live-player-phone__programme"
-                            data-testid="live-player-phone-now"
-                            aria-haspopup="dialog"
-                            (click)="openSheet(onAir)"
-                        >
-                            <span class="live-player-phone__now">{{
-                                onAir.title
-                            }}</span>
-                        </button>
+                        <span class="live-player-phone__now">{{
+                            onAir.title
+                        }}</span>
                         @if (player.next(); as next) {
-                            <button
-                                type="button"
-                                class="live-player-phone__programme"
-                                data-testid="live-player-phone-next"
-                                aria-haspopup="dialog"
-                                (click)="openSheet(next)"
+                            <span class="live-player-phone__next"
+                                >{{ 'EPG.GUIDE.NEXT_UP' | translate }}
+                                {{ next.startMs | date: 'HH:mm' }} ·
+                                {{ next.title }}</span
                             >
-                                <span class="live-player-phone__next"
-                                    >{{ 'EPG.GUIDE.NEXT_UP' | translate }}
-                                    {{ next.startMs | date: 'HH:mm' }} ·
-                                    {{ next.title }}</span
-                                >
-                            </button>
                         }
                     </div>
                 }

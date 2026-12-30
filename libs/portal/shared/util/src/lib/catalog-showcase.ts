@@ -84,12 +84,6 @@ export interface CatalogShowcaseCategory {
     readonly label: string;
 }
 
-/** A component of the workspace the Films page draws without importing it. */
-export interface CatalogShowcaseNotice {
-    readonly component: Type<unknown>;
-    readonly inputs: Record<string, unknown>;
-}
-
 /**
  * The workspace's categories column, lent to the Films page on a phone held
  * upright (T-CATEGORIES-PASTILLES; Hugo, 7 Dec 2026 at 21:10, #2184): its
@@ -109,11 +103,6 @@ export interface CatalogShowcaseCategories {
     readonly count: Signal<number>;
     /** Shows a category's titles, as touching it in the column; `null`: all. */
     choose(id: string | null): void;
-    /**
-     * What the column says at its top, under the pills here: every French
-     * category hidden, and the button that shows them again (4.64).
-     */
-    readonly notice?: Signal<CatalogShowcaseNotice | null>;
 }
 
 /**

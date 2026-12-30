@@ -728,7 +728,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         TestBed.tick();
         const { code } = DIAGNOSTIC;
         const { streamUrl: url, title } = PLAYBACK;
-        const issue = { code, url, title, startTime: 754.2, film: null };
+        const issue = { code, url, title, startTime: 754.2 };
         expect(events).toEqual([issue]);
         // The next video, before it has failed: the issue shown is not its own.
         const next = {
@@ -748,7 +748,7 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         TestBed.tick();
         expect(events).toEqual([
             issue,
-            { ...issue, url: next.streamUrl, title: next.title, startTime: 0 },
+            { code, url: next.streamUrl, title: next.title, startTime: 0 },
         ]);
     });
 

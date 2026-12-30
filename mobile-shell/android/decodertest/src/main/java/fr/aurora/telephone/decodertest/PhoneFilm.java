@@ -155,8 +155,7 @@ public final class PhoneFilm implements Player.Listener {
         boolean channel = Boolean.TRUE.equals(said.get("live"));
         decoders = new ChipFirst();
         weight = new FilmWeight(channel);
-        player = PhonePlayer.film(
-            context, keptMs, channel, words(said.get("headers")), words(said.get("keys")), decoders, weight);
+        player = PhonePlayer.film(context, keptMs, channel, decoders, weight);
         player.addListener(this);
         player.addAnalyticsListener(decoding);
         Object url = said.get("url");
@@ -176,32 +175,11 @@ public final class PhoneFilm implements Player.Listener {
         volume(said);
         FilmLines.shift(player, number(said, "delay"));
         long at = milliseconds(said, "at");
-        MediaItem item = new MediaItem.Builder().setUri(uri).setMimeType(list(said)).build();
         // Unset, a channel starts at its present, and a film at its beginning.
-        player.setMediaItem(item, at > 0 ? at : C.TIME_UNSET);
+        player.setMediaItem(MediaItem.fromUri(uri), at > 0 ? at : C.TIME_UNSET);
         // Out of sight, it would hold the account's only place in his pocket: show() opens it.
         if (hidden) hiddenAt = SystemClock.elapsedRealtime();
         else player.prepare();
-    }
-
-    /** Media3 knows a list by the end of its address (« .m3u8 », « .mpd »), which some hide: the page says it. Null: none. */
-    private static String list(Map<?, ?> said) {
-        if (Boolean.TRUE.equals(said.get("dash"))) return MimeTypes.APPLICATION_MPD;
-        return Boolean.TRUE.equals(said.get("list")) ? MimeTypes.APPLICATION_M3U8 : null;
-    }
-
-    /**
-     * What its provider wants with each request (4.22), or the keys that open it (4.23), as the page read them. None from
-     * an older page.
-     */
-    private static Map<String, String> words(Object said) {
-        Map<String, String> out = new LinkedHashMap<>();
-        if (!(said instanceof Map)) return out;
-        for (Map.Entry<?, ?> one : ((Map<?, ?>) said).entrySet()) {
-            boolean words = one.getKey() instanceof String && one.getValue() instanceof String;
-            if (words) out.put((String) one.getKey(), (String) one.getValue());
-        }
-        return out;
     }
 
     /** Its connection and its decoders are given back at once. */

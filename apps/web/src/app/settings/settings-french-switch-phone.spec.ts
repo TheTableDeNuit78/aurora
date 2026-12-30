@@ -112,10 +112,9 @@ describe('SettingsComponent — the French-only switch on a phone', () => {
         answer(shown(1));
         await flush();
 
-        expect((phoneSwitch.show as jest.Mock).mock.calls).toEqual([
-            [false],
-            [true],
-        ]);
+        expect(
+            (phoneSwitch.show as jest.Mock).mock.calls
+        ).toEqual([[false], [true]]);
         expect(snackBar.open).toHaveBeenLastCalledWith(
             'SETTINGS.FRENCH_SWITCH_SHOWN_ONE',
             'SETTINGS.FRENCH_SWITCH_UNDO',
@@ -159,22 +158,6 @@ describe('SettingsComponent — the French-only switch on a phone', () => {
 
         expect(snackBar.open).toHaveBeenLastCalledWith(
             'SETTINGS.FRENCH_SWITCH_PC_AWAY',
-            'CLOSE',
-            expect.objectContaining({ duration: 10000 })
-        );
-
-        // The phone app has no PC: where to show them by hand instead (4.53).
-        await saveFrenchOnly(true);
-        const app = globalThis as { AuroraPhone?: unknown };
-        app.AuroraPhone = { tell: jest.fn() };
-        try {
-            answer(shown(0, true));
-            await flush();
-        } finally {
-            delete app.AuroraPhone;
-        }
-        expect(snackBar.open).toHaveBeenLastCalledWith(
-            'SETTINGS.FRENCH_SWITCH_NOT_SHOWN',
             'CLOSE',
             expect.objectContaining({ duration: 10000 })
         );

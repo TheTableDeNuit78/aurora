@@ -1,5 +1,4 @@
 import {
-    DestroyRef,
     InjectionToken,
     Signal,
     computed,
@@ -8,11 +7,7 @@ import {
     signal,
     untracked,
 } from '@angular/core';
-import {
-    phoneApp,
-    phoneFilmBack,
-    phoneHandedFilm,
-} from '@iptvnator/shared/interfaces';
+import { phoneApp } from '@iptvnator/shared/interfaces';
 import { formatTime } from './controls-format.utils';
 import { PLAYER_TITLE_SOURCE } from './controls-title-memory';
 import type { PlayerControlsState } from './player-controls.model';
@@ -21,8 +16,6 @@ import type { PlayerControlsState } from './player-controls.model';
 export const RESUME_OFFER_MIN_SECONDS = 10;
 /** How long « Recommencer à 0:00 » stays once it shows. */
 export const RESUME_OFFER_SECONDS = 10;
-/** « Vu » starts at 0.9 of a film, the next episode's card 30 s before its end. */
-const PLAYED_ELSEWHERE_MAX = 0.95;
 
 /**
  * « Tu reprends à 1:23:45 — Recommencer à 0:00 » (C143 a; each part names its
@@ -201,9 +194,6 @@ export class ControlsResume {
             );
             onCleanup(() => clearTimeout(timer));
         });
-        inject(DestroyRef).onDestroy(() =>
-            window.removeEventListener('aurora:app', this.goOnFromThere)
-        );
     }
 
     /** « Recommencer à 0:00 »: back to 0, and the bandeau goes. */
@@ -217,34 +207,13 @@ export class ControlsResume {
         const film = this.title?.resolvedPlayback?.();
         this.close();
         if (!film) return;
-        const { positionSeconds: startTime, durationSeconds } =
-            this.deps.state();
-        const knownDurationSeconds =
-            film.knownDurationSeconds ?? durationSeconds ?? undefined;
         phoneApp()?.tell(
             'openExternal',
             film.streamUrl,
             film.title,
-            startTime,
-            phoneHandedFilm({ ...film, startTime, knownDurationSeconds })
+            this.deps.state().positionSeconds
         );
-        window.addEventListener('aurora:app', this.goOnFromThere);
     }
-
-    /**
-     * That player closed, this one goes on from where it left the film: its
-     * own older second would be written over that one. A film played to its
-     * end there is « Vu » here too, short of what starts the next episode.
-     */
-    private readonly goOnFromThere = (event: Event): void => {
-        const back = phoneFilmBack(event);
-        const playing = this.title?.resolvedPlayback?.()?.streamUrl;
-        if (!back || back.film.url !== playing) return;
-        const { positionSeconds, durationSeconds = Infinity } = back.position;
-        this.deps.seekTo(
-            Math.min(positionSeconds, durationSeconds * PLAYED_ELSEWHERE_MAX)
-        );
-    };
 
     /** The ×: the bandeau goes, the playback stays where it resumed. */
     close(): void {

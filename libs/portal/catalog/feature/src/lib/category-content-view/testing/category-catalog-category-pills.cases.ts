@@ -1,28 +1,8 @@
-import {
-    ChangeDetectionStrategy,
-    Component,
-    computed,
-    input,
-    signal,
-    WritableSignal,
-} from '@angular/core';
+import { computed, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
-import {
-    CatalogShowcaseLayoutService,
-    CatalogShowcaseNotice,
-} from '@iptvnator/portal/shared/util';
+import { CatalogShowcaseLayoutService } from '@iptvnator/portal/shared/util';
 import { CategoryContentViewComponent } from '../category-content-view.component';
-
-/** What the workspace lends under the pills (4.64). */
-@Component({
-    selector: 'app-lent-notice-stub',
-    template: '{{ section() }}',
-    changeDetection: ChangeDetectionStrategy.OnPush,
-})
-class LentNoticeStubComponent {
-    readonly section = input('');
-}
 
 /**
  * T-CATEGORIES-PASTILLES (Hugo, 7 Dec 2026 at 21:10, #2184: « termine aussi
@@ -55,7 +35,6 @@ export function registerCatalogCategoryPillCases({
             chosenId: signal<string | null>(chosen),
             count: computed(() => items().length),
             choose: jest.fn(),
-            notice: signal<CatalogShowcaseNotice | null>(null),
         };
         // The box, lent with them: the PC's button runs the same command.
         const manage = { run: jest.fn(), enabled: signal(true) };
@@ -180,31 +159,6 @@ export function registerCatalogCategoryPillCases({
         expect(
             host.querySelector('[data-test-id="catalog-category-pills"]')
         ).toBeNull();
-    });
-
-    it('draws the word lent with them between the pills and the tools (4.64)', async () => {
-        const { lent, giveBack } = lendCategories(null);
-        const word = () => query('app-lent-notice-stub');
-        try {
-            await render();
-            expect(word()).toBeNull();
-            lent.notice.set({
-                component: LentNoticeStubComponent,
-                inputs: { section: 'vod' },
-            });
-            await render();
-            expect(word()?.textContent).toBe('vod');
-            expect(word()?.previousElementSibling).toBe(
-                query('[data-test-id="catalog-category-pills"]')
-            );
-            expect(word()?.nextElementSibling).toBe(
-                query('[data-test-id="catalog-toolbar-tools"]')
-            );
-        } finally {
-            giveBack();
-            await render();
-        }
-        expect(word()).toBeNull();
     });
 
     it('names the list after the count while the pills show', async () => {

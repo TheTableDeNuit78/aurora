@@ -126,7 +126,7 @@ final class Reopen extends PhonePart {
 
     /** What closes the app is not the page it opens again: nothing is opened by itself any more. */
     boolean loops() {
-        return deaths >= LOOP_DEATHS || ShellApp.diesAtStart();
+        return deaths >= LOOP_DEATHS;
     }
 
     // ------------------------------------------------------------- opening
@@ -185,8 +185,6 @@ final class Reopen extends PhonePart {
     void onPageReady() {
         byAddress = false;
         asked = false;
-        Context context = app.getApplicationContext();
-        DISK.execute(() -> Crashes.started(context));
         if (film == null) kept.film = keep(FILM_FILE, null); // its player is gone with the page before
         takeAway(); // read again, this page starts without them
         handler.removeCallbacks(alive);

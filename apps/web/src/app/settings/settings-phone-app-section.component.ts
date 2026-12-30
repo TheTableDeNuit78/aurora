@@ -21,16 +21,11 @@ interface PhoneAppState {
     readonly diagnostics: string;
     /** These screens came after the app's own: the ones before can come back. */
     readonly pageBefore?: boolean;
-    /** The phone keeps the app from working once it is closed (6.8). */
-    readonly heldBack?: boolean;
     readonly appBytes?: number;
     readonly dataBytes?: number;
     readonly imageBytes?: number;
     readonly wifiBytes?: number;
     readonly mobileBytes?: number;
-    /** Of these, what was taken neither on the screen nor playing. */
-    readonly wifiHiddenBytes?: number;
-    readonly mobileHiddenBytes?: number;
     readonly smallWindow: boolean;
     readonly otherPlayer: boolean;
     readonly wifiOnly: boolean;
@@ -98,15 +93,7 @@ export class SettingsPhoneAppSectionComponent {
             { key: 'SETTINGS.PHONE_APP.OPENED', text: opened },
             ...this.amount('SETTINGS.PHONE_APP.MEMORY', app.memory),
             ...this.amount('SETTINGS.PHONE_APP.WIFI', app.wifiBytes),
-            ...this.amount(
-                'SETTINGS.PHONE_APP.WIFI_HIDDEN',
-                app.wifiHiddenBytes
-            ),
             ...this.amount('SETTINGS.PHONE_APP.MOBILE', app.mobileBytes),
-            ...this.amount(
-                'SETTINGS.PHONE_APP.MOBILE_HIDDEN',
-                app.mobileHiddenBytes
-            ),
         ];
     });
 
@@ -144,9 +131,8 @@ export class SettingsPhoneAppSectionComponent {
     }
 
     /**
-     * `shareReport`; `openBattery`, the phone's own page; `pageBefore`, which
-     * opens this page again as it was; and `clearData`, which Android's own
-     * window confirms.
+     * `shareReport`; `pageBefore`, which opens this page again as it was; and
+     * `clearData`, which Android's own window confirms.
      */
     tell(order: string, ...args: unknown[]): void {
         phoneApp()?.tell(order, ...args);

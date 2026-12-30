@@ -8,7 +8,6 @@ import android.util.Log;
 import fr.aurora.telephone.ShellApp;
 import fr.aurora.telephone.backend.Caller;
 import fr.aurora.telephone.backend.DiagnosticRedactor;
-import fr.aurora.telephone.backend.FilmOrders;
 import fr.aurora.telephone.backend.FilmRelay;
 import fr.aurora.telephone.backend.PageKey;
 import fr.aurora.telephone.backend.PageStore;
@@ -35,10 +34,9 @@ import fi.iki.elonen.NanoHTTPD;
  * The loopback HTTP server the WebView talks to:
  * <ul>
  *   <li>{@code /api/base} → the phone's own database ({@link PhoneBase});</li>
- *   <li>{@code /api/films} → the films kept on the phone ({@link FilmOrders});</li>
  *   <li>{@code /api/*} → the embedded web backend ({@link WebBackend});</li>
  *   <li>{@code /film?u=} → a film whose sound this Chrome needs help with, and {@code /film/tracks?u=} → its sounds,
- *       {@code /film/languages?u=} → how many sounds and subtitles any film has, {@code /film/subtitles?u=} → its subtitles, {@code /film/subtitle/<number>.png} → one of their pictures ({@link FilmRelay});</li>
+ *       {@code /film/subtitles?u=} → its subtitles, {@code /film/subtitle/<number>.png} → one of their pictures ({@link FilmRelay});</li>
  *   <li>everything else → Aurora's page ({@link ShellSite}), the one in the APK or a newer one ({@link PageStore}).</li>
  * </ul>
  * Bound to 127.0.0.1 only, and closed to whoever does not hold the {@link PageKey}: every other app of
@@ -51,7 +49,6 @@ public final class TvShellServer extends NanoHTTPD {
     private final ShellSite site;
     private final WebBackend backend;
     private final PhoneBase base;
-    private final FilmOrders downloads;
     private final FilmRelay films = new FilmRelay();
     private final int port;
     private final PageKey key;
@@ -71,7 +68,6 @@ public final class TvShellServer extends NanoHTTPD {
         this.backend = new WebBackend(new AndroidHttpFetcher(context), "/api");
         // Neither emptied by Android when the storage runs short, nor copied to Google with the backups.
         this.base = new PhoneBase(new File(context.getNoBackupFilesDir(), "aurora.db").getPath());
-        this.downloads = new FilmOrders(((ShellApp) context.getApplicationContext()).films()::queue);
         setAsyncRunner(new DefaultAsyncRunner() {
             @Override
             public void exec(ClientHandler handler) {
@@ -183,14 +179,12 @@ public final class TvShellServer extends NanoHTTPD {
         try {
             // NanoHTTPD says nothing of a film cut midway: only the end of the connection tells the page.
             if (uri.equals("/film")) return close(film(session));
-            if (uri.equals("/film/tracks")) return close(filmTracks(session, false));
-            if (uri.equals("/film/languages")) return close(filmTracks(session, true));
+            if (uri.equals("/film/tracks")) return close(filmTracks(session));
             if (uri.equals("/film/subtitles")) return close(filmSubtitles(session));
             if (uri.startsWith("/film/subtitle/")) return close(filmSubtitle(uri));
             if (uri.startsWith("/api")) {
                 String sub = uri.substring(4);
                 boolean toBase = sub.equals("/base");
-                boolean toFilms = sub.equals("/films");
                 String body = null;
                 Method method = session.getMethod();
                 if (Method.POST.equals(method) || Method.PUT.equals(method)) {
@@ -208,8 +202,7 @@ public final class TvShellServer extends NanoHTTPD {
                     if (declared < 0) {
                         return close(error(Response.Status.BAD_REQUEST, "invalid Content-Length"));
                     }
-                    long most = toBase ? PhoneBase.MAX_BODY_BYTES : toFilms ? FilmOrders.MAX_BODY_BYTES : MAX_API_BODY_BYTES;
-                    if (declared > most) {
+                    if (declared > (toBase ? PhoneBase.MAX_BODY_BYTES : MAX_API_BODY_BYTES)) {
                         return close(error(Response.Status.PAYLOAD_TOO_LARGE, "request body too large"));
                     }
                     // Not session.parseBody(): it spools any body of 1 KiB or more to a temp file and
@@ -218,9 +211,7 @@ public final class TvShellServer extends NanoHTTPD {
                 }
                 Map<String, List<String>> query = session.getParameters();
                 Caller caller = new Caller(connection.get(), session.getInputStream());
-                WebBackend.Response r = toBase ? base.answer(body)
-                    : toFilms ? downloads.answer(body)
-                    : backend.handle(method.name(), sub, query, body, caller);
+                WebBackend.Response r = toBase ? base.answer(body) : backend.handle(method.name(), sub, query, body, caller);
                 // Streamed from the chunks the answer was encoded into: a /parse record of tens of
                 // MB is never copied into one array.
                 Response response = newFixedLengthResponse(status(r.status), r.contentType, r.openBody(), r.bodyLength());
@@ -276,12 +267,11 @@ public final class TvShellServer extends NanoHTTPD {
     }
 
     /** Refused, or not a film: the page asks for it all the same, and hears why. */
-    private Response filmTracks(IHTTPSession session, boolean counted) {
+    private Response filmTracks(IHTTPSession session) {
         String url = asked(session, "u");
         if (url == null) return error(Response.Status.BAD_REQUEST, "A film is read by its address");
         try {
-            String agent = session.getHeaders().get("user-agent");
-            String tracks = counted ? films.languages(url, agent) : films.tracks(url, agent);
+            String tracks = films.tracks(url, session.getHeaders().get("user-agent"));
             if (tracks != null) return newFixedLengthResponse(Response.Status.OK, "application/json; charset=utf-8", tracks);
         } catch (IOException e) {
             Log.w(ShellApp.TAG, "the sounds of a film cannot be read: " + DiagnosticRedactor.redact(e.toString()));

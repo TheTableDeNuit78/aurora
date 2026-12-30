@@ -294,7 +294,7 @@ describe('ContextForeignHiddenChipComponent (4-3)', () => {
     it('opens « Catégories à afficher » on a click', async () => {
         await setup();
         const chosen = jest.fn();
-        fixture.componentRef.setInput('choose', chosen);
+        fixture.componentInstance.choose.subscribe(chosen);
         chip()?.click();
         expect(chosen).toHaveBeenCalledTimes(1);
     });

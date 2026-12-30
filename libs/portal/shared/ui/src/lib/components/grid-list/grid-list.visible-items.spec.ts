@@ -6,10 +6,7 @@ import {
     GridListItem,
     GridTileProgram,
 } from './grid-list.component';
-import {
-    GRID_PAGE_SCROLLER,
-    GRID_VISIBLE_SETTLE_MS,
-} from './grid-visible-items';
+import { GRID_VISIBLE_SETTLE_MS } from './grid-visible-items';
 
 /**
  * C88 A (Hugo, 19 Nov 2026 at 19:12, « C88 A »): Direct's tiles show the
@@ -25,21 +22,20 @@ const VIEWPORT = 200;
 const rect = (top: number, height: number) =>
     ({ top, height, bottom: top + height, left: 0, right: 600 }) as DOMRect;
 
-/** `page` is what scrolls: the grid itself, or the page it is laid out in. */
-function installLayout(host: HTMLElement, page = host): void {
+function installLayout(host: HTMLElement): void {
     // Direct's list view: one row per channel, the same pitch.
     const columns = () =>
         host.classList.contains('grid-list--rows') ? 1 : COLUMNS;
     let scrollTop = 0;
-    Object.defineProperty(page, 'scrollTop', {
+    Object.defineProperty(host, 'scrollTop', {
         get: () => scrollTop,
         set: (value: number) => (scrollTop = value),
     });
-    Object.defineProperty(page, 'clientHeight', { value: VIEWPORT });
-    page.getBoundingClientRect = () => rect(0, VIEWPORT);
+    Object.defineProperty(host, 'clientHeight', { value: VIEWPORT });
+    host.getBoundingClientRect = () => rect(0, VIEWPORT);
     const realStyle = window.getComputedStyle.bind(window);
     jest.spyOn(window, 'getComputedStyle').mockImplementation((element) => {
-        if (element === page) {
+        if (element === host) {
             return { overflowY: 'auto' } as CSSStyleDeclaration;
         }
         if ((element as HTMLElement).classList?.contains('grid-list__grid')) {
@@ -55,7 +51,7 @@ function installLayout(host: HTMLElement, page = host): void {
         'getBoundingClientRect'
     ).mockImplementation(function (this: HTMLElement) {
         const grid = this.closest<HTMLElement>('.grid-list__grid');
-        const gridTop = GRID_OFFSET - page.scrollTop;
+        const gridTop = GRID_OFFSET - host.scrollTop;
         if (this.matches('.grid-list__grid')) return rect(gridTop, 100_000);
         if (this.tagName !== 'MAT-CARD' || !grid) return rect(0, 0);
         const index = Array.from(
@@ -106,15 +102,9 @@ describe('GridListComponent — the tiles on screen and their programme (C88 A)'
     async function create(
         items: GridListItem[],
         programs: ReadonlyMap<string, GridTileProgram> | null,
-        loading = false,
-        page?: HTMLElement
+        loading = false
     ): Promise<void> {
-        await TestBed.configureTestingModule({
-            imports: [GridListComponent],
-            providers: page
-                ? [{ provide: GRID_PAGE_SCROLLER, useValue: page }]
-                : [],
-        })
+        await TestBed.configureTestingModule({ imports: [GridListComponent] })
             .overrideComponent(GridListComponent, {
                 remove: { imports: [TranslatePipe] },
                 add: {
@@ -129,7 +119,7 @@ describe('GridListComponent — the tiles on screen and their programme (C88 A)'
             .compileComponents();
         fixture = TestBed.createComponent(GridListComponent);
         host = fixture.nativeElement;
-        installLayout(host, page);
+        installLayout(host);
         reported = [];
         passed = [];
         fixture.componentInstance.visibleItemsChange.subscribe((visible) =>
@@ -188,25 +178,6 @@ describe('GridListComponent — the tiles on screen and their programme (C88 A)'
         host.dispatchEvent(new Event('scroll'));
         await settle();
         expect(reported).toHaveLength(count);
-    });
-
-    // 4.60: the favourites' « Tout » scrolls as one page, its grid laid out
-    // whole in it. Read as its own scroller, the grid said every channel.
-    it('reports the rows the page around it shows, when that page scrolls and not the grid (4.60)', async () => {
-        const page = document.createElement('div');
-        await create(channels(30), new Map(), false, page);
-        expect(ids(reported.at(-1))).toEqual(
-            Array.from({ length: 12 }, (_, i) => 100 + i)
-        );
-        await settle();
-        expect(reported).toHaveLength(1);
-
-        page.scrollTop = 500;
-        page.dispatchEvent(new Event('scroll'));
-        await settle();
-        expect(ids(reported.at(-1))).toEqual(
-            Array.from({ length: 15 }, (_, i) => 109 + i)
-        );
     });
 
     it('reports a new list (a category, a sort) even on the same rows', async () => {

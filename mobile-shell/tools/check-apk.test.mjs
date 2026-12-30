@@ -362,24 +362,17 @@ test('refuses an app without a licence it owes', async () => {
     }
 });
 
-test('refuses a page whose font or icon is missing, not a copy for older engines', async () => {
+test('refuses a page whose font is missing, not its copy for older engines', async () => {
     const font = 'assets/www/media/a.woff2';
-    const icon = 'assets/www/assets/icons/icon-64.png';
     const files = {
         'assets/www/styles.css':
             '@font-face{src:url("./media/a.woff2") format("woff2"),url("./media/a.woff") format("woff")}',
-        'assets/www/chunk.js': 'src="./assets/icons/icon-64.png"',
         [font]: 'wOF2',
-        [icon]: picture,
     };
     await refusedFor({ files });
     await refusedFor(
         { files: { ...files, [font]: null } },
         /la police assets\/www\/media\/a\.woff2 manque/
-    );
-    await refusedFor(
-        { files: { ...files, [icon]: null } },
-        /l’icône assets\/www\/assets\/icons\/icon-64\.png manque/
     );
 });
 

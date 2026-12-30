@@ -14,8 +14,10 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
 import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
-import { PhoneFirebaseService } from '../phone-firebase/phone-firebase.service';
-import { pastedProject } from '../phone-firebase/phone-project';
+import {
+    pastedProject,
+    PhoneFirebaseService,
+} from '../phone-firebase/phone-firebase.service';
 import { KNOWN_ERRORS } from './settings-firebase-backup.words';
 
 /** The PC card's words for these speak of the PC, or it has none. */

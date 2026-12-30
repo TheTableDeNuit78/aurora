@@ -49,8 +49,8 @@ abstract class PhonePart {
     void onPlaying(boolean playing) {
     }
 
-    /** The phone rings, or a call goes on; or none does any more. Heard while the app can be seen. */
-    void onCall(boolean on) {
+    /** « Pause » from outside the page (a headset, Android's card): the page carries it out in a moment. */
+    void onPausePressed() {
     }
 
     /** The page's video takes the whole screen, or gives it back. */

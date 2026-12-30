@@ -2,8 +2,6 @@ import { HttpErrorResponse, type HttpClient } from '@angular/common/http';
 import {
     AURORA_CATALOG_TYPES,
     PC_CATALOG_FRENCH,
-    PWA_CATALOG_DB,
-    PWA_CATALOG_OBJECT_STORE,
     parseAuroraCatalog,
     type AuroraCatalog,
     type AuroraCatalogType,
@@ -57,7 +55,8 @@ export interface PwaCatalogStore {
     open?(): Promise<IDBDatabase | null>;
 }
 
-export { PWA_CATALOG_DB, PWA_CATALOG_OBJECT_STORE };
+export const PWA_CATALOG_DB = 'aurora-catalog';
+export const PWA_CATALOG_OBJECT_STORE = 'catalogs';
 const PWA_CATALOG_DB_VERSION = 1;
 /** An open that hangs (another tab blocking it) is « nothing kept ». */
 const PWA_CATALOG_OPEN_TIMEOUT_MS = 5000;

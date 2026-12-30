@@ -7,9 +7,7 @@ import {
 } from './xtream-phone-categories';
 import {
     XTREAM_USER_DATA_KEYS as KEYS,
-    listenToXtreamUserDataEdits,
     writeXtreamUserDataMap,
-    type XtreamUserDataEdit,
 } from './xtream-user-data-keys';
 import type {
     XtreamBackupHiddenCategory,
@@ -130,41 +128,6 @@ describe('the categories hidden on the phone', () => {
         expect(movies(storage)).toEqual({ hidden: [203], shownByHand: [2] });
         await backup.restore('p', saying([]), entry);
         expect(movies(storage)).toEqual({ hidden: [], shownByHand: [2] });
-    });
-
-    // The mobile app, 5.1: his backup hears of it, for his PCs.
-    it('his choice is told, of what it hides alone; what a restore brings, or no room kept, never', async () => {
-        const { storage, deny } = fixture();
-        const told: XtreamUserDataEdit[] = [];
-        listenToXtreamUserDataEdits((edit) => void told.push(edit));
-        try {
-            await new PwaXtreamBackupStorage(storage).restore(
-                'p',
-                saying(hidden),
-                entry
-            );
-            expect(told).toEqual([]);
-            const choose = (...ids: number[]) =>
-                keepPhoneCategories(storage, 'p', 'movies', {
-                    hidden: ids,
-                    shownByHand: [2],
-                });
-            choose(5);
-            expect(told).toEqual([
-                {
-                    key: PHONE_CATEGORIES_KEY,
-                    before: { p: hidden },
-                    after: {
-                        p: [hidden[0], { categoryType: 'movies', xtreamId: 5 }],
-                    },
-                },
-            ]);
-            deny(PHONE_CATEGORIES_KEY);
-            expect(() => choose(6)).toThrow('full');
-            expect(told).toHaveLength(1);
-        } finally {
-            listenToXtreamUserDataEdits(null);
-        }
     });
 
     // 4.34: « ton choix gardé vient de Firebase ».

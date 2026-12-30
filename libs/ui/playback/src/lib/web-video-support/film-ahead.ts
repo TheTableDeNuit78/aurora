@@ -16,14 +16,9 @@ import {
     listsOwnAudioTracks,
     rememberedFilmAudio,
 } from '../html-video-player/html-video-audio-relay-tracks';
-import {
-    headersOf,
-    isAndroidsToOpen,
-    isToCount,
-} from '../phone-player/phone-films';
+import { isAndroidsToOpen } from '../phone-player/phone-films';
 import { ElectronStreamHeadersService } from '../web-player-view/electron-stream-headers.service';
 import { PlayingStreamsService } from '../web-player-view/playing-streams.service';
-import { createWebPlayerChannel } from '../web-player-view/web-player-playback-state';
 import {
     clearNativeVideoSources,
     resolveNativeSourceMimeType,
@@ -58,8 +53,6 @@ interface FilmAsked {
     readonly gone: Promise<void>;
     /** The newest start that waits for it still wants its player. */
     stands: () => boolean;
-    /** Asked by a press: ends the place it is counted for ({@link press}). */
-    readonly held: (() => void) | null;
     /** Nothing more is heard here, nor dropped by itself. */
     readonly leave: () => void;
 }
@@ -111,33 +104,10 @@ export class FilmAhead {
         });
     }
 
-    /**
-     * 5-ACCUEIL-LIRE-UN-FILM-DE-LA-VITRINE-129MS-F4: the film the click of
-     * this button starts, asked as the button goes down; that {@link start}
-     * takes it on its way. `free`, read last, takes its place on the account:
-     * it counts as read by this app from here on, or the sheet that opens
-     * meanwhile would ask the provider, and take it for somebody else's.
-     * The function it returns lets it go, unless a start waits for it;
-     * `null`: nothing was asked.
-     */
-    press(
-        playback: ResolvedPortalPlayback,
-        free: () => boolean
-    ): (() => void) | null {
-        let down = true;
-        const asked = this.ask(playback, () => down, free);
-        if (!asked) return null;
-        return () => {
-            down = false;
-            if (this.asked === asked && !asked.stands()) this.giveBack();
-        };
-    }
-
     /** `null`: its player asks for it, as always. */
     private ask(
         playback: ResolvedPortalPlayback,
-        stands: () => boolean,
-        free?: () => boolean
+        stands: () => boolean
     ): FilmAsked | null {
         const { streamUrl: url, startTime: start = 0, audioCodec } = playback;
         // Clicked twice while its player loads: on its way already.
@@ -148,18 +118,11 @@ export class FilmAhead {
         this.giveBack();
         if (!this.canAsk(playback)) return null;
         const video = document.createElement('video');
-        // As its player will know them: never the Cookie a portal adds.
-        const headers = headersOf(createWebPlayerChannel(playback).http);
-        const film = { ...playback, url, headers };
+        const film = { ...playback, url };
         if (mayStartInRelay(playback, video) || isAndroidsToOpen(film, video))
             return null;
         // Its sounds first: only its player knows the one wanted.
         if (phoneListsSounds(url, audioCodec ?? null)) return null;
-        // Counted first: Android's player may be the one to open it.
-        if (isToCount(url)) return null;
-        if (free && !free()) return null;
-        const streams = this.injector.get(PlayingStreamsService);
-        const held = free ? streams.beginAhead(url) : null;
 
         const said: string[] = [];
         let go!: () => void;
@@ -175,11 +138,7 @@ export class FilmAhead {
                 video.currentTime = start;
         };
         // Refused: it took no place.
-        const fail = (): void => {
-            if (!this.drop() || !held) return;
-            streams.refused(url);
-            held();
-        };
+        const fail = (): void => void this.drop();
         const timer = setTimeout(() => this.giveBack(), FILM_KEPT_MS);
         for (const event of OPENING_EVENTS) video.addEventListener(event, hear);
         // In the capture phase: a `<source>` says its failure on itself.
@@ -191,7 +150,6 @@ export class FilmAhead {
             said,
             gone,
             stands,
-            held,
             leave: () => {
                 go();
                 clearTimeout(patience);
@@ -227,10 +185,7 @@ export class FilmAhead {
         }
         this.asked = null;
         asked.leave();
-        const { video, said, held } = asked;
-        // Its player says so itself from here on, and takes that place up; one
-        // closed before it could never does.
-        if (held) setTimeout(held, FILM_KEPT_MS);
+        const { video, said } = asked;
         for (const { name, value } of Array.from(own.nativeElement.attributes))
             video.setAttribute(name, value);
         video.controls = !sharedControls;
@@ -285,21 +240,19 @@ export class FilmAhead {
      * player closed, and « Compte plein » must know it for ours.
      */
     private giveBack(): void {
-        const asked = this.drop();
-        if (asked?.held) asked.held();
-        else if (asked)
-            this.injector.get(PlayingStreamsService).begin(asked.url)();
+        const url = this.drop();
+        if (url) this.injector.get(PlayingStreamsService).begin(url)();
     }
 
     /** Emptied, then loaded empty: Chromium keeps the connection otherwise. */
-    private drop(): FilmAsked | null {
+    private drop(): string | null {
         const asked = this.asked;
         if (!asked) return null;
         this.asked = null;
         asked.leave();
         clearNativeVideoSources(asked.video);
         asked.video.load();
-        return asked;
+        return asked.url;
     }
 }
 

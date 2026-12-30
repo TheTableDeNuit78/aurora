@@ -21,10 +21,7 @@
         <div
             class="player-controls__feedback"
             [attr.data-feedback-key]="fb.key"
-            [class.player-controls__feedback--aim]="fb.detail && !fb.icon"
-            [class.player-controls__feedback--channel]="
-                fb.icon && fb.detail !== undefined
-            "
+            [class.player-controls__feedback--aim]="fb.detail"
             [style.animation-delay.ms]="fb.again ? -126 : null"
             [style.animation-name]="fb.held ? 'none' : null"
             aria-hidden="true"

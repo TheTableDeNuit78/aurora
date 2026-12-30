@@ -9,27 +9,10 @@ import type {
     XtreamPlaylistBackupEntry,
 } from '@iptvnator/shared/interfaces';
 import {
-    listenToXtreamUserDataEdits,
-    writeXtreamUserDataMap,
-    XTREAM_USER_DATA_KEYS,
-    type XtreamUserDataEdit,
-} from '@iptvnator/services';
-import { PHONE_CATEGORIES_KEY } from '@iptvnator/services/xtream-phone-categories';
-import { comparePhoneTitles, phoneTwins } from './phone-backup-gestures';
-import {
     accountSeenKey,
     phoneAccounts,
     type SeenAccounts,
 } from './phone-backup-manifest';
-import {
-    clearGestures,
-    noteGestures,
-    noteLists,
-    notesOf,
-    waitingGestures,
-    type PhoneGesture,
-} from './phone-gestures';
-import { phoneValues } from './phone-values';
 
 /**
  * The accounts of Hugo's Firebase backup and this phone's own, made one (the
@@ -67,9 +50,6 @@ const category = (id: number, at: number, hidden: 0 | 1) =>
     child('category', 'live', id, at, { hidden });
 const takenOff = (kind: BackupChild['kind'], id: number, at: number) =>
     child(kind, kind === 'position' ? 'vod' : 'movie', id, at, null);
-/** Categories hidden on the phone, as it keeps them. */
-const live = (...hidden: readonly number[]) =>
-    hidden.map((xtreamId) => ({ categoryType: 'live' as const, xtreamId }));
 
 function xtream(
     children: readonly BackupChild[] = [],
@@ -384,6 +364,11 @@ describe('An Xtream account of the backup', () => {
     });
 
     it('never undoes a category chosen on the phone with what the PC said already (4.5)', () => {
+        const live = (...hidden: number[]) =>
+            hidden.map((xtreamId) => ({
+                categoryType: 'live' as const,
+                xtreamId,
+            }));
         const { here, seen } = firstReading(
             xtream([category(7, DAY, 1), category(8, DAY, 1)])
         );
@@ -540,304 +525,6 @@ describe('A Stalker portal of the backup', () => {
         expect(
             only<StalkerPlaylistBackupEntry>(entries).userState.favorites
         ).toEqual([film, show]);
-    });
-});
-
-describe('What he does on the phone, to send to the backup (5.1)', () => {
-    const NOW = DAY + 10 * HOUR;
-    const PHONE = 'phone-0';
-    const { favorites, recentItems, collectionItems, playbackPositions } =
-        XTREAM_USER_DATA_KEYS;
-    const edit = (
-        key: string,
-        before: unknown,
-        after?: unknown
-    ): XtreamUserDataEdit => ({
-        key,
-        before: { [PHONE]: before },
-        after: after === undefined ? {} : { [PHONE]: after },
-    });
-    const noted = (it: XtreamUserDataEdit) =>
-        notesOf(it, NOW).map(({ op, kind, type, id, at }) =>
-            [op, kind, type, id, at].join(' ')
-        );
-
-    beforeEach(() => localStorage.clear());
-
-    it('is what a write added, dated anew or took off, title by title', () => {
-        const both = ['movie:1', 'live:2'];
-        expect(noted(edit(favorites, both, both))).toEqual([]);
-        expect(noted(edit(favorites, both, ['movie:1']))).toEqual([
-            `delete favorite live 2 ${NOW}`,
-        ]);
-        // An older build's bare number: which title it was, nobody knows.
-        expect(noted(edit(favorites, [12], [12, 'series:3']))).toEqual([
-            `put favorite series 3 ${NOW}`,
-        ]);
-        expect(noted(edit(favorites, [12], []))).toEqual([]);
-
-        const resume = (at: number) => [
-            { contentType: 'vod', contentXtreamId: 3, updatedAt: iso(at) },
-        ];
-        expect(
-            noted(edit(playbackPositions, resume(DAY), resume(DAY + HOUR)))
-        ).toEqual([`put position vod 3 ${DAY + HOUR}`]);
-        expect(noted(edit(collectionItems, [], ['movie:1']))).toEqual([]);
-        // A category shown again is said so, as on the PC: never deleted.
-        expect(
-            noted(edit(PHONE_CATEGORIES_KEY, live(7, 8), live(8, 9)))
-        ).toEqual([`put category live 9 ${NOW}`, `put category live 7 ${NOW}`]);
-    });
-
-    it('takes no title off for the 51st watched, nor for an account that leaves the phone', () => {
-        const views = Array.from({ length: 50 }, (_, i) => ({
-            id: `movie:${i + 1}`,
-            viewedAt: iso(DAY - i),
-        }));
-        const last = { id: 'movie:99', viewedAt: iso(NOW) };
-        expect(
-            noted(edit(recentItems, views, [last, ...views.slice(0, 49)]))
-        ).toEqual([`put recent movie 99 ${NOW}`]);
-        // « Effacer l'historique » is his gesture, for each of them.
-        const cleared = notesOf(edit(recentItems, views), NOW);
-        expect(cleared).toHaveLength(50);
-        expect(cleared.every(({ op }) => op === 'delete')).toBe(true);
-
-        const told: string[] = [];
-        listenToXtreamUserDataEdits(({ key }) => void told.push(key));
-        try {
-            const write = (
-                options?: Parameters<typeof writeXtreamUserDataMap>[3]
-            ) => writeXtreamUserDataMap(localStorage, favorites, {}, options);
-            write({ accountLeaves: true });
-            write({ userEdit: false });
-            expect(told).toEqual([]);
-            write();
-            expect(told).toEqual([favorites]);
-        } finally {
-            listenToXtreamUserDataEdits(null);
-        }
-    });
-
-    it('waits as one gesture a title, the last one, for one backup at a time', () => {
-        const waiting = (owner: string) =>
-            waitingGestures(owner).map(({ op, id }) => `${op} ${id}`);
-        const adds = edit(favorites, [], ['movie:1']);
-        expect(noteGestures('his', adds, NOW)).toBe(true);
-        const first = waitingGestures('his');
-        noteGestures('his', edit(favorites, ['movie:1'], []), NOW + 1);
-        // The first one has just been sent: the one that came since stays.
-        clearGestures('his', first);
-        expect(waiting('his')).toEqual(['delete 1']);
-        clearGestures('his', waitingGestures('his'));
-        expect(waiting('his')).toEqual([]);
-
-        noteGestures('his', adds, NOW);
-        expect(waiting('other')).toEqual([]);
-        noteGestures('other', edit(favorites, [], ['movie:2']), NOW);
-        expect(waiting('other')).toEqual(['put 2']);
-        expect(waiting('his')).toEqual([]);
-
-        // A list of his is one gesture too, whatever moved in it.
-        expect(noteLists('other', [], NOW)).toBe(false);
-        expect(noteLists('other', ['homeHidden'], NOW)).toBe(true);
-        noteLists('other', ['homeHidden', 'titleLists'], NOW + 1);
-        expect(waiting('other')).toEqual([
-            'put 2',
-            'put homeHidden',
-            'put titleLists',
-        ]);
-    });
-
-    it('is, after a reading, what is newer here to the second, or nowhere there', () => {
-        const { here } = firstReading(xtream());
-        const film = { contentType: 'movie' as const };
-        const seen = (xtreamId: number, at: number) => ({
-            ...film,
-            xtreamId,
-            viewedAt: iso(at),
-        });
-        const stopped = (contentXtreamId: number) => ({
-            contentType: 'vod' as const,
-            contentXtreamId,
-            positionSeconds: 60,
-            updatedAt: iso(DAY + HOUR),
-        });
-        const own = changed<XtreamPlaylistBackupEntry>(here, {
-            favorites: [
-                { ...film, xtreamId: 1 },
-                { ...film, xtreamId: 2 },
-                { ...film, xtreamId: 3, addedAt: iso(DAY + HOUR) },
-                { ...film, xtreamId: 4 },
-            ],
-            recentlyViewed: [
-                seen(5, DAY + HOUR),
-                seen(6, DAY + 400),
-                seen(7, DAY + HOUR),
-            ],
-            playbackPositions: [stopped(8), stopped(9)],
-        });
-        const account = xtream([
-            favorite(1, DAY),
-            takenOff('favorite', 3, DAY),
-            takenOff('favorite', 4, DAY),
-            recent(5, DAY),
-            recent(6, DAY),
-            takenOff('recent', 7, DAY + 2 * HOUR),
-            position(8, DAY + 2 * HOUR, 90),
-        ]);
-        const compared = (...accounts: readonly PhoneBackupAccount[]) => {
-            const { later, dated } = comparePhoneTitles(
-                phoneTwins(accounts, own),
-                {},
-                NOW
-            );
-            const said = (titles: typeof later) =>
-                titles.map(({ playlistId, kind, type, id, at }) => {
-                    expect(playlistId).toBe(PHONE);
-                    return `${kind} ${type} ${id} ${at}`;
-                });
-            return { later: said(later), dated: said(dated) };
-        };
-        const others = [
-            `favorite movie 2 ${NOW}`,
-            `favorite movie 3 ${DAY + HOUR}`,
-        ];
-        const ninth = `position vod 9 ${DAY + HOUR}`;
-        expect(compared(account)).toEqual({
-            later: [...others, `recent movie 5 ${DAY + HOUR}`, ninth],
-            dated: [`favorite movie 1 ${DAY}`],
-        });
-        // Two accounts of the PC are one here: the last word of both.
-        const second = xtream([recent(5, DAY + HOUR)], { id: 'other-id' });
-        expect(compared(account, second).later).toEqual([...others, ninth]);
-    });
-
-    it('is a category he hides here too, unless a PC showed it since', () => {
-        const account = xtream([category(7, DAY, 0), category(8, DAY, 1)]);
-        const { here, seen } = firstReading(account);
-        const own = changed<XtreamPlaylistBackupEntry>(here, {
-            hiddenCategories: live(7, 8, 9),
-        });
-        const later = (there: PhoneBackupAccount, before: SeenAccounts) =>
-            comparePhoneTitles(phoneTwins([there], own), before, NOW).later.map(
-                ({ kind, type, id, at }) => [kind, type, id, at].join(' ')
-            );
-        const [seventh, ninth] = [7, 9].map(
-            (id) => `category live ${id} ${NOW}`
-        );
-        expect(later(account, seen)).toEqual([seventh, ninth]);
-        const anew = xtream([category(7, DAY + HOUR, 0), category(8, DAY, 1)]);
-        expect(later(anew, seen)).toEqual([ninth]);
-        // Never read here: nothing says who spoke last.
-        expect(later(account, {})).toEqual([ninth]);
-        // Shown here, hidden there: this phone may never have taken it.
-        const none = changed<XtreamPlaylistBackupEntry>(here, {
-            hiddenCategories: [],
-        });
-        expect(
-            comparePhoneTitles(phoneTwins([account], none), seen, NOW).later
-        ).toEqual([]);
-    });
-
-    it('leaves by the names and in the values of the PC’s own rows', () => {
-        const lists: Record<string, unknown> = {
-            [favorites]: { [PHONE]: ['movie:1', 'movie:2'] },
-            [recentItems]: {
-                [PHONE]: [
-                    {
-                        id: 'movie:1',
-                        viewedAt: iso(DAY + HOUR),
-                        collectionItem: {
-                            title: 'Vu',
-                            poster_url: 'http://img.example/1.jpg',
-                        },
-                    },
-                ],
-            },
-            [playbackPositions]: {
-                [PHONE]: [
-                    {
-                        contentType: 'episode',
-                        contentXtreamId: 5,
-                        seriesXtreamId: 50,
-                        seasonNumber: 1,
-                        episodeNumber: 2,
-                        positionSeconds: 90.7,
-                        durationSeconds: 1400,
-                        updatedAt: iso(DAY),
-                    },
-                ],
-            },
-            [collectionItems]: {
-                [PHONE]: {
-                    'movie:1': {
-                        type: 'movie',
-                        xtream_id: 1,
-                        title: 'Film 1',
-                        original_title: '',
-                        poster_url: 'http://img.example/1.jpg',
-                        tmdb_id: 603,
-                        release_year: null,
-                        rating: '8',
-                    },
-                },
-            },
-            [PHONE_CATEGORIES_KEY]: {
-                [PHONE]: { live: { hidden: [7], shownByHand: [8] } },
-            },
-        };
-        const valueOf = phoneValues({
-            getItem: (key) => JSON.stringify(lists[key]) ?? null,
-        });
-        const gesture = (
-            kind: PhoneGesture['kind'],
-            type: string,
-            id: string
-        ): PhoneGesture => ({
-            ...{ key: id, op: 'put', seq: 1, playlistId: PHONE },
-            ...{ kind, type, id, changedAt: DAY },
-        });
-        expect(valueOf(gesture('favorite', 'movie', '1'))).toEqual({
-            type: 'movie',
-            xtream_id: 1,
-            title: 'Film 1',
-            poster_url: 'http://img.example/1.jpg',
-            tmdb_id: 603,
-            identity_conflict: 0,
-            added_at: sqlite(DAY),
-            position: 0,
-        });
-        // A PC refuses a favourite without its name: it waits for it.
-        expect(valueOf(gesture('favorite', 'movie', '2'))).toBe('waits');
-        expect(valueOf(gesture('favorite', 'movie', '3'))).toBeNull();
-        expect(valueOf(gesture('recent', 'movie', '1'))).toEqual({
-            type: 'movie',
-            xtream_id: 1,
-            title: 'Vu',
-            viewed_at: sqlite(DAY + HOUR),
-        });
-        expect(valueOf(gesture('position', 'episode', '5'))).toEqual({
-            content_type: 'episode',
-            content_xtream_id: 5,
-            series_xtream_id: 50,
-            season_number: 1,
-            episode_number: 2,
-            position_seconds: 90,
-            duration_seconds: 1400,
-            updated_at: sqlite(DAY),
-        });
-        expect(valueOf(gesture('position', 'vod', '5'))).toBeNull();
-        // Shown again, it is written as such.
-        for (const [id, hidden] of [
-            [7, 1],
-            [8, 0],
-        ])
-            expect(valueOf(gesture('category', 'live', String(id)))).toEqual({
-                type: 'live',
-                xtream_id: id,
-                hidden,
-            });
     });
 });
 

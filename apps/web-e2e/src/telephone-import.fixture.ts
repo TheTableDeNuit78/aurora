@@ -99,13 +99,10 @@ export async function filmsGardes(page: Page): Promise<number> {
                 cles.onerror = () => resolve(0);
                 cles.onsuccess = () => {
                     base.close();
-                    // Les derniers ajoutés et ceux de « Nouveautés » ont leur
-                    // clé : « …:recent:movie », « …:new:movie ».
+                    // Les derniers ajoutés ont leur clé : « …:recent:movie ».
                     resolve(
                         cles.result.filter((cle) =>
-                            /^provider:.+(?<!:(?:recent|new)):movie$/.test(
-                                String(cle)
-                            )
+                            /^provider:.+(?<!:recent):movie$/.test(String(cle))
                         ).length
                     );
                 };

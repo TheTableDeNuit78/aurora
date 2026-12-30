@@ -1,4 +1,3 @@
-import type { AuroraCatalogType } from './aurora-catalog';
 import type {
     ElectronBridgeApi,
     ElectronBridgeDbOperationEvent,
@@ -23,28 +22,6 @@ export type PhoneDatabaseMessage =
       }
     /** How a long operation goes on, for whoever listens. */
     | { readonly event: ElectronBridgeDbOperationEvent };
-
-/**
- * The phone's own two requests: take into the database the provider's lists
- * that the page keeps (`phone-kept-lists.ts`), and stop for a film.
- */
-export const PHONE_KEEP_LISTS = 'PHONE_KEEP_LISTS';
-export const PHONE_STOP_LISTS = 'PHONE_STOP_LISTS';
-
-export interface PhoneListsToKeep {
-    readonly playlistId: string;
-    readonly type: AuroraCatalogType;
-    /** Whose lists the page wants there (`KeptHead.source`). */
-    readonly source: string;
-}
-
-/**
- * `written`: all of them are in the database; `held`: they already were;
- * `gone`: the page keeps none of them, or changed them meanwhile; `stopped`:
- * to ask again; `refused`: nothing to take in them.
- */
-export type PhoneListsKept =
-    'written' | 'held' | 'gone' | 'stopped' | 'refused';
 
 /**
  * `dbGetContent` asks for `DB_GET_CONTENT`: the rule of every database name of

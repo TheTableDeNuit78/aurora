@@ -65,7 +65,6 @@ OF THE POSSIBILITY OF SUCH DAMAGE.
 
 - Activity 1.13.1 (androidx.activity:activity)
 - Media3 ExoPlayer 1.11.0 (androidx.media3:media3-exoplayer)
-- Media3 ExoPlayer DASH 1.11.0 (androidx.media3:media3-exoplayer-dash)
 - Media3 ExoPlayer HLS 1.11.0 (androidx.media3:media3-exoplayer-hls)
 - Media3 Session 1.11.0 (androidx.media3:media3-session)
 - SQLite Bundled 2.7.1 (androidx.sqlite:sqlite-bundled)

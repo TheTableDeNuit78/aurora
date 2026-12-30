@@ -1,8 +1,7 @@
 import type { HttpClient } from '@angular/common/http';
 import type { TranslateService } from '@ngx-translate/core';
 import type { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
-import { firstValueFrom, fromEvent, type Observable, takeUntil } from 'rxjs';
-import { isWholeList, listAsItComes } from './phone-xtream-list';
+import { firstValueFrom, fromEvent, takeUntil } from 'rxjs';
 import type { ProviderTargetClient } from './provider-target-client';
 import {
     dismissPassingFailureToast,
@@ -12,7 +11,6 @@ import {
 } from './request-failure-toast';
 import {
     ERROR,
-    phoneApp,
     XTREAM_RESPONSE,
     XtreamCodeActions,
 } from '@iptvnator/shared/interfaces';
@@ -57,8 +55,6 @@ interface PwaErrorResult {
 
 interface XtreamTransport {
     http: HttpClient;
-    /** `fetch` to the backend: an answer read as it comes. */
-    send: (url: string, init: RequestInit) => Promise<Response>;
     proxyUrl: string;
     providerTargets: ProviderTargetClient;
     logger: ReturnType<typeof createLogger>;
@@ -127,17 +123,6 @@ export async function forwardPwaXtreamRequest(
                     },
                 });
                 logPortalDebugRequest(context);
-                if (
-                    phoneApp() &&
-                    isWholeList(payload.params?.action) &&
-                    !payload.macAddress &&
-                    !payload.connectionTest
-                )
-                    return listAsItComes(
-                        `${transport.proxyUrl}/xtream`,
-                        params,
-                        transport.send
-                    ) as Observable<PwaXtreamResponse>;
                 return transport.http.get<PwaXtreamResponse>(
                     `${transport.proxyUrl}/xtream`,
                     {
@@ -211,8 +196,7 @@ export async function forwardPwaXtreamRequest(
             // 3R-TEL-BANDEAU-RESTE-APRES-RETOUR-F5: the PC and its provider
             // answered — a toast that said otherwise goes now.
             dismissPassingFailureToast(transport.snackBar);
-            // Its caller alone has it: posted to the window too, a whole
-            // catalogue was copied at one go, for nobody.
+            window.postMessage(result);
         }
         return result;
     } catch (error: unknown) {

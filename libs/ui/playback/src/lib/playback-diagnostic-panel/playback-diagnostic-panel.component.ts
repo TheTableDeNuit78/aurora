@@ -48,13 +48,10 @@ import {
     internetWorks,
     pcLibraryFileId,
     phoneApp,
-    phoneHandedFilm,
     type ResolvedPortalPlayback,
     type VodSourceDescriptor,
 } from '@iptvnator/shared/interfaces';
 import { VodSourceRowComponent } from '@iptvnator/ui/components';
-import { ControlsChannelButtons } from '../player-controls/controls-channel-buttons';
-import { PLAYER_CHANNEL_ZAP } from '../player-controls/player-channel-zap';
 import { wordsFor } from './playback-diagnostic-app-words.util';
 import {
     getDiagnosticCodecHint,
@@ -141,21 +138,6 @@ export class PlaybackDiagnosticPanelComponent {
      * 3R-LECTEURS-HTML5-SEUL-F5 no offer names them.)
      */
     readonly providerSilent = input(false);
-    /** A channel, never a replay nor a film. */
-    readonly live = input(false);
-    /**
-     * 4.25: on a phone, the channel before and the one after stay under the
-     * finger in front of a dead channel. The controls that hold them leave
-     * with the picture, and this card covers the whole player: he had to make
-     * it small, then find the list again. Same rule, same list, same keys.
-     */
-    readonly channels = new ControlsChannelButtons({
-        channelZap: inject(PLAYER_CHANNEL_ZAP, { optional: true }),
-        state: computed(() => ({ isLive: this.live() })),
-        mediaTitle: computed(() => ({ primary: this.playback().title ?? '' })),
-        controlsAreVisible: signal(true),
-        reveal: () => undefined,
-    });
 
     /**
      * Idea 137: on the phone, a film read from its PC no longer comes: the PC
@@ -260,12 +242,10 @@ export class PlaybackDiagnosticPanelComponent {
     private readonly host: HTMLElement = inject(ElementRef).nativeElement;
     constructor() {
         // The phone app offers the video to another player (mobile-shell, phone.js):
-        // it opens this address, under this title, where this one had stopped, and
-        // says where that one did (`film`).
+        // it opens this address, under this title, where this one had stopped.
         afterRenderEffect(() => {
             const { code } = this.diagnostic();
             const { streamUrl, title } = untracked(this.playback);
-            const film = untracked(() => this.handedFilm());
             this.host.dispatchEvent(
                 new CustomEvent('iptvnator:playback-issue', {
                     bubbles: true,
@@ -274,7 +254,6 @@ export class PlaybackDiagnosticPanelComponent {
                         url: streamUrl,
                         title,
                         startTime: untracked(this.startTime),
-                        film,
                     },
                 })
             );
@@ -325,14 +304,8 @@ export class PlaybackDiagnosticPanelComponent {
             'openExternal',
             streamUrl,
             title ?? '',
-            this.startTime(),
-            this.handedFilm()
+            this.startTime()
         );
-    }
-
-    private handedFilm(): string | null {
-        const startTime = this.startTime();
-        return phoneHandedFilm({ ...this.playback(), startTime });
     }
 
     openOutside(localFile: string): void {

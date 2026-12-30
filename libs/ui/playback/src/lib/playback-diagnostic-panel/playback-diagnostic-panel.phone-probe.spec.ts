@@ -272,44 +272,12 @@ describe('PlaybackDiagnosticPanelComponent on the phone (C510 B)', () => {
             }
         );
 
-        it('hands the video to another player where it was, for its place there to come back, and never copies its address', () => {
-            const contentInfo = {
-                playlistId: 'a',
-                contentXtreamId: 7,
-                contentType: 'vod' as const,
-            };
-            const knownDurationSeconds = 6200;
-            openPanel({
-                playback: { ...PLAYBACK, contentInfo, knownDurationSeconds },
-            });
+        it('hands the video to another player where it was, and never copies its address', () => {
+            openPanel();
             expect(button('playback-copy-url')).toBeNull();
             button('playback-other-player')?.click();
-            const url = PLAYBACK.streamUrl;
-            const film = JSON.stringify({
-                url,
-                content: contentInfo,
-                startSeconds: 754.2,
-                durationSeconds: knownDurationSeconds,
-            });
             expect(tell.mock.calls).toEqual([
-                ['openExternal', url, 'Brothers', 754.2, film],
-            ]);
-            tell.mockClear();
-            // The phone app's own window, once a video fails, hands over the same.
-            const offered: unknown[] = [];
-            fixture.nativeElement.addEventListener(
-                'iptvnator:playback-issue',
-                ({ detail }: CustomEvent) => offered.push(detail.film)
-            );
-            fixture.componentRef.setInput('diagnostic', { ...FAILED });
-            fixture.detectChanges();
-            TestBed.tick();
-            expect(offered).toEqual([film]);
-            // No place of its own (a channel): nothing is awaited back.
-            openPanel();
-            button('playback-other-player')?.click();
-            expect(tell.mock.calls).toEqual([
-                ['openExternal', url, 'Brothers', 754.2, null],
+                ['openExternal', PLAYBACK.streamUrl, 'Brothers', 754.2],
             ]);
 
             // A protected one, or a film its PC sends: nobody else can open it.

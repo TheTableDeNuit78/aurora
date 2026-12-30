@@ -12,7 +12,6 @@ import {
     AURORA_TAKE_PC_FILM_GLOBAL,
     parseAuroraPlayingFilm,
     parseTakenPcFilm,
-    withFilmAccount,
     type AuroraPlayingFilm,
 } from '@iptvnator/shared/interfaces/aurora-playing-film';
 import { pcAccountId, remoteAccountId } from './hosted-mirror-accounts';
@@ -32,6 +31,15 @@ export function takePcFilmScript(): string {
     return `window[${JSON.stringify(AURORA_TAKE_PC_FILM_GLOBAL)}]?.() ?? null`;
 }
 
+/** The same film, its account by its other id: its sheet's address and state too. */
+export function withFilmAccount(film: PhoneAppFilm, id: string): PhoneAppFilm {
+    if (id === film.playlistId) return film;
+    const written = (text: string) => JSON.stringify(text).slice(1, -1);
+    return JSON.parse(
+        JSON.stringify(film).split(written(film.playlistId)).join(written(id))
+    );
+}
+
 /**
  * Idea 174: what film the PC plays, from its page to its server, for the
  * phone's « Sur ton PC »; and the phone's « Continuer ici », asked of the
@@ -40,38 +48,25 @@ export function takePcFilmScript(): string {
 export function createHostedPcFilm() {
     let film: AuroraPlayingFilm | null = null;
     let worker: PcFilmWorker | undefined;
-    let changed: () => void = () => undefined;
     const set = (value: unknown): void => {
         film = parseAuroraPlayingFilm(value);
         worker?.postMessage({ pcFilm: film });
-        changed();
-    };
-    /**
-     * The page closes its player and says where it was. Null: nothing plays
-     * there any more (the card goes too).
-     */
-    const letGo = async (
-        page: PcFilmPage | null
-    ): Promise<PhoneAppFilm | null> => {
-        const taken = page
-            ? parseTakenPcFilm(await page.executeJavaScript(takePcFilmScript()))
-            : null;
-        if (!taken) set(null);
-        return taken;
     };
     return {
-        /** For a phone that asks by his backup (`pc-live.ts`): this PC's ids. */
-        letGo,
         /** From the PC's page: the film it plays now, null once closed. */
         set,
-        /** The same for his other devices, by his backup (`pc-live.ts`). */
-        now: () => film,
-        onChange(listener: () => void): void {
-            changed = listener;
-        },
-        /** The same, on the account's id the server's phone knows. */
+        /**
+         * The phone takes it: the page closes its player and says where it
+         * was, on the account's id the phone knows. Null: nothing plays
+         * there any more (the card goes too).
+         */
         async take(page: PcFilmPage | null): Promise<PhoneAppFilm | null> {
-            const taken = await letGo(page);
+            const taken = page
+                ? parseTakenPcFilm(
+                      await page.executeJavaScript(takePcFilmScript())
+                  )
+                : null;
+            if (!taken) set(null);
             return (
                 taken &&
                 withFilmAccount(taken, remoteAccountId(taken.playlistId))

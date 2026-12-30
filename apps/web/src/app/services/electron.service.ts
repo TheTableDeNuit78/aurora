@@ -696,8 +696,7 @@ export class ElectronService extends DataService {
             // phone (`pwa-xtream-request.ts`). Not for a probe or a
             // connection test: they may ask another source's provider.
             this.failureToasts?.dismissPassingFailureToast(this.snackBar);
-            // Its caller alone has it: posted to the window too, a whole
-            // catalogue was copied at one go, for nobody.
+            window.postMessage(result);
             return result;
         } catch (error: unknown) {
             if (payload.probe) throw error;

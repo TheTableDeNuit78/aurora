@@ -5,10 +5,8 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer, request } from 'node:http';
 import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { _android } from '@playwright/test';
@@ -39,7 +37,6 @@ const ROUTES = [
     ['GET', '/tvshell/phone.js'],
     ['GET', '/film?u=http%3A%2F%2Fprovider.example%2Ffilm.mkv'],
     ['GET', '/film/tracks?u=http%3A%2F%2Fprovider.example%2Ffilm.mkv'],
-    ['GET', '/film/languages?u=http%3A%2F%2Fprovider.example%2Ffilm.mkv'],
     ['GET', '/film/subtitles?u=http%3A%2F%2Fprovider.example%2Ffilm.mkv'],
     ['GET', '/film/subtitle/1.png'],
     ['GET', '/api/health'],
@@ -151,30 +148,6 @@ function vorbisFilm() {
         Buffer.alloc(256),
         film.subarray(end),
     ]);
-}
-
-const PLAIN_SECONDS = 40;
-/** One sound, no subtitle: the page plays it by itself. Ten megabytes or so, more than it reads ahead; its index comes last, where a jump looks first. */
-function plainFilm() {
-    const folder = mkdtempSync(join(tmpdir(), 'aurora-film-'));
-    const file = join(folder, 'plain.mkv');
-    try {
-        execFileSync(
-            createRequire(import.meta.url)('ffmpeg-static'),
-            [
-                ...['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i'],
-                'testsrc2=s=320x180:r=25,noise=alls=60:allf=t',
-                ...['-f', 'lavfi', '-i', 'sine=frequency=440:r=48000'],
-                ...['-c:v', 'libvpx', '-deadline', 'realtime', '-g', '25'],
-                ...['-b:v', '2M', '-minrate', '2M', '-maxrate', '2M'],
-                ...['-c:a', 'libopus', '-t', `${PLAIN_SECONDS}`, file],
-            ],
-            { timeout: 120000 }
-        );
-        return readFileSync(file);
-    } finally {
-        rmSync(folder, { recursive: true, force: true });
-    }
 }
 
 /** Where a track says that its pieces last 1024 samples at 48000 Hz, as the app writes it; -1 nowhere. */
@@ -420,23 +393,21 @@ try {
 
     const film = vorbisFilm();
     assert.equal(lengthSaid(film), -1, 'The film itself must not say it.');
-    const plain = plainFilm();
     const asked = [];
     provider = createServer((ask, answer) => {
         asked.push(ask.headers.range);
-        const sent = ask.url === '/plain.mkv' ? plain : film;
         const from = Number(/bytes=(\d+)-/.exec(ask.headers.range)?.[1] ?? 0);
         const place = ask.headers.range
             ? {
-                  'Content-Range': `bytes ${from}-${sent.length - 1}/${sent.length}`,
+                  'Content-Range': `bytes ${from}-${film.length - 1}/${film.length}`,
               }
             : {};
         answer.writeHead(ask.headers.range ? 206 : 200, {
             'Content-Type': 'video/x-matroska',
-            'Content-Length': sent.length - from,
+            'Content-Length': film.length - from,
             ...place,
         });
-        answer.end(sent.subarray(from));
+        answer.end(film.subarray(from));
     }).listen(0, '127.0.0.1');
     await once(provider, 'listening');
     reversed = adb('reverse', 'tcp:0', `tcp:${provider.address().port}`);
@@ -507,17 +478,6 @@ try {
         JSON.stringify(line)
     );
     console.log('PASS the subtitles of a film the app reads are said');
-    const counted = await page.evaluate(
-        (url) => window.AuroraPhone.filmLanguages(url),
-        url
-    );
-    // Android's player opens it: no address for the page.
-    assert.deepEqual(counted, {
-        sounds: SOUNDS.length,
-        subtitles: 1,
-        kept: false,
-    });
-    console.log('PASS the sounds and subtitles of a film are counted');
     for (const played of [noise, silence])
         assert.ok(
             played.seconds > FILM_SECONDS - 0.5 && played.sound > 0,
@@ -559,57 +519,6 @@ try {
     );
     console.log(
         `PASS a film in Vorbis is read through the app to its end (${noise.sound} bytes of sound)`
-    );
-
-    asked.length = 0;
-    const jumped = await page.evaluate(
-        async ({ url, places }) => {
-            const { address, ...found } =
-                await window.AuroraPhone.filmLanguages(url);
-            const video = document.createElement('video');
-            video.muted = true;
-            const says = (event) =>
-                new Promise((resolve, reject) => {
-                    const where = () =>
-                        `no « ${event} », at ${video.currentTime} s: ${video.error?.message}`;
-                    video.addEventListener(event, resolve, { once: true });
-                    video.addEventListener(
-                        'error',
-                        () => reject(new Error(where())),
-                        { once: true }
-                    );
-                    setTimeout(() => reject(new Error(where())), 20000);
-                });
-            video.src = address;
-            document.body.append(video);
-            await Promise.all([says('playing'), video.play()]);
-            for (const place of places) {
-                video.currentTime = place;
-                await says('seeked');
-            }
-            await says('ended');
-            const { currentTime, webkitAudioDecodedByteCount } = video;
-            video.remove();
-            return { found, currentTime, sound: webkitAudioDecodedByteCount };
-        },
-        {
-            url: url.replace('film.mkv', 'plain.mkv'),
-            places: [PLAIN_SECONDS - 10, 8, PLAIN_SECONDS - 3],
-        }
-    );
-    assert.deepEqual(jumped.found, { sounds: 1, subtitles: 0, kept: true });
-    assert.ok(
-        jumped.currentTime > PLAIN_SECONDS - 0.5 && jumped.sound > 0,
-        JSON.stringify(jumped)
-    );
-    assert.equal(
-        asked.filter((range) => range === 'bytes=0-').length,
-        1,
-        `The page must go on with the connection the film was counted on: ${asked}`
-    );
-    assert.ok(asked.length > 1, 'A jump must ask for another place.');
-    console.log(
-        `PASS a film with nothing to choose from plays on the connection it was counted on, three jumps and its end (${asked.length} requests, ${plain.length} bytes)`
     );
 
     assert.ok(

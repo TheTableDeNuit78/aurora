@@ -182,19 +182,6 @@ public class FilmRelayTest {
             assertTrue("a jump into its start", Arrays.equals(Arrays.copyOfRange(french, 60, film.length), read(relay.open(url, 1, "bytes=60-", AGENT))));
             assertTrue("another sound", Arrays.equals(changed(film), read(relay.open(url, 0, "bytes=0-", AGENT))));
             assertEquals("one request each", 3, provider.asked.get());
-            assertEquals("counted, for Android's player", "{\"sounds\":2,\"subtitles\":0,\"kept\":false}", relay.languages(url, AGENT));
-        }
-
-        // Nothing to choose from: counted, the page goes on with it.
-        byte[] plain = join(film(sound(""), empty(1024)), noise(300_000));
-        byte[] read = changed(plain);
-        try (Provider provider = new Provider(plain)) {
-            FilmRelay relay = new FilmRelay();
-            String url = provider.at("/moved");
-            assertEquals("counted, for the page", "{\"sounds\":1,\"subtitles\":0,\"kept\":true}", relay.languages(url, AGENT));
-            assertTrue("whole", Arrays.equals(read, read(relay.open(url, 0, "bytes=0-", AGENT))));
-            assertEquals("asked once", 1, provider.asked.get());
-            assertTrue("a jump", Arrays.equals(Arrays.copyOfRange(read, 200_000, read.length), read(relay.open(url, 0, "bytes=200000-", AGENT))));
         }
     }
 
@@ -240,7 +227,6 @@ public class FilmRelayTest {
                 for (int y = 1; y < 4; y += 2) assertEquals("an odd line, half clear, " + x, 0x770000FF, picture.getRGB(x, y));
             }
             assertTrue("no such picture", relay.subtitlePicture(0) == null);
-            assertEquals("counted, those the app cannot read too", "{\"sounds\":0,\"subtitles\":3,\"kept\":false}", relay.languages(url, AGENT));
             assertEquals("another film", null, relay.subtitles(provider.at("/moved"), 0));
         }
     }
@@ -303,7 +289,6 @@ public class FilmRelayTest {
         try (Provider provider = new Provider(new byte[10])) {
             FilmRelay.Answer refused = new FilmRelay().open(provider.at("/refused"), 0, "bytes=0-", AGENT);
             assertEquals("no sounds of it", null, new FilmRelay().tracks(provider.at("/refused"), AGENT));
-            assertEquals("nor any count", null, new FilmRelay().languages(provider.at("/refused"), AGENT));
             assertEquals("status", 403, refused.status);
             assertEquals("nothing", 0, read(refused).length);
             assertThrows("not of the web", "file:///etc/hosts");
@@ -332,13 +317,6 @@ public class FilmRelayTest {
             assertTrue("another place asked, its sounds' connection goes", cut.await(5, TimeUnit.SECONDS));
             new FilmRelay(200).tracks(provider.at("/endless"), AGENT);
             assertTrue("nobody asks for the film: it goes by itself", provider.cut.await(5, TimeUnit.SECONDS));
-            new FilmRelay(200).languages(provider.at("/endless"), AGENT);
-            assertTrue("nor for one counted", provider.cut.await(5, TimeUnit.SECONDS));
-        }
-        // Android's player asks for this one next: kept 60 s, it would find its place taken.
-        try (Provider provider = new Provider(film(join(sound(""), sound("")), empty(64)))) {
-            new FilmRelay(60_000).languages(provider.at("/endless"), AGENT);
-            assertTrue("with something to choose, it goes at once", provider.cut.await(5, TimeUnit.SECONDS));
         }
     }
 

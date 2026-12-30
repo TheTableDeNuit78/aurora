@@ -7,10 +7,8 @@ import {
     type Signal,
     untracked,
 } from '@angular/core';
-import type { FilmOfButton } from '@iptvnator/portal/shared/util/tokens';
 import { PHONE_CALM } from '@iptvnator/services';
 import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
-import { FilmAtPressService } from '../vod-details/film-at-press.service';
 import { toXtreamPlaylistData } from '../xtream-route-playlist';
 import {
     AccountFullCheckService,
@@ -109,22 +107,13 @@ export function askPlaceAhead(place: PagePlace): void {
  * 5-VITRINE-PLACE-DEMANDEE-AVANT-LE-CLIC-F5: the same for a button that starts
  * a title from outside its fiche (`PORTAL_PLACE_AHEAD`). As for the fiche it
  * prepares, a phone hot or short of battery asks nothing before the click.
- *
- * `film`: the one it starts, asked as the button goes down, on the PC
- * (5-ACCUEIL-LIRE-UN-FILM-DE-LA-VITRINE-129MS-F4) — before the question on
- * its account, which would count that very film for somebody else's.
  */
 export function askPlaceAheadOf(
     injector: Injector,
-    playlist: PlaylistMeta | undefined,
-    film?: FilmOfButton
+    playlist: PlaylistMeta | undefined
 ): void {
     if (injector.get(PHONE_CALM)()) return;
-    const account = toXtreamPlaylistData(playlist ?? null);
-    const asks = film && account && window.electron;
-    if (asks && film.pressed)
-        injector.get(FilmAtPressService).press(account, film.id);
-    injector.get(AccountFullCheckService).askAhead(account);
-    if (asks && !film.pressed)
-        void injector.get(FilmAtPressService).look(account, film.id);
+    injector
+        .get(AccountFullCheckService)
+        .askAhead(toXtreamPlaylistData(playlist ?? null));
 }

@@ -4,11 +4,6 @@ import {
     NetworkStatusService,
     type XtreamOpenCatalog,
 } from '@iptvnator/services';
-import {
-    heavyWaits,
-    internetWorks,
-    phoneApp,
-} from '@iptvnator/shared/interfaces';
 
 /**
  * How long after an ask that failed the next one goes, once the network is
@@ -35,17 +30,9 @@ type CatalogAskedAgain = Pick<
     | 'isContentInitialized'
     | 'portalStatus'
 > & {
-    retryContentInitialization(byItself?: boolean): Promise<void>;
+    retryContentInitialization(): Promise<void>;
     recheckPortal(): Promise<void>;
 };
-
-/**
- * Whether the whole lists nobody asked for wait for another network (the
- * mobile app, 4.74): up to 83 MB each time, where the phone app lets what is
- * heavy wait (4.16). His own ask, « Réessayer » or a page he opens, never does.
- */
-export const wholeListsWait = (): boolean =>
-    phoneApp() !== null && heavyWaits();
 
 /**
  * 3R-HORS-LIGNE-RETOUR-AUTRE-PAGE-F1 (fenêtre 1, 14 Dec 2026): the network
@@ -63,9 +50,6 @@ export const wholeListsWait = (): boolean =>
  * reach, and stops {@link RETURN_COUNTS_FOR_MS} after the return: one really
  * down is left alone. Called in an injection context (the store's `onInit`),
  * and ends with it.
- *
- * Where {@link wholeListsWait}, only the light ask goes: once the provider
- * answers it, the lists wait for the phone's next network.
  */
 export function askCatalogAfterReturn(store: CatalogAskedAgain): void {
     const network = inject(NetworkStatusService);
@@ -74,10 +58,6 @@ export function askCatalogAfterReturn(store: CatalogAskedAgain): void {
     /** The newest ask while it is under way; an older one says nothing. */
     let asking: symbol | null = null;
     let closed = false;
-    /** The lists' own return: the network where they wait no more. */
-    let freedAt = -Infinity;
-    const sinceReturn = () =>
-        Math.min(network.sinceReturn(), performance.now() - freedAt);
 
     const listsMissing = () =>
         asksCatalogAgain(store) ||
@@ -87,8 +67,7 @@ export function askCatalogAfterReturn(store: CatalogAskedAgain): void {
 
     const askLater = () => {
         if (asking || next !== undefined || !listsMissing()) return;
-        if (sinceReturn() > RETURN_COUNTS_FOR_MS) return;
-        if (wholeListsWait() && store.portalStatus?.() === 'active') return;
+        if (network.sinceReturn() > RETURN_COUNTS_FOR_MS) return;
         // A provider that answers, a list that fails: each ask downloads
         // whole lists again, and the few above are enough.
         const wait =
@@ -105,7 +84,7 @@ export function askCatalogAfterReturn(store: CatalogAskedAgain): void {
         next = undefined;
         try {
             await (asksCatalogAgain(store)
-                ? store.retryContentInitialization(true)
+                ? store.retryContentInitialization()
                 : store.recheckPortal());
         } catch {
             // Said by the store itself; the next ask is what matters here.
@@ -120,20 +99,7 @@ export function askCatalogAfterReturn(store: CatalogAskedAgain): void {
         void ask();
     };
 
-    // From the 4G to the Wi-Fi, the browser was « online » all along.
-    let waited = wholeListsWait();
-    const heard = (event: Event) => {
-        if ((event as CustomEvent).detail?.order !== 'network') return;
-        if (wholeListsWait()) waited = true;
-        else if (waited && internetWorks()) {
-            waited = false;
-            freedAt = performance.now();
-            returned();
-        }
-    };
-
     window.addEventListener('online', returned);
-    window.addEventListener('aurora:app', heard);
     // The load the return cut: nothing was to ask again yet at « online ».
     effect(() => {
         if (listsMissing()) untracked(askLater);
@@ -142,6 +108,5 @@ export function askCatalogAfterReturn(store: CatalogAskedAgain): void {
         // What waits, or ends after this, asks nothing more.
         closed = true;
         window.removeEventListener('online', returned);
-        window.removeEventListener('aurora:app', heard);
     });
 }

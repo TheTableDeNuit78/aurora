@@ -402,7 +402,6 @@ export class PwaService extends DataService {
         return forwardPwaXtreamRequest(
             {
                 http: this.http,
-                send: (url, init) => this.backendFetch(url, init),
                 proxyUrl: this.corsProxyUrl,
                 providerTargets: this.providerTargets,
                 logger: this.logger,

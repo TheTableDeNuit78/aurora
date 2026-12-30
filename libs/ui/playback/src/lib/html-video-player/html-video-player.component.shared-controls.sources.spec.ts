@@ -9,7 +9,6 @@ import type { PlaceAfterCut } from '@iptvnator/services';
 import type {
     AudioRelayFilmTracks,
     AudioRelaySubtitlesUpdate,
-    PhoneFilmLanguages,
 } from '@iptvnator/shared/interfaces';
 import type { PhoneVideoReport } from '../phone-player/phone-video.model';
 import {
@@ -783,7 +782,6 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
     describe('in the phone app, with Android’s own player', () => {
         const page = globalThis as { AuroraPhone?: unknown };
         const RELAY = 'http://127.0.0.1:5000/audio-relay/tok';
-        const KEPT = 'http://127.0.0.1:5000/film?u=kept';
         let tell: jest.Mock;
         /** The film and the number of the last order given to Android. */
         let last: Pick<PhoneVideoReport, 'film' | 'order'>;
@@ -982,36 +980,6 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
             expect(asked()).toEqual([['open', url, 42, 'fr'], 'play']);
             expect(source()).toBeNull();
         });
-
-        it.each([
-            // On the connection they were read on (`phone.js`).
-            [{ sounds: 1, subtitles: 0, address: KEPT }, 'the page'],
-            [{ sounds: 0, subtitles: 0 }, 'the page'],
-            [{ sounds: 2, subtitles: 0 }, 'Android'],
-            [{ sounds: 1, subtitles: 1 }, 'Android'],
-            [null, 'the page'],
-        ] as [PhoneFilmLanguages | null, string][])(
-            'counts the languages of an .mkv before it loads: %j, %s has it',
-            async (found, who) => {
-                const url = `${film}${found?.sounds}-${found?.subtitles}.mkv`;
-                const filmLanguages = jest.fn().mockResolvedValue(found);
-                page.AuroraPhone = { tell, player: true, filmLanguages };
-                const { source } = open(url, 'aac');
-                expect(filmLanguages.mock.calls).toEqual([[url]]);
-                expect(source()).toBeNull();
-                expect(asked()).toEqual([]);
-
-                await answered();
-                const androids = who === 'Android';
-                expect(source()).toBe(
-                    androids ? null : (found?.address ?? url)
-                );
-                expect(asked()).toEqual(
-                    androids ? [['open', url, 42, 'fr'], 'play'] : []
-                );
-                expect(filmLanguages).toHaveBeenCalledTimes(1);
-            }
-        );
 
         it.each(['alone', 'with the PC’s relay'])(
             'takes a film back that Android cannot open, at its second (the page %s)',

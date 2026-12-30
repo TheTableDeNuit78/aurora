@@ -127,20 +127,8 @@ async function saveWithoutListRefresh(
     }
 }
 
-/** What the history keeps of the title on a sheet, played here or in another player. */
-export function xtreamSeen(
-    info: Parameters<typeof xtreamPlayedDetail>[0],
-    fallbackTitle?: string,
-    fallbackPoster?: string | null
-): Pick<XtreamRecentItemRequest, 'backdropUrl' | 'playedContent'> {
-    return {
-        backdropUrl: info?.backdrop_path?.[0],
-        playedContent: xtreamPlayedDetail(info, fallbackTitle, fallbackPoster),
-    };
-}
-
 /** Capture displayed detail metadata before playback confirmation or navigation. */
-function xtreamPlayedDetail(
+export function xtreamPlayedDetail(
     info:
         | (XtreamDetailMetadataSource & {
               name?: string;

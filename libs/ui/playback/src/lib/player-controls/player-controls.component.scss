@@ -95,34 +95,6 @@
     }
 }
 
-// 4.25 (C720 A): the channel a sliding finger aims at, and what is on there,
-// on one line as wide as the picture allows; too long, the programme gives
-// way first. In no query: only a finger on a phone draws it.
-.player-controls__feedback--channel {
-    box-sizing: border-box;
-    width: max-content;
-    max-width: calc(100% - 32px);
-    white-space: nowrap;
-
-    mat-icon {
-        flex: none;
-    }
-
-    span,
-    small {
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-
-    small {
-        flex-shrink: 4;
-
-        &::before {
-            content: '· ';
-        }
-    }
-}
-
 @keyframes player-controls-feedback {
     0% {
         opacity: 0;

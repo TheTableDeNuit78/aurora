@@ -1,7 +1,4 @@
-import {
-    writtenAt,
-    type AuroraCatalogType,
-} from '@iptvnator/shared/interfaces';
+import type { AuroraCatalogType } from '@iptvnator/shared/interfaces';
 import type { XtreamCredentials } from '../services/xtream-api.service';
 import {
     asHead,
@@ -36,7 +33,6 @@ function stays(head: KeptHead, rows: number, now: number): KeptHead | null {
         return null;
     return {
         ...head,
-        written: writtenAt(head),
         savedAt: now,
         short: same ? short : { rows, since: now },
     };

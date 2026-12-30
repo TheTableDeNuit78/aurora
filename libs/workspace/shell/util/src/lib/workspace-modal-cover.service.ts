@@ -1,11 +1,6 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { WorkspaceShellContextDrawerService } from './workspace-shell-context-drawer.service';
 
-/** A surface over the page; `close` is its own way out, when it has one. */
-interface PageHold {
-    readonly close?: () => void;
-}
-
 /**
  * Is something modal over the whole page, so that a shortcut must not act on
  * the page behind it?
@@ -23,19 +18,18 @@ interface PageHold {
  * read `covered()`. F5 reads `held()` and does nothing under a held
  * page (choice C195 b, 3B-CHARGEMENT-C194C): an open drawer does not stop it.
  * The Back gestures already stand still under any open
- * dialog (`WorkspaceBackGesturesService`); Android's back asks the surface to
- * close (`closeTop`, `phone-back-closes.ts`). Material dialogs keep
- * IPTVnator's own rules: they are not counted here.
+ * dialog (`WorkspaceBackGesturesService`). Material dialogs keep IPTVnator's
+ * own rules: they are not counted here.
  *
  * Root-provided, like the drawer it reads.
  */
 @Injectable({ providedIn: 'root' })
 export class WorkspaceModalCoverService {
     private readonly drawer = inject(WorkspaceShellContextDrawerService);
-    private readonly holds = signal<readonly PageHold[]>([]);
+    private readonly holds = signal(0);
 
     /** A surface holds the page (the drawer is not counted). */
-    readonly held = computed(() => this.holds().length > 0);
+    readonly held = computed(() => this.holds() > 0);
 
     /**
      * The drawer is open, or a surface holds the page. A plain read, not a
@@ -48,24 +42,17 @@ export class WorkspaceModalCoverService {
 
     /**
      * The page is held until the returned release runs; a second run of the
-     * same release does nothing, and each surface holds on its own. `close`
-     * is what `closeTop` runs: the surface then releases the page itself.
+     * same release does nothing, and each surface holds on its own.
      */
-    hold(close?: () => void): () => void {
-        const mine: PageHold = { close };
-        this.holds.update((holds) => [...holds, mine]);
-        return () =>
-            this.holds.update((holds) => holds.filter((one) => one !== mine));
-    }
-
-    /**
-     * Closes the last surface that says how. None does while the loading
-     * screen's chunk is on its way: nothing happens then.
-     */
-    closeTop(): void {
-        const [top] = this.holds()
-            .filter((one) => one.close)
-            .slice(-1);
-        top?.close?.();
+    hold(): () => void {
+        this.holds.update((count) => count + 1);
+        let released = false;
+        return () => {
+            if (released) {
+                return;
+            }
+            released = true;
+            this.holds.update((count) => count - 1);
+        };
     }
 }

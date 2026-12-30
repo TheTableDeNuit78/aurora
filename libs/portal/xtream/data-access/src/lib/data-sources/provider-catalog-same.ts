@@ -1,7 +1,6 @@
-import {
-    writtenAt,
-    type AuroraCatalogType,
-    type XtreamCategory,
+import type {
+    AuroraCatalogType,
+    XtreamCategory,
 } from '@iptvnator/shared/interfaces';
 import type { XtreamCredentials } from '../services/xtream-api.service';
 import {
@@ -138,15 +137,7 @@ function countDay(
             if (head?.savedAt !== savedAt) return;
             counted = true;
             // A shorter list refused before is forgotten: the whole one is back.
-            kept.put(
-                {
-                    ...head,
-                    written: writtenAt(head),
-                    short: undefined,
-                    savedAt: Date.now(),
-                } satisfies KeptHead,
-                key
-            );
+            kept.put({ ...head, short: undefined, savedAt: Date.now() }, key);
         };
     });
 }

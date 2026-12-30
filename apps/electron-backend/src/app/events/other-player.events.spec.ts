@@ -19,7 +19,6 @@ jest.mock('node:child_process', () => ({
 import {
     OTHER_PLAYER_LIST,
     OTHER_PLAYER_OPEN,
-    OTHER_PLAYER_PLACE,
 } from '@iptvnator/shared/interfaces';
 import { EventEmitter } from 'node:events';
 import { registerOtherPlayerHandlers } from './other-player.events';
@@ -32,13 +31,11 @@ describe('other-player.events', () => {
     const url = 'http://tv.example:8080/movie/moi/secret/12.mkv';
     const platform = process.platform;
     const unref = jest.fn();
-    /** The page that asks. */
-    const sender = { isDestroyed: jest.fn(), send: jest.fn() };
 
     const call = (channel: string, request?: unknown) => {
         const handler = mockHandlers.get(channel);
         if (!handler) throw new Error('no handler registered');
-        return handler({ sender }, request);
+        return handler({}, request);
     };
     const onPlatform = (value: string) =>
         Object.defineProperty(process, 'platform', { value });
@@ -131,130 +128,5 @@ describe('other-player.events', () => {
         await expect(
             call(OTHER_PLAYER_OPEN, { playerId: 'vlc', url })
         ).resolves.toEqual({ success: false });
-    });
-
-    /** Hugo, 29 Dec 2026 at 19:31: Aurora takes its place again after VLC. */
-    describe('where his film is in VLC', () => {
-        const film = '{"url":"what the page wants back"}';
-        const OPENED_AT = Date.parse('2026-12-30T20:00:00Z');
-        const realFetch = globalThis.fetch;
-        const asks = jest.fn();
-
-        beforeEach(() => {
-            // The port is looked for, and the program found, for real.
-            jest.useFakeTimers({
-                now: OPENED_AT,
-                doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'],
-            });
-            globalThis.fetch = asks.mockReset();
-            sender.send.mockReset();
-            sender.isDestroyed.mockReset().mockReturnValue(false);
-            mockPaths.set('vlc.exe', there);
-            mockPaths.set('mpv.exe', there);
-        });
-        afterEach(() => {
-            jest.useRealTimers();
-            globalThis.fetch = realFetch;
-        });
-
-        const opens = async (playerId: string): Promise<EventEmitter> => {
-            await call(OTHER_PLAYER_OPEN, { playerId, url, film });
-            return mockSpawn.mock.results[0].value;
-        };
-        /** What the page hears meanwhile: each second said, and « goes on ». */
-        const heard = async (what: () => unknown) => {
-            sender.send.mockClear();
-            await what();
-            return sender.send.mock.calls.map(([, { seconds, goesOn }]) => [
-                seconds,
-                goesOn,
-            ]);
-        };
-        /** VLC read once more; `null`: it does not answer. */
-        const reads = (status: object | null) =>
-            heard(() => {
-                const playing = { state: 'playing', currentplid: 4 };
-                asks.mockImplementation(async () => {
-                    if (!status) throw new Error('refused');
-                    const json = { ...playing, length: 7200, ...status };
-                    return { ok: true, json: async () => json };
-                });
-                return jest.advanceTimersByTimeAsync(2000);
-            });
-
-        it('is said once it plays, each half minute of it, and as VLC is closed', async () => {
-            const vlc = await opens('vlc');
-            expect(await reads(null)).toEqual([]);
-            expect(await reads({ state: 'stopped', time: 0 })).toEqual([]);
-            expect(await reads({ time: 0 })).toEqual([]);
-            expect(await reads({ time: 1980 })).toEqual([[1980, false]]);
-            expect(sender.send).toHaveBeenCalledWith(OTHER_PLAYER_PLACE, {
-                film,
-                seconds: 1980,
-                fileSeconds: 7200,
-                since: OPENED_AT,
-                at: OPENED_AT + 8000,
-                goesOn: false,
-            });
-            expect(await reads({ time: 1990 })).toEqual([]);
-            expect(await reads({ time: 2010 })).toEqual([[2010, true]]);
-            expect(await reads({ time: 2025 })).toEqual([]);
-            expect(await heard(() => vlc.emit('exit'))).toEqual([
-                [2025, false],
-            ]);
-
-            asks.mockClear();
-            expect(await reads({ time: 2100 })).toEqual([]);
-            expect(asks).not.toHaveBeenCalled();
-        });
-
-        it('is asked of this PC alone, with a password of the moment', async () => {
-            await opens('vlc');
-            await reads({ time: 1980 });
-            const [[, args]] = mockSpawn.mock.calls;
-            expect(args).toEqual([
-                '--no-one-instance',
-                '--extraintf=http',
-                '--http-host=127.0.0.1',
-                expect.stringMatching(/^--http-port=\d+$/),
-                expect.stringMatching(/^--http-password=[0-9a-f]{32}$/),
-                url,
-            ]);
-            const [port, password] = [args[3], args[4]].map(
-                (arg: string) => arg.split('=')[1]
-            );
-            expect(asks).toHaveBeenCalledWith(
-                `http://127.0.0.1:${port}/requests/status.json`,
-                expect.objectContaining({
-                    headers: { Authorization: `Basic ${btoa(`:${password}`)}` },
-                })
-            );
-        });
-
-        it.each([
-            ['another file plays in its window', { currentplid: 5, time: 12 }],
-            ['it is over', { state: 'stopped', currentplid: -1, time: 0 }],
-        ])('is said a last time when %s', async (_when, status) => {
-            const vlc = await opens('vlc');
-            await reads({ time: 1980 });
-            await reads({ time: 1995 });
-            expect(await reads(status)).toEqual([[1995, false]]);
-            expect(await reads(status)).toEqual([]);
-            expect(await heard(() => vlc.emit('exit'))).toEqual([]);
-        });
-
-        it('is said to nobody once Aurora’s window is gone', async () => {
-            const vlc = await opens('vlc');
-            await reads({ time: 1980 });
-            sender.isDestroyed.mockReturnValue(true);
-            expect(await heard(() => vlc.emit('exit'))).toEqual([]);
-        });
-
-        it('is not asked of a player that cannot say it', async () => {
-            await opens('mpv');
-            expect(mockSpawn.mock.calls[0][1]).toEqual(['--', url]);
-            expect(await reads({ time: 1980 })).toEqual([]);
-            expect(asks).not.toHaveBeenCalled();
-        });
     });
 });

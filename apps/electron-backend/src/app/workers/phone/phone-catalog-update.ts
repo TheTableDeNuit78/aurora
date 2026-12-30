@@ -1,9 +1,4 @@
 import type { XtreamCatalogSyncResult } from '@iptvnator/shared/interfaces';
-import {
-    type ListBody,
-    NotAListError,
-    readListRows,
-} from '@iptvnator/shared/interfaces/phone-list-reader';
 import type { AppDatabase } from '../../database/database.types';
 import type { XtreamCategoryInput } from '../../database/operations/category.operations';
 import {
@@ -17,6 +12,11 @@ import {
 } from '../../database/operations/xtream-catalog-sync';
 import { markSeriesBackdropsFilled } from '../../database/operations/xtream-series-backdrop-fill';
 import {
+    type ListBody,
+    NotAListError,
+    readListRows,
+} from './phone-list-reader';
+import {
     dropWaitingList,
     openWaitingList,
     titlesInTheBase,
@@ -28,36 +28,7 @@ export type AskProviderList = (
     list: 'categories' | 'titles'
 ) => Promise<ListBody>;
 
-/** The two lists, wherever they are, each opened when its turn comes. */
-export interface ListsToRead {
-    categories(): Promise<XtreamCategoryInput[]>;
-    titles(): AsyncIterable<unknown[]>;
-}
-
 let before: Promise<unknown> = Promise.resolve();
-
-/** The provider's own answers, read as they come (4.13). */
-export function updatePhoneCatalog(
-    db: AppDatabase,
-    playlistId: string,
-    type: SyncType,
-    ask: AskProviderList,
-    control?: OperationControl,
-    options?: { readonly acceptShrunk?: boolean }
-): Promise<XtreamCatalogSyncResult> {
-    const lists: ListsToRead = {
-        categories: async () => {
-            const categories: XtreamCategoryInput[] = [];
-            for await (const rows of readListRows(await ask('categories')))
-                categories.push(...(rows as XtreamCategoryInput[]));
-            return categories;
-        },
-        titles: async function* () {
-            yield* readListRows(await ask('titles'));
-        },
-    };
-    return updateFromLists(db, playlistId, type, lists, control, options);
-}
 
 /**
  * The update of one content type of one account, on the phone (4.13): the
@@ -67,22 +38,25 @@ export function updatePhoneCatalog(
  * One at a time, asked for at its turn: there is one waiting list, and the
  * account's place at the provider is not taken twice.
  */
-export function updateFromLists(
+export function updatePhoneCatalog(
     db: AppDatabase,
     playlistId: string,
     type: SyncType,
-    lists: ListsToRead,
+    ask: AskProviderList,
     control?: OperationControl,
     options: { readonly acceptShrunk?: boolean } = {}
 ): Promise<XtreamCatalogSyncResult> {
     const update = async () => {
         await checkpointOperation(control);
         try {
-            const categories = await lists.categories();
+            const categories: XtreamCategoryInput[] = [];
+            for await (const rows of readListRows(await ask('categories')))
+                categories.push(...(rows as XtreamCategoryInput[]));
+
             openWaitingList(db);
             const keep = waitingListWriter(db, type, categories);
             let listed = 0;
-            for await (const rows of lists.titles()) {
+            for await (const rows of readListRows(await ask('titles'))) {
                 listed += rows.length;
                 keep(rows);
                 await checkpointOperation(control);

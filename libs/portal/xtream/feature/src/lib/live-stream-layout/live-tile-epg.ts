@@ -72,12 +72,6 @@ export interface LiveTileEpg {
      * first image (5-DIRECT-OUVRIR-UNE-CHAINE-DES-TUILES-F4).
      */
     readonly onAboutToOpen: (item: Record<string, unknown>) => void;
-    /**
-     * What is on now on this channel, from what was already heard, its tile
-     * on screen or not; null when that is not known. The provider is never
-     * asked (4.25: a finger slides past channels faster than it answers).
-     */
-    readonly onAir: (channel: Record<string, unknown>) => string | null;
 }
 
 /** The tiles the queue can ask for: a provider stream id, a positive integer. */
@@ -383,18 +377,6 @@ export function injectLiveTileEpg(): LiveTileEpg {
             void injector
                 .get(XtreamFullEpgService)
                 .readAhead(account.id, streamId, epgChannelId);
-        },
-        onAir(channel) {
-            const id = Number(channel['xtream_id']);
-            const heard = isOn()
-                ? (queue.getCached(id) ?? queue.recall(id))
-                : null;
-            const item = heard && pick(heard);
-            const program = item && toSharedEpgProgram(item);
-            // The next one, not begun yet, is not what is on.
-            return program && entryFor(program).progress !== null
-                ? program.title
-                : null;
         },
     };
 }

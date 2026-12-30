@@ -63,14 +63,6 @@ class MockWorkspaceContextPanelComponent {
     readonly showAllCategories = jest.fn();
 }
 
-/** The column's word on its French categories (its own spec tries it). */
-@Component({
-    selector: 'app-french-notice-stub',
-    template: '',
-    changeDetection: ChangeDetectionStrategy.OnPush,
-})
-class FrenchNoticeStubComponent {}
-
 /** The shell's phone query, its answer turned by the test, as a phone turns. */
 class FakeMediaQueryList extends EventTarget {
     constructor(
@@ -410,7 +402,6 @@ describe('WorkspaceShellContextSidebarComponent', () => {
         );
         let phoneQuery: FakeMediaQueryList;
         let layout: CatalogShowcaseLayoutService;
-        const loadNotice = jest.fn(async () => FrenchNoticeStubComponent);
 
         /** Builds the sidebar again: it reads the phone query once built. */
         function hold(upright: boolean): void {
@@ -427,8 +418,6 @@ describe('WorkspaceShellContextSidebarComponent', () => {
             fixture = TestBed.createComponent(
                 WorkspaceShellContextSidebarComponent
             );
-            loadNotice.mockClear();
-            fixture.componentInstance.loadFrenchNotice = loadNotice;
             layout = TestBed.inject(CatalogShowcaseLayoutService);
         }
 
@@ -520,38 +509,6 @@ describe('WorkspaceShellContextSidebarComponent', () => {
             expect(layout.manageCategories()?.enabled()).toBe(true);
             panel.canManageXtreamCategories.set(false);
             expect(layout.manageCategories()?.enabled()).toBe(false);
-        });
-
-        // 4.64: the column says it at its top, which this phone does not show.
-        it('lends the word on its French categories, all hidden: loaded once, never on the PC', async () => {
-            hold(false);
-            openFilms();
-            expect(loadNotice).not.toHaveBeenCalled();
-
-            hold(true);
-            openFilms();
-            // The pills do not wait for it.
-            expect(layout.categories()?.items()).toHaveLength(3);
-            expect(layout.categories()?.notice?.()).toBeNull();
-            await new Promise((resolve) => setTimeout(resolve));
-            const lent = {
-                component: FrenchNoticeStubComponent,
-                inputs: {
-                    provider: 'xtreams',
-                    playlistId: 'pl-1',
-                    section: 'vod',
-                    page: true,
-                },
-            };
-            expect(layout.categories()?.notice?.()).toEqual(lent);
-
-            // Turned and back, there at once: the page does not jump.
-            phoneQuery.turn(false);
-            fixture.detectChanges();
-            phoneQuery.turn(true);
-            fixture.detectChanges();
-            expect(layout.categories()?.notice?.()).toEqual(lent);
-            expect(loadNotice).toHaveBeenCalledTimes(1);
         });
 
         it('takes them back as the phone turns, the showcase leaves or the page goes', () => {

@@ -416,7 +416,7 @@ describe('XtreamCatalogFacadeService', () => {
             expect(service.hiddenTitles.count()).toBe(1);
             expect(
                 JSON.parse(localStorage.getItem('aurora-hidden-titles') ?? '')
-            ).toEqual([{ type: 'vod', name: 'Dune', at: expect.any(Number) }]);
+            ).toEqual([{ type: 'vod', name: 'Dune' }]);
             contentType.set('live');
             expect(service.hiddenTitles.supported()).toBe(false);
             expect(service.hiddenTitles.count()).toBe(0);

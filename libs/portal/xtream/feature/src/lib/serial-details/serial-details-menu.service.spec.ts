@@ -401,7 +401,6 @@ describe('SerialDetailsMenuService', () => {
                         contentXtreamId: 1002,
                         contentType: 'episode',
                         positionSeconds: 640,
-                        durationSeconds: 2600,
                     },
                 })
             );
@@ -412,28 +411,10 @@ describe('SerialDetailsMenuService', () => {
         } finally {
             delete app.AuroraPhone;
         }
-        const film = expect.any(String);
         expect(tell.mock.calls).toEqual([
-            ['openExternal', address, 'La Série S01E02', 0, film],
-            ['openExternal', address, 'La Série S01E02', 640, film],
+            ['openExternal', address, 'La Série S01E02', 0],
+            ['openExternal', address, 'La Série S01E02', 640],
         ]);
-        // What VLC's closing brings back: the episode's place, the series seen.
-        expect(JSON.parse(tell.mock.calls[1][4])).toEqual({
-            url: address,
-            content: {
-                playlistId: 'xtream-1',
-                contentXtreamId: 1002,
-                contentType: 'episode',
-                seriesXtreamId: 103,
-                seasonNumber: 1,
-                episodeNumber: 2,
-            },
-            startSeconds: 640,
-            durationSeconds: 2600,
-            seen: {
-                playedContent: expect.objectContaining({ title: 'La Série' }),
-            },
-        });
     });
 
     it('starts nothing for the old MPV/VLC action', async () => {

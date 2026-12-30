@@ -1,12 +1,14 @@
-import { Injector } from '@angular/core';
+import { InjectionToken, Injector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
     observeContentLanguageChanges,
     PlaylistsService,
-    XTREAM_USER_DATA_KEYS,
+    SettingsStore,
 } from '@iptvnator/services';
-import { observeActivityChanges } from '@iptvnator/services/activity-changes';
-import { PHONE_CATEGORIES_KEY } from '@iptvnator/services/xtream-phone-categories';
+import type {
+    PlaylistBackupExportPayload,
+    PlaylistBackupImportSummary,
+} from '@iptvnator/services/playlist-backup';
 import {
     BackupCryptoError,
     type FirebaseSession,
@@ -15,7 +17,8 @@ import type {
     PhoneBackup,
     PhoneBackupAccount,
     PhoneHeardTitle,
-    PhoneReader,
+    readPhoneBackup,
+    readPhoneHeard,
 } from '@iptvnator/shared/firebase-backup/phone';
 import {
     AURORA_HIDDEN_TITLES_STORAGE_KEY,
@@ -25,42 +28,25 @@ import {
     AURORA_TITLE_LISTS_STORAGE_KEY,
     AURORA_WAITED_SEARCHES_STORAGE_KEY,
     HEARD_FRENCH_PREFIX,
+    Language,
     PHONE_LISTENED_PREFIX,
     type HeardFrenchEntry,
+    type PlaylistBackupEntry,
+    type PlaylistBackupManifestV1,
     type XtreamPlaylistBackupEntry,
 } from '@iptvnator/shared/interfaces';
 import {
-    auroraHomeHiddenMark,
     auroraTitleListsText,
     setAuroraListedTitle,
 } from '@iptvnator/shared/interfaces/aurora-sync';
+import { fileURLToPath } from 'node:url';
 import { of } from 'rxjs';
-import type { PhoneFirebaseConnection } from './phone-firebase';
-import {
-    account,
-    again,
-    backup,
-    connect,
-    connected,
-    DAY,
-    eachOnAFreshPhone,
-    favorite,
-    favoritesHeld,
-    held,
-    hold,
-    importedFile,
-    importText,
-    KEY,
-    listenToNewTitles,
-    readBackup,
-    readHeard,
-    replied,
-    restored,
-    send,
-    sendLists,
-    sendMarks,
-    SIGN_IN,
-} from './test-stubs/phone-backup-reading.stub';
+import type { restoreBackupText } from '../settings/backup-file-import';
+import { settingsHolding } from '../settings/test-stubs/settings-store-holding.stub';
+import type {
+    PhoneFirebaseAnswer,
+    PhoneFirebaseConnection,
+} from './phone-firebase';
 
 /**
  * From the sign-in to the app holding the backup (the mobile app, 4.2): what
@@ -69,17 +55,50 @@ import {
  * `phone-backup-read.spec.ts`); what is joined, in `phone-backup-*.spec.ts`.
  */
 
-const { forgetPhoneFirebase, rereadPhoneFirebase } =
+const readBackup = jest.fn<
+    ReturnType<typeof readPhoneBackup>,
+    Parameters<typeof readPhoneBackup>
+>();
+const readHeard = jest.fn<
+    ReturnType<typeof readPhoneHeard>,
+    Parameters<typeof readPhoneHeard>
+>();
+jest.unstable_mockModule('@iptvnator/shared/firebase-backup/phone', () => ({
+    readPhoneBackup: readBackup,
+    readPhoneHeard: readHeard,
+    phoneHashedSegment: async (id: string) => `hash of ${id}`,
+    phoneKeyText: async (key: CryptoKey) => (key === KEY ? KEY_TEXT : ''),
+    phoneKeyFrom: async (text: string) => (text === KEY_TEXT ? KEY : null),
+}));
+type Known = Readonly<Record<string, HeardFrenchEntry>>;
+type Note = (entries: [string, HeardFrenchEntry][]) => void;
+/** The phone's own listening (4.8): `pwa-pc-recent.spec.ts` tests it. */
+const listenToNewTitles = jest.fn<
+    Promise<(() => Promise<void>) | null>,
+    [string, Known, Note]
+>();
+const PwaXtreamDataSource = new InjectionToken('the phone data source');
+jest.unstable_mockModule('@iptvnator/portal/xtream/data-access', () => ({
+    PWA_CATALOG_RELOAD_GATE: new InjectionToken('gate'),
+    PwaXtreamDataSource,
+    untouched: jest.fn(),
+}));
+const exportBackup = jest.fn<Promise<PlaylistBackupExportPayload>, []>();
+const importText = jest.fn<
+    ReturnType<typeof restoreBackupText>,
+    Parameters<typeof restoreBackupText>
+>();
+const settingsFile = (name: string): string =>
+    fileURLToPath(new URL(`../settings/${name}.ts`, import.meta.url));
+jest.unstable_mockModule(settingsFile('backup-file-export'), () => ({
+    exportAppBackup: exportBackup,
+}));
+jest.unstable_mockModule(settingsFile('backup-file-import'), () => ({
+    restoreBackupText: importText,
+}));
+const { connectPhoneFirebase, forgetPhoneFirebase, rereadPhoneFirebase } =
     await import('./phone-firebase');
 const { readHeardOfTheDay } = await import('./phone-heard');
-const {
-    clearGestures,
-    gesturesOwner,
-    noteGestures,
-    noteLists,
-    waitingGestures,
-} = await import('./phone-gestures');
-const { PhoneSender } = await import('./phone-outgoing');
 
 /** The app's word on its network: what is heavy waits for the Wi-Fi (4.16). */
 const onMobileData = (waits: boolean) =>
@@ -87,6 +106,15 @@ const onMobileData = (waits: boolean) =>
         AuroraPhone: { tell: () => undefined, network: { waits } },
     });
 
+const DAY = Date.parse('2026-12-20T10:00:00.000Z');
+const SIGN_IN = {
+    apiKey: 'fake-key',
+    databaseUrl: 'https://fake-default-rtdb.firebasedatabase.app',
+    email: 'hugo@example.test',
+    password: 'secret-phrase',
+};
+const KEY = { name: 'the key' } as unknown as CryptoKey;
+const KEY_TEXT = 'the key, as text';
 /** The PC window's lists, by their name in the backup (4.6). */
 const SHEET = `${AURORA_SHEET_CHOICE_KEY_PREFIX}film-1`;
 const LISTS: Record<string, string> = {
@@ -107,8 +135,137 @@ const LISTS: Record<string, string> = {
     sheetChoices: JSON.stringify([[SHEET, '{"tmdbId":438631}']]),
 };
 
+const favorite = (id: number): PhoneBackupAccount['children'][number] => ({
+    kind: 'favorite',
+    type: 'movie',
+    id: String(id),
+    at: DAY,
+    value: { title: `Film ${id}`, added_at: '2026-12-20 10:00:00' },
+});
+const account = (...favorites: readonly number[]): PhoneBackupAccount => ({
+    id: 'account-1',
+    at: DAY,
+    value: {
+        name: 'Compte 1',
+        type: 'xtream',
+        serverUrl: 'http://srv.example',
+        username: 'hugo',
+        password: 'secret',
+    },
+    lists: null,
+    children: favorites.map(favorite),
+});
+const backup = (over: Partial<PhoneBackup> = {}): PhoneBackup => ({
+    key: KEY,
+    accounts: [account(1)],
+    deletedAccounts: new Map(),
+    settings: [],
+    pins: [],
+    damaged: 0,
+    ...over,
+});
+
 describe('The phone reads its Firebase backup', () => {
-    eachOnAFreshPhone();
+    let send: jest.Mock<Promise<unknown>, [string, RequestInit]>;
+    /** What the app holds: the import writes it, the export gives it. */
+    let held: PlaylistBackupEntry[];
+    const realFetch = globalThis.fetch;
+
+    beforeEach(() => {
+        localStorage.clear();
+        held = [];
+        send = jest.fn((_url: string, _init: RequestInit) =>
+            replied(200, {
+                localId: 'uid-1',
+                email: SIGN_IN.email,
+                idToken: 'id-token',
+                refreshToken: 'refresh-token',
+                expiresIn: '3600',
+            })
+        );
+        globalThis.fetch = send as unknown as typeof fetch;
+        readBackup.mockReset().mockResolvedValue(backup());
+        listenToNewTitles.mockReset().mockResolvedValue(null);
+        exportBackup.mockReset().mockImplementation(async () => ({
+            defaultFileName: 'backup.json',
+            json: '',
+            manifest: { playlists: held } as PlaylistBackupManifestV1,
+        }));
+        importText.mockReset().mockImplementation(async (_, json) => {
+            const { playlists } = JSON.parse(json) as PlaylistBackupManifestV1;
+            held = playlists;
+            return restored({ imported: playlists.length });
+        });
+        TestBed.configureTestingModule({
+            providers: [
+                {
+                    provide: PwaXtreamDataSource,
+                    useValue: { listenToNewTitles },
+                },
+                {
+                    provide: SettingsStore,
+                    useValue: settingsHolding(() => Language.FRENCH),
+                },
+                {
+                    // Typed by hand on the phone: another id, the same account.
+                    provide: PlaylistsService,
+                    useValue: {
+                        getAllPlaylists: () =>
+                            of([
+                                { _id: 'list', url: 'http://srv.example/m3u' },
+                                {
+                                    _id: 'phone-1',
+                                    serverUrl: 'HTTP://srv.example/',
+                                    username: 'hugo',
+                                },
+                            ]),
+                    },
+                },
+            ],
+        });
+    });
+
+    afterEach(() => {
+        globalThis.fetch = realFetch;
+    });
+
+    const replied = (status: number, body: unknown) =>
+        Promise.resolve({
+            status,
+            ok: status === 200,
+            text: () => Promise.resolve(JSON.stringify(body)),
+        });
+    const restored = (summary: Partial<PlaylistBackupImportSummary>) => ({
+        freshInstall: false,
+        summary: {
+            imported: 0,
+            merged: 0,
+            skipped: 0,
+            failed: 0,
+            errors: [],
+            ...summary,
+        },
+    });
+
+    const connect = (): Promise<PhoneFirebaseAnswer> =>
+        connectPhoneFirebase(TestBed.inject(Injector), SIGN_IN);
+    async function connected(): Promise<PhoneFirebaseConnection> {
+        const answer = await connect();
+        if (!answer.ok) throw new Error(answer.error);
+        // As the phone's vault gives it back (4.3): a text, no password in it.
+        const kept = JSON.stringify(answer.connection);
+        expect(kept).toContain(KEY_TEXT);
+        expect(kept).not.toContain(SIGN_IN.password);
+        return JSON.parse(kept) as PhoneFirebaseConnection;
+    }
+    const again = (connection: PhoneFirebaseConnection) =>
+        rereadPhoneFirebase(TestBed.inject(Injector), SIGN_IN, connection);
+    const importedFile = (call = 0): PlaylistBackupManifestV1 =>
+        JSON.parse(importText.mock.calls[call][1]) as PlaylistBackupManifestV1;
+    const favoritesHeld = (): number[] =>
+        (held[0] as XtreamPlaylistBackupEntry).userState.favorites.map(
+            ({ xtreamId }) => xtreamId
+        );
 
     it('signs in, reads with the password, and gives it all to the import', async () => {
         readBackup.mockResolvedValue(
@@ -178,32 +335,6 @@ describe('The phone reads its Firebase backup', () => {
         expect(readBackup.mock.calls[1][2]).toBe(KEY);
         // The session is still good: no second sign-in.
         expect(send).toHaveBeenCalledTimes(1);
-
-        // DEFAUT-TELEPHONE-CHAINE-MASQUEE-AU-PC-RESTE-F1 (Hugo, 29 Dec 2026 at
-        // 20:32): it had taken an empty list, and refused each one since. A
-        // channel hidden on his PC, then shown again, is so here.
-        for (const entries of [
-            [],
-            [{ type: 'live', name: 'FR - TF1', at: 10 }],
-            [{ off: 'live', name: 'FR - TF1', at: 20 }],
-        ]) {
-            const text = JSON.stringify(entries);
-            readBackup.mockResolvedValue(
-                backup({
-                    settings: [
-                        {
-                            name: 'lists.hiddenTitles',
-                            at: DAY,
-                            json: JSON.stringify(text),
-                        },
-                    ],
-                })
-            );
-            expect(await again(connection)).toMatchObject({ outcome: 'same' });
-            expect(localStorage.getItem(AURORA_HIDDEN_TITLES_STORAGE_KEY)).toBe(
-                text
-            );
-        }
         expect(importText).toHaveBeenCalledTimes(1);
     });
 
@@ -211,7 +342,7 @@ describe('The phone reads its Firebase backup', () => {
         readBackup.mockResolvedValue(backup({ accounts: [account(1, 2)] }));
         const connection = await connected();
         const entry = held[0] as XtreamPlaylistBackupEntry;
-        hold([
+        held = [
             {
                 ...entry,
                 userState: {
@@ -219,7 +350,7 @@ describe('The phone reads its Firebase backup', () => {
                     favorites: entry.userState.favorites.slice(1),
                 },
             },
-        ]);
+        ];
         const left = favoritesHeld();
         expect(await again(connection)).toMatchObject({ outcome: 'same' });
         expect(favoritesHeld()).toEqual(left);
@@ -228,62 +359,6 @@ describe('The phone reads its Firebase backup', () => {
         forgetPhoneFirebase(connection);
         expect(await again(connection)).toMatchObject({ outcome: 'taken' });
         expect(favoritesHeld().sort()).toEqual([1, 2]);
-    });
-
-    // 4.65: read at each opening, taken a moment later.
-    it('takes only when it may, with what he did meanwhile, and the open pages show it', async () => {
-        const connection = await connected();
-        const pages = [
-            'iptvnator-favorites-changed',
-            'iptvnator-history-changed',
-        ];
-        const told: string[] = [];
-        const hear = ({ type }: Event) => told.push(type);
-        for (const page of pages) window.addEventListener(page, hear);
-        const stop = observeActivityChanges(() => told.push('positions'));
-        const mayTake = jest.fn(async () => true);
-        const asked = () =>
-            rereadPhoneFirebase(
-                TestBed.inject(Injector),
-                SIGN_IN,
-                connection,
-                mayTake
-            );
-        try {
-            readBackup.mockResolvedValue(backup({ accounts: [account(1, 2)] }));
-            mayTake.mockResolvedValueOnce(false);
-            expect(await asked()).toEqual({ ok: false, error: 'not-taken' });
-            expect(importText).toHaveBeenCalledTimes(1);
-
-            // The import replaces what the app holds: his own is in it.
-            mayTake.mockImplementationOnce(async () => {
-                const entry = held[0] as XtreamPlaylistBackupEntry;
-                const { favorites } = entry.userState;
-                const mine = { ...favorites[0], xtreamId: 3 };
-                hold([
-                    {
-                        ...entry,
-                        userState: {
-                            ...entry.userState,
-                            favorites: [...favorites, mine],
-                        },
-                    },
-                ]);
-                return true;
-            });
-            expect(told).toEqual([]);
-            expect(await asked()).toMatchObject({ outcome: 'taken' });
-            expect(favoritesHeld().sort()).toEqual([1, 2, 3]);
-            expect(importText.mock.calls[1][2]).toEqual({ inPlace: true });
-            expect(told).toEqual([...pages, 'positions']);
-
-            // Nothing new: no page reads anything again.
-            expect(await asked()).toMatchObject({ outcome: 'same' });
-            expect(told).toHaveLength(3);
-        } finally {
-            stop();
-            for (const page of pages) window.removeEventListener(page, hear);
-        }
     });
 
     it('takes the source he pinned for a film on a PC: one pin a film, the latest of both sides (4.34)', async () => {
@@ -323,12 +398,9 @@ describe('The phone reads its Firebase backup', () => {
             const answer = await again(connection);
             const written = entries();
             // The import leaves alone an account its file does not name.
-            hold(
-                before.map(
-                    (entry) =>
-                        written.find((it) => urlOf(it) === urlOf(entry)) ??
-                        entry
-                )
+            held = before.map(
+                (entry) =>
+                    written.find((it) => urlOf(it) === urlOf(entry)) ?? entry
             );
             return [answer.ok && answer.outcome, ...pinsHeld()];
         };
@@ -337,15 +409,13 @@ describe('The phone reads its Firebase backup', () => {
             place: number,
             ...sourcePins: ReturnType<typeof own>[]
         ) => {
-            hold(
-                entries().map((entry, i) =>
-                    i === place
-                        ? {
-                              ...entry,
-                              userState: { ...entry.userState, sourcePins },
-                          }
-                        : entry
-                )
+            held = entries().map((entry, i) =>
+                i === place
+                    ? {
+                          ...entry,
+                          userState: { ...entry.userState, sourcePins },
+                      }
+                    : entry
             );
         };
 
@@ -645,584 +715,6 @@ describe('The phone reads its Firebase backup', () => {
         expect(answer).toMatchObject({
             ok: true,
             connection: { session: { idToken: 'new-id-token' } },
-        });
-    });
-
-    // 5.1: what he does on his PCs comes while the app is on screen.
-    it('reads what it heard before the network, and says once the app has it, an account refused too', async () => {
-        const connection = await connected();
-        const heard: PhoneReader = { read: jest.fn() };
-        const taken = jest.fn();
-        const asked = (may: boolean) =>
-            rereadPhoneFirebase(
-                TestBed.inject(Injector),
-                SIGN_IN,
-                connection,
-                async () => may,
-                () => ({ client: heard, taken })
-            );
-        readBackup.mockResolvedValue(backup({ accounts: [account(1, 2)] }));
-        await asked(false);
-        expect(readBackup.mock.calls[1][0]).toBe(heard);
-        expect(taken).not.toHaveBeenCalled();
-        importText.mockResolvedValue(restored({ failed: 1 }));
-        expect(await asked(true)).toMatchObject({ outcome: 'partly' });
-        expect(taken).toHaveBeenCalledTimes(1);
-    });
-
-    // 5.1: what he does on this phone leaves for the backup.
-    describe('and what he did on this phone', () => {
-        type Child = PhoneBackupAccount['children'][number];
-        const HOUR = 3_600_000;
-        const OWNER = gesturesOwner(SIGN_IN);
-        const iso = (at: number): string => new Date(at).toISOString();
-        /** As a PC writes it: UTC, to the second. */
-        const pcText = (at: number): string =>
-            iso(at).slice(0, 19).replace('T', ' ');
-        const says = (...children: readonly Child[]) =>
-            readBackup.mockResolvedValue(
-                backup({ accounts: [{ ...account(), children }] })
-            );
-        /** Channels hidden by hand at `at`, as the app keeps them. */
-        const hiddenText = (at: number, ...names: readonly string[]): string =>
-            JSON.stringify(names.map((name) => ({ type: 'live', name, at })));
-        const AHEAD = 90_000;
-        /** Firebase says its clock, and that his key is the right one. */
-        const answers = () =>
-            send
-                .mockReset()
-                .mockImplementation((url) =>
-                    replied(
-                        200,
-                        url.includes('/clock/')
-                            ? Date.now() + AHEAD
-                            : url.includes('/backupKey/')
-                              ? 'the check'
-                              : null
-                    )
-                );
-        const change = (
-            over: Partial<XtreamPlaylistBackupEntry['userState']>
-        ): XtreamPlaylistBackupEntry => {
-            const entry = held[0] as XtreamPlaylistBackupEntry;
-            hold([{ ...entry, userState: { ...entry.userState, ...over } }]);
-            return entry;
-        };
-
-        it('keeps off what he took off here, and shown a category he shows again, all still waiting, until a PC says otherwise', async () => {
-            const hides = (at: number): Child => ({
-                ...{ kind: 'category', type: 'live', id: '7', at },
-                value: { type: 'live', xtream_id: 7, hidden: 1 },
-            });
-            const hiddenHeld = () => change({}).userState.hiddenCategories;
-            const seventh = { categoryType: 'live' as const, xtreamId: 7 };
-            says(favorite(1), favorite(2), hides(DAY));
-            const connection = await connected();
-            expect(hiddenHeld()).toEqual([seventh]);
-            const { exportedId, userState } = change({});
-            change({
-                favorites: userState.favorites.filter(
-                    ({ xtreamId }) => xtreamId !== 1
-                ),
-                hiddenCategories: [],
-            });
-            const did = (
-                key: string,
-                before: readonly unknown[],
-                after: readonly unknown[]
-            ) =>
-                noteGestures(
-                    OWNER,
-                    {
-                        key,
-                        before: { [exportedId]: before },
-                        after: { [exportedId]: after },
-                    },
-                    DAY + 2 * HOUR
-                );
-            const { favorites } = XTREAM_USER_DATA_KEYS;
-            did(favorites, ['movie:1', 'movie:2'], ['movie:2']);
-            did(PHONE_CATEGORIES_KEY, [seventh], []);
-
-            // Touched on a PC, but before he did.
-            const touched = (at: number) =>
-                says({ ...favorite(1), at }, favorite(2), hides(at));
-            touched(DAY + HOUR);
-            expect(await again(connection)).toMatchObject({ outcome: 'same' });
-            expect(favoritesHeld()).toEqual([2]);
-            expect(hiddenHeld()).toEqual([]);
-            touched(DAY + 3 * HOUR);
-            expect(await again(connection)).toMatchObject({ outcome: 'taken' });
-            expect(favoritesHeld().sort()).toEqual([1, 2]);
-            expect(hiddenHeld()).toEqual([seventh]);
-
-            // Shown again on a PC, then hidden here with no room to note it:
-            // the next reading finds it.
-            clearGestures(OWNER, waitingGestures(OWNER));
-            const shown = { type: 'live', xtream_id: 7, hidden: 0 };
-            says(favorite(1), favorite(2), {
-                ...hides(DAY + 4 * HOUR),
-                value: shown,
-            });
-            await again(connection);
-            expect(hiddenHeld()).toEqual([]);
-            change({ hiddenCategories: [seventh] });
-            await again(connection);
-            expect(waitingGestures(OWNER)).toEqual([
-                expect.objectContaining({ kind: 'category', id: '7' }),
-            ]);
-        });
-
-        it('leaves a list that says more than the backup just read, never than an older reading of it', async () => {
-            const connection = await connected();
-            const hiddenThere = (...names: readonly string[]) =>
-                readBackup.mockResolvedValue(
-                    backup({
-                        settings: [
-                            {
-                                name: 'lists.hiddenTitles',
-                                at: DAY,
-                                json: JSON.stringify(hiddenText(10, ...names)),
-                            },
-                        ],
-                    })
-                );
-            const waiting = async (kept: boolean) => {
-                await rereadPhoneFirebase(
-                    TestBed.inject(Injector),
-                    SIGN_IN,
-                    connection,
-                    undefined,
-                    (client) => ({ client, kept, taken: () => undefined })
-                );
-                return waitingGestures(OWNER).map(({ kind, id }) => [kind, id]);
-            };
-            localStorage.setItem(
-                AURORA_HIDDEN_TITLES_STORAGE_KEY,
-                hiddenText(10, 'FR - TF1', 'FR - M6')
-            );
-            hiddenThere('FR - TF1');
-            expect(await waiting(true)).toEqual([]);
-            expect(await waiting(false)).toEqual([['list', 'hiddenTitles']]);
-
-            // The backup has it all: nothing more to say.
-            clearGestures(OWNER, waitingGestures(OWNER));
-            hiddenThere('FR - TF1', 'FR - M6', 'FR - W9');
-            expect(await waiting(false)).toEqual([]);
-            expect(localStorage.getItem(AURORA_HIDDEN_TITLES_STORAGE_KEY)).toBe(
-                hiddenText(10, 'FR - TF1', 'FR - M6', 'FR - W9')
-            );
-        });
-
-        it('leaves what the backup has not, or older, at its own date, and only once', async () => {
-            const recent = (at: number): Child => ({
-                kind: 'recent',
-                type: 'movie',
-                id: '6',
-                at,
-                value: { title: 'Film 6', viewed_at: pcText(at) },
-            });
-            const place: Child = {
-                kind: 'position',
-                type: 'vod',
-                id: '7',
-                at: DAY,
-                value: { position_seconds: 90, updated_at: pcText(DAY) },
-            };
-            const waiting = () =>
-                waitingGestures(OWNER).map(({ op, kind, id, changedAt }) => [
-                    op,
-                    kind,
-                    id,
-                    changedAt,
-                ]);
-            const VIEWED = DAY + HOUR + 345;
-            const connection = await connected();
-            change({
-                // Added here before this phone knew the backup: no date.
-                favorites: [
-                    { contentType: 'movie', xtreamId: 1 },
-                    { contentType: 'movie', xtreamId: 5 },
-                ],
-                recentlyViewed: [
-                    {
-                        contentType: 'movie',
-                        xtreamId: 6,
-                        viewedAt: iso(VIEWED),
-                    },
-                ],
-                playbackPositions: [
-                    {
-                        contentType: 'vod',
-                        contentXtreamId: 7,
-                        positionSeconds: 90,
-                        updatedAt: iso(DAY),
-                    },
-                ],
-            });
-
-            says(favorite(1), recent(DAY), place);
-            expect(await again(connection)).toMatchObject({ outcome: 'same' });
-            expect(waiting()).toEqual([
-                ['put', 'favorite', '5', expect.any(Number)],
-                ['put', 'recent', '6', VIEWED],
-            ]);
-
-            // Sent: the backup says it back, to the second.
-            clearGestures(OWNER, waitingGestures(OWNER));
-            const added = DAY + 2 * HOUR;
-            const fifth: Child = {
-                ...favorite(5),
-                at: added,
-                value: { title: 'Film 5', added_at: pcText(added) },
-            };
-            says(favorite(1), fifth, recent(VIEWED), place);
-            expect(await again(connection)).toMatchObject({ outcome: 'same' });
-            expect(waiting()).toEqual([]);
-
-            // Dated since: taken off on a PC, they go here too.
-            const off = { at: DAY + 3 * HOUR, value: null };
-            says(
-                { ...favorite(1), ...off },
-                { ...fifth, ...off },
-                recent(VIEWED),
-                place
-            );
-            expect(await again(connection)).toMatchObject({ outcome: 'taken' });
-            expect(favoritesHeld()).toEqual([]);
-            expect(waiting()).toEqual([]);
-        });
-
-        it('sends it where the backup has the account, by Firebase’s clock, until he signs out', async () => {
-            const connection = await connected();
-            const here = [
-                { _id: 'phone-1', serverUrl: 'http://srv.example' },
-                // Added on this phone: the backup does not know it yet.
-                { _id: 'new', serverUrl: 'http://other.example' },
-            ].map((one) => ({ ...one, username: 'hugo' }));
-            jest.spyOn(
-                TestBed.inject(PlaylistsService),
-                'getAllPlaylists'
-            ).mockReturnValue(of(here) as never);
-            answers();
-            sendMarks.mockReset();
-            let now: PhoneFirebaseConnection | null = connection;
-            const refused = jest.fn();
-            const sender = new PhoneSender(
-                OWNER,
-                TestBed.inject(Injector),
-                SIGN_IN,
-                {
-                    connection: () => now,
-                    onSession: () => undefined,
-                    onRefused: refused,
-                    // What his PCs' streams said, while the app is on screen.
-                    heard: () => ({
-                        read: jest.fn().mockResolvedValue({ value: DAY }),
-                    }),
-                }
-            );
-            // Nothing waits: Firebase is asked nothing.
-            await sender.flush();
-            expect(send).not.toHaveBeenCalled();
-
-            const adds = (playlistId: string, ...ids: readonly number[]) =>
-                noteGestures(
-                    OWNER,
-                    {
-                        key: XTREAM_USER_DATA_KEYS.favorites,
-                        before: {},
-                        after: { [playlistId]: ids.map((id) => `movie:${id}`) },
-                    },
-                    DAY
-                );
-            adds('phone-1', 1, 2);
-            adds('new', 3);
-            adds('left this phone', 4);
-            const keep = (key: string, ofPhone: unknown) =>
-                localStorage.setItem(
-                    key,
-                    JSON.stringify({ 'phone-1': ofPhone })
-                );
-            keep(XTREAM_USER_DATA_KEYS.favorites, ['movie:1', 'movie:2']);
-            // The second one's name is not known yet.
-            keep(XTREAM_USER_DATA_KEYS.collectionItems, {
-                'movie:1': { type: 'movie', xtream_id: 1, title: 'Film 1' },
-            });
-            const left = () =>
-                waitingGestures(OWNER).map(({ playlistId, id }) =>
-                    [playlistId, id].join(' ')
-                );
-
-            // Judged outside: a send that throws is taken for a failure.
-            const told: Record<string, unknown> = {};
-            sendMarks.mockImplementationOnce(async (deps) => {
-                const marks = deps.marks();
-                told['places'] = marks.map(({ account, id }) => [account, id]);
-                told['values'] = marks.map((mark) => deps.valueOf(mark));
-                told['device'] = deps.deviceId;
-                told['clock'] = deps.clockOffsetMs;
-                told['there'] = (
-                    await deps.client.read(deps.session, [])
-                ).value;
-                told['key'] = await deps.checkKey?.(deps.session, true);
-                const before = deps.stopped?.();
-                await deps.clearMarks(marks);
-                now = null;
-                told['stopped'] = [before, deps.stopped?.()];
-                return { sent: 1, skipped: 0, left: false, error: null };
-            });
-            await sender.flush();
-            expect(sendMarks).toHaveBeenCalledTimes(1);
-            expect(told).toEqual({
-                places: [['hash of account-1', '1']],
-                values: [
-                    expect.objectContaining({
-                        title: 'Film 1',
-                        added_at: pcText(DAY),
-                    }),
-                ],
-                device: expect.stringMatching(/^phone-./),
-                clock: expect.any(Number),
-                there: DAY,
-                key: expect.objectContaining({ right: true }),
-                stopped: [false, true],
-            });
-            expect(Math.abs(Number(told['clock']) - AHEAD)).toBeLessThan(5_000);
-            expect(left()).toEqual(['phone-1 2', 'new 3']);
-
-            // Signed out: what is left stays here.
-            adds('phone-1', 1);
-            await sender.flush();
-            expect(sendMarks).toHaveBeenCalledTimes(1);
-
-            // His password changed on a PC: said once, and nothing more leaves.
-            now = connection;
-            sendMarks.mockResolvedValue({
-                ...{ sent: 0, skipped: 0, left: true },
-                error: 'unreadable',
-            });
-            await sender.flush();
-            expect(refused.mock.calls).toEqual([['unreadable']]);
-            await sender.flush();
-            expect(sendMarks).toHaveBeenCalledTimes(2);
-            expect(left()).toEqual(['phone-1 2', 'new 3', 'phone-1 1']);
-        });
-
-        it('then sends his lists, joined with the backup’s, once his titles left', async () => {
-            const connection = await connected();
-            answers();
-            const mine = hiddenText(10, 'FR - TF1');
-            localStorage.setItem(AURORA_HIDDEN_TITLES_STORAGE_KEY, mine);
-            noteLists(OWNER, ['hiddenTitles'], DAY);
-            const done = { sent: 0, skipped: 0, left: false, error: null };
-            const order: string[] = [];
-            const told: Record<string, unknown> = {};
-            sendMarks.mockReset().mockImplementation(async () => {
-                order.push('titles');
-                return done;
-            });
-            sendLists.mockReset().mockImplementation(async (deps) => {
-                order.push('lists');
-                const marks = deps.marks();
-                const [mark] = marks;
-                told['names'] = marks.map((one) => deps.nameOf(one));
-                told['texts'] = [null, hiddenText(5, 'FR - M6'), mine].map(
-                    (theirs) => deps.joined(mark, theirs)
-                );
-                told['sealed'] = deps.key === KEY;
-                told['key'] = await deps.checkKey?.(deps.session, true);
-                await deps.clearMarks(marks);
-                return done;
-            });
-            const sender = new PhoneSender(
-                OWNER,
-                TestBed.inject(Injector),
-                SIGN_IN,
-                {
-                    connection: () => connection,
-                    onSession: () => undefined,
-                    onRefused: () => undefined,
-                }
-            );
-            // The network fell on his titles: his lists wait with them.
-            sendMarks.mockResolvedValueOnce({
-                ...{ sent: 0, skipped: 0, left: true },
-                error: 'offline',
-            });
-            await sender.flush();
-            expect(sendLists).not.toHaveBeenCalled();
-            await sender.flush();
-            sender.stop();
-            expect(order).toEqual(['titles', 'lists']);
-            expect(told).toEqual({
-                names: ['lists.hiddenTitles'],
-                texts: [
-                    mine,
-                    JSON.stringify([
-                        { type: 'live', name: 'FR - M6', at: 5 },
-                        { type: 'live', name: 'FR - TF1', at: 10 },
-                    ]),
-                    null,
-                ],
-                sealed: true,
-                key: expect.objectContaining({ right: true }),
-            });
-            expect(waitingGestures(OWNER)).toEqual([]);
-        });
-
-        // Typed here before « Se connecter », an account has another id than
-        // on his PCs: a film put in « À voir plus tard » was on one side only.
-        it('names an account in his lists as each side does, and leaves out one the backup has not', async () => {
-            const connection = await connected();
-            const [ofPc] = held as XtreamPlaylistBackupEntry[];
-            const other = {
-                ...ofPc.connection,
-                serverUrl: 'http://other.example',
-            };
-            hold([
-                { ...ofPc, exportedId: 'phone-1' },
-                { ...ofPc, exportedId: 'new', connection: other },
-            ]);
-            jest.spyOn(
-                TestBed.inject(PlaylistsService),
-                'getAllPlaylists'
-            ).mockReturnValue(
-                of([
-                    {
-                        ...{ _id: 'phone-1', username: 'hugo' },
-                        serverUrl: 'http://srv.example',
-                    },
-                    {
-                        ...{ _id: 'new', username: 'hugo' },
-                        serverUrl: 'http://other.example',
-                    },
-                ]) as never
-            );
-            /** The three lists that name accounts, one film each time. */
-            const naming = (
-                ...films: readonly (readonly [string, number])[]
-            ): Record<string, string> => ({
-                homeHidden: JSON.stringify(
-                    films.map(([account, id]) =>
-                        auroraHomeHiddenMark(account, `movie:${id}`, 1_000 + id)
-                    )
-                ),
-                titleLists: auroraTitleListsText([
-                    {
-                        ...{ id: 'later', name: '', made: 0, named: 0 },
-                        titles: films.map(([account, id]) => ({
-                            account,
-                            type: 'movie' as const,
-                            id: String(id),
-                            name: `Film ${id}`,
-                            at: 1_000 + id,
-                        })),
-                    },
-                ]),
-                waitedSearches: JSON.stringify(
-                    films.map(([playlistId, id]) => ({
-                        term: `film ${id}`,
-                        playlistId,
-                        since: 1_000 + id,
-                    }))
-                ),
-            });
-            const keys: Record<string, string> = {
-                homeHidden: AURORA_HOME_HIDDEN_STORAGE_KEY,
-                titleLists: AURORA_TITLE_LISTS_STORAGE_KEY,
-                waitedSearches: AURORA_WAITED_SEARCHES_STORAGE_KEY,
-            };
-            const names = Object.keys(keys);
-            /** Whatever the order of a list's entries. */
-            const parts = (texts: Record<string, string | null>) =>
-                names.map((name) =>
-                    (JSON.parse(texts[name] ?? '[]') as unknown[])
-                        .map((one) => JSON.stringify(one))
-                        .sort()
-                );
-            const kept = () => {
-                const texts: Record<string, string | null> = {};
-                for (const name of names)
-                    texts[name] = localStorage.getItem(keys[name]);
-                return parts(texts);
-            };
-            const there = naming(['account-1', 1]);
-            readBackup.mockResolvedValue(
-                backup({
-                    settings: names.map((name) => ({
-                        name: `lists.${name}`,
-                        at: DAY,
-                        json: JSON.stringify(there[name]),
-                    })),
-                })
-            );
-            await again(connection);
-            expect(kept()).toEqual(parts(naming(['phone-1', 1])));
-            expect(waitingGestures(OWNER)).toEqual([]);
-
-            // The last two were taken before this, under the PC's id; the
-            // second film is here under both.
-            const mine = naming(
-                ['phone-1', 1],
-                ['phone-1', 2],
-                ['new', 3],
-                ['account-1', 4],
-                ['account-1', 2]
-            );
-            for (const name of names)
-                localStorage.setItem(keys[name], mine[name]);
-            await again(connection);
-            expect(kept()).toEqual(
-                parts(
-                    naming(
-                        ['phone-1', 1],
-                        ['phone-1', 2],
-                        ['new', 3],
-                        ['phone-1', 4]
-                    )
-                )
-            );
-            expect(waitingGestures(OWNER).map(({ id }) => id)).toEqual(names);
-
-            answers();
-            const done = { sent: 0, skipped: 0, left: false, error: null };
-            sendMarks.mockReset().mockResolvedValue(done);
-            const texts: Record<string, string | null>[] = [];
-            sendLists.mockReset().mockImplementation(async (deps) => {
-                const marks = deps.marks();
-                const joinedWith = (theirs: Record<string, string | null>) => {
-                    const joined: Record<string, string | null> = {};
-                    for (const mark of marks) {
-                        const name = deps.nameOf(mark).slice('lists.'.length);
-                        joined[name] = deps.joined(mark, theirs[name]);
-                    }
-                    return joined;
-                };
-                const sent = joinedWith(there);
-                texts.push(sent, joinedWith(sent));
-                await deps.clearMarks(marks);
-                return done;
-            });
-            const sender = new PhoneSender(
-                OWNER,
-                TestBed.inject(Injector),
-                SIGN_IN,
-                {
-                    connection: () => connection,
-                    onSession: () => undefined,
-                    onRefused: () => undefined,
-                }
-            );
-            await sender.flush();
-            sender.stop();
-            expect(parts(texts[0])).toEqual(
-                parts(
-                    naming(['account-1', 1], ['account-1', 2], ['account-1', 4])
-                )
-            );
-            // Then the backup says it all: the film of « new » still waits.
-            expect(Object.values(texts[1])).toEqual([null, null, null]);
         });
     });
 });

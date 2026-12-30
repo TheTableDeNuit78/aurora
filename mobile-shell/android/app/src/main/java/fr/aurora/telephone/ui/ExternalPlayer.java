@@ -14,7 +14,6 @@ import fr.aurora.telephone.backend.DiagnosticRedactor;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Consumer;
 
 /** Hands a stream URL to an installed video player (VLC, Kodi, MX Player, ...). */
 public final class ExternalPlayer {
@@ -41,6 +40,7 @@ public final class ExternalPlayer {
         intent.setDataAndType(Uri.parse(url), "video/*");
         intent.putExtra(Intent.EXTRA_TITLE, title);
         intent.putExtra("title", title);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         return intent;
     }
 
@@ -71,20 +71,17 @@ public final class ExternalPlayer {
     /**
      * @param startSeconds where the film goes on; 0: the other player starts it as it wants, from its
      *     own memory of it too.
-     * @param launch how it leaves: an answer awaited ({@link OtherPlayerActivity}) or not ({@link OtherPlayer}).
      * @return true when a player was launched.
      */
-    static boolean open(Context context, String url, String title, double startSeconds, String preferredPackage, Consumer<Intent> launch) {
+    public static boolean open(Context context, String url, String title, double startSeconds, String preferredPackage) {
         Intent intent = viewIntent(url, title == null ? "" : title);
         // VLC and MX Player read the same one, in milliseconds, an int and not a long: MX Player takes
         // nothing else, and VLC looks for an int after a long (VideoPlayerActivity.loadMedia).
         int startMs = (int) (startSeconds * 1000);
         if (startMs > 0) intent.putExtra("position", startMs);
         if (preferredPackage != null && !preferredPackage.isEmpty()) intent.setPackage(preferredPackage);
-        // He does not leave the app for another: no small window of ours over that player (SmallWindow).
-        intent.addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION);
         try {
-            launch.accept(intent);
+            context.startActivity(intent);
             return true;
         } catch (RuntimeException e) {
             // ActivityNotFoundException, but also SecurityException (the player's activity is no
@@ -94,7 +91,7 @@ public final class ExternalPlayer {
                 // The preferred app is gone or refuses: fall back to the system chooser.
                 intent.setPackage(null);
                 try {
-                    launch.accept(intent);
+                    context.startActivity(intent);
                     return true;
                 } catch (RuntimeException ignored) {
                     // handled below

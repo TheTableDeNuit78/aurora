@@ -173,7 +173,6 @@
          window.electron). 3R-FIREBASE-COMPTE-ENVOI-AUTO-F1: on a PC not
          connected yet, it offers this section's import, greyed as it. -->
     <app-settings-firebase-backup
-        #firebase
         [importDisabled]="
             unavailable() || isRemovingAllPlaylists() || isBackupBusy()
         "
@@ -181,35 +180,6 @@
         [importSummary]="importSummary()"
         (importBackup)="importData.emit()"
     />
-
-    <!-- The phone is gone (the mobile app, 5.3): on the PC only, right under
-         the card whose password cuts that phone off. What is to be set up
-         beforehand always shows; what to do then opens. -->
-    @if (firebase.available) {
-        <section class="settings-section" id="lost-phone">
-            <div class="settings-section__header">
-                <h3>{{ 'SETTINGS.LOST_PHONE.SECTION' | translate }}</h3>
-            </div>
-            <div class="settings-card">
-                <div
-                    class="setting-item lost-phone"
-                    data-setting-id="lost-phone"
-                >
-                    <div class="setting-item__meta">
-                        <h4>{{ 'SETTINGS.LOST_PHONE.TITLE' | translate }}</h4>
-                        <p>
-                            {{ 'SETTINGS.LOST_PHONE.DESCRIPTION' | translate }}
-                        </p>
-                    </div>
-                    <app-settings-lost-phone
-                        [canChangePassword]="firebase.canChangePassword()"
-                        [busy]="firebase.busy() || firebase.askingSignOut()"
-                        (changePassword)="firebase.leadToPassword()"
-                    />
-                </div>
-            </div>
-        </section>
-    }
 
     <!-- The former Reset page: one destructive action, so it is this
          page's last card rather than a page of its own. Never on a phone

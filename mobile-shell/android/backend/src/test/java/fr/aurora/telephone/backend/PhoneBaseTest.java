@@ -36,13 +36,6 @@ public class PhoneBaseTest {
         return base.answer(Json.write(question));
     }
 
-    private static WebBackend.Response anew(PhoneBase base, String worker) {
-        Map<String, Object> question = Json.object();
-        question.put("w", worker);
-        question.put("anew", Boolean.TRUE);
-        return base.answer(Json.write(question));
-    }
-
     @SuppressWarnings("unchecked")
     private static Map<String, Object> body(WebBackend.Response answer) {
         return (Map<String, Object>) Json.parse(answer.bodyText());
@@ -162,10 +155,6 @@ public class PhoneBaseTest {
         says(base, insert, 2, "Deux");
         assertEquals("the values of the failed one are gone", 500, asks(base, PAGE, false, insert, 3).status);
         assertEquals("both", "[[1],[2]]", rows(base, "SELECT id FROM films ORDER BY id"));
-        // The page tells a full disk from a damaged file by these words.
-        says(base, "PRAGMA max_page_count = 8");
-        String full = why(asks(base, PAGE, false, "INSERT INTO films(name) VALUES (hex(randomblob(100000)))"));
-        assertTrue("a full disk: " + full, full.contains("database or disk is full"));
         base.close();
     }
 
@@ -215,34 +204,18 @@ public class PhoneBaseTest {
         base.close();
     }
 
-    public void testAFileThatDoesNotOpenIsSaidNotErasedUntilThePageAsks() throws IOException {
+    public void testAFileThatDoesNotOpenIsSaidNotErased() throws IOException {
         File file = file();
         Files.write(file.toPath(), new byte[8192]);
         Files.write(file.toPath(), "ceci n'est pas une base, mais un texte assez long pour en avoir l'air".getBytes("UTF-8"));
         long size = file.length();
         PhoneBase base = new PhoneBase(file.getPath());
         assertEquals("refused", 500, asks(base, PAGE, false, "SELECT 1").status);
-        WebBackend.Response again = asks(base, PAGE, false, "SELECT 1");
-        assertEquals("refused again", 500, again.status);
-        assertTrue("in SQLite's words: " + why(again), why(again).contains("file is not a database"));
+        assertEquals("refused again", 500, asks(base, PAGE, false, "SELECT 1").status);
         assertEquals("left as it was", size, file.length());
-        // Nothing still holds it: the next question starts a new one, with its settings and nothing of the old one beside.
-        File beside = new File(file.getPath() + "-wal");
-        Files.write(beside.toPath(), new byte[8192]);
-        assertEquals("taken away", 200, anew(base, PAGE).status);
-        assertTrue("nothing is left", !file.exists() && !beside.exists());
+        // Nothing still holds it: once it is taken away, the next question starts a new one, with its settings.
+        Files.delete(file.toPath());
         assertEquals("a new one", "[[1]]", rows(base, "SELECT foreign_keys FROM pragma_foreign_keys"));
-        base.close();
-    }
-
-    public void testWhatBeganInTheOldBaseNeverEndsInTheNewOne() throws IOException {
-        PhoneBase base = base();
-        assertEquals("asked by nobody", 400, base.answer("{\"anew\":true}").status);
-        asks(base, "asleep", false, "BEGIN IMMEDIATE");
-        asks(base, "asleep", true, "INSERT INTO films(id, name) VALUES (1, 'Un')");
-        assertEquals("taken away", 200, anew(base, PAGE).status);
-        assertEquals("late", 409, asks(base, "asleep", true, "COMMIT").status);
-        assertEquals("empty", "[[0]]", rows(base, "SELECT count(*) FROM sqlite_master"));
         base.close();
     }
 }

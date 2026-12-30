@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { SourceActivityService } from '@iptvnator/services';
 import { MatDialog } from '@angular/material/dialog';
 import { PlaylistRefreshActionService } from '@iptvnator/playlist/shared/ui';
@@ -871,7 +873,6 @@ describe('WorkspaceSourcesComponent', () => {
                 id: 'account-takeover',
                 data: { to: page.openAccount(), from },
             });
-            expect(open.mock.calls[0][1].data.phone).toBeUndefined();
 
             jest.spyOn(page, 'openAccountBusy').mockReturnValue(true);
             await page.takeOver(from);
@@ -1208,7 +1209,7 @@ describe('WorkspaceSourcesComponent', () => {
                         .spyOn(TestBed.inject(MatSnackBar), 'open')
                         .mockReturnValue({ onAction: () => view } as never);
                     navigate = jest
-                        .spyOn(TestBed.inject(Router), 'navigateByUrl')
+                        .spyOn(TestBed.inject(Router), 'navigate')
                         .mockResolvedValue(true);
                 });
 
@@ -1219,13 +1220,8 @@ describe('WorkspaceSourcesComponent', () => {
                 it('asks the provider itself, the button held meanwhile; says what is new, « Voir » opens it; counts again', async () => {
                     await openPage();
                     expect(poster()?.canPrepare()).toBe(true);
-                    // His things are on this phone: the box asks it (4.69).
-                    expect(poster()?.canTakeOver()).toBe(true);
-                    const open = TestBed.inject(MatDialog).open as jest.Mock;
-                    await fixture.componentInstance.takeOver([PLAYLISTS[0]]);
-                    expect(open.mock.calls[0][1].data.phone).toBe(
-                        TestBed.inject(PwaXtreamDataSource)
-                    );
+                    // Taking over another account writes in the PC's base.
+                    expect(poster()?.canTakeOver()).toBe(false);
                     expect(poster()?.busy()).toBe(false);
 
                     let came: (lists: unknown) => void = () => undefined;
@@ -1272,11 +1268,23 @@ describe('WorkspaceSourcesComponent', () => {
                     });
                     expect(said()).toEqual(['UPDATING', 'UPDATED_NEW']);
                     expect(navigate).not.toHaveBeenCalled();
-                    // Their own page, as on the PC (4.68).
                     view.next();
-                    expect(navigate.mock.calls).toEqual([
-                        ['/workspace/new-titles'],
-                    ]);
+                    expect(navigate).toHaveBeenLastCalledWith(
+                        ['/workspace', 'xtreams', ACCOUNT._id, 'vod'],
+                        { state: { xtreamCatalogSort: 'date-desc' } }
+                    );
+                    // The word Films reads, which this screen cannot import.
+                    expect(
+                        readFileSync(
+                            join(
+                                __dirname,
+                                '../../../../../../portal/xtream/feature/src/lib/xtream-catalog-facade.service.ts'
+                            ),
+                            'utf8'
+                        )
+                    ).toContain(
+                        "XTREAM_CATALOG_SORT_STATE = 'xtreamCatalogSort'"
+                    );
                 });
 
                 it('says a list not read, nothing new, only series, nothing ticked', async () => {
@@ -1312,6 +1320,11 @@ describe('WorkspaceSourcesComponent', () => {
                         'UPDATING',
                         'UPDATED_NEW',
                     ]);
+                    view.next();
+                    expect(navigate).toHaveBeenLastCalledWith(
+                        ['/workspace', 'xtreams', ACCOUNT._id, 'series'],
+                        expect.anything()
+                    );
                     prepareKeptLists.mockClear();
                     expect(
                         await press(lists, {
@@ -1325,7 +1338,6 @@ describe('WorkspaceSourcesComponent', () => {
                 it('is not offered with the PC’s server, nor in a web page, nor for a Stalker portal', async () => {
                     await openPage(true);
                     expect(poster()?.canPrepare()).toBe(false);
-                    expect(poster()?.canTakeOver()).toBe(false);
 
                     fixture.destroy();
                     fixture = TestBed.createComponent(

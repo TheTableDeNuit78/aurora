@@ -19,7 +19,6 @@ import {
     RuntimeCapabilitiesService,
     TvCastService,
 } from '@iptvnator/services';
-import { announceActivityChange } from '@iptvnator/services/activity-changes';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
 import type {
     PlaybackPositionData,
@@ -788,25 +787,6 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
         } finally {
             jest.useRealTimers();
         }
-    });
-
-    // C745 B: VLC, opened from the error screen of our player, gave its place back.
-    it('a place that moved while the player was open is read once it closes, and once only', async () => {
-        const moved = positionFor(ROUTE_PLAYLIST, ROUTE_VOD_ID, 3000);
-        getPlaybackPosition.mockResolvedValue(moved);
-        service.inlinePlayback.set({
-            streamUrl: 'https://example.com/full.mkv',
-            title: 'Example Movie',
-        });
-
-        announceActivityChange();
-        expect(getPlaybackPosition).not.toHaveBeenCalled();
-        service.closeInlinePlayer();
-        await Promise.resolve();
-        expect(service.routePlaybackPosition()).toEqual(moved);
-
-        service.closeInlinePlayer();
-        expect(getPlaybackPosition).toHaveBeenCalledTimes(1);
     });
 
     // 3R-POSITION-ARRET (Hugo, 30 Nov 2026 at 20:04: « au moment où je quitte
