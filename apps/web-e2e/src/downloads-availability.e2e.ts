@@ -139,7 +139,7 @@ async function tientEnLargeur(page: Page) {
             const large = document.documentElement.clientWidth;
             const sortis = Array.from(
                 document.querySelectorAll(
-                    '.downloads button, .downloads article, .downloads h1, .downloads__folder, .download-queue__item'
+                    '.downloads button, .downloads article, .downloads h1, .downloads__folder, .download-queue__item, .library-list__row, .library-list__bar'
                 )
             ).filter((e) => {
                 const { left, right, width } = e.getBoundingClientRect();
@@ -203,6 +203,18 @@ test.describe('dans l’app du téléphone (6.3)', () => {
         await expect(films).toContainText('La Côte de verre');
         await tientEnLargeur(page);
         await pictureForCase(page, 'tel-telechargements-gardes');
+
+        await page.getByTestId('downloads-disk-view-list').tap();
+        const enListe = page.getByTestId('library-list');
+        const dune = enListe.getByRole('button', { name: 'Dune', exact: true });
+        await expect(dune).toBeVisible();
+        expect((await dune.boundingBox())?.width).toBeGreaterThan(30);
+        await enListe.getByTestId('library-list-check').first().tap();
+        await expect(page.getByTestId('library-list-bar')).toBeVisible();
+        await tientEnLargeur(page);
+        await pictureForCase(page, 'tel-telechargements-liste');
+        await page.getByTestId('library-list-uncheck').tap();
+        await page.getByTestId('downloads-disk-view-posters').tap();
 
         await films
             .locator('article', { hasText: 'Dune' })

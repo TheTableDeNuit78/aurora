@@ -687,8 +687,6 @@
     /** The list as it was last said, and its revision. */
     var kept = [];
     var keptSeen = 0;
-    /** Their pictures come after them. */
-    var picturesCome = false;
     var followers = [];
     var nextLook = 0;
     /** The accounts his own films leave no place on. */
@@ -723,7 +721,7 @@
         if (!keptSeen) sayWatched().catch(function () {});
         return askFilms('list', { seen: keptSeen }).then(
             function (said) {
-                if (said.films) kept = said.films.map(withPictures);
+                if (said.films) kept = said.films;
                 else if (said.id)
                     kept = kept.map(function (film) {
                         return film.id === said.id
@@ -733,7 +731,6 @@
                             : film;
                     });
                 keptSeen = said.revision;
-                picturesCome = !!said.pictures;
                 lookLater();
                 return kept;
             },
@@ -744,24 +741,12 @@
         );
     }
 
-    /** Each picture kept at its whole address, as the PC says its own. */
-    function withPictures(film) {
-        for (var address in film.keptImages)
-            film.keptImages[address] =
-                location.origin + film.keptImages[address];
-        return film;
-    }
-
     /** What comes or waits moves by itself; nothing else does. */
     function lookLater() {
         clearTimeout(nextLook);
-        var moves =
-            picturesCome ||
-            kept.some(function (film) {
-                return (
-                    film.status === 'queued' || film.status === 'downloading'
-                );
-            });
+        var moves = kept.some(function (film) {
+            return film.status === 'queued' || film.status === 'downloading';
+        });
         if (moves && followers.length)
             nextLook = setTimeout(look, FILMS_EVERY_MS);
     }
@@ -781,21 +766,6 @@
         hidden = false;
         if (watched.length) sayWatched().catch(function () {});
         look();
-    }
-
-    /** The picture sites that moved, as the page found them (moved-picture-sites.ts): the phone asks the new ones. */
-    function movedSites() {
-        var sites = {};
-        try {
-            var found = JSON.parse(
-                localStorage.getItem('aurora.moved-pictures')
-            );
-            for (var account in found)
-                Object.assign(sites, found[account].sites);
-        } catch (e) {
-            /* none: the pictures are asked where they were */
-        }
-        return sites;
     }
 
     /** One by one: { id, deleted, bytes } as the PC says it. */
@@ -830,9 +800,7 @@
     var films = {
         downloadsGetList: listFilms,
         downloadsStart: function (film) {
-            return order('start', {
-                film: Object.assign({}, film, { movedSites: movedSites() }),
-            });
+            return order('start', { film: film });
         },
         downloadsCancel: orderOne('cancel'),
         downloadsPause: orderOne('pause'),

@@ -7,6 +7,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import {
     PlaybackDiagnosticCode,
     PlaybackDiagnosticSource,
+    PlaybackRecommendationReason,
     type PlaybackDiagnostic,
     type PlaybackRecommendation,
 } from '@iptvnator/playback/util';
@@ -46,8 +47,9 @@ const FAILED: PlaybackDiagnostic = {
 
 const RETRY: PlaybackRecommendation = {
     action: 'retry',
+    reason: PlaybackRecommendationReason.RetryTransientFailure,
     priority: 'primary',
-} as PlaybackRecommendation;
+};
 
 function item(
     status: DownloadItem['status'],

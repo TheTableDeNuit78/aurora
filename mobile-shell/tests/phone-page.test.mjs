@@ -239,7 +239,6 @@ test('the films kept on the phone answer under the names of the PC', async () =>
     const page = open('');
     const asked = [];
     let revision = 5;
-    let pictures;
     const rows = [
         { id: 1, status: 'downloading', bytesDownloaded: 10 },
         { id: 2, status: 'completed', bytesDownloaded: 300 },
@@ -251,8 +250,8 @@ test('the films kept on the phone answer under the names of the PC', async () =>
         const answers = {
             list:
                 more.seen === revision
-                    ? { revision, pictures, id: 1, bytesDownloaded: 20 }
-                    : { revision, pictures, films: rows },
+                    ? { revision, id: 1, bytesDownloaded: 20 }
+                    : { revision, films: rows },
             open: { success: true, url: '/kept/key/2.mkv' },
         };
         return {
@@ -301,17 +300,6 @@ test('the films kept on the phone answer under the names of the PC', async () =>
     );
     last();
 
-    // Its pictures are asked of the sites where they are now.
-    const sites = { 'http://old': 'http://new' };
-    page.window.localStorage.setItem(
-        'aurora.moved-pictures',
-        JSON.stringify({ one: { at: 1, sites } })
-    );
-    await films.downloadsStart({ title: 'Film' });
-    assert.deepEqual(last(), [
-        ['start', { film: { title: 'Film', movedSites: sites } }],
-    ]);
-
     // He watches: said once, and again when the app comes back.
     await films.downloadsWatches(['one']);
     await films.downloadsWatches(['one']);
@@ -327,16 +315,6 @@ test('the films kept on the phone answer under the names of the PC', async () =>
     looked = 0;
     await delay(1100);
     assert.equal(looked, 0, 'nothing comes: nothing is asked');
-
-    // Its film whole, its pictures come: followed until they are here.
-    pictures = true;
-    revision = 7;
-    const poster = 'https://site/poster.jpg';
-    rows[1] = { ...rows[1], keptImages: { [poster]: '/kept/key/2/0.jpg' } };
-    const [, whole] = await films.downloadsGetList();
-    assert.equal(whole.keptImages[poster], `${HOME}kept/key/2/0.jpg`);
-    await delay(1100);
-    assert.equal(looked, 1, 'its pictures come: looked at again by itself');
     leave();
     await films.downloadsPause(1);
     assert.equal(looked, 0, 'nobody follows any more');

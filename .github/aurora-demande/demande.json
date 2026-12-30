@@ -1,142 +1,66 @@
 {
- "source": "f15a9259a12fc565ebd51cc90f0ca18581694b1f",
+ "source": "48fc8db8fd90858c3569731294fd33b1c24c0aea",
  "lots": [
   "commit",
-  "backend-java.test.mjs",
-  "phone-page.test.mjs",
-  "fausses.cjs"
+  "playback-diagnostic-panel.offline.spec.ts",
+  "download-disk-tab.component.spec.ts",
+  "fausse-lecteur.cjs",
+  "e2e-tete.json"
  ],
- "base": "891b628cb59f612a6fc4f25783dd9f300e3af1f1",
+ "base": "07ac08d0a6143db70ad419a32f957a48529f239e",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/downloads-availability.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 1,
+   "captures": "apres",
+   "images": [
+    "tel-telechargements-en-cours-apres.png",
+    "tel-telechargements-attend-le-wifi-apres.png",
+    "tel-telechargements-gardes-apres.png",
+    "tel-telechargements-liste-apres.png",
+    "tel-telechargements-menu-apres.png"
+   ]
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "mobile-shell/tests/backend-java.test.mjs",
-   "mobile-shell/tests/phone-page.test.mjs"
+   "libs/portal/downloads/feature/src/lib/library/download-disk-tab.component.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.offline.spec.ts"
   ],
   "fausses": [
    {
-    "id": "images-63-1",
+    "id": "lecteur-63-1",
     "specs": [
-     "mobile-shell/tests/backend-java.test.mjs"
+     "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.offline.spec.ts"
     ],
-    "tombe": "testItsPicturesAreHereForTheDayWithoutANetwork",
-    "dit": "le transfert n’attend pas ses images"
-   },
-   {
-    "id": "images-63-2",
-    "specs": [
-     "mobile-shell/tests/backend-java.test.mjs"
-    ],
-    "tombe": "testItsPicturesAreHereForTheDayWithoutANetwork",
-    "dit": "une page web passe pour une image"
-   },
-   {
-    "id": "images-63-3",
-    "specs": [
-     "mobile-shell/tests/backend-java.test.mjs"
-    ],
-    "tombe": "testItsPicturesAreHereForTheDayWithoutANetwork",
-    "dit": "un site malade est redemande pour chaque image"
-   },
-   {
-    "id": "images-63-4",
-    "specs": [
-     "mobile-shell/tests/backend-java.test.mjs"
-    ],
-    "tombe": "testItsPicturesAreHereForTheDayWithoutANetwork",
-    "dit": "la carte n’ecrit pas ses images"
-   },
-   {
-    "id": "images-63-5",
-    "specs": [
-     "mobile-shell/tests/backend-java.test.mjs"
-    ],
-    "tombe": "testACardLostLosesNoFilm",
-    "dit": "l’affiche seule prise pour un film"
-   },
-   {
-    "id": "images-63-6",
-    "specs": [
-     "mobile-shell/tests/backend-java.test.mjs"
-    ],
-    "tombe": "testItsPicturesAreHereForTheDayWithoutANetwork",
-    "dit": "un nom qui n’est pas a elle est servi"
-   },
-   {
-    "id": "images-63-7",
-    "specs": [
-     "mobile-shell/tests/backend-java.test.mjs"
-    ],
-    "tombe": "testItsPicturesAreHereForTheDayWithoutANetwork",
-    "dit": "le genre de l’image"
-   },
-   {
-    "id": "images-63-8",
-    "specs": [
-     "mobile-shell/tests/backend-java.test.mjs"
-    ],
-    "tombe": "testItsPicturesAreHereForTheDayWithoutANetwork",
-    "dit": "l’adresse avec un espace"
-   },
-   {
-    "id": "images-63-9",
-    "specs": [
-     "mobile-shell/tests/backend-java.test.mjs"
-    ],
-    "tombe": "testItsPicturesAreHereForTheDayWithoutANetwork",
-    "dit": "pas par le reseau des transferts"
-   },
-   {
-    "id": "images-63-10",
-    "specs": [
-     "mobile-shell/tests/backend-java.test.mjs"
-    ],
-    "tombe": "testItsPicturesAreHereForTheDayWithoutANetwork",
-    "dit": "un site demenage est demande a l’ancienne adresse"
-   },
-   {
-    "id": "images-63-11",
-    "specs": [
-     "mobile-shell/tests/backend-java.test.mjs"
-    ],
-    "tombe": "testItsPicturesAreHereForTheDayWithoutANetwork",
-    "dit": "un site demenage ecrit avec une majuscule"
-   },
-   {
-    "id": "images-63-12",
-    "specs": [
-     "mobile-shell/tests/backend-java.test.mjs"
-    ],
-    "tombe": "testItsPicturesAreHereForTheDayWithoutANetwork",
-    "dit": "un site demenage ecrit avec son port d’origine"
-   },
-   {
-    "id": "images-63-13",
-    "specs": [
-     "mobile-shell/tests/phone-page.test.mjs"
-    ],
-    "tombe": "the films kept on the phone answer under the names of the PC",
-    "dit": "elle ne suit pas les images"
-   },
-   {
-    "id": "images-63-14",
-    "specs": [
-     "mobile-shell/tests/phone-page.test.mjs"
-    ],
-    "tombe": "the films kept on the phone answer under the names of the PC",
-    "dit": "une image sans son adresse entiere"
-   },
-   {
-    "id": "images-63-15",
-    "specs": [
-     "mobile-shell/tests/phone-page.test.mjs"
-    ],
-    "tombe": "the films kept on the phone answer under the names of the PC",
-    "dit": "elle ne dit pas les sites demenages"
+    "tombe": "offers Windows for a downloaded file it cannot read, never its address (idea 130)",
+    "dit": "un autre lecteur offert pour un film du telephone"
    }
   ],
-  "formes": []
+  "formes": [
+   "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
+   "apps/web-e2e/src/downloads-availability.e2e.ts",
+   "apps/web/src/assets/phone-words/en.json",
+   "apps/web/src/assets/phone-words/fr.json",
+   "libs/portal/downloads/feature/src/lib/library/download-disk-tab.component.scss",
+   "libs/portal/downloads/feature/src/lib/library/download-library-list.component.scss",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.catchup-timeline.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
+   "libs/services/src/lib/downloads.service.spec.ts",
+   "libs/services/src/lib/downloads.service.ts",
+   "libs/shared/interfaces/src/lib/phone-app.ts",
+   "libs/ui/epg/src/lib/epg-archive-download.service.spec.ts",
+   "libs/ui/epg/src/lib/epg-archive-download.service.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.offline.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/server-speed.service.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/server-speed.service.ts"
+  ]
  }
 }
