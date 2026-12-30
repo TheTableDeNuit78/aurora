@@ -748,6 +748,16 @@ test('in the small window, the video alone, over everything', async () => {
     });
     page.app('smallWindow', true);
     assert.equal(alone(second), null);
+
+    // Android opens it on the last it was told: the film just gone, it is told to close it.
+    const empty = () =>
+        page.told.some(([order]) => order === 'smallWindowEmpty');
+    assert.equal(empty(), false);
+    page.app('smallWindow', false);
+    second.remove();
+    assert.equal(empty(), false);
+    page.app('smallWindow', true);
+    assert.equal(empty(), true);
 });
 
 test('hot or short of battery: kept for the page’s code, and said to its sheets', () => {

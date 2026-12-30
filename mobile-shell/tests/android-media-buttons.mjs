@@ -74,6 +74,9 @@ const service = () =>
     adb('shell', 'dumpsys', 'activity', 'services', 'aurora.app').includes(
         'MediaButtonsService'
     );
+/** Android has the app in its small window. */
+const inSmallWindow = () =>
+    adb('shell', 'dumpsys', 'activity', 'activities').includes('mode=pinned');
 /** Every word on Android's own screen; none while it moves: Android reads a still one only. */
 function written() {
     const file = '/sdcard/aurora-screen.xml';
@@ -586,6 +589,35 @@ try {
     press('play');
     await until(read, plays, 'Asked for, the film goes on.');
     console.log('PASS during a call, no small window opens by itself');
+
+    // ------------------------------------------------- left as the player closes
+    // The page is busy closing it: Android, not told yet, opens the small window all the same.
+    await page.evaluate(() => {
+        window.syntheticFilm = document.getElementById('synthetic-video');
+        setTimeout(() => {
+            window.syntheticFilm.remove();
+            const busy = performance.now() + 4000;
+            while (performance.now() < busy);
+        });
+    });
+    key(HOME);
+    await until(inSmallWindow, Boolean, 'Not told yet, Android must open it.');
+    await until(
+        inSmallWindow,
+        (on) => !on,
+        'Empty, the small window must close.'
+    );
+    await until(service, (runs) => !runs, 'Its card must go with it.');
+    open();
+    await page.evaluate(async () => {
+        document.body.append(window.syntheticFilm);
+        await document.getElementById('synthetic-sound').play();
+        await window.syntheticFilm.play();
+    });
+    await until(read, plays, 'Back in the app, another film plays.');
+    console.log(
+        'PASS the player closed as the app is left, no empty small window stays'
+    );
 
     // ------------------------------------------------------------- it goes away
     await until(service, Boolean, 'The card must be there.');

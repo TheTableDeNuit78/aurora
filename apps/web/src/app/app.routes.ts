@@ -27,6 +27,9 @@ const settingsReadyResolver = async () => {
     await inject(SettingsStore).loadSettings();
 };
 
+/** The phone app, on a phone or a tablet: its own page says so. */
+const inPhoneApp = () => 'AuroraPhone' in window;
+
 const workspaceEntryRedirect = async () =>
     inject(WorkspaceStartupPreferencesService).resolveInitialWorkspacePath();
 
@@ -105,10 +108,11 @@ const globalSearchAddressRedirect: CanActivateFn = async (route) => {
  * Films opens on the home page's showcase, as the old Aurora's did
  * (`CATALOG_SHOWCASE`): its code, loaded only when Films opens, from the
  * home page's chunk. Its titles come from the catalogue database, which only
- * the desktop app keeps, or on a phone held upright (`phone`) from the
- * account's store (T-CATALOGUE-A, Hugo, 7 Dec 2026 at 19:53, #2170: « fait
- * les autres ecrans de telephone »): elsewhere — a PC's browser — the page
- * keeps its featured title.
+ * the desktop app keeps, or from the account's store (`phone`) in the phone
+ * app at any width — a tablet showed one title where the home page has five
+ * (Hugo, 30 Dec 2026, #3303) — and on a phone held upright (T-CATALOGUE-A,
+ * Hugo, 7 Dec 2026 at 19:53, #2170: « fait les autres ecrans de telephone »):
+ * elsewhere — a PC's browser — the page keeps its featured title.
  * Once loaded it is kept (`loaded`): the shell warms it after the first page
  * has rendered, so Films shows it from its first render (R1).
  */
@@ -168,8 +172,10 @@ export const routes: Routes = [
                 useFactory: () =>
                     resolveCatalogShowcase(
                         inject(RuntimeCapabilitiesService),
-                        typeof globalThis.matchMedia === 'function' &&
-                            globalThis.matchMedia(TOUCH_PHONE_MEDIA).matches
+                        inPhoneApp() ||
+                            (typeof globalThis.matchMedia === 'function' &&
+                                globalThis.matchMedia(TOUCH_PHONE_MEDIA)
+                                    .matches)
                     ),
             },
             {
@@ -362,7 +368,7 @@ export const routes: Routes = [
     // the shell, nor its showcase, nor a poster.
     {
         path: 'night',
-        canMatch: [() => 'AuroraPhone' in window],
+        canMatch: [inPhoneApp],
         children: [],
     },
     // An address the app no longer has (a removed page such as Discover, C169

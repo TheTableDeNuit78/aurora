@@ -1,49 +1,56 @@
 {
- "source": "b3888933f95402cd4332c73e908888588acabada",
+ "source": "71d78d19daee5aac2a620f37a86adda4aa276dd4",
  "lots": [
   "commit",
-  "live-tiles-page.component.spec.ts",
+  "app.routes.spec.ts",
   "e2e.json"
  ],
- "base": "b5b1edd7013ac192d71c53981fd4d4b149974d42",
+ "base": "6e06defe1fc2198ed8183b6e5736cc0bc9d7336c",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-voile.e2e.ts",
+   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "captures": "apres",
    "images": [
-    "direct-haut-apres.png"
+    "tablette-couchee-vod-apres.png",
+    "tablette-couchee-series-apres.png",
+    "tablette-debout-vod-apres.png",
+    "tablette-debout-series-apres.png"
    ]
   }
  ],
  "fausses": [
   {
-   "id": "avant-direct",
-   "e2e": "apps/web-e2e/src/aurora-telephone-voile.e2e.ts",
+   "id": "avant-tablette",
+   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "la page d'avant : les deux lueurs du PC, coupées au pied de la barre du téléphone",
+   "nom": "la page d'avant, pour ses images : la tablette n'a pas la vitrine, l'essai y tombe exprès",
    "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-voile.e2e.ts",
-    "de": 197,
-    "a": 228
+    "fichier": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+    "de": 1071,
+    "a": 1072
    },
    "captures": "avant",
    "images": [
-    "direct-haut-avant.png"
+    "tablette-couchee-vod-avant.png",
+    "tablette-couchee-series-avant.png",
+    "tablette-debout-vod-avant.png",
+    "tablette-debout-series-avant.png"
    ]
   }
  ],
  "petits": {
   "verts": [
-   "libs/portal/shared/ui/src/lib/live-page/live-tiles-page.component.spec.ts"
+   "apps/web/src/app/app.routes.spec.ts"
   ],
   "fausses": [],
   "formes": [
-   "apps/web-e2e/src/aurora-telephone-voile.e2e.ts",
-   "libs/ui/styles/_live-tiles-page.scss"
+   "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "apps/web/src/app/app.routes.spec.ts",
+   "apps/web/src/app/app.routes.ts"
   ]
  }
 }

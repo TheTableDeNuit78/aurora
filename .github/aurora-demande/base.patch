@@ -1,83 +1,134 @@
-diff --git a/apps/web-e2e/src/aurora-telephone-voile.e2e.ts b/apps/web-e2e/src/aurora-telephone-voile.e2e.ts
-index b4dfc831c..2037c7a0c 100644
---- a/apps/web-e2e/src/aurora-telephone-voile.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-voile.e2e.ts
-@@ -1,5 +1,4 @@
- import type { APIRequestContext, Locator, Page } from '@playwright/test';
--import { pictureForCase } from './case-picture.helpers';
- import { expect, test } from './fixtures';
- import { configureMockProviderBackend } from './provider-target-route';
- import {
-@@ -189,44 +188,6 @@ async function imageDerriere(page: Page): Promise<void> {
-     expect(b?.height).toBeGreaterThan(56 + HEURE);
- }
+diff --git a/apps/web-e2e/src/aurora-telephone-films.e2e.ts b/apps/web-e2e/src/aurora-telephone-films.e2e.ts
+index f611cc6ed..d653900e3 100644
+--- a/apps/web-e2e/src/aurora-telephone-films.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-films.e2e.ts
+@@ -293,7 +293,7 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
+         page,
+         request,
+     }) => {
+-        test.setTimeout(200_000);
++        test.setTimeout(170_000);
+         await ouvrirFilms(page);
  
--/**
-- * Aucune ligne au pied de la barre : au bord de l'écran, où rien n'est écrit,
-- * la même couleur 4 px au-dessus et 4 px au-dessous (Hugo, 30 déc. 2026,
-- * #3316 : « en haut le fond semi-noir que je t'ai dit dans direct »).
-- */
--async function sansLigne(page: Page): Promise<void> {
--    await expect
--        .poll(async () => {
--            const image = await page.screenshot({
--                clip: { x: 0, y: 56 + HEURE - 4, width: 4, height: 8 },
--                scale: 'css',
--            });
--            return page.evaluate(
--                async (octets) => {
--                    const lue = await createImageBitmap(
--                        new Blob([Uint8Array.from(octets)], {
--                            type: 'image/png',
--                        })
--                    );
--                    const toile = new OffscreenCanvas(lue.width, lue.height);
--                    const encre = toile.getContext('2d');
--                    encre?.drawImage(lue, 0, 0);
--                    const [haut, bas] = [0, 7].map(
--                        (y) => encre?.getImageData(1, y, 1, 1).data ?? []
--                    );
--                    const ecart = [0, 1, 2].map((i) =>
--                        Math.abs(haut[i] - bas[i])
--                    );
--                    return Math.max(...ecart) <= 3
--                        ? 'aucune ligne'
--                        : `${haut.slice(0, 3)} puis ${bas.slice(0, 3)}`;
--                },
--                [...image]
--            );
--        })
--        .toBe('aucune ligne');
--}
--
- /** Fait défiler `zone` de `haut` pixels (au moins 100 à défiler). */
- async function defiler(zone: Locator, haut: number): Promise<void> {
-     expect(
-@@ -315,8 +276,6 @@ test.describe('@telephone la barre du haut, téléphone tenu debout', () => {
-         ).toBeVisible();
-         await claire(page);
-         await photoHeure(page, 'direct');
--        await pictureForCase(page, 'direct-haut');
--        await sansLigne(page);
-         await page.getByTestId('bar-favorites').tap();
-         await expect(page).toHaveURL(/\/workspace\/global-favorites/);
-         await claire(page);
-diff --git a/libs/ui/styles/_live-tiles-page.scss b/libs/ui/styles/_live-tiles-page.scss
-index 23b6249b2..88c557f73 100644
---- a/libs/ui/styles/_live-tiles-page.scss
-+++ b/libs/ui/styles/_live-tiles-page.scss
-@@ -158,14 +158,6 @@
- // 16px): there, the grid has no gutter and the head keeps its 16px.
- @mixin phone {
-     @media (hover: none) and (pointer: coarse) and (max-width: 699px) {
--        // The page starts at the bar's foot there: the PC's two halos, cut on
--        // that line, made the bar above them look like a black band (Hugo,
--        // 30 Dec 2026, #3310 and #3316: « enlever le fond semi-transparent »).
--        // The app's ground runs on alone, as on the other screens.
--        .live-all-items-content::before {
--            content: none;
--        }
--
-         app-grid-list.live-all-items-grid {
-             padding-inline: 16px;
+         await test.step('la vitrine du compte : ses cartes, sur ses ajouts les plus récents', async () => {
+@@ -1048,41 +1048,6 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
+             await image(page, 'rafraichir-tel-series');
+         });
  
+-        // Hugo, 30 déc. 2026 à 14:49, #3303 : « sur tablette je n'ai pas la
+-        // vitrine avec les 5 filmsou serie ». Dans l'app, elle est là à toute
+-        // largeur : la page relue la demande comme l'app qui s'ouvre.
+-        await test.step('l’app sur une tablette, couchée puis debout : Films et Séries ont leur vitrine', async () => {
+-            const cartes = page.locator('app-grid-list mat-card .title');
+-            const vitrine = page.locator('lib-catalog-hero');
+-            for (const [nom, ecran] of [
+-                ['couchee', { width: 1280, height: 800 }],
+-                ['debout', { width: 800, height: 1280 }],
+-            ] as const) {
+-                await page.setViewportSize(ecran);
+-                for (const genre of ['vod', 'series']) {
+-                    await page.goto(
+-                        page.url().replace(/\/(vod|series)\b.*$/, `/${genre}`)
+-                    );
+-                    await expect(cartes.first()).toBeVisible({
+-                        timeout: 20_000,
+-                    });
+-                    await importFini(page);
+-                    const points = vitrine.getByTestId('dashboard-hero-dot');
+-                    await expect.soft(points.nth(1)).toBeVisible();
+-                    await pictureForCase(page, `tablette-${nom}-${genre}`);
+-                    await expect
+-                        .poll(() =>
+-                            page.evaluate(
+-                                () => document.documentElement.scrollWidth
+-                            )
+-                        )
+-                        .toBeLessThanOrEqual(ecran.width);
+-                }
+-            }
+-            await page.setViewportSize(TELEPHONE);
+-            await page.reload();
+-        });
+-
+         // 4.46 (Hugo, 23 déc. 2026, #2704 : « faudrait adapter le pc aux
+         // mobiles ») : Android ferme l'app quand il veut, le PC ne fait que
+         // cacher sa fenêtre. Relue, la page a la même étape de l'historique que
+diff --git a/apps/web/src/app/app.routes.spec.ts b/apps/web/src/app/app.routes.spec.ts
+index 4a6860470..8a6de051b 100644
+--- a/apps/web/src/app/app.routes.spec.ts
++++ b/apps/web/src/app/app.routes.spec.ts
+@@ -385,7 +385,7 @@ describe('app routes', () => {
+         expect(ask).toHaveBeenLastCalledWith('favorites');
+     });
+ 
+-    it('asks whether it is a phone held upright, or the phone app, as the workspace opens', () => {
++    it('asks whether it is a phone held upright as the workspace opens', () => {
+         const factory = (
+             (workspaceRoute?.providers ?? []) as unknown as Array<{
+                 provide?: unknown;
+@@ -416,13 +416,7 @@ describe('app routes', () => {
+             ).not.toBeNull();
+             phone = false;
+             expect(TestBed.runInInjectionContext(() => factory?.())).toBeNull();
+-            // The phone app on a tablet, wider than any phone (#3303).
+-            (window as { AuroraPhone?: unknown }).AuroraPhone = {};
+-            expect(
+-                TestBed.runInInjectionContext(() => factory?.())
+-            ).not.toBeNull();
+         } finally {
+-            delete (window as { AuroraPhone?: unknown }).AuroraPhone;
+             if (kept) {
+                 Object.defineProperty(globalThis, 'matchMedia', kept);
+             } else {
+diff --git a/apps/web/src/app/app.routes.ts b/apps/web/src/app/app.routes.ts
+index e380799a0..346466d3e 100644
+--- a/apps/web/src/app/app.routes.ts
++++ b/apps/web/src/app/app.routes.ts
+@@ -27,9 +27,6 @@ const settingsReadyResolver = async () => {
+     await inject(SettingsStore).loadSettings();
+ };
+ 
+-/** The phone app, on a phone or a tablet: its own page says so. */
+-const inPhoneApp = () => 'AuroraPhone' in window;
+-
+ const workspaceEntryRedirect = async () =>
+     inject(WorkspaceStartupPreferencesService).resolveInitialWorkspacePath();
+ 
+@@ -108,11 +105,10 @@ const globalSearchAddressRedirect: CanActivateFn = async (route) => {
+  * Films opens on the home page's showcase, as the old Aurora's did
+  * (`CATALOG_SHOWCASE`): its code, loaded only when Films opens, from the
+  * home page's chunk. Its titles come from the catalogue database, which only
+- * the desktop app keeps, or from the account's store (`phone`) in the phone
+- * app at any width — a tablet showed one title where the home page has five
+- * (Hugo, 30 Dec 2026, #3303) — and on a phone held upright (T-CATALOGUE-A,
+- * Hugo, 7 Dec 2026 at 19:53, #2170: « fait les autres ecrans de telephone »):
+- * elsewhere — a PC's browser — the page keeps its featured title.
++ * the desktop app keeps, or on a phone held upright (`phone`) from the
++ * account's store (T-CATALOGUE-A, Hugo, 7 Dec 2026 at 19:53, #2170: « fait
++ * les autres ecrans de telephone »): elsewhere — a PC's browser — the page
++ * keeps its featured title.
+  * Once loaded it is kept (`loaded`): the shell warms it after the first page
+  * has rendered, so Films shows it from its first render (R1).
+  */
+@@ -172,10 +168,8 @@ export const routes: Routes = [
+                 useFactory: () =>
+                     resolveCatalogShowcase(
+                         inject(RuntimeCapabilitiesService),
+-                        inPhoneApp() ||
+-                            (typeof globalThis.matchMedia === 'function' &&
+-                                globalThis.matchMedia(TOUCH_PHONE_MEDIA)
+-                                    .matches)
++                        typeof globalThis.matchMedia === 'function' &&
++                            globalThis.matchMedia(TOUCH_PHONE_MEDIA).matches
+                     ),
+             },
+             {
+@@ -368,7 +362,7 @@ export const routes: Routes = [
+     // the shell, nor its showcase, nor a poster.
+     {
+         path: 'night',
+-        canMatch: [inPhoneApp],
++        canMatch: [() => 'AuroraPhone' in window],
+         children: [],
+     },
+     // An address the app no longer has (a removed page such as Discover, C169

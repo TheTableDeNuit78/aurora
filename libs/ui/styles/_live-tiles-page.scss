@@ -158,14 +158,6 @@
 // 16px): there, the grid has no gutter and the head keeps its 16px.
 @mixin phone {
     @media (hover: none) and (pointer: coarse) and (max-width: 699px) {
-        // The page starts at the bar's foot there: the PC's two halos, cut on
-        // that line, made the bar above them look like a black band (Hugo,
-        // 30 Dec 2026, #3310 and #3316: « enlever le fond semi-transparent »).
-        // The app's ground runs on alone, as on the other screens.
-        .live-all-items-content::before {
-            content: none;
-        }
-
         app-grid-list.live-all-items-grid {
             padding-inline: 16px;
 
