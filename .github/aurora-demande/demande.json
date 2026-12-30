@@ -1,80 +1,72 @@
 {
- "source": "bc92ddef50cf656c42587f52da63dbdfde151bdb",
+ "source": "788f8669f24e6312c4fd68d46cab346744446497",
  "lots": [
   "commit",
-  "petits.json",
-  "mesure-e2e.json"
+  "app.routes.spec.ts",
+  "app.config.spec.ts",
+  "app.component.spec.ts",
+  "aurora-icons.spec.ts",
+  "pwa-xtream-cancellation.spec.ts",
+  "pwa-xtream-request.spec.ts",
+  "pwa-xtream-long-download.spec.ts",
+  "electron.service.spec.ts",
+  "code-mort-e2e.json"
  ],
- "base": "baca85bab625803bea2d9022d599c994d713b15e",
+ "base": "e790da8938d3c0f46f0a1e1534a4587491126f76",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecture-normal-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/search-before-typing.e2e.ts",
    "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": [
-    "sonde-mesures.png",
-    "lecture-planche.png"
-   ]
+   "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecture-normal-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-sans-enregistrements.e2e.ts",
    "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": [
-    "sonde-mesures.png",
-    "lecture-planche.png"
-   ]
+   "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecture-normal-3.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/settings.e2e.ts",
    "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": [
-    "sonde-mesures.png",
-    "lecture-planche.png"
-   ]
+   "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecture-normal-4.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4,
-   "images": [
-    "sonde-mesures.png",
-    "lecture-planche.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecture-normal-5.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 5,
-   "images": [
-    "sonde-mesures.png",
-    "lecture-planche.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecture-normal-6.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 6,
-   "images": [
-    "sonde-mesures.png",
-    "lecture-planche.png"
-   ]
+   "e2e": "apps/web-e2e/src/aurora-discover-removed.e2e.ts",
+   "sorte": "web",
+   "telephone": false
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.bar-mark.spec.ts"
+   "apps/web/src/app/app.component.spec.ts",
+   "apps/web/src/app/app.config.spec.ts",
+   "apps/web/src/app/app.routes.spec.ts",
+   "apps/web/src/app/services/electron.service.spec.ts",
+   "apps/web/src/app/services/pwa-xtream-cancellation.spec.ts",
+   "apps/web/src/app/services/pwa-xtream-long-download.spec.ts",
+   "apps/web/src/app/services/pwa-xtream-request.spec.ts",
+   "apps/web/src/aurora-icons.spec.ts"
   ],
   "fausses": [],
-  "formes": []
+  "formes": [
+   "apps/electron-backend-e2e/src/aurora-sans-enregistrements.e2e.ts",
+   "apps/electron-backend-e2e/src/electron-test-fixtures.ts",
+   "apps/electron-backend-e2e/src/search-before-typing.e2e.ts",
+   "apps/web-e2e/src/aurora-captures.e2e.ts",
+   "apps/web/src/app/app.config.ts",
+   "apps/web/src/app/app.routes.spec.ts",
+   "apps/web/src/app/app.routes.ts",
+   "apps/web/src/app/services/electron.service.stub.ts",
+   "apps/web/src/app/services/electron.service.ts",
+   "apps/web/src/app/services/pwa-xtream-cancellation.spec.ts",
+   "apps/web/src/app/services/pwa-xtream-long-download.spec.ts",
+   "apps/web/src/app/services/pwa-xtream-request.spec.ts",
+   "apps/web/src/app/services/pwa-xtream-request.ts",
+   "apps/web/src/app/services/pwa.service.ts",
+   "apps/web/src/aurora-icons.spec.ts",
+   "apps/web/src/typings.d.ts",
+   "libs/services/src/lib/data.service.ts"
+  ]
  }
 }

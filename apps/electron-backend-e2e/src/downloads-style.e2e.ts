@@ -5,6 +5,7 @@ import {
     closeElectronApp,
     expect,
     launchElectronApp,
+    leaveSettings,
     openSettings,
     saveSettings,
     test,
@@ -115,7 +116,7 @@ test('@downloads @electron keeps download controls usable in Aurora and narrow p
         await page.getByTestId('select-language').click();
         await page.getByTestId('fr').click();
         await saveSettings(page);
-        await page.goBack();
+        await leaveSettings(page);
         await expect(page.locator('#downloads-title')).toHaveText(
             'Téléchargements'
         );

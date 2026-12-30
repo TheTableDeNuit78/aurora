@@ -693,8 +693,9 @@ test.describe('Electron Favorites', () => {
             ).toBeVisible();
 
             // Since R5 (C207 b, C216 a) « Refresh » updates the catalog in
-            // place: a list that is empty or cannot be read changes nothing,
-            // so every favorite stays linked to its title and playable.
+            // place: a list that is empty or cannot be read stays as it was
+            // (the others are updated), so every favorite stays linked to its
+            // title and playable.
             for (const kind of ['empty', 'failure'] as const) {
                 proxy.setMode({ kind });
                 await refreshFavoriteCatalog(
@@ -703,7 +704,7 @@ test.describe('Electron Favorites', () => {
                     playlistId,
                     portalTitle,
                     'sources',
-                    'not-read'
+                    'not-read-partly'
                 );
                 const saved = await readSavedFavorites(
                     app.mainWindow,

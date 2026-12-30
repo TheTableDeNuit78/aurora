@@ -17,7 +17,6 @@ describe('PWA long catalog downloads', () => {
             configurable: true,
             value: TextDecoder,
         });
-        jest.spyOn(window, 'postMessage').mockImplementation(() => undefined);
         jest.spyOn(console, 'error').mockImplementation(() => undefined);
         let networkSignal: AbortSignal | undefined;
         globalThis.fetch = jest.fn((_url, init) => {

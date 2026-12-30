@@ -1,0 +1,811 @@
+diff --git a/apps/electron-backend-e2e/src/aurora-sans-enregistrements.e2e.ts b/apps/electron-backend-e2e/src/aurora-sans-enregistrements.e2e.ts
+index c4ab5129c..8792a3cb8 100644
+--- a/apps/electron-backend-e2e/src/aurora-sans-enregistrements.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-sans-enregistrements.e2e.ts
+@@ -29,7 +29,7 @@ import {
+ // m'en fous. Donc si on peut totalement la supprimer »): recordings left the
+ // app. Only the desktop app ever had them (the web had no recordings bridge),
+ // so this walks every door they had, in the real Electron app, and finds each
+-// one shut: the bar and its « ⋯ » panel, the old address, the settings
++// one shut: the bar and its « ⋯ » panel, the old addresses, the settings
+ // search, the TV guide and a programme's sheet, and the player's controls on
+ // a channel that plays (the command palette, a door once, left the app:
+ // 3R-PALETTE-CTRL-K-SUPPRIMER-F1). The MPV engines' controls are checked
+@@ -63,7 +63,7 @@ async function expectNoRecordingDoor(
+ }
+ 
+ test.describe('Aurora records nothing: no door to recordings is left (C125)', () => {
+-    test('@electron @playback the bar, « ⋯ », the old address, the settings search and the TV guide offer no recording; a channel that plays shows no record button, no REC line', async ({
++    test('@electron @playback the bar, « ⋯ », old addresses, the settings search and the TV guide offer no recording; a channel that plays shows no record button, no REC line', async ({
+         dataDir,
+         request,
+     }) => {
+@@ -94,17 +94,22 @@ test.describe('Aurora records nothing: no door to recordings is left (C125)', ()
+             await page.keyboard.press('Escape');
+             await expect(more).toBeHidden();
+ 
+-            // The old address of the list of recordings: Downloads, which
+-            // shows none.
+-            await openOldAddress(page, '/workspace/downloads?filter=recording');
+-            await expectPathname(page, /\/workspace\/downloads$/);
+-            const downloads = page.locator('app-downloads');
+-            await expect(downloads).toBeVisible();
+-            await expect(downloads).not.toContainText(RECORDING_TEXT);
+-            await expect(downloads.locator('[class*="recording"]')).toHaveCount(
+-                0
+-            );
+-            await expectNoRecordingDoor(downloads, 'Downloads');
++            // The old addresses lead to Downloads, which shows no recording.
++            for (const old of [
++                '/workspace/downloads/recording/42',
++                '/workspace/downloads?filter=recording',
++            ]) {
++                await openOldAddress(page, old);
++                await expectPathname(page, /\/workspace\/downloads$/);
++                const downloads = page.locator('app-downloads');
++                await expect(downloads, old).toBeVisible();
++                await expect(downloads, old).not.toContainText(RECORDING_TEXT);
++                await expect(
++                    downloads.locator('[class*="recording"]'),
++                    old
++                ).toHaveCount(0);
++                await expectNoRecordingDoor(downloads, old);
++            }
+ 
+             // The settings search: no recording folder, no recording row.
+             await openSettings(page);
+diff --git a/apps/electron-backend-e2e/src/electron-test-fixtures.ts b/apps/electron-backend-e2e/src/electron-test-fixtures.ts
+index 6623bdef7..287e91fc8 100644
+--- a/apps/electron-backend-e2e/src/electron-test-fixtures.ts
++++ b/apps/electron-backend-e2e/src/electron-test-fixtures.ts
+@@ -2457,8 +2457,8 @@ export async function openInApp(page: Page, path: string): Promise<void> {
+ }
+ 
+ /**
+- * An address the router leads elsewhere (`/workspace/search`, the global
+- * search page that left the app: R3, C215 a): the same router move, without
++ * An old address the router leads elsewhere (R3, C215 a: `/workspace/search`,
++ * the global search page that left the app): the same router move, without
+  * waiting on its own path — the test checks where it lands.
+  */
+ export async function openOldAddress(page: Page, path: string): Promise<void> {
+diff --git a/apps/electron-backend-e2e/src/search-before-typing.e2e.ts b/apps/electron-backend-e2e/src/search-before-typing.e2e.ts
+index 8bbbf98ee..937ed2df1 100644
+--- a/apps/electron-backend-e2e/src/search-before-typing.e2e.ts
++++ b/apps/electron-backend-e2e/src/search-before-typing.e2e.ts
+@@ -11,7 +11,6 @@ import {
+     fillWorkspaceSearch,
+     importM3uPlaylistFromUrl,
+     launchElectronApp,
+-    openInApp,
+     openOldAddress,
+     openWorkspaceSection,
+     resetMockServers,
+@@ -151,8 +150,12 @@ test('@electron @xtream the Search page before typing: what was begun, and the f
+             return films.map((film) => film.title).reverse();
+         }, playlistId);
+ 
+-        // The account's own search, on its start.
+-        await openInApp(page, `/workspace/xtreams/${playlistId}/search`);
++        // The old global search address (R3, C215 a): the account's own
++        // search, on its start.
++        await openOldAddress(page, '/workspace/search');
++        await expect(page).toHaveURL(
++            new RegExp(`/workspace/xtreams/${playlistId}/search$`)
++        );
+         await expect(page.locator('app-global-search-results')).toHaveCount(0);
+         const before = page.locator('app-search-before-typing');
+ 
+@@ -191,12 +194,9 @@ test('@electron @xtream the Search page before typing: what was begun, and the f
+         await expect(page).toHaveURL(/\/workspace\/global-recent/);
+         await expect(page.locator('app-content-hero')).toContainText(titles[0]);
+ 
+-        // From any page, the account's search with a term: it is in the
+-        // loupe.
+-        await openInApp(
+-            page,
+-            `/workspace/xtreams/${playlistId}/search?q=Orbite`
+-        );
++        // From any page, the old address with a term: the account's search,
++        // the term kept, in the loupe.
++        await openOldAddress(page, '/workspace/search?q=Orbite');
+         await expect(page).toHaveURL(
+             (url) =>
+                 url.pathname.endsWith(
+@@ -360,8 +360,9 @@ test('@electron @epg @xtream the old global search address leads an M3U list to
+ 
+         // R3 (Hugo, 29 Nov 2026 at 20:42 and 20:48, C215 a): the global search
+         // page left the app, « je veux pas qu'on retombe par pur hasard
+-        // dessus ». Its address, unknown now, leads to the home page, the
+-        // term dropped, and nothing of the page is left (it was its own test).
++        // dessus ». With an M3U list alone — no account, so no account
++        // search —, its old address leads to the home page, the term dropped,
++        // and nothing of the page is left (it was its own test).
+         await openOldAddress(page, `/workspace/search?q=${term}`);
+         await expect(page).toHaveURL(/\/workspace\/dashboard$/);
+         await expect(page.locator('app-global-search-results')).toHaveCount(0);
+diff --git a/apps/web-e2e/src/aurora-captures.e2e.ts b/apps/web-e2e/src/aurora-captures.e2e.ts
+index 489ffa616..f7b5c84f9 100644
+--- a/apps/web-e2e/src/aurora-captures.e2e.ts
++++ b/apps/web-e2e/src/aurora-captures.e2e.ts
+@@ -82,8 +82,9 @@ const ECRANS_GENERAUX: Ecran[] = [
+         pret: 'main, app-root',
+     },
+     // No « recherche » here: the global search page left the app (R3,
+-    // C215 a). The search screen is taken on an account:
+-    // `search-before-typing.e2e.ts` (Electron).
++    // C215 a); /workspace/search is an old address only, led to the open
++    // account's search (`apps/web/src/app/app.routes.ts`). The search screen
++    // is taken on an account: `search-before-typing.e2e.ts` (Electron).
+     {
+         nom: 'telechargements',
+         chemin: () => '/workspace/downloads',
+diff --git a/apps/web/src/app/app.config.ts b/apps/web/src/app/app.config.ts
+index b0c130a67..f63d4a8ee 100644
+--- a/apps/web/src/app/app.config.ts
++++ b/apps/web/src/app/app.config.ts
+@@ -33,6 +33,7 @@ import { TranslateLoader, TranslateModule } from '@ngx-translate/core';
+ import { TranslateHttpLoader } from '@ngx-translate/http-loader';
+ import { PlaylistEffects, playlistReducer } from '@iptvnator/m3u-state';
+ import { NgxIndexedDBModule } from 'ngx-indexed-db';
++import { NgxSkeletonLoaderModule } from 'ngx-skeleton-loader';
+ import {
+     ACCOUNT_SEARCH_INITIAL,
+     PORTAL_EXTERNAL_PLAYBACK,
+@@ -171,6 +172,10 @@ export const appConfig: ApplicationConfig = {
+         ...storeDevtoolsProviders,
+         importProvidersFrom(
+             NgxIndexedDBModule.forRoot(dbConfig),
++            NgxSkeletonLoaderModule.forRoot({
++                animation: 'pulse',
++                loadingText: 'This item is actually loading...',
++            }),
+             TranslateModule.forRoot({
+                 defaultLanguage: getInitialLanguage(),
+                 loader: {
+diff --git a/apps/web/src/app/app.routes.spec.ts b/apps/web/src/app/app.routes.spec.ts
+index 830ea1c21..8a6de051b 100644
+--- a/apps/web/src/app/app.routes.spec.ts
++++ b/apps/web/src/app/app.routes.spec.ts
+@@ -3,10 +3,7 @@ import { TestBed } from '@angular/core/testing';
+ import { provideRouter, Router, type Route } from '@angular/router';
+ import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+ import { CATALOG_SHOWCASE } from '@iptvnator/portal/shared/util/tokens';
+-import {
+-    TOUCH_PHONE_MEDIA,
+-    WorkspaceStartupPreferencesService,
+-} from '@iptvnator/workspace/shell/util';
++import { TOUCH_PHONE_MEDIA } from '@iptvnator/workspace/shell/util';
+ 
+ type AppRoutesModule = typeof import('./app.routes');
+ 
+@@ -26,6 +23,7 @@ describe('app routes', () => {
+         path?: string;
+         redirectTo?: unknown;
+     }> = [];
++    let resolveGlobalSearchAddress: AppRoutesModule['resolveGlobalSearchAddress'];
+     let resolveCatalogShowcase: AppRoutesModule['resolveCatalogShowcase'];
+     let resolveBarPageAhead: AppRoutesModule['resolveBarPageAhead'];
+ 
+@@ -73,6 +71,7 @@ describe('app routes', () => {
+         topLevelRoutes = routes;
+         workspaceRoute = routes.find((route) => route.path === 'workspace');
+         workspaceChildren = workspaceRoute?.children ?? [];
++        resolveGlobalSearchAddress = appRoutes.resolveGlobalSearchAddress;
+         resolveCatalogShowcase = appRoutes.resolveCatalogShowcase;
+         resolveBarPageAhead = appRoutes.resolveBarPageAhead;
+     });
+@@ -170,6 +169,78 @@ describe('app routes', () => {
+         expect(typeof globalRecentRoute?.loadComponent).toBe('function');
+     });
+ 
++    it('keeps /workspace/search only as an old address: no page behind it (R3, C215 a)', async () => {
++        const oldSearchRoute = workspaceChildren.find(
++            (route) => route.path === 'search'
++        );
++
++        expect(oldSearchRoute?.canActivate).toHaveLength(1);
++        expect(oldSearchRoute?.loadComponent).toBeUndefined();
++        expect(oldSearchRoute?.data).toBeUndefined();
++    });
++
++    it('leads the old global search address to the open account search, the term kept (R3, C215 a)', async () => {
++        const createUrlTree = jest.fn(
++            (commands: unknown[], extras?: unknown) => ({
++                commands,
++                extras,
++            })
++        );
++
++        expect(
++            resolveGlobalSearchAddress(
++                { provider: 'xtreams', playlistId: 'xt' },
++                'Claws',
++                { createUrlTree } as never
++            )
++        ).toEqual({
++            commands: ['/workspace', 'xtreams', 'xt', 'search'],
++            extras: { queryParams: { q: 'Claws' } },
++        });
++        expect(
++            resolveGlobalSearchAddress(
++                { provider: 'stalker', playlistId: 'st' },
++                null,
++                { createUrlTree } as never
++            )
++        ).toEqual({
++            commands: ['/workspace', 'stalker', 'st', 'search'],
++            extras: {},
++        });
++        // An M3U playlist has no search page, and no open account none.
++        for (const active of [
++            { provider: 'playlists', playlistId: 'm3u' },
++            { provider: null, playlistId: null },
++        ]) {
++            expect(
++                resolveGlobalSearchAddress(active, 'Claws', {
++                    createUrlTree,
++                } as never)
++            ).toEqual({
++                commands: ['/workspace/dashboard'],
++                extras: undefined,
++            });
++        }
++    });
++
++    // C125 (Hugo, 24 Nov 2026 at 18:32): the recordings are gone; both old
++    // addresses of one lead to Downloads, ahead of `downloads/:downloadId`.
++    it('sends the old recording addresses to Downloads and loads no page for them', () => {
++        const paths = workspaceChildren.map((route) => route.path);
++        for (const path of [
++            'downloads/recording/:recordingId',
++            'downloads/recording',
++        ]) {
++            const route = workspaceChildren.find((r) => r.path === path);
++            expect(route?.redirectTo).toBe('downloads');
++            expect(route?.loadComponent).toBeUndefined();
++            expect(route?.canActivate).toBeUndefined();
++            expect(paths.indexOf(path)).toBeLessThan(
++                paths.indexOf('downloads/:downloadId')
++            );
++        }
++    });
++
+     // « Mes fichiers » (Hugo, 25 Dec 2026 at 16:08): its sheets, and their
+     // list, a tab of Downloads; never taken for the sheet of a download.
+     it('opens the sheet of a file of the PC, and its list in Downloads', async () => {
+@@ -183,6 +254,16 @@ describe('app routes', () => {
+         expect(asked.slice(1)).toEqual(['page « downloads »']);
+     });
+ 
++    // C531 (Hugo, 16 Dec 2026 at 17:58: « 531 fait tes avis » — « Jeton
++    // d'accès requis » → « Remplacer par la case du code »).
++    it('leads IPTVnator’s sign-in address to the code field and loads no page for it', () => {
++        const route = topLevelRoutes.find((r) => r.path === 'server-sign-in');
++        expect(route?.redirectTo).toBe('/workspace/settings/server');
++        expect(route?.pathMatch).toBe('full');
++        expect(route?.loadComponent).toBeUndefined();
++        expect(route?.canActivate).toBeUndefined();
++    });
++
+     // 6.4 (C633): in the phone app alone; elsewhere, an address like any
+     // other the app does not have.
+     it('opens an empty page for the night, outside the shell', () => {
+@@ -356,42 +437,11 @@ describe('app routes', () => {
+         expect(catchAll?.redirectTo).toBe('/workspace');
+     });
+ 
+-    // Hugo, 30 Dec 2026 at 14:50 (« des trucs qui servent à rien »): the
+-    // global search, a recording and IPTVnator's sign-in page left the app
+-    // long ago, and nothing opens their addresses any more.
+-    it.each([
+-        '/workspace/search?q=Claws',
+-        '/workspace/downloads/recording/42',
+-        '/server-sign-in',
+-    ])('takes %s, a page long gone, for an unknown address', async (old) => {
+-        TestBed.configureTestingModule({
+-            providers: [
+-                {
+-                    provide: WorkspaceStartupPreferencesService,
+-                    useValue: {
+-                        resolveInitialWorkspacePath: async () =>
+-                            '/workspace/dashboard',
+-                    },
+-                },
+-            ],
+-        });
+-        const { asked, router } = standInRouter(
+-            topLevelRoutes.filter((route) => route.path !== 'workspace')
+-        );
+-
+-        await router.navigateByUrl(old);
+-
+-        expect(router.url).toBe('/workspace/dashboard');
+-        expect(asked.filter((said) => said.startsWith('page'))).toEqual([
+-            'page « dashboard »',
+-        ]);
+-    });
+-
+     /**
+      * The app's own routes in their order, each loader replaced by one that
+      * says it was asked.
+      */
+-    function standInRouter(others: Route[] = []) {
++    function standInRouter() {
+         const asked: string[] = [];
+         const withStandIns = (route: Route): Route => ({
+             ...route,
+@@ -418,7 +468,6 @@ describe('app routes', () => {
+                         path: 'workspace',
+                         children: workspaceRoute?.children?.map(withStandIns),
+                     },
+-                    ...others.map(withStandIns),
+                 ]),
+             ],
+         });
+diff --git a/apps/web/src/app/app.routes.ts b/apps/web/src/app/app.routes.ts
+index 907811b5f..346466d3e 100644
+--- a/apps/web/src/app/app.routes.ts
++++ b/apps/web/src/app/app.routes.ts
+@@ -1,5 +1,12 @@
+ import { inject, Injector, type Type } from '@angular/core';
+-import { Router, Routes } from '@angular/router';
++import { CanActivateFn, Router, Routes, UrlTree } from '@angular/router';
++import { Store } from '@ngrx/store';
++import { filter, firstValueFrom, of, timeout } from 'rxjs';
++import {
++    selectActivePlaylistId,
++    selectAllPlaylistsMeta,
++    selectPlaylistsLoadingFlag,
++} from '@iptvnator/m3u-state';
+ import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+ import {
+     CATALOG_SHOWCASE,
+@@ -12,6 +19,7 @@ import {
+     WORKSPACE_KEEP_SCROLL_ON_BACK,
+     WorkspaceStartupPreferencesService,
+ } from '@iptvnator/workspace/shell/util';
++import { CODE_FIELD_URL } from './code-field-redirect';
+ import { settingsUnsavedChangesGuard } from './settings/settings-unsaved-changes.guard';
+ 
+ // The workspace activates only once the settings are known.
+@@ -32,6 +40,67 @@ const dashboardAccessGuard = async () => {
+         : router.parseUrl(redirectPath);
+ };
+ 
++/**
++ * R3 (Hugo, 29 Nov 2026 at 20:42 and 20:48, C215 a): the « global search »
++ * page left the app. Its old address leads to the search page of the open
++ * account — Xtream or Stalker, the term kept —, or to the home page (an M3U
++ * playlist has no search page).
++ */
++export function resolveGlobalSearchAddress(
++    active: { provider: string | null; playlistId: string | null },
++    term: string | null,
++    router: Pick<Router, 'createUrlTree'>
++): UrlTree {
++    if (
++        active.playlistId &&
++        (active.provider === 'xtreams' || active.provider === 'stalker')
++    ) {
++        return router.createUrlTree(
++            ['/workspace', active.provider, active.playlistId, 'search'],
++            term ? { queryParams: { q: term } } : {}
++        );
++    }
++    return router.createUrlTree(['/workspace/dashboard']);
++}
++
++// The open account is read in the store, already in the first bundle (the
++// playlist facade lives in the workspace chunk), once the playlists are
++// loaded — 5 s at most, then the home page.
++const globalSearchAddressRedirect: CanActivateFn = async (route) => {
++    const store = inject(Store);
++    const router = inject(Router);
++    await firstValueFrom(
++        store
++            .select(selectPlaylistsLoadingFlag)
++            .pipe(
++                filter(Boolean),
++                timeout({ first: 5000, with: () => of(true) })
++            )
++    );
++    const activeId = (await firstValueFrom(
++        store.select(selectActivePlaylistId)
++    )) as string | null | undefined;
++    const playlists = await firstValueFrom(
++        store.select(selectAllPlaylistsMeta)
++    );
++    const playlist = activeId
++        ? playlists.find((item) => item._id === activeId)
++        : undefined;
++    // The same rule as PlaylistContextFacade.getProviderForPlaylist.
++    const provider = !playlist
++        ? null
++        : playlist.serverUrl
++          ? 'xtreams'
++          : playlist.macAddress
++            ? 'stalker'
++            : 'playlists';
++    return resolveGlobalSearchAddress(
++        { provider, playlistId: playlist?._id ?? null },
++        route.queryParamMap.get('q'),
++        router
++    );
++};
++
+ /**
+  * Films opens on the home page's showcase, as the old Aurora's did
+  * (`CATALOG_SHOWCASE`): its code, loaded only when Films opens, from the
+@@ -181,10 +250,24 @@ export const routes: Routes = [
+                         (c) => c.XtreamNewTitlesPageComponent
+                     ),
+             },
++            // R3, C215 a: an old address only, no page behind it.
++            {
++                path: 'search',
++                canActivate: [globalSearchAddressRedirect],
++                children: [],
++            },
++            // C125 (Hugo, 24 Nov 2026 at 18:32: « si on peut totalement la
++            // supprimer »): no page shows a recording any more. Its old
++            // addresses lead to Downloads, before `downloads/:downloadId`
++            // would take « recording » for a download's id.
++            {
++                path: 'downloads/recording/:recordingId',
++                redirectTo: 'downloads',
++            },
++            { path: 'downloads/recording', redirectTo: 'downloads' },
+             // « Mes fichiers » (Hugo, 25 Dec 2026 at 16:08): the sheet of a
+             // film or a series of the PC's disks, and its list, a tab of
+-            // Downloads; ahead of `downloads/:downloadId`, which would take
+-            // « files » for a download's id.
++            // Downloads; ahead of `downloads/:downloadId` as well.
+             {
+                 path: 'downloads/files/:key',
+                 loadComponent: () =>
+@@ -262,6 +345,14 @@ export const routes: Routes = [
+             },
+         ],
+     },
++    // C531 (Hugo, 16 Dec 2026: « Jeton d'accès requis » → « Remplacer par
++    // la case du code »): IPTVnator's sign-in page gives way to the code
++    // field of Settings → Server, the one the phone already types its code in.
++    {
++        path: 'server-sign-in',
++        redirectTo: CODE_FIELD_URL,
++        pathMatch: 'full',
++    },
+     {
+         path: 'settings',
+         redirectTo: '/workspace/settings',
+diff --git a/apps/web/src/app/services/electron.service.stub.ts b/apps/web/src/app/services/electron.service.stub.ts
+index 2ad2167a7..e0b532091 100644
+--- a/apps/web/src/app/services/electron.service.stub.ts
++++ b/apps/web/src/app/services/electron.service.stub.ts
+@@ -1,9 +1,27 @@
+ export class ElectronServiceStub {
+     isElectron = true;
+ 
++    removeAllListeners(_type: string): void {
++        void _type;
++        return undefined;
++    }
++
+     sendIpcEvent<T = unknown>(_type: string, _payload?: unknown): T {
+         void _type;
+         void _payload;
+         return undefined as T;
+     }
++
++    listenOn(
++        _command: string,
++        _callback: (...args: unknown[]) => void
++    ): void {
++        void _command;
++        void _callback;
++        return undefined;
++    }
++
++    getAppEnvironment() {
++        return 'electron';
++    }
+ }
+diff --git a/apps/web/src/app/services/electron.service.ts b/apps/web/src/app/services/electron.service.ts
+index 55bfb3b18..876db1e1c 100644
+--- a/apps/web/src/app/services/electron.service.ts
++++ b/apps/web/src/app/services/electron.service.ts
+@@ -52,6 +52,8 @@ interface ErrorStatus {
+     providedIn: 'root',
+ })
+ export class ElectronService extends DataService {
++    private eventListeners: { [key: string]: () => void } = {};
++    private messageListeners = new Map<string, EventListener>();
+     private readonly sourceActivity = inject(SourceActivityService);
+     private readonly snackBar = inject(LazySnackBar);
+     private readonly dialogService = inject(DialogService);
+@@ -841,4 +843,50 @@ export class ElectronService extends DataService {
+         }
+         return null;
+     }
++
++    removeAllListeners(type: string): void {
++        if (type === 'all') {
++            // Unsubscribe from all event listeners
++            Object.values(this.eventListeners).forEach((unsubscribe) =>
++                unsubscribe()
++            );
++            this.eventListeners = {};
++            // Remove all tracked window message listeners
++            this.messageListeners.forEach((listener) =>
++                window.removeEventListener('message', listener)
++            );
++            this.messageListeners.clear();
++            return;
++        }
++
++        if (this.eventListeners[type]) {
++            // Unsubscribe from a specific event
++            this.eventListeners[type]();
++            delete this.eventListeners[type];
++        }
++
++        // Remove the window message listener registered for this command
++        const messageListener = this.messageListeners.get(type);
++        if (messageListener) {
++            window.removeEventListener('message', messageListener);
++            this.messageListeners.delete(type);
++        }
++    }
++
++    listenOn(command: string, callback: (...args: unknown[]) => void): void {
++        // Drop any existing listener for this command so calling listenOn()
++        // again rebinds rather than accumulating duplicates.
++        const existing = this.messageListeners.get(command);
++        if (existing) {
++            window.removeEventListener('message', existing);
++        }
++
++        const listener = callback as EventListener;
++        window.addEventListener('message', listener);
++        this.messageListeners.set(command, listener);
++    }
++
++    getAppEnvironment(): string {
++        return 'electron';
++    }
+ }
+diff --git a/apps/web/src/app/services/pwa-xtream-cancellation.spec.ts b/apps/web/src/app/services/pwa-xtream-cancellation.spec.ts
+index 7ba61d85b..6a600d557 100644
+--- a/apps/web/src/app/services/pwa-xtream-cancellation.spec.ts
++++ b/apps/web/src/app/services/pwa-xtream-cancellation.spec.ts
+@@ -202,12 +202,12 @@ describe('PWA Xtream request cancellation', () => {
+     });
+ 
+     it.each([
+-        ['get_live_categories', false],
+-        ['get_vod_streams', true],
+-        ['get_vod_streams', false],
++        ['get_live_categories', false, false],
++        ['get_vod_streams', true, false],
++        ['get_vod_streams', false, true],
+     ])(
+         'preserves malformed-response handling for %s (suppressed=%s)',
+-        async (action, suppressErrorLog) => {
++        async (action, suppressErrorLog, publish) => {
+             const result = TestBed.inject(PwaService).forwardXtreamRequest({
+                 url: credentials.serverUrl,
+                 params: { action },
+@@ -237,7 +237,7 @@ describe('PWA Xtream request cancellation', () => {
+                 type: ERROR,
+                 status: 502,
+             });
+-            expect(window.postMessage).not.toHaveBeenCalled();
++            expect(window.postMessage).toHaveBeenCalledTimes(publish ? 1 : 0);
+             expect(snackBar.open).not.toHaveBeenCalled();
+         }
+     );
+@@ -305,6 +305,9 @@ describe('PWA Xtream request cancellation', () => {
+                 type: ERROR,
+                 message,
+             });
++            expect(window.postMessage).toHaveBeenCalledWith(
++                expect.objectContaining({ type: ERROR, message })
++            );
+         }
+     );
+ 
+@@ -334,7 +337,7 @@ describe('PWA Xtream request cancellation', () => {
+             payload: [],
+         });
+         await expect(retry).resolves.toMatchObject({ payload: [] });
+-        // An answer is its caller's alone: the window would copy a list whole.
++        // A list is its caller's alone: the window would copy it whole.
+         expect(window.postMessage).not.toHaveBeenCalled();
+     });
+ 
+diff --git a/apps/web/src/app/services/pwa-xtream-long-download.spec.ts b/apps/web/src/app/services/pwa-xtream-long-download.spec.ts
+index 4e061968d..0fdea3172 100644
+--- a/apps/web/src/app/services/pwa-xtream-long-download.spec.ts
++++ b/apps/web/src/app/services/pwa-xtream-long-download.spec.ts
+@@ -17,6 +17,7 @@ describe('PWA long catalog downloads', () => {
+             configurable: true,
+             value: TextDecoder,
+         });
++        jest.spyOn(window, 'postMessage').mockImplementation(() => undefined);
+         jest.spyOn(console, 'error').mockImplementation(() => undefined);
+         let networkSignal: AbortSignal | undefined;
+         globalThis.fetch = jest.fn((_url, init) => {
+diff --git a/apps/web/src/app/services/pwa-xtream-request.spec.ts b/apps/web/src/app/services/pwa-xtream-request.spec.ts
+index f691d2d95..a06603e8a 100644
+--- a/apps/web/src/app/services/pwa-xtream-request.spec.ts
++++ b/apps/web/src/app/services/pwa-xtream-request.spec.ts
+@@ -240,6 +240,7 @@ describe('forwardPwaXtreamRequest: the PC answered with a provider error', () =>
+     beforeEach(() => {
+         jest.spyOn(console, 'error').mockImplementation(() => undefined);
+         jest.spyOn(console, 'debug').mockImplementation(() => undefined);
++        jest.spyOn(window, 'postMessage').mockImplementation(() => undefined);
+     });
+     afterEach(() => jest.restoreAllMocks());
+ 
+@@ -419,6 +420,7 @@ describe('forwardPwaXtreamRequest: an answer closes the toast that said otherwis
+     beforeEach(() => {
+         jest.spyOn(console, 'error').mockImplementation(() => undefined);
+         jest.spyOn(console, 'debug').mockImplementation(() => undefined);
++        jest.spyOn(window, 'postMessage').mockImplementation(() => undefined);
+     });
+     afterEach(() => jest.restoreAllMocks());
+ 
+diff --git a/apps/web/src/app/services/pwa-xtream-request.ts b/apps/web/src/app/services/pwa-xtream-request.ts
+index 5775968bf..191e4f2cd 100644
+--- a/apps/web/src/app/services/pwa-xtream-request.ts
++++ b/apps/web/src/app/services/pwa-xtream-request.ts
+@@ -198,6 +198,7 @@ export async function forwardPwaXtreamRequest(
+                 isProviderAnswerError(response)
+             )
+                 openXtreamFailureToast(transport, response, normalizedMessage);
++            window.postMessage(result);
+         } else {
+             result = {
+                 type: XTREAM_RESPONSE,
+@@ -210,6 +211,8 @@ export async function forwardPwaXtreamRequest(
+             // 3R-TEL-BANDEAU-RESTE-APRES-RETOUR-F5: the PC and its provider
+             // answered — a toast that said otherwise goes now.
+             dismissPassingFailureToast(transport.snackBar);
++            // Its caller alone has it: posted to the window too, a whole
++            // catalogue was copied at one go, for nobody.
+         }
+         return result;
+     } catch (error: unknown) {
+diff --git a/apps/web/src/app/services/pwa.service.ts b/apps/web/src/app/services/pwa.service.ts
+index 8b37ff42e..190439644 100644
+--- a/apps/web/src/app/services/pwa.service.ts
++++ b/apps/web/src/app/services/pwa.service.ts
+@@ -60,6 +60,7 @@ interface ProviderTargetRegistration {
+     providedIn: 'root',
+ })
+ export class PwaService extends DataService {
++    private messageListeners = new Map<string, EventListener>();
+     private readonly http = inject(HttpClient);
+     private readonly snackBar = inject(LazySnackBar);
+     private readonly store = inject(Store);
+@@ -614,6 +615,39 @@ export class PwaService extends DataService {
+         );
+     }
+ 
++    removeAllListeners(type: string): void {
++        if (type === 'all') {
++            this.messageListeners.forEach((listener) =>
++                window.removeEventListener('message', listener)
++            );
++            this.messageListeners.clear();
++            return;
++        }
++
++        const messageListener = this.messageListeners.get(type);
++        if (messageListener) {
++            window.removeEventListener('message', messageListener);
++            this.messageListeners.delete(type);
++        }
++    }
++
++    listenOn(command: string, callback: (...args: unknown[]) => void): void {
++        // Drop any existing listener for this command so calling listenOn()
++        // again rebinds rather than accumulating duplicates.
++        const existing = this.messageListeners.get(command);
++        if (existing) {
++            window.removeEventListener('message', existing);
++        }
++
++        const listener = callback as EventListener;
++        window.addEventListener('message', listener);
++        this.messageListeners.set(command, listener);
++    }
++
++    getAppEnvironment(): string {
++        return 'pwa';
++    }
++
+     /**
+      * `fetch` to the backend. A PC that stops answering (no answer, or a
+      * gateway's 502/503/504) is checked again before its token goes out. A
+diff --git a/apps/web/src/aurora-icons.spec.ts b/apps/web/src/aurora-icons.spec.ts
+index 3fa51aa52..654564645 100644
+--- a/apps/web/src/aurora-icons.spec.ts
++++ b/apps/web/src/aurora-icons.spec.ts
+@@ -7,8 +7,7 @@ import { resolve } from 'path';
+  * pour le logo […] quand il sera sur le bureau et dans en mode réduit »):
+  * the installer (icon.png), the size set, the window and
+  * the notification area (favicon.ico), the web app and the About card.
+- * Each picture here ships in the app: one nothing shows goes (Hugo, 30 Dec
+- * 2026 at 14:50).
++ * github-light.png and twitter-light.png are social-network glyphs, not a logo.
+  */
+ describe('Aurora icons', () => {
+     // Anchor on the Nx workspace root (Jest runs from there).
+@@ -40,10 +39,13 @@ describe('Aurora icons', () => {
+         'eca227d183a4eb6197497a5408f1a8c5e60fbea27e9d6dd58938bce138236cb6',
+         'd25bd5e189f6d9a5b0433dccc8ab8706e71fc41a2e69f7ec6e5a6bd367e11c65',
+     ]);
++    const SOCIAL_GLYPHS = ['github-light.png', 'twitter-light.png'];
+ 
+     it('ships no IPTVnator artwork', () => {
+-        const logos = readdirSync(icons);
+-        expect(logos.length).toBe(12);
++        const logos = readdirSync(icons).filter(
++            (file) => !SOCIAL_GLYPHS.includes(file)
++        );
++        expect(logos.length).toBe(17);
+         expect(
+             logos.filter((file) => IPTVNATOR_SHA256.has(sha256(read(file))))
+         ).toEqual([]);
+@@ -55,9 +57,14 @@ describe('Aurora icons', () => {
+             'icon-32.png': 32,
+             'icon-48.png': 48,
+             'icon-64.png': 64,
++            'icon-128.png': 128,
++            'icon-1024.png': 1024,
+             // electron-builder: Windows converts icon.png, which must be 256+.
+             'icon.png': 256,
++            'favicon.png': 256,
++            'favicon.256x256.png': 256,
+             'icon-tv-256.png': 256,
++            'favicon.512x512.png': 512,
+             'apple-touch-icon.png': 180,
+             'android-chrome-192x192.png': 192,
+             'android-chrome-512x512.png': 512,
+diff --git a/apps/web/src/typings.d.ts b/apps/web/src/typings.d.ts
+index 1c352f9f7..07e55d870 100644
+--- a/apps/web/src/typings.d.ts
++++ b/apps/web/src/typings.d.ts
+@@ -1,7 +1,15 @@
++/* SystemJS module definition */
++declare const nodeModule: NodeModule;
++interface NodeModule {
++    id: string;
++}
++
+ import type { ElectronBridgeApi } from '@iptvnator/shared/interfaces';
+ 
+ declare global {
+     interface Window {
+         electron: ElectronBridgeApi;
++        process: NodeJS.Process;
++        require: NodeRequire;
+     }
+ }
+diff --git a/libs/services/src/lib/data.service.ts b/libs/services/src/lib/data.service.ts
+index a2e3502bf..a86006b1c 100644
+--- a/libs/services/src/lib/data.service.ts
++++ b/libs/services/src/lib/data.service.ts
+@@ -56,4 +56,10 @@ export abstract class DataService {
+         /** Renderer-local cancellation; never part of a serialized IPC payload. */
+         signal?: AbortSignal
+     ): T | Promise<T>;
++    abstract removeAllListeners(type: string): void;
++    abstract listenOn(
++        command: string,
++        callback: (...args: unknown[]) => void
++    ): void;
++    abstract getAppEnvironment(): string;
+ }

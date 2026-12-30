@@ -11,6 +11,7 @@ import {
     fillWorkspaceSearch,
     importM3uPlaylistFromUrl,
     launchElectronApp,
+    openInApp,
     openOldAddress,
     openWorkspaceSection,
     resetMockServers,
@@ -150,12 +151,8 @@ test('@electron @xtream the Search page before typing: what was begun, and the f
             return films.map((film) => film.title).reverse();
         }, playlistId);
 
-        // The old global search address (R3, C215 a): the account's own
-        // search, on its start.
-        await openOldAddress(page, '/workspace/search');
-        await expect(page).toHaveURL(
-            new RegExp(`/workspace/xtreams/${playlistId}/search$`)
-        );
+        // The account's own search, on its start.
+        await openInApp(page, `/workspace/xtreams/${playlistId}/search`);
         await expect(page.locator('app-global-search-results')).toHaveCount(0);
         const before = page.locator('app-search-before-typing');
 
@@ -194,9 +191,12 @@ test('@electron @xtream the Search page before typing: what was begun, and the f
         await expect(page).toHaveURL(/\/workspace\/global-recent/);
         await expect(page.locator('app-content-hero')).toContainText(titles[0]);
 
-        // From any page, the old address with a term: the account's search,
-        // the term kept, in the loupe.
-        await openOldAddress(page, '/workspace/search?q=Orbite');
+        // From any page, the account's search with a term: it is in the
+        // loupe.
+        await openInApp(
+            page,
+            `/workspace/xtreams/${playlistId}/search?q=Orbite`
+        );
         await expect(page).toHaveURL(
             (url) =>
                 url.pathname.endsWith(
@@ -360,9 +360,8 @@ test('@electron @epg @xtream the old global search address leads an M3U list to 
 
         // R3 (Hugo, 29 Nov 2026 at 20:42 and 20:48, C215 a): the global search
         // page left the app, « je veux pas qu'on retombe par pur hasard
-        // dessus ». With an M3U list alone — no account, so no account
-        // search —, its old address leads to the home page, the term dropped,
-        // and nothing of the page is left (it was its own test).
+        // dessus ». Its address, unknown now, leads to the home page, the
+        // term dropped, and nothing of the page is left (it was its own test).
         await openOldAddress(page, `/workspace/search?q=${term}`);
         await expect(page).toHaveURL(/\/workspace\/dashboard$/);
         await expect(page.locator('app-global-search-results')).toHaveCount(0);

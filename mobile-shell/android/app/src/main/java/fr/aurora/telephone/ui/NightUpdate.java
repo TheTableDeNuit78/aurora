@@ -52,11 +52,17 @@ public final class NightUpdate extends JobService {
     public boolean onStartJob(JobParameters parameters) {
         Nights open = Nights.open;
         boolean there = open != null && open.app.page() != null;
+        Log.i(ShellApp.TAG, "night begins, " + (there ? "in the app's page" : "in a page of its own"));
         // Said before the page is asked: it may answer at once.
         job = parameters;
-        lent = there ? open : null;
-        if (there && !open.lendPage()) return false;
         running = this;
+        lent = there ? open : null;
+        String refused = there ? open.lendPage() : null;
+        if (refused != null) {
+            lent = null; // as it was: nothing to put back to sleep
+            end(refused, false);
+            return false;
+        }
         handler.postDelayed(() -> end(getString(R.string.night_long), true), LIMIT_MS);
         if (!there) ShellApp.whenPageEngine(() -> ((ShellApp) getApplication()).withServer(this::openPage));
         return true;
@@ -133,7 +139,7 @@ public final class NightUpdate extends JobService {
         return value instanceof Number ? ((Number) value).intValue() : 0;
     }
 
-    /** @param ours false when Android itself ends it: it already knows. */
+    /** @param ours false when Android already knows: it ends it itself, or is told so as it starts it. */
     void end(String why, boolean ours) {
         if (running != this) return;
         running = null;
