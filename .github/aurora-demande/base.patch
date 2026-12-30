@@ -1,0 +1,490 @@
+diff --git a/apps/electron-backend/src/app/api/main.preload.spec-data.ts b/apps/electron-backend/src/app/api/main.preload.spec-data.ts
+index d96a7abdb..dee66b3a3 100644
+--- a/apps/electron-backend/src/app/api/main.preload.spec-data.ts
++++ b/apps/electron-backend/src/app/api/main.preload.spec-data.ts
+@@ -728,6 +728,12 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
+         channel: 'DB_LIST_VOD_SOURCE_PINS',
+         forwardedArgs: ['playlist-1'],
+     },
++    {
++        method: 'dbClearVodSourcePinsForPlaylist',
++        args: ['playlist-1'],
++        channel: 'DB_CLEAR_VOD_SOURCE_PINS_FOR_PLAYLIST',
++        forwardedArgs: ['playlist-1'],
++    },
+     {
+         method: 'dbSetVodSourcePin',
+         args: [vodSourcePin, ['title:dune:'], ['title:dune:2021']],
+diff --git a/apps/electron-backend/src/app/api/main.preload.ts b/apps/electron-backend/src/app/api/main.preload.ts
+index dd1e2e1ec..93aff1e0a 100644
+--- a/apps/electron-backend/src/app/api/main.preload.ts
++++ b/apps/electron-backend/src/app/api/main.preload.ts
+@@ -1193,6 +1193,8 @@ const electronApi: ElectronBridgeApi = {
+         ipcRenderer.invoke('DB_GET_VOD_SOURCE_PIN', matchKeys),
+     dbListVodSourcePins: (playlistId: string) =>
+         ipcRenderer.invoke('DB_LIST_VOD_SOURCE_PINS', playlistId),
++    dbClearVodSourcePinsForPlaylist: (playlistId: string) =>
++        ipcRenderer.invoke('DB_CLEAR_VOD_SOURCE_PINS_FOR_PLAYLIST', playlistId),
+     dbSetVodSourcePin: (
+         pin: VodSourcePin,
+         retireKeys?: string[],
+diff --git a/apps/electron-backend/src/app/database/operations/vod-source-pin.operations.spec.ts b/apps/electron-backend/src/app/database/operations/vod-source-pin.operations.spec.ts
+index c669b3c92..62f2fb23a 100644
+--- a/apps/electron-backend/src/app/database/operations/vod-source-pin.operations.spec.ts
++++ b/apps/electron-backend/src/app/database/operations/vod-source-pin.operations.spec.ts
+@@ -13,6 +13,7 @@ import {
+     clearVodSourcePin,
+     getVodSourcePin,
+     setVodSourcePin,
++    clearVodSourcePinsForPlaylist,
+     replaceVodSourcePinsForPlaylist,
+ } from './vod-source-pin.operations';
+ 
+@@ -354,4 +355,30 @@ describe('vod-source-pin.operations', () => {
+             expect(insertRun).toHaveBeenCalledTimes(1);
+         });
+     });
++
++    describe('clearVodSourcePinsForPlaylist', () => {
++        it('deletes by playlist, with no key cap to truncate', async () => {
++            const { db, deleteFn, deleteWhere } = createDbMock();
++
++            await expect(
++                clearVodSourcePinsForPlaylist(db, 'playlist-1')
++            ).resolves.toEqual({ success: true });
++
++            // The keyed clear caps its IN list at MAX_KEYS_PER_LOOKUP, so a
++            // playlist with more pinned movies than that kept the surplus —
++            // and still reported success.
++            expect(deleteFn).toHaveBeenCalledWith(schema.vodSourcePins);
++            expect(deleteWhere).toHaveBeenCalled();
++        });
++
++        it('refuses a blank playlist id rather than clearing everything', async () => {
++            const { db, deleteFn } = createDbMock();
++
++            await expect(
++                clearVodSourcePinsForPlaylist(db, '')
++            ).resolves.toEqual({ success: false });
++
++            expect(deleteFn).not.toHaveBeenCalled();
++        });
++    });
+ });
+diff --git a/apps/electron-backend/src/app/database/operations/vod-source-pin.operations.ts b/apps/electron-backend/src/app/database/operations/vod-source-pin.operations.ts
+index f7501c67d..25695313e 100644
+--- a/apps/electron-backend/src/app/database/operations/vod-source-pin.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/vod-source-pin.operations.ts
+@@ -175,6 +175,29 @@ export async function clearVodSourcePin(
+     return { success: true };
+ }
+ 
++/**
++ * Drop every pin pointing at one playlist.
++ *
++ * NOT expressible through `clearVodSourcePin`: that takes match keys and caps
++ * them at `MAX_KEYS_PER_LOOKUP` to bound an IN list, so a playlist with more
++ * pinned movies than the cap would have had the rest silently survive — while
++ * the call still reported success.
++ */
++export async function clearVodSourcePinsForPlaylist(
++    db: AppDatabase,
++    playlistId: string
++): Promise<{ success: boolean }> {
++    if (typeof playlistId !== 'string' || playlistId === '') {
++        return { success: false };
++    }
++
++    await db
++        .delete(schema.vodSourcePins)
++        .where(eq(schema.vodSourcePins.playlistId, playlistId));
++
++    return { success: true };
++}
++
+ /**
+  * Make this playlist's pins exactly `pins`, in ONE transaction.
+  *
+diff --git a/apps/electron-backend/src/app/events/database/vod-sources.events.ts b/apps/electron-backend/src/app/events/database/vod-sources.events.ts
+index 0a3c6bcce..90b512f07 100644
+--- a/apps/electron-backend/src/app/events/database/vod-sources.events.ts
++++ b/apps/electron-backend/src/app/events/database/vod-sources.events.ts
+@@ -20,6 +20,11 @@ handleWorkerRequest('DB_LIST_VOD_SOURCE_PINS', (playlistId: string) => ({
+     playlistId,
+ }));
+ 
++handleWorkerRequest(
++    'DB_CLEAR_VOD_SOURCE_PINS_FOR_PLAYLIST',
++    (playlistId: string) => ({ playlistId })
++);
++
+ handleWorkerRequest(
+     'DB_SET_VOD_SOURCE_PIN',
+     (
+diff --git a/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts b/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts
+index eae0d40f8..8a12b954b 100644
+--- a/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts
++++ b/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts
+@@ -638,6 +638,11 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
+         args: ['playlist-1'],
+         payload: { playlistId: 'playlist-1' },
+     },
++    {
++        operation: 'DB_CLEAR_VOD_SOURCE_PINS_FOR_PLAYLIST',
++        args: ['playlist-1'],
++        payload: { playlistId: 'playlist-1' },
++    },
+     {
+         operation: 'DB_SET_VOD_SOURCE_PIN',
+         args: [vodSourcePin, ['title:dune:'], ['title:dune:2021']],
+diff --git a/apps/electron-backend/src/app/services/hosted-server.service.spec.ts b/apps/electron-backend/src/app/services/hosted-server.service.spec.ts
+index c5ef14a5c..adfafd93c 100644
+--- a/apps/electron-backend/src/app/services/hosted-server.service.spec.ts
++++ b/apps/electron-backend/src/app/services/hosted-server.service.spec.ts
+@@ -46,7 +46,11 @@ import {
+     stopHostedServerOnQuit,
+ } from './hosted-server.service';
+ import { getHostedServerAccessCode } from './hosted-server-session';
+-import { noteDownloadStop, streamsReading } from './streams-let-go';
++import {
++    noteDownloadCut,
++    noteDownloadStop,
++    streamsReading,
++} from './streams-let-go';
+ import {
+     HOSTED_MIRROR_LINKS,
+     HOSTED_SERVER_ENABLED,
+@@ -923,13 +927,13 @@ describe('desktop hosted server lifecycle', () => {
+             invoke(HOSTED_SERVER_PC_STOPS, stops, event, [], [lost], null, saw);
+             expect(posted.pop()).toMatchObject({ pcStops: stops, pcSeen });
+             invoke(HOSTED_SERVER_PC_STOPS, []);
+-            // Its answer: the downloads the provider cut, for the page's own
+-            // starts; not one from before, nor one that stopped by itself.
++            // Its answer: the downloads the provider cut, waiting or ended, for
++            // the page's own starts; not one that stopped by itself.
+             const now = Date.now();
+             const cut = 'http://provider.test/movie/cut/p/3.mp4';
+             const ended = 'http://provider.test/movie/cut/p/4.mp4';
+-            noteDownloadStop(cut, true, now - 7 * 60_000);
+-            noteDownloadStop(cut, true, now);
++            noteDownloadCut(cut, now - 7 * 60_000);
++            noteDownloadCut(cut, now);
+             noteDownloadStop(ended, true, now);
+             const done = 'http://provider.test/movie/cut/p/5.mp4';
+             noteDownloadStop(done, false, now);
+diff --git a/apps/electron-backend/src/app/services/streams-let-go.ts b/apps/electron-backend/src/app/services/streams-let-go.ts
+index 737e2e864..4fbb39d37 100644
+--- a/apps/electron-backend/src/app/services/streams-let-go.ts
++++ b/apps/electron-backend/src/app/services/streams-let-go.ts
+@@ -18,6 +18,8 @@ const reading: Record<'pc' | 'phone', readonly string[]> = {
+     pc: [],
+     phone: [],
+ };
++/** The downloads cut that wait for their place, when each was. */
++let cuts: readonly AuroraElsewhereStop[] = [];
+ 
+ interface DownloadEnd extends AuroraElsewhereStop {
+     /** Cut or refused by the provider: the place is whoever took it's. */
+@@ -48,13 +50,18 @@ export function noteDownloadStop(
+     ];
+ }
+ 
++/** Cut, a download waits for its place: the page hears of it before its end. */
++export function noteDownloadCut(url: string, at = Date.now()): void {
++    cuts = [...cuts.filter((cut) => isRecent(cut, at)), { url, at }];
++}
++
+ /**
+  * The places the downloads lost a moment ago, for the page: its own stops
+  * from before hide whoever took them (3R-PLACE-PERDUE-ARRETS-D-AVANT-F1).
+  */
+ export function downloadsCut(now = Date.now()): AuroraElsewhereStop[] {
+-    return downloads
+-        .filter((end) => end.lost && isRecent(end, now))
++    return [...cuts, ...downloads.filter(({ lost }) => lost)]
++        .filter((cut) => isRecent(cut, now))
+         .map(({ url, at }) => ({ url, at }));
+ }
+ 
+diff --git a/apps/electron-backend/src/app/workers/catalog-revision.ts b/apps/electron-backend/src/app/workers/catalog-revision.ts
+index 7a0142937..eced29a0b 100644
+--- a/apps/electron-backend/src/app/workers/catalog-revision.ts
++++ b/apps/electron-backend/src/app/workers/catalog-revision.ts
+@@ -26,6 +26,7 @@ const LEAVES_CATALOG_ALONE: ReadonlySet<WorkerOperation> =
+         'DB_CLEAR_RECENTLY_VIEWED',
+         'DB_CLEAR_TMDB_METADATA',
+         'DB_CLEAR_VOD_SOURCE_PIN',
++        'DB_CLEAR_VOD_SOURCE_PINS_FOR_PLAYLIST',
+         'DB_COUNT_CONTENT_BY_TYPE',
+         'DB_END_CATALOG_SYNC_APART',
+         'DB_FIND_TITLE_SOURCES',
+diff --git a/apps/electron-backend/src/app/workers/database-worker.types.ts b/apps/electron-backend/src/app/workers/database-worker.types.ts
+index e23cfdcdb..7829b5006 100644
+--- a/apps/electron-backend/src/app/workers/database-worker.types.ts
++++ b/apps/electron-backend/src/app/workers/database-worker.types.ts
+@@ -81,6 +81,7 @@ export const DB_WORKER_OPERATIONS = [
+     'DB_APPLY_ACCOUNT_TAKEOVER',
+     'DB_GET_VOD_SOURCE_PIN',
+     'DB_LIST_VOD_SOURCE_PINS',
++    'DB_CLEAR_VOD_SOURCE_PINS_FOR_PLAYLIST',
+     'DB_SET_VOD_SOURCE_PIN',
+     'DB_CLEAR_VOD_SOURCE_PIN',
+     'DB_REPLACE_VOD_SOURCE_PINS',
+diff --git a/apps/electron-backend/src/app/workers/database.worker.ts b/apps/electron-backend/src/app/workers/database.worker.ts
+index 3e663c478..f0d90f8eb 100644
+--- a/apps/electron-backend/src/app/workers/database.worker.ts
++++ b/apps/electron-backend/src/app/workers/database.worker.ts
+@@ -186,6 +186,7 @@ import type {
+ import {
+     clearVodSourcePin,
+     getVodSourcePin,
++    clearVodSourcePinsForPlaylist,
+     replaceVodSourcePinsForPlaylist,
+     listVodSourcePinsForPlaylist,
+     setVodSourcePin,
+@@ -1335,6 +1336,11 @@ async function executeRequest(
+             return getVodSourcePin(db, payload.matchKeys);
+         }
+ 
++        case 'DB_CLEAR_VOD_SOURCE_PINS_FOR_PLAYLIST': {
++            const payload = message.payload as { playlistId: string };
++            return clearVodSourcePinsForPlaylist(db, payload.playlistId);
++        }
++
+         case 'DB_LIST_VOD_SOURCE_PINS': {
+             const payload = message.payload as { playlistId: string };
+             return listVodSourcePinsForPlaylist(db, payload.playlistId);
+diff --git a/apps/web-backend/src/app/storage/aurora-cuts-router.spec.ts b/apps/web-backend/src/app/storage/aurora-cuts-router.spec.ts
+index c7c9cf0d9..20df8dad2 100644
+--- a/apps/web-backend/src/app/storage/aurora-cuts-router.spec.ts
++++ b/apps/web-backend/src/app/storage/aurora-cuts-router.spec.ts
+@@ -1,6 +1,7 @@
+ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+ import { tmpdir } from 'node:os';
+ import { join } from 'node:path';
++import { PLAYBACK_CUTS_PATH } from '@iptvnator/shared/interfaces';
+ import { createWebBackendApp } from '../web-backend-app';
+ import {
+     resolvePublicHost,
+@@ -37,17 +38,20 @@ describe('a phone tells its PC the films cut (C647 B)', () => {
+                         body: unknown,
+                         headers: Record<string, string> = {}
+                     ) => {
+-                        const response = await fetch(`${url}/v1/aurora/cuts`, {
+-                            method: 'POST',
+-                            headers: {
+-                                authorization: 'Bearer test-token',
+-                                'content-type': 'application/json',
+-                                'x-iptvnator-instance-id':
+-                                    storage.database.instanceId,
+-                                ...headers,
+-                            },
+-                            body: JSON.stringify(body),
+-                        });
++                        const response = await fetch(
++                            `${url}${PLAYBACK_CUTS_PATH}`,
++                            {
++                                method: 'POST',
++                                headers: {
++                                    authorization: 'Bearer test-token',
++                                    'content-type': 'application/json',
++                                    'x-iptvnator-instance-id':
++                                        storage.database.instanceId,
++                                    ...headers,
++                                },
++                                body: JSON.stringify(body),
++                            }
++                        );
+                         return response.status;
+                     };
+                     expect(await tell(CUT, { authorization: '' })).toBe(401);
+diff --git a/libs/playback/util/src/lib/diagnostics/playback-media-source.util.ts b/libs/playback/util/src/lib/diagnostics/playback-media-source.util.ts
+index 6acea0551..d4812ed44 100644
+--- a/libs/playback/util/src/lib/diagnostics/playback-media-source.util.ts
++++ b/libs/playback/util/src/lib/diagnostics/playback-media-source.util.ts
+@@ -9,7 +9,7 @@ import type {
+ } from './playback-diagnostics.model';
+ 
+ // Media-extension normalization lives in @iptvnator/shared/m3u-utils so M3U
+-// routing (isDashStreamUrl) and engine selection always agree; re-exported here
++// routing (isDashChannel) and engine selection always agree; re-exported here
+ // to keep the playback-lib import surface stable.
+ export { getPlaybackMediaExtensionFromUrl };
+ 
+diff --git a/libs/shared/firebase-backup/src/lib/phone/phone-listen.ts b/libs/shared/firebase-backup/src/lib/phone/phone-listen.ts
+index ae738aee7..0922d34cf 100644
+--- a/libs/shared/firebase-backup/src/lib/phone/phone-listen.ts
++++ b/libs/shared/firebase-backup/src/lib/phone/phone-listen.ts
+@@ -93,6 +93,10 @@ export class PhoneListen {
+         return this.heard !== this.taken;
+     }
+ 
++    get openStreams(): number {
++        return this.streams.open;
++    }
++
+     start(): void {
+         this.streams.start();
+     }
+diff --git a/libs/shared/interfaces/src/lib/electron-api.interface.ts b/libs/shared/interfaces/src/lib/electron-api.interface.ts
+index 4d4717844..eeab59922 100644
+--- a/libs/shared/interfaces/src/lib/electron-api.interface.ts
++++ b/libs/shared/interfaces/src/lib/electron-api.interface.ts
+@@ -1761,6 +1761,10 @@ export interface ElectronBridgeApi
+     dbGetVodSourcePin: (matchKeys: string[]) => Promise<VodSourcePin | null>;
+     /** Every pin pointing at this playlist — used by playlist backup. */
+     dbListVodSourcePins: (playlistId: string) => Promise<VodSourcePin[]>;
++    /** Bulk clear: not keyed, so no `MAX_KEYS_PER_LOOKUP` truncation. */
++    dbClearVodSourcePinsForPlaylist: (
++        playlistId: string
++    ) => Promise<ElectronBridgeResult>;
+     /**
+      * `aliasKeys` receive the same pin, and `retireKeys` are removed, all in
+      * the SAME transaction as the write. Aliases keep a pin readable under the
+diff --git a/libs/shared/interfaces/src/lib/playback-cut.ts b/libs/shared/interfaces/src/lib/playback-cut.ts
+index 0c52d477b..e43847321 100644
+--- a/libs/shared/interfaces/src/lib/playback-cut.ts
++++ b/libs/shared/interfaces/src/lib/playback-cut.ts
+@@ -6,6 +6,8 @@
+  * type has no place for them, and {@link parsePlaybackCut} copies nothing
+  * else.
+  */
++/** The route a phone tells its PC's server by. */
++export const PLAYBACK_CUTS_PATH = '/v1/aurora/cuts';
+ 
+ const PLACES = ['free', 'full', 'unreachable', 'unknown'] as const;
+ /**
+diff --git a/libs/shared/m3u-utils/src/lib/dash.utils.spec.ts b/libs/shared/m3u-utils/src/lib/dash.utils.spec.ts
+index 5aee44664..32cc17523 100644
+--- a/libs/shared/m3u-utils/src/lib/dash.utils.spec.ts
++++ b/libs/shared/m3u-utils/src/lib/dash.utils.spec.ts
+@@ -1,4 +1,4 @@
+-import { isDashStreamUrl } from './dash.utils';
++import { isDashChannel, isDashStreamUrl } from './dash.utils';
+ 
+ describe('dash.utils', () => {
+     it.each([
+@@ -22,4 +22,15 @@ describe('dash.utils', () => {
+     ])('does not flag %s as DASH', (url) => {
+         expect(isDashStreamUrl(url as string | undefined)).toBe(false);
+     });
++
++    it('detects DASH channels by their stream URL', () => {
++        expect(
++            isDashChannel({ url: 'https://example.com/enc.mpd' })
++        ).toBe(true);
++        expect(
++            isDashChannel({ url: 'https://example.com/live.m3u8' })
++        ).toBe(false);
++        expect(isDashChannel(null)).toBe(false);
++        expect(isDashChannel(undefined)).toBe(false);
++    });
+ });
+diff --git a/libs/shared/m3u-utils/src/lib/dash.utils.ts b/libs/shared/m3u-utils/src/lib/dash.utils.ts
+index 02dbd8632..9708422e8 100644
+--- a/libs/shared/m3u-utils/src/lib/dash.utils.ts
++++ b/libs/shared/m3u-utils/src/lib/dash.utils.ts
+@@ -1,3 +1,4 @@
++import { Channel } from '@iptvnator/shared/interfaces';
+ import { getPlaybackMediaExtensionFromUrl } from './playback-media-extension.util';
+ 
+ /**
+@@ -10,3 +11,7 @@ import { getPlaybackMediaExtensionFromUrl } from './playback-media-extension.uti
+  */
+ export const isDashStreamUrl = (url: string | undefined): boolean =>
+     !!url && getPlaybackMediaExtensionFromUrl(url) === 'mpd';
++
++export const isDashChannel = (
++    channel: Pick<Channel, 'url'> | null | undefined
++): boolean => isDashStreamUrl(channel?.url);
+diff --git a/libs/shared/m3u-utils/src/lib/playback-media-extension.util.ts b/libs/shared/m3u-utils/src/lib/playback-media-extension.util.ts
+index ad12d278a..fe919896c 100644
+--- a/libs/shared/m3u-utils/src/lib/playback-media-extension.util.ts
++++ b/libs/shared/m3u-utils/src/lib/playback-media-extension.util.ts
+@@ -3,7 +3,7 @@ import { getExtensionFromUrl } from './playlist.utils';
+ /**
+  * Normalized media-extension detection for playback URLs. Shared between the
+  * player engines (engine selection in `@iptvnator/ui/playback`) and M3U
+- * routing (`isDashStreamUrl`), so both always agree on what a URL is.
++ * routing (`isDashChannel`), so both always agree on what a URL is.
+  */
+ 
+ export const UNSUPPORTED_CONTAINER_EXTENSIONS = new Set([
+diff --git a/libs/ui/components/src/lib/content-hero/content-hero.component.html b/libs/ui/components/src/lib/content-hero/content-hero.component.html
+index bb5466f55..621b8e21e 100644
+--- a/libs/ui/components/src/lib/content-hero/content-hero.component.html
++++ b/libs/ui/components/src/lib/content-hero/content-hero.component.html
+@@ -206,6 +206,12 @@
+                     &ngsp;<ng-content select="[hero-title-suffix]"></ng-content>
+                 </div>
+ 
++                <!-- The old `h1`'s flex star: a line of its own under the
++                     title, 8 px in. -->
++                <div class="details__title-after">
++                    <ng-content select="[hero-title-after]"></ng-content>
++                </div>
++
+                 <!-- Tags Slot -->
+                 <div class="details__tags">
+                     <ng-content select="[hero-tags]"></ng-content>
+diff --git a/libs/ui/components/src/lib/portal-detail-shell/detail-template.directives.ts b/libs/ui/components/src/lib/portal-detail-shell/detail-template.directives.ts
+index 7df16bd57..5943bf4fa 100644
+--- a/libs/ui/components/src/lib/portal-detail-shell/detail-template.directives.ts
++++ b/libs/ui/components/src/lib/portal-detail-shell/detail-template.directives.ts
+@@ -57,3 +57,16 @@ export class DetailActionsTemplateDirective {
+ export class DetailTitleSuffixTemplateDirective {
+     readonly templateRef = inject(TemplateRef);
+ }
++
++/**
++ * What the old Aurora put on the line under the title — a series' star
++ * (`.titleFav`, a flex box inside its `h1`, so on a line of its own).
++ * Stamped in the hero only: in the watch state, like the actions, it is gone.
++ */
++@Directive({
++    selector: '[appDetailTitleAfter]',
++    standalone: true,
++})
++export class DetailTitleAfterTemplateDirective {
++    readonly templateRef = inject(TemplateRef);
++}
+diff --git a/libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.html b/libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.html
+index 4666c969f..3e5f62a0f 100644
+--- a/libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.html
++++ b/libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.html
+@@ -28,6 +28,13 @@
+                     ></ng-container>
+                 }
+             </ng-container>
++            <ng-container hero-title-after>
++                @if (titleAfterTemplate(); as after) {
++                    <ng-container
++                        [ngTemplateOutlet]="after.templateRef"
++                    ></ng-container>
++                }
++            </ng-container>
+             <ng-container hero-tags>
+                 @if (tagsTemplate(); as tags) {
+                     <ng-container
+diff --git a/libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.ts b/libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.ts
+index b046fc7f4..259ab8778 100644
+--- a/libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.ts
++++ b/libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.ts
+@@ -26,6 +26,7 @@ import {
+     DetailCreditsTemplateDirective,
+     DetailMetaTemplateDirective,
+     DetailTagsTemplateDirective,
++    DetailTitleAfterTemplateDirective,
+     DetailTitleSuffixTemplateDirective,
+ } from './detail-template.directives';
+ import type { ContentHeroSkeleton } from '../content-hero/content-hero.component';
+@@ -146,6 +147,9 @@ export class PortalDetailShellComponent {
+     protected readonly titleSuffixTemplate = contentChild(
+         DetailTitleSuffixTemplateDirective
+     );
++    protected readonly titleAfterTemplate = contentChild(
++        DetailTitleAfterTemplateDirective
++    );
+ 
+     readonly isWatch = computed(() => this.playbackActive());
+     /** The top of the hero's clear zone (3R-FICHE-DEFILE). */

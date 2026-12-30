@@ -142,24 +142,26 @@ for (const type of ['movie', 'series'] as const) {
                 // transformed ancestor is the containing block of a fixed
                 // descendant. A host placed then moves once the rise ends — at
                 // 640 × 400, under the workspace bar, which takes the click.
+                // The still frame a series' episodes keep (`translate(0)`,
+                // 5-FICHE-REPRENDRE-UNE-SERIE-283MS-ANIMATIONS-F6) never
+                // moves: the place is read from it below.
                 await expect
                     .poll(() =>
-                        trigger.evaluate((element) => {
-                            for (
-                                let node = element.parentElement;
-                                node;
-                                node = node.parentElement
-                            ) {
-                                if (
-                                    getComputedStyle(node).transform !== 'none'
-                                ) {
-                                    return false;
-                                }
-                            }
-                            return true;
-                        })
+                        trigger.evaluate((element) =>
+                            document.getAnimations().some((animation) => {
+                                const effect = animation.effect;
+                                return (
+                                    animation.playState !== 'finished' &&
+                                    effect instanceof KeyframeEffect &&
+                                    !!effect.target?.contains(element) &&
+                                    Number.isFinite(
+                                        effect.getComputedTiming().endTime
+                                    )
+                                );
+                            })
+                        )
                     )
-                    .toBe(true);
+                    .toBe(false);
                 await trigger.locator('..').evaluate((host, position) => {
                     const style = (host as HTMLElement).style;
                     if (!position) {

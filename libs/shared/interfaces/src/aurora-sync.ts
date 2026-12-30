@@ -14,3 +14,7 @@ export * from './lib/aurora-home-hidden-version';
 // Idea 122: his own lists, merged between his PCs.
 export * from './lib/aurora-title-lists';
 export * from './lib/aurora-title-lists-sync';
+// The titles hidden, the versions chosen, the searches waited for.
+export * from './lib/aurora-own-lists';
+// One rule to merge any of them, for the PC's base and the phone's app.
+export * from './lib/aurora-backup-lists-merge';

@@ -326,6 +326,11 @@ test('@electron @aurora draws a series sheet like the old Aurora, from its head 
             );
             const more = row.locator('[data-testid="series-more-menu"]');
             await expect(download).toBeVisible({ timeout: 20_000 });
+            // The row as he sees it, before it is judged.
+            await page.screenshot({
+                animations: 'disabled',
+                path: test.info().outputPath('fiche-serie-rangee.png'),
+            });
             expect(
                 await row
                     .locator('[data-testid]')
@@ -336,10 +341,14 @@ test('@electron @aurora draws a series sheet like the old Aurora, from its head 
                     )
             ).toEqual([
                 'series-quick-start',
+                // « Autre lecteur » (#3222), on the PC as on the phone.
+                'series-other-player',
                 // « Sur la télé » beside « Lire » (3R-TELE-EPISODES, 1 Dec.):
                 // the desktop app always has the bridge
                 // (`TvCastService.available`).
                 'series-send-to-tv',
+                // « Bande-annonce », on every sheet (3.57).
+                'series-trailer',
                 'series-download-menu',
                 'series-favorite-toggle',
                 // « Liste » (idea 122): his own lists.
@@ -359,8 +368,14 @@ test('@electron @aurora draws a series sheet like the old Aurora, from its head 
                 row.locator('[data-testid="series-send-to-tv"]')
             );
             expect(downloadBox.height).toBeCloseTo(39, 0);
+            const trailerBox = await box(
+                row.locator('[data-testid="series-trailer"]')
+            );
             expect(tvBox.x - (quickBox.x + quickBox.width)).toBeCloseTo(8, 0);
-            expect(downloadBox.x - (tvBox.x + tvBox.width)).toBeCloseTo(8, 0);
+            expect(trailerBox.x - (tvBox.x + tvBox.width)).toBeCloseTo(8, 0);
+            expect(
+                downloadBox.x - (trailerBox.x + trailerBox.width)
+            ).toBeCloseTo(8, 0);
             // Then « ☆ Favoris », « Liste » (idea 122) and « ✓ Saison vue »
             // (H26 4-5), 8 px apart too.
             const favoriteBox = await box(

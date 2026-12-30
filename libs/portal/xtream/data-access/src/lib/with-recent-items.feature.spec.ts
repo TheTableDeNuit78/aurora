@@ -21,7 +21,6 @@ describe('withRecentItems', () => {
     let store: InstanceType<typeof TestRecentItemsStore>;
     let dataSource: {
         addRecentItem: jest.Mock;
-        clearRecentItems: jest.Mock;
         getContentByXtreamId: jest.Mock;
         getRecentItems: jest.Mock;
         removeRecentItem: jest.Mock;
@@ -37,7 +36,6 @@ describe('withRecentItems', () => {
 
         dataSource = {
             addRecentItem: jest.fn().mockResolvedValue(undefined),
-            clearRecentItems: jest.fn().mockResolvedValue(undefined),
             getContentByXtreamId: jest.fn(),
             getRecentItems: jest.fn().mockResolvedValue([
                 {
@@ -461,19 +459,6 @@ describe('withRecentItems', () => {
             { backdropUrl: 'https://example.com/krypton-backdrop.png' }
         );
         expect(dataSource.addRecentItem).not.toHaveBeenCalled();
-    });
-
-    it('clears recent items through the active data source in PWA', async () => {
-        Object.defineProperty(window, 'electron', {
-            value: undefined,
-            configurable: true,
-        });
-
-        store.clearRecentItems({ id: 'playlist-1' });
-        await new Promise((resolve) => setTimeout(resolve, 0));
-
-        expect(dataSource.clearRecentItems).toHaveBeenCalledWith('playlist-1');
-        expect(store.recentItems()).toEqual([]);
     });
 
     it('removes recent items through the active data source in PWA', async () => {

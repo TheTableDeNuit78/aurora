@@ -13,7 +13,10 @@ import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
 import type { GridListItem } from '@iptvnator/portal/shared/ui';
 import type { WorkspaceBackTarget } from '@iptvnator/portal/shared/util';
-import { provideWorkspaceSheetPrefetch } from '@iptvnator/portal/xtream/data-access';
+import {
+    provideWorkspaceSheetPrefetch,
+    XTREAM_DATA_SOURCE,
+} from '@iptvnator/portal/xtream/data-access';
 import {
     DatabaseService,
     XTREAM_NEW_TITLES_LIST_EVENT,
@@ -21,6 +24,7 @@ import {
     XtreamNewTitlesLanguage,
     type XtreamNewTitlesList,
 } from '@iptvnator/services';
+import { keepPhoneCategories } from '@iptvnator/services/xtream-phone-categories';
 import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -78,12 +82,15 @@ describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
     /** What brings the page: a click, or a Back. */
     let trigger: 'imperative' | 'popstate';
     let getContentByXtreamIds: jest.Mock;
+    /** What the phone app's data source holds of the last update (4.68). */
+    let getNewTitles: jest.Mock;
     /** The language rule per account (C372); null: every title. */
     let rule: jest.Mock;
     let follows: string;
 
     beforeEach(() => {
         rule = jest.fn().mockResolvedValue(null);
+        getNewTitles = jest.fn();
         follows = 'off';
         routerEvents = new Subject();
         trigger = 'imperative';
@@ -134,6 +141,7 @@ describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
                             ]),
                     },
                 },
+                { provide: XTREAM_DATA_SOURCE, useValue: { getNewTitles } },
                 {
                     provide: Router,
                     useValue: {
@@ -366,6 +374,59 @@ describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
         const noAccount = await render(null, {}, []);
         expect(noAccount.find('new-titles-empty')).not.toBeNull();
         expect(noAccount.find('new-titles-empty-movies')).toBeNull();
+    });
+
+    it('in the phone app: the titles its data source holds, never the database; of a category hidden since, not even the last picture (4.68)', async () => {
+        const phone = globalThis as { AuroraPhone?: unknown };
+        phone.AuroraPhone = { tell: jest.fn() };
+        try {
+            const held = (
+                rows: readonly ReturnType<typeof row>[],
+                category_name: string
+            ) => ({ rows, categories: [{ category_id: '40', category_name }] });
+            let films = held([row(3, 40), row(1, 40)], 'FR | Films');
+            getNewTitles.mockImplementation(async (_: string, type: string) =>
+                type === 'movie' ? films : held([row(21, 40)], 'FR | Séries')
+            );
+            const page = await render({
+                at: Date.now(),
+                accounts: [{ playlistId: 'acc', movies: [1, 3], series: [21] }],
+            });
+            const ids = (shown: Pick<typeof page, 'grids'>) =>
+                shown
+                    .grids()
+                    .map((grid) =>
+                        grid.items().map((item) => item['xtream_id'])
+                    );
+            expect(ids(page)).toEqual([[3, 1], [21]]);
+            expect(
+                page.grids().map((grid) => grid.categoryNames()?.get('40'))
+            ).toEqual(['FR | Films', 'FR | Séries']);
+            page.fixture.destroy();
+
+            const pictureOf = () => {
+                const next = TestBed.createComponent(
+                    XtreamNewTitlesPageComponent
+                );
+                next.detectChanges();
+                const grids =
+                    next.nativeElement.querySelectorAll('app-grid-list');
+                next.destroy();
+                return grids.length;
+            };
+            // Opened again, its first picture has them.
+            expect(pictureOf()).toBe(2);
+            keepPhoneCategories(localStorage, 'acc', 'movies', {
+                hidden: [40],
+                shownByHand: [],
+            });
+            films = held([], 'FR | Films');
+            expect(pictureOf()).toBe(0);
+            expect(ids(await page.visit())).toEqual([[21]]);
+            expect(getContentByXtreamIds).not.toHaveBeenCalled();
+        } finally {
+            delete phone.AuroraPhone;
+        }
     });
 
     // The lock of 5-NOUVEAUTES-PRETES-AVANT-LE-CLIC-F7: the page read its
@@ -913,8 +974,8 @@ describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
             [1280, 656, 172, 12],
             [1920, 945, 112, 70],
             [1920, 945, 220, 21],
-            // A phone wears its own size, whatever the setting.
-            [390, 700, 220, 8],
+            // A phone wears its own sizes, whatever the setting.
+            [390, 700, 220, 12],
             // The size not read; a page not laid out yet.
             [1920, 945, NaN, 27],
             [0, 945, 172, Infinity],
@@ -948,6 +1009,10 @@ describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
             expect(page).toContain('margin: 24px 0 13px;');
             expect(page).toContain('h3 { margin: 0; font-size: 18px;');
             expect([sizes.sides, sizes.above]).toEqual([80, 103]);
+            const held = sheet('xtream-new-titles-page-phone.scss');
+            expect(held).toContain('.new-titles { padding: 8px 16px 24px; }');
+            expect(held).toContain('h1 { font-size: 30px;');
+            expect([sizes.phoneSides, sizes.phoneAbove]).toEqual([32, 93]);
 
             expect(pc).toContain(
                 `minmax(var(--cover-rail-width, ${sizes.cover}px), 1fr) );`

@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import * as schema from '@iptvnator/shared/database/schema';
 import type { AppDatabase } from '../database.types';
 import {
@@ -243,19 +243,6 @@ export async function getSeriesPlaybackPositions(
                 eq(schema.playbackPositions.contentType, 'episode')
             )
         );
-}
-
-export async function getRecentPlaybackPositions(
-    db: AppDatabase,
-    playlistId: string,
-    limit = 20
-) {
-    return db
-        .select()
-        .from(schema.playbackPositions)
-        .where(eq(schema.playbackPositions.playlistId, playlistId))
-        .orderBy(desc(schema.playbackPositions.updatedAt))
-        .limit(limit);
 }
 
 export async function getAllPlaybackPositions(

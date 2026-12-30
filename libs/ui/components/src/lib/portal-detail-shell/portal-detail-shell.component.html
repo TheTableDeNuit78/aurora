@@ -28,13 +28,6 @@
                     ></ng-container>
                 }
             </ng-container>
-            <ng-container hero-title-after>
-                @if (titleAfterTemplate(); as after) {
-                    <ng-container
-                        [ngTemplateOutlet]="after.templateRef"
-                    ></ng-container>
-                }
-            </ng-container>
             <ng-container hero-tags>
                 @if (tagsTemplate(); as tags) {
                     <ng-container

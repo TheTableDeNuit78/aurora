@@ -1,10 +1,11 @@
-import { WritableSignal, signal } from '@angular/core';
+import { type Provider, WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
 import {
     WebPlayerResumeOffer,
     provideWebPlayerResumeOffer,
 } from '../web-player-view/web-player-resume-offer';
+import { PLAYER_TITLE_SOURCE } from './controls-title-memory';
 import {
     DEFAULT_PLAYER_CAPABILITIES,
     createEmptyControlsState,
@@ -56,11 +57,14 @@ describe('PlayerControlsComponent — « Recommencer depuis le début » (C143 a
     let fixtures: ComponentFixture<PlayerControlsComponent>[] = [];
     let surfaces: HTMLElement[] = [];
 
-    async function configure(withOffer = true) {
+    async function configure(withOffer = true, more: Provider[] = []) {
         TestBed.resetTestingModule();
         await TestBed.configureTestingModule({
             imports: [PlayerControlsComponent, TranslateModule.forRoot()],
-            providers: withOffer ? provideWebPlayerResumeOffer() : [],
+            providers: [
+                ...(withOffer ? provideWebPlayerResumeOffer() : []),
+                ...more,
+            ],
         }).compileComponents();
         return withOffer ? TestBed.inject(WebPlayerResumeOffer) : null;
     }
@@ -240,6 +244,139 @@ describe('PlayerControlsComponent — « Recommencer depuis le début » (C143 a
         const second = mount();
         second.play();
         expect(second.find('player-resume-offer')).toBeNull();
+    });
+
+    // APK-MOBILE.md, 4.19: a film Android plays, its sound read by nobody.
+    describe('a film whose sound nothing in the phone reads', () => {
+        const page = globalThis as {
+            AuroraPhone?: unknown;
+            ResizeObserver?: unknown;
+        };
+        const originalResizeObserver = page.ResizeObserver;
+        const FILM = 'http://provider.test/movie/film.mkv';
+        const CONTENT = {
+            playlistId: 'a',
+            contentXtreamId: 42,
+            contentType: 'vod' as const,
+        };
+        const tell = jest.fn();
+
+        beforeEach(() => {
+            tell.mockClear();
+            page.AuroraPhone = { tell };
+            // jsdom has none, and the app's controls watch their size.
+            page.ResizeObserver = class {
+                observe = jest.fn();
+                unobserve = jest.fn();
+                disconnect = jest.fn();
+            };
+            jest.useFakeTimers();
+        });
+
+        afterEach(() => {
+            delete page.AuroraPhone;
+            page.ResizeObserver = originalResizeObserver;
+        });
+
+        async function silentFilm() {
+            const offer = await configure(true, [
+                {
+                    provide: PLAYER_TITLE_SOURCE,
+                    useValue: {
+                        playbackSessionKey: signal('film-42'),
+                        resolvedPlayback: signal({
+                            streamUrl: FILM,
+                            title: 'Fight Club',
+                            contentInfo: CONTENT,
+                        }),
+                    },
+                },
+            ]);
+            offer?.observe('film-42', 5025, false);
+            const mounted = mount();
+            /** What is read of the film; undefined: another one loads. */
+            const reads = (unheardSound?: string) => {
+                mounted.state.update((s) => ({ ...s, unheardSound }));
+                mounted.refresh();
+            };
+            reads('MP2');
+            return { ...mounted, reads };
+        }
+
+        it('says it first, for 10 s; what it covered then has its own 10 s', async () => {
+            const { find, play, refresh } = await silentFilm();
+            expect(find('player-sound-unread')).toBeNull();
+            play();
+            expect(find('player-sound-unread')?.textContent).toContain(
+                'EMBEDDED_MPV.PLAYER.SOUND_UNREAD'
+            );
+            expect(find('player-resume-offer-time')).toBeNull();
+
+            jest.advanceTimersByTime(10_000);
+            refresh();
+            expect(find('player-sound-unread')).toBeNull();
+            jest.advanceTimersByTime(9_999);
+            refresh();
+            expect(find('player-resume-offer-time')).not.toBeNull();
+            jest.advanceTimersByTime(1);
+            refresh();
+            expect(find('player-resume-offer')).toBeNull();
+        });
+
+        it('once a film: closed, it does not come back; the next one says its own', async () => {
+            const { find, play, reads, refresh } = await silentFilm();
+            play();
+            find('player-resume-close')?.click();
+            refresh();
+            expect(find('player-sound-unread')).toBeNull();
+            // What it covered is still offered.
+            expect(find('player-resume-offer-time')).not.toBeNull();
+            jest.advanceTimersByTime(60_000);
+            refresh();
+            expect(find('player-resume-offer')).toBeNull();
+
+            reads(undefined);
+            reads('MP2');
+            expect(find('player-sound-unread')).not.toBeNull();
+        });
+
+        it('« Ouvrir dans un autre lecteur »: its address, its title, its second; that player closed, this one goes on from there', async () => {
+            const { find, play, refresh, commands, fixture } =
+                await silentFilm();
+            play();
+            find('player-open-elsewhere')?.click();
+            refresh();
+            const handed = {
+                url: FILM,
+                content: CONTENT,
+                startSeconds: 5025,
+                durationSeconds: 7200,
+            };
+            const said = JSON.stringify(handed);
+            expect(
+                tell.mock.calls.filter(([order]) => order === 'openExternal')
+            ).toEqual([['openExternal', FILM, 'Fight Club', 5025, said]]);
+            expect(find('player-sound-unread')).toBeNull();
+
+            const closed = (film: string, seconds: number, openMs = 0) =>
+                window.dispatchEvent(
+                    new CustomEvent('aurora:app', {
+                        detail: {
+                            order: 'otherPlayerClosed',
+                            args: [film, seconds, 0, 0, openMs],
+                        },
+                    })
+                );
+            closed(JSON.stringify({ ...handed, url: 'http://other' }), 6000);
+            expect(commands.seekTo).not.toHaveBeenCalled();
+            closed(said, 6000);
+            // Played to its end there: « Vu », and nothing that follows starts.
+            closed(said, 0, 2_200_000);
+            expect(commands.seekTo.mock.calls).toEqual([[6000], [6840]]);
+            fixture.destroy();
+            closed(said, 6100);
+            expect(commands.seekTo).toHaveBeenCalledTimes(2);
+        });
     });
 
     it('shows nothing under a host that offers nothing', async () => {

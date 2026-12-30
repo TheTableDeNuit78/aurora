@@ -67,6 +67,7 @@ const handPicked: Partial<Settings> = {
     startupBehavior: StartupBehavior.RestoreLastView,
     startupWindowMode: 'maximized',
     xtreamUpdatePeriod: '6h',
+    phoneUpdatePeriod: '12h',
     downloadFolder: 'D:\\Films',
     coverSize: 'large',
     epgViewMode: 'list',

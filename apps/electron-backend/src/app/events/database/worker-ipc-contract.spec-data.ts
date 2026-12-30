@@ -468,11 +468,6 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         payload: { playlistId, seriesXtreamId: 88 },
     },
     {
-        operation: 'DB_GET_RECENT_PLAYBACK_POSITIONS',
-        args: [playlistId, 20],
-        payload: { playlistId, limit: 20 },
-    },
-    {
         operation: 'DB_GET_ALL_PLAYBACK_POSITIONS',
         args: [playlistId],
         payload: { playlistId },
@@ -640,11 +635,6 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
     },
     {
         operation: 'DB_LIST_VOD_SOURCE_PINS',
-        args: ['playlist-1'],
-        payload: { playlistId: 'playlist-1' },
-    },
-    {
-        operation: 'DB_CLEAR_VOD_SOURCE_PINS_FOR_PLAYLIST',
         args: ['playlist-1'],
         payload: { playlistId: 'playlist-1' },
     },

@@ -167,6 +167,34 @@ describe('AccountFullCheckService (compte plein)', () => {
         );
     });
 
+    it('after a refusal, tells whether somebody else fills the account (4.29)', async () => {
+        const playlist = { ...ACCOUNT, id: ACCOUNT._id };
+        const other = setup(FULL);
+        await expect(other.service.afterRefusal(playlist)).resolves.toEqual({
+            userInfo: FULL,
+            full: true,
+        });
+        expect(other.open).not.toHaveBeenCalled();
+
+        // The film he just closed, which the provider still counts: his own.
+        TestBed.resetTestingModule();
+        const own = setup(FULL);
+        own.streams.begin(MY_FILM)();
+        await expect(own.service.afterRefusal(playlist)).resolves.toEqual({
+            userInfo: FULL,
+            full: false,
+        });
+
+        // The film that just failed, its player still open: his own too.
+        TestBed.resetTestingModule();
+        const failed = setup(FULL);
+        failed.streams.begin(MY_FILM);
+        await expect(failed.service.afterRefusal(playlist)).resolves.toEqual({
+            userInfo: FULL,
+            full: false,
+        });
+    });
+
     it('asks nothing while a player of this app reads from the account', async () => {
         const { service, streams, getAccountInfo, open } = setup(FULL);
         expect(service.holds(ACCOUNT)).toBe(false);
@@ -1095,6 +1123,42 @@ describe('AccountFullCheckService (compte plein)', () => {
                 false
             );
             expect(getAccountInfo).toHaveBeenCalledTimes(2);
+        });
+
+        // 5-ACCUEIL-LIRE-UN-FILM-DE-LA-VITRINE-129MS-F4
+        it('gives the known place to the film of a button going down, and never asks for one', async () => {
+            const { service, streams, getAccountInfo } = await looked(FREE);
+            expect(
+                service.takesKnownPlace(PLAYLIST, OTHER_ACCOUNT_CHANNEL)
+            ).toBe(false);
+            expect(service.takesKnownPlace(PLAYLIST, MY_FILM)).toBe(true);
+            // Taken: that read lets no other start go.
+            expect(service.takesKnownPlace(PLAYLIST, MY_FILM)).toBe(false);
+            // On its way, the provider counts it: its sheet asks nothing,
+            // or it would take that very film for somebody else's.
+            const stop = streams.beginAhead(MY_FILM);
+            service.askAhead(PLAYLIST);
+            expect(service.beforeStart(PLAYLIST, MY_FILM)).toBe(true);
+            expect(getAccountInfo).toHaveBeenCalledTimes(1);
+
+            // Let go without its click, it is still this app's a while.
+            stop();
+            getAccountInfo.mockResolvedValue({ user_info: FULL });
+            service.askAhead(PLAYLIST);
+            await jest.advanceTimersByTimeAsync(0);
+            expect(service.beforeStart(PLAYLIST, MY_FILM)).toBe(true);
+        });
+
+        it('gives no place to a button going down while somebody else fills the account, or once the read is too old', async () => {
+            const full = await looked(FULL);
+            expect(full.service.takesKnownPlace(PLAYLIST, MY_FILM)).toBe(false);
+            expect(full.open).not.toHaveBeenCalled();
+            TestBed.resetTestingModule();
+
+            const old = await looked(FREE);
+            await jest.advanceTimersByTimeAsync(ACCOUNT_AHEAD_FRESH_MS);
+            expect(old.service.takesKnownPlace(PLAYLIST, MY_FILM)).toBe(false);
+            expect(old.getAccountInfo).toHaveBeenCalledTimes(1);
         });
 
         it('never believes a full account: the click asks again, then shows the sheet or starts', async () => {

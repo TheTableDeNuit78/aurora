@@ -1,9 +1,13 @@
+import { Injector } from '@angular/core';
 import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
-import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
+import {
+    WORKSPACE_HISTORY_NAVIGATION,
+    WorkspaceBackNavigationService,
+} from '@iptvnator/portal/shared/data-access';
 import { DEFAULT_SETTINGS as APP_DEFAULT_SETTINGS } from '@iptvnator/services';
 import { SettingsStore } from '../services/settings-store.service';
 import {
@@ -14,13 +18,16 @@ import {
 import { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { MockStore } from '@ngrx/store/testing';
 import { SettingsContextService } from '@iptvnator/workspace/shell/util/settings-context';
+import { SettingsSearchService } from '@iptvnator/workspace/shell/util/settings-search';
 import { SettingsComponent } from './settings.component';
 import { createSettingsFromFormValue } from './settings-form.utils';
+import { SettingsNavigationFacade } from './settings-navigation.facade';
 import {
     configureSettingsComponentTestBed,
     createElectronStub,
     createEpgBridgeStub,
     createPlaylistMeta,
+    MockHistory,
     MockRouter,
     MockSettingsStore,
     setSettingsSearchQuery,
@@ -285,7 +292,7 @@ describe('SettingsComponent', () => {
             ).click();
             expect(navigate()).toHaveBeenLastCalledWith(
                 ['/workspace/settings', 'playback'],
-                { replaceUrl: true }
+                { replaceUrl: false }
             );
         });
 
@@ -301,6 +308,19 @@ describe('SettingsComponent', () => {
             expect(
                 byTestId('settings-overview-summary')?.textContent
             ).not.toContain('SETTINGS.OVERVIEW_CHANGED');
+
+            // 4.54: a row this device does not draw counts nowhere.
+            expect(
+                TestBed.inject(SettingsSearchService)
+                    .visibleEntries()
+                    .map(({ id }) => id)
+            ).not.toContain('vod-auto-failover');
+            component.settingsForm.get('vodAutoFailover')?.setValue(true);
+            fixture.detectChanges();
+            expect(component.form.defaultChangedPaths()).toContain(
+                'vodAutoFailover'
+            );
+            expect(byTestId('settings-section-changed-playback')).toBeNull();
 
             component.settingsForm.get('coverSize')?.setValue('large');
             fixture.detectChanges();
@@ -403,6 +423,78 @@ describe('SettingsComponent', () => {
             fixture.detectChanges();
             target.run();
             expect(back.back).toHaveBeenCalledTimes(1);
+        });
+
+        // Hugo, 29 Dec 2026 at 16:25 (#3217): « quand je passe par reglage
+        // puis je vais sur general et que je fais retour sur mon tel il met
+        // direct a l'accueil ».
+        it('goes back by the step a section opened from the summary made, never adding a second summary', () => {
+            const back = TestBed.inject(WorkspaceBackNavigationService);
+            const [target] = (back.register as jest.Mock).mock.calls[0];
+            const history = TestBed.inject(
+                WORKSPACE_HISTORY_NAVIGATION
+            ) as unknown as MockHistory;
+            const settings = 'http://localhost/workspace/settings';
+            const leadBack = () => {
+                target.run();
+                byTestId('settings-open-overview')?.click();
+            };
+            setSettingsSection('general');
+            fixture.detectChanges();
+
+            history.urls = [
+                `${settings}/overview?q=son`,
+                `${settings}/general`,
+            ];
+            leadBack();
+            expect(navigate()).not.toHaveBeenCalled();
+            expect(back.back).toHaveBeenCalledTimes(2);
+            for (const [parent] of (back.back as jest.Mock).mock.calls) {
+                expect(parent()).toEqual(['/workspace/settings', 'overview']);
+            }
+
+            // Opened from elsewhere (the player's « Réglages »): the summary
+            // takes its place, and a phone's back returns to that page.
+            history.urls = [
+                'http://localhost/workspace',
+                `${settings}/general`,
+            ];
+            leadBack();
+            expect(navigate().mock.calls).toEqual(
+                Array(2).fill([
+                    ['/workspace/settings', 'overview'],
+                    { replaceUrl: true },
+                ])
+            );
+            expect(back.back).toHaveBeenCalledTimes(2);
+
+            // A second Back just after the first: the address already says
+            // the summary, the page still shows the section. It leaves.
+            history.urls = [
+                'http://localhost/workspace',
+                `${settings}/overview`,
+            ];
+            target.run();
+            expect(back.back).toHaveBeenCalledTimes(3);
+            expect(navigate()).toHaveBeenCalledTimes(2);
+        });
+
+        it('keeps one entry for the settings in a browser without the Navigation API', () => {
+            const { injector } = fixture.debugElement;
+            setSettingsSection('overview');
+            Injector.create({
+                parent: injector,
+                providers: [
+                    SettingsNavigationFacade,
+                    { provide: WORKSPACE_HISTORY_NAVIGATION, useValue: null },
+                ],
+            })
+                .get(SettingsNavigationFacade)
+                .openSection('general');
+            expect(navigate()).toHaveBeenLastCalledWith(
+                ['/workspace/settings', 'general'],
+                { replaceUrl: true }
+            );
         });
 
         it('runs Back on Escape, but not while typing or with a modifier', () => {

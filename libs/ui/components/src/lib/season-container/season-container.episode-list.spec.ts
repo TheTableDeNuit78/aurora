@@ -649,6 +649,40 @@ describe('SeasonContainerComponent episode list', () => {
             expect(rows()).toHaveLength(SHOWN + 3 + 12);
         });
 
+        // 5-ACCUEIL-REPRENDRE-UN-EPISODE-AU-MENU-233MS-F4
+        it('keeps the others for after the first picture of the episode that starts, but those the window comes to show', () => {
+            roomAt(window.innerHeight);
+            fixture.componentRef.setInput('pictureAwaited', true);
+            open(season(60));
+            drawFirstImage();
+            drawFirstImage();
+            expect(rows()).toHaveLength(SHOWN);
+
+            // Moved, but no row to build in the window.
+            host().dispatchEvent(new Event('scroll'));
+            expect(rows()).toHaveLength(SHOWN);
+
+            // Not left to a render that would come after the image.
+            roomAt(window.innerHeight - 1);
+            host().dispatchEvent(new Event('scroll'));
+            expect(rows()).toHaveLength(SHOWN + 12);
+            // Twenty rows and a bit of another.
+            roomAt(window.innerHeight - 20 * EPISODE_ROW_STEP - 1);
+            window.dispatchEvent(new Event('resize'));
+            expect(rows()).toHaveLength(SHOWN + 12 + 21);
+
+            roomAt(window.innerHeight);
+            drawFirstImage();
+            expect(rows()).toHaveLength(SHOWN + 12 + 21);
+            fixture.componentRef.setInput('pictureAwaited', false);
+            fixture.detectChanges();
+            drawFirstImage();
+            expect(rows()).toHaveLength(SHOWN + 12 + 21 + 12);
+            drawFirstImage();
+            expect(rows()).toHaveLength(60);
+            expect(room()).toBeUndefined();
+        });
+
         it('builds a season two rows longer than the window at once', () => {
             open(season(SHOWN + 2));
             expect(rows()).toHaveLength(SHOWN + 2);
@@ -676,30 +710,37 @@ describe('SeasonContainerComponent episode list', () => {
             expect(rows()).toHaveLength(SHOWN + 12);
         });
 
-        it('builds every waiting row within the first image where the window shows the place of one', () => {
+        it('builds within the first image the waiting rows whose place the window shows, never every one', () => {
             roomAt(window.innerHeight - 1);
             wait(true);
-            open();
+            open(season(300));
             expect(waitingRows()).toHaveLength(SHOWN);
             runFrame();
-            expect(waitingRows()).toHaveLength(24);
-            expect(room()).toBeUndefined();
+            expect(waitingRows()).toHaveLength(SHOWN + 1);
+            expect(room()).toBe(`${(300 - SHOWN - 1) * EPISODE_ROW_STEP}px`);
         });
 
         it.each(['scroll', 'resize'])(
-            'builds every waiting row at a %s, and the rows that replace them as at an opening',
+            'builds the waiting rows a %s comes to show, never every one, and the rows that replace them as at an opening',
             (move) => {
+                // The sheet's own scroll does not bubble.
+                const moves = () =>
+                    (move === 'scroll' ? host() : window).dispatchEvent(
+                        new Event(move)
+                    );
                 roomAt(window.innerHeight);
                 wait(true);
                 open();
                 drawFirstImage();
 
-                // The sheet's own scroll does not bubble.
-                (move === 'scroll' ? host() : window).dispatchEvent(
-                    new Event(move)
-                );
-                expect(waitingRows()).toHaveLength(24);
-                expect(room()).toBeUndefined();
+                // Moved, but no row to build in the window: its player opens.
+                moves();
+                expect(waitingRows()).toHaveLength(SHOWN);
+
+                roomAt(window.innerHeight - 1);
+                moves();
+                expect(waitingRows()).toHaveLength(SHOWN + 12);
+                expect(room()).toBe('808px');
 
                 wait(false);
                 fixture.detectChanges();

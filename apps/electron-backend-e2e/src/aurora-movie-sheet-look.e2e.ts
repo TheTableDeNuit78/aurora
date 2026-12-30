@@ -13,6 +13,7 @@ import {
     expect,
     goToDashboard,
     launchElectronApp,
+    leaveSettings,
     openSettings,
     openSettingsSection,
     resetMockServers,
@@ -438,6 +439,11 @@ test('@electron @aurora draws the top of a movie sheet like the old Aurora, with
         const row = page.locator('app-content-hero .action-buttons');
         expect(actionsBox.height).toBeCloseTo(39, 0);
         expect(await css(row, 'column-gap')).toBe('10px');
+        // The row as he sees it, before it is judged.
+        await page.screenshot({
+            animations: 'disabled',
+            path: test.info().outputPath('taille-film.png'),
+        });
         expect(
             await row
                 .locator('[data-testid]')
@@ -448,6 +454,11 @@ test('@electron @aurora draws the top of a movie sheet like the old Aurora, with
                 )
         ).toEqual([
             'vod-primary-action',
+            // « Bande-annonce », on every sheet (3.57): this film has none,
+            // YouTube looks for it.
+            'vod-trailer',
+            // « Autre lecteur » (#3222), on the PC as on the phone.
+            'vod-other-player',
             // « Sur la télé » (C228 d), always offered in the app
             // (`TvCastService.available`: the bridge is there).
             'vod-send-to-tv',
@@ -480,18 +491,20 @@ test('@electron @aurora draws the top of a movie sheet like the old Aurora, with
         );
         expect((await box(play.locator('mat-icon'))).width).toBeCloseTo(16, 0);
 
-        // « Sur la télé » (C228 d) sits between « Lire » and « Télécharger »,
-        // the row's 10 px on each side, as high as its neighbours.
+        // « Bande-annonce » (3.57) beside « Lire », ready once the detail is
+        // there; then « Sur la télé » (C228 d) before « Télécharger »: the
+        // row's 10 px on each side, as high as their neighbours.
+        const trailer = button('vod-trailer');
+        await expect(trailer).toHaveText('Trailer');
+        await expect(trailer).toBeEnabled();
+        const trailerBox = await box(trailer);
+        expect(trailerBox.x - (playBox.x + playBox.width)).toBeCloseTo(10, 0);
+        expect(trailerBox.height).toBeCloseTo(39, 0);
         const tvBox = await box(button('vod-send-to-tv'));
-        expect(tvBox.x - (playBox.x + playBox.width)).toBeCloseTo(10, 0);
+        expect(tvBox.x - (trailerBox.x + trailerBox.width)).toBeCloseTo(10, 0);
         expect(tvBox.height).toBeCloseTo(39, 0);
 
         const download = button('vod-download-start');
-        // The row as he sees it, before it is judged.
-        await page.screenshot({
-            animations: 'disabled',
-            path: test.info().outputPath('taille-film.png'),
-        });
         // Its size too (idea 133): the mock scanned its films.
         await expect(download).toHaveText(
             /^\s*Download · about [\d.]+\s(MB|GB)\s*$/
@@ -1167,7 +1180,7 @@ test('@electron @aurora @tmdb with TMDB, a movie sheet shows the other films of 
             await page.getByTestId('select-language').click();
             await page.getByTestId('fr').click();
             await saveSettings(page);
-            await page.goBack();
+            await leaveSettings(page);
             await expect(page).toHaveURL(/\/workspace\/xtreams\//);
             await openBlackHarbor(page);
 

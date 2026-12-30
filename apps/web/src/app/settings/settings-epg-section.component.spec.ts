@@ -8,6 +8,7 @@ import {
 } from '@iptvnator/epg/data-access';
 import { SettingsEpgSectionComponent } from './settings-epg-section.component';
 import { SETTINGS_EPG_VIEW_MODE_OPTIONS } from './settings-options';
+import { TOUCH_PHONE_MEDIA } from '@iptvnator/workspace/shell/util';
 
 function createForm(offset = 0): FormGroup {
     return new FormGroup({
@@ -241,6 +242,36 @@ describe('SettingsEpgSectionComponent offset stepper', () => {
         expect(query('[data-setting-id="epg-sources"]')).toBeNull();
         expect(query('[data-setting-id="prefer-uploaded-epg"]')).toBeNull();
         expect(query('[data-setting-id="epg-clear-data"]')).toBeNull();
+    });
+
+    // 4.54: a phone draws no guide under its player, so its view changes
+    // nothing there; the shift still moves the programme on the air.
+    it('offers no guide view on a phone, keeps the shift and the saved view', () => {
+        const kept = Object.getOwnPropertyDescriptor(globalThis, 'matchMedia');
+        Object.defineProperty(globalThis, 'matchMedia', {
+            configurable: true,
+            value: (media: string) => ({
+                matches: media === TOUCH_PHONE_MEDIA,
+                addEventListener: jest.fn(),
+                removeEventListener: jest.fn(),
+            }),
+        });
+        try {
+            fixture.destroy();
+            fixture = TestBed.createComponent(SettingsEpgSectionComponent);
+            const form = createForm();
+            form.get('epgViewMode')?.setValue('list');
+            configure(form);
+
+            expect(query('[data-setting-id="epg-view-mode"]')).toBeNull();
+            expect(query('[data-setting-id="epg-enabled"]')).not.toBeNull();
+            expect(query('[data-setting-id="epg-offset"]')).not.toBeNull();
+            expect(form.getRawValue().epgViewMode).toBe('list');
+            expect(form.dirty).toBe(false);
+        } finally {
+            if (kept) Object.defineProperty(globalThis, 'matchMedia', kept);
+            else delete (globalThis as Partial<typeof globalThis>).matchMedia;
+        }
     });
 
     it('keeps the XMLTV sources, preference and clear action by default (desktop)', () => {

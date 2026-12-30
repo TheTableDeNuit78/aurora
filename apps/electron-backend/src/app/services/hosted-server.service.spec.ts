@@ -46,11 +46,7 @@ import {
     stopHostedServerOnQuit,
 } from './hosted-server.service';
 import { getHostedServerAccessCode } from './hosted-server-session';
-import {
-    noteDownloadCut,
-    noteDownloadStop,
-    streamsReading,
-} from './streams-let-go';
+import { noteDownloadStop, streamsReading } from './streams-let-go';
 import {
     HOSTED_MIRROR_LINKS,
     HOSTED_SERVER_ENABLED,
@@ -927,13 +923,13 @@ describe('desktop hosted server lifecycle', () => {
             invoke(HOSTED_SERVER_PC_STOPS, stops, event, [], [lost], null, saw);
             expect(posted.pop()).toMatchObject({ pcStops: stops, pcSeen });
             invoke(HOSTED_SERVER_PC_STOPS, []);
-            // Its answer: the downloads the provider cut, waiting or ended, for
-            // the page's own starts; not one that stopped by itself.
+            // Its answer: the downloads the provider cut, for the page's own
+            // starts; not one from before, nor one that stopped by itself.
             const now = Date.now();
             const cut = 'http://provider.test/movie/cut/p/3.mp4';
             const ended = 'http://provider.test/movie/cut/p/4.mp4';
-            noteDownloadCut(cut, now - 7 * 60_000);
-            noteDownloadCut(cut, now);
+            noteDownloadStop(cut, true, now - 7 * 60_000);
+            noteDownloadStop(cut, true, now);
             noteDownloadStop(ended, true, now);
             const done = 'http://provider.test/movie/cut/p/5.mp4';
             noteDownloadStop(done, false, now);

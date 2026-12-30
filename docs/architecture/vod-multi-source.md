@@ -117,8 +117,8 @@ and so its ranking logic is testable without TestBed.
 ### One picker, two places, two counts
 
 The chip on the action row and the chip in the inline player's now-playing bar
-are the same component, so both are handed the same `matchKind` and the same
-`vodAutoFailover` value and both write the setting back. A copy that rendered
+are the same component, so both are handed the same `vodAutoFailover` value
+and both write the setting back. A copy that rendered
 the toggle off while it was on — and did nothing when flipped — would be worse
 than not offering it.
 
@@ -328,6 +328,18 @@ warning and the probe verdict are per-copy claims and always render. Each
 copy row keeps its own check and play actions — play switches playback to
 that exact stream and moves the active badge.
 
+### Checks: never a place of the account
+
+A HEAD opens nothing. The ranged GET that follows a refused HEAD opens the film
+for a moment, which takes a place of its account: on a plan of one place it
+would cut whatever plays there. `probeSource` therefore hands
+`StreamProbeService.probe` the `whenFree` of `FreePlaceService`
+(`account-full/`): one opening at a time per account, and only when nothing of
+this app, its phone or its PC reads, downloads or has just let go there, and the
+provider's `active_cons` counts nobody. Otherwise the row stays `unknown` with
+`placeTaken`: its tag says the account is in use (why, on hover), "Available"
+keeps it, and the `check` chip asks again. An account that does not answer opens nothing either.
+
 ### Checks: bounded, remembered
 
 "Check all" (and the Available filter's implicit one) fires one task per
@@ -466,6 +478,10 @@ one that does not exist — the chip simply does not appear. So:
   Both ask the same `filmCopyOf` — only the picture's quality may differ —
   and this read has no window: a copy past it would be on no screen. Copies in
   a hidden category stay apart in the search, since no sheet offers them.
+  The rule itself is one function, `onePerFilm` (`search-one-per-film.util.ts`).
+  The phone app has no database: its search (`pwa-one-per-film.ts`) and its
+  sheets (`pwa-title-sources.ts`) read the lists kept on the phone, and
+  without them every copy stays in the results.
 - **The title index is asked for whole words only** (`titleIndexWords`): the
   name's folding cuts Arabic, Japanese and Korean words at marks the index
   keeps, and a piece found nothing, not even its own title.
@@ -607,9 +623,10 @@ discovery still in flight — a stream can fail faster than SQLite answers, and
 concluding "nowhere to go" against an empty controller would strand the user on
 the error screen with alternatives landing a moment later. `stillOwnsScreen()`
 does that wait and then re-checks the session, because the user can navigate
-during it and the controller afterwards may belong to a different film; the
-pinned-Play path takes the same wait, or a persisted pin would lose to worker
-latency.
+during it and the controller afterwards may belong to a different film. The
+pinned-Play path waits for the pin to be read, or a persisted pin would lose to
+worker latency, then for the discovery only when there is one: without a pin
+nothing in that list can start, so Play leaves without waiting for it.
 Ranking (`pickFailoverTarget`):
 
 1. never tried this session — a **hard filter**, not a preference

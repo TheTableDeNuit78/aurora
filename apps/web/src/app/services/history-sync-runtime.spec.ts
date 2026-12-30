@@ -10,6 +10,7 @@ import type {
     XtreamPlaylistBackupEntry,
     PlaylistBackupEntry,
 } from '@iptvnator/shared/interfaces';
+import { historyEnabled } from './history-consent';
 import {
     historyPlaylistBridgeFactory,
     invokeHistory,
@@ -473,6 +474,43 @@ describe('history consent, recovery and user actions', () => {
         expect(f.runtime.enabled()).toBe(false);
         expect(f.runtime.state()).toBe('disabled');
         expect(f.runtime.error()).toBe(false);
+    });
+
+    // The mobile app, 4.52: it goes by no PC any more.
+    it('keeps the shared history once the phone app left its PC, and asks it nothing', async () => {
+        const f = await historyRuntimeFixture();
+        await f.runtime.setEnabled(true);
+        await f.runtime.importHistory(await f.runtime.previewImport());
+        await f.runtime.refresh();
+        // From here on, only what the sync held can show them.
+        f.raw.getRecentItems.mockResolvedValue([]);
+        const asked = f.request.mock.calls.length;
+        const app = globalThis as { AuroraPhone?: unknown };
+        app.AuroraPhone = { tell: jest.fn() };
+        try {
+            // The app opened again: nothing is left of the last client.
+            await prepareSourceConnection();
+            Object.assign(f.runtime, { client: undefined });
+            expect(historyEnabled()).toBe(true);
+            await f.runtime.setEnabled(false);
+            expect(f.runtime.state()).toBe('disabled');
+            expect(
+                (
+                    await f.runtime.project({
+                        ...f.playlist,
+                        recentlyViewed: [],
+                    })
+                ).recentlyViewed
+            ).toHaveLength(1);
+            expect(
+                await f.runtime.invoke(f.raw as never, 'getRecentItems', [
+                    f.portal._id,
+                ])
+            ).toEqual([expect.objectContaining({ xtream_id: 41 })]);
+            expect(f.request).toHaveBeenCalledTimes(asked);
+        } finally {
+            delete app.AuroraPhone;
+        }
     });
 
     it('rejects a missing server profile before accessing history storage', async () => {

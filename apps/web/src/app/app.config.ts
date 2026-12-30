@@ -37,10 +37,12 @@ import { NgxSkeletonLoaderModule } from 'ngx-skeleton-loader';
 import {
     ACCOUNT_SEARCH_INITIAL,
     PORTAL_EXTERNAL_PLAYBACK,
+    PORTAL_PLACE_AHEAD,
     WAITED_SEARCHES_AFTER_UPDATE,
 } from '@iptvnator/portal/shared/util/tokens';
 import { STALKER_PLAYLIST_CONNECTION_EDITOR } from '@iptvnator/playlist/shared/ui/stalker-connection-editor';
 import {
+    PHONE_ARRIVALS,
     PWA_CATALOG_RELOAD_GATE,
     provideXtreamDataSource,
 } from '@iptvnator/portal/xtream/data-access';
@@ -73,6 +75,7 @@ import {
 } from './services/source-sync.providers';
 import {
     catalogReloadGate,
+    phoneArrivals,
     provideXtreamDailyUpdate,
     waitedSearchesAfterUpdate,
 } from './xtream-daily-update';
@@ -80,6 +83,7 @@ import { providePhoneDownloadPause } from './phone-download-pause';
 import {
     notePlaybackCutFactory,
     placeAfterCutFactory,
+    placeAheadFactory,
 } from './place-after-cut';
 import { provideBackupLists } from './backup-lists.provider';
 import { provideRemovedIntroSkipCleanup } from './removed-intro-skip';
@@ -107,6 +111,7 @@ export {
     getInitialLanguage,
     PREFERRED_LANGUAGE_STORAGE_KEY,
 } from './app-language-preference';
+import { providePhoneHeardTitles } from './phone-firebase/phone-heard-start';
 
 /**
  * Conditionally provides the necessary service based on the current environment
@@ -210,6 +215,9 @@ export const appConfig: ApplicationConfig = {
         // 3R-FILM-COUPE-REPART-SEUL-F1: the account asked before a cut film
         // starts again by itself (loaded at the first cut)
         { provide: ASK_PLACE_AFTER_CUT, useFactory: placeAfterCutFactory },
+        // 5-VITRINE-PLACE-DEMANDEE-AVANT-LE-CLIC-F5: « Lire » on a showcase
+        // (loaded at its first hover)
+        { provide: PORTAL_PLACE_AHEAD, useFactory: placeAheadFactory },
         // 3R-FILM-COUPE-DIAGNOSTIC-MUET-F1: each cut kept on the PC
         { provide: NOTE_PLAYBACK_CUT, useFactory: notePlaybackCutFactory },
         ...provideSourceSync(),
@@ -222,6 +230,12 @@ export const appConfig: ApplicationConfig = {
         // 3R-TEL-CATALOGUE: the phone's lists take the PC's new catalog
         // once nothing plays (phone only: the desktop has its base)
         { provide: PWA_CATALOG_RELOAD_GATE, useFactory: catalogReloadGate },
+        // 4.47: the lists the phone updated itself, what he waits for and the
+        // new episodes looked for in them (phone app only)
+        { provide: PHONE_ARRIVALS, useFactory: phoneArrivals },
+        // 4.65: his Firebase backup read again at each opening; 4.7: the titles
+        // his PCs heard in French, once a day (phone app only)
+        providePhoneHeardTitles(),
         // 4-15 (idea 15): after « Préparer », the searches he waits for run
         // again, from their chunk (never on the startup path)
         {

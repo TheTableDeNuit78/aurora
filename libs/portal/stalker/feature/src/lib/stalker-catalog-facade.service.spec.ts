@@ -44,7 +44,6 @@ describe('StalkerCatalogFacadeService', () => {
             Promise<PlaybackPositionData[]>,
             [string, number]
         >;
-        getRecentPlaybackPositions?: jest.Mock;
         getAllPlaybackPositions: jest.Mock<
             Promise<PlaybackPositionData[]>,
             [string]

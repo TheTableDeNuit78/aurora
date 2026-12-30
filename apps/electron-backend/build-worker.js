@@ -159,10 +159,39 @@ async function buildWorker() {
                         __dirname,
                         '../../libs/shared/interfaces/src/lib/title-search.util.ts'
                     ),
+                    // The sites of the pictures (picture-sites.operations.ts).
+                    '@iptvnator/shared/interfaces/moved-picture-sites':
+                        path.join(
+                            __dirname,
+                            '../../libs/shared/interfaces/src/lib/moved-picture-sites.ts'
+                        ),
+                    // A title under another number (xtream-replaced-titles.ts).
+                    '@iptvnator/shared/interfaces/replaced-titles': path.join(
+                        __dirname,
+                        '../../libs/shared/interfaces/src/lib/replaced-titles.ts'
+                    ),
+                    // Another account's titles (account-takeover.operations.ts).
+                    '@iptvnator/shared/interfaces/account-takeover-match':
+                        path.join(
+                            __dirname,
+                            '../../libs/shared/interfaces/src/lib/account-takeover-match.ts'
+                        ),
                     '@iptvnator/shared/interfaces': path.join(
                         __dirname,
                         '../../libs/shared/interfaces/src/index.ts'
                     ),
+                    // The backup's places, read in the titles heard worker
+                    // (backup-restore-children.ts).
+                    '@iptvnator/shared/firebase-backup': path.join(
+                        __dirname,
+                        '../../libs/shared/firebase-backup/src/index.ts'
+                    ),
+                    // The film handed over to his phone (live-places.ts, there).
+                    '@iptvnator/shared/interfaces/aurora-playing-film':
+                        path.join(
+                            __dirname,
+                            '../../libs/shared/interfaces/src/lib/aurora-playing-film.ts'
+                        ),
                     '@iptvnator/shared/m3u-utils': path.join(
                         __dirname,
                         '../../libs/shared/m3u-utils/src/index.ts'

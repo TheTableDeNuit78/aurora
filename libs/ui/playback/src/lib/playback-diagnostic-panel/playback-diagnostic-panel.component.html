@@ -7,19 +7,20 @@
     <div class="web-player-diagnostic__content">
         <div class="web-player-diagnostic__badge">
             <mat-icon aria-hidden="true" svgIcon="warning" />
-            <span>{{ titleKey(issue) | translate }}</span>
+            <span>{{ wordsFor(titleKey(issue)) | translate }}</span>
         </div>
 
         <h2 class="web-player-diagnostic__headline">
-            {{ diagnosticHeadlineKey() | translate }}
+            {{ wordsFor(diagnosticHeadlineKey()) | translate }}
         </h2>
 
         <div class="web-player-diagnostic__description">
-            {{ getDiagnosticDescriptionKey(issue) | translate }}
+            {{ wordsFor(getDiagnosticDescriptionKey(issue)) | translate }}
         </div>
 
         @if (
             !offline() &&
+                !refused() &&
                 !providerSilent() &&
                 !providerUnreachable() &&
                 getDiagnosticCodecHint(issue);
@@ -30,144 +31,188 @@
                 data-test-id="playback-codec-hint"
             >
                 {{
-                    'PLAYBACK_DIAGNOSTICS.CODEC_HINT'
+                    wordsFor('PLAYBACK_DIAGNOSTICS.CODEC_HINT')
                         | translate: { codecs: codecHint }
                 }}
             </div>
         }
 
         <div
-            class="web-player-diagnostic__recommendations"
-            role="group"
-            [attr.aria-label]="
-                'PLAYBACK_DIAGNOSTICS.RECOMMENDATIONS_LABEL' | translate
-            "
+            class="web-player-diagnostic__offers"
+            [class.web-player-diagnostic__offers--channels]="channels.shown()"
         >
-            @for (
-                recommendation of shownRecommendations();
-                track recommendation.action
-            ) {
-                @if (recommendation.action === 'alternative-source') {
-                    <fieldset
-                        class="web-player-diagnostic__alternatives dark-theme"
-                        [class.web-player-diagnostic__alternatives--primary]="
-                            recommendation.priority === 'primary'
-                        "
-                        [disabled]="pending()"
-                        data-test-id="playback-alternative-sources"
-                    >
-                        <legend
-                            class="web-player-diagnostic__alternatives-title"
+            @if (channels.shown()) {
+                <button
+                    type="button"
+                    class="web-player-diagnostic__channel"
+                    data-test-id="playback-channel-before"
+                    [disabled]="channels.alone()"
+                    (click)="channels.zap('previous')"
+                    [attr.aria-label]="
+                        'EMBEDDED_MPV.PLAYER.CHANNEL_BEFORE' | translate
+                    "
+                >
+                    <mat-icon aria-hidden="true" svgIcon="skip_previous" />
+                </button>
+            }
+            <div
+                class="web-player-diagnostic__recommendations"
+                role="group"
+                [attr.aria-label]="
+                    'PLAYBACK_DIAGNOSTICS.RECOMMENDATIONS_LABEL' | translate
+                "
+            >
+                @for (
+                    recommendation of shownRecommendations();
+                    track recommendation.action
+                ) {
+                    @if (recommendation.action === 'alternative-source') {
+                        <fieldset
+                            class="web-player-diagnostic__alternatives dark-theme"
+                            [class.web-player-diagnostic__alternatives--primary]="
+                                recommendation.priority === 'primary'
+                            "
+                            [disabled]="pending()"
+                            data-test-id="playback-alternative-sources"
                         >
-                            {{
-                                'PORTALS.MULTI_SOURCE.TRY_ANOTHER_SOURCE'
-                                    | translate
-                            }}
-                        </legend>
-                        @for (
-                            source of visibleAlternatives();
-                            track source.id
-                        ) {
-                            <app-vod-source-row
-                                [source]="source"
-                                [showPin]="false"
-                                (playRequested)="
-                                    alternativeSourceRequested.emit($event)
-                                "
-                                (checkRequested)="
-                                    sourceCheckRequested.emit($event)
-                                "
-                            />
-                        }
-                        @if (hiddenAlternativeCount() > 0) {
-                            <p class="web-player-diagnostic__alternatives-more">
+                            <legend
+                                class="web-player-diagnostic__alternatives-title"
+                            >
                                 {{
-                                    'PORTALS.MULTI_SOURCE.MORE_SOURCES'
+                                    'PORTALS.MULTI_SOURCE.TRY_ANOTHER_SOURCE'
                                         | translate
-                                            : {
-                                                  count: hiddenAlternativeCount(),
-                                              }
                                 }}
-                            </p>
-                        }
-                    </fieldset>
-                } @else {
+                            </legend>
+                            @for (
+                                source of visibleAlternatives();
+                                track source.id
+                            ) {
+                                <app-vod-source-row
+                                    [source]="source"
+                                    [showPin]="false"
+                                    (playRequested)="
+                                        alternativeSourceRequested.emit($event)
+                                    "
+                                    (checkRequested)="
+                                        sourceCheckRequested.emit($event)
+                                    "
+                                />
+                            }
+                            @if (hiddenAlternativeCount() > 0) {
+                                <p
+                                    class="web-player-diagnostic__alternatives-more"
+                                >
+                                    {{
+                                        'PORTALS.MULTI_SOURCE.MORE_SOURCES'
+                                            | translate
+                                                : {
+                                                      count: hiddenAlternativeCount(),
+                                                  }
+                                    }}
+                                </p>
+                            }
+                        </fieldset>
+                    } @else {
+                        <button
+                            type="button"
+                            class="web-player-diagnostic__player-card"
+                            [class.web-player-diagnostic__player-card--primary]="
+                                recommendation.priority === 'primary'
+                            "
+                            [attr.data-test-id]="
+                                getRecommendationTestId(recommendation)
+                            "
+                            [class.web-player-diagnostic__player-card--disabled]="
+                                pending()
+                            "
+                            [disabled]="pending()"
+                            [attr.aria-disabled]="pending() ? 'true' : null"
+                            (click)="activate(recommendation)"
+                        >
+                            <span class="web-player-diagnostic__player-pill">
+                                <mat-icon
+                                    aria-hidden="true"
+                                    [svgIcon]="
+                                        getRecommendationIcon(recommendation)
+                                    "
+                                />
+                                <span
+                                    class="web-player-diagnostic__player-label"
+                                >
+                                    {{
+                                        getRecommendationLabelKey(
+                                            recommendation
+                                        ) | translate
+                                    }}
+                                </span>
+                            </span>
+                            <span class="web-player-diagnostic__player-hint">
+                                {{
+                                    wordsFor(reasonKeyFor(recommendation))
+                                        | translate
+                                }}
+                            </span>
+                        </button>
+                    }
+                }
+                @if (localFile(); as filePath) {
                     <button
                         type="button"
                         class="web-player-diagnostic__player-card"
-                        [class.web-player-diagnostic__player-card--primary]="
-                            recommendation.priority === 'primary'
-                        "
-                        [attr.data-test-id]="
-                            getRecommendationTestId(recommendation)
-                        "
-                        [class.web-player-diagnostic__player-card--disabled]="
-                            pending()
-                        "
-                        [disabled]="pending()"
-                        [attr.aria-disabled]="pending() ? 'true' : null"
-                        (click)="activate(recommendation)"
+                        data-test-id="playback-open-outside"
+                        (click)="openOutside(filePath)"
                     >
                         <span class="web-player-diagnostic__player-pill">
                             <mat-icon
                                 aria-hidden="true"
-                                [svgIcon]="
-                                    getRecommendationIcon(recommendation)
-                                "
+                                svgIcon="open_in_new"
                             />
                             <span class="web-player-diagnostic__player-label">
+                                {{ 'DOWNLOADS.OPEN_IN_SYSTEM' | translate }}
+                            </span>
+                        </span>
+                        <span class="web-player-diagnostic__player-hint">
+                            {{ 'DOWNLOADS.OPEN_IN_SYSTEM_HINT' | translate }}
+                        </span>
+                    </button>
+                }
+                @if (offersDownloads()) {
+                    <button
+                        type="button"
+                        class="web-player-diagnostic__player-card"
+                        data-test-id="playback-offline-downloads"
+                        (click)="openDownloads()"
+                    >
+                        <span class="web-player-diagnostic__player-pill">
+                            <mat-icon aria-hidden="true" svgIcon="download" />
+                            <span class="web-player-diagnostic__player-label">
                                 {{
-                                    getRecommendationLabelKey(recommendation)
+                                    'PLAYBACK_DIAGNOSTICS.OFFLINE.DOWNLOADS'
                                         | translate
                                 }}
                             </span>
                         </span>
                         <span class="web-player-diagnostic__player-hint">
-                            {{ reasonKeyFor(recommendation) | translate }}
-                        </span>
-                    </button>
-                }
-            }
-            @if (localFile(); as filePath) {
-                <button
-                    type="button"
-                    class="web-player-diagnostic__player-card"
-                    data-test-id="playback-open-outside"
-                    (click)="openOutside(filePath)"
-                >
-                    <span class="web-player-diagnostic__player-pill">
-                        <mat-icon aria-hidden="true" svgIcon="open_in_new" />
-                        <span class="web-player-diagnostic__player-label">
-                            {{ 'DOWNLOADS.OPEN_IN_SYSTEM' | translate }}
-                        </span>
-                    </span>
-                    <span class="web-player-diagnostic__player-hint">
-                        {{ 'DOWNLOADS.OPEN_IN_SYSTEM_HINT' | translate }}
-                    </span>
-                </button>
-            }
-            @if (offersDownloads()) {
-                <button
-                    type="button"
-                    class="web-player-diagnostic__player-card"
-                    data-test-id="playback-offline-downloads"
-                    (click)="openDownloads()"
-                >
-                    <span class="web-player-diagnostic__player-pill">
-                        <mat-icon aria-hidden="true" svgIcon="download" />
-                        <span class="web-player-diagnostic__player-label">
                             {{
-                                'PLAYBACK_DIAGNOSTICS.OFFLINE.DOWNLOADS'
+                                'PLAYBACK_DIAGNOSTICS.OFFLINE.DOWNLOADS_HINT'
                                     | translate
                             }}
                         </span>
-                    </span>
-                    <span class="web-player-diagnostic__player-hint">
-                        {{
-                            'PLAYBACK_DIAGNOSTICS.OFFLINE.DOWNLOADS_HINT'
-                                | translate
-                        }}
-                    </span>
+                    </button>
+                }
+            </div>
+            @if (channels.shown()) {
+                <button
+                    type="button"
+                    class="web-player-diagnostic__channel"
+                    data-test-id="playback-channel-after"
+                    [disabled]="channels.alone()"
+                    (click)="channels.zap('next')"
+                    [attr.aria-label]="
+                        'EMBEDDED_MPV.PLAYER.CHANNEL_AFTER' | translate
+                    "
+                >
+                    <mat-icon aria-hidden="true" svgIcon="skip_next" />
                 </button>
             }
         </div>
@@ -186,7 +231,24 @@
                 <mat-icon aria-hidden="true" svgIcon="content_copy" />
                 {{ 'PLAYBACK_DIAGNOSTICS.ACTION_COPY_DIAGNOSTIC' | translate }}
             </button>
-            @if (!playback().localFile) {
+            @if (inApp) {
+                @if (
+                    !playback().localFile && playbackExternallyTransferable()
+                ) {
+                    <button
+                        class="web-player-diagnostic__utility-button"
+                        type="button"
+                        (click)="openInAnotherPlayer()"
+                        data-test-id="playback-other-player"
+                    >
+                        <mat-icon aria-hidden="true" svgIcon="open_in_new" />
+                        {{
+                            'PLAYBACK_DIAGNOSTICS.APP.ACTION_OTHER_PLAYER'
+                                | translate
+                        }}
+                    </button>
+                }
+            } @else if (!playback().localFile) {
                 <button
                     class="web-player-diagnostic__utility-button"
                     type="button"
@@ -194,7 +256,7 @@
                     (cdkCopyToClipboardCopied)="
                         onCopied($event, 'PORTALS.STREAM_URL_COPIED')
                     "
-                    [matTooltip]="playback().streamUrl"
+                    [matTooltip]="'PORTALS.COPY_STREAM_URL' | translate"
                     data-test-id="playback-copy-url"
                 >
                     <mat-icon aria-hidden="true" svgIcon="content_copy" />
@@ -220,7 +282,8 @@
                             <dd>
                                 {{
                                     detail.valueKey
-                                        ? (detail.valueKey | translate)
+                                        ? (wordsFor(detail.valueKey)
+                                          | translate)
                                         : detail.value
                                 }}
                             </dd>

@@ -1,5 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import * as schema from '@iptvnator/shared/database/schema';
+import { answerEpisodes } from '@iptvnator/shared/interfaces/replaced-titles';
 import type { AppDatabase } from '../database.types';
 
 /**
@@ -9,6 +10,7 @@ import type { AppDatabase } from '../database.types';
  * the same season and number. Its date stays, so « Continuer à regarder »
  * keeps its order. Never a guess: two episodes of the same number, or one
  * already begun under its new number, and the position waits as it is.
+ * The phone does the same (`PwaPlaybackPositions.renumberEpisodes`).
  */
 export function renumberEpisodePositions(
     db: AppDatabase,
@@ -32,7 +34,7 @@ export function renumberEpisodePositions(
         .where(and(episodeOf, eq(table.seriesXtreamId, seriesXtreamId)))
         .all();
     if (positions.length === 0) return 0;
-    const { ids, byNumber } = sheetEpisodes(answer);
+    const { ids, byNumber } = answerEpisodes(answer);
     if (ids.size === 0) return 0;
     const lost = positions.filter(({ episode }) => !ids.has(episode));
     if (lost.length === 0) return 0;
@@ -56,32 +58,4 @@ export function renumberEpisodePositions(
         }
     });
     return renumbered;
-}
-
-/** The sheet's episodes: their numbers, and each season's (null: two share it). */
-function sheetEpisodes(answer: string): {
-    ids: Set<number>;
-    byNumber: Map<string, number | null>;
-} {
-    const ids = new Set<number>();
-    const byNumber = new Map<string, number | null>();
-    let seasons: unknown;
-    try {
-        seasons = (JSON.parse(answer) as { episodes?: unknown } | null)
-            ?.episodes;
-    } catch {
-        seasons = undefined;
-    }
-    // Some providers send a list of seasons in place of the record.
-    for (const season of Object.values((seasons ?? {}) as object)) {
-        if (!Array.isArray(season)) continue;
-        for (const episode of season as Array<Record<string, unknown>>) {
-            const id = Number(episode?.['id']);
-            if (!Number.isSafeInteger(id) || id <= 0) continue;
-            ids.add(id);
-            const key = `${Number(episode['season'])}:${Number(episode['episode_num'])}`;
-            byNumber.set(key, byNumber.has(key) ? null : id);
-        }
-    }
-    return { ids, byNumber };
 }

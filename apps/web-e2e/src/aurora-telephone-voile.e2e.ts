@@ -2,6 +2,12 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
 import {
+    donnerHeure,
+    HEURE,
+    photoHeure,
+    servirPaysages,
+} from './telephone-heure.fixture';
+import {
     addXtreamPortal,
     interceptXtreamRequests,
     MOCK_SERVER,
@@ -103,7 +109,7 @@ async function preparer(page: Page, request: APIRequestContext) {
                     xtream_id: f.stream_id,
                     type: 'movie',
                     title: f.name,
-                    poster_url: '/assets/icons/icon-192x192.png',
+                    poster_url: `https://images.example.test/${f.stream_id}.jpg`,
                     release_year: '2024',
                     added_at: '2026-12-01',
                     position: rang,
@@ -143,6 +149,45 @@ async function preparer(page: Page, request: APIRequestContext) {
     );
 }
 
+/**
+ * La barre monte derrière l'heure, ses boutons dessous ; le premier contenu
+ * de la page (`debut`) commence `sous` px sous l'heure, rien n'y est caché.
+ */
+async function sousHeure(
+    page: Page,
+    debut: Locator,
+    sous: number
+): Promise<void> {
+    await expect(debut).toBeVisible();
+    await expect
+        .poll(async () => {
+            const [barre, bouton, premier] = [
+                await page.locator('aside.app-rail').boundingBox(),
+                await page.getByTestId('bar-favorites').boundingBox(),
+                await debut.boundingBox(),
+            ];
+            return {
+                barre: [barre?.y, barre?.height],
+                bouton: (bouton?.y ?? 0) >= HEURE,
+                debut: Math.round((premier?.y ?? 0) - HEURE),
+            };
+        })
+        .toEqual({ barre: [0, 56 + HEURE], bouton: true, debut: sous });
+}
+
+/** L'image du titre montré, floue, du haut de l'écran, d'un bord à l'autre. */
+async function imageDerriere(page: Page): Promise<void> {
+    const image = page.getByTestId('dashboard-hero-wash');
+    await expect(image.locator('img.is-shown')).toHaveCSS('opacity', '1');
+    const b = await image.boundingBox();
+    expect([b?.x, b?.y, b?.width].map((n) => Math.round(n ?? -1))).toEqual([
+        0,
+        0,
+        page.viewportSize()?.width,
+    ]);
+    expect(b?.height).toBeGreaterThan(56 + HEURE);
+}
+
 /** Fait défiler `zone` de `haut` pixels (au moins 100 à défiler). */
 async function defiler(zone: Locator, haut: number): Promise<void> {
     expect(
@@ -157,7 +202,7 @@ test.beforeEach(async ({ page, request }) => {
     await request.post(
         `${MOCK_SERVER}/reset?username=${COMPTE.username}&password=${COMPTE.password}`
     );
-    await page.route('https://**', (route) => route.abort());
+    await page.route(/^https:\/\//, (route) => route.abort());
     await configureMockProviderBackend(page);
     await page.goto('/');
     await interceptXtreamRequests(page);
@@ -179,8 +224,11 @@ test.describe('@telephone la barre du haut, téléphone tenu debout', () => {
         request,
     }) => {
         test.setTimeout(60_000);
+        await servirPaysages(page);
         await preparer(page, request);
+        await donnerHeure(page);
         await page.goto('/workspace/dashboard');
+        const cartes = page.locator('.hero-phone__card').first();
 
         // L'Accueil défile dans la boîte du shell ; rien n'est sous la barre
         // en haut de page.
@@ -191,6 +239,9 @@ test.describe('@telephone la barre du haut, téléphone tenu debout', () => {
             )
             .toBeGreaterThanOrEqual(100);
         await claire(page);
+        await sousHeure(page, cartes, 106);
+        await imageDerriere(page);
+        await photoHeure(page, 'accueil', 'allow');
         await defiler(accueil, 100);
         await voilee(page);
         await defiler(accueil, 0);
@@ -202,6 +253,11 @@ test.describe('@telephone la barre du haut, téléphone tenu debout', () => {
         const grille = page.locator('app-grid-list').first();
         await expect(grille.locator('mat-card').first()).toBeVisible();
         await claire(page);
+        // Sous la barre comme l'Accueil : 146 px de vide avant ses cartes,
+        // avant la 6.7 (56 de barre et 90 de bande).
+        await sousHeure(page, cartes, 90);
+        await imageDerriere(page);
+        await photoHeure(page, 'films', 'allow');
         await defiler(grille, 100);
         await voilee(page);
         await defiler(grille, 0);
@@ -219,6 +275,7 @@ test.describe('@telephone la barre du haut, téléphone tenu debout', () => {
             page.locator('app-grid-list#live-channel-tiles mat-card').first()
         ).toBeVisible();
         await claire(page);
+        await photoHeure(page, 'direct');
         await page.getByTestId('bar-favorites').tap();
         await expect(page).toHaveURL(/\/workspace\/global-favorites/);
         await claire(page);

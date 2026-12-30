@@ -20,7 +20,12 @@ export const AURORA_SHEET_CHOICE_KEY_PREFIX = 'iptvnator:tmdb-match:v1:';
 export const AURORA_TITLE_LISTS_STORAGE_KEY = 'aurora-title-lists';
 /** Sent on `window` each time they change, here or read back. */
 export const AURORA_TITLE_LISTS_EVENT = 'aurora-title-lists-changed';
-/** Sent on `window` once a new PC took these lists from its backup. */
+/**
+ * Sent on `window` at each gesture on the titles hidden, the versions chosen,
+ * the searches waited for or a TMDB sheet: the backup takes them at once.
+ */
+export const AURORA_OWN_LISTS_EVENT = 'aurora-own-lists-changed';
+/** Sent on `window` once the backup read back changed one of those lists. */
 export const AURORA_LISTS_TAKEN_EVENT = 'aurora-lists-taken';
 
 /** What the window gives the backup and reads back; one it lacks is absent. */
@@ -30,7 +35,7 @@ export interface AuroraBackupLists {
     hiddenTitles?: string;
     waitedSearches?: string;
     liveVersions?: string;
-    /** The TMDB sheets chosen by hand: `[[key, text], …]`; `[]`: none left. */
+    /** The TMDB sheets chosen by hand, or put back: `[[key, text], …]`. */
     sheetChoices?: string;
     /** His own lists of films and series (`aurora-title-lists.ts`). */
     titleLists?: string;

@@ -300,9 +300,10 @@ export async function importPrepares(db: AppDatabase) {
         );
     }
 
+    // Rank 1: SQLite compares an external-content index with its table only then.
     sqliteOf(db)
         .prepare(
-            "INSERT INTO content_title_fts(content_title_fts) VALUES ('integrity-check')"
+            "INSERT INTO content_title_fts(content_title_fts, rank) VALUES ('integrity-check', 1)"
         )
         .run();
     // The two sent twice are renamed « Doublon … » and skipped: not counted.

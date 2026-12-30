@@ -38,6 +38,7 @@ jest.mock('electron', () => ({
         setToolTip: jest.fn(),
         setContextMenu: jest.fn(),
         on: jest.fn(),
+        destroy: jest.fn(),
     })),
 }));
 
@@ -135,6 +136,7 @@ function setup(options: { trayFails?: boolean } = {}) {
             tray.listeners[event] = listener;
             return tray;
         }),
+        destroy: jest.fn(),
     };
     const createTray = jest.fn(() => {
         if (options.trayFails) {
@@ -211,6 +213,8 @@ describe('close to tray', () => {
         const { tray, closeToTray, win, item, electronApp } = setup();
         closeToTray.attachToWindow(win as never);
         win.close();
+        // Hidden, not closed: the icon is the way back.
+        expect(tray.destroy).not.toHaveBeenCalled();
 
         expect(tray.setToolTip).toHaveBeenCalledWith('Aurora');
         item('Ouvrir Aurora').click();
@@ -226,15 +230,19 @@ describe('close to tray', () => {
         item('Quitter Aurora').click();
         expect(electronApp.quit).toHaveBeenCalledTimes(1);
         expect(win.destroyed).toBe(true);
+        expect(tray.destroy).toHaveBeenCalledTimes(1);
     });
 
     it('keeps one icon when the window is rebuilt', () => {
-        const { closeToTray, createTray } = setup();
+        const { closeToTray, createTray, tray } = setup();
         const first = new FakeWindow();
         closeToTray.attachToWindow(first as never);
         closeToTray.attachToWindow(new FakeWindow() as never);
+        // The end of the window before takes nothing from the live one.
+        first.emit('closed');
 
         expect(createTray).toHaveBeenCalledTimes(1);
+        expect(tray.destroy).not.toHaveBeenCalled();
     });
 
     it('never holds Windows back when the session ends', () => {
@@ -376,19 +384,26 @@ describe('close to tray', () => {
                 () => new Promise<void>((done) => (lastSecond = done))
             );
             const tearDown = jest.fn();
-            const tray: CloseToTrayIcon = {
-                setImage: jest.fn(),
-                setToolTip: jest.fn(),
-                setContextMenu: jest.fn(),
-                on: jest.fn(),
+            // What stands near the clock: each icon's last text.
+            const icons = new Map<CloseToTrayIcon, string>();
+            const createTray = () => {
+                const tray: CloseToTrayIcon = {
+                    setImage: jest.fn(),
+                    setToolTip: (text) => void icons.set(tray, text),
+                    setContextMenu: jest.fn(),
+                    on: jest.fn(),
+                    destroy: () => void icons.delete(tray),
+                };
+                return tray;
             };
+            const nearClock = () => [...icons.values()];
 
             // main.ts order: the guard, the tray, then the held quit.
             const guard = new WindowCloseGuard(electronApp);
             guard.trackQuitLifecycle();
             created.push((win) => guard.attachToWindow(win as never));
             const closeToTray = new CloseToTray(electronApp, {
-                createTray: () => tray,
+                createTray,
                 picture: () => 'aurora.ico',
                 buildMenu: (items) => items,
                 labels: () => FRENCH,
@@ -402,9 +417,13 @@ describe('close to tray', () => {
             });
 
             const first = open();
+            closeToTray.showDownloads({ value: 0.5, mode: 'paused' });
             electronApp.quit();
+            const duringTheWait = nearClock();
             const reopened = open();
             return {
+                nearClock,
+                duringTheWait,
                 electronApp,
                 guard,
                 first,
@@ -414,7 +433,9 @@ describe('close to tray', () => {
                 beforeQuit,
                 endWait: async () => {
                     lastSecond();
-                    await new Promise<void>((done) => setImmediate(done));
+                    // The wait's reaction, then the task the quit starts in.
+                    for (let task = 0; task < 2; task++)
+                        await new Promise<void>((done) => setImmediate(done));
                 },
             };
         }
@@ -434,6 +455,24 @@ describe('close to tray', () => {
             expect(reopened.hide).toHaveBeenCalledTimes(1);
             expect(reopened.sent).toEqual([WINDOW_HIDDEN_TO_TRAY]);
             expect(state.ended).toBe(false);
+        });
+
+        // Hugo, 29 Dec 2026, #3212: « il ferme la page mais pas completement
+        // l'app ducoup je dois refaire clique droit ferme aurora ».
+        it('takes its icon away with the window, and brings it back with the next', async () => {
+            const { electronApp, nearClock, duringTheWait, state, endWait } =
+                reopenedDuringAQuit();
+
+            expect(duringTheWait).toEqual([]);
+            // The download still paused, said by the new icon too.
+            expect(nearClock()).toEqual([
+                'Aurora — Téléchargement en pause\u00a0: 50\u00a0%',
+            ]);
+
+            await endWait();
+            electronApp.quit();
+            expect(state.ended).toBe(false);
+            expect(nearClock()).toEqual([]);
         });
 
         it('still asks about unsaved settings, as a close and not a quit', async () => {

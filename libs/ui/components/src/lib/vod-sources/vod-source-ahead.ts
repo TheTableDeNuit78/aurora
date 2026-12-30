@@ -8,6 +8,12 @@ import { InjectionToken } from '@angular/core';
  */
 export interface VodSourceAhead {
     askAhead(sourceId: string): void;
+    /**
+     * False: this device cannot ask a server whether a version answers (a
+     * phone's browser; the PC and the phone app can), so « Vérifier », « Tout
+     * vérifier » and « Disponibles » would lead nowhere: they are not drawn.
+     */
+    readonly canCheck?: boolean;
 }
 
 export const VOD_SOURCE_AHEAD = new InjectionToken<VodSourceAhead>(

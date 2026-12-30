@@ -21,13 +21,19 @@ interface PhoneAppState {
     readonly diagnostics: string;
     /** These screens came after the app's own: the ones before can come back. */
     readonly pageBefore?: boolean;
+    /** The phone keeps the app from working once it is closed (6.8). */
+    readonly heldBack?: boolean;
     readonly appBytes?: number;
     readonly dataBytes?: number;
     readonly imageBytes?: number;
     readonly wifiBytes?: number;
     readonly mobileBytes?: number;
+    /** Of these, what was taken neither on the screen nor playing. */
+    readonly wifiHiddenBytes?: number;
+    readonly mobileHiddenBytes?: number;
     readonly smallWindow: boolean;
     readonly otherPlayer: boolean;
+    readonly wifiOnly: boolean;
     readonly webDebug: boolean;
     /** One of `players`, or empty: asked each time. */
     readonly player: string;
@@ -92,7 +98,15 @@ export class SettingsPhoneAppSectionComponent {
             { key: 'SETTINGS.PHONE_APP.OPENED', text: opened },
             ...this.amount('SETTINGS.PHONE_APP.MEMORY', app.memory),
             ...this.amount('SETTINGS.PHONE_APP.WIFI', app.wifiBytes),
+            ...this.amount(
+                'SETTINGS.PHONE_APP.WIFI_HIDDEN',
+                app.wifiHiddenBytes
+            ),
             ...this.amount('SETTINGS.PHONE_APP.MOBILE', app.mobileBytes),
+            ...this.amount(
+                'SETTINGS.PHONE_APP.MOBILE_HIDDEN',
+                app.mobileHiddenBytes
+            ),
         ];
     });
 
@@ -112,12 +126,14 @@ export class SettingsPhoneAppSectionComponent {
     }
 
     set(
-        name: 'smallWindow' | 'otherPlayer' | 'webDebug' | 'player',
+        name:
+            'smallWindow' | 'otherPlayer' | 'wifiOnly' | 'webDebug' | 'player',
         value: boolean | string
     ): void {
         this.state.update((app) => app && { ...app, [name]: value });
-        // The small window has its own order (SmallWindow.java).
+        // Two have their own order (SmallWindow.java, PhoneNetwork.java).
         if (name === 'smallWindow') this.tell('smallWindowAuto', value);
+        else if (name === 'wifiOnly') this.tell('wifiOnly', value);
         else this.tell('setApp', name, value);
     }
 
@@ -128,8 +144,9 @@ export class SettingsPhoneAppSectionComponent {
     }
 
     /**
-     * `shareReport`; `pageBefore`, which opens this page again as it was; and
-     * `clearData`, which Android's own window confirms.
+     * `shareReport`; `openBattery`, the phone's own page; `pageBefore`, which
+     * opens this page again as it was; and `clearData`, which Android's own
+     * window confirms.
      */
     tell(order: string, ...args: unknown[]): void {
         phoneApp()?.tell(order, ...args);

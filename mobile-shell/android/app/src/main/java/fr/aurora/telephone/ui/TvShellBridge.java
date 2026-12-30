@@ -22,17 +22,23 @@ final class TvShellBridge {
         this.activity = activity;
     }
 
-    void receive(String message) {
-        if (message == null || message.length() > MAX_LENGTH) return;
+    /** The order's name, then what goes with it; null: no order at all. */
+    static List<?> read(String message) {
+        if (message == null || message.length() > MAX_LENGTH) return null;
         Object parsed;
         try {
             parsed = Json.parse(message);
         } catch (Json.JsonException | NumberFormatException ignored) {
-            return;
+            return null;
         }
-        if (!(parsed instanceof List<?>)) return;
+        if (!(parsed instanceof List<?>)) return null;
         List<?> said = (List<?>) parsed;
-        if (said.isEmpty() || !(said.get(0) instanceof String)) return;
+        return said.isEmpty() || !(said.get(0) instanceof String) ? null : said;
+    }
+
+    void receive(String message) {
+        List<?> said = read(message);
+        if (said == null) return;
         String order = (String) said.get(0);
         List<?> args = said.subList(1, said.size());
         Object first = args.isEmpty() ? null : args.get(0);
@@ -50,8 +56,12 @@ final class TvShellBridge {
             case "openExternal":
             case "onPlaybackError":
                 if (args.size() < 2 || !(first instanceof String) || !(args.get(1) instanceof String)) return;
-                if (order.equals("openExternal")) activity.openExternal((String) first, (String) args.get(1));
-                else activity.offerExternal((String) first, (String) args.get(1));
+                // A page older than the app does not say where the film had stopped.
+                double at = args.size() > 2 && args.get(2) instanceof Number ? ((Number) args.get(2)).doubleValue() : 0;
+                // Nor what it wants back once the other player is closed (OtherPlayer).
+                String film = args.size() > 3 && args.get(3) instanceof String ? (String) args.get(3) : null;
+                if (order.equals("openExternal")) activity.openExternal((String) first, (String) args.get(1), at, film);
+                else activity.offerExternal((String) first, (String) args.get(1), at, film);
                 break;
             case "toast":
                 if (first instanceof String) activity.toast((String) first);

@@ -3,8 +3,8 @@ import type { PlayerFilmSubtitlesState } from '../player-controls/player-control
 import { WebVideoFilmSubtitles } from '../web-video-support/web-video-film-subtitles';
 import { clearNativeVideoSources } from '../web-video-support/web-video-native-source.util';
 import {
-    type AudioRelayBridge,
     readAudioRelayBridge,
+    readsFilmSubtitles,
 } from './html-video-audio-relay-bridge';
 import {
     decodedPictureWithoutSound,
@@ -265,13 +265,14 @@ export class HtmlVideoAudioRelay {
      */
     filmSubtitlesState(): PlayerFilmSubtitlesState | null {
         if (!this.source) return null;
-        if (this.active) {
-            const listed = this.filmSubtitles.listedCount();
+        const listed = this.filmSubtitles.listedCount();
+        // Listed without a relay: the phone app reads them (`PhoneFilmSounds`).
+        if (this.active || listed !== null) {
             if (listed === 0) return this.filmSubtitles.noSubtitleState();
             return listed === null && this.subtitlesAsked ? 'loading' : null;
         }
         if (this.subtitlesAskOpening) return 'loading';
-        if (!this.subtitleBridge()) return null;
+        if (!readsFilmSubtitles(this.config.bridge)) return null;
         // 3R-TEL-SOUS-TITRES-EMBLEE-F5: the PC read none — nothing to ask.
         const known = this.filmAudio.filmSubtitles();
         if (known?.length === 0) return this.filmAudio.noSubtitleState();
@@ -301,7 +302,7 @@ export class HtmlVideoAudioRelay {
         // Any relay opening (a language chosen, a sound or a picture the
         // phone lacks): it lists the subtitles too; a second would double.
         if (!this.source || this.active || this.opening) return;
-        if (!this.subtitleBridge()) return;
+        if (!readsFilmSubtitles(this.config.bridge)) return;
         this.filmSubtitles.want(index);
         this.filmAudio.wantSubtitle(index);
         this.subtitlesAsked = true;
@@ -309,13 +310,6 @@ export class HtmlVideoAudioRelay {
         this.subtitlesAskFailed = false;
         this.config.onChange();
         void this.takeOver(undefined, 'subtitles');
-    }
-
-    private subtitleBridge(): AudioRelayBridge | null {
-        const bridge = (this.config.bridge ?? readAudioRelayBridge)();
-        return typeof bridge?.readAudioRelaySubtitles === 'function'
-            ? bridge
-            : null;
     }
 
     /**
@@ -393,7 +387,7 @@ export class HtmlVideoAudioRelay {
     private takeOverSoundless(): void {
         const source = this.source;
         const bridge = (this.config.bridge ?? readAudioRelayBridge)();
-        if (!source || !bridge) return;
+        if (!source || this.config.playElsewhere?.('sound') || !bridge) return;
         rememberSoundlessFilm(source.url);
         const place = relayElement.elementPlace(this.config.video);
         this.emptyAndTakeOver({
@@ -427,7 +421,8 @@ export class HtmlVideoAudioRelay {
     private convertPicture(): void {
         const source = this.source;
         const bridge = (this.config.bridge ?? readAudioRelayBridge)();
-        if (!source || !bridge || this.pictureAttempted) return;
+        if (!source || this.pictureAttempted) return;
+        if (this.config.playElsewhere?.('picture') || !bridge) return;
         this.pictureAttempted = true;
         noPicture.rememberNoPictureFilm(source.url);
         const place = noPicture.noPictureRestart(
@@ -447,6 +442,7 @@ export class HtmlVideoAudioRelay {
         if (video.currentTime - from < AUDIO_RELAY_SILENCE_SECONDS) return;
         this.silenceCheckFrom = null;
         if (decodedPictureWithoutSound(video)) {
+            if (this.config.playElsewhere?.('sound')) return;
             // Its next start goes to the relay first, as at the metadata.
             if ((this.config.bridge ?? readAudioRelayBridge)())
                 rememberSoundlessFilm(this.source.url);

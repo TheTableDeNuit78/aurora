@@ -136,6 +136,7 @@ media. Barriers and delays are coordination tools, not timing inputs.
 | `multisrc1`   | `multisrc1`   | multi-source portal A      | 1         | 2        | 1           | 5         | active   |
 | `multisrc2`   | `multisrc2`   | multi-source portal B      | 1         | 2        | 1           | 5         | active   |
 | `expired`     | `expired`     | expired account            | 4         | 4        | 4           | 10        | Expired  |
+| `overdue`     | `overdue`     | past its date, accepted    | 4         | 4        | 4           | 10        | active   |
 | `inactive`    | `inactive`    | disabled account           | 4         | 4        | 4           | 10        | Disabled |
 | `silent`      | `silent`      | silent detail endpoints    | 2         | 2        | 2           | 5         | active   |
 | `nouveautes`  | `nouveautes`  | series dated in seconds    | 1         | 2        | 2           | 12        | active   |

@@ -1,4 +1,3 @@
-import { Channel } from '@iptvnator/shared/interfaces';
 import { getPlaybackMediaExtensionFromUrl } from './playback-media-extension.util';
 
 /**
@@ -11,7 +10,3 @@ import { getPlaybackMediaExtensionFromUrl } from './playback-media-extension.uti
  */
 export const isDashStreamUrl = (url: string | undefined): boolean =>
     !!url && getPlaybackMediaExtensionFromUrl(url) === 'mpd';
-
-export const isDashChannel = (
-    channel: Pick<Channel, 'url'> | null | undefined
-): boolean => isDashStreamUrl(channel?.url);

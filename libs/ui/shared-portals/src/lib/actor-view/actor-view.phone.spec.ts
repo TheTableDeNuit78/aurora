@@ -149,15 +149,17 @@ describe('ActorViewComponent — on a phone held upright', () => {
             `padding: calc(${top} + 16px) 16px 32px;`
         );
         // The bar's mark 34 px under the portrait's top: the bar service's
-        // 90 px band less the phone's 56 px bar.
+        // 90 px band less the phone's 56 px bar, and the time's room, which
+        // that band does not know (the mobile app, 6.7).
+        const time = 'env(safe-area-inset-top, 0px)';
         expect(phone('.actor-view__bar-mark')).toBe(
-            `top: calc(${top} + 16px + 90px - 56px);`
+            `top: calc(${top} + 16px + 90px - 56px - ${time});`
         );
         expect(
             phone(
                 '.actor-view:has(> .actor-view__origin-art) > .actor-view__bar-mark'
             )
-        ).toBe(`top: calc(${top} + 98px + 90px - 56px);`);
+        ).toBe(`top: calc(${top} + 98px + 90px - 56px - ${time});`);
         // The mock-up's veil, into the page's own ground.
         expect(phone('.actor-view__origin-veil')).toContain(
             'color-mix(in srgb, var(--surface-bg) 97%, transparent)'

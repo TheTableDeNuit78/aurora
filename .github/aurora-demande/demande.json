@@ -1,0 +1,74 @@
+{
+ "source": "aa5d10e8040b3692c9354462cfaac3b39df28e3e",
+ "lots": [
+  "commit",
+  "suite.json"
+ ],
+ "base": "e13834a6282aa14d4411ff24ef17c6d2ee32aa3c",
+ "copie": null,
+ "verts": [],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "apps/electron-backend/src/app/api/main.preload.spec.ts",
+   "apps/electron-backend/src/app/database/operations/vod-source-pin.operations.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-reconnect.spec.ts",
+   "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-playing-relay.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-server.service.spec.ts",
+   "apps/electron-backend/src/app/workers/catalog-revision.spec.ts",
+   "apps/web-backend/src/app/storage/aurora-cuts-router.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.sheet-look.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
+   "libs/shared/m3u-utils/src/lib/dash.utils.spec.ts",
+   "libs/ui/components/src/lib/content-hero/content-hero-poster.spec.ts",
+   "libs/ui/components/src/lib/content-hero/content-hero.component.spec.ts",
+   "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.spec.ts",
+   "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.under-bar.spec.ts"
+  ],
+  "fausses": [
+   {
+    "id": "suite-pont",
+    "specs": [
+     "apps/electron-backend/src/app/api/main.preload.spec.ts"
+    ],
+    "tombe": "covers every worker-backed DB operation exposed by the preload bridge",
+    "dit": ""
+   },
+   {
+    "id": "suite-coupes",
+    "specs": [
+     "apps/electron-backend/src/app/services/hosted-server.service.spec.ts"
+    ],
+    "tombe": "keeps the PC page’s stops in memory, for its server once ready, then at each change (C407 D)",
+    "dit": ""
+   }
+  ],
+  "formes": [
+   "apps/electron-backend/src/app/api/main.preload.spec-data.ts",
+   "apps/electron-backend/src/app/api/main.preload.ts",
+   "apps/electron-backend/src/app/database/operations/vod-source-pin.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/vod-source-pin.operations.ts",
+   "apps/electron-backend/src/app/events/database/vod-sources.events.ts",
+   "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts",
+   "apps/electron-backend/src/app/services/hosted-server.service.spec.ts",
+   "apps/electron-backend/src/app/services/streams-let-go.ts",
+   "apps/electron-backend/src/app/workers/catalog-revision.ts",
+   "apps/electron-backend/src/app/workers/database-worker.types.ts",
+   "apps/electron-backend/src/app/workers/database.worker.ts",
+   "apps/web-backend/src/app/storage/aurora-cuts-router.spec.ts",
+   "libs/playback/util/src/lib/diagnostics/playback-media-source.util.ts",
+   "libs/shared/firebase-backup/src/lib/phone/phone-listen.ts",
+   "libs/shared/interfaces/src/lib/electron-api.interface.ts",
+   "libs/shared/interfaces/src/lib/playback-cut.ts",
+   "libs/shared/m3u-utils/src/lib/dash.utils.spec.ts",
+   "libs/shared/m3u-utils/src/lib/dash.utils.ts",
+   "libs/shared/m3u-utils/src/lib/playback-media-extension.util.ts",
+   "libs/ui/components/src/lib/content-hero/content-hero.component.html",
+   "libs/ui/components/src/lib/portal-detail-shell/detail-template.directives.ts",
+   "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.html",
+   "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.ts"
+  ]
+ }
+}

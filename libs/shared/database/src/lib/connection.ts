@@ -71,7 +71,11 @@ import {
     markSchemaGeneration,
     tooRecentDatabaseHandler,
 } from './schema-generation';
-import { noteSchemaStepFailed, setUpSchemaUnlessWhole } from './schema-whole';
+import {
+    everyStepPasses,
+    noteSchemaStepFailed,
+    setUpSchemaUnlessWhole,
+} from './schema-whole';
 
 export type DatabaseInstance = BetterSQLite3Database<typeof schema>;
 
@@ -1502,6 +1506,33 @@ function runMigrations(sqliteDb: Database.Database): void {
     }
 }
 
+/**
+ * The tables and their migrations, on an open and writable connection: by the
+ * PC's app unless its base says its schema is whole (schema-whole.ts).
+ */
+export function setUpDatabaseSchema(connection: Database.Database): void {
+    createTables(connection);
+    runMigrations(connection);
+    // 4-24 b: last, once the schema is whole.
+    markSchemaGeneration(connection);
+}
+
+/**
+ * The same by the phone's worker, when its base is not of this generation
+ * (phone-worker-connection.ts). False when a step failed: the base keeps its
+ * old generation, and the worker says what becomes of it (4.17).
+ */
+export function setUpWholeDatabaseSchema(
+    connection: Database.Database
+): boolean {
+    const whole = everyStepPasses(() => {
+        createTables(connection);
+        runMigrations(connection);
+    });
+    if (whole) markSchemaGeneration(connection);
+    return whole;
+}
+
 export interface DatabaseOptions {
     /** Open database in read-only mode (for agent-backend) */
     readonly?: boolean;
@@ -1587,12 +1618,7 @@ export async function initDatabase(
                         : (connection) => {
                               const ran = setUpSchemaUnlessWhole(
                                   connection,
-                                  () => {
-                                      createTables(connection);
-                                      runMigrations(connection);
-                                      // 4-24 b: last, once the schema is whole.
-                                      markSchemaGeneration(connection);
-                                  }
+                                  () => setUpDatabaseSchema(connection)
                               );
                               if (!ran) tidyHeardFrench(connection);
                           },

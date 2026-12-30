@@ -26,7 +26,6 @@ import {
     DetailCreditsTemplateDirective,
     DetailMetaTemplateDirective,
     DetailTagsTemplateDirective,
-    DetailTitleAfterTemplateDirective,
     DetailTitleSuffixTemplateDirective,
 } from './detail-template.directives';
 import type { ContentHeroSkeleton } from '../content-hero/content-hero.component';
@@ -146,9 +145,6 @@ export class PortalDetailShellComponent {
     );
     protected readonly titleSuffixTemplate = contentChild(
         DetailTitleSuffixTemplateDirective
-    );
-    protected readonly titleAfterTemplate = contentChild(
-        DetailTitleAfterTemplateDirective
     );
 
     readonly isWatch = computed(() => this.playbackActive());
@@ -438,10 +434,9 @@ export class PortalDetailShellComponent {
 
     private scrollToTop(): void {
         const element = this.host.nativeElement;
-        // Instant jump: a smooth scroll would run concurrently with the
-        // 300ms hero-collapse morph (a layout animation) and the two
-        // animations fight for frame budget. The morph visually covers the
-        // jump anyway.
+        // Instant jump: the head's room goes in one frame, so the player
+        // stands at the top at once; a smooth scroll would only bring it
+        // there later. The head's fade covers the jump.
         if (typeof element.scrollTo !== 'function') {
             element.scrollTop = 0;
             return;

@@ -97,7 +97,7 @@
                 [items]="built.series()"
                 [type]="'series'"
                 [auroraCards]="true"
-                [categoryNames]="categoryNames()"
+                [categoryNames]="seriesCategoryNames()"
                 (itemClicked)="open($event)"
                 (itemPrefetch)="prefetch($event.item, $event.urgent)"
             />

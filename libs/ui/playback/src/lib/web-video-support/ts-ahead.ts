@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { HlsListAhead } from './hls-list-ahead';
+import { AS_MPEGTS_ASKS, TsWorker } from './ts-worker';
 
 /**
  * A press that started nothing: its stream is cut. Far sooner than a channel's
@@ -9,18 +10,38 @@ import { HlsListAhead } from './hls-list-ahead';
  */
 export const TS_KEPT_MS = 500;
 
-/** As mpegts.js asks for a stream (`fetch-stream-loader.js`). */
-const AS_MPEGTS_ASKS: RequestInit = {
-    mode: 'cors',
-    cache: 'default',
-    referrerPolicy: 'no-referrer-when-downgrade',
-};
-
 interface TsAsked {
     readonly url: string;
     readonly cut: AbortController;
     /** Null: refused. */
     readonly answer: Promise<Response | null>;
+}
+
+/**
+ * The same answer, `read` told of its bytes as mpegts.js takes them, until it
+ * answers true: from then on nothing stands between the two.
+ */
+function readFirst(
+    answer: Response,
+    read: (bytes: Uint8Array) => boolean
+): Response {
+    const { body } = answer;
+    if (!body) return answer;
+    const usual = body.getReader.bind(
+        body
+    ) as () => ReadableStreamDefaultReader<Uint8Array<ArrayBuffer>>;
+    const reads = () => {
+        const reader = usual();
+        const next = reader.read.bind(reader);
+        reader.read = async () => {
+            const taken = await next();
+            if (taken.value && read(taken.value)) reader.read = next;
+            return taken;
+        };
+        return reader;
+    };
+    body.getReader = reads as typeof body.getReader;
+    return answer;
 }
 
 /**
@@ -35,6 +56,7 @@ interface TsAsked {
 @Injectable({ providedIn: 'root' })
 export class TsAhead {
     private readonly lists = inject(HlsListAhead);
+    private readonly worker = inject(TsWorker);
     /** The `.ts` engines there, each with a stream of its own. */
     private readonly engines = new Set<object>();
     private asked: TsAsked | null = null;
@@ -47,6 +69,8 @@ export class TsAhead {
         // channel whose list was refused plays its `.ts` without a word.
         if (this.engines.size) return;
         this.drop();
+        // It reads mpegts.js while the provider answers.
+        this.worker.warm();
         const cut = new AbortController();
         const refused = (): null => {
             cut.abort();
@@ -66,12 +90,17 @@ export class TsAhead {
     /**
      * Loads `engine`, in which mpegts.js asks for `url`: the stream asked
      * already, if any, is its answer. Its own loader has no other door, and
-     * keeps the rest (a cut, a long pause, a jump).
+     * keeps the rest (a cut, a long pause, a jump). `read` is told the bytes
+     * of that stream before mpegts.js, until it answers true.
      */
-    load(url: string, engine: { load(): unknown }): void {
+    load(
+        url: string,
+        engine: { load(): unknown },
+        read?: (bytes: Uint8Array) => boolean
+    ): void {
         this.engines.add(engine);
         const asked = this.take(url);
-        if (!asked) {
+        if (!asked && !read) {
             engine.load();
             return;
         }
@@ -80,14 +109,19 @@ export class TsAhead {
         self.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
             if (taken || input !== url) return usual(input, init);
             taken = true;
-            init?.signal?.addEventListener('abort', () => asked.cut.abort());
-            return asked.answer.then((answer) => answer ?? usual(input, init));
+            init?.signal?.addEventListener('abort', () => asked?.cut.abort());
+            const answer = asked
+                ? asked.answer.then((early) => early ?? usual(input, init))
+                : usual(input, init);
+            return read
+                ? answer.then((response) => readFirst(response, read))
+                : answer;
         };
         try {
             engine.load();
         } finally {
             self.fetch = usual;
-            if (!taken) asked.cut.abort();
+            if (!taken) asked?.cut.abort();
         }
     }
 

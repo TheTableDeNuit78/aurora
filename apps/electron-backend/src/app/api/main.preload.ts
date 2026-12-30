@@ -21,6 +21,8 @@ import type {
     AccountTakeoverChoice,
     FirebaseBackupSignIn,
     FirebaseBackupStatus,
+    OtherPlayerPlace,
+    OtherPlayerRequest,
     ElectronBridgeFavoriteReorderUpdate,
     XtreamFavoriteRemovalRef,
     XtreamBackupFavoriteItem,
@@ -736,6 +738,17 @@ const electronApi: ElectronBridgeApi = {
     resetAllHostConnectivityGuards: () =>
         ipcRenderer.invoke('CONNECTIVITY_GUARD_RESET', { all: true }),
     copyErrorReport: () => ipcRenderer.invoke('ERROR_REPORT:COPY'),
+    listOtherPlayers: () => ipcRenderer.invoke('OTHER_PLAYER:LIST'),
+    openInOtherPlayer: (request: OtherPlayerRequest) =>
+        ipcRenderer.invoke('OTHER_PLAYER:OPEN', request),
+    onOtherPlayerPlace: (callback: (place: OtherPlayerPlace) => void) => {
+        const handler = (
+            _event: Electron.IpcRendererEvent,
+            place: OtherPlayerPlace
+        ) => callback(place);
+        ipcRenderer.on('OTHER_PLAYER:PLACE', handler);
+        return () => ipcRenderer.off('OTHER_PLAYER:PLACE', handler);
+    },
     xtreamRequest: (payload: {
         userAgent?: string;
         probe?: SourceProbeContext;
@@ -1180,8 +1193,6 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('DB_GET_VOD_SOURCE_PIN', matchKeys),
     dbListVodSourcePins: (playlistId: string) =>
         ipcRenderer.invoke('DB_LIST_VOD_SOURCE_PINS', playlistId),
-    dbClearVodSourcePinsForPlaylist: (playlistId: string) =>
-        ipcRenderer.invoke('DB_CLEAR_VOD_SOURCE_PINS_FOR_PLAYLIST', playlistId),
     dbSetVodSourcePin: (
         pin: VodSourcePin,
         retireKeys?: string[],
@@ -1221,12 +1232,6 @@ const electronApi: ElectronBridgeApi = {
             'DB_GET_SERIES_PLAYBACK_POSITIONS',
             playlistId,
             seriesXtreamId
-        ),
-    dbGetRecentPlaybackPositions: (playlistId: string, limit?: number) =>
-        ipcRenderer.invoke(
-            'DB_GET_RECENT_PLAYBACK_POSITIONS',
-            playlistId,
-            limit
         ),
     dbGetAllPlaybackPositions: (playlistId: string) =>
         ipcRenderer.invoke('DB_GET_ALL_PLAYBACK_POSITIONS', playlistId),

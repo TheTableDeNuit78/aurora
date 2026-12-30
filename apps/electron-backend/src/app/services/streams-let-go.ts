@@ -18,8 +18,6 @@ const reading: Record<'pc' | 'phone', readonly string[]> = {
     pc: [],
     phone: [],
 };
-/** The downloads cut that wait for their place, when each was. */
-let cuts: readonly AuroraElsewhereStop[] = [];
 
 interface DownloadEnd extends AuroraElsewhereStop {
     /** Cut or refused by the provider: the place is whoever took it's. */
@@ -50,18 +48,13 @@ export function noteDownloadStop(
     ];
 }
 
-/** Cut, a download waits for its place: the page hears of it before its end. */
-export function noteDownloadCut(url: string, at = Date.now()): void {
-    cuts = [...cuts.filter((cut) => isRecent(cut, at)), { url, at }];
-}
-
 /**
  * The places the downloads lost a moment ago, for the page: its own stops
  * from before hide whoever took them (3R-PLACE-PERDUE-ARRETS-D-AVANT-F1).
  */
 export function downloadsCut(now = Date.now()): AuroraElsewhereStop[] {
-    return [...cuts, ...downloads.filter(({ lost }) => lost)]
-        .filter((cut) => isRecent(cut, now))
+    return downloads
+        .filter((end) => end.lost && isRecent(end, now))
         .map(({ url, at }) => ({ url, at }));
 }
 

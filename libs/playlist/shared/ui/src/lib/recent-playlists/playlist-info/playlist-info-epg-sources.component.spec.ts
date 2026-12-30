@@ -44,7 +44,10 @@ describe('PlaylistInfoComponent playlist EPG source rows', () => {
                 { provide: MAT_DIALOG_DATA, useValue: data },
                 {
                     provide: PlaylistsService,
-                    useValue: { getPlaylistById: jest.fn(() => of(data)) },
+                    useValue: {
+                        getPlaylistById: jest.fn(() => of(data)),
+                        updatePlaylistMeta: jest.fn((saved) => of(saved)),
+                    },
                 },
                 { provide: DatabaseService, useValue: {} },
                 {
@@ -142,6 +145,23 @@ describe('PlaylistInfoComponent playlist EPG source rows', () => {
         details.dispatchEvent(new Event('toggle'));
         fixture.detectChanges();
         expect(rows()).toHaveLength(25);
+    });
+
+    // 4.54: a playlist has no guide in the phone app; its sources stay saved.
+    it('shows no guide source in the phone app', () => {
+        const sources = () =>
+            (render(mixed).nativeElement as HTMLElement).querySelector(
+                '[data-test-id="playlist-epg-sources"]'
+            );
+        const app = globalThis as { AuroraPhone?: unknown };
+        app.AuroraPhone = { tell: jest.fn() };
+        try {
+            expect(sources()).toBeNull();
+        } finally {
+            delete app.AuroraPhone;
+        }
+        TestBed.resetTestingModule();
+        expect(sources()).not.toBeNull();
     });
 
     it('counts only enabled detected sources and preserves known provenance', () => {

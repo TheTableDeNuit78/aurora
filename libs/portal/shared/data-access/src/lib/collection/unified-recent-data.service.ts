@@ -227,57 +227,6 @@ export class UnifiedRecentDataService {
         await Promise.all(tasks);
     }
 
-    async clearRecentItems(
-        scope: CollectionScope,
-        playlistId?: string
-    ): Promise<void> {
-        if (scope === 'playlist' && playlistId) {
-            if (this.hasPortalActivityStorage) {
-                await this.dbService.clearPlaylistRecentItems(playlistId);
-            } else {
-                await this.xtreamDataSource.clearRecentItems(playlistId);
-            }
-            const updatedPlaylist = await firstValueFrom(
-                this.playlistsService.clearPlaylistRecentlyViewed(playlistId)
-            );
-            this.dispatchPlaylistRecentUpdate(playlistId, updatedPlaylist);
-            return;
-        }
-
-        if (this.hasPortalActivityStorage) {
-            await this.dbService.clearGlobalRecentlyViewed();
-        } else {
-            const allMeta = await this.getAllMeta();
-            await Promise.all(
-                allMeta
-                    .filter((playlist) => playlist._id)
-                    .filter((playlist) => this.isXtreamPlaylist(playlist))
-                    .map((playlist) =>
-                        this.xtreamDataSource.clearRecentItems(playlist._id)
-                    )
-            );
-        }
-        const playlists = (await firstValueFrom(
-            this.playlistsService.getAllPlaylists()
-        )) as Playlist[];
-
-        await Promise.all(
-            playlists.map(async (playlist) => {
-                if (this.isPlaylistBackedRecentPlaylist(playlist)) {
-                    const updatedPlaylist = await firstValueFrom(
-                        this.playlistsService.clearPlaylistRecentlyViewed(
-                            playlist._id
-                        )
-                    );
-                    this.dispatchPlaylistRecentUpdate(
-                        playlist._id,
-                        updatedPlaylist
-                    );
-                }
-            })
-        );
-    }
-
     async recordLivePlayback(
         item: UnifiedCollectionItem
     ): Promise<UnifiedCollectionItem> {
@@ -829,11 +778,5 @@ export class UnifiedRecentDataService {
         playlist: Pick<PlaylistMeta, 'serverUrl' | 'macAddress'>
     ): boolean {
         return Boolean(playlist.serverUrl) && !playlist.macAddress;
-    }
-
-    private isPlaylistBackedRecentPlaylist(
-        playlist: Pick<PlaylistMeta, 'serverUrl' | 'macAddress'>
-    ): boolean {
-        return Boolean(playlist.macAddress) || this.isM3uPlaylist(playlist);
     }
 }
