@@ -46,7 +46,7 @@ const LIST_EVENTS: readonly (readonly [string, readonly string[]])[] = [
     [AURORA_TITLE_LISTS_EVENT, ['titleLists']],
     [
         AURORA_OWN_LISTS_EVENT,
-        ['hiddenTitles', 'liveVersions', 'waitedSearches', 'sheetChoices'],
+        ['hiddenTitles', 'liveVersions', 'waitedSearches'],
     ],
 ];
 

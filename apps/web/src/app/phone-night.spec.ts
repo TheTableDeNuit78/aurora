@@ -27,15 +27,11 @@ describe('phone-night (APK-MOBILE.md, 6.4)', () => {
         const came = { due: 3, came: 2, silent: 1 };
         const did: string[] = [];
         let stopped = () => false;
-        const lists = {};
-        const updateByNight = jest.fn(
-            async (owner: unknown, told: () => boolean) => {
-                expect(owner).toBe(lists);
-                did.push('lists');
-                stopped = told;
-                return came;
-            }
-        );
+        const updateByNight = jest.fn(async (told: () => boolean) => {
+            did.push('lists');
+            stopped = told;
+            return came;
+        });
         const services = new Map<unknown, unknown>([
             [
                 SettingsStore,
@@ -46,15 +42,11 @@ describe('phone-night (APK-MOBILE.md, 6.4)', () => {
                     },
                 },
             ],
-            [PwaXtreamDataSource, lists],
+            [PwaXtreamDataSource, { updateByNight }],
         ]);
-        hearNight(
-            window,
-            {
-                get: (token: unknown) => services.get(token),
-            } as unknown as Injector,
-            updateByNight
-        );
+        hearNight(window, {
+            get: (token: unknown) => services.get(token),
+        } as unknown as Injector);
         expect(tell.mock.calls).toEqual([['nightReady']]);
 
         order('night');

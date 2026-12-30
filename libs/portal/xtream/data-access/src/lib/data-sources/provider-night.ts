@@ -12,7 +12,6 @@ import {
     PWA_CATALOG_OBJECT_STORE,
     type PwaCatalogStore,
 } from './pwa-catalog-cache';
-import type { PwaXtreamDataSource } from './pwa-xtream-data-source';
 
 /** What a night did, for « L'app » in Settings (`NightUpdate.java`). */
 export interface NightUpdate {
@@ -50,15 +49,12 @@ const LISTS_KEY = /^provider:(.+):(live|movie|series)$/;
  *
  * Then what he waits for (4.47) is looked for in them, and told to Android
  * (6.2); stopped before, the marks stay, and the morning's opening does it.
- *
- * Read by `phone-night.ts` alone, at `@iptvnator/portal/xtream/provider-night`:
- * a method of the data source, even one line of it, weighs on every startup.
  */
 export async function updateListsByNight(
-    owner: ProviderListsOwner & Pick<PwaXtreamDataSource, 'auroraCatalogKit'>,
+    owner: ProviderListsOwner,
+    store: PwaCatalogStore,
     stopped: () => boolean
 ): Promise<NightUpdate> {
-    const { store } = await owner.auroraCatalogKit();
     const aged = await agedLists(owner, store);
     const silent = new Set<string>();
     const changed = new Set<string>();

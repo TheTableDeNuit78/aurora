@@ -12,19 +12,13 @@
  * what it writes is undated. An undated entry loses to any dated gesture; two
  * undated lists keep all that either holds.
  *
- * The TMDB sheets chosen by hand joined them with the mobile app's 5.1: only a
- * device that had chosen none took them, and the phone never sent its own.
- *
  * In the entry `aurora-sync`, off the startup path. The page and the base both
  * merge with it (`backup-lists.ts`, `backup-setting-merge.ts`).
  */
-import { AURORA_SHEET_CHOICE_KEY_PREFIX } from './aurora-list-keys';
-
 export const AURORA_OWN_LIST_NAMES = [
     'hiddenTitles',
     'liveVersions',
     'waitedSearches',
-    'sheetChoices',
 ] as const;
 export type AuroraOwnListName = (typeof AURORA_OWN_LIST_NAMES)[number];
 
@@ -75,15 +69,6 @@ const isWord = (value: unknown): value is string =>
     typeof value === 'string' && value.trim() !== '';
 const isTime = (value: unknown): value is number =>
     Number.isSafeInteger(value) && (value as number) > 0;
-
-/** What a text says; null: it is no JSON. */
-function parsed(text: string): unknown {
-    try {
-        return JSON.parse(text);
-    } catch {
-        return null;
-    }
-}
 
 /** What two names compare on: no accents, no case, single spaces. */
 const folded = (name: string): string =>
@@ -172,33 +157,10 @@ const waitedSearches: OwnList = {
     },
 };
 
-/**
- * `[key, text]`: each sheet has a key of its own in the window, and its text
- * (`TmdbMatchService`) says its mode and its date. « Automatique » is a mode
- * too, `automatic`, the trace of the choice it took off: an app from before
- * reads it as no choice. A mode this version does not know is kept as it is.
- */
-const sheetChoices: OwnList = {
-    cap: 5000,
-    latestFirst: false,
-    parse: (entry) => {
-        if (!Array.isArray(entry) || entry.length !== 2) return null;
-        const [key, text] = entry as unknown[];
-        if (!isWord(key) || !key.startsWith(AURORA_SHEET_CHOICE_KEY_PREFIX))
-            return null;
-        const { mode, at } = fieldsOf(isWord(text) ? parsed(text) : null) ?? {};
-        const off = mode === 'automatic';
-        if (!isWord(mode) || (off && !isTime(at))) return null;
-        return { key, at: isTime(at) ? at : 0, off, value: text };
-    },
-    write: ({ key, value }) => [[key, value]],
-};
-
 const LISTS: Readonly<Record<AuroraOwnListName, OwnList>> = {
     hiddenTitles,
     liveVersions,
     waitedSearches,
-    sheetChoices,
 };
 
 /** At the same time, what stays wins over what was taken off. */
@@ -208,7 +170,12 @@ const isLater = (one: Gesture, other: Gesture): boolean =>
 /** The latest gesture on each entry of a text, in the order it holds them. */
 function gesturesOf(list: OwnList, text: string): Map<string, Gesture> {
     const gestures = new Map<string, Gesture>();
-    const entries = parsed(text);
+    let entries: unknown;
+    try {
+        entries = JSON.parse(text);
+    } catch {
+        return gestures;
+    }
     if (!Array.isArray(entries)) return gestures;
     const dates = new Map<unknown, number>();
     if (list === liveVersions)

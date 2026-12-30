@@ -4,7 +4,6 @@ import {
     tmdbMatchKey,
     type TmdbMatchIdentity,
 } from './tmdb-match.service';
-import { AURORA_OWN_LISTS_EVENT } from '@iptvnator/shared/interfaces';
 import { onTmdbTitleChoice, tmdbMatchTitleKey } from './tmdb-title-choice';
 
 const identity: TmdbMatchIdentity = {
@@ -18,12 +17,6 @@ const choice = {
     tmdbId: 900101,
     title: 'Синтетический сериал Альфа',
 };
-
-/** What the window keeps under a key; null: nothing. */
-const kept = (key: string | null) =>
-    JSON.parse(localStorage.getItem(key ?? '') ?? 'null');
-/** « Automatique » over a choice, for his other devices (the mobile app, 5.1). */
-const AUTOMATIC = { mode: 'automatic', at: expect.any(Number) };
 
 beforeEach(() => localStorage.clear());
 afterEach(() => jest.restoreAllMocks());
@@ -55,41 +48,8 @@ it('persists provider-only and removes only this choice when automatic matching 
     await matches.save(identity, { mode: 'provider' });
     expect(new TmdbMatchService().read(identity)).toEqual({ mode: 'provider' });
     await matches.save(identity, null);
-    expect(kept(tmdbMatchKey(identity))).toEqual(AUTOMATIC);
-    expect(matches.read(identity)).toBeNull();
+    expect(localStorage.getItem(tmdbMatchKey(identity))).toBeNull();
     expect(matches.read(other)).toEqual(choice);
-});
-
-// The mobile app, 5.1: his other devices follow the latest gesture.
-it('dates each gesture, after the one before even on a clock behind, and tells the backup; « Automatique » with nothing chosen writes nothing', async () => {
-    const matches = new TmdbMatchService();
-    const key = tmdbMatchKey(identity);
-    const told = jest.fn();
-    const now = jest.spyOn(Date, 'now');
-    window.addEventListener(AURORA_OWN_LISTS_EVENT, told);
-    try {
-        now.mockReturnValue(500);
-        await matches.save(identity, null);
-        expect(localStorage.length).toBe(0);
-        await matches.save(identity, choice);
-        expect(kept(key)).toEqual({ ...choice, at: 500 });
-        // Chosen on a PC whose clock is ahead.
-        localStorage.setItem(key, '{"mode":"provider","at":900}');
-        now.mockReturnValue(600);
-        await matches.save(identity, choice);
-        expect(kept(key)).toEqual({ ...choice, at: 901 });
-        await matches.save(identity, null);
-        expect(kept(key)).toEqual({ mode: 'automatic', at: 902 });
-        // Pressed again: the same trace.
-        await matches.save(identity, null);
-        expect(kept(key)).toEqual({ mode: 'automatic', at: 902 });
-        now.mockReturnValue(1_000);
-        await matches.save(identity, choice);
-        expect(kept(key)).toEqual({ ...choice, at: 1_000 });
-        expect(told).toHaveBeenCalledTimes(6);
-    } finally {
-        window.removeEventListener(AURORA_OWN_LISTS_EVENT, told);
-    }
 });
 
 it('refreshes only current registrations for the changed identity after its choice commits', async () => {
@@ -187,11 +147,12 @@ describe('a choice kept for the title (C204 d)', () => {
         expect(matches.read(odyssey)).toEqual({ mode: 'provider' });
         await matches.save(odyssey, picked);
         // …and replaced by the title's when a new one is saved.
-        expect(kept(tmdbMatchKey(odyssey))).toEqual(AUTOMATIC);
-        expect(kept(tmdbMatchTitleKey('movie', odyssey.title))).toEqual({
-            ...picked,
-            at: expect.any(Number),
-        });
+        expect(localStorage.getItem(tmdbMatchKey(odyssey))).toBeNull();
+        expect(
+            localStorage.getItem(
+                tmdbMatchTitleKey('movie', odyssey.title) as string
+            )
+        ).toBe(JSON.stringify(picked));
         expect(matches.read(odyssey)).toEqual(picked);
     });
 
@@ -210,12 +171,12 @@ describe('a choice kept for the title (C204 d)', () => {
         );
         await matches.save(copy, picked);
         await matches.save(odyssey, null);
-        expect(kept(tmdbMatchKey(odyssey))).toEqual(AUTOMATIC);
-        expect(kept(tmdbMatchTitleKey('movie', odyssey.title))).toEqual(
-            AUTOMATIC
-        );
-        // Nothing was chosen for the copy alone: no trace of it.
-        expect(kept(tmdbMatchKey(copy))).toBeNull();
+        expect(localStorage.getItem(tmdbMatchKey(odyssey))).toBeNull();
+        expect(
+            localStorage.getItem(
+                tmdbMatchTitleKey('movie', odyssey.title) as string
+            )
+        ).toBeNull();
         expect(matches.read(copy)).toBeNull();
         expect(matches.read(odyssey)).toBeNull();
     });
@@ -253,49 +214,21 @@ describe('a choice kept for the title (C204 d)', () => {
         expect(heard).toHaveBeenCalledTimes(2);
     });
 
-    // 3R-SAUVEGARDE-FICHES-CHOISIES-F1: taken from his backup, not saved here.
-    it('tells the cards the title choices taken from his backup, never an item one nor what was chosen here already', () => {
+    // 3R-SAUVEGARDE-FICHES-CHOISIES-F1: taken by a new PC, not saved here.
+    it('tells the cards the title choices a new PC took from its backup, never an item one nor a text no choice writes', () => {
         const key = tmdbMatchTitleKey('movie', odyssey.title) as string;
         const text = JSON.stringify(picked);
-        const automatic = '{"mode":"automatic","at":5}';
         tellTmdbChoicesTaken([
-            [key, text, null],
-            [tmdbMatchKey(identity), text, null],
-            [key.slice(0, -3), text, null],
-            // Nothing chosen before nor now; the same choice, dated.
-            [key, '{nope', null],
-            [key, automatic, null],
-            [key, JSON.stringify({ ...picked, at: 5 }), text],
+            [key, text],
+            [tmdbMatchKey(identity), text],
+            [key, '{nope'],
+            [key.slice(0, -3), text],
         ]);
         expect(heard).toHaveBeenCalledTimes(1);
         const [saved] = heard.mock.calls[0];
         expect(saved).toMatchObject({ mediaType: 'movie', choice: picked });
         // The title told leads the cards to every copy of that title and year.
         expect(tmdbMatchTitleKey('movie', saved.title)).toBe(key);
-        // « Automatique » on his other device: the automatic match is back.
-        tellTmdbChoicesTaken([[key, automatic, text]]);
-        expect(heard).toHaveBeenLastCalledWith({ ...saved, choice: null });
-    });
-
-    // The mobile app, 5.1: chosen on his phone, the sheet open on his PC.
-    it('refreshes the sheet open on a title chosen on his other device, and no other; one that cannot be drawn again raises nothing', async () => {
-        const matches = new TmdbMatchService();
-        const open = jest.fn().mockRejectedValue(new Error('offline'));
-        const elsewhere = jest.fn();
-        matches.register({}, copy, open);
-        matches.register({}, { ...copy, title: 'Up (2009)' }, elsewhere);
-        const before = matches.version(copy);
-        const key = tmdbMatchTitleKey('movie', odyssey.title) as string;
-        const text = JSON.stringify({ ...picked, at: 5 });
-        localStorage.setItem(key, text);
-        tellTmdbChoicesTaken([[key, text, null]]);
-        await Promise.resolve();
-        expect(open).toHaveBeenCalledTimes(1);
-        expect(elsewhere).not.toHaveBeenCalled();
-        expect(matches.version(copy)).not.toBe(before);
-        expect(matches.read(copy)).toEqual(picked);
-        tellTmdbChoicesTaken([[key, text, text]]);
-        expect(open).toHaveBeenCalledTimes(1);
     });
 
     it('tells nothing and changes nothing when storage fails', async () => {

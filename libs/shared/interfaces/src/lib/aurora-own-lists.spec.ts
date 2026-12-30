@@ -159,43 +159,6 @@ describe('aurora-own-lists', () => {
         });
     });
 
-    // The mobile app, 5.1: only a device that had chosen none took them.
-    it('the TMDB sheet chosen last for a title wins, « Automatique » too; one of another key, of no mode, or no text is skipped', () => {
-        const key = 'iptvnator:tmdb-match:v1:title:["movie","dune",2021]';
-        const sheet = (mode: string, at?: number, more = {}) => [
-            [key, JSON.stringify({ mode, ...more, at })],
-        ];
-        const dune = (at?: number) => sheet('manual', at, { tmdbId: 438631 });
-        const both = (mine: Entries, theirs: Entries) =>
-            merge('sheetChoices', mine, theirs);
-        const taken = (kept: Entries) => ({ kept, more: false });
-        const told = { kept: null, more: true };
-        const nothing = { kept: null, more: false };
-        expect(both([], dune(10))).toEqual(taken(dune(10)));
-        expect(both(sheet('provider', 5), dune(10))).toEqual(taken(dune(10)));
-        expect(both(dune(10), sheet('provider', 5))).toEqual(told);
-        // « Automatique » since, on the other device; or before, and it loses.
-        const off = sheet('automatic', 20);
-        expect(both(dune(10), off)).toEqual(taken(off));
-        expect(both(dune(30), off)).toEqual(told);
-        // Undated, it was chosen on an app from before: it loses to any date,
-        // and two of them stay each where they are.
-        expect(both(dune(), off)).toEqual(taken(off));
-        expect(both(dune(), sheet('provider'))).toEqual(nothing);
-        // A mode of an app to come.
-        const later = sheet('blend', 40);
-        expect(both(off, later)).toEqual(taken(later));
-        const unknown = [
-            [key, '{nope'],
-            [key, 7],
-            [key, '{"at":50}'],
-            ...sheet('automatic'),
-            ['aurora-theme', '{"mode":"provider","at":50}'],
-            [key, '{"mode":"provider","at":50}', 1],
-        ];
-        expect(both([], unknown)).toEqual(nothing);
-    });
-
     it('two devices end with the same list, and stop answering each other', () => {
         let mine = JSON.stringify([hidden('A', 10), shown('B', 30)]);
         let theirs = JSON.stringify([hidden('B', 20), hidden('C', 40)]);
