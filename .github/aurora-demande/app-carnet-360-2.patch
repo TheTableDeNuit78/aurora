@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/settings/settings-phone-app-section.component.ts b/apps/web/src/app/settings/settings-phone-app-section.component.ts
+index 0b7bf64a5..8dc315e65 100644
+--- a/apps/web/src/app/settings/settings-phone-app-section.component.ts
++++ b/apps/web/src/app/settings/settings-phone-app-section.component.ts
+@@ -103,7 +103,7 @@ export class SettingsPhoneAppSectionComponent {
+             ...this.amount('SETTINGS.PHONE_APP.MOBILE', app.mobileBytes),
+             ...this.amount(
+                 'SETTINGS.PHONE_APP.MOBILE_HIDDEN',
+-                app.mobileHiddenBytes
++                undefined
+             ),
+         ];
+     });

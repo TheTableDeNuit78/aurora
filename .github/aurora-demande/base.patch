@@ -1,1117 +1,155 @@
-diff --git a/apps/web-e2e/src/aurora-telephone-accueil.e2e.ts b/apps/web-e2e/src/aurora-telephone-accueil.e2e.ts
-index bb97b4f33..25b6a5087 100644
---- a/apps/web-e2e/src/aurora-telephone-accueil.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-accueil.e2e.ts
-@@ -3,12 +3,9 @@
- // Hugo, 7 déc. 2026 à 19:53 : « fait les ecrans de telephone » ; 9 déc. à 03:02 :
- // « tu termines les maquettes du telephone ». Les affiches gardent le titre
- // dessous et la langue en bas à droite, comme le PC (C265 a, 1 déc. 2026).
--import type { Page, Route } from '@playwright/test';
--import { pictureForCase } from './case-picture.helpers';
-+import type { Page } from '@playwright/test';
- import { expect, test } from './fixtures';
- import { configureMockProviderBackend } from './provider-target-route';
--import { importFini } from './telephone-import.fixture';
--import { tropPetits } from './touch-target.fixture';
- import {
-     addXtreamPortal,
-     interceptXtreamRequests,
-@@ -218,7 +215,7 @@ test.describe('@telephone l’Accueil, téléphone tenu debout', () => {
-     test('dans l’app, sans PC : cinq titres dans la vitrine, « Nouveaux films » et « Nouvelles séries »', async ({
-         page,
-     }) => {
--        test.setTimeout(240_000);
-+        test.setTimeout(120_000);
-         await preparer(page, NOUVEAUTES);
-         await page.addInitScript(() => {
-             Object.assign(window, { AuroraPhone: { tell: () => undefined } });
-@@ -253,114 +250,6 @@ test.describe('@telephone l’Accueil, téléphone tenu debout', () => {
-         await expect(vitrine).toHaveCount(5);
+diff --git a/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts b/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts
+index ed69edc57..85b634c46 100644
+--- a/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts
+@@ -30,16 +30,6 @@ const COFFRE = 'faux-coffre';
+ const CATEGORIES = 'xtream-phone-categories';
+ const COMPTE = { username: 'marketing', password: 'marketing' };
+ const TELEPHONE = { width: 390, height: 844 };
+-/** Ce que l'app répond à « askApp » (AppPage.java). */
+-const APP = {
+-    ...{ version: 'Aurora 1.0 (12)', openedAt: 1798570000000 },
+-    ...{ memory: 150_000_000, diagnostics: 'WebView : 143' },
+-    ...{ appBytes: 42_000_000, dataBytes: 80_000_000, imageBytes: 20_000_000 },
+-    ...{ wifiBytes: 3_000_000_000, wifiHiddenBytes: 12_000_000 },
+-    ...{ mobileBytes: 240_000_000, mobileHiddenBytes: 3_000_000 },
+-    ...{ smallWindow: true, otherPlayer: true, wifiOnly: true },
+-    ...{ webDebug: false, player: '', players: [] },
+-};
+ const GRANDE_IMAGE = `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><rect width="1280" height="720" fill="#2b3a5c"/></svg>`;
+ 
+ async function boite(locator: Locator) {
+@@ -498,18 +488,9 @@ test.describe('au téléphone tenu debout', () => {
+             },
+             { pc: PC, cle: partage, code: CODE }
+         );
+-        await page.addInitScript((app) => {
+-            const tell = (order: string) => {
+-                if (order !== 'askApp') return;
+-                const detail = { order: 'appState', args: [app] };
+-                setTimeout(() =>
+-                    window.dispatchEvent(
+-                        new CustomEvent('aurora:app', { detail })
+-                    )
+-                );
+-            };
+-            Object.assign(window, { AuroraPhone: { tell } });
+-        }, APP);
++        await page.addInitScript(() => {
++            Object.assign(window, { AuroraPhone: { tell: () => undefined } });
++        });
+         const demandes: string[] = [];
+         page.on('request', (r) => {
+             if (r.url().startsWith(PC)) demandes.push(r.url());
+@@ -528,22 +509,6 @@ test.describe('au téléphone tenu debout', () => {
+             )
+             .toContain('"enabled":false');
          expect(demandes).toEqual([]);
- 
--        // 4.68 — il n'a ni PC ni base : les titres neufs d'une mise à jour, eux
--        // seuls, dans « Nouveautés », par « Voir » et par le lien des rangées.
--        await test.step('une mise à jour : « Voir » et « Nouveautés › » ouvrent ses titres neufs', async () => {
--            const ADRESSE = /\/workspace\/new-titles$/;
--            const FILMS = [
--                'Le Phare des brumes',
--                'Minuit à Valdor',
--                'Les Eaux dormantes',
--                'Retour aux Aravis',
--            ];
--            const SERIES = ['Les Veilleurs du canal'];
--            const neufs = async (route: Route) => {
--                const demande = new URL(route.request().url());
--                const action = demande.searchParams.get('action');
--                const films = action === 'get_vod_streams';
--                if (!films && action !== 'get_series') return route.fallback();
--                const adresse = new URL(`${MOCK_SERVER}/xtream`);
--                adresse.search = demande.search;
--                adresse.searchParams.delete('targetId');
--                const response = await route.fetch({ url: adresse.toString() });
--                const json = (await response.json()) as {
--                    payload: Array<Record<string, unknown>>;
--                };
--                const numero = films ? 'stream_id' : 'series_id';
--                const date = films ? 'added' : 'last_modified';
--                const dernier = Math.max(
--                    ...json.payload.map((titre) => Number(titre[date] ?? 0))
--                );
--                (films ? FILMS : SERIES).forEach((name, rang) =>
--                    json.payload.push({
--                        ...json.payload[rang],
--                        name,
--                        [numero]: 9_000_001 + rang,
--                        [date]: String(dernier + 600 - rang * 60),
--                    })
--                );
--                return route.fulfill({ response, json });
--            };
--            await page.route('**/localhost:3000/xtream**', neufs);
--            await page.setViewportSize(TELEPHONE);
--            await page.getByTestId('bottom-tab-movies').tap();
--            await importFini(page);
--            await page.getByTestId('catalog-refresh').tap();
--            const message = page.locator('mat-snack-bar-container', {
--                hasText: 'est à jour : 4 nouveaux films, 1 nouvelle série',
--            });
--            await expect(message).toBeVisible({ timeout: 30_000 });
--            await message.getByRole('button', { name: 'Voir' }).tap();
--            await expect(message).toHaveCount(0);
 -
--            // L'image d'abord : l'ancien code ouvrait Films ici, trié par date.
--            await page
--                .waitForURL(ADRESSE, { timeout: 10_000 })
--                .catch(() => undefined);
--            await expect(
--                page.locator('app-grid-list mat-card').first()
--            ).toBeVisible({ timeout: 20_000 });
--            await pictureForCase(page, 'tel-nouveautes');
--            await expect(page).toHaveURL(ADRESSE);
--
--            const laPage = page.getByTestId('new-titles-page');
--            const grilles = laPage.locator('app-grid-list');
--            const films = grilles.nth(0).locator('mat-card .title');
--            await expect(films).toHaveText(FILMS);
--            await expect(grilles.nth(1).locator('mat-card .title')).toHaveText(
--                SERIES
--            );
--            // Trois affiches par rangée, comme Films ; rien ne glisse de côté.
--            const hauts = await grilles
--                .nth(0)
--                .locator('mat-card')
--                .evaluateAll((cartes) =>
--                    cartes.map((e) => Math.round(e.getBoundingClientRect().top))
--                );
--            expect(new Set(hauts.slice(0, 3)).size).toBe(1);
--            expect(hauts[3]).toBeGreaterThan(hauts[0]);
--            expect(
--                await laPage.evaluate(({ parentElement: hote }) =>
--                    hote ? hote.scrollWidth - hote.clientWidth : null
--                )
--            ).toBe(0);
--            expect(await tropPetits(page)).toEqual([]);
--
--            await page.getByTestId('new-titles-chip-series').tap();
--            await expect(grilles.nth(0)).toBeHidden();
--            await expect(grilles.nth(1)).toBeVisible();
--
--            // Le lien de l'Accueil, puis l'app rouverte sur la page par Android :
--            // les mêmes titres, sans rien redemander.
--            await page.getByTestId('bottom-tab-home').tap();
--            await page
--                .getByTestId('dashboard-xtream-recently-added-rail-new-titles')
--                .tap();
--            await expect(page).toHaveURL(ADRESSE);
--            await expect(films).toHaveText(FILMS);
--            demandes.length = 0;
--            await page.reload();
--            await expect(films).toHaveText(FILMS, { timeout: 20_000 });
--            expect(demandes).toEqual([]);
--
--            await page.unroute('**/localhost:3000/xtream**', neufs);
--            await page.setViewportSize({
--                width: TELEPHONE.width,
--                height: 2000,
--            });
--            await page.goto('/workspace/dashboard');
--        });
--
-         // 4.41 — l'app rouverte en mode avion : l'Accueil est le même. (Au PC,
-         // sans réseau, la vitrine laisse la place aux téléchargements : 4-26.)
-         await page.addInitScript(() => {
-diff --git a/apps/web-e2e/src/telephone-import.fixture.ts b/apps/web-e2e/src/telephone-import.fixture.ts
-index fbe5dcfe3..198e74439 100644
---- a/apps/web-e2e/src/telephone-import.fixture.ts
-+++ b/apps/web-e2e/src/telephone-import.fixture.ts
-@@ -99,13 +99,10 @@ export async function filmsGardes(page: Page): Promise<number> {
-                 cles.onerror = () => resolve(0);
-                 cles.onsuccess = () => {
-                     base.close();
--                    // Les derniers ajoutés et ceux de « Nouveautés » ont leur
--                    // clé : « …:recent:movie », « …:new:movie ».
-+                    // Les derniers ajoutés ont leur clé : « …:recent:movie ».
-                     resolve(
-                         cles.result.filter((cle) =>
--                            /^provider:.+(?<!:(?:recent|new)):movie$/.test(
--                                String(cle)
--                            )
-+                            /^provider:.+(?<!:recent):movie$/.test(String(cle))
-                         ).length
-                     );
-                 };
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-forget.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-forget.ts
-index 2ec58d08f..7cc35a5f3 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-forget.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-forget.ts
-@@ -1,5 +1,4 @@
- import { asHead, keyOf } from './provider-catalog-head';
--import { providerNewTitlesKey } from './provider-new-titles';
- import { PROVIDER_RECENT_TYPES, providerRecentKey } from './provider-recent';
- import {
-     PWA_CATALOG_OBJECT_STORE,
-@@ -8,8 +7,8 @@ import {
- import { XTREAM_CONTENT_TYPES } from './xtream-data-source.interface';
- 
- /**
-- * The lists of an account that leaves, every part of them, and what is kept
-- * beside: its newest titles (3.42) and those of its last update (4.68).
-+ * The lists of an account that leaves, every part of them, and its newest
-+ * titles kept beside (3.42).
-  */
- export function dropKeptLists(
-     database: IDBDatabase,
-@@ -37,9 +36,7 @@ export function dropKeptLists(
-                 kept.delete(key);
-             };
-         }
--        for (const type of PROVIDER_RECENT_TYPES) {
-+        for (const type of PROVIDER_RECENT_TYPES)
-             kept.delete(providerRecentKey(playlistId, type));
--            kept.delete(providerNewTitlesKey(playlistId, type));
+-        // « L'app » : ce qu'elle a pris sans qu'on la voie, à part (3.60).
+-        await page.getByTestId('settings-section-phone-app').tap();
+-        const carnet = page.getByTestId('phone-log');
+-        await expect(carnet).toBeVisible();
+-        await carnet.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+-        await image(page, 'tel-app-carnet');
+-        await expect(carnet.locator('.sync-block__line')).toContainText([
+-            ...['Numéro de version', 'Dernière ouverture', 'Mémoire'],
+-            ...['Wi-Fi, ce mois-ci', 'Wi-Fi, app cachée et sans lecture'],
+-            ...['4G et 5G, ce mois-ci', '4G et 5G, app cachée et sans lecture'],
+-        ]);
+-        for (const ligne of await carnet.locator('.sync-block__line').all()) {
+-            const { x, width } = await boite(ligne);
+-            expect(x + width).toBeLessThanOrEqual(TELEPHONE.width);
 -        }
      });
- }
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts
-index 0a50fe585..73ac6429c 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts
-@@ -1,11 +1,7 @@
- import { HttpTestingController } from '@angular/common/http/testing';
- import { signal, type WritableSignal } from '@angular/core';
- import { TestBed } from '@angular/core/testing';
--import {
--    keepXtreamNewTitles,
--    readXtreamNewTitlesList,
--    XTREAM_OPEN_CATALOGS,
--} from '@iptvnator/services';
-+import { XTREAM_OPEN_CATALOGS } from '@iptvnator/services';
- import { observeActivityChanges } from '@iptvnator/services/activity-changes';
- import {
-     keepPhoneSourcePin,
-@@ -682,20 +678,9 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
-         expect(apiService.getStreams).not.toHaveBeenCalled();
  
-         jest.setSystemTime(Date.now() + PROVIDER_LISTS_DAY_MS);
--        // Its series came an hour before, a film watched in between: one
--        // update, for « Nouveautés » (4.68).
--        keepXtreamNewTitles(
--            localStorage,
--            [{ playlistId: ACCOUNT, movies: [], series: [9] }],
--            false,
--            Date.now() - 60 * 60_000
--        );
-         document.dispatchEvent(new Event('visibilitychange'));
-         await pass(UNTOUCHED_MS * 2);
-         expect(await timed(movies())).toHaveLength(3);
--        expect(readXtreamNewTitlesList(localStorage)?.accounts).toEqual([
--            { playlistId: ACCOUNT, movies: [52], series: [9] },
--        ]);
+     test("@telephone dans l'app : connecté à sa sauvegarde Firebase depuis la Bienvenue, ses comptes et sa clé TMDB arrivent, sans le PC (l'app mobile, 4.2)", async ({
+diff --git a/apps/web/src/app/settings/settings-phone-app-section.component.spec.ts b/apps/web/src/app/settings/settings-phone-app-section.component.spec.ts
+index ca41a6dc7..b8e0106c0 100644
+--- a/apps/web/src/app/settings/settings-phone-app-section.component.spec.ts
++++ b/apps/web/src/app/settings/settings-phone-app-section.component.spec.ts
+@@ -23,8 +23,6 @@ const STATE = {
+     imageBytes: 20_000_000,
+     wifiBytes: 3_000_000_000,
+     mobileBytes: 0,
+-    wifiHiddenBytes: 5_000_000,
+-    mobileHiddenBytes: 0,
+     smallWindow: true,
+     otherPlayer: true,
+     wifiOnly: true,
+@@ -91,15 +89,12 @@ describe('SettingsPhoneAppSectionComponent (APK-MOBILE.md, 3.16)', () => {
+             expect.stringMatching(/^Les images ?(19|20)(,\d+)? Mo$/),
+         ]);
+         const log = lines('phone-log');
+-        expect(log).toHaveLength(7);
++        expect(log).toHaveLength(5);
+         expect(log[0]).toMatch(/Aurora 1\.0 \(12\)$/);
+         expect(log[1]).toMatch(/23 décembre.*00:02$/);
+         expect(log[3]).toMatch(/^Wi-Fi.*Go$/);
+         // Nothing taken is an answer: its line stays.
+-        expect(log[5]).toMatch(/^4G et 5G, ce mois-ci.*0/);
+-        // A hidden work that eats the plan shows, apart from the films.
+-        expect(log[4]).toMatch(/^Wi-Fi, app cachée.*[45](,\d+)? Mo$/);
+-        expect(log[6]).toMatch(/^4G et 5G, app cachée.*0/);
++        expect(log[4]).toMatch(/^4G et 5G.*0/);
+         expect(find('phone-diagnostics')?.children).toHaveLength(2);
      });
  
-     it('on mobile data they wait for the Wi-Fi, however long', async () => {
-@@ -783,8 +768,6 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
-     it('a deleted account takes its lists, his categories, the copies he pinned and what was heard in it, and only its own', async () => {
-         await kept(1_500);
-         fake.records.set('provider:another-account:movie', { parts: 1 });
--        // Those of its last update, for « Nouveautés » (4.68).
--        fake.records.set(`provider:${ACCOUNT}:new:movie`, {});
-         const choices = { hidden: [203], shownByHand: [2] };
-         const heardIn = (id: string) => [
-             `${HEARD_FRENCH_PREFIX}${id}`,
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
-index 32aa0575d..7c9a3d010 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
-@@ -25,7 +25,6 @@ import { sameAsKept } from './provider-catalog-same';
- import { refuseShorter } from './provider-catalog-shorter';
- import { forgetHeardTitles } from './provider-heard-rows';
- import { lookForMovedPictures } from './provider-moved-pictures';
--import { watchNewTitles } from './provider-new-titles';
- import {
-     announceReplacedTitles,
-     followReplacedTitles,
-@@ -184,23 +183,18 @@ export const takeUnshown = (
-     playlistId: string
- ): boolean => followings.get(owner)?.unshown.delete(playlistId) ?? false;
- 
--/** Lists that came, and how many titles of theirs he had not (4.68). */
--export type ProviderListsCome = PwaCatalogLists & { readonly added: number };
--
- /**
-  * Asked at once, kept, and this session's when it holds this type: the day's
-  * update, or « Préparer » (4.15). `null`: nothing to take, he keeps his;
-  * `'shorter'`: he keeps his too, much longer than what came; `'same'`: what
-- * came is what he has, nothing to write nor to show again. `since`: when the
-- * update these are of began (`keepNewTitles`).
-+ * came is what he has, nothing to write nor to show again.
-  */
- export function askProviderLists(
-     owner: ProviderListsOwner,
-     store: PwaCatalogStore,
-     playlistId: string,
--    type: AuroraCatalogType,
--    since?: number
--): Promise<ProviderListsCome | 'same' | 'shorter' | null> {
-+    type: AuroraCatalogType
-+): Promise<PwaCatalogLists | 'same' | 'shorter' | null> {
-     const key = keyOf(playlistId, type);
-     return sharedAsk(owner, key, async () => {
-         const playlist = await owner.getPlaylist(playlistId);
-@@ -229,12 +223,6 @@ export function askProviderLists(
-             if (followed) followed.savedAt = Date.now();
-             return 'same';
-         }
--        // Before the new ones take their place.
--        const keepNewTitles = await watchNewTitles(owner, store, {
--            playlistId,
--            type,
--            source: sourceOf(asked),
--        });
-         if (
-             !(await keep(
-                 owner,
-@@ -254,8 +242,7 @@ export function askProviderLists(
-         // Left by the session meanwhile: its next opening reads them.
-         if (owner.contentCache.has(`${playlistId}-${type}-content`))
-             owner.applyAuroraCatalog(playlistId, type, { categories, items });
--        const added = await keepNewTitles(categories, rows, since);
--        return { categories, items, added };
-+        return { categories, items };
-     });
- }
- 
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts
-index 4d88ba253..ef39285bf 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts
-@@ -1,10 +1,6 @@
- import { signal, type WritableSignal } from '@angular/core';
- import { TestBed } from '@angular/core/testing';
--import {
--    readXtreamNewTitlesList,
--    XTREAM_NEW_TITLES_LIST_KEY,
--    XTREAM_OPEN_CATALOGS,
--} from '@iptvnator/services';
-+import { XTREAM_OPEN_CATALOGS } from '@iptvnator/services';
- import {
-     CONNECTION_KEY,
-     prepareSourceConnection,
-@@ -84,7 +80,6 @@ describe('« Préparer » in the phone app (provider-catalog-now)', () => {
- 
-     beforeEach(async () => {
-         localStorage.removeItem(CONNECTION_KEY);
--        localStorage.removeItem(XTREAM_NEW_TITLES_LIST_KEY);
-         await prepareSourceConnection();
-         phone.AuroraPhone = { tell: jest.fn() };
-         account = {
-@@ -161,68 +156,6 @@ describe('« Préparer » in the phone app (provider-catalog-now)', () => {
-         expect(asked()).toEqual([]);
+diff --git a/apps/web/src/app/settings/settings-phone-app-section.component.ts b/apps/web/src/app/settings/settings-phone-app-section.component.ts
+index 0b7bf64a5..c2fdc89ad 100644
+--- a/apps/web/src/app/settings/settings-phone-app-section.component.ts
++++ b/apps/web/src/app/settings/settings-phone-app-section.component.ts
+@@ -26,9 +26,6 @@ interface PhoneAppState {
+     readonly imageBytes?: number;
+     readonly wifiBytes?: number;
+     readonly mobileBytes?: number;
+-    /** Of these, what was taken neither on the screen nor playing. */
+-    readonly wifiHiddenBytes?: number;
+-    readonly mobileHiddenBytes?: number;
+     readonly smallWindow: boolean;
+     readonly otherPlayer: boolean;
+     readonly wifiOnly: boolean;
+@@ -96,15 +93,7 @@ export class SettingsPhoneAppSectionComponent {
+             { key: 'SETTINGS.PHONE_APP.OPENED', text: opened },
+             ...this.amount('SETTINGS.PHONE_APP.MEMORY', app.memory),
+             ...this.amount('SETTINGS.PHONE_APP.WIFI', app.wifiBytes),
+-            ...this.amount(
+-                'SETTINGS.PHONE_APP.WIFI_HIDDEN',
+-                app.wifiHiddenBytes
+-            ),
+             ...this.amount('SETTINGS.PHONE_APP.MOBILE', app.mobileBytes),
+-            ...this.amount(
+-                'SETTINGS.PHONE_APP.MOBILE_HIDDEN',
+-                app.mobileHiddenBytes
+-            ),
+         ];
      });
  
--    it('what is new is kept for « Nouveautés »: the newest first, as his box is now, until the next one that brings some; a title gone since leaves (4.68)', async () => {
--        const newTitles = async () => {
--            const held = async (type: 'movie' | 'series') =>
--                (await dataSource.getNewTitles(ACCOUNT, type))?.rows.map(
--                    ({ xtream_id }) => xtream_id
--                );
--            return {
--                listed: readXtreamNewTitlesList(localStorage)?.accounts,
--                films: await held('movie'),
--                series: await held('series'),
--            };
--        };
--        await keepAll();
--        // A first catalog is not « new films ».
--        expect(await newTitles()).toEqual({
--            listed: undefined,
--            films: [],
--            series: [],
--        });
--
--        const older = row('movie', 3, { added: '1700000000' });
--        const others = [
--            ...rows('movie', 1, 2),
--            row('movie', 4, { added: '1710000000' }),
--            row('movie', 5, { added: '1720000000', category_id: '2' }),
--        ];
--        given.movie = [older, ...others];
--        given.series = rows('series', 1, 2);
--        await prepare();
--        const both = {
--            listed: [{ playlistId: ACCOUNT, movies: [4, 3], series: [2] }],
--            films: [4, 3],
--            series: [2],
--        };
--        expect(await newTitles()).toEqual(both);
--        // From the phone too, for the next page.
--        newPage();
--        expect(await newTitles()).toEqual(both);
--        frenchOnly.set(false);
--        expect((await newTitles()).films).toEqual([5, 4, 3]);
--        frenchOnly.set(true);
--
--        given.movie = others;
--        await prepare();
--        expect(await newTitles()).toEqual({ ...both, films: [4] });
--
--        given.movie = [...others, row('movie', 6)];
--        await prepare();
--        expect(await newTitles()).toMatchObject({
--            listed: [{ playlistId: ACCOUNT, movies: [6], series: [] }],
--            films: [6],
--        });
--
--        // Asked again a moment later, it is another update: nothing joins.
--        await new Promise((done) => setTimeout(done, 5));
--        given.series = rows('series', 1, 2, 3);
--        await prepare();
--        expect((await newTitles()).listed).toEqual([
--            { playlistId: ACCOUNT, movies: [], series: [3] },
--        ]);
--    });
--
-     it('the open screens read them again once, at once: a film in the small player does not keep his old list under « à jour »', async () => {
-         await keepAll();
-         // What the day's update waits for never comes: the film still plays.
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts
-index 3116ed075..cc2917ed6 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts
-@@ -2,10 +2,14 @@ import type { AuroraCatalogType } from '@iptvnator/shared/interfaces';
- import type { PcCatalogOwner } from './pc-catalog-language';
- import {
-     askProviderLists,
-+    readProviderLists,
-     takeUnshown,
-     type ProviderListsOwner,
- } from './provider-catalog-kept';
--import type { PwaCatalogStore } from './pwa-catalog-cache';
-+import { providerRowsUnderBox } from './provider-catalog-language';
-+import type { XtreamCachedContentItem } from './pwa-cached-content';
-+import type { PwaCatalogLists, PwaCatalogStore } from './pwa-catalog-cache';
-+import { cachedContentIdentity } from './pwa-collection-identity';
- 
- /** What « Préparer » brought. */
- export interface PreparedLists {
-@@ -36,22 +40,26 @@ export async function prepareProviderLists(
-     let came = 0;
-     let changed = false;
-     let shorter = false;
--    // « Nouveautés » joins the films and the series of this one (4.68).
--    const since = Date.now();
-     for (const type of types) {
-+        const before =
-+            type === 'live'
-+                ? null
-+                : await titlesHeld(owner, store, playlistId, type).catch(
-+                      () => null
-+                  );
-         const lists = await askProviderLists(
-             owner,
-             store,
-             playlistId,
--            type,
--            since
-+            type
-         ).catch(() => null);
-         if (lists === 'shorter') shorter = true;
-         if (!lists || lists === 'shorter') continue;
-         came++;
-         if (lists === 'same') continue;
-         changed = true;
--        added[type] = lists.added;
-+        if (before)
-+            added[type] = countNew(owner, playlistId, type, lists, before);
-     }
-     // The open screens read them again once, at once, as the PC does when he
-     // asks: the day's update waits for a minute without a film, and « à jour »
-@@ -68,3 +76,46 @@ export async function prepareProviderLists(
-         series: added.series,
-     };
- }
-+
-+/**
-+ * The titles he had, from this session, else from the phone. `null`: none —
-+ * a first catalog is not « 107,249 new films ».
-+ */
-+async function titlesHeld(
-+    owner: ProviderListsOwner,
-+    store: PwaCatalogStore,
-+    playlistId: string,
-+    type: AuroraCatalogType
-+): Promise<ReadonlySet<number> | null> {
-+    const ids = new Set<number>();
-+    const note = (rows: readonly XtreamCachedContentItem[]) => {
-+        for (const row of rows) ids.add(cachedContentIdentity(row, type));
-+    };
-+    const session = owner.contentCache.get(`${playlistId}-${type}-content`);
-+    if (session?.length) {
-+        note(session);
-+        return ids;
-+    }
-+    return (await readProviderLists(owner, store, playlistId, type, note))
-+        ? ids
-+        : null;
-+}
-+
-+/** Each title once: the provider may file one in two categories. */
-+function countNew(
-+    owner: PcCatalogOwner,
-+    playlistId: string,
-+    type: AuroraCatalogType,
-+    { categories, items }: PwaCatalogLists,
-+    before: ReadonlySet<number>
-+): number {
-+    const rows = items.filter((row) => !before.has(row.xtream_id));
-+    const listed = providerRowsUnderBox(
-+        owner,
-+        playlistId,
-+        type,
-+        rows,
-+        categories
-+    );
-+    return new Set(listed.map((row) => row.xtream_id)).size;
-+}
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
-index 82b26af24..745081f05 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
-@@ -52,7 +52,6 @@ import {
-     XtreamOperationOptions,
-     XtreamCategoryFromDb,
-     XtreamContentItem,
--    XtreamNewTitlesHeld,
-     XtreamPcCategoryLists,
-     XtreamPlayedContent,
-     XtreamPlaylistData,
-@@ -1626,19 +1625,6 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
-         return prepared ?? null;
-     }
- 
--    /** 4.68: what the last update brought (`provider-new-titles`). */
--    async getNewTitles(
--        playlistId: string,
--        type: 'movie' | 'series'
--    ): Promise<XtreamNewTitlesHeld | null> {
--        if (!phoneApp()) return null;
--        const held = await this.withKeptLists(async (_, store) => {
--            const { readNewTitles } = await import('./provider-new-titles');
--            return readNewTitles(this, store, playlistId, type);
--        });
--        return held ?? { rows: [], categories: [] };
--    }
--
-     forgetMissingLists(
-         playlistId: string,
-         types: readonly AuroraCatalogType[] = XTREAM_CONTENT_TYPES
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts b/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
-index 757617c12..5ee7aa280 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
-@@ -126,13 +126,6 @@ export interface XtreamContentItem {
-     playlist_name?: string;
- }
- 
--/** An update's titles of one type, under his box and his categories (4.68). */
--export interface XtreamNewTitlesHeld {
--    /** The newest first. */
--    readonly rows: readonly XtreamContentItem[];
--    readonly categories: readonly XtreamCategory[];
--}
--
- /** Shared history can arrive before its native catalog row exists. */
- export interface XtreamRecentItem extends Omit<XtreamContentItem, 'id'> {
-     id: number | null;
-@@ -477,16 +470,6 @@ export interface IXtreamDataSource {
-      */
-     getPcRecentlyAdded?(french: boolean): Promise<AuroraRecentLists | null>;
- 
--    /**
--     * 4.68: the phone app's only — the titles its last update brought, for the
--     * « Nouveautés » page; `null`: anywhere else, the database has them. Never
--     * throws.
--     */
--    getNewTitles?(
--        playlistId: string,
--        type: 'movie' | 'series'
--    ): Promise<XtreamNewTitlesHeld | null>;
--
-     // =========================================================================
-     // Recently Viewed Operations
-     // =========================================================================
-diff --git a/libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts b/libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts
-index 4078c3b9f..e0bec13d0 100644
---- a/libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts
-+++ b/libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts
-@@ -42,9 +42,6 @@ export const NEW_TITLES_SIZES = {
-     gap: 16,
-     /** Under a poster (2/3): 6px, and one line of its name. */
-     name: 6 + 17,
--    // On a phone (`xtream-new-titles-page-phone.scss`, `grid-list-phone.scss`).
--    phoneSides: 2 * 16,
--    phoneAbove: 8 + 30 + 24 + 18 + 13,
-     phoneCover: 104,
-     phoneGap: 10,
- } as const;
-@@ -68,13 +65,11 @@ export function newTitlesOnScreen(
-     let card = cover > 0 ? cover : sizes.cover;
-     if (phone) card = Math.min(card, sizes.phoneCover);
-     const gap = phone ? sizes.phoneGap : sizes.gap;
--    const sides = phone ? sizes.phoneSides : sizes.sides;
--    const above = phone ? sizes.phoneAbove : sizes.above;
--    const columns = Math.floor((width - sides + gap) / (card + gap));
-+    const columns = Math.floor((width - sizes.sides + gap) / (card + gap));
-     const row = card * 1.5 + sizes.name + gap;
-     const rows = scrolled
-         ? Math.ceil(height / row) + 1
--        : Math.ceil((height - above) / row);
-+        : Math.ceil((height - sizes.above) / row);
-     return Math.max(1, columns) * Math.max(1, rows);
- }
- 
-diff --git a/libs/portal/xtream/feature/src/lib/new-titles/new-titles-kept.ts b/libs/portal/xtream/feature/src/lib/new-titles/new-titles-kept.ts
-index 1523fe780..8ff2e253b 100644
---- a/libs/portal/xtream/feature/src/lib/new-titles/new-titles-kept.ts
-+++ b/libs/portal/xtream/feature/src/lib/new-titles/new-titles-kept.ts
-@@ -2,31 +2,20 @@ import { DestroyRef, inject, Injectable } from '@angular/core';
- import { toSignal } from '@angular/core/rxjs-interop';
- import { Store } from '@ngrx/store';
- import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
--import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
- import {
--    createBrowserUserDataStorage,
-     DatabaseService,
-     readXtreamNewTitlesList,
-     XTREAM_NEW_TITLES_LIST_EVENT,
-     XtreamNewTitlesLanguage,
-     type XtreamNewTitlesList,
- } from '@iptvnator/services';
--import { readPhoneCategories } from '@iptvnator/services/xtream-phone-categories';
--import { phoneApp } from '@iptvnator/shared/interfaces';
- import {
--    loadPhoneNewTitles,
-     loadXtreamNewTitles,
-     type XtreamNewTitlesShown,
- } from './xtream-new-titles-load';
- 
--function said(shown: XtreamNewTitlesShown): string {
--    const { movies, series, categoryNames, seriesCategoryNames } = shown;
--    return JSON.stringify([
--        movies,
--        series,
--        [...(categoryNames ?? [])],
--        [...(seriesCategoryNames ?? [])],
--    ]);
-+function said({ movies, series, categoryNames }: XtreamNewTitlesShown): string {
-+    return JSON.stringify([movies, series, [...(categoryNames ?? [])]]);
- }
- 
- /**
-@@ -44,7 +33,6 @@ function said(shown: XtreamNewTitlesShown): string {
- export class NewTitlesKept {
-     private readonly db = inject(DatabaseService);
-     private readonly language = inject(XtreamNewTitlesLanguage);
--    private readonly source = inject(XTREAM_DATA_SOURCE, { optional: true });
-     private readonly destroyRef = inject(DestroyRef);
-     private readonly playlists = toSignal(
-         inject(Store).select(selectAllPlaylistsMeta),
-@@ -109,11 +97,11 @@ export class NewTitlesKept {
-         list: XtreamNewTitlesList | null,
-         key: string
-     ): Promise<XtreamNewTitlesShown> {
--        const answer = await (phoneApp()
--            ? loadPhoneNewTitles(this.source, list)
--            : loadXtreamNewTitles(this.db, list, (playlistId, titles) =>
--                  this.language.rule(playlistId, titles)
--              ));
-+        const answer = await loadXtreamNewTitles(
-+            this.db,
-+            list,
-+            (playlistId, titles) => this.language.rule(playlistId, titles)
-+        );
-         const last = this.lastOf(key);
-         const shown = last && said(last) === said(answer) ? last : answer;
-         this.kept = { key, shown };
-@@ -128,21 +116,9 @@ export class NewTitlesKept {
-     private keyOf(list: XtreamNewTitlesList | null): string {
-         // The list still names an account deleted since.
-         const there = new Set(this.playlists().map(({ _id }) => _id));
--        const accounts =
--            list?.accounts.filter(({ playlistId }) => there.has(playlistId)) ??
--            [];
--        const under = [this.language.follows(), accounts.length];
--        // The PC's `follows` counts the categories he hid; the phone keeps them.
--        if (phoneApp()) under.push(...accounts.map(categoriesChosen));
--        return [list?.at, ...under].join('|');
-+        const accounts = list?.accounts.filter(({ playlistId }) =>
-+            there.has(playlistId)
-+        ).length;
-+        return `${list?.at}|${this.language.follows()}|${accounts}`;
-     }
- }
--
--/** What he hid, or showed by hand, of an account's categories on this phone. */
--function categoriesChosen({ playlistId }: { playlistId: string }): string {
--    const storage = createBrowserUserDataStorage();
--    return JSON.stringify([
--        readPhoneCategories(storage, playlistId, 'movies'),
--        readPhoneCategories(storage, playlistId, 'series'),
--    ]);
--}
-diff --git a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.spec.ts b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.spec.ts
-index 38c07c386..832716674 100644
---- a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.spec.ts
-@@ -1,5 +1,4 @@
- import {
--    loadPhoneNewTitles,
-     loadXtreamNewTitles,
-     type XtreamNewTitlesSource,
- } from './xtream-new-titles-load';
-@@ -200,47 +199,4 @@ describe('loadXtreamNewTitles (3R-NOUVEAUTES-ECRAN)', () => {
-         expect(shown.movies).toHaveLength(1);
-         expect(shown.categoryNames).toBeNull();
-     });
--
--    it('the phone app: as its data source gives them, each account after the other; a kind the list leaves out is an older update’s (4.68)', async () => {
--        const getNewTitles = jest.fn(
--            async (playlistId: string, type: 'movie' | 'series') => ({
--                rows: (type === 'movie' ? [3, 1] : [21]).map((id) => ({
--                    ...row(id, 40),
--                    added: '1',
--                    type,
--                })),
--                categories: [
--                    {
--                        category_id: '40',
--                        category_name: `${playlistId} ${type}`,
--                        parent_id: 0,
--                    },
--                ],
--            })
--        );
--        const list = {
--            at: 1,
--            accounts: [
--                { playlistId: 'a', movies: [1, 3], series: [] },
--                { playlistId: 'b', movies: [3], series: [21] },
--            ],
--        };
--        const shown = await loadPhoneNewTitles({ getNewTitles }, list);
--        const cards = [...shown.movies, ...shown.series];
--        expect(
--            cards.map((card) => [card.playlist_id, card.type, card.xtream_id])
--        ).toEqual([
--            ['a', 'movie', 3],
--            ['a', 'movie', 1],
--            ['b', 'movie', 3],
--            ['b', 'movie', 1],
--            ['b', 'series', 21],
--        ]);
--        expect(getNewTitles).not.toHaveBeenCalledWith('a', 'series');
--        // One number names a category of each kind: neither takes the other's.
--        expect(shown.categoryNames?.get('40')).toBe('b movie');
--        expect(shown.seriesCategoryNames?.get('40')).toBe('b series');
--
--        expect((await loadPhoneNewTitles(null, list)).movies).toEqual([]);
--    });
- });
-diff --git a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.ts b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.ts
-index 312ac5b7e..43eb1f186 100644
---- a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.ts
-+++ b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.ts
-@@ -1,5 +1,4 @@
- import type { GridListItem } from '@iptvnator/portal/shared/ui';
--import type { IXtreamDataSource } from '@iptvnator/portal/xtream/data-access';
- import type {
-     XtreamNewTitleShown,
-     XtreamNewTitlesAccount,
-@@ -24,8 +23,6 @@ export interface XtreamNewTitlesShown {
-     readonly series: XtreamNewTitleCard[];
-     /** Each title's category by its row id: a name without a language wears its category's, as on Films. */
-     readonly categoryNames: ReadonlyMap<string, string> | null;
--    /** The series' own, where one number names a category of each kind. */
--    readonly seriesCategoryNames?: ReadonlyMap<string, string> | null;
- }
- 
- interface XtreamNewTitleSourceRow {
-@@ -51,23 +48,6 @@ export interface XtreamNewTitlesSource {
-     ): Promise<readonly { id: number; name: string }[]>;
- }
- 
--const cardOf = (
--    row: Omit<XtreamNewTitleSourceRow, 'category_id'> & {
--        readonly category_id: number | string;
--    },
--    playlistId: string,
--    type: 'movie' | 'series'
--): XtreamNewTitleCard => ({
--    id: row.id,
--    playlist_id: playlistId,
--    xtream_id: row.xtream_id,
--    category_id: Number(row.category_id),
--    title: row.title,
--    poster_url: row.poster_url,
--    rating: row.rating,
--    type,
--});
--
- /**
-  * 3R-NOUVEAUTES-ECRAN: the list's titles, read from the database in its
-  * order (the provider's newest first), each account after the other. A title
-@@ -108,7 +88,16 @@ export async function loadXtreamNewTitles(
-             rows
-                 .filter((row) => row !== null)
-                 .filter((row) => shown?.(type, row) ?? true)
--                .map((row) => cardOf(row, account.playlistId, type));
-+                .map((row): XtreamNewTitleCard => ({
-+                    id: row.id,
-+                    playlist_id: account.playlistId,
-+                    xtream_id: row.xtream_id,
-+                    category_id: row.category_id,
-+                    title: row.title,
-+                    poster_url: row.poster_url,
-+                    rating: row.rating,
-+                    type,
-+                }));
-         const accountMovies = cards(movieRows, 'movie');
-         const accountSeries = cards(seriesRows, 'series');
-         movies.push(...accountMovies);
-@@ -131,34 +120,3 @@ export async function loadXtreamNewTitles(
-         categoryNames: categoryNames.size > 0 ? categoryNames : null,
-     };
- }
--
--/**
-- * 4.68: the phone app has no database. Its data source holds the titles of the
-- * last update, in their order and under his box already (`getNewTitles`); a
-- * kind the list does not name is an older update's.
-- */
--export async function loadPhoneNewTitles(
--    source: Pick<IXtreamDataSource, 'getNewTitles'> | null,
--    list: XtreamNewTitlesList | null
--): Promise<XtreamNewTitlesShown> {
--    const read = async (type: 'movie' | 'series') => {
--        const cards: XtreamNewTitleCard[] = [];
--        const names = new Map<string, string>();
--        for (const { playlistId, movies, series } of list?.accounts ?? []) {
--            if ((type === 'movie' ? movies : series).length === 0) continue;
--            const held = await source?.getNewTitles?.(playlistId, type);
--            for (const row of held?.rows ?? [])
--                cards.push(cardOf(row, playlistId, type));
--            for (const category of held?.categories ?? [])
--                names.set(String(category.category_id), category.category_name);
--        }
--        return { cards, names };
--    };
--    const [movies, series] = await Promise.all([read('movie'), read('series')]);
--    return {
--        movies: movies.cards,
--        series: series.cards,
--        categoryNames: movies.names,
--        seriesCategoryNames: series.names,
--    };
--}
-diff --git a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.html b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.html
-index e24aea59a..2efc277c0 100644
---- a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.html
-+++ b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.html
-@@ -97,7 +97,7 @@
-                 [items]="built.series()"
-                 [type]="'series'"
-                 [auroraCards]="true"
--                [categoryNames]="seriesCategoryNames()"
-+                [categoryNames]="categoryNames()"
-                 (itemClicked)="open($event)"
-                 (itemPrefetch)="prefetch($event.item, $event.urgent)"
-             />
-diff --git a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts
-index 2a24cd3dd..593b78acc 100644
---- a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts
-@@ -13,10 +13,7 @@ import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
- import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
- import type { GridListItem } from '@iptvnator/portal/shared/ui';
- import type { WorkspaceBackTarget } from '@iptvnator/portal/shared/util';
--import {
--    provideWorkspaceSheetPrefetch,
--    XTREAM_DATA_SOURCE,
--} from '@iptvnator/portal/xtream/data-access';
-+import { provideWorkspaceSheetPrefetch } from '@iptvnator/portal/xtream/data-access';
- import {
-     DatabaseService,
-     XTREAM_NEW_TITLES_LIST_EVENT,
-@@ -24,7 +21,6 @@ import {
-     XtreamNewTitlesLanguage,
-     type XtreamNewTitlesList,
- } from '@iptvnator/services';
--import { keepPhoneCategories } from '@iptvnator/services/xtream-phone-categories';
- import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
- import { readFileSync } from 'node:fs';
- import { resolve } from 'node:path';
-@@ -82,15 +78,12 @@ describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
-     /** What brings the page: a click, or a Back. */
-     let trigger: 'imperative' | 'popstate';
-     let getContentByXtreamIds: jest.Mock;
--    /** What the phone app's data source holds of the last update (4.68). */
--    let getNewTitles: jest.Mock;
-     /** The language rule per account (C372); null: every title. */
-     let rule: jest.Mock;
-     let follows: string;
- 
-     beforeEach(() => {
-         rule = jest.fn().mockResolvedValue(null);
--        getNewTitles = jest.fn();
-         follows = 'off';
-         routerEvents = new Subject();
-         trigger = 'imperative';
-@@ -141,7 +134,6 @@ describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
-                             ]),
-                     },
-                 },
--                { provide: XTREAM_DATA_SOURCE, useValue: { getNewTitles } },
-                 {
-                     provide: Router,
-                     useValue: {
-@@ -376,59 +368,6 @@ describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
-         expect(noAccount.find('new-titles-empty-movies')).toBeNull();
-     });
- 
--    it('in the phone app: the titles its data source holds, never the database; of a category hidden since, not even the last picture (4.68)', async () => {
--        const phone = globalThis as { AuroraPhone?: unknown };
--        phone.AuroraPhone = { tell: jest.fn() };
--        try {
--            const held = (
--                rows: readonly ReturnType<typeof row>[],
--                category_name: string
--            ) => ({ rows, categories: [{ category_id: '40', category_name }] });
--            let films = held([row(3, 40), row(1, 40)], 'FR | Films');
--            getNewTitles.mockImplementation(async (_: string, type: string) =>
--                type === 'movie' ? films : held([row(21, 40)], 'FR | Séries')
--            );
--            const page = await render({
--                at: Date.now(),
--                accounts: [{ playlistId: 'acc', movies: [1, 3], series: [21] }],
--            });
--            const ids = (shown: Pick<typeof page, 'grids'>) =>
--                shown
--                    .grids()
--                    .map((grid) =>
--                        grid.items().map((item) => item['xtream_id'])
--                    );
--            expect(ids(page)).toEqual([[3, 1], [21]]);
--            expect(
--                page.grids().map((grid) => grid.categoryNames()?.get('40'))
--            ).toEqual(['FR | Films', 'FR | Séries']);
--            page.fixture.destroy();
--
--            const pictureOf = () => {
--                const next = TestBed.createComponent(
--                    XtreamNewTitlesPageComponent
--                );
--                next.detectChanges();
--                const grids =
--                    next.nativeElement.querySelectorAll('app-grid-list');
--                next.destroy();
--                return grids.length;
--            };
--            // Opened again, its first picture has them.
--            expect(pictureOf()).toBe(2);
--            keepPhoneCategories(localStorage, 'acc', 'movies', {
--                hidden: [40],
--                shownByHand: [],
--            });
--            films = held([], 'FR | Films');
--            expect(pictureOf()).toBe(0);
--            expect(ids(await page.visit())).toEqual([[21]]);
--            expect(getContentByXtreamIds).not.toHaveBeenCalled();
--        } finally {
--            delete phone.AuroraPhone;
--        }
--    });
--
-     // The lock of 5-NOUVEAUTES-PRETES-AVANT-LE-CLIC-F7: the page read its
-     // titles once clicked, and its first cards waited for the database.
-     describe('its titles, read before the click', () => {
-@@ -974,8 +913,8 @@ describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
-             [1280, 656, 172, 12],
-             [1920, 945, 112, 70],
-             [1920, 945, 220, 21],
--            // A phone wears its own sizes, whatever the setting.
--            [390, 700, 220, 12],
-+            // A phone wears its own size, whatever the setting.
-+            [390, 700, 220, 8],
-             // The size not read; a page not laid out yet.
-             [1920, 945, NaN, 27],
-             [0, 945, 172, Infinity],
-@@ -1009,10 +948,6 @@ describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
-             expect(page).toContain('margin: 24px 0 13px;');
-             expect(page).toContain('h3 { margin: 0; font-size: 18px;');
-             expect([sizes.sides, sizes.above]).toEqual([80, 103]);
--            const held = sheet('xtream-new-titles-page-phone.scss');
--            expect(held).toContain('.new-titles { padding: 8px 16px 24px; }');
--            expect(held).toContain('h1 { font-size: 30px;');
--            expect([sizes.phoneSides, sizes.phoneAbove]).toEqual([32, 93]);
- 
-             expect(pc).toContain(
-                 `minmax(var(--cover-rail-width, ${sizes.cover}px), 1fr) );`
-diff --git a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.ts b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.ts
-index b3d349288..3e6de34c0 100644
---- a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.ts
-+++ b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.ts
-@@ -61,10 +61,7 @@ const KEYS = 'WORKSPACE.NEW_TITLES';
-     imports: [GridListComponent, MatIcon, TranslatePipe],
-     providers: [provideWorkspaceSheetPrefetch()],
-     templateUrl: './xtream-new-titles-page.component.html',
--    styleUrls: [
--        './xtream-new-titles-page.component.scss',
--        './xtream-new-titles-page-phone.scss',
--    ],
-+    styleUrl: './xtream-new-titles-page.component.scss',
-     changeDetection: ChangeDetectionStrategy.OnPush,
- })
- export class XtreamNewTitlesPageComponent {
-@@ -91,9 +88,6 @@ export class XtreamNewTitlesPageComponent {
-     protected readonly categoryNames = computed(
-         () => this.shown()?.categoryNames ?? null
-     );
--    protected readonly seriesCategoryNames = computed(
--        () => this.shown()?.seriesCategoryNames ?? this.categoryNames()
--    );
-     protected readonly empty = computed(
-         () =>
-             this.shown() !== null &&
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts
-index a3688974d..2fad8733b 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts
-@@ -8,7 +8,6 @@ import {
-     resetHostConnectivityGuard,
-     XTREAM_NEW_TITLES_KEYS,
-     XTREAM_NEW_TITLES_TOAST_MS,
--    XTREAM_NEW_TITLES_URL,
-     xtreamNewTitlesText,
- } from '@iptvnator/services';
- import {
-@@ -18,6 +17,12 @@ import {
- } from '@iptvnator/shared/interfaces';
- import { pcCatalogueUrl } from './pc-catalogue-url';
- 
-+/**
-+ * `XTREAM_CATALOG_SORT_STATE` of `@iptvnator/portal/xtream/feature`, kept equal
-+ * by the spec: written here, those screens stay out of this one's code.
-+ */
-+const CATALOG_SORT_STATE = 'xtreamCatalogSort';
-+
- /**
-  * Whether « Préparer » asks the provider itself: in the phone app, for an
-  * Xtream account no PC's server feeds. A phone's web page has its PC for that
-@@ -77,7 +82,10 @@ export class PhonePrepareService {
-         }
-     }
- 
--    /** « Voir » opens the page of these titles, as on the PC (4.68). */
-+    /**
-+     * « Voir » opens Films, or Séries when only series came, the newest first:
-+     * the PC's page of new titles reads its database, which a phone has not.
-+     */
-     private sayUpdated(
-         account: PlaylistMeta,
-         movies: number,
-@@ -99,7 +107,15 @@ export class PhonePrepareService {
-                 () =>
-                     void this.injector
-                         .get(Router)
--                        .navigateByUrl(XTREAM_NEW_TITLES_URL)
-+                        .navigate(
-+                            [
-+                                '/workspace',
-+                                'xtreams',
-+                                account._id,
-+                                movies > 0 ? 'vod' : 'series',
-+                            ],
-+                            { state: { [CATALOG_SORT_STATE]: 'date-desc' } }
-+                        )
-             );
-     }
- 
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts
-index b4680f6b0..9f36b76f1 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts
-@@ -1,3 +1,5 @@
-+import { readFileSync } from 'node:fs';
-+import { join } from 'node:path';
- import { SourceActivityService } from '@iptvnator/services';
- import { MatDialog } from '@angular/material/dialog';
- import { PlaylistRefreshActionService } from '@iptvnator/playlist/shared/ui';
-@@ -1207,7 +1209,7 @@ describe('WorkspaceSourcesComponent', () => {
-                         .spyOn(TestBed.inject(MatSnackBar), 'open')
-                         .mockReturnValue({ onAction: () => view } as never);
-                     navigate = jest
--                        .spyOn(TestBed.inject(Router), 'navigateByUrl')
-+                        .spyOn(TestBed.inject(Router), 'navigate')
-                         .mockResolvedValue(true);
-                 });
- 
-@@ -1266,11 +1268,23 @@ describe('WorkspaceSourcesComponent', () => {
-                     });
-                     expect(said()).toEqual(['UPDATING', 'UPDATED_NEW']);
-                     expect(navigate).not.toHaveBeenCalled();
--                    // Their own page, as on the PC (4.68).
-                     view.next();
--                    expect(navigate.mock.calls).toEqual([
--                        ['/workspace/new-titles'],
--                    ]);
-+                    expect(navigate).toHaveBeenLastCalledWith(
-+                        ['/workspace', 'xtreams', ACCOUNT._id, 'vod'],
-+                        { state: { xtreamCatalogSort: 'date-desc' } }
-+                    );
-+                    // The word Films reads, which this screen cannot import.
-+                    expect(
-+                        readFileSync(
-+                            join(
-+                                __dirname,
-+                                '../../../../../../portal/xtream/feature/src/lib/xtream-catalog-facade.service.ts'
-+                            ),
-+                            'utf8'
-+                        )
-+                    ).toContain(
-+                        "XTREAM_CATALOG_SORT_STATE = 'xtreamCatalogSort'"
-+                    );
-                 });
- 
-                 it('says a list not read, nothing new, only series, nothing ticked', async () => {
-@@ -1306,6 +1320,11 @@ describe('WorkspaceSourcesComponent', () => {
-                         'UPDATING',
-                         'UPDATED_NEW',
-                     ]);
-+                    view.next();
-+                    expect(navigate).toHaveBeenLastCalledWith(
-+                        ['/workspace', 'xtreams', ACCOUNT._id, 'series'],
-+                        expect.anything()
-+                    );
-                     prepareKeptLists.mockClear();
-                     expect(
-                         await press(lists, {
+diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
+index d7fb5c35c..f11b8cc89 100644
+--- a/apps/web/src/assets/i18n/en.json
++++ b/apps/web/src/assets/i18n/en.json
+@@ -501,9 +501,7 @@
+             "OPENED": "Last opened",
+             "MEMORY": "Memory of the app, without its screens",
+             "WIFI": "Wi-Fi, this month",
+-            "WIFI_HIDDEN": "Wi-Fi, app hidden and not playing",
+             "MOBILE": "4G and 5G, this month",
+-            "MOBILE_HIDDEN": "4G and 5G, app hidden and not playing",
+             "TROUBLE": "If it breaks",
+             "PAGE_BEFORE": "Go back to the version before",
+             "PAGE_BEFORE_HINT": "If the last update bothers you. Your accounts and settings stay, and the next update will still come.",
+diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
+index c94c9e67e..40ca238e6 100644
+--- a/apps/web/src/assets/i18n/fr.json
++++ b/apps/web/src/assets/i18n/fr.json
+@@ -501,9 +501,7 @@
+             "OPENED": "Dernière ouverture",
+             "MEMORY": "Mémoire de l’app, sans ses écrans",
+             "WIFI": "Wi-Fi, ce mois-ci",
+-            "WIFI_HIDDEN": "Wi-Fi, app cachée et sans lecture",
+             "MOBILE": "4G et 5G, ce mois-ci",
+-            "MOBILE_HIDDEN": "4G et 5G, app cachée et sans lecture",
+             "TROUBLE": "En cas de panne",
+             "PAGE_BEFORE": "Revenir à la version d’avant",
+             "PAGE_BEFORE_HINT": "Si la dernière mise à jour te gêne. Tes comptes et tes réglages restent, et la prochaine mise à jour arrivera quand même.",

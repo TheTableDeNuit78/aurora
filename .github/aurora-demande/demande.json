@@ -1,41 +1,76 @@
 {
- "source": "ad0a7ba0df0bbb0f77270e7ad9965104655c97a5",
+ "source": "9c9776e489a8ac2d0ae6a449bec9718f20699044",
  "lots": [
   "commit",
-  "xtream-new-titles-load.spec.ts",
-  "xtream-new-titles-page.component.spec.ts"
+  "settings-phone-app-section.component.spec.ts",
+  "french-no-break-spaces.spec.ts",
+  "french-tu.spec.ts",
+  "fausses.cjs",
+  "e2e.json"
  ],
- "base": "a4b790c6d6cb26865bb943ad5866a20b336c4424",
+ "base": "ad0a7ba0df0bbb0f77270e7ad9965104655c97a5",
  "copie": null,
- "verts": [],
- "fausses": [],
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 1,
+   "captures": "apres",
+   "images": [
+    "tel-app-carnet-apres.png"
+   ]
+  }
+ ],
+ "fausses": [
+  {
+   "id": "avant-app-carnet",
+   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 1,
+   "nom": "l'écran d'avant, pour son image : l'essai y tombe exprès",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+    "de": 537,
+    "a": 543
+   },
+   "captures": "avant",
+   "images": [
+    "tel-app-carnet-avant.png"
+   ]
+  }
+ ],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.spec.ts",
-   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+   "apps/web/src/app/french-no-break-spaces.spec.ts",
+   "apps/web/src/app/french-tu.spec.ts",
+   "apps/web/src/app/settings/settings-phone-app-section.component.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "app-carnet-360-1",
+    "specs": [
+     "apps/web/src/app/settings/settings-phone-app-section.component.spec.ts"
+    ],
+    "tombe": "asks the app, then says what it takes and how it is doing",
+    "dit": "le Wi-Fi pris app cachee dit celui de tout le mois"
+   },
+   {
+    "id": "app-carnet-360-2",
+    "specs": [
+     "apps/web/src/app/settings/settings-phone-app-section.component.spec.ts"
+    ],
+    "tombe": "asks the app, then says what it takes and how it is doing",
+    "dit": "la 4G prise app cachee ne se dit pas"
+   }
+  ],
   "formes": [
-   "apps/web-e2e/src/aurora-telephone-accueil.e2e.ts",
-   "apps/web-e2e/src/telephone-import.fixture.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-forget.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-new-titles.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts",
-   "libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts",
-   "libs/portal/xtream/feature/src/lib/new-titles/new-titles-kept.ts",
-   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.spec.ts",
-   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.ts",
-   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page-phone.scss",
-   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.html",
-   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/phone-prepare.service.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
+   "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+   "apps/web/src/app/settings/settings-phone-app-section.component.spec.ts",
+   "apps/web/src/app/settings/settings-phone-app-section.component.ts",
+   "apps/web/src/assets/i18n/en.json",
+   "apps/web/src/assets/i18n/fr.json"
   ]
  }
 }

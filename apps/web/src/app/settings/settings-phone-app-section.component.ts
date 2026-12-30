@@ -26,6 +26,9 @@ interface PhoneAppState {
     readonly imageBytes?: number;
     readonly wifiBytes?: number;
     readonly mobileBytes?: number;
+    /** Of these, what was taken neither on the screen nor playing. */
+    readonly wifiHiddenBytes?: number;
+    readonly mobileHiddenBytes?: number;
     readonly smallWindow: boolean;
     readonly otherPlayer: boolean;
     readonly wifiOnly: boolean;
@@ -93,7 +96,15 @@ export class SettingsPhoneAppSectionComponent {
             { key: 'SETTINGS.PHONE_APP.OPENED', text: opened },
             ...this.amount('SETTINGS.PHONE_APP.MEMORY', app.memory),
             ...this.amount('SETTINGS.PHONE_APP.WIFI', app.wifiBytes),
+            ...this.amount(
+                'SETTINGS.PHONE_APP.WIFI_HIDDEN',
+                app.wifiHiddenBytes
+            ),
             ...this.amount('SETTINGS.PHONE_APP.MOBILE', app.mobileBytes),
+            ...this.amount(
+                'SETTINGS.PHONE_APP.MOBILE_HIDDEN',
+                app.mobileHiddenBytes
+            ),
         ];
     });
 

@@ -1,0 +1,58 @@
+diff --git a/apps/web/src/app/settings/settings-phone-app-section.component.ts b/apps/web/src/app/settings/settings-phone-app-section.component.ts
+index 0b7bf64a55..c2fdc89ad3 100644
+--- a/apps/web/src/app/settings/settings-phone-app-section.component.ts
++++ b/apps/web/src/app/settings/settings-phone-app-section.component.ts
+@@ -26,9 +26,6 @@ interface PhoneAppState {
+     readonly imageBytes?: number;
+     readonly wifiBytes?: number;
+     readonly mobileBytes?: number;
+-    /** Of these, what was taken neither on the screen nor playing. */
+-    readonly wifiHiddenBytes?: number;
+-    readonly mobileHiddenBytes?: number;
+     readonly smallWindow: boolean;
+     readonly otherPlayer: boolean;
+     readonly wifiOnly: boolean;
+@@ -96,15 +93,7 @@ export class SettingsPhoneAppSectionComponent {
+             { key: 'SETTINGS.PHONE_APP.OPENED', text: opened },
+             ...this.amount('SETTINGS.PHONE_APP.MEMORY', app.memory),
+             ...this.amount('SETTINGS.PHONE_APP.WIFI', app.wifiBytes),
+-            ...this.amount(
+-                'SETTINGS.PHONE_APP.WIFI_HIDDEN',
+-                app.wifiHiddenBytes
+-            ),
+             ...this.amount('SETTINGS.PHONE_APP.MOBILE', app.mobileBytes),
+-            ...this.amount(
+-                'SETTINGS.PHONE_APP.MOBILE_HIDDEN',
+-                app.mobileHiddenBytes
+-            ),
+         ];
+     });
+ 
+diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
+index d7fb5c35cb..f11b8cc896 100644
+--- a/apps/web/src/assets/i18n/en.json
++++ b/apps/web/src/assets/i18n/en.json
+@@ -501,9 +501,7 @@
+             "OPENED": "Last opened",
+             "MEMORY": "Memory of the app, without its screens",
+             "WIFI": "Wi-Fi, this month",
+-            "WIFI_HIDDEN": "Wi-Fi, app hidden and not playing",
+             "MOBILE": "4G and 5G, this month",
+-            "MOBILE_HIDDEN": "4G and 5G, app hidden and not playing",
+             "TROUBLE": "If it breaks",
+             "PAGE_BEFORE": "Go back to the version before",
+             "PAGE_BEFORE_HINT": "If the last update bothers you. Your accounts and settings stay, and the next update will still come.",
+diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
+index c94c9e67e9..40ca238e60 100644
+--- a/apps/web/src/assets/i18n/fr.json
++++ b/apps/web/src/assets/i18n/fr.json
+@@ -501,9 +501,7 @@
+             "OPENED": "Dernière ouverture",
+             "MEMORY": "Mémoire de l’app, sans ses écrans",
+             "WIFI": "Wi-Fi, ce mois-ci",
+-            "WIFI_HIDDEN": "Wi-Fi, app cachée et sans lecture",
+             "MOBILE": "4G et 5G, ce mois-ci",
+-            "MOBILE_HIDDEN": "4G et 5G, app cachée et sans lecture",
+             "TROUBLE": "En cas de panne",
+             "PAGE_BEFORE": "Revenir à la version d’avant",
+             "PAGE_BEFORE_HINT": "Si la dernière mise à jour te gêne. Tes comptes et tes réglages restent, et la prochaine mise à jour arrivera quand même.",
