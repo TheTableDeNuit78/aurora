@@ -2,11 +2,14 @@
  * The lists the phone shares with Hugo's PCs, set against the backup's (the
  * mobile app, 5.1): the titles taken off his Home page, his own lists of
  * films, the channels he hides, the versions he chose, the searches he waits
- * for. Joined by the PC's own rule (`mergeAuroraBackupList`).
+ * for, the TMDB sheets he picked. Joined by the PC's own rule
+ * (`mergeAuroraBackupList`).
  *
  * Some name the account of a title, by its id. An account he typed on this
  * phone before « Se connecter » has another id than on his PCs: each list is
- * read with this phone's ids, and leaves with the backup's.
+ * read with this phone's ids, and leaves with the backup's. A sheet is kept
+ * for its title and year, on every account; the rare one kept for its item
+ * alone (a name that says nothing) goes as it is named.
  *
  * The app's own settings are not among them: the phone's are the phone's
  * (`phone-backup-settings`).

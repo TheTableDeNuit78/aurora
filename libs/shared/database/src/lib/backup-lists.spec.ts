@@ -89,6 +89,10 @@ interface Out {
 }
 
 const OLD = '2000-01-01 00:00:00';
+/** A TMDB sheet picked by hand. */
+const SHEETS = JSON.stringify([
+    ['iptvnator:tmdb-match:v1:up', '{"mode":"provider"}'],
+]);
 
 const BODY = `
     const put = (db, key, value) =>
@@ -127,7 +131,7 @@ const BODY = `
 
     // The window's lists: a row each, only the one that moved rewritten.
     const three = open();
-    const given = { homeHidden: '["a"]', hiddenTitles: '[{"type":"vod","name":"x"}]', waitedSearches: '[{"term":"dune","playlistId":"a","since":5}]', sheetChoices: '[["k","v"]]', liveVersions: '[["c","n"]]' };
+    const given = { homeHidden: '["a"]', hiddenTitles: '[{"type":"vod","name":"x"}]', waitedSearches: '[{"term":"dune","playlistId":"a","since":5}]', sheetChoices: ${JSON.stringify(SHEETS)}, liveVersions: '[["c","n"]]' };
     out.threeChanged = [
         lists.keepBackupLists(three, given),
         lists.keepBackupLists(three, given),
@@ -228,7 +232,7 @@ describe('backup-lists (3R-FIREBASE-TOUT-PETIT)', () => {
             homeHidden: '["a"]',
             hiddenTitles: '[{"type":"vod","name":"x"}]',
             waitedSearches: '[{"gone":"dune","playlistId":"a","at":9}]',
-            sheetChoices: '[["k","v"]]',
+            sheetChoices: SHEETS,
             liveVersions: '[["c","n"]]',
         };
         expect(out.threeChanged).toEqual([5, 0, 1, 0, 0]);
