@@ -12,6 +12,45 @@
     display: block;
 }
 
+// ── Behind the bar and the phone's time ────────────────────────────────────
+// The shown title's picture, blurred and dark, from the top of the screen to
+// two thirds of the cards, fading into the page (the mobile app, 6.7; C631: « comme
+// dans les apps de films »). Laid against the showcase's section
+// (`.hero--phone`), under the cards. A still blur is painted once, with the
+// page: it costs at each image only while one title fades into the next.
+.hero-phone__wash {
+    position: absolute;
+    top: calc(-1 * (var(--hero-top, 0px) + var(--dashboard-top-gutter, 20px)));
+    right: 0;
+    bottom: 33%;
+    left: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+    mask-image: linear-gradient(180deg, #000 40%, transparent);
+}
+
+// Past the edges, so that the blur never lets them show.
+.hero-phone__wash-image {
+    position: absolute;
+    top: -48px;
+    left: -48px;
+    width: calc(100% + 96px);
+    height: calc(100% + 96px);
+    object-fit: cover;
+    filter: blur(28px) saturate(1.15) brightness(0.5);
+    opacity: 0;
+    transition: opacity 600ms var(--hero-ease, ease);
+
+    &.is-shown {
+        opacity: 1;
+
+        @starting-style {
+            opacity: 0;
+        }
+    }
+}
+
 .hero-phone__track {
     @include geometry.track;
     // The cards' offsets are read against it (`offsetLeft`).

@@ -18,10 +18,6 @@ import java.util.Map;
  */
 public final class FilmRelay {
 
-    private static final int CONNECT_MS = 15_000;
-    /** A film stopped short is asked again by the page, from where it was. */
-    private static final int READ_MS = 30_000;
-    private static final int MAX_REDIRECTS = 5;
     /** The tracks come first, sometimes after a poster: past this, the film goes as it is. */
     private static final int LONGEST_START = 1024 * 1024;
     /** How a browser asks for a film it opens. */
@@ -162,7 +158,7 @@ public final class FilmRelay {
 
     private static boolean fromItsStart(HttpURLConnection provider) throws IOException {
         int status = provider.getResponseCode();
-        return status == 200 || status == 206 && startOf(provider.getHeaderField("Content-Range")) == 0;
+        return status == 200 || status == 206 && FilmConnection.startOf(provider.getHeaderField("Content-Range")) == 0;
     }
 
     /**
@@ -200,7 +196,7 @@ public final class FilmRelay {
             boolean film = status == 200 || status == 206;
             InputStream body = new ByteArrayInputStream(new byte[0]);
             if (film) {
-                long start = status == 206 ? startOf(provider.getHeaderField("Content-Range")) : 0;
+                long start = status == 206 ? FilmConnection.startOf(provider.getHeaderField("Content-Range")) : 0;
                 Opened opened = ready != null || start != 0 ? ready : new Opened(url, provider);
                 if (opened != null) {
                     remember(mine, url, sound, opened.start(sound));
@@ -274,33 +270,8 @@ public final class FilmRelay {
         return film;
     }
 
-    /** The provider sends each film elsewhere, often from https to http, which HttpURLConnection does not follow. */
     private HttpURLConnection connect(int mine, String url, String range, String userAgent) throws IOException {
-        URL place = new URL(url);
-        for (int redirects = 0; ; redirects++) {
-            if (!place.getProtocol().equals("http") && !place.getProtocol().equals("https")) throw new IOException("Not a web address");
-            HttpURLConnection connection = (HttpURLConnection) place.openConnection();
-            hold(mine, connection);
-            connection.setInstanceFollowRedirects(false);
-            connection.setConnectTimeout(CONNECT_MS);
-            connection.setReadTimeout(READ_MS);
-            connection.setRequestProperty("Accept", "*/*");
-            // The bytes of the file, as they are: their places are counted.
-            connection.setRequestProperty("Accept-Encoding", "identity");
-            if (range != null) connection.setRequestProperty("Range", range);
-            if (userAgent != null) connection.setRequestProperty("User-Agent", userAgent);
-            try {
-                int status = connection.getResponseCode();
-                String next = connection.getHeaderField("Location");
-                if (status < 301 || status > 308 || status == 304 || next == null) return connection;
-                if (redirects == MAX_REDIRECTS) throw new IOException("Too many redirects");
-                place = new URL(place, next);
-            } catch (IOException | RuntimeException e) {
-                connection.disconnect();
-                throw e;
-            }
-            connection.disconnect();
-        }
+        return FilmConnection.open(url, range, userAgent, URL::openConnection, connection -> hold(mine, connection));
     }
 
     /** Kept for the last film only: the page may ask again for a piece of its start. */
@@ -324,15 +295,6 @@ public final class FilmRelay {
 
     private synchronized FilmSubtitles subtitlesOf(String url) {
         return url.equals(subtitledUrl) ? subtitles : null;
-    }
-
-    /** « bytes 1000-1999/5000 » ; a place not said is past the start, and nothing is changed there. */
-    private static long startOf(String contentRange) {
-        try {
-            return Long.parseLong(contentRange.substring(contentRange.indexOf(' ') + 1, contentRange.indexOf('-')).trim());
-        } catch (RuntimeException unsaid) {
-            return Long.MAX_VALUE / 2;
-        }
     }
 
     private static final class Body extends FilterInputStream {

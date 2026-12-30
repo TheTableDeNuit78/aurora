@@ -51,7 +51,7 @@ test('declares a phone app, not a TV app', () => {
     assert.match(manifest, /android\.intent\.category\.LAUNCHER/);
 });
 
-test('asks for the network and its media buttons, and stays able to sleep', () => {
+test('asks for the network, its media buttons and his films, and stays able to sleep', () => {
     const rights = [...manifest.matchAll(/<uses-permission\s[^>]*>/g)].map(
         ([tag]) => ({
             name: /android:name="([^"]+)"/.exec(tag)[1],
@@ -69,6 +69,8 @@ test('asks for the network and its media buttons, and stays able to sleep', () =
         'FOREGROUND_SERVICE_MEDIA_PLAYBACK',
         'INTERNET',
         'POST_NOTIFICATIONS',
+        'RECEIVE_BOOT_COMPLETED',
+        'RUN_USER_INITIATED_JOBS',
     ]);
     // Media3's player brings it along.
     assert.deepEqual(names(true), ['WAKE_LOCK']);
@@ -124,6 +126,10 @@ test('opens to other apps by its icon and « Partager » alone', () => {
 
     const service = declared('service', '.ui.MediaButtonsService');
     assert.match(service, /android:foregroundServiceType="mediaPlayback"/);
+    assert.match(
+        declared('service', '.FilmTransfer'),
+        /android:exported="false"\s+android:permission="android\.permission\.BIND_JOB_SERVICE"/
+    );
     // Android refuses a job whose service others could start.
     assert.match(
         declared('service', '.ui.NightUpdate'),
@@ -229,7 +235,7 @@ test('the trial app alone closes when its screen waits, from its first moment', 
     // Once a crash is written down, and before anything else is started.
     assert.match(
         created,
-        /Crashes\.watch\(this\);\s+if \(BuildConfig\.TRIAL\) ScreenThread\.watch\(\);\s+beside\./
+        /Crashes\.watch\(this\);\s+if \(BuildConfig\.TRIAL\) ScreenThread\.watch\(\);\s+diesAtStart = /
     );
 });
 
@@ -256,12 +262,12 @@ test('one identifier, the same everywhere, and nothing says what the app is', ()
         assert.ok(file.includes(`${folder}/`), file);
         assert.doesNotMatch(source, /org\.tvshell/, file);
         assert.doesNotMatch(source, /setUserAgentString/, file);
-        // The classes and packages of ours it imports exist.
-        for (const [, member, name] of source.matchAll(
-            /^import (static )?(fr\.aurora\.telephone\.[\w.]+);/gm
+        // The classes and packages of ours it imports exist; one inside another is in the file of that one.
+        for (const [, name] of source.matchAll(
+            /^import (?:static )?(fr\.aurora\.telephone\.[\w.]+);/gm
         )) {
             if (name.endsWith('.R')) continue;
-            const type = member ? name.slice(0, name.lastIndexOf('.')) : name;
+            const type = /^[a-z\d.]+\.[A-Z]\w*/.exec(name)?.[0] ?? name;
             const path = type.replaceAll('.', '/');
             assert.ok(
                 sources.some((other) => other.endsWith(`/${path}.java`)),

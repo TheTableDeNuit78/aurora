@@ -4,6 +4,13 @@ import { expect, test } from './fixtures';
 import { setSwitch } from './e2e-helpers';
 import { configureMockProviderBackend } from './provider-target-route';
 import { waitForSheetHeadSettled } from './sheet-head.helpers';
+import {
+    donnerHeure,
+    HEURE,
+    paysage,
+    photoHeure,
+    servirPaysages,
+} from './telephone-heure.fixture';
 import { filmsGardes, importFini } from './telephone-import.fixture';
 import {
     addXtreamPortal,
@@ -137,7 +144,7 @@ const DISTRIBUTION = [
     'Ines Calder',
     'Rafe Ondine',
 ];
-const IMAGE = `<svg xmlns="http://www.w3.org/2000/svg" width="500" height="750"><rect width="500" height="750" fill="#2b3a5c"/></svg>`;
+const IMAGE = paysage(500, 750, 220);
 
 /**
  * Un faux TMDB : la fiche du 1er film (Black Harbor, 2026), sa distribution
@@ -395,6 +402,31 @@ async function barreSurLImage(page: Page, tete: Locator): Promise<void> {
     await expect
         .poll(() => barre(page))
         .toEqual({ ...surImage, voile: false, ronds: ronds(VERRE) });
+
+    // L'heure du téléphone au-dessus (l'app mobile, 6.7) : l'image monte
+    // derrière elle, la barre et l'affiche descendent d'autant ; le voile
+    // vient toujours quand l'affiche arrive sous la barre.
+    await donnerHeure(page);
+    const imageEtAffiche = async () => {
+        const i = await boite(page.locator('app-content-hero .hero__backdrop'));
+        const a = await boite(tete.locator('.poster'));
+        return [i.y, i.height, a.y].map(Math.round);
+    };
+    await expect.poll(imageEtAffiche).toEqual([0, 280 + HEURE, 168 + HEURE]);
+    await expect.poll(async () => (await barre(page)).haut).toBe(56 + HEURE);
+    await photoHeure(page, page.url().includes('/series') ? 'serie' : 'film');
+    for (const [top, vitrine] of [
+        [100, true],
+        [140, false],
+        [0, true],
+    ] as const) {
+        await coquille.evaluate((c, haut) => c.scrollTo({ top: haut }), top);
+        await expect
+            .poll(async () => (await barre(page)).vitrine)
+            .toBe(vitrine);
+    }
+    await donnerHeure(page, 0);
+    await expect.poll(imageEtAffiche).toEqual([0, 280, 168]);
 }
 
 test.use({ serviceWorkers: 'block', testIdAttribute: 'data-test-id' });
@@ -420,6 +452,7 @@ test.describe('@telephone la fiche au téléphone tenu debout', () => {
         page,
     }, testInfo) => {
         test.setTimeout(120_000);
+        await servirPaysages(page);
         const base = await ajouterCompte(page);
         const fiche = await ouvrirFiche(page, base);
 
@@ -810,6 +843,7 @@ test.describe('@telephone la fiche au téléphone tenu debout', () => {
         page,
     }, testInfo) => {
         test.setTimeout(120_000);
+        await servirPaysages(page);
         const base = await ajouterCompte(page);
         const fiche = await ouvrirFiche(page, base, 'series');
         const ligne = page

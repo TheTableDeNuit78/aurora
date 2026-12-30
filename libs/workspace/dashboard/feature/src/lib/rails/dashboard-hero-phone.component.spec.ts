@@ -246,6 +246,48 @@ describe('DashboardHeroPhoneComponent', () => {
         expect(cards[0].querySelector('.hero-phone__star')).toBeNull();
         expect(cards[1].querySelector('.hero-phone__star')).not.toBeNull();
     });
+
+    // The mobile app, 6.7 (C631: the picture behind the phone's time).
+    it("lays the shown title's picture behind the bar, none for a channel nor without one", () => {
+        const pictured = (id: string): DashboardHeroSlide => ({
+            ...slide(id, id),
+            backdropUrl: `https://images.test/${id}.jpg`,
+        });
+        render(
+            [
+                pictured('a'),
+                pictured('b'),
+                { ...pictured('live'), contentType: 'live' },
+                slide('none', 'None'),
+            ],
+            0
+        );
+        /** Each picture there, « * » on the one that shows. */
+        const washes = () =>
+            [...host.querySelectorAll('.hero-phone__wash img')].map(
+                (image) =>
+                    `${/(\w+)\.jpg$/.exec(image.getAttribute('src') ?? '')?.[1]}${image.classList.contains('is-shown') ? '*' : ''}`
+            );
+        const show = (index: number) => {
+            fixture.componentRef.setInput('activeIndex', index);
+            fixture.detectChanges();
+        };
+
+        // The next title's is not asked for before its turn.
+        expect(washes()).toEqual(['a*']);
+        show(1);
+        // The one before stays, for the fade.
+        expect(washes()).toEqual(['a', 'b*']);
+        show(2);
+        expect(washes()).toEqual(['a', 'b']);
+        show(3);
+        expect(washes()).toEqual(['a', 'b']);
+        show(0);
+        expect(washes()).toEqual(['a*', 'b']);
+        expect(
+            host.querySelector('.hero-phone__wash')?.getAttribute('aria-hidden')
+        ).toBe('true');
+    });
 });
 
 describe('DashboardHeroComponent on a phone held upright', () => {

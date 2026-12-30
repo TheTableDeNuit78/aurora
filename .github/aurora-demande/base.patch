@@ -297,10 +297,10 @@ index 5741cbe2e..d4da964a0 100644
  export interface WaitedArrivalNotices {
      show(notice: WaitedArrivalNotice): Promise<boolean>;
 diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
-index 79f1cd30d..d32dc62f8 100644
+index 932a269bd..ce13a800f 100644
 --- a/apps/web/src/assets/i18n/en.json
 +++ b/apps/web/src/assets/i18n/en.json
-@@ -1656,7 +1656,6 @@
+@@ -1658,7 +1658,6 @@
                  "VIEW": "View",
                  "NOTICE_ONE_TITLE": "Arrived: {{title}}",
                  "NOTICE_ONE_BODY": "You were waiting for “{{term}}”. Click to see it.",
@@ -308,7 +308,7 @@ index 79f1cd30d..d32dc62f8 100644
                  "NOTICE_MANY_TITLE": "{{count}} titles you were waiting for have arrived",
                  "NOTICE_MANY_BODY": "{{names}} — click to see them."
              },
-@@ -2470,7 +2469,6 @@
+@@ -2472,7 +2471,6 @@
              "NOTICE_ONE_TITLE": "New episode: {{title}}",
              "NOTICE_MANY_TITLE": "{{count}} new episodes: {{title}}",
              "NOTICE_BODY": "Season {{season}}, episode {{number}}. Click to open its page.",
@@ -317,10 +317,10 @@ index 79f1cd30d..d32dc62f8 100644
              "NOTICE_SERIES_BODY": "{{names}} — click to see them."
          },
 diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
-index 51d2a29a4..932ad1ca1 100644
+index ae584c3a5..34881748b 100644
 --- a/apps/web/src/assets/i18n/fr.json
 +++ b/apps/web/src/assets/i18n/fr.json
-@@ -1656,7 +1656,6 @@
+@@ -1658,7 +1658,6 @@
                  "VIEW": "Voir",
                  "NOTICE_ONE_TITLE": "Arrivé : {{title}}",
                  "NOTICE_ONE_BODY": "Tu l’attendais : « {{term}} ». Clique pour le voir.",
@@ -328,7 +328,7 @@ index 51d2a29a4..932ad1ca1 100644
                  "NOTICE_MANY_TITLE": "{{count}} titres que tu attendais sont arrivés",
                  "NOTICE_MANY_BODY": "{{names}} — clique pour les voir."
              },
-@@ -2470,7 +2469,6 @@
+@@ -2472,7 +2471,6 @@
              "NOTICE_ONE_TITLE": "Nouvel épisode : {{title}}",
              "NOTICE_MANY_TITLE": "{{count}} nouveaux épisodes : {{title}}",
              "NOTICE_BODY": "Saison {{season}}, épisode {{number}}. Clique pour ouvrir la fiche.",
@@ -486,7 +486,7 @@ index 04286f56c..48d057639 100644
 +    lookedAt(news, failed, tried);
  }
 diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts
-index 0584600e3..e59c6c7cf 100644
+index 2af40b274..dc9c02ec6 100644
 --- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts
 +++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts
 @@ -707,9 +707,7 @@ describe('« Préparer » in the phone app (provider-catalog-now)', () => {
@@ -511,7 +511,7 @@ index 0584600e3..e59c6c7cf 100644
              });
  
              it('a provider that gives nothing is left at once, his lists kept; stopped, the next night goes on from there', async () => {
-@@ -748,13 +744,10 @@ describe('« Préparer » in the phone app (provider-catalog-now)', () => {
+@@ -748,63 +744,15 @@ describe('« Préparer » in the phone app (provider-catalog-now)', () => {
                      silent: 0,
                  });
                  expect(asked()).toEqual(['live']);
@@ -525,38 +525,34 @@ index 0584600e3..e59c6c7cf 100644
                  const live = list('live');
                  await pass(200);
                  expect(await live).toHaveLength(2);
-@@ -763,18 +756,10 @@ describe('« Préparer » in the phone app (provider-catalog-now)', () => {
-             it('the app asleep: its own lists change, its screens read them again once, after the film left open; the way back asks nothing', async () => {
-                 let over: () => void = () => undefined;
-                 const film = new Promise<void>((resolve) => (over = resolve));
--                let playing: Promise<void> = Promise.resolve();
--                reopen(() => playing);
+             });
+ 
+-            it('what the night finds behind a film is said at its end, by the app that had already spoken; back while the night looks, one after the other (6.2)', async () => {
+-                let over: () => void = () => undefined;
+-                let film: Promise<void> = Promise.resolve();
+-                reopen(() => film);
 -                await read(...TYPES);
 -                await pass(LOOKED_MS);
 -                // What « Préparer » brought just before it waits for its end.
--                playing = film;
+-                film = new Promise<void>((resolve) => (over = resolve));
 -                given.live = rows('live', 1, 2);
 -                await prepared('live');
 -                await pass(LOOKED_MS);
 -                expect(looked()).toEqual([[]]);
-+                reopen(() => film);
-                 const mine = openCatalog(ACCOUNT);
-                 TestBed.inject(XTREAM_OPEN_CATALOGS).add(mine);
-+                await read(...TYPES);
-                 later(24);
-                 given.movie = rows('movie', 1, 2, 3);
-                 given.series = rows('series', 1, 2);
-@@ -786,28 +771,9 @@ describe('« Préparer » in the phone app (provider-catalog-now)', () => {
-                 expect(mine.reloadCategories).toHaveBeenCalledTimes(1);
-                 document.dispatchEvent(new Event('visibilitychange'));
-                 await pass(LOOKED_MS);
--                expect(asked()).toHaveLength(4);
--                // The night does not wait for it (6.2); the page says it after.
--                expect(looked()).toEqual([[], ['movie', 'live', 'series'], []]);
+-                later(24);
+-                given.movie = rows('movie', 1, 2, 3);
+-                given.series = rows('series', 1, 2);
+-                expect(await night()).toEqual({ due: 3, came: 3, silent: 0 });
+-                over();
+-                await pass(LOOKED_MS);
+-                // Before any way back, which would ask again and hide it.
+-                const said = [[], ['movie', 'live', 'series'], []];
+-                expect(looked()).toEqual(said);
 -                expect(arrivals.mock.calls[1][2]).toBe(true);
-+                expect(asked()).toHaveLength(3);
-+                expect(looked().at(-1)).toEqual(['movie', 'series']);
-                 expect(await list('movie')).toHaveLength(3);
+-                document.dispatchEvent(new Event('visibilitychange'));
+-                await pass(LOOKED_MS);
+-                expect(asked()).toHaveLength(4);
+-                expect(looked()).toEqual(said);
 -
 -                // Back while the night looks: one after the other.
 -                later(24);
@@ -574,11 +570,23 @@ index 0584600e3..e59c6c7cf 100644
 -                expect(await updating).toEqual({ due: 3, came: 3, silent: 0 });
 -                await pass(LOOKED_MS);
 -                expect(looked().slice(3)).toEqual([['movie'], []]);
-             });
-         });
-     });
+-            });
+-
+             it('the app asleep: its own lists change, its screens read them again once, after the film left open; the way back asks nothing but the list that film held', async () => {
+                 let over: () => void = () => undefined;
+                 let film = new Promise<void>((resolve) => (over = resolve));
+@@ -824,8 +772,7 @@ describe('« Préparer » in the phone app (provider-catalog-now)', () => {
+                 document.dispatchEvent(new Event('visibilitychange'));
+                 await pass(LOOKED_MS);
+                 expect(asked()).toHaveLength(3);
+-                // The night did not wait for the film (6.2); the page says it after.
+-                expect(looked()).toEqual([['movie', 'series'], []]);
++                expect(looked().at(-1)).toEqual(['movie', 'series']);
+                 expect(await list('movie')).toHaveLength(3);
+ 
+                 // Another film left open, and his favourite channel under
 diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-night.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-night.ts
-index f1f13f6ed..f6db23c3f 100644
+index f23ebf4ec..c8e937954 100644
 --- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-night.ts
 +++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-night.ts
 @@ -1,6 +1,5 @@
@@ -588,7 +596,7 @@ index f1f13f6ed..f6db23c3f 100644
  import { isAgedByNight } from './provider-catalog-due';
  import { readProviderHead } from './provider-catalog-head';
  import {
-@@ -44,8 +43,8 @@ const LISTS_KEY = /^provider:(.+):(live|movie|series)$/;
+@@ -47,8 +46,8 @@ const LISTS_KEY = /^provider:(.+):(live|movie|series)$/;
   * knows of them dates from the last time he saw it, and Android only starts
   * this on a phone that charges, on Wi-Fi, out of his hands.
   *
@@ -599,7 +607,7 @@ index f1f13f6ed..f6db23c3f 100644
   */
  export async function updateListsByNight(
      owner: ProviderListsOwner,
-@@ -72,7 +71,6 @@ export async function updateListsByNight(
+@@ -83,7 +82,6 @@ export async function updateListsByNight(
          came++;
          if (typeof lists !== 'string') changed.add(playlistId);
      }

@@ -14,7 +14,8 @@ import {
 export const EPG_PROGRAMME_DIALOG_CONFIG = {
     width: '540px',
     maxWidth: 'calc(100vw - 32px)',
-    maxHeight: 'calc(100dvh - 32px)',
+    // Less the room of a phone's time, above every dialog (`styles.scss`).
+    maxHeight: 'calc(100dvh - 32px - env(safe-area-inset-top, 0px))',
     panelClass: 'epg-programme-dialog-panel',
     // `DIALOG_CLOSES_AT_ONCE` (ui/components, which uses this library).
     exitAnimationDuration: '0ms',

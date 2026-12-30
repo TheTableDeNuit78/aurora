@@ -85,8 +85,11 @@ describe('the top bar on a phone held upright', () => {
     it('is one line of 56px, 16px from the edges, its screens elsewhere', () => {
         const bar = declarations(rail.phone, '.app-rail');
         expect(bar).toContain('flex-wrap: nowrap;');
-        expect(bar).toContain('height: 56px;');
-        expect(bar).toContain('padding: 0 16px;');
+        // Under the phone's time, the bar behind both (the mobile app, 6.7).
+        expect(bar).toContain(
+            'height: calc(56px + env(safe-area-inset-top, 0px));'
+        );
+        expect(bar).toContain('padding: env(safe-area-inset-top, 0px) 16px 0;');
         expect(declarations(rail.phone, '.rail-scroller')).toContain(
             'display: none;'
         );
@@ -113,6 +116,10 @@ describe('the top bar on a phone held upright', () => {
             '.search-field:focus-within .search-box'
         );
         expect(open).toContain('position: absolute;');
+        // On the bar's line, never over the phone's time.
+        expect(open).toContain(
+            'top: calc(8px + env(safe-area-inset-top, 0px));'
+        );
         expect(open).toContain('left: 16px;');
         expect(open).toContain('right: 16px;');
         expect(open).toContain('opacity: 1;');

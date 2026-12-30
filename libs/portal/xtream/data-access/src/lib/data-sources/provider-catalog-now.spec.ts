@@ -760,37 +760,32 @@ describe('« Préparer » in the phone app (provider-catalog-now)', () => {
                 expect(await live).toHaveLength(2);
             });
 
-            it('the app asleep: its own lists change, its screens read them again once, after the film left open; the way back asks nothing', async () => {
+            it('what the night finds behind a film is said at its end, by the app that had already spoken; back while the night looks, one after the other (6.2)', async () => {
                 let over: () => void = () => undefined;
-                const film = new Promise<void>((resolve) => (over = resolve));
-                let playing: Promise<void> = Promise.resolve();
-                reopen(() => playing);
+                let film: Promise<void> = Promise.resolve();
+                reopen(() => film);
                 await read(...TYPES);
                 await pass(LOOKED_MS);
                 // What « Préparer » brought just before it waits for its end.
-                playing = film;
+                film = new Promise<void>((resolve) => (over = resolve));
                 given.live = rows('live', 1, 2);
                 await prepared('live');
                 await pass(LOOKED_MS);
                 expect(looked()).toEqual([[]]);
-                const mine = openCatalog(ACCOUNT);
-                TestBed.inject(XTREAM_OPEN_CATALOGS).add(mine);
                 later(24);
                 given.movie = rows('movie', 1, 2, 3);
                 given.series = rows('series', 1, 2);
                 expect(await night()).toEqual({ due: 3, came: 3, silent: 0 });
-                expect(mine.reloadCategories).not.toHaveBeenCalled();
-
                 over();
                 await pass(LOOKED_MS);
-                expect(mine.reloadCategories).toHaveBeenCalledTimes(1);
+                // Before any way back, which would ask again and hide it.
+                const said = [[], ['movie', 'live', 'series'], []];
+                expect(looked()).toEqual(said);
+                expect(arrivals.mock.calls[1][2]).toBe(true);
                 document.dispatchEvent(new Event('visibilitychange'));
                 await pass(LOOKED_MS);
                 expect(asked()).toHaveLength(4);
-                // The night does not wait for it (6.2); the page says it after.
-                expect(looked()).toEqual([[], ['movie', 'live', 'series'], []]);
-                expect(arrivals.mock.calls[1][2]).toBe(true);
-                expect(await list('movie')).toHaveLength(3);
+                expect(looked()).toEqual(said);
 
                 // Back while the night looks: one after the other.
                 later(24);
@@ -808,6 +803,59 @@ describe('« Préparer » in the phone app (provider-catalog-now)', () => {
                 expect(await updating).toEqual({ due: 3, came: 3, silent: 0 });
                 await pass(LOOKED_MS);
                 expect(looked().slice(3)).toEqual([['movie'], []]);
+            });
+
+            it('the app asleep: its own lists change, its screens read them again once, after the film left open; the way back asks nothing but the list that film held', async () => {
+                let over: () => void = () => undefined;
+                let film = new Promise<void>((resolve) => (over = resolve));
+                reopen(() => film);
+                const mine = openCatalog(ACCOUNT);
+                TestBed.inject(XTREAM_OPEN_CATALOGS).add(mine);
+                await read(...TYPES);
+                later(24);
+                given.movie = rows('movie', 1, 2, 3);
+                given.series = rows('series', 1, 2);
+                expect(await night()).toEqual({ due: 3, came: 3, silent: 0 });
+                expect(mine.reloadCategories).not.toHaveBeenCalled();
+
+                over();
+                await pass(LOOKED_MS);
+                expect(mine.reloadCategories).toHaveBeenCalledTimes(1);
+                document.dispatchEvent(new Event('visibilitychange'));
+                await pass(LOOKED_MS);
+                expect(asked()).toHaveLength(3);
+                // The night did not wait for the film (6.2); the page says it after.
+                expect(looked()).toEqual([['movie', 'series'], []]);
+                expect(await list('movie')).toHaveLength(3);
+
+                // Another film left open, and his favourite channel under
+                // another number: that list alone is the day's to take.
+                const favorites = () =>
+                    JSON.parse(
+                        localStorage.getItem(XTREAM_USER_DATA_KEYS.favorites) ??
+                            '{}'
+                    )[ACCOUNT];
+                const adding = dataSource.addFavorite(
+                    { id: 1, type: 'live' },
+                    ACCOUNT
+                );
+                await pass(200);
+                await adding;
+                film = new Promise<void>((resolve) => (over = resolve));
+                later(24);
+                apiService.getStreams.mockClear();
+                given.live = [row('live', 9, { name: 'live 1' })];
+                const longer = night();
+                await pass(6_000);
+                expect(await longer).toEqual({ due: 3, came: 2, silent: 0 });
+                expect(asked()).toEqual([...TYPES]);
+                expect(favorites()).toEqual(['live:1']);
+
+                over();
+                document.dispatchEvent(new Event('visibilitychange'));
+                await pass(LOOKED_MS * 2);
+                expect(asked()).toEqual([...TYPES, 'live']);
+                expect(favorites()).toEqual(['live:9']);
             });
         });
     });

@@ -23,6 +23,8 @@ const STATE = {
     imageBytes: 20_000_000,
     wifiBytes: 3_000_000_000,
     mobileBytes: 0,
+    wifiHiddenBytes: 5_000_000,
+    mobileHiddenBytes: 0,
     smallWindow: true,
     otherPlayer: true,
     wifiOnly: true,
@@ -89,12 +91,15 @@ describe('SettingsPhoneAppSectionComponent (APK-MOBILE.md, 3.16)', () => {
             expect.stringMatching(/^Les images ?(19|20)(,\d+)? Mo$/),
         ]);
         const log = lines('phone-log');
-        expect(log).toHaveLength(5);
+        expect(log).toHaveLength(7);
         expect(log[0]).toMatch(/Aurora 1\.0 \(12\)$/);
         expect(log[1]).toMatch(/23 décembre.*00:02$/);
         expect(log[3]).toMatch(/^Wi-Fi.*Go$/);
         // Nothing taken is an answer: its line stays.
-        expect(log[4]).toMatch(/^4G et 5G.*0/);
+        expect(log[5]).toMatch(/^4G et 5G, ce mois-ci.*0/);
+        // A hidden work that eats the plan shows, apart from the films.
+        expect(log[4]).toMatch(/^Wi-Fi, app cachée.*[45](,\d+)? Mo$/);
+        expect(log[6]).toMatch(/^4G et 5G, app cachée.*0/);
         expect(find('phone-diagnostics')?.children).toHaveLength(2);
     });
 

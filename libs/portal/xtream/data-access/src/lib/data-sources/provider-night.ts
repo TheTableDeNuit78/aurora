@@ -29,6 +29,9 @@ interface AgedLists {
     readonly savedAt: number;
 }
 
+/** The gate opens at once when nothing plays: shut this long, a film is open. */
+const GATE_SHUT_MS = 5_000;
+
 /** `keptListsKey`; the rows, one part after the other, end with a number. */
 const LISTS_KEY = /^provider:(.+):(live|movie|series)$/;
 
@@ -59,14 +62,22 @@ export async function updateListsByNight(
     for (const { playlistId, type } of aged) {
         if (stopped()) break;
         if (silent.has(playlistId)) continue;
+        let filmOpen = false;
+        const filmOver = async () => {
+            filmOpen = await isFilmOpen(owner);
+            return !filmOpen;
+        };
         const lists = await askProviderLists(
             owner,
             store,
             playlistId,
-            type
+            type,
+            undefined,
+            filmOver
         ).catch(() => null);
         if (!lists) {
-            silent.add(playlistId);
+            // Held back by his film, not refused: the day takes that one.
+            if (!filmOpen) silent.add(playlistId);
             continue;
         }
         came++;
@@ -76,6 +87,20 @@ export async function updateListsByNight(
     // Behind: a film left open would hold the night until the morning.
     for (const playlistId of changed) void showNewLists(owner, playlistId);
     return { due: aged.length, came, silent: silent.size };
+}
+
+/**
+ * A film he fell asleep on, paused or not, is open until the morning. New
+ * lists that number one of his titles again wait for its end (`keep`): at
+ * night they would hold all the others.
+ */
+function isFilmOpen(owner: ProviderListsOwner): Promise<boolean> {
+    return Promise.race([
+        owner.catalogReloadGate().then(() => false),
+        new Promise<true>((resolve) =>
+            setTimeout(() => resolve(true), GATE_SHUT_MS)
+        ),
+    ]);
 }
 
 /** Of every account, the oldest first: where the last night stopped. */

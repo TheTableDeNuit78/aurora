@@ -182,6 +182,12 @@ describe('Direct’s player on a phone: its sheet', () => {
             'padding: max(16px, env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px)) 0 max(20px, env(safe-area-inset-left, 0px));'
         );
         expect(upright).not.toContain('safe-area');
+        // Upright, the whole screen's own black border keeps the time's room
+        // (the mobile app, 6.7), never the mini.
+        expect(declarations(sheet.upright, BIG)).toBe(
+            'border-top: env(safe-area-inset-top, 0px) solid #000;'
+        );
+        expect(sheet.upright.match(/safe-area/g)).toHaveLength(1);
         // The corner's own margin clears the controls' own, as the fiches'.
         expect(turned).not.toContain('padding-right');
         expect(

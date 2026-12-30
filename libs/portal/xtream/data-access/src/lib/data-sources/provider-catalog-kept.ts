@@ -249,14 +249,16 @@ export type ProviderListsCome = PwaCatalogLists & { readonly added: number };
  * update, or « Préparer » (4.15). `null`: nothing to take, he keeps his;
  * `'shorter'`: he keeps his too, much longer than what came; `'same'`: what
  * came is what he has, nothing to write nor to show again. `since`: when the
- * update these are of began (`keepNewTitles`).
+ * update these are of began (`keepNewTitles`). `filmOver`: the night's, which
+ * waits for no film (`provider-night`).
  */
 export function askProviderLists(
     owner: ProviderListsOwner,
     store: PwaCatalogStore,
     playlistId: string,
     type: AuroraCatalogType,
-    since?: number
+    since?: number,
+    filmOver?: () => Promise<boolean>
 ): Promise<ProviderListsCome | 'same' | 'shorter' | null> {
     const key = keyOf(playlistId, type);
     return sharedAsk(owner, key, async () => {
@@ -300,7 +302,8 @@ export function askProviderLists(
                 asked,
                 type,
                 categories,
-                rows
+                rows,
+                filmOver
             ))
         )
             return null;
@@ -318,8 +321,9 @@ export function askProviderLists(
 
 /**
  * `false`: lists not to take. Empty ones never replace good ones, and the
- * account may have left, or changed, while they came. No room: they still
- * show, for this session.
+ * account may have left, or changed, while they came; or a film holds them
+ * back, and `filmOver` does not wait for its end. No room: they still show,
+ * for this session.
  */
 async function keep(
     owner: ProviderListsOwner,
@@ -328,7 +332,9 @@ async function keep(
     asked: XtreamCredentials,
     type: AuroraCatalogType,
     categories: XtreamCategory[],
-    rows: readonly XtreamCachedContentItem[]
+    rows: readonly XtreamCachedContentItem[],
+    filmOver: () => Promise<boolean> = () =>
+        owner.catalogReloadGate().then(() => true)
 ): Promise<boolean> {
     if (categories.length === 0 || rows.length === 0) return false;
     const source = sourceOf(asked);
@@ -344,7 +350,7 @@ async function keep(
           ).catch(() => [])
         : [];
     // The film that plays may be one: its place is still told to its old number.
-    if (replaced.length > 0) await owner.catalogReloadGate();
+    if (replaced.length > 0 && !(await filmOver())) return false;
     const playlist = await owner.getPlaylist(playlistId);
     if (!playlist || sourceOf(playlist) !== source) return false;
     // Before they are written: closed in between, the app still looks (4.47).

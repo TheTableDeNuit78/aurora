@@ -12,7 +12,7 @@ const HOME = 'http://127.0.0.1:43330/';
 
 /** A page with this body, the script run in it; `told`: what the app heard; `engine.hidden`: what the
  * engine says of it (jsdom's says « hidden », always). */
-function open(body, { inApp = true, copied = [], engine } = {}) {
+function open(body, { inApp = true, copied = [], upright, engine } = {}) {
     const told = [];
     const { window } = new JSDOM(`<!doctype html><body>${body}</body>`, {
         url: HOME,
@@ -23,6 +23,8 @@ function open(body, { inApp = true, copied = [], engine } = {}) {
             postMessage: (message) => told.push(JSON.parse(message)),
         };
     }
+    // jsdom asks no screen: the way the phone is held.
+    if (upright) window.matchMedia = () => upright;
     if (engine)
         Object.defineProperty(window.Document.prototype, 'hidden', {
             configurable: true,
@@ -161,12 +163,25 @@ test('says it is ready as soon as the waiting picture goes, without the opening 
     const page = open('<div id="initial-splash"></div>');
     assert.equal(page.window.sessionStorage.getItem('aurora:intro'), 'off');
     await delay(20);
-    assert.deepEqual(page.told, []);
+    // A page that does not say it keeps the time's room: the app keeps it.
+    assert.deepEqual(page.told, [['top', false]]);
     page.find('#initial-splash').remove();
     await delay(0);
-    assert.deepEqual(page.told, [['onReady', HOME]]);
+    assert.deepEqual(page.told.slice(1), [['onReady', HOME]]);
 
-    assert.deepEqual(open('').told, [['onReady', HOME]]);
+    assert.deepEqual(open('').told.slice(1), [['onReady', HOME]]);
+});
+
+test('keeps the time’s room itself where the page says so, upright only (6.7)', () => {
+    const upright = Object.assign(new EventTarget(), { matches: true });
+    const page = open('<meta name="aurora-phone-top" content="upright" />', {
+        upright,
+    });
+    assert.deepEqual(page.told[0], ['top', true]);
+    page.told.length = 0;
+    upright.matches = false;
+    upright.dispatchEvent(new Event('change'));
+    assert.deepEqual(page.told, [['top', false]]);
 });
 
 test('does nothing in a browser', () => {

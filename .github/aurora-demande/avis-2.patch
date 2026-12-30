@@ -1,8 +1,8 @@
 diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-night.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-night.ts
-index f1f13f6ed..0edf35d31 100644
+index f23ebf4ec..efed92e52 100644
 --- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-night.ts
 +++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-night.ts
-@@ -72,7 +72,7 @@ export async function updateListsByNight(
+@@ -83,7 +83,7 @@ export async function updateListsByNight(
          came++;
          if (typeof lists !== 'string') changed.add(playlistId);
      }

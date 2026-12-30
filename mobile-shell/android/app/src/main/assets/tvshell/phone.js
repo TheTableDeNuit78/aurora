@@ -463,7 +463,7 @@
     var heardHidden = engineHides.call(document);
 
     function isHidden() {
-        return engineHides.call(document);
+        return engineHides.call(document) || (hidden && heardHidden);
     }
 
     Object.defineProperty(document, 'hidden', {
@@ -772,7 +772,22 @@
         return false;
     }
 
+    /**
+     * Who keeps the time's room, the page or the app (PhoneScreen.java): the page where it says it
+     * does (index.html), its images then behind the time. An older page says nothing: the app does.
+     */
+    function shareTop() {
+        var kept = document.querySelector('meta[name="aurora-phone-top"]');
+        var held = kept && window.matchMedia(kept.content);
+        var say = function () {
+            tell('top', !!held && held.matches);
+        };
+        if (held) held.addEventListener('change', say);
+        say();
+    }
+
     function init() {
+        shareTop();
         if (watchReady()) return;
         // The page is the phone's own: no PC to check (index.html).
         var late = document.querySelector('#initial-splash p');

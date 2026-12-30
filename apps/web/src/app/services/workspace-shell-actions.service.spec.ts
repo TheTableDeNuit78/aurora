@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { LazyMatDialog } from '@iptvnator/ui/components/lazy-dialog';
 import type { WorkspacePlaylistType } from '@iptvnator/workspace/shell/util';
-import { hearSharedList } from './phone-shared-list';
+import { hearPhoneApp } from './phone-app.lazy';
 import { AppWorkspaceShellActionsService } from './workspace-shell-actions.service';
 
 // 3R-AJOUTER-COMPTE-NOTRE-ECRAN-F5 (Hugo, 19 Dec 2026 at 01:17 and 01:19):
@@ -97,16 +97,17 @@ describe('AppWorkspaceShellActionsService — the add dialogs', () => {
         const app = globalThis as { AuroraPhone?: { tell: jest.Mock } };
         const realFetch = globalThis.fetch;
         const tell = jest.fn();
-        let hear: (event: unknown) => void;
+        let heard: ((event: unknown) => void)[];
+        const hear = (event: unknown) => heard.forEach((one) => one(event));
 
         beforeEach(() => {
             app.AuroraPhone = { tell };
+            heard = [];
             const page = {
-                addEventListener: (_type: string, heard: typeof hear) => {
-                    hear = heard;
-                },
+                addEventListener: (_type: string, one: typeof hear) =>
+                    heard.push(one),
             };
-            hearSharedList(page as unknown as Window, TestBed.inject(Injector));
+            hearPhoneApp(page as unknown as Window, TestBed.inject(Injector));
         });
 
         afterEach(() => {
@@ -137,6 +138,8 @@ describe('AppWorkspaceShellActionsService — the add dialogs', () => {
 
         it('says it listens, then opens on the text, to be recognised there', async () => {
             expect(tell).toHaveBeenCalledWith('hearsSharedList');
+            // With it, where VLC left a film: one load of main.ts for both.
+            expect(tell).toHaveBeenCalledWith('hearsOtherPlayer');
             // Another order, of the very shape of a share: it opens nothing.
             hear({ detail: { order: 'calm', args: ['not shared', null] } });
             const text = 'http://tv.example/liste.m3u';
