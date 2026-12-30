@@ -24,10 +24,12 @@
         (dragStateChanged)="onDragStateChange($event)"
         (click)="openPicker(fileField)"
     >
-        <span class="file-drop__title">
-            {{ 'HOME.FILE_UPLOAD.DRAG_DROP' | translate }}
-        </span>
-        <span>{{ 'HOME.FILE_UPLOAD.OR' | translate }}</span>
+        @if (!isPhoneApp) {
+            <span class="file-drop__title">
+                {{ 'HOME.FILE_UPLOAD.DRAG_DROP' | translate }}
+            </span>
+            <span>{{ 'HOME.FILE_UPLOAD.OR' | translate }}</span>
+        }
         <span class="file-drop__browse">
             {{ 'HOME.FILE_UPLOAD.BROWSE' | translate }}
         </span>

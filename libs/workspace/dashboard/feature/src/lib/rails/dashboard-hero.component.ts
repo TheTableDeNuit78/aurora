@@ -141,18 +141,12 @@ export class DashboardHeroComponent {
      * C145 d2: the sheet a button of the showcase opens — every one opens
      * the title's sheet, « Lire » plays it there — asked ahead once the
      * pointer rests on it (`urgent` once pressed); for one that `plays`,
-     * the places of its account too, and its film as it goes down.
+     * the places of its account too.
      */
     prefetchLink(opens: SheetOpening, urgent: boolean, plays?: boolean): void {
         const target = sheetTargetOfOpening(opens);
-        if (!target) return;
-        const { kind, id, playlistId } = target;
-        this.sheetPrefetch?.prefetch(target, urgent);
-        if (plays && playlistId)
-            this.askPlace?.(
-                playlistId,
-                kind === 'vod' ? { id, pressed: urgent } : undefined
-            );
+        if (target) this.sheetPrefetch?.prefetch(target, urgent);
+        if (plays && target?.playlistId) this.askPlace?.(target.playlistId);
     }
 
     /**

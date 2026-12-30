@@ -12,10 +12,10 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { DownloadsJustEndedService } from './downloads-just-ended.service';
 import {
+    notePlayingStream,
     PC_STOPS_SEND_MS,
     PlayingStreamsService,
 } from './playing-streams.service';
-import { notePlayingStream } from './note-playing-stream';
 import { STOPPED_STREAMS_KEY } from './stopped-streams-storage';
 
 // C319 b: the service keeps its stops on disk; each test starts and ends
@@ -57,38 +57,6 @@ describe('PlayingStreamsService (compte plein)', () => {
             'http://x/live/u/p/2.ts',
         ]);
         expect(streams.stoppedWithin(60_000, 90_000)).toEqual([]);
-    });
-
-    // 5-ACCUEIL-LIRE-UN-FILM-DE-LA-VITRINE-129MS-F4
-    it('counts a film asked before its player once, and one stop: its player’s, or its own with none', () => {
-        const streams = TestBed.inject(PlayingStreamsService);
-        const [film, other] = ['http://x/movie/u/p/1.mp4', 'http://x/2.mp4'];
-        const letGo = streams.beginAhead(film);
-        expect(streams.playingUrls()).toEqual([film]);
-        // Another title's player is not its own.
-        streams.begin(other)();
-        const stop = streams.begin(film);
-        expect(streams.playingUrls()).toEqual([film]);
-        // Taken up: its player's alone from here on.
-        letGo();
-        expect(streams.playingUrls()).toEqual([film]);
-        stop();
-        expect(streams.playingUrls()).toEqual([]);
-        expect(streams.stoppedWithin(60_000, Date.now())).toEqual([
-            other,
-            film,
-        ]);
-
-        const unused = streams.beginAhead(film);
-        unused();
-        unused();
-        expect(streams.playingUrls()).toEqual([]);
-        expect(streams.stoppedWithin(60_000, Date.now())).toHaveLength(3);
-        // Refused: it opened no place.
-        const refused = streams.beginAhead(film);
-        streams.refused(film);
-        refused();
-        expect(streams.stoppedWithin(60_000, Date.now())).toHaveLength(3);
     });
 
     // C228 d: a film or an episode on the TV goes through this PC's relay —

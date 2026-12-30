@@ -185,6 +185,22 @@ test.describe('au téléphone tenu debout', () => {
     }) => {
         // Le sommaire puis quatre sections, chacune chargée.
         test.setTimeout(90_000);
+        // Treize titres masqués, le dernier au nom très long : il est en tête.
+        await page.evaluate(() =>
+            localStorage.setItem(
+                'aurora-hidden-titles',
+                JSON.stringify([
+                    ...Array.from({ length: 12 }, (_, n) => ({
+                        type: n % 2 ? 'series' : 'vod',
+                        name: `Un titre masqué, le numéro ${n + 1}`,
+                    })),
+                    {
+                        type: 'vod',
+                        name: 'Le Seigneur des anneaux : la Communauté de l’anneau, version longue',
+                    },
+                ])
+            )
+        );
         await preparer(page);
         // Le champ du sommaire attend qu'on le touche : pas de clavier ouvert
         // à l'arrivée (le PC, lui, y met le curseur).
@@ -272,6 +288,41 @@ test.describe('au téléphone tenu debout', () => {
         await expect(
             page.locator('[data-setting-id="hidden-titles"] p').first()
         ).toHaveText(/^\s*Garde le doigt appuyé sur une affiche/);
+
+        // « Titres masqués » (4.56) : la boîte coupe ce qui dépasse, donc
+        // chaque ligne, son nom et son bouton y sont en entier ; un nom long
+        // passe à la ligne (la taille du bouton : aurora-telephone-doigt).
+        const masques = page
+            .getByTestId('hidden-titles-setting')
+            .locator('.settings-card');
+        const lignes = masques.getByTestId('hidden-title-row');
+        await expect(lignes).toHaveCount(12);
+        await lignes
+            .nth(4)
+            .evaluate((e) => e.scrollIntoView({ block: 'center' }));
+        await image(page, 'titres-masques-telephone');
+        expect(
+            await masques.evaluate((carte) => {
+                const bord = carte.getBoundingClientRect().right;
+                return [
+                    ...carte.querySelectorAll(
+                        '[data-test-id="hidden-title-row"], [data-test-id="hidden-title-row"] > *'
+                    ),
+                ]
+                    .filter(
+                        (e) =>
+                            e.getBoundingClientRect().right > bord ||
+                            e.scrollWidth > e.clientWidth
+                    )
+                    .map((e) => e.textContent?.trim());
+            }),
+            'coupés par la boîte, ou finis par « … »'
+        ).toEqual([]);
+        await lignes.first().getByTestId('hidden-title-show').tap();
+        await expect(masques.getByTestId('hidden-titles-count')).toHaveText(
+            '12 titre(s) masqué(s)'
+        );
+        await expect(lignes.first()).toContainText('le numéro 12');
 
         // Lecture : un interrupteur de 46 × 28, à droite de sa ligne.
         await page.goto('/workspace/settings/playback');
