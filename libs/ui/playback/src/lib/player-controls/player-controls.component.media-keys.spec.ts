@@ -8,9 +8,7 @@ import {
 } from './player-channel-recall';
 import {
     PLAYER_CHANNEL_ZAP,
-    type PlayerChannelZapDirection,
     type PlayerChannelZapHost,
-    type PlayerChannelZapTarget,
 } from './player-channel-zap';
 import {
     DEFAULT_PLAYER_CAPABILITIES,
@@ -215,14 +213,9 @@ describe('PlayerControlsComponent — the keyboard media keys (idea 38)', () => 
         it('a finger that slides over the picture changes channel too, once, as it lifts', async () => {
             onPhone(true);
             const zapChannel = jest.fn(() => true);
-            const zapTarget = jest.fn<
-                PlayerChannelZapTarget | null,
-                [PlayerChannelZapDirection]
-            >();
-            const zapAims = jest.fn();
             await render(
                 { isLive: true, canSeek: true, durationSeconds: 60 },
-                { zap: { zapChannel, zapTarget, zapAims } }
+                { zap: { zapChannel } }
             );
             surface.getBoundingClientRect = () =>
                 ({ left: 0, width: 300 }) as DOMRect;
@@ -240,67 +233,28 @@ describe('PlayerControlsComponent — the keyboard media keys (idea 38)', () => 
                 surface.dispatchEvent(event);
             };
 
-            const said = () => {
-                fixture.detectChanges();
-                const bubble = (
-                    fixture.nativeElement as HTMLElement
-                ).querySelector('.player-controls__feedback');
-                return [
-                    bubble?.querySelector('span')?.textContent,
-                    bubble?.querySelector('small')?.textContent,
-                    [...(bubble?.classList ?? [])]
-                        .map((name) => name.split('--')[1])
-                        .filter(Boolean)
-                        .join(),
-                ];
-            };
-
-            // To the left, the next page of the list; then to the right. The
-            // channel's name and what is on there (4.25, C720 A), its name
-            // alone, or the words of a page that names none.
-            const words = 'EMBEDDED_MPV.PLAYER.CHANNEL_';
-            const targets: [
-                PlayerChannelZapDirection,
-                PlayerChannelZapTarget | null,
-            ][] = [
-                ['next', { name: 'France 2', programme: 'Journal de 20 h' }],
-                ['previous', { name: 'TF1', programme: null }],
-                ['next', null],
-                ['previous', null],
-            ];
-            for (const [direction, target] of targets) {
-                const next = direction === 'next';
-                const x = next ? 105 : 195;
-                const label =
-                    target?.name ?? `${words}${next ? 'AFTER' : 'BEFORE'}`;
+            // To the left, the next page of the list; then to the right.
+            for (const [x, icon, label] of [
+                [105, 'skip_next', 'EMBEDDED_MPV.PLAYER.CHANNEL_AFTER'],
+                [195, 'skip_previous', 'EMBEDDED_MPV.PLAYER.CHANNEL_BEFORE'],
+            ] as const) {
                 zapChannel.mockClear();
-                zapAims.mockClear();
-                zapTarget.mockReset().mockReturnValue(target);
                 finger('pointerdown', 150);
                 finger('pointermove', x);
                 expect(feedback.current()).toMatchObject({
-                    icon: next ? 'skip_next' : 'skip_previous',
+                    icon,
                     label,
                     held: true,
                 });
-                expect(said()).toEqual([
-                    label,
-                    target?.programme ?? undefined,
-                    target ? 'channel' : '',
-                ]);
-                expect(zapTarget.mock.calls).toEqual([[direction]]);
                 expect(zapChannel).not.toHaveBeenCalled();
                 finger('pointerup', x);
-                expect(zapChannel.mock.calls).toEqual([[direction]]);
+                expect(zapChannel.mock.calls).toEqual([
+                    [icon === 'skip_next' ? 'next' : 'previous'],
+                ]);
                 expect(feedback.current()?.held).toBe(false);
-                // It stays the same as it fades.
-                expect(said()[2]).toBe(target ? 'channel' : '');
-                // Its end is the change itself, never told before it.
-                expect(zapAims.mock.calls).toEqual([[true]]);
             }
 
             // Too short, or brought back: the channel stays.
-            zapAims.mockClear();
             zapChannel.mockClear();
             for (const way of [[110], [105, 140]]) {
                 finger('pointerdown', 150);
@@ -309,12 +263,6 @@ describe('PlayerControlsComponent — the keyboard media keys (idea 38)', () => 
                 finger('pointerup', way[way.length - 1]);
             }
             expect(zapChannel).not.toHaveBeenCalled();
-            expect(zapAims.mock.calls).toEqual([
-                [true],
-                [false],
-                [true],
-                [false],
-            ]);
             expect(fake.commands.seekTo).not.toHaveBeenCalled();
         });
 

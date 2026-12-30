@@ -13,7 +13,6 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import type { PwaXtreamDataSource } from '@iptvnator/portal/xtream/data-access';
 import { announceActivityChange } from '@iptvnator/services/activity-changes';
 import type {
     AccountTakeoverCandidate,
@@ -35,11 +34,6 @@ export interface AccountTakeoverDialogData {
     readonly to: PlaylistMeta;
     /** Those he may take from, the one ending first at the head. */
     readonly from: readonly PlaylistMeta[];
-    /** In the phone app, without a PC: his things are on the phone (4.69). */
-    readonly phone?: Pick<
-        PwaXtreamDataSource,
-        'previewTakeover' | 'applyTakeover'
-    >;
 }
 
 const KEY = 'WORKSPACE.SOURCES.TAKEOVER.';
@@ -120,10 +114,10 @@ export class AccountTakeoverDialogComponent {
         this.choices.set(new Map());
         this.error.set(null);
         try {
-            const { phone, to } = this.data;
-            const preview = await (phone
-                ? phone.previewTakeover(from._id, to._id)
-                : window.electron.dbPreviewAccountTakeover(from._id, to._id));
+            const preview = await window.electron.dbPreviewAccountTakeover(
+                from._id,
+                this.data.to._id
+            );
             // He chose another account, or closed the box, in the meantime.
             if (request !== this.request) return;
             this.choices.set(
@@ -155,24 +149,21 @@ export class AccountTakeoverDialogComponent {
         this.saving.set(true);
         this.error.set(null);
         this.dialog.disableClose = true;
-        const choices = preview.doubtful
-            .map((title) => ({
-                type: title.type,
-                from: title.xtreamId,
-                to: this.choices().get(this.keyOf(title)) ?? null,
-            }))
-            .filter(
-                (choice): choice is AccountTakeoverChoice => choice.to !== null
-            );
-        const { phone, to } = this.data;
         try {
-            await (phone
-                ? phone.applyTakeover(this.from()._id, to._id, choices)
-                : window.electron.dbApplyAccountTakeover(
-                      this.from()._id,
-                      to._id,
-                      choices
-                  ));
+            await window.electron.dbApplyAccountTakeover(
+                this.from()._id,
+                this.data.to._id,
+                preview.doubtful
+                    .map((title) => ({
+                        type: title.type,
+                        from: title.xtreamId,
+                        to: this.choices().get(this.keyOf(title)) ?? null,
+                    }))
+                    .filter(
+                        (choice): choice is AccountTakeoverChoice =>
+                            choice.to !== null
+                    )
+            );
         } catch {
             this.error.set('write');
             this.saving.set(false);

@@ -29,10 +29,6 @@ import {
     dashboardHeroItemKey,
     type DashboardHeroSource,
 } from '../rails/dashboard-hero-slides.utils';
-import {
-    DASHBOARD_HERO_STILL_MAKER,
-    DashboardHeroStills,
-} from '../rails/dashboard-hero-still';
 import { DashboardHeroTmdbService } from '../rails/dashboard-hero-tmdb.service';
 import { CatalogHeroAhead } from './catalog-hero-ahead';
 import {
@@ -664,10 +660,6 @@ describe('CatalogHeroSources', () => {
         let extras: jest.Mock;
         /** The images asked for, in order; each answers at once. */
         let loaded: Set<string>;
-        /** Drawn away from the page, for the first frame of a visit. */
-        let draw: jest.Mock;
-        /** The one image that does not load. */
-        let broken: string | null;
 
         function ahead(): CatalogHeroAhead {
             create([
@@ -676,7 +668,6 @@ describe('CatalogHeroSources', () => {
                     provide: DashboardHeroTmdbService,
                     useValue: { getExtrasAhead: extras },
                 },
-                { provide: DASHBOARD_HERO_STILL_MAKER, useValue: draw },
             ]);
             return TestBed.inject(CatalogHeroAhead);
         }
@@ -691,8 +682,6 @@ describe('CatalogHeroSources', () => {
                 backdropUrl: wide(90 + Number(id), 'w1280'),
             }));
             loaded = new Set();
-            broken = null;
-            draw = jest.fn(async () => document.createElement('canvas'));
             const make = document.createElement.bind(document);
             jest.spyOn(document, 'createElement').mockImplementation(
                 (tag: string) => {
@@ -702,11 +691,7 @@ describe('CatalogHeroSources', () => {
                             set: (url: string) => {
                                 loaded.add(url);
                                 queueMicrotask(() =>
-                                    element.dispatchEvent(
-                                        new Event(
-                                            url === broken ? 'error' : 'load'
-                                        )
-                                    )
+                                    element.dispatchEvent(new Event('load'))
                                 );
                             },
                         });
@@ -738,12 +723,6 @@ describe('CatalogHeroSources', () => {
             const kept = TestBed.inject(PicturesKept);
             expect(five.every((url) => kept.of('vod').has(url))).toBe(true);
             expect(kept.of('series').size).toBe(0);
-            // The lock of 5-FILMS-1ER-CLIC-PROFIL-NEUF-F7: the first one is
-            // drawn too, that one alone, as wide as its slow zoom needs.
-            expect(draw.mock.calls).toEqual([[five[0], 2714]]);
-            await settleRead();
-            const stills = TestBed.inject(DashboardHeroStills);
-            expect([...stills.all().keys()]).toEqual([five[0]]);
 
             // 5-AVANCE-REFAITE-A-CHAQUE-PAGE-F1: every page opened prepares
             // it again; the database is read again only once it changed, or
@@ -804,15 +783,6 @@ describe('CatalogHeroSources', () => {
                 box.remove();
             }
             expect(loaded.size).toBe(CATALOG_HERO_TITLES);
-            // Films' and Series' first is the same here: drawn once.
-            expect(draw.mock.calls.map(([url]) => url)).toEqual([wide(1)]);
-        });
-
-        it('draws no first image that did not load', async () => {
-            broken = wide(1);
-            await ahead().prepare('p1', 'vod', () => true);
-            expect(loaded.size).toBe(CATALOG_HERO_TITLES);
-            expect(draw).not.toHaveBeenCalled();
         });
     });
 

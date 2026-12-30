@@ -28,55 +28,16 @@ export function youtubeSearchUrl(words: string): string {
     return `https://www.youtube.com/results?search_query=${encodeURIComponent(words)}`;
 }
 
-/** What the frame says: an event, and what it is about. */
-interface Said {
-    readonly event?: unknown;
-    readonly info?: unknown;
-}
-
-const isRefusal = ({ event, info }: Said) =>
-    event === 'onError' && NOT_IN_A_PAGE.includes(info);
-
-/** YouTube's state 0: the video is over, its other videos on the screen. */
-const isEnd = ({ event, info }: Said) =>
-    (event === 'onStateChange' && info === 0) ||
-    (event === 'infoDelivery' &&
-        (info as { playerState?: unknown } | null)?.playerState === 0);
-
-/** Calls `refused` once, when YouTube says the video does not play here. */
+/**
+ * Calls `refused` once, when YouTube says the video does not play here. The
+ * frame speaks to the page that said « listening », as soon as its player is
+ * there, and then says again an error it already had: the page asks until it
+ * is answered. Returns what stops it.
+ */
 export function onTrailerRefused(
     frame: HTMLIFrameElement,
     embedUrl: string,
     refused: () => void
-): () => void {
-    return onceSaid(frame, embedUrl, isRefusal, refused);
-}
-
-/** Calls `over` once: the video played to its end, or never will here. */
-export function onTrailerOver(
-    frame: HTMLIFrameElement,
-    embedUrl: string,
-    over: () => void
-): () => void {
-    return onceSaid(
-        frame,
-        embedUrl,
-        (said) => isEnd(said) || isRefusal(said),
-        over
-    );
-}
-
-/**
- * Calls `heard` once, at the first word of the frame that `counts`. It speaks
- * to the page that said « listening », as soon as its player is there, and
- * then says again an error it already had: the page asks until it is answered.
- * Returns what stops it.
- */
-function onceSaid(
-    frame: HTMLIFrameElement,
-    embedUrl: string,
-    counts: (said: Said) => boolean,
-    heard: () => void
 ): () => void {
     const youtube = new URL(embedUrl).origin;
     const asking = setInterval(
@@ -96,9 +57,9 @@ function onceSaid(
         }
         clearInterval(asking);
         const said = parse(message.data);
-        if (said && counts(said)) {
+        if (said?.event === 'onError' && NOT_IN_A_PAGE.includes(said.info)) {
             stop();
-            heard();
+            refused();
         }
     };
     const stop = () => {
@@ -109,7 +70,7 @@ function onceSaid(
     return stop;
 }
 
-function parse(data: unknown): Said | null {
+function parse(data: unknown): { event?: unknown; info?: unknown } | null {
     try {
         return JSON.parse(String(data));
     } catch {

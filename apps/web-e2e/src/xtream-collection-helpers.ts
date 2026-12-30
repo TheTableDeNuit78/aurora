@@ -96,7 +96,7 @@ export async function interceptCollidingXtreamItems(
     };
 
     // Fixtures may include remote artwork. Keep this regression fully local.
-    await page.route(/^https:\/\//, (route) => route.abort());
+    await page.route('https://**', (route) => route.abort());
     await page.route('**/localhost:3000/xtream**', async (route) => {
         const action = new URL(route.request().url()).searchParams.get(
             'action'

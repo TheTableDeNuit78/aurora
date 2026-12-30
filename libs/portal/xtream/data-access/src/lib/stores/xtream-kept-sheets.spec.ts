@@ -151,10 +151,6 @@ describe('XtreamKeptSheets (C145 d1, after a restart)', () => {
         const key = xtreamDetailsAnswerKey('series', 'p', '7');
         expect(setUp({}).answers.ready?.(key)).toBeUndefined();
         TestBed.resetTestingModule();
-        // The page hears of each answer, and keeps none (4.25).
-        const page = setUp({ keepDetailAnswer: jest.fn() });
-        expect(page.answers.ready?.(key)).toBeUndefined();
-        TestBed.resetTestingModule();
 
         const warn = jest
             .spyOn(console, 'warn')

@@ -9,7 +9,6 @@ import { TestBed } from '@angular/core/testing';
 import { PHONE_CALM } from '@iptvnator/services';
 import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { AccountFullCheckService } from './account-full-check.service';
-import { FilmAtPressService } from '../vod-details/film-at-press.service';
 import { askPlaceAhead, askPlaceAheadOf } from './ask-place-ahead';
 
 const PLAYLIST = {
@@ -74,7 +73,6 @@ describe('askPlaceAhead (5-LECTEUR-F5)', () => {
     };
 
     beforeEach(() => askAhead.mockReset());
-    afterEach(() => jest.useRealTimers());
 
     it('asks once, when the fiche has something to start', () => {
         // The real one reads what this app downloads: never followed.
@@ -150,36 +148,6 @@ describe('askPlaceAhead (5-LECTEUR-F5)', () => {
         reach('app-channel-list-item b');
         expect(askChannelAhead).toHaveBeenCalledTimes(4);
         expect(askAhead).not.toHaveBeenCalled();
-
-        // 4.77: a finger that scrolls asks nothing; one that lifts, or
-        // stays, asks once; the mouse as it arrives, not as it clicks.
-        jest.useFakeTimers();
-        const touch = (type: string) =>
-            (fixture.nativeElement as HTMLElement)
-                .querySelector('mat-card')
-                ?.dispatchEvent(
-                    Object.assign(new Event(type, { bubbles: true }), {
-                        pointerType: 'touch',
-                    })
-                );
-        touch('pointerover');
-        touch('pointercancel');
-        jest.advanceTimersByTime(1000);
-        expect(askChannelAhead).toHaveBeenCalledTimes(4);
-        touch('pointerover');
-        touch('pointerup');
-        expect(askChannelAhead).toHaveBeenCalledTimes(5);
-        touch('pointerover');
-        jest.advanceTimersByTime(50);
-        touch('pointerup');
-        expect(askChannelAhead).toHaveBeenCalledTimes(6);
-        reach('mat-card');
-        reach('mat-card', 'pointerup');
-        expect(askChannelAhead).toHaveBeenCalledTimes(7);
-        touch('pointerover');
-        fixture.destroy();
-        jest.advanceTimersByTime(1000);
-        expect(askChannelAhead).toHaveBeenCalledTimes(7);
     });
 
     // 5-VITRINE-PLACE-DEMANDEE-AVANT-LE-CLIC-F5: « Lire » on a showcase
@@ -211,55 +179,5 @@ describe('askPlaceAhead (5-LECTEUR-F5)', () => {
         ask({ _id: 'm3u', title: 'Une liste' });
         ask();
         expect(askAhead.mock.calls.slice(1)).toEqual([[null], [null]]);
-    });
-
-    // 5-ACCUEIL-LIRE-UN-FILM-DE-LA-VITRINE-129MS-F4
-    it('on the PC, asks the film of the button as it goes down, before the places of its account', () => {
-        const told: string[] = [];
-        const tell =
-            (what: string) =>
-            (_: unknown, id = '') =>
-                void told.push(`${what}${id}`);
-        TestBed.configureTestingModule({
-            providers: [
-                {
-                    provide: AccountFullCheckService,
-                    useValue: { askAhead: tell('places') },
-                },
-                {
-                    provide: FilmAtPressService,
-                    useValue: { look: tell('look '), press: tell('press ') },
-                },
-                { provide: PHONE_CALM, useValue: signal(false) },
-            ],
-        });
-        const { id, ...account } = PLAYLIST;
-        const mine = { ...account, _id: id, title: 'Mon compte' };
-        const ask = (pressed: boolean, playlist: object = mine) =>
-            askPlaceAheadOf(
-                TestBed.inject(Injector),
-                playlist as PlaylistMeta,
-                { id: 42, pressed }
-            );
-        const page = window as unknown as { electron?: unknown };
-        // The phone app and a browser: the places alone, as before.
-        ask(true);
-        page.electron = {};
-        try {
-            ask(false);
-            ask(true);
-            // A list without an account.
-            ask(true, { _id: 'm3u', title: 'Une liste' });
-        } finally {
-            delete page.electron;
-        }
-        expect(told).toEqual([
-            'places',
-            'places',
-            'look 42',
-            'press 42',
-            'places',
-            'places',
-        ]);
     });
 });

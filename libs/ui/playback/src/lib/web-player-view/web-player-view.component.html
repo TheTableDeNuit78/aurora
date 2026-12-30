@@ -49,9 +49,8 @@
 
 @if (reconnecting()) {
     <app-web-player-reconnecting
-        [channelDown]="cuts.channelDown()"
-        [channelOffline]="cuts.channelOffline()"
-        [stoppable]="cuts.channelAwaited()"
+        [channelDown]="channelDown()"
+        [stoppable]="channelAwaited()"
         (stopRequested)="stopAwaitingChannel()"
     />
 }
@@ -61,8 +60,6 @@
         [diagnostic]="issue"
         [recommendations]="recommendations()"
         [playback]="resolvedPlayback()"
-        [live]="resolvedIsLive()"
-        [startTime]="effectiveStartTime()"
         [isDesktop]="runtime.isElectron"
         [playbackExternallyTransferable]="playbackExternallyTransferable()"
         [alternativeSources]="alternativeSources()"

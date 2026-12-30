@@ -1,71 +1,71 @@
 {
- "source": "ae0bdb5736d849b9489de0b8b3aa038c220fd538",
+ "source": "ca48e3ab97972644dff44ac8df84c53572a51169",
  "lots": [
   "commit",
   "petits.json",
   "mesure-e2e.json"
  ],
- "base": "7375ba033eb21afbcfef2c6783fb52130889e7f6",
+ "base": "e5d5e6ea6d99dfeb0987211c436db90245006495",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecture-reduit-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-lecteur-reduit-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
     "sonde-mesures.png",
-    "lecture-planche.png"
+    "lecteur-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecture-reduit-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-lecteur-reduit-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
    "images": [
     "sonde-mesures.png",
-    "lecture-planche.png"
+    "lecteur-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecture-reduit-3.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-lecteur-reduit-3.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 3,
    "images": [
     "sonde-mesures.png",
-    "lecture-planche.png"
+    "lecteur-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecture-reduit-4.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-lecteur-reduit-4.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 4,
    "images": [
     "sonde-mesures.png",
-    "lecture-planche.png"
+    "lecteur-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecture-reduit-5.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-lecteur-reduit-5.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 5,
    "images": [
     "sonde-mesures.png",
-    "lecture-planche.png"
+    "lecteur-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecture-reduit-6.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-lecteur-reduit-6.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 6,
    "images": [
     "sonde-mesures.png",
-    "lecture-planche.png"
+    "lecteur-planche.png"
    ]
   }
  ],

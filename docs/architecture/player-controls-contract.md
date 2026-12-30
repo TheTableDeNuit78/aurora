@@ -47,12 +47,10 @@ button or status line in the shared controls names a recording.
 ## Diagnostics And Recovery Ownership Boundary
 
 The diagnostic panel publishes a bubbling `iptvnator:playback-issue` DOM event
-after rendering each issue: its bounded `code`, and what the phone app needs to
-hand the video to another player (the `url`, the `title`, and `startTime`, the
-second « Réessayer » starts again from, 0 for a channel). The `url` carries the
-account's password: nothing may log this event. Both shells use format/decode
-codes for their offer of another app without treating network failures as
-unsupported media.
+after rendering each issue, with only its bounded `code` in the detail. It contains
+no stream URL or provider credentials; the TV
+shell uses format/decode codes for its offer of another app without treating
+network failures as unsupported media.
 Delayed native media errors retain the media element, source and load-attempt
 identity. Removal, replacement, a changed source or another `loadstart` discards
 that error before it can offer recovery for a newer playback attempt.
@@ -739,17 +737,7 @@ panel itself (`tabindex="-1"`), so the next Tab reaches its first control
 Touch has neither hover nor a `C` key, so the tap path above is its way in:
 the handler is bound to `pointerup`, not `pointerdown`, so the hot zone is
 still the tap's click target and the click that follows dies on it instead
-of reaching the video.
-A phone (`isTouchPhone()`) under the shared controls has no zone at all: the
-strip took the taps meant for the picture (the double tap that goes back 10 s)
-and nothing said it was there. `FullscreenPanelOpener`, provided together with
-`WEB_PLAYER_SHARED_CONTROLS`, links the two siblings: the panel offers its
-list there while it is active, and the controls draw it as the first button of
-their corner (`ControlsTopChrome.sideList`), counted in `cornerButtons` so the
-title and the phone's lock stand clear of it. The lock hides while the panel is
-open: held upright, it stood on the panel's close button. Without the shared
-controls there is no button, and the zone stays.
-The panel closes when the mouse leaves it for
+of reaching the video. It closes when the mouse leaves the panel for
 `CHANNEL_PANEL_CLOSE_GRACE_MS` (1 s) — but only once the pointer has engaged
 with the panel: a hover-opened panel counts as engaged from the start, while
 a `C`-opened one ignores the mouse roaming over the video until it has

@@ -891,54 +891,6 @@ test('the audio relay ffmpeg binary is unpacked and shipped as a runtime depende
     );
 });
 
-// The app can be downloaded by anyone (C732, 28 Dec 2026): IPTVnator's licence
-// asks for its notice in every copy, and FFmpeg's (GPL 3, 6 d) for clear
-// directions to its source code.
-test('the package carries the notices it owes, and they name the ffmpeg it ships', async () => {
-    const workspace = join(currentDir, '..', '..');
-    const builderRequire = createRequire(require.resolve('electron-builder'));
-    const { copyFiles, getFileMatchers } = builderRequire(
-        'app-builder-lib/out/fileMatcher'
-    );
-    const app = fs.mkdtempSync(join(os.tmpdir(), 'aurora-notices-'));
-    try {
-        await copyFiles(
-            getFileMatchers(electronBuilderConfig, 'extraFiles', app, {
-                macroExpander: (text) => text,
-                customBuildOptions: electronBuilderConfig.win,
-                globalOutDir: join(workspace, 'dist', 'executables'),
-                defaultSrc: workspace,
-            })
-        );
-        const shipped = (name) => fs.readFileSync(join(app, name), 'utf8');
-        assert.deepEqual(fs.readdirSync(app).sort(), [
-            'LICENSE.md',
-            'THIRD-PARTY-NOTICES.txt',
-        ]);
-        assert.match(shipped('LICENSE.md'), /Copyright \(c\) 2019-2026 4gray/);
-        const notices = shipped('THIRD-PARTY-NOTICES.txt');
-        const ffmpeg = dirname(require.resolve('ffmpeg-static/package.json'));
-        const { RELEASE } = require(join(ffmpeg, 'win32-x64.js'));
-        const lines = notices.split(/\r?\n/);
-        const build = 'https://github.com/GyanD/codexffmpeg/releases/tag';
-        for (const line of [
-            `2. FFmpeg ${RELEASE.version} - GNU General Public License, version 3`,
-            `The build itself: ${build}/${RELEASE.version}`,
-        ])
-            assert.ok(lines.includes(line), line);
-        // Its maker's own words, laid beside it by its install.
-        const readme = join(ffmpeg, 'ffmpeg.exe.README');
-        if (fs.existsSync(readme)) {
-            const [, source] = /^Source Code: (\S+)/m.exec(
-                fs.readFileSync(readme, 'utf8')
-            );
-            assert.ok(notices.includes(source), source);
-        }
-    } finally {
-        fs.rmSync(app, { recursive: true, force: true });
-    }
-});
-
 test('embedded MPV native payload is owned exclusively by afterPack outside app.asar', () => {
     assert.ok(
         electronBuilderConfig.files.includes(

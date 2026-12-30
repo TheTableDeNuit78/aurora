@@ -80,17 +80,6 @@ interface PlatformRun {
     readonly state: 'loading' | 'ready' | 'error';
 }
 
-/** A platform asked for before TMDB names them waits no longer. */
-const LISTED_WITHIN_MS = 8000;
-
-export interface XtreamPlatforms extends PortalCatalogPlatforms {
-    /** The key of the platform chosen, or about to be. */
-    readonly wanted: Signal<string | null>;
-    /** Chooses it at once where the row offers it, else once TMDB names it. */
-    chooseOnceListed(key: string): void;
-    restore(): void;
-}
-
 /**
  * The catalogue's rows of these titles, each with its place in their order:
  * every copy of a title, by its French name, else by its original one.
@@ -125,7 +114,7 @@ export function rankPlatformTitles(
  */
 export function createXtreamPlatforms(
     store: XtreamPlatformsStore
-): XtreamPlatforms {
+): PortalCatalogPlatforms & { restore(): void } {
     const source = inject(PlatformTitlesService);
     const logger = createLogger('XtreamPlatforms');
     const kind = computed<PlatformKind | null>(() => {
@@ -144,10 +133,6 @@ export function createXtreamPlatforms(
         return lists()[of] ?? lastPlatforms(of);
     });
     const run = signal<PlatformRun | null>(null);
-    /** Asked for before the platforms are known. */
-    const awaited = signal<{ kind: PlatformKind | null; key: string } | null>(
-        null
-    );
     /** The run on show: the store drops its filter when the tab changes. */
     const shown = computed(() => {
         const current = run();
@@ -231,66 +216,33 @@ export function createXtreamPlatforms(
                 lists.update((known) => ({ ...known, [of]: platforms }));
                 keepPlatforms(of, platforms);
             },
-            (error) => {
-                logger.warn('TMDB gave no platform', error);
-                awaited.set(null);
-            }
+            (error) => logger.warn('TMDB gave no platform', error)
         );
-    });
-
-    const offeredOf = (key: string | null) =>
-        offered().find((own) => own.key === key);
-    const choose = (key: string | null): void => {
-        awaited.set(null);
-        const of = kind();
-        const platform = offeredOf(key);
-        if (!of || !platform) {
-            run.set(null);
-            store.setPlatformFilter(null);
-            return;
-        }
-        if (shown()?.platform.key === key) return;
-        store.setPlatformFilter({ key: platform.key, ranks: new Map() });
-        void ask({
-            platform,
-            kind: of,
-            titles: [],
-            nextBatch: 0,
-            more: false,
-            state: 'loading',
-        });
-    };
-    effect(() => {
-        const wish = awaited();
-        if (!wish) return;
-        const of = kind();
-        // On another screen since: it was not asked for there.
-        const isHere = of !== null && of === wish.kind;
-        // Those of the last visit do not name it: TMDB may.
-        if (isHere && !lists()[of] && !offeredOf(wish.key)) return;
-        untracked(() => choose(isHere ? wish.key : null));
     });
 
     return {
         options: offered,
         chosen: computed(() => shown()?.platform ?? null),
-        choose,
-        wanted: computed(() => awaited()?.key ?? shown()?.platform.key ?? null),
-        chooseOnceListed(key: string): void {
-            const wish = { kind: kind(), key };
-            awaited.set(wish);
-            // No way out of it shows until then: a slow network must not hold
-            // the whole list back.
-            setTimeout(
-                () => awaited.update((now) => (now === wish ? null : now)),
-                LISTED_WITHIN_MS
-            );
+        choose(key: string | null): void {
+            const of = kind();
+            const platform = of && offered().find((own) => own.key === key);
+            if (!of || !platform) {
+                run.set(null);
+                store.setPlatformFilter(null);
+                return;
+            }
+            if (shown()?.platform.key === key) return;
+            store.setPlatformFilter({ key: platform.key, ranks: new Map() });
+            void ask({
+                platform,
+                kind: of,
+                titles: [],
+                nextBatch: 0,
+                more: false,
+                state: 'loading',
+            });
         },
-        searching: computed(
-            () =>
-                (awaited() !== null && source.available()) ||
-                (shown()?.state === 'loading' && empty())
-        ),
+        searching: computed(() => shown()?.state === 'loading' && empty()),
         appending: computed(() => shown()?.state === 'loading' && !empty()),
         failed: computed(() => shown()?.state === 'error' && empty()),
         appendFailed: computed(() => shown()?.state === 'error' && !empty()),

@@ -42,9 +42,6 @@ export const NEW_TITLES_SIZES = {
     gap: 16,
     /** Under a poster (2/3): 6px, and one line of its name. */
     name: 6 + 17,
-    // On a phone (`xtream-new-titles-page-phone.scss`, `grid-list-phone.scss`).
-    phoneSides: 2 * 16,
-    phoneAbove: 8 + 30 + 24 + 18 + 13,
     phoneCover: 104,
     phoneGap: 10,
 } as const;
@@ -68,13 +65,11 @@ export function newTitlesOnScreen(
     let card = cover > 0 ? cover : sizes.cover;
     if (phone) card = Math.min(card, sizes.phoneCover);
     const gap = phone ? sizes.phoneGap : sizes.gap;
-    const sides = phone ? sizes.phoneSides : sizes.sides;
-    const above = phone ? sizes.phoneAbove : sizes.above;
-    const columns = Math.floor((width - sides + gap) / (card + gap));
+    const columns = Math.floor((width - sizes.sides + gap) / (card + gap));
     const row = card * 1.5 + sizes.name + gap;
     const rows = scrolled
         ? Math.ceil(height / row) + 1
-        : Math.ceil((height - above) / row);
+        : Math.ceil((height - sizes.above) / row);
     return Math.max(1, columns) * Math.max(1, rows);
 }
 

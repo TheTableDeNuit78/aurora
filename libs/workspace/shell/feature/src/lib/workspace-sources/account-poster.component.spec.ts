@@ -520,8 +520,8 @@ describe('AccountPosterComponent (T19 Comptes)', () => {
             element.querySelector<HTMLButtonElement>(
                 '[data-test-id="account-takeover"]'
             );
-        // No other Xtream account, or a page that does not hold his things:
-        // nothing, even where it prepares its catalogue.
+        // No other Xtream account, an open one that is not, or a phone's app,
+        // which prepares its catalogue too but has no base to write in: nothing.
         for (const none of [
             { ...inputs, others: [stalker] },
             { ...inputs, canTakeOver: false, canPrepare: true },

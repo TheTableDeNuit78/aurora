@@ -2,7 +2,7 @@ import {
     hlsReloadDelayMs,
     LIVE_MAX_NETWORK_ATTEMPTS,
     REFUSED_SOURCE_MAX_ATTEMPTS,
-} from './hls-fatal-decision';
+} from './hls-fatal-recovery';
 import {
     decideMpegTsLiveRecovery,
     MPEGTS_STABLE_PLAYBACK_MS,

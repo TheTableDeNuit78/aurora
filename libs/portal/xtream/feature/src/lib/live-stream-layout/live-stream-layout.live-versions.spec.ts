@@ -225,12 +225,9 @@ describe('Direct plays the version that plays, for a channel that just failed', 
         expect(component.activePlayback()?.streamUrl).toBe(urlOf(hd.xtream_id));
         // Filed in another category: the one of its line stays.
         expect(xtreamStore.setSelectedCategory).not.toHaveBeenCalledWith(2);
-        expect(
-            JSON.parse(localStorage.getItem('aurora-live-versions') ?? 'null')
-        ).toEqual([
-            ['fr|france 2', 'fr - france 2 hd'],
-            { channel: 'fr|france 2', at: expect.any(Number) },
-        ]);
+        expect(localStorage.getItem('aurora-live-versions')).toBe(
+            JSON.stringify([['fr|france 2', 'fr - france 2 hd']])
+        );
         const shown = () =>
             component
                 .playerVersions()

@@ -9,7 +9,6 @@ import {
     normalizeDashboardRailOrder,
     normalizeDashboardRailsSettings,
     normalizeEpgOffsetMinutes,
-    normalizePhoneUpdatePeriod,
     normalizePreferredTrackLanguage,
     normalizeStartPictureFormat,
     normalizeStartupWindowMode,
@@ -63,8 +62,6 @@ export const DEFAULT_SETTINGS = {
     showFrenchContentOnly: true,
     // « Nouveautés » (C369 1 d): the hour, today's rhythm while in use.
     xtreamUpdatePeriod: '1h',
-    // The phone app's own (4.43): once a day, 83 MB each time.
-    phoneUpdatePeriod: '24h',
     showLiveSectionTitles: false,
     // Idea 44: a channel's HD, FHD, 4K and HEVC on one line of Direct.
     oneLinePerChannel: true,
@@ -241,13 +238,6 @@ export function normalizeSettingsPatch(
                   ),
               }
             : {}),
-        ...('phoneUpdatePeriod' in settings
-            ? {
-                  phoneUpdatePeriod: normalizePhoneUpdatePeriod(
-                      settings.phoneUpdatePeriod
-                  ),
-              }
-            : {}),
         ...('barOrder' in settings
             ? { barOrder: normalizeBarOrder(settings.barOrder) }
             : {}),
@@ -344,9 +334,6 @@ export function snapshotSettings(current: Settings) {
             ),
             xtreamUpdatePeriod: normalizeXtreamUpdatePeriod(
                 current.xtreamUpdatePeriod
-            ),
-            phoneUpdatePeriod: normalizePhoneUpdatePeriod(
-                current.phoneUpdatePeriod
             ),
             epgOffsetMinutes: normalizeEpgOffsetMinutes(
                 current.epgOffsetMinutes

@@ -12,9 +12,8 @@ app-dialog-shell {
     // An opener without a `maxHeight` leaves the pane unbounded, so the
     // shell caps itself at the viewport minus the preset's margins and the
     // surface borders; only the body scrolls. A pane limit tighter than
-    // this reaches the shell through the chain below. The room of a phone's
-    // time is not the dialog's (`styles.scss`; 0 on the PC).
-    max-height: calc(100vh - 34px - env(safe-area-inset-top, 0px));
+    // this reaches the shell through the chain below.
+    max-height: calc(100vh - 34px);
 
     // The shell draws its own section paddings and headline. Material's
     // paddings, text sizes and the 40px headline strut are overridden on

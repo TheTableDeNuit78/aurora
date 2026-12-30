@@ -41,7 +41,7 @@ async function posee(page: Page) {
 }
 
 async function bienvenue(page: Page, adresse = '/workspace/dashboard') {
-    await page.route(/^https:\/\//, (route) => route.abort());
+    await page.route('https://**', (route) => route.abort());
     await page.goto(adresse);
     const bloc = page.getByTestId('welcome-account');
     await expect(bloc).toBeVisible({ timeout: 30_000 });
@@ -160,9 +160,7 @@ test.describe('@telephone la Bienvenue au téléphone tenu debout', () => {
             const c = await boite(cadenas);
             expect(c.y + c.height).toBeLessThanOrEqual(barreDuBas.y + 1);
 
-            // La sauvegarde mène aux Réglages > Sauvegarde, cachée au téléphone
-            // dans un navigateur ; l'app, elle, l'offre
-            // (aurora-telephone-reglages-section.e2e.ts).
+            // La sauvegarde mène aux Réglages > Sauvegarde, cachée au téléphone.
             await expect(
                 page.getByTestId('welcome-restore-backup')
             ).toBeHidden();

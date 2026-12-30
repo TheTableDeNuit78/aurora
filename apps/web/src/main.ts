@@ -6,7 +6,6 @@ import { appConfig, getInitialLanguage } from './app/app.config';
 import { applyEarlyTheme } from './app/early-theme';
 import { dropSplash, shouldPlayStartupIntro } from './app/intro/intro-gate';
 import {
-    leftSourceConnection,
     prepareSourceConnection,
     sourceConnection,
 } from '@iptvnator/services/source-sync/connection';
@@ -26,11 +25,8 @@ import {
 pinBaseHref(document);
 // The first frame in Aurora's colours and typeface (`early-theme.ts`).
 applyEarlyTheme(window);
-// The mobile app asks its PC for nothing (4.51), nor joins one: a page served
-// by the PC does.
-const pcPage = !window.electron && !('AuroraPhone' in window);
 // The PC's copied address pasted into this open tab joins too (T3).
-if (pcPage) reloadOnQrCode(window);
+if (!window.electron) reloadOnQrCode(window);
 
 const restoredHref = resolveRestoredRendererRoute(
     window.location.href,
@@ -67,15 +63,11 @@ const phoneFilm =
         : undefined;
 
 // The phone app's copy of what the page keeps (`SettingsCopy.java`): put back
-// before anything opens a database, when Android emptied the page. With it, the
-// pictures whose site moved (4.66), before the first one is asked.
+// before anything opens a database, when Android emptied the page.
 const phoneCopy =
     'AuroraPhone' in window
         ? import('./app/phone-copy')
-              .then(({ openPhoneCopy, showMovedPictures }) => {
-                  showMovedPictures(window);
-                  return openPhoneCopy(window);
-              })
+              .then(({ openPhoneCopy }) => openPhoneCopy(window))
               .catch(() => undefined)
         : undefined;
 
@@ -91,10 +83,7 @@ Promise.all([
     rendererRecovery,
     registerAppDateLocale(getInitialLanguage()),
     // A phone that scanned the PC's QR joins it first (T3, C237 a).
-    (pcPage
-        ? pairFromQr(window, window.__IPTVNATOR_CONFIG__?.BACKEND_URL)
-        : Promise.resolve(false)
-    ).then(() =>
+    pairFromQr(window, window.__IPTVNATOR_CONFIG__?.BACKEND_URL).then(() =>
         prepareSourceConnection(window.__IPTVNATOR_CONFIG__?.BACKEND_URL)
     ),
 ])
@@ -118,18 +107,8 @@ Promise.all([
     )
     .then((appRef) => {
         // Favourites, history and Continue watching with the PC (C238 a).
-        if (pcPage && localStorage.getItem(QR_SYNC_PENDING_KEY))
+        if (localStorage.getItem(QR_SYNC_PENDING_KEY))
             void enableSyncAfterQr(localStorage, syncLoaders(appRef.injector));
-        // What the phone app hands the page: one load, whatever it hears.
-        if ('AuroraPhone' in window)
-            void import('./app/services/phone-app.lazy').then(
-                ({ hearPhoneApp }) => hearPhoneApp(window, appRef.injector)
-            );
-        // The mobile app linked before 4.52: what it shared stays with it.
-        if (leftSourceConnection())
-            void import('./app/leave-pc').then(({ leavePc }) =>
-                leavePc(syncLoaders(appRef.injector))
-            );
         // What an Aurora of before kept of the titles that did not answer.
         void import('./app/forget-muted-titles').then(({ forgetMutedTitles }) =>
             forgetMutedTitles(localStorage)
@@ -142,7 +121,7 @@ Promise.all([
             );
         // C277 b1, idea 122: « Retirer de ton accueil » and his lists of
         // titles, shared with the PC's server.
-        if (pcPage)
+        if (!window.electron)
             void Promise.all([
                 import('./app/services/aurora-lists-sync'),
                 import('./app/services/source-sync.lazy'),
@@ -156,7 +135,7 @@ Promise.all([
         // What the phone reads, told to the PC's server, so the PC's
         // downloads wait while it reads (T3, step 5); and the films cut
         // while the PC was out of reach (C647 B).
-        if (pcPage)
+        if (!window.electron)
             void Promise.all([
                 import('./app/services/aurora-playing-report'),
                 import('./app/services/playback-cut-report'),

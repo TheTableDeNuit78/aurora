@@ -216,6 +216,7 @@ describe('createCatalogShowcaseToolbar', () => {
             chosenId: signal<string | null>(null),
             count: signal(1),
             choose: jest.fn(),
+            openList: jest.fn(),
         };
         const giveBack = layout.lendCategories(lent);
         expect(toolbar.categories()).toBe(lent);

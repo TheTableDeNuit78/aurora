@@ -44,7 +44,6 @@ export function createHostedPcStops() {
     let lost: AuroraElsewhereStop[] = [];
     let seen: AuroraOthersSeen[] = [];
     let worker: PcStopsWorker | undefined;
-    let changed: () => void = () => undefined;
     const message = () =>
         ({
             pcStops: [...stops, ...downloadsEnded()]
@@ -81,12 +80,6 @@ export function createHostedPcStops() {
                     : parseAuroraPlayingUrls(players)
             );
             worker?.postMessage(message());
-            changed();
-        },
-        /** The same for his other devices, by his backup (`pc-live.ts`). */
-        now: message,
-        onChange(listener: () => void): void {
-            changed = listener;
         },
         /** The server is ready: it takes them at once. */
         attach(process: PcStopsWorker): void {

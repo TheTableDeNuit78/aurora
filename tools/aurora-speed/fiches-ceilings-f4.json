@@ -153,6 +153,17 @@
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; l'écart des animations passe de 22 à 26 parce que le temps sans elles a baissé davantage : avec elles, la limite baisse de 63 à 62 (28 déc. 2026)"
         },
         {
+            "nom": "Fiche d’une série, ouvrir une autre série de qui l’a créée, la 1re fois, tout affiché",
+            "ligne": 53,
+            "ecran": "createur-ouvrir",
+            "tour": 1,
+            "mesure": "complet",
+            "coutMax": 53,
+            "reduitMax": 550,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 04:24, la fiche entière : normal 517 (457–638), sans animations 471 (417–539) ; la suite courte, exe 576c145707, 2026-12-25 10:00 : normal 417 (414–509), sans animations 384 (332–412) ; avant, exe edfa57931c, 2026-12-24 03:12 : sans animations 603 (467–622)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; relevé de 448 à 550 le 26 déc. 2026, 05:08 : 448 venait de la suite courte, qui joue moins de gestes avant lui ; ce temps est la réponse du fournisseur et ses affiches, l’écran est là à 22 ms ; l’ancien code (603) tombe encore"
+        },
+        {
             "nom": "Fiche d’une série, ouvrir une autre série de qui l’a créée",
             "ligne": 53,
             "ecran": "createur-ouvrir",
@@ -392,11 +403,6 @@
             "nom": "Fiche d’un film, filtrer ses versions, tout affiché",
             "ecran": "versions-disponibles",
             "raison": "l’attente du fournisseur, pas l’app : 136 ms le 24 déc. 2026, 301 le 26 (04:24), 589 le 28 (05:25) ; il ne confirme rien (« Disponibilité non confirmée », les quatre versions gardées, passage-1-versions-disponibles.png), et un verdict inconnu ne se garde pas : chaque clic redemande ; l’écran, lui, répond en 1 à 2 ms, et son plafond reste"
-        },
-        {
-            "nom": "Fiche d’une série, ouvrir une autre série de qui l’a créée, la 1re fois, tout affiché",
-            "ecran": "createur-ouvrir",
-            "raison": "la réponse du fournisseur et ses affiches, pas l’app : 384 ms le 25 déc. 2026, 471 le 26, 612 le 28 ; le 29, l’une après l’autre contre le même fournisseur, l’app du 26 (73f97395e9) dépasse 848 ms sans animations (la réponse n’était pas là quand la sonde s’est arrêtée) et celle du jour (913a82213a) en fait 611 ; l’écran, lui, a sa limite (36), qui reste ; l’attente de 150 ms ôtée le 25 garde son essai (xtream-kept-sheets.spec.ts)"
         }
     ]
 }

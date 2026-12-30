@@ -1,7 +1,5 @@
 // La 4, 22 déc. 2026 — « Reprendre » un téléchargement en pause, sur la fiche d'un film et sur la ligne d'un épisode (ligne 57 de l'inventaire,
 // 5-REPRENDRE-TELECHARGEMENT-AU-CLIC-F4), dans L'EXE, sur le bureau caché. Le banc de ../gestes-lecture : la copie du profil branchée sur ce PC.
-// Et, depuis le 26 déc. 2026 (la 8, 5-PLAFOND-TELECHARGER-NEUF-F4) : « Télécharger » lui-même, puis la pause, l'ordre, « Annuler » et « Réessayer »
-// de la page Téléchargements (ligne 125).
 // Mesuré : du clic au bouton qui ne dit plus « Reprendre ». Le faux fournisseur est une adresse chiffrée : l'app n'a aucun nom à chercher sur le réseau,
 // qui était la grosse part de l'attente. L'« avant » d'ici est donc un MINIMUM ; le plafond, lui, ne dépend pas du réseau.
 //   node sonde.cjs <port de l'exe> <sortie.json> [--sans-animations]      le port du faux fournisseur : SPEED_PROVIDER_PORT
@@ -37,17 +35,6 @@ const SUITE = [
         onglet: onglet('movies'),
         fiche: TELECHARGER,
         telecharger: TELECHARGER,
-        lancer: {
-            geste: 'film-dl-lancer',
-            ligne: 57,
-            nom: 'Fiche, télécharger un film',
-        },
-        anneau: {
-            geste: 'film-dl-anneau',
-            ligne: 57,
-            nom: 'Fiche, télécharger un film, jusqu’à son anneau',
-            repere: T('vod-download-progress'),
-        },
         geste: 'film-dl-reprendre',
         ligne: 57,
         nom: 'Fiche, reprendre le téléchargement d’un film',
@@ -58,11 +45,6 @@ const SUITE = [
         onglet: onglet('series'),
         fiche: EPISODE,
         telecharger: EPISODE_TELECHARGER,
-        lancer: {
-            geste: 'episode-dl-lancer',
-            ligne: 57,
-            nom: 'Fiche, télécharger un épisode',
-        },
         geste: 'episode-dl-reprendre',
         ligne: 57,
         nom: 'Fiche, reprendre le téléchargement d’un épisode',
@@ -70,53 +52,9 @@ const SUITE = [
         parti: EPISODE_EN_PAUSE,
     },
 ];
-const ligneDe = (id) => `[data-test-id="download-queue-item-${id}"]`;
-const action = (id, nom) => `${ligneDe(id)} [data-test-action="${nom}"]`;
-/** Dans Téléchargements, sur la ligne du film `id` ; `etats` : ce que le moteur doit dire ensuite, l'écran ne suffit pas. */
-const FILE = [
-    {
-        geste: 'file-dl-pause',
-        nom: 'Téléchargements, mettre en pause',
-        bouton: 'pause',
-        effet: (id) => ({ vu: action(id, 'resume') }),
-        etats: ['paused'],
-    },
-    {
-        geste: 'file-dl-ordre',
-        nom: 'Téléchargements, descendre un titre d’un rang',
-        bouton: 'move-down',
-        // Le premier titre de « En cours » n'est plus le même.
-        effet: () => ({
-            change: '[data-test-id="downloads-active-section"] .download-queue__title',
-        }),
-        etats: ['paused'],
-    },
-    {
-        geste: 'file-dl-annuler',
-        nom: 'Téléchargements, annuler',
-        bouton: 'cancel',
-        effet: (id) => ({ parti: action(id, 'cancel') }),
-        etats: ['canceled'],
-    },
-    {
-        geste: 'file-dl-reessayer',
-        nom: 'Téléchargements, réessayer',
-        bouton: 'retry',
-        effet: (id) => ({ parti: action(id, 'retry') }),
-        etats: ['queued', 'downloading'],
-    },
-].map((e) => ({ ligne: 125, ...e }));
 const TETE = {
-    gestes: [
-        TEMOIN,
-        ...SUITE.flatMap(({ lancer, anneau, ...e }) => [
-            lancer,
-            ...(anneau ? [anneau] : []),
-            e,
-        ]),
-        ...FILE,
-    ],
-    titre: 'Télécharger, « Reprendre », et la file des téléchargements',
+    gestes: [TEMOIN, ...SUITE],
+    titre: '« Reprendre » un téléchargement',
     notes: [
         'Du clic au bouton qui ne dit plus « Reprendre ». Le fournisseur est ce PC, sans nom à chercher sur le réseau : l’« avant » est un minimum.',
     ],
@@ -137,55 +75,6 @@ function refusDe(ligne, base) {
 const liste = (page) => page.evaluate(() => window.electron.downloadsGetList());
 const annuler = (page, id) =>
     page.evaluate((n) => window.electron.downloadsCancel(n), id);
-
-/** Ce téléchargement-là, une fois dans l'un de ces états ; refusé s'il part hors de ce PC. */
-async function attendreCeluiLa(page, base, id, etats) {
-    for (let i = 0; i < 100; i++) {
-        const ligne = (await liste(page)).find((l) => l.id === id);
-        const refus = ligne && refusDe(ligne, base);
-        if (refus) {
-            await annuler(page, id);
-            throw new Error(refus);
-        }
-        if (ligne && etats.includes(ligne.status)) return;
-        await pause(200);
-    }
-    throw new Error(
-        `le téléchargement n’est jamais « ${etats.join(' » ni « ')} »`
-    );
-}
-
-/** DANS LA PAGE : le premier bouton offert et visible reçoit une marque, pour ne suivre que lui ; vrai s'il y en a un. */
-function marquer(repere) {
-    for (const e of document.querySelectorAll('[data-mesure]'))
-        e.removeAttribute('data-mesure');
-    const e = [...document.querySelectorAll(repere)].find(
-        (x) => !x.disabled && x.getBoundingClientRect().width > 0
-    );
-    e?.setAttribute('data-mesure', 'telecharger');
-    return !!e;
-}
-const MARQUE = '[data-mesure="telecharger"]:enabled';
-
-/** DANS LA PAGE : posé avant le geste, il compte du même clic à ce repère ; `null` : jamais venu en 8 s. */
-function guetter(repere) {
-    window.mesureAnneau = new Promise((ok) => {
-        const auClic = () => {
-            const t0 = performance.now();
-            const tour = () => {
-                const t = performance.now() - t0;
-                if (document.querySelector(repere)) ok(Math.round(t));
-                else if (t > 8000) ok(null);
-                else requestAnimationFrame(tour);
-            };
-            requestAnimationFrame(tour);
-        };
-        document.addEventListener('click', auClic, {
-            capture: true,
-            once: true,
-        });
-    });
-}
 
 /** Le seul téléchargement en cours, une fois qu'il est dans cet état. */
 async function attendreEtat(page, base, etat) {
@@ -228,30 +117,12 @@ async function jouer(page, base, e, tour, noter, sortie) {
     await aller(page, e.onglet, CARTE);
     await aller(page, CARTE, e.fiche, tour - 1);
     // Le bouton attend la fiche entière : grisé jusque-là.
-    await page.waitForFunction(marquer, e.telecharger, { timeout: 25000 });
-    await page.locator(MARQUE).hover({ timeout: 10000 });
-    await pause(1200);
-    if (e.anneau) await page.evaluate(guetter, e.anneau.repere);
-    await mesurerUnGeste(
-        page,
-        { ...e.lancer, sur: MARQUE, parti: MARQUE },
-        tour,
-        noter,
-        sortie
-    );
+    await page
+        .locator(e.telecharger)
+        .and(page.locator(':enabled'))
+        .first()
+        .click({ timeout: 25000 });
     const id = await attendreEtat(page, base, 'downloading');
-    if (e.anneau) {
-        const ms = await page.evaluate(() => window.mesureAnneau);
-        noter({
-            ecran: e.anneau.geste,
-            contenu: ms,
-            complet: ms,
-            longues: [],
-            tour,
-            ligne: e.anneau.ligne,
-            ...(ms === null && { erreur: 'l’anneau n’est jamais venu (8 s)' }),
-        });
-    }
     // Quelques morceaux sur le disque : une vraie reprise, pas un départ.
     await pause(1500);
     if (
@@ -271,54 +142,6 @@ async function jouer(page, base, e, tour, noter, sortie) {
         })
     );
     await annuler(page, id);
-    await pause(1000);
-    return id;
-}
-
-/** La page Téléchargements, le film et l'épisode de ce tour relancés l'un derrière l'autre : l'un avance, l'autre attend. */
-async function laFile(page, base, [film, episode], tour, noter, sortie) {
-    for (const [id, etat] of [
-        [film, 'downloading'],
-        [episode, 'queued'],
-    ]) {
-        await page.evaluate(
-            async (n) =>
-                window.electron.downloadsRetry(
-                    n,
-                    await window.electron.downloadsGetDefaultFolder()
-                ),
-            id
-        );
-        await attendreCeluiLa(page, base, id, [etat]);
-    }
-    await aller(page, onglet('downloads'), T('downloads-tabs'));
-    await aller(page, T('downloads-tab-active'), T('downloads-panel-active'));
-    for (const { bouton, effet, etats, ...e } of FILE) {
-        // Le film en pause, l'épisode est parti : l'ordre ne se change qu'entre deux titres qui attendent.
-        if (bouton === 'move-down') {
-            await attendreCeluiLa(page, base, episode, ['downloading']);
-            await page.evaluate(
-                (n) => window.electron.downloadsPause(n),
-                episode
-            );
-            await attendreCeluiLa(page, base, episode, ['paused']);
-        }
-        // Qui démarre passe devant ceux qui attendent (RUNNING_QUEUE_POSITION) : l'épisode est le premier des deux, seul à pouvoir descendre.
-        const titre = bouton === 'move-down' ? episode : film;
-        const sur = action(titre, bouton);
-        await voir(page, `${sur}:enabled`);
-        await page.locator(sur).first().hover({ timeout: 10000 });
-        await pause(1200);
-        await mesurerUnGeste(
-            page,
-            { ...e, sur, ...effet(titre) },
-            tour,
-            noter,
-            sortie,
-            () => attendreCeluiLa(page, base, titre, etats)
-        );
-    }
-    for (const id of [episode, film]) await annuler(page, id);
     await pause(1000);
 }
 
@@ -374,10 +197,8 @@ async function mesurer(port, sortie, sansAnimations) {
             await aller(page, VERS_LE_TEMOIN.va, VERS_LE_TEMOIN.jusqua);
             await mesurerUnGeste(page, TEMOIN, tour, noter, sortie);
             await pause(700);
-            const titres = [];
             for (const e of SUITE)
-                titres.push(await jouer(page, base, e, tour, noter, sortie));
-            await laFile(page, base, titres, tour, noter, sortie);
+                await jouer(page, base, e, tour, noter, sortie);
         }
         resultat.serveur = await (await fetch(`${base}/mesure`)).json();
     } catch (x) {
@@ -405,18 +226,7 @@ async function mesurer(port, sortie, sansAnimations) {
     process.exit();
 }
 
-module.exports = {
-    SUITE,
-    FILE,
-    TETE,
-    refusDe,
-    EPISODE_TELECHARGER,
-    TELECHARGER,
-    marquer,
-    guetter,
-    jouer,
-    laFile,
-};
+module.exports = { SUITE, TETE, refusDe, EPISODE_TELECHARGER, TELECHARGER };
 
 if (require.main === module) {
     const [port, sortie, option] = process.argv.slice(2);

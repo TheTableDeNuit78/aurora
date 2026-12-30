@@ -93,10 +93,7 @@ describe('AccountTakeoverDialogComponent (idea 159)', () => {
         await fixture.whenStable();
         fixture.detectChanges();
     };
-    async function open(
-        from: readonly PlaylistMeta[] = [OLD],
-        more: object = {}
-    ) {
+    async function open(from: readonly PlaylistMeta[] = [OLD]) {
         TestBed.configureTestingModule({
             imports: [
                 AccountTakeoverDialogComponent,
@@ -104,10 +101,7 @@ describe('AccountTakeoverDialogComponent (idea 159)', () => {
                 TranslateModule.forRoot(),
             ],
             providers: [
-                {
-                    provide: MAT_DIALOG_DATA,
-                    useValue: { to: TO, from, ...more },
-                },
+                { provide: MAT_DIALOG_DATA, useValue: { to: TO, from } },
                 { provide: MatDialogRef, useValue: dialog },
             ],
         }).overrideProvider(MatSnackBar, { useValue: snackBar });
@@ -207,30 +201,6 @@ describe('AccountTakeoverDialogComponent (idea 159)', () => {
         expect(dialog.close).toHaveBeenCalledWith(true);
         events.forEach((name) => window.removeEventListener(name, hear));
         stop();
-    });
-
-    it('in the phone app, asks the phone itself, never a PC (4.69)', async () => {
-        Object.assign(window, { electron: undefined });
-        const phone = {
-            previewTakeover: jest.fn().mockResolvedValue(PREVIEW),
-            applyTakeover: jest.fn().mockResolvedValue(undefined),
-        };
-        await open([OLD], { phone });
-        await settle();
-        expect(phone.previewTakeover.mock.calls).toEqual([['old', 'new']]);
-        take().click();
-        await settle();
-        expect(phone.applyTakeover.mock.calls).toEqual([
-            [
-                'old',
-                'new',
-                [
-                    { type: 'movie', from: 16, to: 506 },
-                    { type: 'movie', from: 14, to: 504 },
-                ],
-            ],
-        ]);
-        expect(dialog.close).toHaveBeenCalledWith(true);
     });
 
     it('reads the account he picks, and drops the answer about the one he left', async () => {

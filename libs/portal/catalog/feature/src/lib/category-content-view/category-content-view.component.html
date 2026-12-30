@@ -140,8 +140,7 @@
                     <!-- T-CATEGORIES-PASTILLES: on a phone held upright, the
                          column's categories as one row of pills between the
                          field and the tools, as its mock. The workspace lends
-                         them there only: the PC draws none. « Catégories (N) »
-                         opens the box at once, as the PC's button below. -->
+                         them there only: the PC draws none. -->
                     @if (showcase.mode() && toolbar.categories(); as cats) {
                         <div
                             class="catalog-category-pills"
@@ -160,9 +159,7 @@
                                     type="button"
                                     class="catalog-toolbar__button"
                                     data-test-id="catalog-category-pills-all-list"
-                                    aria-haspopup="dialog"
-                                    [disabled]="!toolbar.canManageCategories()"
-                                    (click)="toolbar.manageCategories()"
+                                    (click)="cats.openList()"
                                 >
                                     <mat-icon
                                         aria-hidden="true"
@@ -212,16 +209,6 @@
                                 </span>
                             }
                         </div>
-                        <!-- Every French category hidden: the column says it
-                             at its top, which this phone does not show (4.64). -->
-                        @if (cats.notice?.(); as notice) {
-                            <ng-container
-                                *ngComponentOutlet="
-                                    notice.component;
-                                    inputs: notice.inputs
-                                "
-                            />
-                        }
                     }
                     @if (showcase.mode()) {
                         <!-- The tools in one box: on the PC it draws no box

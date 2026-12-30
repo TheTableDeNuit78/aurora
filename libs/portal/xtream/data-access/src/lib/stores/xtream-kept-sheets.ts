@@ -161,18 +161,10 @@ export class XtreamKeptSheets {
         return reading;
     }
 
-    /**
-     * While the sheet's playlist is not read back yet, its reading. Nothing to
-     * wait for in the page: it hears of each answer (`keepDetailAnswer`), and
-     * keeps none.
-     */
+    /** While the sheet's playlist is not read back yet, its reading. */
     restored(key: string): Promise<void> | undefined {
         const playlistId = parseXtreamDetailsAnswerKey(key)?.playlistId;
-        if (
-            !playlistId ||
-            !this.dataSource.getKeptDetailAnswers ||
-            this.read.has(playlistId)
-        )
+        if (!playlistId || !this.keep || this.read.has(playlistId))
             return undefined;
         return this.restore(playlistId);
     }

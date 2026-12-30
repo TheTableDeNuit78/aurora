@@ -1,8 +1,7 @@
 import type { HttpClient } from '@angular/common/http';
 import type { TranslateService } from '@ngx-translate/core';
 import type { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
-import { firstValueFrom, fromEvent, type Observable, takeUntil } from 'rxjs';
-import { isWholeList, listAsItComes } from './phone-xtream-list';
+import { firstValueFrom, fromEvent, takeUntil } from 'rxjs';
 import type { ProviderTargetClient } from './provider-target-client';
 import {
     dismissPassingFailureToast,
@@ -12,7 +11,6 @@ import {
 } from './request-failure-toast';
 import {
     ERROR,
-    phoneApp,
     XTREAM_RESPONSE,
     XtreamCodeActions,
 } from '@iptvnator/shared/interfaces';
@@ -57,8 +55,6 @@ interface PwaErrorResult {
 
 interface XtreamTransport {
     http: HttpClient;
-    /** `fetch` to the backend: an answer read as it comes. */
-    send: (url: string, init: RequestInit) => Promise<Response>;
     proxyUrl: string;
     providerTargets: ProviderTargetClient;
     logger: ReturnType<typeof createLogger>;
@@ -127,17 +123,6 @@ export async function forwardPwaXtreamRequest(
                     },
                 });
                 logPortalDebugRequest(context);
-                if (
-                    phoneApp() &&
-                    isWholeList(payload.params?.action) &&
-                    !payload.macAddress &&
-                    !payload.connectionTest
-                )
-                    return listAsItComes(
-                        `${transport.proxyUrl}/xtream`,
-                        params,
-                        transport.send
-                    ) as Observable<PwaXtreamResponse>;
                 return transport.http.get<PwaXtreamResponse>(
                     `${transport.proxyUrl}/xtream`,
                     {
@@ -211,8 +196,7 @@ export async function forwardPwaXtreamRequest(
             // 3R-TEL-BANDEAU-RESTE-APRES-RETOUR-F5: the PC and its provider
             // answered — a toast that said otherwise goes now.
             dismissPassingFailureToast(transport.snackBar);
-            // Its caller alone has it: posted to the window too, a whole
-            // catalogue was copied at one go, for nobody.
+            window.postMessage(result);
         }
         return result;
     } catch (error: unknown) {
@@ -264,7 +248,7 @@ export async function forwardPwaXtreamRequest(
  *   for the logs and the callers.
  */
 function openXtreamFailureToast(
-    transport: Pick<XtreamTransport, 'snackBar' | 'translate'>,
+    transport: XtreamTransport,
     failure: unknown,
     normalizedMessage: string
 ): void {
@@ -276,26 +260,6 @@ function openXtreamFailureToast(
             transport.translate.instant('PORTALS.REQUEST_ERRORS.XTREAM', {
                 message: normalizedMessage,
             })
-    );
-}
-
-/**
- * Says a quiet request's failure, as the request itself would have
- * (DEFAUT-FICHE-D-AVANCE-MESSAGE-ERREUR-F3): here, not in the service, which
- * the first load carries.
- */
-export function sayPwaXtreamFailure(
-    snackBar: XtreamTransport['snackBar'],
-    translate: XtreamTransport['translate'],
-    failure: unknown
-): void {
-    openXtreamFailureToast(
-        { snackBar, translate },
-        failure,
-        getReadableXtreamErrorMessage(
-            failure,
-            translate.instant('PORTALS.REQUEST_ERRORS.XTREAM_CONNECTION')
-        )
     );
 }
 

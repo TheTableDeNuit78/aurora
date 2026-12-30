@@ -31,8 +31,7 @@ const LIBRARY_CLASS = /^(mat|mdc|cdk|ng|vjs)-/;
 /**
  * Classes the app's code does not name and that stay all the same, with the
  * reason. One that is named again, or that left the sheets, must leave this
- * list too: the guard says so. Named in full only: a composed start
- * (`phone-${id}`) may complete to anything, it does not name `phone-calm`.
+ * list too: the guard says so.
  */
 export const KEPT_CLASSES = new Map([
     ['phone-calm', 'the phone app sets it on <html>: mobile-shell, phone.js'],
@@ -217,7 +216,7 @@ export function deadClasses(sheets, code, kept = KEPT_CLASSES) {
         dead: unnamed
             .filter((name) => !kept.has(name))
             .map((name) => found.get(name)),
-        stale: [...kept.keys()].filter((name) => !pending.has(name)),
+        stale: [...kept.keys()].filter((name) => !unnamed.includes(name)),
     };
 }
 

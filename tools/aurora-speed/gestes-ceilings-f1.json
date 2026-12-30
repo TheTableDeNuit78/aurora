@@ -219,28 +219,6 @@
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
-            "nom": "Direct, ouvrir la fenêtre des catégories, tout affiché, la 1re fois",
-            "ligne": 34,
-            "ecran": "categories-ouvrir",
-            "tour": 1,
-            "mesure": "complet",
-            "seulAvecAnimations": true,
-            "normalMax": 76,
-            "mesure_du": "l'exe 913a82213a du 29 déc. 2026, la série de 11:35 (complet-suite-1-1229-1135) : normal 56 (46–66), 3 passages normaux seuls, sous 80 ms (#2910)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; sous 80 ms, trois passages normaux suffisent (Hugo #2910, 25 déc. 2026) ; la dernière chose qui bouge, pas la première (relevé par la 7, 25 déc. 2026, 11:53) : le geste attend sa vraie fin (`jusquAuBout`)"
-        },
-        {
-            "nom": "Direct, ouvrir la fenêtre des catégories, tout affiché",
-            "ligne": 34,
-            "ecran": "categories-ouvrir",
-            "tour": 2,
-            "mesure": "complet",
-            "seulAvecAnimations": true,
-            "normalMax": 52,
-            "mesure_du": "l'exe 913a82213a du 29 déc. 2026, la série de 11:35 (complet-suite-1-1229-1135) : normal 32 (29–41), 3 passages normaux seuls, sous 80 ms (#2910)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; sous 80 ms, trois passages normaux suffisent (Hugo #2910, 25 déc. 2026) ; la dernière chose qui bouge, pas la première (relevé par la 7, 25 déc. 2026, 11:53) : le geste attend sa vraie fin (`jusquAuBout`)"
-        },
-        {
             "nom": "Direct, cocher une catégorie dans sa fenêtre",
             "ligne": 34,
             "ecran": "categories-cocher",

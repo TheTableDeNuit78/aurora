@@ -8,10 +8,8 @@ import { TranslateModule } from '@ngx-translate/core';
 import {
     DEFAULT_APP_LANGUAGE,
     Language,
-    phoneApp,
     type XtreamUpdatePeriod,
 } from '@iptvnator/shared/interfaces';
-import { updatePeriodSetting } from './settings-form.utils';
 import {
     StartupBehaviorOption,
     StartupWindowModeOption,
@@ -112,14 +110,11 @@ export class SettingsGeneralSectionComponent {
     readonly supportsPortalConnectivityGuard = input(false);
     readonly supportsWaitDuringGames = input(false);
     /**
-     * The app on the PC (`xtream-daily-update-runtime.ts`) and the phone's
-     * (`provider-catalog-kept.ts`, 4.43) only: in a browser « Nouveautés »
-     * would change nothing (Hugo, 7 Dec 2026 at 21:36, #2188; choice C395 c).
+     * The app on the PC only: the update runs in Electron alone
+     * (`xtream-daily-update-runtime.ts`); in a browser « Nouveautés » would
+     * change nothing (Hugo, 7 Dec 2026 at 21:36, #2188; choice C395 c).
      */
     readonly supportsXtreamUpdatePeriod = input(false);
-    /** The phone app: its own choice, and the words that say what it costs. */
-    readonly phoneOwnApp = phoneApp() !== null;
-    readonly updatePeriodSetting = updatePeriodSetting();
     /** The app on the PC only: the journal of errors is a file of its own. */
     readonly supportsErrorReport = input(false);
     readonly xtreamUpdatePeriodOptions = XTREAM_UPDATE_PERIOD_OPTIONS;

@@ -27,7 +27,6 @@ describe('forwardPwaXtreamRequest: the toast of a failed request', () => {
         } as unknown as HttpClient;
         const transport = {
             http,
-            send: jest.fn(),
             proxyUrl: 'http://192.168.1.20:4334/api',
             providerTargets: new ProviderTargetClient(async () => 'target-1'),
             logger: createLogger('test'),
@@ -221,7 +220,6 @@ describe('forwardPwaXtreamRequest: the PC answered with a provider error', () =>
         };
         const transport = {
             http: { get: jest.fn(() => of(body)) } as unknown as HttpClient,
-            send: jest.fn(),
             proxyUrl: 'http://192.168.1.20:4334/api',
             providerTargets: new ProviderTargetClient(async () => 'target-1'),
             logger: createLogger('test'),
@@ -401,7 +399,6 @@ describe('forwardPwaXtreamRequest: an answer closes the toast that said otherwis
         } as unknown as HttpClient;
         const transport = {
             http,
-            send: jest.fn(),
             proxyUrl: 'http://192.168.1.20:4334/api',
             providerTargets: new ProviderTargetClient(async () => 'target-1'),
             logger: createLogger('test'),

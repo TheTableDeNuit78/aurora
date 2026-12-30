@@ -15,7 +15,6 @@ export const SETTINGS_CONTROL_SECTIONS: Readonly<Record<string, string>> = {
     showStalkerPortals: 'general',
     showFrenchContentOnly: 'general',
     xtreamUpdatePeriod: 'general',
-    phoneUpdatePeriod: 'general',
     portalConnectivityGuard: 'general',
     waitDuringGames: 'general',
     player: 'playback',
@@ -109,8 +108,6 @@ export function sectionOfSettingsPath(path: string): string | null {
  */
 const SETTINGS_PATH_ROWS: Readonly<Record<string, string | null>> = {
     player: null,
-    // The same row on every device, the phone app's own value in it (4.43).
-    phoneUpdatePeriod: 'xtream-update-period',
     epgUrl: 'epg-sources',
     epgOffsetMinutes: 'epg-offset',
     preferUploadedEpgOverXtream: 'prefer-uploaded-epg',

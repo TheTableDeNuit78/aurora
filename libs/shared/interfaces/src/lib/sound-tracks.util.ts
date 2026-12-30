@@ -1,7 +1,7 @@
 import {
     isFrenchAudioTrack,
     type FrenchAudioVerdict,
-} from './sheet-audio.util';
+} from './french-audio.util';
 
 /**
  * The sound tracks of a film or an episode itself, not what its sheet says of

@@ -10,7 +10,7 @@ import { isLocalFilmUrl } from '@iptvnator/shared/interfaces';
 import type { ControlsTimeline } from './controls-timeline';
 import type { ControlsTimelineLabel } from './controls-timeline-label';
 import { PLAYER_TITLE_SOURCE } from './controls-title-memory';
-import { type FilmPicture, prepareFilmPictures } from './film-picture';
+import type { FilmPicture } from './film-picture';
 import { LocalFilmFrames } from './local-film-frames';
 import { PLAYER_COMING_FILM } from './player-coming-film.component';
 import type { PlayerControlsState } from './player-controls.model';
@@ -73,14 +73,6 @@ export class ControlsTimelinePicture {
     });
 
     constructor(private readonly deps: ControlsTimelinePictureDeps) {
-        effect((onCleanup) => {
-            const surface = this.phone ? null : this.deps.playerSurface();
-            // A video's events do not bubble: heard on their way down.
-            surface?.addEventListener('loadeddata', this.prepare, true);
-            onCleanup(() =>
-                surface?.removeEventListener('loadeddata', this.prepare, true)
-            );
-        });
         effect(() => {
             const { positionSeconds } = this.deps.state();
             if (this.onFilm()) {
@@ -96,13 +88,6 @@ export class ControlsTimelinePicture {
             this.seen.leave();
         });
     }
-
-    /** A film opens: its first picture must not stop it later. */
-    private readonly prepare = ({ target }: Event): void => {
-        if (target instanceof HTMLVideoElement && !this.deps.state().isLive) {
-            prepareFilmPictures(target);
-        }
-    };
 
     private takeSeen(seconds: number): void {
         const key = this.title?.playbackSessionKey();

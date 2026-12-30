@@ -117,7 +117,6 @@ export class DashboardPcFilmComponent {
         keepReadFromPc({
             read: async () => this.busy() || (await this.pc.refresh()),
             onChecked: this.pc.onChecked,
-            told: this.pc.told,
         });
     }
 
