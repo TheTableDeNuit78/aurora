@@ -5,6 +5,7 @@ import {
     effect,
     inject,
     input,
+    output,
 } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -54,7 +55,7 @@ const KEYS = 'WORKSPACE.CONTEXT.FOREIGN_HIDDEN';
                 class="foreign-hidden-chip"
                 data-test-id="context-foreign-hidden-chip"
                 [attr.title]="KEYS + '.TITLE' | translate"
-                (click)="choose()()"
+                (click)="choose.emit()"
             >
                 <mat-icon
                     class="foreign-hidden-chip__icon"
@@ -82,11 +83,8 @@ export class ContextForeignHiddenChipComponent {
     readonly provider = input.required<string>();
     readonly playlistId = input.required<string>();
     readonly section = input.required<string>();
-    /**
-     * A click: the column opens « Catégories à afficher ». An input: the
-     * column sets this line by its class (`context-column-lines.ts`).
-     */
-    readonly choose = input<() => void>(() => undefined);
+    /** A click: the column opens « Catégories à afficher ». */
+    readonly choose = output<void>();
 
     /** Direct's, Films' or Séries' list of an Xtream account, option on. */
     private readonly request = computed(() =>

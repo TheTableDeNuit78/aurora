@@ -4,11 +4,9 @@ import {
     linkedSignal,
     type Signal,
     signal,
-    type WritableSignal,
 } from '@angular/core';
 import {
     type DbCategoryType,
-    type IXtreamDataSource,
     XTREAM_DATA_SOURCE,
     type XtreamCategoryFromDb,
 } from '@iptvnator/portal/xtream/data-access';
@@ -16,16 +14,12 @@ import { RuntimeCapabilitiesService } from '@iptvnator/services';
 
 /** Kept from one launch to the next: the last count of each list. */
 export const FOREIGN_HIDDEN_KEY = 'aurora:categories:foreign-hidden';
-/** And how many categories it has in all, the hidden ones too. */
-export const EVERY_COUNT_KEY = 'aurora:categories:every';
 
 /** An account's films, series or channels. */
 export interface CategoryListRequest {
     readonly key: string;
     readonly playlistId: string;
     readonly type: DbCategoryType;
-    /** Read from a phone's lists (`phoneListRequest`), not from the base. */
-    readonly phoneLists?: true;
 }
 
 interface EveryCategory {
@@ -56,19 +50,6 @@ export function categoryListRequest(
 }
 
 /**
- * The same list on a phone, which has no base: the lists it keeps, or its
- * PC's (`pcCategoryLists`), alone say there which are hidden (4.64). Known
- * under a key of its own: « Catégories (N) » counts what the others read.
- */
-export const phoneListRequest = (
-    request: CategoryListRequest
-): CategoryListRequest => ({
-    ...request,
-    key: `${request.key}\nphone`,
-    phoneLists: true,
-});
-
-/**
  * 5-CATEGORIES-LIGNE-AUTRE-LANGUE-TARD-F3: every category of a list, the
  * hidden ones too, as the base said last — for the three parts of the column
  * that read it: « ⊘ 12 d'une autre langue » under « Tout », the notice at its
@@ -78,9 +59,7 @@ export const phoneListRequest = (
  * Now what was read last is there from the first image; it is read again
  * behind, once for the three, and that answer has the last word. The count
  * of the line is kept from one launch to the next too: after a start, the
- * base reads the whole catalog first. So is the total of each list, for the
- * number of the button: it was the last thing to change on Films at the first
- * click of every launch, up to 263 ms after it (5-FILMS-1ER-CLIC-PROFIL-NEUF-F7).
+ * base reads the whole catalog first.
  */
 @Injectable({ providedIn: 'root' })
 export class EveryXtreamCategoryService {
@@ -91,12 +70,8 @@ export class EveryXtreamCategoryService {
     private readonly lists = signal<ReadonlyMap<string, EveryCategory>>(
         new Map()
     );
-    private readonly foreign = signal<Readonly<Record<string, number>>>(
-        readCounts(FOREIGN_HIDDEN_KEY)
-    );
-    private readonly totals = signal<Readonly<Record<string, number>>>(
-        readCounts(EVERY_COUNT_KEY)
-    );
+    private readonly foreign =
+        signal<Readonly<Record<string, number>>>(readForeignHidden());
     private readonly reads = new Map<
         string,
         {
@@ -116,44 +91,25 @@ export class EveryXtreamCategoryService {
      * nothing any more.
      */
     read(
-        request: CategoryListRequest,
+        { key, playlistId, type }: CategoryListRequest,
         shown: object
     ): Promise<readonly XtreamCategoryFromDb[]> {
-        const { key, playlistId, type } = request;
         const running = this.reads.get(key);
         if (running?.shown === shown) return running.categories;
         if (!this.dataSource) return Promise.reject(new Error('No catalog'));
         const isLast = () => this.reads.get(key)?.categories === categories;
-        const reading: Promise<readonly XtreamCategoryFromDb[]> =
-            request.phoneLists
-                ? phoneCategories(this.dataSource, request)
-                : this.dataSource.getAllCategories(playlistId, type);
-        const categories: Promise<readonly XtreamCategoryFromDb[]> = reading
-            .then((rows) => {
-                if (isLast()) {
-                    this.keep(key, { categories: rows, shown });
-                    // None: the base is being filled again.
-                    if (rows.length) {
-                        keepCount(
-                            this.totals,
-                            EVERY_COUNT_KEY,
-                            key,
-                            rows.length
-                        );
-                    }
-                }
-                return rows;
-            })
-            .finally(() => {
-                if (isLast()) this.reads.delete(key);
-            });
+        const categories: Promise<readonly XtreamCategoryFromDb[]> =
+            this.dataSource
+                .getAllCategories(playlistId, type)
+                .then((rows) => {
+                    if (isLast()) this.keep(key, { categories: rows, shown });
+                    return rows;
+                })
+                .finally(() => {
+                    if (isLast()) this.reads.delete(key);
+                });
         this.reads.set(key, { shown, categories });
         return categories;
-    }
-
-    /** How many categories this list had at its last read, in any launch. */
-    total(key: string): number | null {
-        return this.totals()[key] ?? null;
     }
 
     /** The manage dialog saved: what is kept is the list before. */
@@ -214,7 +170,16 @@ export class EveryXtreamCategoryService {
     }
 
     keepForeignHidden(key: string, count: number): void {
-        keepCount(this.foreign, FOREIGN_HIDDEN_KEY, key, count);
+        if (this.foreignHidden(key) === count) return;
+        this.foreign.update((counts) => ({ ...counts, [key]: count }));
+        try {
+            localStorage.setItem(
+                FOREIGN_HIDDEN_KEY,
+                JSON.stringify(this.foreign())
+            );
+        } catch {
+            /* Refused or full: kept until the app closes. */
+        }
     }
 
     private keep(key: string, every: EveryCategory): void {
@@ -222,44 +187,13 @@ export class EveryXtreamCategoryService {
     }
 }
 
-/** A list's count, there at once and at the next launch. */
-function keepCount(
-    counts: WritableSignal<Readonly<Record<string, number>>>,
-    place: string,
-    key: string,
-    count: number
-): void {
-    if (counts()[key] === count) return;
-    counts.update((all) => ({ ...all, [key]: count }));
-    try {
-        localStorage.setItem(place, JSON.stringify(counts()));
-    } catch {
-        /* Refused or full: kept until the app closes. */
-    }
-}
-
-/** As the base's rows, the provider's number standing for their id. */
-async function phoneCategories(
-    dataSource: IXtreamDataSource,
-    { playlistId, type }: CategoryListRequest
-): Promise<readonly XtreamCategoryFromDb[]> {
-    const lists = await dataSource.pcCategoryLists?.();
-    const rows = (await lists?.read(playlistId, type)) ?? [];
-    return rows.map(({ xtreamId, name, hidden }) => ({
-        id: xtreamId,
-        xtream_id: xtreamId,
-        name,
-        hidden,
-        playlist_id: playlistId,
-        type,
-    }));
-}
-
 /** The counts of the last launch; none when they cannot be read. */
-function readCounts(place: string): Record<string, number> {
+function readForeignHidden(): Record<string, number> {
     const counts: Record<string, number> = {};
     try {
-        const kept: unknown = JSON.parse(localStorage.getItem(place) ?? '{}');
+        const kept: unknown = JSON.parse(
+            localStorage.getItem(FOREIGN_HIDDEN_KEY) ?? '{}'
+        );
         for (const [key, count] of Object.entries(kept ?? {})) {
             if (Number.isInteger(count) && count >= 0) counts[key] = count;
         }

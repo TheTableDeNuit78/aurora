@@ -1,14 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { xtreamDetailsAnswerKey } from './xtream-details-request-guard';
-import {
-    XTREAM_SHEET_AHEAD_SLOW_FAILURE_MS,
-    XtreamKeptSheets,
-} from './xtream-kept-sheets';
-import {
-    configureStore,
-    createDeferred,
-    PLAYLIST,
-} from './xtream.store.spec-helpers';
+import { configureStore, createDeferred } from './xtream.store.spec-helpers';
 
 // 3R-FICHE-HORS-LIGNE-F5 (C487 C; Hugo, 10 Dec 2026 at 20:54: « impossible de
 // charger cette fiche. C'est quand je n'ai pas de connexion »): the store keeps
@@ -136,41 +127,6 @@ describe('XtreamStore keeps why a sheet did not come', () => {
         expect(
             (store.selectedItem() as { info: { name: string } }).info.name
         ).toBe('Series A');
-    });
-
-    // DEFAUT-FICHE-D-AVANCE-MESSAGE-ERREUR-F3 (29 Dec 2026): a sheet is asked
-    // ahead quietly; the one opened meanwhile says why it did not come, on
-    // its line and in the toast its own request would have shown.
-    it('says the failure of a sheet asked ahead once its opening waited for it', async () => {
-        const xtreamApiService = {
-            getVodInfo: jest.fn(),
-            getVodStream: jest.fn().mockResolvedValue(null),
-            sayFailure: jest.fn(),
-        };
-        const store = configureStore(xtreamApiService);
-        const silent = failure('timeout of 30000ms exceeded', 500);
-        const ahead = createDeferred<never>();
-        const now = jest.spyOn(performance, 'now').mockReturnValue(1_000);
-        try {
-            TestBed.inject(XtreamKeptSheets).askingAhead(
-                xtreamDetailsAnswerKey('vod', PLAYLIST.id, '42'),
-                ahead.promise,
-                ahead.promise
-            );
-            const opened = store.fetchVodDetailsWithMetadata({
-                categoryId: 7,
-                vodId: '42',
-            });
-            now.mockReturnValue(1_000 + XTREAM_SHEET_AHEAD_SLOW_FAILURE_MS);
-            expect(xtreamApiService.sayFailure).not.toHaveBeenCalled();
-            ahead.reject(silent);
-            await opened;
-        } finally {
-            now.mockRestore();
-        }
-        expect(xtreamApiService.sayFailure.mock.calls).toEqual([[silent]]);
-        expect(store.detailsError()).toBe('timeout of 30000ms exceeded');
-        expect(xtreamApiService.getVodInfo).not.toHaveBeenCalled();
     });
 
     it('asks quietly — no toast at its failure — only for the sheet’s own retry', async () => {

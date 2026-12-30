@@ -167,10 +167,7 @@ export class ControlsFingerSlide implements PictureSlide {
 
     start(): boolean {
         const { channelButtons, jumps, timeline } = this.controls;
-        if (channelButtons.shown()) {
-            channelButtons.aims(true);
-            return true;
-        }
+        if (channelButtons.shown()) return true;
         if (jumps.refuse() || !jumps.canSeek()) return false;
         this.from = timeline.value();
         return true;
@@ -186,21 +183,12 @@ export class ControlsFingerSlide implements PictureSlide {
         const { from, target, zap } = this;
         const seeks = target !== null && target !== from;
         if (zap || seeks) feedback.letGo();
-        this.forget();
-        if (zap) {
-            channelButtons.zap(zap);
-            return;
-        }
-        channelButtons.aims(false);
-        if (seeks) this.seekTo(target);
+        this.cancel();
+        if (zap) channelButtons.zap(zap);
+        else if (seeks) this.seekTo(target);
     }
 
     cancel(): void {
-        this.forget();
-        this.controls.channelButtons.aims(false);
-    }
-
-    private forget(): void {
         this.target = null;
         this.zap = null;
         this.controls.timeline.scrubPosition.set(null);
@@ -227,7 +215,7 @@ export class ControlsFingerSlide implements PictureSlide {
     }
 
     private aimAtChannel(share: number): void {
-        const { channelButtons, feedback, translate } = this.controls;
+        const { feedback, translate } = this.controls;
         const far = Math.abs(share) >= ZAP_SHARE;
         const zap = far ? (share < 0 ? 'next' : 'previous') : null;
         if (zap === this.zap) return;
@@ -237,16 +225,11 @@ export class ControlsFingerSlide implements PictureSlide {
             return;
         }
         const next = zap === 'next';
-        // Its name and what is on there, before he lets go (C720 A).
-        const aimed = channelButtons.target(zap);
         feedback.hold({
             icon: next ? 'skip_next' : 'skip_previous',
-            label:
-                aimed?.name ||
-                translate.instant(
-                    `EMBEDDED_MPV.PLAYER.CHANNEL_${next ? 'AFTER' : 'BEFORE'}`
-                ),
-            detail: aimed?.name ? (aimed.programme ?? '') : undefined,
+            label: translate.instant(
+                `EMBEDDED_MPV.PLAYER.CHANNEL_${next ? 'AFTER' : 'BEFORE'}`
+            ),
         });
     }
 }

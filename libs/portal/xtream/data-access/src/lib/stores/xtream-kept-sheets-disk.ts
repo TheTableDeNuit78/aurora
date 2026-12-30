@@ -35,8 +35,7 @@ export function parseXtreamDetailsAnswerKey(key: string): SheetOnDisk | null {
 /**
  * The cache, each change also kept on disk: a new value of `field` (never the
  * same one twice), and — for the answers — each opening of a kept sheet.
- * The page has no disk: its `keep` only hears of them. Without one, the cache
- * itself.
+ * Without a disk (the PWA), the cache itself.
  */
 export function keptOnDisk(
     cache: XtreamDetailsAnswerCache,

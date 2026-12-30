@@ -532,13 +532,8 @@ async function gesteDansLaPage({
                 canal.port1.onmessage = () => (r.apresImage = Math.round(ms()));
                 canal.port2.postMessage(0);
             }
-            // Une fiche encore grise attend le fournisseur : 800 ms sans rien de neuf n'y veulent pas dire « tout affiché ».
             const calme =
-                r.contenu !== null &&
-                t - Math.max(dernier, r.contenu) > 800 &&
-                !tous(
-                    '[data-test-id="hero-skeleton"], [data-test-id^="hero-pending-"]'
-                ).some((e) => vis(e, taille));
+                r.contenu !== null && t - Math.max(dernier, r.contenu) > 800;
             if (
                 (calme && r.apresImage !== null) ||
                 t > (r.contenu === null ? 8000 : 6000 + r.contenu)

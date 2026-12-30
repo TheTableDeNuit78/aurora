@@ -319,7 +319,7 @@ function normalizeAfterLeadingTag(value: string, fold: boolean): string {
         return normalizeRest(value, fold);
     }
 
-    const stripped = normalizeRest(value.slice(match[0].length), fold);
+    const stripped = normalizeRest(value.replace(LANGUAGE_PREFIX, ''), fold);
     // Deliberately not `stripSeason`: its "never return empty" fallback would
     // report a lone season marker as a surviving word.
     if (HAS_LETTER.test(stripped.replace(SEASON_SUFFIX_PATTERN, ''))) {
@@ -441,38 +441,6 @@ const SEASON_SUFFIX_PATTERN = new RegExp(
     'iu'
 );
 
-/** A folded title with a quality tag among its words. */
-const HAS_QUALITY_TAG = new RegExp(
-    `(?:^| )(?:${[...QUALITY_TAGS].join('|')})(?: |$)`
-);
-
-/** Beyond printable ASCII: accents, other scripts, control characters. */
-const BEYOND_ASCII = /[^ -~]/;
-
-/**
- * What stands between two words, except the lone space that already does: a
- * title made of plain words matches nothing, and costs no copy of itself.
- */
-const ASCII_GAPS = / *[^a-z0-9 ][^a-z0-9]*| {2,}/g;
-const GAPS = / *[^\p{L}\p{N} ][^\p{L}\p{N}]*| {2,}/gu;
-
-/**
- * The words of a folded title, one space apart, without the quality tags. The
- * app cleans every title of the catalogue while it is idle: on a real one
- * (149,425 titles), splitting and joining each asked for 280 MB, this way for
- * 115 — and what is asked for has to be swept later, sometimes under a click
- * (5-ACTEUR-1RE-FOIS-55MS-F3, 30 Dec 2026).
- */
-function foldedWords(folded: string, gaps: RegExp): string {
-    const words = folded.replace(gaps, ' ').trim();
-    return HAS_QUALITY_TAG.test(words)
-        ? words
-              .split(' ')
-              .filter((token) => !QUALITY_TAGS.has(token))
-              .join(' ')
-        : words;
-}
-
 /**
  * Everything the pipeline does AFTER the leading-tag decision: trailing
  * tags, diacritics, case, sigma folding, punctuation, quality tags.
@@ -493,37 +461,31 @@ function foldedWords(folded: string, gaps: RegExp): string {
  */
 function normalizeRest(value: string, fold: boolean): string {
     const withoutTrailingTags = stripTrailingTags(value);
-    if (fold && !BEYOND_ASCII.test(withoutTrailingTags)) {
-        return foldedWords(withoutTrailingTags.toLowerCase(), ASCII_GAPS);
-    }
-    if (fold) {
-        return foldedWords(
-            withoutTrailingTags
-                .normalize('NFD')
-                .replace(/[\u0300-\u036f]/g, '')
-                .toLowerCase()
-                // Greek Σ has two lowercase forms and `toLowerCase` picks by
-                // position: "ΑΣ" becomes "ας" while an already-lowercase "ασ"
-                // stays medial, so the same word reaches this line spelled two
-                // ways. Both SQL tiers fold them together — SQLite's trigram
-                // tokenizer does it natively, and the scan's GLOB classes do
-                // it in `caseInsensitiveGlobPattern` — so without this the
-                // candidate is admitted by the query and then thrown away by
-                // the confirmation. Folding to the medial form is what Unicode
-                // case folding does.
-                .replace(/ς/g, 'σ'),
-            GAPS
-        );
-    }
+    const folded = fold
+        ? withoutTrailingTags
+              .normalize('NFD')
+              .replace(/[̀-ͯ]/g, '')
+              .toLowerCase()
+              // Greek Σ has two lowercase forms and `toLowerCase` picks by
+              // position: "ΑΣ" becomes "ας" while an already-lowercase "ασ"
+              // stays medial, so the same word reaches this line spelled two
+              // ways. Both SQL tiers fold them together — SQLite's trigram
+              // tokenizer does it natively, and the scan's GLOB classes do
+              // it in `caseInsensitiveGlobPattern` — so without this the
+              // candidate is admitted by the query and then thrown away by
+              // the confirmation. Folding to the medial form is what Unicode
+              // case folding does.
+              .replace(/ς/g, 'σ')
+        : // Providers ship some titles decomposed ("o" + U+0308 for "ö").
+          // Recompose so the query reads as the provider meant it, and
+          // keep any mark that has no precomposed form ("ọ̀") attached to
+          // its letter instead of letting the word-splitting step below
+          // turn it into a space inside the word.
+          withoutTrailingTags.normalize('NFC');
+    const nonWord = fold ? /[^\p{L}\p{N}]+/gu : /[^\p{L}\p{N}\p{M}]+/gu;
 
-    // Providers ship some titles decomposed ("o" + U+0308 for "ö").
-    // Recompose so the query reads as the provider meant it, and
-    // keep any mark that has no precomposed form ("ọ̀") attached to
-    // its letter instead of letting the word-splitting step below
-    // turn it into a space inside the word.
-    return withoutTrailingTags
-        .normalize('NFC')
-        .replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ')
+    return folded
+        .replace(nonWord, ' ')
         .split(' ')
         .filter(
             (token) => token !== '' && !QUALITY_TAGS.has(token.toLowerCase())
@@ -619,9 +581,10 @@ function buildTitleKeys(
     // Trailing years are release tags ("The Matrix 1999"), but a year can
     // also BE the title ("2012") — never normalize down to an empty string.
     const yearMatch = cleaned.match(TRAILING_YEAR_PATTERN);
-    const withoutYear = yearMatch
-        ? cleaned.slice(0, yearMatch.index).trim()
-        : '';
+    const withoutYear = cleaned
+        .replace(TRAILING_YEAR_PATTERN, '')
+        .replace(/\s+/g, ' ')
+        .trim();
     if (!yearMatch || !withoutYear) {
         return { exact, base: exact, trailingYear: null };
     }

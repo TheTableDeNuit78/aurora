@@ -43,22 +43,17 @@ export function playingSoundLanguage(video: HTMLVideoElement): string | null {
     }
 }
 
-/** A track of the element, or of the phone app's player. */
-type FilmSubtitleFacts = Pick<TextTrack, 'label' | 'language'> & {
-    readonly forced?: boolean;
-};
-
 /**
  * The film's track that shows by itself, in the interface's language
  * (`locale`): the first one not forced (else a forced one) when the sound is
  * in another language; only a forced one when the sound is in this language
  * or unknown — never French subtitles over a French sound.
  */
-export function preferredFilmSubtitle<T extends FilmSubtitleFacts>(
-    tracks: readonly T[],
+export function preferredFilmSubtitle(
+    tracks: readonly TextTrack[],
     locale: string,
     sound: string
-): T | undefined {
+): TextTrack | undefined {
     const language = baseLanguage(languageTag(locale));
     if (!language) return undefined;
     const own = tracks.filter(
@@ -82,9 +77,9 @@ export function anyTextTrackShows(video: HTMLVideoElement): boolean {
     return false;
 }
 
-/** Marked so in the film, or its title says it: the label keeps that title. */
-function isForcedTrack(track: FilmSubtitleFacts): boolean {
-    return track.forced === true || saysForced(track.label);
+/** Its title says « forced »: the film's track label keeps that title. */
+function isForcedTrack(track: TextTrack): boolean {
+    return saysForced(track.label);
 }
 
 /**

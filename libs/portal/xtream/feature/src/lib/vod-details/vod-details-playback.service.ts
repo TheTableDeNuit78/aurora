@@ -31,7 +31,6 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { injectFilmAhead } from '@iptvnator/ui/playback';
 import { AccountFullCheckService } from '../account-full/account-full-check.service';
-import { OtherPlayerService } from '../other-player/other-player.service';
 import {
     createExternalLaunchOwner,
     startRouteOwnedPlayback,
@@ -39,7 +38,7 @@ import {
 import { ownedExternalSession } from './vod-details-external-session';
 import {
     injectXtreamRecentHistory,
-    xtreamSeen,
+    xtreamPlayedDetail,
 } from '../xtream-recent-history';
 import { buildXtreamVodPlayback } from './vod-details-build-playback';
 import { VodDetailsPositionState } from './vod-details-position-state';
@@ -80,7 +79,6 @@ export class VodDetailsPlaybackService {
     private readonly xtreamStore = inject(XtreamStore);
     private readonly positionsAhead = inject(XtreamPositionsAhead);
     private readonly accountFull = inject(AccountFullCheckService);
-    private readonly otherPlayer = inject(OtherPlayerService);
     private readonly playbackPositions = inject(PORTAL_PLAYBACK_POSITIONS);
     /**
      * Read only for {@link matchedExternalPlayback}, which « Sur la télé »
@@ -130,8 +128,10 @@ export class VodDetailsPlaybackService {
 
     constructor() {
         const stopActivityUpdates = observeActivityChanges(() => {
-            if (this.inlinePlayback()) this.changedMeanwhile = true;
-            else this.readPositionAgain();
+            const id = this.xtreamStore.currentPlaylist()?.id;
+            const contentId = this.bindings()?.vodId();
+            if (id && contentId && !this.inlinePlayback())
+                void this.loadPosition(id, contentId).catch(() => undefined);
         });
         const unsubscribePositionUpdates =
             this.playbackPositionBridge.onPlaybackPositionUpdate(
@@ -189,12 +189,13 @@ export class VodDetailsPlaybackService {
         this.recordRecentItem(playback.streamUrl, {
             xtreamId: this.bindings()?.vodId() ?? NaN,
             contentType: 'movie',
-            ...this.seen(playback),
+            backdropUrl: this.bindings()?.vodInfo()?.backdrop_path?.[0],
+            playedContent: xtreamPlayedDetail(
+                this.bindings()?.vodInfo(),
+                playback.title,
+                playback.thumbnail
+            ),
         });
-    }
-
-    private seen({ title, thumbnail }: ResolvedPortalPlayback) {
-        return xtreamSeen(this.bindings()?.vodInfo(), title, thumbnail);
     }
 
     /** The start is route-owned: the page moving on drops it. */
@@ -206,29 +207,6 @@ export class VodDetailsPlaybackService {
     async resumeVod(vodItem: XtreamVodDetails | null): Promise<boolean> {
         const playback = this.buildVodPlayback(vodItem, true);
         return playback ? await this.startPlayback(playback) : false;
-    }
-
-    /**
-     * « Lire dans un autre lecteur »: the route copy, from where it was left,
-     * under the sheet's name. Held like any start while a reset is writing.
-     */
-    async openInOtherPlayer(
-        vodItem: XtreamVodDetails | null
-    ): Promise<boolean> {
-        if (this.startBlocked()) return false;
-        const playback = this.buildVodPlayback(
-            vodItem,
-            this.hasPlaybackPosition()
-        );
-        if (!playback) return false;
-        return startRouteOwnedPlayback(this.externalLaunchOwner, (isCurrent) =>
-            this.otherPlayer.open(
-                this.xtreamStore.currentPlaylist(),
-                this.titled(playback),
-                this.seen(playback),
-                isCurrent
-            )
-        );
     }
 
     /** The start is under way from here, until `playLocalCopy` takes it over. */
@@ -265,21 +243,6 @@ export class VodDetailsPlaybackService {
         this.positionWriter.flush();
         this.inlinePlayback.set(null);
         this.positionWriter.reset();
-        if (this.changedMeanwhile) this.readPositionAgain();
-    }
-
-    /**
-     * The film's place moved while its player was open: VLC, opened from its
-     * error screen, was closed further on. Read once the player is gone.
-     */
-    private changedMeanwhile = false;
-
-    private readPositionAgain(): void {
-        this.changedMeanwhile = false;
-        const id = this.xtreamStore.currentPlaylist()?.id;
-        const contentId = this.bindings()?.vodId();
-        if (id && contentId)
-            void this.loadPosition(id, contentId).catch(() => undefined);
     }
 
     private readonly positionWriter = createInlinePlaybackPositionWriter({

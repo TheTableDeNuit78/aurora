@@ -13,7 +13,7 @@
 # 23 Dec), then the guide refresh (epg-refresh-speed.sh, window 4's 4-17). About 8 min (a full pass: 59 s, with the reopened sheet and
 # Nouveautés at its end). One heavy command at a time.
 # --parties=<a,b,…> (window 2, 22 Dec 2026, C605 A: after an exe, only the locks of what its commits touched): only those parts, out of
-# ecrans, series, son, lecteur, cadre, colonne, liste, import, m3u, telephone, fond, actualiser, guide, gestes, gestes-2, gestes-3, gestes-4, gestes-5, gestes-rouvrir, pages, vitrine, fiches, fiches-rouvertes, places, lecture, listes, molette, vu, telechargement, direct, direct-abord, hors-accueil, chaine, defile, ts, premier-clic, programmes, chargement, noms, moteur, base, petite-image, ouverture, lancement, lancement-serveur, cachee; a part not asked for counts as held. Without it: all of them, as before.
+# ecrans, series, son, lecteur, cadre, colonne, liste, import, m3u, telephone, fond, actualiser, guide, gestes, gestes-2, gestes-3, gestes-4, gestes-5, gestes-rouvrir, pages, vitrine, fiches, fiches-rouvertes, places, lecture, listes, molette, vu, telechargement, direct, direct-abord, hors-accueil, chaine, defile, ts, premier-clic, programmes, chargement, noms, moteur, base, petite-image, ouverture, lancement-serveur, cachee; a part not asked for counts as held. Without it: all of them, as before.
 # Each part tells its passes the ceilings it will be judged on (SPEED_CEILINGS): the third pass is played only when it can still change what a
 # lock says (passes-enough.mjs; window 6, 25 Dec 2026). TROIS_PASSAGES=1: always, to read in a replay the time a ceiling will be set on.
 # Test: node --test tools/aurora-speed/run-speed-locks.test.cjs
@@ -26,7 +26,7 @@
 # (the same codes), or 4 when a pass failed or parts were left out; 5 or 6 only when he plays and no part at all was measured, else 4; 64: an unknown
 # or empty part, nothing run.
 set -u
-ALL_PARTS=ecrans,series,son,lecteur,cadre,colonne,liste,import,m3u,telephone,fond,actualiser,guide,gestes,gestes-2,gestes-3,gestes-4,gestes-5,gestes-rouvrir,pages,vitrine,fiches,fiches-rouvertes,places,lecture,listes,molette,vu,telechargement,direct,direct-abord,hors-accueil,chaine,defile,ts,premier-clic,programmes,chargement,noms,moteur,base,petite-image,ouverture,lancement,lancement-serveur,cachee
+ALL_PARTS=ecrans,series,son,lecteur,cadre,colonne,liste,import,m3u,telephone,fond,actualiser,guide,gestes,gestes-2,gestes-3,gestes-4,gestes-5,gestes-rouvrir,pages,vitrine,fiches,fiches-rouvertes,places,lecture,listes,molette,vu,telechargement,direct,direct-abord,hors-accueil,chaine,defile,ts,premier-clic,programmes,chargement,noms,moteur,base,petite-image,ouverture,lancement-serveur,cachee
 PARTS=$ALL_PARTS
 case "${1:-}" in
     --parties=*)
@@ -103,7 +103,7 @@ if [ -n "$here" ]; then
     fi
 fi
 failed=0
-code=0 premiere=0 son=0 lecteur=0 cadre=0 colonne=0 liste=0 import=0 m3u=0 telephone=0 fond=0 actualiser=0 guide=0 gestes=0 gestes2=0 gestes3=0 gestes4=0 gestes5=0 rouvrir=0 pages=0 vitrine=0 fiches=0 rouvertes=0 places=0 lecture=0 listes=0 molette=0 vu=0 telechargement=0 direct=0 abord=0 hors=0 chaine=0 defile=0 ts=0 premierclic=0 programmes=0 chargement=0 noms=0 moteur=0 base=0 petiteimage=0 ouverture=0 lancement=0 serveur=0 cachee=0
+code=0 premiere=0 son=0 lecteur=0 cadre=0 colonne=0 liste=0 import=0 m3u=0 telephone=0 fond=0 actualiser=0 guide=0 gestes=0 gestes2=0 gestes3=0 gestes4=0 gestes5=0 rouvrir=0 pages=0 vitrine=0 fiches=0 rouvertes=0 places=0 lecture=0 listes=0 molette=0 vu=0 telechargement=0 direct=0 abord=0 hors=0 chaine=0 defile=0 ts=0 premierclic=0 programmes=0 chargement=0 noms=0 moteur=0 base=0 petiteimage=0 ouverture=0 serveur=0 cachee=0
 if wanted ecrans; then
     for n in 1 2 3; do
         SPEED_CEILINGS=all bash "$HERE/pass.sh" $n "$OUT/normal" "$EXE" || failed=1
@@ -530,20 +530,6 @@ elif wanted ouverture; then
     ouverture=${PIPESTATUS[0]}
     banc ouverture "$ouverture"
 fi
-# The launch judged alone after an app (window 1, 29 Dec 2026, 5-LANCEMENT-SEUL-APRES-UNE-APP-F1): the four screens' part reads the same three times, but
-# GitHub now plays that part after an app, and its machines cannot judge a launch (window 4, three tries). The short pass of « Live first »: the launch,
-# then Live, Movies and Live again, its witness; with no witness nothing would ever be judged. Without animations only: no lock of the launch
-# reads the other passes. The same directory is given twice, as for Series first.
-if wanted lancement && [ ! -f "$HERE/lancement-ceilings-f1.json" ]; then
-    echo "partie lancement : pas encore de plafonds (lancement-ceilings-f1.json) — rien mesuré"
-elif wanted lancement; then
-    for n in 1 2 3; do
-        SPEED_CEILINGS=lancement-ceilings-f1.json SPEED_PROBE=measure.cjs MESURE_DIRECT_D_ABORD=1 SANS_ANIMATIONS=1 bash "$HERE/pass.sh" $n "$OUT/lancement" "$EXE" || failed=1
-    done
-    node "$HERE/check-speed-locks.mjs" "$OUT/lancement" "$OUT/lancement" "$HERE/lancement-ceilings-f1.json" |
-        tee "$OUT/lancement.txt"
-    lancement=${PIPESTATUS[0]}
-fi
 # The launch with the phone's server on, as at Hugo's (window 4's 5-LANCEMENT-SERVEUR-TELEPHONE-SANS-ATTENDRE-F4, 25 Dec 2026): waited for again
 # before the page, it would keep the window hidden and no other part would see it — it is off in every copy of the profile, and their times start at
 # the page. The launch alone, from the open debugging port to the page; a pass that server never answered in is no measure (measure.cjs). It listens
@@ -600,7 +586,6 @@ fi
 [ "$code" = 0 ] && code=$base
 [ "$code" = 0 ] && code=$petiteimage
 [ "$code" = 0 ] && code=$ouverture
-[ "$code" = 0 ] && code=$lancement
 [ "$code" = 0 ] && code=$serveur
 [ "$code" = 0 ] && code=$cachee
 if [ -n "$PAS_JOUEES" ]; then

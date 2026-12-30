@@ -5,7 +5,7 @@ import {
 } from '@iptvnator/services/activity-sync';
 import type { ActivitySourceContext } from '@iptvnator/shared/interfaces/activity-sync';
 import { requestSourceServer } from '@iptvnator/services/source-sync';
-import { sourceProfileId } from '@iptvnator/services/source-sync/connection';
+import { sourceConnection } from '@iptvnator/services/source-sync/connection';
 import { readActivityConsent } from './activity-consent-state';
 import { ActivityPositionAdapter } from './activity-position-adapter';
 import { ActivityLocalOnlyPositions } from './activity-local-only-positions';
@@ -15,7 +15,7 @@ export function createActivityRuntimeClient(
     events: Pick<ActivityClientOptions, 'changed' | 'status'>,
     paused: () => boolean = () => false
 ) {
-    const instanceId = sourceProfileId();
+    const instanceId = sourceConnection()?.instanceId;
     const consent = readActivityConsent();
     if (!instanceId || !consent)
         throw new Error('Activity profile unavailable');
@@ -56,7 +56,7 @@ export function createActivityRuntimeClient(
                 localOnly.mark(sourceId, position);
         },
         instanceId,
-        profileActive: () => sourceProfileId() === instanceId,
+        profileActive: () => sourceConnection()?.instanceId === instanceId,
         deviceId: consent.deviceId,
         contexts,
         consent: () => {

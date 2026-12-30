@@ -1,61 +1,41 @@
 import { DestroyRef } from '@angular/core';
 import {
-    createBrowserUserDataStorage,
-    SettingsStore,
-} from '@iptvnator/services';
-import { forgetPhoneSourcePins } from '@iptvnator/services/phone-source-pins';
-import { forgetPhoneCategories } from '@iptvnator/services/xtream-phone-categories';
-import {
-    heavyWaits,
+    onCountedNetwork,
     type AuroraCatalogType,
     type XtreamCategory,
 } from '@iptvnator/shared/interfaces';
-import { keepPhoneMovedPictures } from '@iptvnator/shared/interfaces/moved-picture-sites';
-import type { XtreamCredentials } from '../services/xtream-api.service';
-import type { PcCatalogOwner } from './pc-catalog-language';
+import type {
+    CategoryType,
+    XtreamCredentials,
+} from '../services/xtream-api.service';
 import {
-    forgetArrivalsDue,
-    lookForArrivals,
-    markArrivalsDue,
-} from './provider-arrivals';
-import { forgetInTheBase, keepInTheBase } from './provider-catalog-base';
-import { dropKeptLists } from './provider-catalog-forget';
-import {
-    categoryTypeOf,
-    credentialsOf,
+    asHead,
     keyOf,
-    readProviderHead,
     sourceOf,
+    type KeptHead,
 } from './provider-catalog-head';
-import {
-    followPeriod,
-    isAged,
-    type PeriodSettings,
-} from './provider-catalog-due';
-import { readProviderLists, writeKept } from './provider-catalog-parts';
 import { sharedAsk, untouched } from './provider-catalog-quiet';
-import { keepProviderRecent } from './provider-recent';
-import { sameAsKept } from './provider-catalog-same';
-import { refuseShorter } from './provider-catalog-shorter';
-import { forgetHeardTitles } from './provider-heard-rows';
-import { lookForMovedPictures } from './provider-moved-pictures';
-import { watchNewTitles } from './provider-new-titles';
 import {
-    announceReplacedTitles,
-    followReplacedTitles,
-    planReplacedTitles,
-} from './provider-replaced-titles';
+    PROVIDER_RECENT_TYPES,
+    keepProviderRecent,
+    providerRecentKey,
+} from './provider-recent';
 import type { XtreamCachedContentItem } from './pwa-cached-content';
-import type { PwaCatalogLists, PwaCatalogStore } from './pwa-catalog-cache';
+import {
+    PWA_CATALOG_OBJECT_STORE,
+    notePwaCatalogWritten,
+    type PwaCatalogLists,
+    type PwaCatalogStore,
+} from './pwa-catalog-cache';
 import { normalizePwaCatalogContent } from './pwa-content-metadata';
 import type { PwaXtreamDataSource } from './pwa-xtream-data-source';
 import {
     XTREAM_CONTENT_TYPES,
     type XtreamContentItem,
+    type XtreamPlaylistData,
 } from './xtream-data-source.interface';
 
 export { asHead, keyOf, sourceOf } from './provider-catalog-head';
-export { readProviderLists } from './provider-catalog-parts';
 export { UNTOUCHED_MS } from './provider-catalog-quiet';
 
 /**
@@ -63,9 +43,8 @@ export { UNTOUCHED_MS } from './provider-catalog-quiet';
  * 02:26: « quand je reviens j'ai direct l'écran de chargement »). The phone
  * app has no PC to ask: each new page downloaded the whole catalog again
  * (83 MB) behind the loading screen, which covers Films, Séries, Direct and
- * the search. They now show at once from the phone, and are asked again
- * behind, as often as he chose (`provider-catalog-due`), as the PC does with
- * its own.
+ * the search. They now show at once from the phone, and are asked again once
+ * a day, behind, as the PC does with its own.
  *
  * Whole and as the provider gave them: « Show French content only » is
  * applied when they are read (`provider-catalog-language`), so the box may
@@ -78,7 +57,13 @@ export { UNTOUCHED_MS } from './provider-catalog-quiet';
  * instead of 239). Every failure reads as « nothing kept »: the provider is
  * then asked, as before. Loaded with the first list, never at startup.
  */
-export { PROVIDER_LISTS_DAY_MS, ROWS_PER_PART } from './provider-catalog-head';
+export const ROWS_PER_PART = 1000;
+
+/** As the day's update of the PC (`XTREAM_DAILY_UPDATE_MS`). */
+export const PROVIDER_LISTS_DAY_MS = 24 * 60 * 60 * 1000;
+
+/** On mobile data, their 83 MB wait for the Wi-Fi, this long at most. */
+const MOBILE_DATA_DAYS = 7;
 
 /** What the data source lends. */
 export type ProviderListsOwner = Pick<
@@ -92,46 +77,146 @@ export type ProviderListsOwner = Pick<
     | 'getPlaylist'
     | 'injector'
     | 'reloadOpenCatalogs'
-> &
-    PcCatalogOwner;
+>;
 
-/** The lists of this session, asked again once as old as he chose (4.43). */
+/** A part of the lists, ready for the screens; `categories`: all of them. */
+type TakeKeptRows = (
+    rows: XtreamContentItem[],
+    categories: readonly XtreamCategory[]
+) => void;
+
+const categoryTypeOf = (type: AuroraCatalogType): CategoryType =>
+    type === 'movie' ? 'vod' : type;
+
+export const credentialsOf = (
+    playlist: XtreamPlaylistData
+): XtreamCredentials => ({
+    serverUrl: playlist.serverUrl,
+    username: playlist.username,
+    password: playlist.password,
+    userAgent: playlist.userAgent?.trim() || undefined,
+});
+
+/** Each part is its own task. `null`: what was taken before is to drop. */
+function readKept(
+    database: IDBDatabase,
+    playlistId: string,
+    type: AuroraCatalogType,
+    source: string,
+    take: TakeKeptRows
+): Promise<Pick<KeptHead, 'savedAt' | 'categories'> | null> {
+    return new Promise((resolve) => {
+        const key = keyOf(playlistId, type);
+        const nothing = () => resolve(null);
+        const transaction = database.transaction(
+            PWA_CATALOG_OBJECT_STORE,
+            'readonly'
+        );
+        transaction.onabort = nothing;
+        const store = transaction.objectStore(PWA_CATALOG_OBJECT_STORE);
+        const opening = store.get(key);
+        opening.onerror = nothing;
+        opening.onsuccess = () => {
+            const head = asHead(opening.result);
+            if (!head || head.source !== source) {
+                nothing();
+                return;
+            }
+            const { savedAt, categories, parts } = head;
+            let read = 0;
+            for (let part = 0; part < parts; part++) {
+                const request = store.get(`${key}:${part}`);
+                request.onerror = nothing;
+                request.onsuccess = () => {
+                    // One part missing: nothing kept, never a list with a hole.
+                    if (!Array.isArray(request.result)) {
+                        nothing();
+                        return;
+                    }
+                    take(
+                        normalizePwaCatalogContent(request.result, type),
+                        categories
+                    );
+                    // The answers of a transaction come in order.
+                    if (++read === parts) resolve({ savedAt, categories });
+                };
+            }
+        };
+    });
+}
+
+/**
+ * One transaction: a page closed midway, or no room left, keeps the lists
+ * that were there. Each part waits for the one before, so the page breathes.
+ */
+function writeKept(
+    database: IDBDatabase,
+    playlistId: string,
+    type: AuroraCatalogType,
+    lists: Omit<KeptHead, 'parts'>,
+    rows: readonly XtreamCachedContentItem[]
+): Promise<boolean> {
+    return new Promise((resolve) => {
+        const key = keyOf(playlistId, type);
+        const parts = Math.ceil(rows.length / ROWS_PER_PART);
+        const transaction = database.transaction(
+            PWA_CATALOG_OBJECT_STORE,
+            'readwrite'
+        );
+        transaction.oncomplete = () => {
+            // Channels answer no film or series title.
+            if (type !== 'live') notePwaCatalogWritten();
+            resolve(true);
+        };
+        transaction.onerror = () => resolve(false);
+        transaction.onabort = () => resolve(false);
+        const store = transaction.objectStore(PWA_CATALOG_OBJECT_STORE);
+        const before = store.get(key);
+        before.onsuccess = () => {
+            const partsBefore = asHead(before.result)?.parts ?? 0;
+            let part = 0;
+            const next = () => {
+                if (part < parts) {
+                    const from = part * ROWS_PER_PART;
+                    const put = store.put(
+                        rows.slice(from, from + ROWS_PER_PART),
+                        `${key}:${part}`
+                    );
+                    part++;
+                    put.onsuccess = next;
+                    return;
+                }
+                for (let gone = parts; gone < partsBefore; gone++)
+                    store.delete(`${key}:${gone}`);
+                store.put({ ...lists, parts } satisfies KeptHead, key);
+            };
+            next();
+        };
+    });
+}
+
+/** The lists of this session, asked again once a day. */
 interface FollowedLists {
     readonly playlistId: string;
     readonly type: AuroraCatalogType;
     savedAt: number;
-    /** Last asked, whatever came. */
-    triedAt?: number;
 }
 
 interface Following {
     readonly lists: Map<string, FollowedLists>;
-    /** Accounts whose new lists wait for a film's end to reach the screens. */
-    readonly unshown: Set<string>;
-    readonly settings: PeriodSettings;
     asking: boolean;
-    /** Sets the timer of an app left open again. */
-    arm: () => void;
 }
 
 const followings = new WeakMap<ProviderListsOwner, Following>();
 
-type Since = (lists: FollowedLists) => number;
-const lastKept: Since = ({ savedAt }) => savedAt;
-/** By itself, lists that failed wait their whole turn: never 83 MB in a loop. */
-const lastAsked: Since = ({ savedAt, triedAt = savedAt }) =>
-    Math.max(savedAt, triedAt);
-
-/** On mobile data as on Wi-Fi (C729), but where he or Android spares it (4.16). */
-const isDue = (
-    { settings }: Following,
-    lists: FollowedLists,
-    since: Since
-): boolean => !heavyWaits() && isAged(settings, since(lists));
+/** A clock set back never leaves lists « of tomorrow » for good. */
+const isDue = ({ savedAt }: FollowedLists): boolean =>
+    Math.abs(Date.now() - savedAt) >=
+    PROVIDER_LISTS_DAY_MS * (onCountedNetwork() ? MOBILE_DATA_DAYS : 1);
 
 /**
- * Lists of age are asked again at once, behind what they show; when the app
- * comes back; and, left open, when their time comes (`followPeriod`).
+ * Lists of a day are asked again at once, behind what they show; and when the
+ * app comes back, for one left open for days.
  */
 function follow(
     owner: ProviderListsOwner,
@@ -140,25 +225,9 @@ function follow(
 ): void {
     let following = followings.get(owner);
     if (!following) {
-        const settings = owner.injector.get(SettingsStore);
-        const started: Following = {
-            lists: new Map(),
-            unshown: new Set(),
-            settings,
-            asking: false,
-            arm: () => undefined,
-        };
+        const started: Following = { lists: new Map(), asking: false };
         following = started;
         followings.set(owner, started);
-        started.arm = followPeriod(
-            owner.injector,
-            settings,
-            () =>
-                started.lists.size > 0
-                    ? Math.min(...[...started.lists.values()].map(lastAsked))
-                    : null,
-            () => void askDueAgain(owner, store, started, lastAsked)
-        );
         const back = () => {
             if (!document.hidden) void askDueAgain(owner, store, started);
         };
@@ -171,16 +240,13 @@ function follow(
     }
     following.lists.set(keyOf(lists.playlistId, lists.type), lists);
     void askDueAgain(owner, store, following);
-    void keepInTheBase(owner, lists.playlistId, lists.type);
-    lookForMovedPictures(owner, store, lists.playlistId);
 }
 
 /** One list after the other, each tried once: a failure waits for the next time. */
 async function askDueAgain(
     owner: ProviderListsOwner,
     store: PwaCatalogStore,
-    following: Following,
-    since: Since = lastKept
+    following: Following
 ): Promise<void> {
     if (following.asking) return;
     following.asking = true;
@@ -188,78 +254,42 @@ async function askDueAgain(
     try {
         for (;;) {
             const due = [...following.lists.values()].find(
-                (lists) => isDue(following, lists, since) && !tried.has(lists)
+                (lists) => isDue(lists) && !tried.has(lists)
             );
             if (!due) return;
             tried.add(due);
-            await askAgain(owner, store, following, due, since).catch(
-                () => undefined
-            );
+            await askAgain(owner, store, due).catch(() => undefined);
         }
     } finally {
         following.asking = false;
-        following.arm();
-        // Once for all the lists that came, and those of a closed app (4.47).
-        void lookForArrivals(owner, store);
     }
 }
 
 async function askAgain(
     owner: ProviderListsOwner,
     store: PwaCatalogStore,
-    following: Following,
-    lists: FollowedLists,
-    since: Since
+    lists: FollowedLists
 ): Promise<void> {
     const { playlistId, type } = lists;
     // Neither the film, nor its connection, nor his finger is disturbed.
     await untouched(owner.catalogReloadGate);
-    // During a whole film, the Wi-Fi may have gone, or the phone grown hot.
-    if (!isDue(following, lists, since)) return;
-    lists.triedAt = Date.now();
-    const came = await askProviderLists(owner, store, playlistId, type);
-    if (!came || typeof came === 'string') return;
-    await showNewLists(owner, playlistId);
-}
-
-/** On the open screens, once no film plays; a page that shows none has none. */
-export async function showNewLists(
-    owner: ProviderListsOwner,
-    playlistId: string
-): Promise<void> {
-    const unshown = followings.get(owner)?.unshown;
-    if (!unshown) return;
-    unshown.add(playlistId);
+    // The Wi-Fi may have gone during a whole film.
+    if (!isDue(lists)) return;
+    if (!(await askProviderLists(owner, store, playlistId, type))) return;
     await owner.catalogReloadGate();
-    // « Rafraîchir », pressed under this film, may have shown them since.
-    if (unshown.delete(playlistId)) owner.reloadOpenCatalogs(playlistId);
+    owner.reloadOpenCatalogs(playlistId);
 }
-
-/** Whether new lists still waited for a film's end; whoever asks shows them. */
-export const takeUnshown = (
-    owner: ProviderListsOwner,
-    playlistId: string
-): boolean => followings.get(owner)?.unshown.delete(playlistId) ?? false;
-
-/** Lists that came, and how many titles of theirs he had not (4.68). */
-export type ProviderListsCome = PwaCatalogLists & { readonly added: number };
 
 /**
  * Asked at once, kept, and this session's when it holds this type: the day's
- * update, or « Préparer » (4.15). `null`: nothing to take, he keeps his;
- * `'shorter'`: he keeps his too, much longer than what came; `'same'`: what
- * came is what he has, nothing to write nor to show again. `since`: when the
- * update these are of began (`keepNewTitles`). `filmOver`: the night's, which
- * waits for no film (`provider-night`).
+ * update, or « Préparer » (4.15). `null`: nothing to take, he keeps his.
  */
 export function askProviderLists(
     owner: ProviderListsOwner,
     store: PwaCatalogStore,
     playlistId: string,
-    type: AuroraCatalogType,
-    since?: number,
-    filmOver?: () => Promise<boolean>
-): Promise<ProviderListsCome | 'same' | 'shorter' | null> {
+    type: AuroraCatalogType
+): Promise<PwaCatalogLists | null> {
     const key = keyOf(playlistId, type);
     return sharedAsk(owner, key, async () => {
         const playlist = await owner.getPlaylist(playlistId);
@@ -274,26 +304,6 @@ export function askProviderLists(
         );
         const rows: readonly XtreamCachedContentItem[] =
             await owner.apiService.getStreams(asked, type, quiet);
-        const followed = followings.get(owner)?.lists.get(key);
-        if (
-            rows.length > 0 &&
-            (await refuseShorter(store, playlistId, asked, type, rows.length))
-        ) {
-            if (followed) followed.savedAt = Date.now();
-            return 'shorter';
-        }
-        if (
-            await sameAsKept(store, playlistId, asked, type, categories, rows)
-        ) {
-            if (followed) followed.savedAt = Date.now();
-            return 'same';
-        }
-        // Before the new ones take their place.
-        const keepNewTitles = await watchNewTitles(owner, store, {
-            playlistId,
-            type,
-            source: sourceOf(asked),
-        });
         if (
             !(await keep(
                 owner,
@@ -302,28 +312,24 @@ export function askProviderLists(
                 asked,
                 type,
                 categories,
-                rows,
-                filmOver
+                rows
             ))
         )
             return null;
+        const followed = followings.get(owner)?.lists.get(key);
         if (followed) followed.savedAt = Date.now();
-        void keepInTheBase(owner, playlistId, type);
-        lookForMovedPictures(owner, store, playlistId);
         const items = normalizePwaCatalogContent(rows, type);
         // Left by the session meanwhile: its next opening reads them.
         if (owner.contentCache.has(`${playlistId}-${type}-content`))
             owner.applyAuroraCatalog(playlistId, type, { categories, items });
-        const added = await keepNewTitles(categories, rows, since);
-        return { categories, items, added };
+        return { categories, items };
     });
 }
 
 /**
  * `false`: lists not to take. Empty ones never replace good ones, and the
- * account may have left, or changed, while they came; or a film holds them
- * back, and `filmOver` does not wait for its end. No room: they still show,
- * for this session.
+ * account may have left, or changed, while they came. No room: they still
+ * show, for this session.
  */
 async function keep(
     owner: ProviderListsOwner,
@@ -332,40 +338,21 @@ async function keep(
     asked: XtreamCredentials,
     type: AuroraCatalogType,
     categories: XtreamCategory[],
-    rows: readonly XtreamCachedContentItem[],
-    filmOver: () => Promise<boolean> = () =>
-        owner.catalogReloadGate().then(() => true)
+    rows: readonly XtreamCachedContentItem[]
 ): Promise<boolean> {
     if (categories.length === 0 || rows.length === 0) return false;
     const source = sourceOf(asked);
-    const database = await store.open?.();
-    // 4.25: whatever fails, the lists are kept.
-    const replaced = database
-        ? await planReplacedTitles(
-              database,
-              playlistId,
-              type,
-              source,
-              rows
-          ).catch(() => [])
-        : [];
-    // The film that plays may be one: its place is still told to its old number.
-    if (replaced.length > 0 && !(await filmOver())) return false;
     const playlist = await owner.getPlaylist(playlistId);
     if (!playlist || sourceOf(playlist) !== source) return false;
-    // Before they are written: closed in between, the app still looks (4.47).
-    markArrivalsDue(playlistId, type);
+    const database = await store.open?.();
     if (database) {
-        const written = await writeKept(
+        await writeKept(
             database,
             playlistId,
             type,
             { savedAt: Date.now(), source, categories },
             rows
         );
-        // At once: closed in between, the app would name his by the new lists.
-        const moved =
-            written && followReplacedTitles(playlistId, type, replaced);
         // The Home's newest titles, a few rows of them (3.42).
         await keepProviderRecent(
             database,
@@ -375,15 +362,32 @@ async function keep(
             categories,
             rows
         );
-        // Once this session holds the new lists too, which it does next.
-        if (moved) setTimeout(announceReplacedTitles);
     }
     return true;
 }
 
 /**
+ * The lists kept on this phone, part by part, for who keeps none of their rows
+ * (3.51, `pwa-kept-title-match`). `null`: none, or another provider's.
+ */
+export async function readProviderLists(
+    owner: Pick<ProviderListsOwner, 'getPlaylist'>,
+    store: PwaCatalogStore,
+    playlistId: string,
+    type: AuroraCatalogType,
+    take: TakeKeptRows
+): Promise<Pick<KeptHead, 'savedAt' | 'categories'> | null> {
+    const [database, playlist] = await Promise.all([
+        store.open?.(),
+        owner.getPlaylist(playlistId),
+    ]);
+    if (!database || !playlist) return null;
+    return readKept(database, playlistId, type, sourceOf(playlist), take);
+}
+
+/**
  * The lists kept on this phone, into the session's; asked again behind when
- * they are of age. `false`: none, or another provider's.
+ * they are a day old. `false`: none, or another provider's.
  */
 export async function openProviderLists(
     owner: ProviderListsOwner,
@@ -407,33 +411,6 @@ export async function openProviderLists(
     const { savedAt, categories } = kept;
     owner.applyAuroraCatalog(playlistId, type, { categories, items });
     follow(owner, store, { playlistId, type, savedAt });
-    return true;
-}
-
-/**
- * The Home shows a few rows of them (`provider-recent`): followed without
- * being read, and, followed already, looked at again. `false`: none, or
- * another provider's.
- */
-export async function followProviderLists(
-    owner: ProviderListsOwner,
-    store: PwaCatalogStore,
-    playlistId: string,
-    type: AuroraCatalogType
-): Promise<boolean> {
-    const isFollowed = () =>
-        followings.get(owner)?.lists.has(keyOf(playlistId, type)) ?? false;
-    if (!isFollowed()) {
-        const head = await readProviderHead(owner, store, playlistId, type);
-        if (!head) return false;
-        // A screen may have opened them meanwhile.
-        if (!isFollowed()) {
-            follow(owner, store, { playlistId, type, savedAt: head.savedAt });
-            return true;
-        }
-    }
-    const following = followings.get(owner);
-    if (following) void askDueAgain(owner, store, following, lastAsked);
     return true;
 }
 
@@ -465,28 +442,39 @@ export async function keepProviderLists(
     if (taken) follow(owner, store, { playlistId, type, savedAt: Date.now() });
 }
 
-/**
- * An account that leaves takes its lists with it, his categories (4.5) and the
- * copies he pinned there (4.34), the titles heard in it, by his PCs (4.7) and
- * by this phone (4.8), and its picture sites that moved (4.66).
- */
+/** An account that leaves takes its lists with it. */
 export async function forgetProviderLists(
     owner: ProviderListsOwner,
     store: PwaCatalogStore,
     playlistId: string
 ): Promise<void> {
-    const storage = createBrowserUserDataStorage();
-    forgetPhoneCategories(storage, playlistId);
-    forgetPhoneSourcePins(storage, playlistId);
-    forgetHeardTitles(playlistId);
-    forgetArrivalsDue(playlistId);
-    keepPhoneMovedPictures(storage, playlistId, null);
-    // Behind: its titles leave the app's database one lot after the other.
-    void forgetInTheBase(playlistId);
     const following = followings.get(owner);
     const database = await store.open?.();
     if (!database) return;
-    for (const type of XTREAM_CONTENT_TYPES)
-        following?.lists.delete(keyOf(playlistId, type));
-    await dropKeptLists(database, playlistId);
+    await new Promise<void>((resolve) => {
+        const transaction = database.transaction(
+            PWA_CATALOG_OBJECT_STORE,
+            'readwrite'
+        );
+        transaction.oncomplete = () => {
+            notePwaCatalogWritten();
+            resolve();
+        };
+        transaction.onerror = () => resolve();
+        transaction.onabort = () => resolve();
+        const kept = transaction.objectStore(PWA_CATALOG_OBJECT_STORE);
+        for (const type of XTREAM_CONTENT_TYPES) {
+            const key = keyOf(playlistId, type);
+            following?.lists.delete(key);
+            const request = kept.get(key);
+            request.onsuccess = () => {
+                const parts = asHead(request.result)?.parts ?? 0;
+                for (let part = 0; part < parts; part++)
+                    kept.delete(`${key}:${part}`);
+                kept.delete(key);
+            };
+        }
+        for (const type of PROVIDER_RECENT_TYPES)
+            kept.delete(providerRecentKey(playlistId, type));
+    });
 }

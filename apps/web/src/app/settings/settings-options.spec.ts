@@ -78,32 +78,11 @@ describe('buildSettingsSectionNavItems', () => {
 
     it('offers « L’app » in the phone app only (APK-MOBILE.md, 3.16)', () => {
         const app = globalThis as { AuroraPhone?: unknown };
-        const offered = (id = 'phone-app') =>
-            buildSettingsSectionNavItems({
-                supportsEpg: true,
-                supportsPcLayout: false,
-            }).find((item) => item.id === id)?.visible;
-        expect(offered()).toBe(false);
-        expect(offered('server')).toBe(true);
-        app.AuroraPhone = { tell: jest.fn() };
-        try {
-            expect(offered()).toBe(true);
-            // « Connexion au PC »: the app goes by none (4.51).
-            expect(offered('server')).toBe(false);
-        } finally {
-            delete app.AuroraPhone;
-        }
-    });
-
-    // The phone app reads the Firebase backup itself (the mobile app, 4.2);
-    // a phone's browser still has no Backup (C395 c).
-    it('offers Backup in the phone app, held upright too, never in a phone’s browser', () => {
-        const app = globalThis as { AuroraPhone?: unknown };
         const offered = () =>
             buildSettingsSectionNavItems({
                 supportsEpg: true,
                 supportsPcLayout: false,
-            }).find((item) => item.id === 'backup')?.visible;
+            }).find((item) => item.id === 'phone-app')?.visible;
         expect(offered()).toBe(false);
         app.AuroraPhone = { tell: jest.fn() };
         try {

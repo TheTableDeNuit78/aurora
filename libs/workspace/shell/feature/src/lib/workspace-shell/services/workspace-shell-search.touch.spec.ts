@@ -9,7 +9,7 @@ import { StalkerStore } from '@iptvnator/portal/stalker/data-access';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { parseWorkspaceShellRoute } from '@iptvnator/workspace/shell/util';
-import { SettingsRevealService } from '@iptvnator/workspace/shell/util/settings-reveal';
+import { SettingsSearchService } from '@iptvnator/workspace/shell/util/settings-search';
 import {
     SEARCH_PLAYLIST_PLACEHOLDER,
     SEARCH_PLAYLIST_PLACEHOLDER_TOUCH,
@@ -74,8 +74,8 @@ function serviceOn(path: string, touchOnly: boolean) {
                 },
             },
             {
-                provide: SettingsRevealService,
-                useValue: { revealBest: jest.fn(() => false) },
+                provide: SettingsSearchService,
+                useValue: { search: jest.fn(() => []), reveal: jest.fn() },
             },
         ],
     });

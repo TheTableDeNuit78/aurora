@@ -144,33 +144,6 @@ describe('safe diagnostic report', () => {
             expect(kind(['PIPELINE_ERROR_READ: x'])).toBeUndefined();
         });
 
-        // DEFAUT-TELEPHONE-TITANIUM-COUPE-A-LA-REPRISE-F4 (Hugo, 29 Dec 2026):
-        // his phone said « CONNECTION_FAILED », never what the network said.
-        it('says the network’s own word after Android’s name, and that word alone', () => {
-            const said = (nativeErrorMessage: unknown) => {
-                const { nativeErrorKind, nativeErrorCause } = read({
-                    ...jump,
-                    nativeErrorMessage,
-                } as unknown as PlaybackDiagnostic);
-                return [nativeErrorKind, nativeErrorCause];
-            };
-            const android = 'ERROR_CODE_IO_NETWORK_CONNECTION_FAILED';
-            for (const word of [
-                'ERR_EMPTY_RESPONSE',
-                'ERR_HTTP2_PROTOCOL_ERROR',
-            ])
-                expect(said(`${android}: ${word}`)).toEqual([android, word]);
-            for (const rest of [
-                '',
-                ' 404',
-                ': MY_PASS',
-                ': ERR_FAILED at http://u:MY_PASS@provider.test/x.mkv',
-                `: ERR_${'A'.repeat(49)}`,
-            ])
-                expect(said(`${android}${rest}`)[1]).toBeUndefined();
-            expect(said([`${android}: ERR_FAILED`])[1]).toBeUndefined();
-        });
-
         it('takes a second only from a number, an empty body only from a yes or a no, and names « x-mpegurl » m3u8', () => {
             expect(
                 read({
@@ -220,7 +193,6 @@ describe('safe diagnostic report', () => {
             });
             for (const key of [
                 'nativeErrorKind',
-                'nativeErrorCause',
                 'phase',
                 'positionSeconds',
                 'durationSeconds',

@@ -13,7 +13,7 @@ import type {
     FirebaseBackupFileRestore,
 } from '@iptvnator/shared/interfaces';
 import type { BackupConfig } from './backup-config';
-import { FirebaseBackupServiceWithForgottenPassword } from './backup-password-forgotten';
+import { FirebaseBackupServiceWithPasswordChange } from './backup-password-change';
 import type { FirebaseSession } from './firebase-rest-client';
 
 /** The backup key's length, as `backup-config.ts` checks it. */
@@ -81,9 +81,7 @@ function keyOf(value: unknown): Buffer | null {
  * A file's connection, checked whole: the user's file is any JSON — one part
  * missing or wrong, and nothing of it is taken.
  */
-export function connectionFromFile(
-    value: unknown
-): BackupFileConnection | null {
+export function connectionFromFile(value: unknown): BackupFileConnection | null {
     const file = record(value);
     if (file === null) return null;
     const { apiKey, databaseUrl, email } = file;
@@ -98,7 +96,7 @@ export function connectionFromFile(
  * The app's backup service, with the connection of the backup file. Here
  * rather than in `backup-service.ts`, full (400 lines).
  */
-export class FirebaseBackupServiceWithFile extends FirebaseBackupServiceWithForgottenPassword {
+export class FirebaseBackupServiceWithFile extends FirebaseBackupServiceWithPasswordChange {
     /** This PC's connection for the file; `null` when not connected. */
     exportConnection(): FirebaseBackupFileConnection | null {
         return connectionForFile(this.deps.store.read());

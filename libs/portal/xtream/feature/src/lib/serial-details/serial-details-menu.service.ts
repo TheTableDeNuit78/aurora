@@ -1,11 +1,4 @@
-import {
-    computed,
-    DestroyRef,
-    inject,
-    Injectable,
-    Signal,
-    signal,
-} from '@angular/core';
+import { computed, inject, Injectable, Signal, signal } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
@@ -22,7 +15,7 @@ import {
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { copyTextToClipboard } from '@iptvnator/services/clipboard-copy';
 import { captureHistoryOwner } from '@iptvnator/services/history-events';
-import { sourceProfileId } from '@iptvnator/services/source-sync/connection';
+import { sourceConnection } from '@iptvnator/services/source-sync/connection';
 import {
     phoneSaysCopied,
     type PlaybackPositionData,
@@ -38,9 +31,6 @@ import {
     type SeasonContainerComponent,
     type VodMoreMenuSection,
 } from '@iptvnator/ui/components';
-import { OtherPlayerService } from '../other-player/other-player.service';
-import { knownDurationOf } from '../xtream-known-duration';
-import { xtreamSeen } from '../xtream-recent-history';
 import type { XtreamSerieDetailsView } from './serial-details-playback.service';
 
 interface SerialDetailsMenuBindings {
@@ -75,13 +65,7 @@ export class SerialDetailsMenuService {
     private readonly snackBar = inject(MatSnackBar);
     private readonly translate = inject(TranslateService);
     private readonly logger = createLogger('SerialDetailsMenu');
-    readonly otherPlayer = inject(OtherPlayerService);
-    private gone = false;
     private readonly bindings = signal<SerialDetailsMenuBindings | null>(null);
-
-    constructor() {
-        inject(DestroyRef).onDestroy(() => (this.gone = true));
-    }
 
     bind(bindings: SerialDetailsMenuBindings): void {
         this.bindings.set(bindings);
@@ -294,41 +278,8 @@ export class SerialDetailsMenuService {
             quickStart.kind === 'resume'
                 ? { startTime: quickStart.position.positionSeconds }
                 : {}),
-            ...knownDurationOf(
-                quickStart.position?.durationSeconds,
-                episode.info
-            ),
             contentInfo,
         };
-    }
-
-    /**
-     * « Lire dans un autre lecteur »: the episode « Lire » plays, from where
-     * it was left, under its series' name — the other player knows nothing of
-     * the sheet it comes from.
-     */
-    async openInOtherPlayer(): Promise<boolean> {
-        const playback = this.buildEpisodePlayback();
-        const { episode } = this.startableQuickStart() ?? {};
-        if (!playback || !episode) return false;
-        const seriesId = this.seriesId();
-        const code = formatSeriesEpisodeCode(
-            episode.season,
-            episode.episode_num
-        );
-        const info = this.bindings()?.selectedItem()?.info;
-        const series = info?.name?.trim();
-        return this.otherPlayer.open(
-            this.xtreamStore.currentPlaylist(),
-            {
-                ...playback,
-                title: series
-                    ? [series, code].filter(Boolean).join(' ')
-                    : playback.title,
-            },
-            xtreamSeen(info),
-            () => !this.gone && this.seriesId() === seriesId
-        );
     }
 
     private async copyStreamUrl(): Promise<void> {
@@ -366,9 +317,9 @@ export class SerialDetailsMenuService {
             return;
         }
         const current = captureHistoryOwner(
-            sourceProfileId(),
+            sourceConnection()?.instanceId,
             playlistId,
-            sourceProfileId
+            () => sourceConnection()?.instanceId
         );
         try {
             const content = await this.dataSource.getContentByXtreamId(

@@ -79,7 +79,7 @@ async function repartir(page: Page): Promise<void> {
 test.use({ serviceWorkers: 'block' });
 
 test.beforeEach(async ({ page }) => {
-    await page.route(/^https:\/\//, (route) => route.abort());
+    await page.route('https://**', (route) => route.abort());
     // L'app parle français, la langue d'un premier démarrage (C33 A).
     await page.addInitScript(() =>
         localStorage.setItem('iptvnator:preferred-language', 'fr')

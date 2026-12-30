@@ -1,8 +1,17 @@
 import { XTREAM_DAILY_UPDATE_MS } from '@iptvnator/services/xtream-daily-refresh';
 import {
     normalizeXtreamUpdatePeriod,
-    XTREAM_UPDATE_PERIOD_MS,
+    type XtreamUpdatePeriod,
 } from '@iptvnator/shared/interfaces';
+
+const HOUR_MS = 60 * 60 * 1000;
+
+const CHOSEN_MS: Readonly<Record<XtreamUpdatePeriod, number>> = {
+    '1h': HOUR_MS,
+    '6h': 6 * HOUR_MS,
+    '12h': 12 * HOUR_MS,
+    '24h': 24 * HOUR_MS,
+};
 
 /**
  * How long an account read in full waits before the next update
@@ -16,6 +25,6 @@ import {
  * before the setting (C369 c); 12 h and 24 h hold all the time.
  */
 export function periodFor(choice: unknown, inUse: boolean): number {
-    const chosen = XTREAM_UPDATE_PERIOD_MS[normalizeXtreamUpdatePeriod(choice)];
+    const chosen = CHOSEN_MS[normalizeXtreamUpdatePeriod(choice)];
     return inUse ? chosen : Math.max(chosen, XTREAM_DAILY_UPDATE_MS);
 }

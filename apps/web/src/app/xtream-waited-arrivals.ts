@@ -170,30 +170,6 @@ export function waitedArrivalNotice(
     };
 }
 
-/**
- * Android's, at night (6.2): the same title; a touch opens Aurora, which says
- * it again with « Voir », so nothing here says to click.
- */
-export function nightArrivalNotice(
-    translate: Say,
-    arrivals: readonly WaitedSearch[]
-): WaitedArrivalNotice {
-    const { title } = waitedArrivalNotice(translate, arrivals);
-    const names = arrivals.map(({ arrived, term }) => arrived?.title ?? term);
-    const shown = names.slice(0, NAMES_SHOWN).join(', ');
-    const body =
-        names.length === 1
-            ? String(
-                  translate.instant(`${WAIT_KEYS}.NIGHT_ONE_BODY`, {
-                      term: arrivals[0].term,
-                  })
-              )
-            : names.length > NAMES_SHOWN
-              ? `${shown}…`
-              : shown;
-    return { title, body };
-}
-
 /** The PC's side of Windows' notification (4-15-B). */
 export interface WaitedArrivalNotices {
     show(notice: WaitedArrivalNotice): Promise<boolean>;

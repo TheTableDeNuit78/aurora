@@ -62,11 +62,6 @@ const SUITE_1 = [
         sur: '.rail__chev--left.rail__chev--visible',
         defile: '.rail__track',
     },
-    // La souris arrive sur l’onglet avant le clic, comme une vraie main : la page se prépare là (5-FILMS-1ER-CLIC-PROFIL-NEUF-F7).
-    {
-        survoler:
-            '[data-test-id="bar-tab-movies"], [data-test-id="rail-more-tab-movies"]',
-    },
     {
         geste: 'onglet-movies',
         ligne: 8,
@@ -78,10 +73,6 @@ const SUITE_1 = [
         attendre: 'app-grid-list mat-card:not(.grid-card--tile)',
     },
     {
-        survoler:
-            '[data-test-id="bar-tab-series"], [data-test-id="rail-more-tab-series"]',
-    },
-    {
         geste: 'onglet-series',
         ligne: 8,
         sur: '[data-test-id="bar-tab-series"], [data-test-id="rail-more-tab-series"]',
@@ -90,10 +81,6 @@ const SUITE_1 = [
     },
     {
         attendre: 'app-grid-list mat-card:not(.grid-card--tile)',
-    },
-    {
-        survoler:
-            '[data-test-id="bar-tab-live"], [data-test-id="rail-more-tab-live"]',
     },
     {
         geste: 'onglet-live',

@@ -540,8 +540,6 @@ describe('StalkerLiveStreamLayoutComponent', () => {
         });
 
         expect(component.canZap()).toBe(true);
-        const { o_name, name } = itvChannels()[1];
-        expect(component.zapTarget('next')).toEqual({ name: o_name || name });
         expect(component.zapChannel('next')).toBe(true);
         await fixture.whenStable();
 

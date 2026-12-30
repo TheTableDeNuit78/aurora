@@ -90,8 +90,6 @@ export class SettingsFirebasePasswordComponent {
     /** Refused here, nothing sent: the card says why. */
     readonly refused = output<FirebasePasswordRefusal>();
     readonly cancelled = output<void>();
-    /** « Mot de passe oublié ? »: its own box takes this one's place. */
-    readonly forgotten = output<void>();
 
     readonly oldPassword = signal('');
     readonly newPassword = signal('');

@@ -7,11 +7,20 @@ import { StalkerStore } from '@iptvnator/portal/stalker/data-access';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { parseWorkspaceShellRoute } from '@iptvnator/workspace/shell/util';
-import { SettingsRevealService } from '@iptvnator/workspace/shell/util/settings-reveal';
+import {
+    SettingsSearchEntry,
+    SettingsSearchService,
+} from '@iptvnator/workspace/shell/util/settings-search';
 import { SEARCH_SETTINGS_PLACEHOLDER } from './helpers/workspace-shell-constants';
 import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
 import { WorkspaceShellSearchSyncService } from './workspace-shell-search-sync.service';
 import { WorkspaceShellSearchService } from './workspace-shell-search.service';
+
+const THEME: SettingsSearchEntry = {
+    id: 'theme',
+    section: 'general',
+    labelKey: 'SETTINGS.THEME',
+};
 
 describe('WorkspaceShellSearchService on settings routes', () => {
     let service: WorkspaceShellSearchService;
@@ -23,7 +32,7 @@ describe('WorkspaceShellSearchService on settings routes', () => {
         appliedSearchQuery: ReturnType<typeof signal<string>>;
         applySearchQuery: jest.Mock;
     };
-    let settingsReveal: { revealBest: jest.Mock };
+    let settingsSearch: { search: jest.Mock; reveal: jest.Mock };
 
     beforeEach(() => {
         currentRoute = signal(
@@ -34,8 +43,11 @@ describe('WorkspaceShellSearchService on settings routes', () => {
             appliedSearchQuery: signal(''),
             applySearchQuery: jest.fn(),
         };
-        settingsReveal = {
-            revealBest: jest.fn((query: string) => query === 'theme'),
+        settingsSearch = {
+            search: jest.fn((query: string) =>
+                query === 'theme' ? [{ entry: THEME, score: 1 }] : []
+            ),
+            reveal: jest.fn(),
         };
 
         TestBed.configureTestingModule({
@@ -79,7 +91,7 @@ describe('WorkspaceShellSearchService on settings routes', () => {
                     provide: WorkspaceShellSearchSyncService,
                     useValue: searchSync,
                 },
-                { provide: SettingsRevealService, useValue: settingsReveal },
+                { provide: SettingsSearchService, useValue: settingsSearch },
             ],
         });
         service = TestBed.inject(WorkspaceShellSearchService);
@@ -100,7 +112,8 @@ describe('WorkspaceShellSearchService on settings routes', () => {
     it('opens the best match on Enter without applying the term', () => {
         service.onSearchEnter('  theme ');
 
-        expect(settingsReveal.revealBest).toHaveBeenCalledWith('theme');
+        expect(settingsSearch.search).toHaveBeenCalledWith('theme', 1);
+        expect(settingsSearch.reveal).toHaveBeenCalledWith(THEME);
         // Applying would start the `q` sync navigation and supersede the
         // reveal navigation.
         expect(searchSync.applySearchQuery).not.toHaveBeenCalled();
@@ -109,7 +122,7 @@ describe('WorkspaceShellSearchService on settings routes', () => {
     it('applies the term on Enter when nothing matches', () => {
         service.onSearchEnter('zzz ');
 
-        expect(settingsReveal.revealBest).toHaveBeenCalledWith('zzz');
+        expect(settingsSearch.reveal).not.toHaveBeenCalled();
         expect(searchSync.applySearchQuery).toHaveBeenCalledWith('zzz');
     });
 
@@ -118,7 +131,7 @@ describe('WorkspaceShellSearchService on settings routes', () => {
 
         service.onSearchEnter('theme');
 
-        expect(settingsReveal.revealBest).not.toHaveBeenCalled();
+        expect(settingsSearch.search).not.toHaveBeenCalled();
         expect(searchSync.applySearchQuery).toHaveBeenCalledWith('theme');
     });
 });

@@ -8,9 +8,9 @@ import { hostedServerDataDir, hostedServerPaths } from './hosted-server-paths';
 /**
  * The process of the PC's own server. Started at the click on « Démarrer »,
  * its whole code and its database were waited for, a quarter of a second
- * (5-REGLAGES-DEMARRER-SERVEUR-314MS-F8): it now starts when its page opens
- * on a stopped server, or when the pointer reaches the button, and the click
- * only tells it to listen. Until then no port is open.
+ * (5-REGLAGES-DEMARRER-SERVEUR-314MS-F8): it now starts when the pointer
+ * reaches the button, and the click only tells it to listen. Until then no
+ * port is open.
  */
 
 /** Prepared and never asked for, it goes. */

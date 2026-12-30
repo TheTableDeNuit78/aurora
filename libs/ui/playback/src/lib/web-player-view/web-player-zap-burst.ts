@@ -5,7 +5,6 @@ import {
     Injectable,
     linkedSignal,
     signal,
-    untracked,
     type Provider,
     type Signal,
 } from '@angular/core';
@@ -41,15 +40,11 @@ export class WebPlayerZapBurst {
     private pressedAt = Number.NEGATIVE_INFINITY;
     private stopped: ReturnType<typeof setTimeout> | undefined;
     private readonly walks = signal(false);
-    /** The finger now sliding started right after the channel before. */
-    private slidQuick = false;
 
     /** What the controls are given; null as without a list. */
     readonly zap: PlayerChannelZapHost | null = this.host && {
         zapChannel: (direction) => this.press(this.host, direction),
         canZap: () => this.host?.canZap?.() ?? false,
-        zapTarget: (direction) => this.host?.zapTarget?.(direction) ?? null,
-        zapAims: (aims) => this.aim(aims),
     };
 
     constructor() {
@@ -76,45 +71,23 @@ export class WebPlayerZapBurst {
         });
     }
 
-    /**
-     * 4.25: a finger comes back to its side before it slides again, so two
-     * slides in a row lift further apart than two presses. The second one is
-     * counted from where it starts, and the channel walked past is not opened
-     * while it slides.
-     */
-    private aim(aims: boolean): void {
-        this.slidQuick = aims && this.isQuick();
-        clearTimeout(this.stopped);
-        if (!aims) this.openSoon();
-    }
-
     private press(
         host: PlayerChannelZapHost | null,
         direction: PlayerChannelZapDirection
     ): boolean {
-        const quick = this.slidQuick || this.isQuick();
-        this.slidQuick = false;
-        const zapped = host?.zapChannel(direction, quick) ?? false;
-        if (zapped) {
-            this.pressedAt = Date.now();
-            if (quick) this.walks.set(true);
+        const now = Date.now();
+        const quick = now - this.pressedAt < ZAP_BURST_MS;
+        if (!host?.zapChannel(direction, quick)) return false;
+        this.pressedAt = now;
+        if (quick) {
+            this.walks.set(true);
+            clearTimeout(this.stopped);
+            this.stopped = setTimeout(
+                () => this.walks.set(false),
+                ZAP_BURST_MS
+            );
         }
-        this.openSoon();
-        return zapped;
-    }
-
-    /** Right after another one, or on a channel not opened yet. */
-    private isQuick(): boolean {
-        return (
-            untracked(this.walks) || Date.now() - this.pressedAt < ZAP_BURST_MS
-        );
-    }
-
-    /** The channel he stops on, if it is still to be opened. */
-    private openSoon(): void {
-        clearTimeout(this.stopped);
-        if (!untracked(this.walks)) return;
-        this.stopped = setTimeout(() => this.walks.set(false), ZAP_BURST_MS);
+        return true;
     }
 }
 

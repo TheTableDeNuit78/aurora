@@ -1,5 +1,4 @@
 import type { GridListItem } from '@iptvnator/portal/shared/ui';
-import type { IXtreamDataSource } from '@iptvnator/portal/xtream/data-access';
 import type {
     XtreamNewTitleShown,
     XtreamNewTitlesAccount,
@@ -24,8 +23,6 @@ export interface XtreamNewTitlesShown {
     readonly series: XtreamNewTitleCard[];
     /** Each title's category by its row id: a name without a language wears its category's, as on Films. */
     readonly categoryNames: ReadonlyMap<string, string> | null;
-    /** The series' own, where one number names a category of each kind. */
-    readonly seriesCategoryNames?: ReadonlyMap<string, string> | null;
 }
 
 interface XtreamNewTitleSourceRow {
@@ -50,23 +47,6 @@ export interface XtreamNewTitlesSource {
         type: 'live' | 'movies' | 'series'
     ): Promise<readonly { id: number; name: string }[]>;
 }
-
-const cardOf = (
-    row: Omit<XtreamNewTitleSourceRow, 'category_id'> & {
-        readonly category_id: number | string;
-    },
-    playlistId: string,
-    type: 'movie' | 'series'
-): XtreamNewTitleCard => ({
-    id: row.id,
-    playlist_id: playlistId,
-    xtream_id: row.xtream_id,
-    category_id: Number(row.category_id),
-    title: row.title,
-    poster_url: row.poster_url,
-    rating: row.rating,
-    type,
-});
 
 /**
  * 3R-NOUVEAUTES-ECRAN: the list's titles, read from the database in its
@@ -108,7 +88,16 @@ export async function loadXtreamNewTitles(
             rows
                 .filter((row) => row !== null)
                 .filter((row) => shown?.(type, row) ?? true)
-                .map((row) => cardOf(row, account.playlistId, type));
+                .map((row): XtreamNewTitleCard => ({
+                    id: row.id,
+                    playlist_id: account.playlistId,
+                    xtream_id: row.xtream_id,
+                    category_id: row.category_id,
+                    title: row.title,
+                    poster_url: row.poster_url,
+                    rating: row.rating,
+                    type,
+                }));
         const accountMovies = cards(movieRows, 'movie');
         const accountSeries = cards(seriesRows, 'series');
         movies.push(...accountMovies);
@@ -129,36 +118,5 @@ export async function loadXtreamNewTitles(
         movies,
         series,
         categoryNames: categoryNames.size > 0 ? categoryNames : null,
-    };
-}
-
-/**
- * 4.68: the phone app has no database. Its data source holds the titles of the
- * last update, in their order and under his box already (`getNewTitles`); a
- * kind the list does not name is an older update's.
- */
-export async function loadPhoneNewTitles(
-    source: Pick<IXtreamDataSource, 'getNewTitles'> | null,
-    list: XtreamNewTitlesList | null
-): Promise<XtreamNewTitlesShown> {
-    const read = async (type: 'movie' | 'series') => {
-        const cards: XtreamNewTitleCard[] = [];
-        const names = new Map<string, string>();
-        for (const { playlistId, movies, series } of list?.accounts ?? []) {
-            if ((type === 'movie' ? movies : series).length === 0) continue;
-            const held = await source?.getNewTitles?.(playlistId, type);
-            for (const row of held?.rows ?? [])
-                cards.push(cardOf(row, playlistId, type));
-            for (const category of held?.categories ?? [])
-                names.set(String(category.category_id), category.category_name);
-        }
-        return { cards, names };
-    };
-    const [movies, series] = await Promise.all([read('movie'), read('series')]);
-    return {
-        movies: movies.cards,
-        series: series.cards,
-        categoryNames: movies.names,
-        seriesCategoryNames: series.names,
     };
 }

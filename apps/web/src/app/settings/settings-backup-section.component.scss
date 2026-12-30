@@ -3,12 +3,6 @@ app-settings-backup-section {
     display: contents;
 }
 
-// ─── « Téléphone perdu ? » ────────────────────────────────────────────────
-// As wide as the Firebase card above it.
-.setting-item.lost-phone {
-    max-width: 760px;
-}
-
 // ─── Reset (Backup & data) ────────────────────────────────────────────────
 .danger-zone__summary {
     display: flex;

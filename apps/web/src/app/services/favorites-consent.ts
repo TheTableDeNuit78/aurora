@@ -1,6 +1,6 @@
-import { sourceProfileId } from '@iptvnator/services/source-sync/connection';
+import { sourceConnection } from '@iptvnator/services/source-sync/connection';
 export function favoritesConsentKey(): string | null {
-    const instance = sourceProfileId();
+    const instance = sourceConnection()?.instanceId;
     return instance
         ? `iptvnator-server:${instance}:favorites-consent-v1`
         : null;

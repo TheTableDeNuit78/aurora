@@ -156,7 +156,7 @@ async function newPhoneProviderDown(browser: Browser): Promise<{
         })
     );
     // Rien vers Internet : ni TMDB ni affiches.
-    await page.route(/^https:\/\//, (route) => route.abort());
+    await page.route('https://**', (route) => route.abort());
     const xtream: string[] = [];
     const fournisseur = { enPanne: true };
     await page.route(

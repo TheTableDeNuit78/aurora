@@ -11,7 +11,6 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { BackupConfig } from './backup-config';
 import { openSealed, seal } from './backup-crypto';
-import { obtainBackupKey } from './backup-key';
 import { restoreBackup } from './backup-restore';
 import type { BackupRestoreDeps } from './backup-restore';
 import { FirebaseBackupRunner } from './backup-runner';
@@ -21,7 +20,6 @@ import { backupItemsToResend, sameBackupValue } from './backup-verify';
 import type { BackupRemotePlace, BackupRemotePlaces } from './backup-verify';
 import { FirebaseRestClient } from './firebase-rest-client';
 import type { FirebaseSession } from './firebase-rest-client';
-import { quick, quickKey } from './testing/backup-service-fixtures';
 import { startFakeFirebase, type FakeFirebase } from './testing/fake-firebase';
 
 /**
@@ -590,69 +588,6 @@ describe('the check at each start, against the fake Firebase (3R-FIREBASE)', () 
         // And the start after: nothing more.
         expect(await open(base)).toBe(0);
         expect(base.checks).toEqual([0, 4, 0]);
-    });
-
-    it('the password lost: a new account of the same project gets everything of this PC, opened by the new password alone; the old one stays as it was', async () => {
-        // Hugo, 29 Dec 2026 at 15:41: « je veux me co a firebase sur mon tel
-        // mais je ne connais plus mon mdp ».
-        const base = await sentOnce();
-        const branchOf = (uid: string): string =>
-            JSON.stringify(
-                (fake.snapshot() as { users: Record<string, unknown> }).users[
-                    uid
-                ]
-            );
-        const oldUid = session.uid;
-        const oldBranch = branchOf(oldUid);
-        const email = 'hugo.neuf@example.test';
-        const password = 'Nouveau-Secret-7';
-        const client = new FirebaseRestClient(fake.config);
-        const signUp = await client.signUp(email, password);
-        const made = await obtainBackupKey({
-            client,
-            session: signUp,
-            password,
-            deriveKey: quickKey,
-            newParams: quick,
-        });
-        expect(made.created).toBe(true);
-        session = made.session;
-        key = made.key;
-        config = {
-            settings: {
-                apiKey: fake.config.apiKey,
-                databaseUrl: fake.config.databaseUrl,
-                email,
-                deviceId: 'pc-1',
-            },
-            session,
-            key,
-        };
-
-        expect(await open(base)).toBe(1);
-
-        expect(session.uid).not.toBe(oldUid);
-        expect(base.checks).toEqual([0, 4]);
-        expect(base.marks.size).toBe(0);
-        expect(held(FAVORITE_KEY)?.['v']).toEqual(withoutNulls(FAVORITE));
-        expect(held(RECENT_KEY)?.['v']).toEqual(withoutNulls(RECENT));
-        expect(held(POSITION_KEY)?.['v']).toEqual(withoutNulls(POSITION));
-        // Another device: the e-mail and the new password, nothing else.
-        const phone = await obtainBackupKey({
-            client,
-            session: await client.signIn(email, password),
-            password,
-            deriveKey: quickKey,
-        });
-        expect(phone.created).toBe(false);
-        expect(
-            openSealed(
-                held(ACCOUNT_KEY)?.['v'],
-                phone.key,
-                backupPath(ACCOUNT_KEY) as string
-            )
-        ).toEqual({ ...ACCOUNT, id: ACCOUNT_ID });
-        expect(branchOf(oldUid)).toBe(oldBranch);
     });
 
     it("a place held otherwise — a value the read-back refuses, an unreadable one — gets the PC's value back", async () => {

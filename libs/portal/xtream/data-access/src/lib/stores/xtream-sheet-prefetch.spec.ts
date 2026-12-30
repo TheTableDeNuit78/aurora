@@ -20,9 +20,10 @@ import {
 import { XtreamCategoryRowsAhead } from './xtream-category-rows-ahead';
 import { XtreamKeptSheets } from './xtream-kept-sheets';
 import { XtreamPositionsAhead } from './xtream-positions-ahead';
-import { XtreamFilmSheetAhead } from './xtream-film-sheet-ahead';
-import { XtreamSheetPrefetch } from './xtream-sheet-prefetch';
-import { createSheetPrefetchQueue } from './xtream-sheet-prefetch-queue';
+import {
+    createSheetPrefetchQueue,
+    XtreamSheetPrefetch,
+} from './xtream-sheet-prefetch';
 import { vodInfoForEnrichment } from './xtream-tmdb-kept-merges';
 import { XtreamWorkspaceSheetPrefetch } from './xtream-workspace-sheet-prefetch';
 import { XtreamStore } from './xtream.store';
@@ -179,15 +180,11 @@ function opening<T>(key: string, request: () => Promise<T>) {
         },
         setLoading: (loading: boolean) => steps.push(`loading:${loading}`),
         clear: () => steps.push('clear'),
-        sayAhead: jest.fn(),
         fail: jest.fn(),
         warn: jest.fn(),
     };
     return { drawn, steps, options };
 }
-
-/** How a sheet asked ahead is asked: nobody opened it, no toast. */
-const QUIET = { suppressErrorLog: true };
 
 const filmSelection = (
     api: unknown,
@@ -385,55 +382,6 @@ describe('XtreamSheetPrefetch (C145 d2)', () => {
         ]);
     });
 
-    // 5-ACCUEIL-LIRE-UN-FILM-DE-LA-VITRINE-129MS-F4
-    it('knows the film its sheet would play once asked ahead, its TMDB merge in, and asks nothing for it', async () => {
-        const { prefetch, api, tmdb, dataSource } = setUp();
-        const sheets = TestBed.inject(XtreamFilmSheetAhead);
-        expect(sheets.known(playlist, '42')).toBeNull();
-        const provider = deferred<ReturnType<typeof film>>();
-        api.getVodInfo.mockImplementationOnce(() => provider.promise);
-        const merge = tmdb.enrichMovie.getMockImplementation();
-        const slow = deferred<void>();
-        tmdb.enrichMovie.mockImplementationOnce(async (...args) => {
-            await slow.promise;
-            return merge?.(...args) as never;
-        });
-        prefetch.prefetch({ kind: 'vod', id: 42 }, false);
-        const heard = jest.fn();
-        const answered = sheets.answered('p', '42').then(heard);
-        await settle();
-        expect(heard).not.toHaveBeenCalled();
-        // Its detail names it, its TMDB merge still on its way.
-        provider.resolve(film('42'));
-        await answered;
-        expect(sheets.known(playlist, '42')).toMatchObject({
-            info: { name: 'Film 42' },
-        });
-        slow.resolve();
-        await sheets.whole('p', '42');
-        await settle();
-        const asked = [api.getVodInfo, tmdb.enrichMovie, api.getVodStream].map(
-            (ask) => ask.mock.calls.length
-        );
-        expect(sheets.known(playlist, '42')).toMatchObject({
-            ...filmSelection(api, dataSource, '42'),
-            info: { name: 'Film 42', plot: 'TMDB overview' },
-        });
-        // Not another film's, nor another account's of the same number.
-        expect(sheets.known(playlist, '43')).toBeNull();
-        expect(sheets.known({ ...playlist, id: 'q' }, '42')).toBeNull();
-
-        // Its detail names nothing to play: the sheet looks elsewhere.
-        api.getVodInfo.mockResolvedValueOnce({
-            info: film('44').info,
-        } as never);
-        prefetch.prefetch({ kind: 'vod', id: 44 }, false);
-        await settle();
-        expect(sheets.known(playlist, '44')).toBeNull();
-        expect(asked).toEqual([1, 1, 0]);
-        expect(api.getVodStream).not.toHaveBeenCalled();
-    });
-
     it('asks the provider again in silence past a minute, and at every opening after the first', async () => {
         const { prefetch, kept, api } = setUp();
         const now = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
@@ -521,13 +469,6 @@ describe('XtreamSheetPrefetch (C145 d2)', () => {
             prefetch.prefetch({ kind, id: 42 }, true);
             await jest.advanceTimersByTimeAsync(100);
             expect(api[ask]).toHaveBeenCalledTimes(1);
-            // DEFAUT-FICHE-D-AVANCE-MESSAGE-ERREUR-F3: a card pressed or
-            // hovered opens nothing — its sheet's failure has no toast.
-            expect(api[ask]).toHaveBeenCalledWith(
-                expect.anything(),
-                '42',
-                QUIET
-            );
             const open = () => {
                 const sheet = opening<unknown>(key, () => api[ask](null, '42'));
                 void requestXtreamDetails(kept.answers, sheet.options);
@@ -543,7 +484,6 @@ describe('XtreamSheetPrefetch (C145 d2)', () => {
             await jest.advanceTimersByTimeAsync(1);
 
             expect(sheet.options.fail.mock.calls).toEqual([[silent]]);
-            expect(sheet.options.sayAhead.mock.calls).toEqual([[silent]]);
             expect(sheet.options.request).not.toHaveBeenCalled();
             expect(api[ask]).toHaveBeenCalledTimes(1);
             expect(sheet.steps[sheet.steps.length - 1]).toBe('loading:false');
@@ -561,7 +501,6 @@ describe('XtreamSheetPrefetch (C145 d2)', () => {
             sheet.options.isCurrent = () => false;
             await jest.advanceTimersByTimeAsync(30_000);
             expect(sheet.options.fail).not.toHaveBeenCalled();
-            expect(sheet.options.sayAhead).not.toHaveBeenCalled();
 
             const next = open();
             await jest.advanceTimersByTimeAsync(0);
@@ -576,7 +515,6 @@ describe('XtreamSheetPrefetch (C145 d2)', () => {
             );
             await jest.advanceTimersByTimeAsync(1_000);
             expect(sheet.options.request).toHaveBeenCalledTimes(1);
-            expect(sheet.options.sayAhead).not.toHaveBeenCalled();
             expect(sheet.options.fail).not.toHaveBeenCalled();
             expect(sheet.drawn).toHaveLength(1);
         });
@@ -978,8 +916,7 @@ describe('XtreamWorkspaceSheetPrefetch (C145 d2, the home page and the global pa
                 password: 'w2',
                 userAgent: 'Aurora-UA',
             },
-            '42',
-            QUIET
+            '42'
         );
         expect(tmdb.enrichMovie).toHaveBeenCalledTimes(1);
         expect(
@@ -1001,8 +938,8 @@ describe('XtreamWorkspaceSheetPrefetch (C145 d2, the home page and the global pa
             password: 'w',
             userAgent: undefined,
         };
-        expect(api.getSeriesInfo).toHaveBeenCalledWith(account, '7', QUIET);
-        expect(api.getVodInfo).toHaveBeenCalledWith(account, '9', QUIET);
+        expect(api.getSeriesInfo).toHaveBeenCalledWith(account, '7');
+        expect(api.getVodInfo).toHaveBeenCalledWith(account, '9');
         expect(
             kept.answersAhead.peek(xtreamDetailsAnswerKey('vod', 'p', '9'))
         ).toBeDefined();

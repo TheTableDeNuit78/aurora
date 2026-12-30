@@ -478,10 +478,6 @@ one that does not exist — the chip simply does not appear. So:
   Both ask the same `filmCopyOf` — only the picture's quality may differ —
   and this read has no window: a copy past it would be on no screen. Copies in
   a hidden category stay apart in the search, since no sheet offers them.
-  The rule itself is one function, `onePerFilm` (`search-one-per-film.util.ts`).
-  The phone app has no database: its search (`pwa-one-per-film.ts`) and its
-  sheets (`pwa-title-sources.ts`) read the lists kept on the phone, and
-  without them every copy stays in the results.
 - **The title index is asked for whole words only** (`titleIndexWords`): the
   name's folding cuts Arabic, Japanese and Korean words at marks the index
   keeps, and a piece found nothing, not even its own title.
@@ -623,10 +619,9 @@ discovery still in flight — a stream can fail faster than SQLite answers, and
 concluding "nowhere to go" against an empty controller would strand the user on
 the error screen with alternatives landing a moment later. `stillOwnsScreen()`
 does that wait and then re-checks the session, because the user can navigate
-during it and the controller afterwards may belong to a different film. The
-pinned-Play path waits for the pin to be read, or a persisted pin would lose to
-worker latency, then for the discovery only when there is one: without a pin
-nothing in that list can start, so Play leaves without waiting for it.
+during it and the controller afterwards may belong to a different film; the
+pinned-Play path takes the same wait, or a persisted pin would lose to worker
+latency.
 Ranking (`pickFailoverTarget`):
 
 1. never tried this session — a **hard filter**, not a preference

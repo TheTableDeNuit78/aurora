@@ -19,7 +19,6 @@ import {
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
 import { contentLanguageRevision } from '@iptvnator/services';
-import { phoneApp } from '@iptvnator/shared/interfaces';
 import { AURORA_ICON_NAMES } from '@iptvnator/ui/icons';
 import {
     CatalogHeroAhead,
@@ -202,13 +201,7 @@ export class CatalogAhead {
 /** Called by the home page, in its injection context. */
 export function injectCatalogReadAhead(ready: Signal<boolean>): void {
     // The PC's database alone reads ahead: the web keeps its lists in memory.
-    // Never the mobile app, once it has that database too (4.73): his battery
-    // and his data plan pay for each list, and Android closes first, behind
-    // another app, the one that holds the most memory.
-    if (
-        phoneApp() ||
-        !inject(XTREAM_DATA_SOURCE, { optional: true })?.readAhead
-    ) {
+    if (!inject(XTREAM_DATA_SOURCE, { optional: true })?.readAhead) {
         return;
     }
     inject(CatalogAhead).onHome(ready, inject(DestroyRef));

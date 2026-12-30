@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { TranslateModule } from '@ngx-translate/core';
 import type { FirebaseBackupAnswer } from '@iptvnator/shared/interfaces';
 import { DialogService } from '@iptvnator/ui/components';
 import { SettingsFirebaseBackupComponent } from './settings-firebase-backup.component';
@@ -344,195 +344,6 @@ describe('SettingsFirebaseBackupComponent: « Changer le mot de passe »', () =>
         expect(find('password-change')).toBeNull();
     });
 
-    /**
-     * « Mot de passe oublié ? » (Hugo #3210, 29 Dec 2026 at 15:47): opened
-     * from the box above, or beside « Se connecter » when the password
-     * changed elsewhere; (1) Firebase's e-mail, (2) the new password, a
-     * sign-in the main finishes with the key this PC kept.
-     */
-    describe('« Mot de passe oublié ? »', () => {
-        /** The password changed with the e-mail's link: the fields shown. */
-        const TO_SIGN_IN = status({ ...SIGNED_IN, state: 'needs-sign-in' });
-
-        async function openFrom(
-            from: 'change' | 'fields',
-            bridge: ReturnType<typeof makeBridge>['bridge']
-        ): Promise<void> {
-            await mount(bridge);
-            if (from === 'change') await click('change-password');
-            await click(
-                from === 'change'
-                    ? 'password-change-forgotten'
-                    : 'forgot-password'
-            );
-        }
-
-        function type(value: string): void {
-            const input = find('forgotten-password') as HTMLInputElement;
-            input.value = value;
-            input.dispatchEvent(new Event('input'));
-        }
-
-        async function press(key: string): Promise<void> {
-            find('forgotten-password')?.dispatchEvent(
-                new KeyboardEvent('keydown', { key, bubbles: true })
-            );
-            await settle();
-        }
-
-        it.each([
-            { from: 'change', how: 'Annuler', back: 'change-password' },
-            { from: 'fields', how: 'Échap', back: 'forgot-password' },
-        ] as const)(
-            'opened from $from: alone in the card, the address said, the focus on the first step; $how: closed, nothing sent, the focus on $back; reopened, empty',
-            async ({ from, how, back }) => {
-                const { bridge } = makeBridge(
-                    from === 'change' ? SIGNED_IN : TO_SIGN_IN
-                );
-                await openFrom(from, bridge);
-                const translate = TestBed.inject(TranslateService);
-                translate.setTranslation('fr', i18nText('fr'));
-                translate.use('fr');
-                await settle();
-                expect(card()?.contains(find('password-forgotten'))).toBe(true);
-                expect(find('password-change')).toBeNull();
-                expect(find('password')).toBeNull();
-                expect(find('forgotten-step-mail')?.textContent).toContain(
-                    'hugo@example.test'
-                );
-                expect(find('forgotten-password')?.getAttribute('type')).toBe(
-                    'password'
-                );
-                expect(document.activeElement).toBe(find('forgotten-send'));
-                type(NEW);
-                if (how === 'Annuler') await click('forgotten-no');
-                else await press('Escape');
-                expect(find('password-forgotten')).toBeNull();
-                expect(document.activeElement).toBe(find(back));
-                expect(
-                    bridge.firebaseBackupForgotPassword
-                ).not.toHaveBeenCalled();
-                expect(bridge.firebaseBackupConnect).not.toHaveBeenCalled();
-                if (from === 'change') await click('change-password');
-                await click(
-                    from === 'change'
-                        ? 'password-change-forgotten'
-                        : 'forgot-password'
-                );
-                expect(
-                    (find('forgotten-password') as HTMLInputElement).value
-                ).toBe('');
-            }
-        );
-
-        it('no backup set on this PC: the fields without « Mot de passe oublié ? », no key could open it', async () => {
-            await mount(makeBridge(status()).bridge);
-            expect(find('sign-in')).not.toBeNull();
-            expect(find('forgot-password')).toBeNull();
-        });
-
-        it('« Recevoir l’e-mail »: asked once, all greyed meanwhile (Échap too); sent, the box stays, the cursor in the new password', async () => {
-            const { bridge } = makeBridge(TO_SIGN_IN);
-            let finish: (done: FirebaseBackupAnswer) => void = () => undefined;
-            bridge.firebaseBackupForgotPassword.mockImplementationOnce(
-                () => new Promise((resolve) => (finish = resolve))
-            );
-            await openFrom('fields', bridge);
-            const send = find('forgotten-send') as HTMLButtonElement;
-            send.click();
-            send.click();
-            // Chrome drops the focus of a button once greyed; jsdom keeps it,
-            // and ignores blur() on a greyed one: done just before.
-            send.blur();
-            await settle();
-            expect(document.activeElement).toBe(document.body);
-            for (const test of [
-                'forgotten-send',
-                'forgotten-password',
-                'forgotten-yes',
-                'forgotten-no',
-            ])
-                expect((find(test) as HTMLButtonElement).disabled).toBe(true);
-            await press('Escape');
-            expect(find('password-forgotten')).not.toBeNull();
-            finish({ ok: true, error: null, status: TO_SIGN_IN });
-            await settle();
-            expect(bridge.firebaseBackupForgotPassword).toHaveBeenCalledTimes(
-                1
-            );
-            expect(find('done')?.textContent).toContain(
-                `${KEY}FORGOT_MAIL_SENT`
-            );
-            expect(find('password-forgotten')).not.toBeNull();
-            expect(document.activeElement).toBe(find('forgotten-password'));
-        });
-
-        it('« Valider » (Entrée too): a sign-in with this backup’s own project and address, never a new account; the box closed, « tout est rechiffré »', async () => {
-            const { bridge } = makeBridge(TO_SIGN_IN);
-            await openFrom('fields', bridge);
-            type(NEW);
-            await press('Enter');
-            expect(bridge.firebaseBackupConnect.mock.calls).toEqual([
-                [
-                    {
-                        apiKey: SIGNED_IN.apiKey,
-                        databaseUrl: SIGNED_IN.databaseUrl,
-                        email: SIGNED_IN.email,
-                        password: NEW,
-                        create: false,
-                    },
-                ],
-            ]);
-            expect(find('password-forgotten')).toBeNull();
-            expect(find('done')?.textContent).toContain(`${KEY}FORGOT_DONE`);
-            expect(document.activeElement).toBe(find('change-password'));
-        });
-
-        it.each([
-            { typed: '', key: 'ERROR_MISSING_FIELDS' },
-            { typed: 'abc12', key: 'ERROR_WEAK_PASSWORD' },
-        ])('« $typed » typed: $key, nothing sent', async ({ typed, key }) => {
-            const { bridge } = makeBridge(SIGNED_IN);
-            await openFrom('change', bridge);
-            type(typed);
-            await click('forgotten-yes');
-            expect(find('error')?.textContent).toContain(`${KEY}${key}`);
-            expect(bridge.firebaseBackupConnect).not.toHaveBeenCalled();
-            expect(find('password-forgotten')).not.toBeNull();
-        });
-
-        it.each([
-            ['e-mail', 'needs-backup-key', 'ERROR_FORGOT_NO_KEY'],
-            ['e-mail', 'unreadable', 'ERROR_FORGOT_NO_KEY'],
-            ['e-mail', 'wrong-credentials', 'ERROR_FORGOT_EMAIL'],
-            ['e-mail', 'offline', 'ERROR_FORGOT_NO_ANSWER'],
-            ['e-mail', 'timeout', 'ERROR_FORGOT_NO_ANSWER'],
-            ['e-mail', 'too-many-attempts', 'ERROR_TOO_MANY_ATTEMPTS'],
-            ['password', 'unreadable', 'ERROR_FORGOT_NO_KEY'],
-            ['password', 'wrong-credentials', 'ERROR_FORGOT_NOT_YET'],
-            ['password', 'password-cut', 'ERROR_PASSWORD_CUT'],
-            ['password', 'offline', 'ERROR_OFFLINE'],
-        ])(
-            'the %s refused, « %s »: %s, the box open, the password kept',
-            async (step, code, key) => {
-                const { bridge } = makeBridge(TO_SIGN_IN);
-                const refuse = () => answer(false, code, TO_SIGN_IN);
-                bridge.firebaseBackupForgotPassword.mockImplementation(refuse);
-                bridge.firebaseBackupConnect.mockImplementation(refuse);
-                await openFrom('fields', bridge);
-                type(NEW);
-                await click(
-                    step === 'e-mail' ? 'forgotten-send' : 'forgotten-yes'
-                );
-                expect(find('error')?.textContent).toContain(`${KEY}${key}`);
-                expect(find('done')).toBeNull();
-                expect(
-                    (find('forgotten-password') as HTMLInputElement).value
-                ).toBe(NEW);
-            }
-        );
-    });
-
     /** The part of a translation file this test reads. */
     type I18nFile = { SETTINGS: { FIREBASE_BACKUP: Record<string, string> } };
 
@@ -550,7 +361,7 @@ describe('SettingsFirebaseBackupComponent: « Changer le mot de passe »', () =>
         ) as I18nFile;
     }
 
-    it('the 14 texts of « Changer le mot de passe », the 14 of « Mot de passe oublié ? », and « Remplis tous les champs. » (three fields here, four to sign in)', () => {
+    it('the 14 texts of « Changer le mot de passe », and « Remplis tous les champs. » (three fields here, four to sign in)', () => {
         const nb = '\u00a0';
         const fr = i18nText('fr').SETTINGS.FIREBASE_BACKUP;
         const en = i18nText('en').SETTINGS.FIREBASE_BACKUP;
@@ -614,70 +425,8 @@ describe('SettingsFirebaseBackupComponent: « Changer le mot de passe »', () =>
                 'Remplis tous les champs.',
                 'Fill in all the fields.',
             ],
-            [
-                'PASSWORD_WARNING',
-                `Ce mot de passe chiffre aussi tes comptes${nb}: garde-le bien. Si tu l'oublies, seul un PC encore branché à ta sauvegarde peut en mettre un nouveau.`,
-                'This password also encrypts your accounts: keep it safe. If you forget it, only a PC still connected to your backup can set a new one.',
-            ],
-            [
-                'FORGOT_PASSWORD',
-                `Mot de passe oublié${nb}?`,
-                'Forgot password?',
-            ],
-            [
-                'FORGOT_HELP',
-                `Ce PC garde la clé de ta sauvegarde${nb}: il peut tout rechiffrer avec un nouveau mot de passe, sans l'ancien. Ne te déconnecte pas avant la fin.`,
-                "This PC keeps your backup's key: it can encrypt everything again with a new password, without the old one. Don't sign out before the end.",
-            ],
-            [
-                'FORGOT_STEP_MAIL',
-                "1. Reçois l'e-mail de Firebase à {{email}}, ouvre son lien et choisis ton nouveau mot de passe.",
-                "1. Get Firebase's e-mail at {{email}}, open its link and choose your new password.",
-            ],
-            ['FORGOT_SEND', "Recevoir l'e-mail", 'Get the e-mail'],
-            [
-                'FORGOT_STEP_NEW',
-                `2. Tape ici ce nouveau mot de passe${nb}: tout sera rechiffré avec lui. Sur ton téléphone et tes autres PC, tape-le seulement après.`,
-                '2. Type that new password here: everything will be encrypted again with it. On your phone and your other PCs, type it only afterwards.',
-            ],
-            ['FORGOT_CONFIRM', 'Valider', 'Confirm'],
-            [
-                'FORGOT_MAIL_SENT',
-                `E-mail envoyé${nb}: regarde aussi dans tes indésirables.`,
-                'E-mail sent: check your spam folder too.',
-            ],
-            [
-                'FORGOT_DONE',
-                `Nouveau mot de passe validé${nb}: tout est rechiffré.`,
-                'New password confirmed: everything is encrypted again.',
-            ],
-            [
-                'ERROR_FORGOT_NO_KEY',
-                `Ce PC n'a pas la bonne clé de ta sauvegarde${nb}: fais-le depuis le PC où elle marche encore.`,
-                'This PC does not have the right key of your backup: do it from the PC where it still works.',
-            ],
-            [
-                'ERROR_FORGOT_EMAIL',
-                `Firebase ne connaît pas l'adresse de cette sauvegarde${nb}: aucun e-mail envoyé.`,
-                "Firebase does not know this backup's address: no e-mail sent.",
-            ],
-            [
-                'ERROR_FORGOT_NO_ANSWER',
-                `Firebase ne répond pas${nb}: vérifie ta connexion, puis redemande l'e-mail.`,
-                'Firebase does not answer: check your connection, then ask for the e-mail again.',
-            ],
-            [
-                'ERROR_FORGOT_NOT_YET',
-                `Firebase refuse ce mot de passe${nb}: choisis-le d'abord avec le lien de l'e-mail, puis retape le même ici.`,
-                "Firebase refuses this password: choose it first with the e-mail's link, then type the same one here.",
-            ],
-            [
-                'ERROR_PASSWORD_CUT',
-                `Ça s'est coupé en route${nb}: retape le même mot de passe pour finir.`,
-                'It was cut midway: type the same password again to finish.',
-            ],
         ];
-        expect(texts).toHaveLength(29);
+        expect(texts).toHaveLength(15);
         for (const [key, french, english] of texts) {
             expect([key, fr[key]]).toEqual([key, french]);
             expect([key, en[key]]).toEqual([key, english]);

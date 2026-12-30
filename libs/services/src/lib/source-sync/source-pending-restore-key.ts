@@ -1,5 +1,5 @@
 import { getXtreamPendingRestoreStorageKey } from '@iptvnator/shared/interfaces';
-import { sourceProfileId } from './source-connection';
+import { sourceConnection } from './source-connection';
 import { wasLegacySourceClient } from './legacy-source-client';
 import { sourceProfileStorageKey } from './source-profile-storage';
 
@@ -10,11 +10,11 @@ export function sourcePendingRestoreStorageKey(playlistId: string): string {
     if (scoped === original) return original;
     const marker = `${scoped}:legacy-migrated`;
     if (localStorage.getItem(marker) !== '1') {
-        const instanceId = sourceProfileId();
+        const connection = sourceConnection();
         if (
             localStorage.getItem(scoped) === null &&
-            instanceId &&
-            wasLegacySourceClient(instanceId)
+            connection &&
+            wasLegacySourceClient(connection.instanceId)
         ) {
             const legacy = localStorage.getItem(original);
             if (legacy !== null) {

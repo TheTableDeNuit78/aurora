@@ -19,7 +19,7 @@ describe('SerialDetailsHeroPresenter', () => {
     // series trailer behind the hero; the Trailer button keeps it either way.
     it('plays the series trailer behind the hero only while its setting is on', () => {
         const backdrop = signal<boolean | undefined>(undefined);
-        const dialog = { show: jest.fn(), prepare: jest.fn() };
+        const dialog = { open: jest.fn(), prepare: jest.fn() };
         TestBed.configureTestingModule({
             imports: [TranslateModule.forRoot()],
             providers: [
@@ -43,21 +43,14 @@ describe('SerialDetailsHeroPresenter', () => {
             ],
         });
         const presenter = TestBed.inject(SerialDetailsHeroPresenter);
-        const kaamelott = (youtube_trailer: string) =>
-            ({
-                series_id: 7,
-                info: {
-                    name: 'Kaamelott',
-                    releaseDate: '2005-01-03',
-                    youtube_trailer,
-                },
-                episodes: {},
-            }) as unknown as XtreamSerieDetailsView;
-        const selectedItem = signal(kaamelott('dQw4w9WgXcQ'));
         presenter.bind({
-            selectedItem,
+            selectedItem: signal({
+                series_id: 7,
+                info: { name: 'Kaamelott', youtube_trailer: 'dQw4w9WgXcQ' },
+                episodes: {},
+            } as unknown as XtreamSerieDetailsView),
             quickStart: signal(null),
-            yearLabel: () => '2005',
+            yearLabel: () => null,
             similarItems: signal([]),
             similarInPortals: signal([]),
             openSimilar: jest.fn(),
@@ -79,19 +72,12 @@ describe('SerialDetailsHeroPresenter', () => {
         expect(presenter.trailerEmbedUrl()).toBe(trailer);
 
         // 5-BANDE-ANNONCE-DES-LE-SURVOL-F3 (24 Dec 2026): the trailer made
-        // ready is the one the button opens. 3.57: the button works with a
-        // trailer, and without one.
+        // ready is the one the button opens.
         presenter.prepareTrailer();
         presenter.openTrailer();
-        const said = { title: 'Kaamelott', year: '2005' };
-        const asked = [{ embedUrl: trailer, ...said }];
-        expect(dialog.prepare.mock.calls).toEqual([asked]);
-        selectedItem.set(kaamelott(''));
-        presenter.openTrailer();
-        expect(dialog.show.mock.calls).toEqual([
-            asked,
-            [{ embedUrl: null, ...said }],
-        ]);
+        const asked = [[{ embedUrl: trailer, title: 'Kaamelott' }]];
+        expect(dialog.prepare.mock.calls).toEqual(asked);
+        expect(dialog.open.mock.calls).toEqual(asked);
     });
 
     // C145 d2 (Hugo, 25 Nov 2026 at 21:00: « C145 fait le meilleur possible

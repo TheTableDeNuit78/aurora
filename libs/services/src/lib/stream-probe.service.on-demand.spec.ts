@@ -10,8 +10,7 @@ import { StreamProbeService } from './stream-probe.service';
 /**
  * C510 B (Hugo, 11 Dec 2026 at 15:51: « 510. On fait ton avis »): what the
  * player asks after a failure is asked on the phone too, by its PC through the
- * server; the checks of a film's copies (`probe`, `isAvailable`) stay the
- * PC's, and the phone app's, which asks the provider itself (4.29, 4.34).
+ * server; the background checks (`probe`, `isAvailable`) stay the PC's.
  */
 const FILM = 'http://provider.example/movie/user/pass/7.mkv';
 const ENDPOINT = 'http://192.168.1.94:4334/api/v1/aurora/stream-probe';
@@ -83,64 +82,6 @@ describe('StreamProbeService.probeOnDemand (C510 B)', () => {
             expect(probes.isAvailable).toBe(false);
             expect(probes.onDemandAvailable).toBe(false);
             await expect(probes.probeOnDemand(FILM, 'GET')).resolves.toEqual({
-                status: 'unknown',
-            });
-            expect(fetchMock).not.toHaveBeenCalled();
-        });
-    });
-
-    describe('in the phone app, linked to a PC or not (4.34)', () => {
-        const page = window as unknown as {
-            AuroraPhone?: unknown;
-            __IPTVNATOR_CONFIG__?: unknown;
-        };
-
-        beforeEach(() => {
-            page.AuroraPhone = { tell: jest.fn() };
-            page.__IPTVNATOR_CONFIG__ = { BACKEND_URL: '/api' };
-        });
-
-        afterEach(() => {
-            delete page.AuroraPhone;
-            delete page.__IPTVNATOR_CONFIG__;
-        });
-
-        it('« Vérifier » on another copy: the app asks the provider itself, with what its list plays with', async () => {
-            const fetchMock = answer(200, { status: 200, latencyMs: 120 });
-            globalThis.fetch = fetchMock;
-            const probes = service();
-
-            expect(probes.isAvailable).toBe(true);
-            await expect(
-                probes.probe(FILM, 'HEAD', { userAgent: 'VLC/3.0' })
-            ).resolves.toEqual(
-                expect.objectContaining({
-                    status: 'ok',
-                    httpStatus: 200,
-                    latencyMs: 120,
-                })
-            );
-            expect(fetchMock).toHaveBeenCalledTimes(1);
-            expect(fetchMock.mock.calls[0][0]).toBe(
-                '/api/v1/aurora/stream-probe'
-            );
-            expect(sentBodies(fetchMock)).toEqual([
-                expect.objectContaining({
-                    url: FILM,
-                    method: 'HEAD',
-                    userAgent: 'VLC/3.0',
-                }),
-            ]);
-        });
-
-        it('an app that cannot say where its server is checks nothing', async () => {
-            delete page.__IPTVNATOR_CONFIG__;
-            const fetchMock = jest.fn();
-            globalThis.fetch = fetchMock;
-            const probes = service();
-
-            expect(probes.isAvailable).toBe(false);
-            await expect(probes.probe(FILM)).resolves.toEqual({
                 status: 'unknown',
             });
             expect(fetchMock).not.toHaveBeenCalled();

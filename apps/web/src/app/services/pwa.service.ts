@@ -402,7 +402,6 @@ export class PwaService extends DataService {
         return forwardPwaXtreamRequest(
             {
                 http: this.http,
-                send: (url, init) => this.backendFetch(url, init),
                 proxyUrl: this.corsProxyUrl,
                 providerTargets: this.providerTargets,
                 logger: this.logger,
@@ -413,11 +412,6 @@ export class PwaService extends DataService {
             payload,
             signal
         );
-    }
-
-    override async sayXtreamFailure(failure: unknown): Promise<void> {
-        const { sayPwaXtreamFailure } = await import('./pwa-xtream-request');
-        sayPwaXtreamFailure(this.snackBar, this.translateService, failure);
     }
 
     private getErrorDetails(error: unknown): ErrorStatus | null {

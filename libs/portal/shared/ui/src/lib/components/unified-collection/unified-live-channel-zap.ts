@@ -1,19 +1,10 @@
 import { Signal } from '@angular/core';
 import {
-    collectionEpgKey,
     getAdjacentChannelItem,
     UnifiedFavoriteChannel,
 } from '@iptvnator/portal/shared/util';
-import type {
-    PlayerChannelZapDirection,
-    PlayerChannelZapTarget,
-} from '@iptvnator/ui/playback';
-import {
-    channelNameWithoutFrames,
-    type EpgProgram,
-    epgProviderClockMs,
-    isCatalogUnavailable,
-} from '@iptvnator/shared/interfaces';
+import type { PlayerChannelZapDirection } from '@iptvnator/ui/playback';
+import { isCatalogUnavailable } from '@iptvnator/shared/interfaces';
 import { UnifiedLiveSelectionGeneration } from './unified-live-selection-generation';
 
 /**
@@ -39,26 +30,17 @@ export function createUnifiedLiveChannelZap(options: {
     /** An older programme plays: the keys keep their 15 s, as on a film. */
     isReplay(): boolean;
     generation: Pick<UnifiedLiveSelectionGeneration, 'current'>;
-    /** What the list shows on air, by `collectionEpgKey`. */
-    onAir: Signal<ReadonlyMap<string, EpgProgram | null>>;
-    offsetMinutes: Signal<number>;
     play(row: UnifiedFavoriteChannel): void;
-}): {
-    zapChannel(direction: PlayerChannelZapDirection): boolean;
-    /** The channel `zapChannel` would play, and what is on there (4.25). */
-    zapTarget(
-        direction: PlayerChannelZapDirection
-    ): PlayerChannelZapTarget | null;
-} {
+}): (direction: PlayerChannelZapDirection) => boolean {
     let walk: {
         readonly uids: readonly string[];
         readonly at: string;
         readonly generation: number;
     } | null = null;
 
-    const next = (direction: PlayerChannelZapDirection) => {
+    return (direction) => {
         const active = options.activeUid();
-        if (!active || options.isReplay()) return null;
+        if (!active || options.isReplay()) return false;
 
         const rows = new Map(
             options
@@ -66,7 +48,7 @@ export function createUnifiedLiveChannelZap(options: {
                 .filter((row) => !isCatalogUnavailable(row))
                 .map((row) => [row.uid, row] as const)
         );
-        if (rows.size < 2) return null;
+        if (rows.size < 2) return false;
 
         // Any other choice, a click or a replay, takes another generation.
         const going =
@@ -88,34 +70,14 @@ export function createUnifiedLiveChannelZap(options: {
             (candidate) => candidate
         );
         const row = uid ? rows.get(uid) : undefined;
-        return row ? { row, uids } : null;
-    };
+        if (!row) return false;
 
-    return {
-        zapChannel: (direction) => {
-            const found = next(direction);
-            if (!found) return false;
-
-            options.play(found.row);
-            walk = {
-                uids: found.uids,
-                at: found.row.uid,
-                generation: options.generation.current(),
-            };
-            return true;
-        },
-        zapTarget: (direction) => {
-            const row = next(direction)?.row;
-            if (!row) return null;
-            const program = options.onAir().get(collectionEpgKey(row) ?? '');
-            const now = epgProviderClockMs(Date.now(), options.offsetMinutes());
-            return {
-                name: channelNameWithoutFrames(row.name),
-                programme:
-                    program && Date.parse(program.stop) > now
-                        ? program.title
-                        : null,
-            };
-        },
+        options.play(row);
+        walk = {
+            uids,
+            at: row.uid,
+            generation: options.generation.current(),
+        };
+        return true;
     };
 }

@@ -49,7 +49,7 @@ for (const mode of ['catalog', 'missing', 'direct'] as const) {
         await page.goto('/');
         await interceptXtreamRequests(page);
         await routeMovieClip(page);
-        await page.route(/^https:\/\//, (route) => route.abort());
+        await page.route('https://**', (route) => route.abort());
         await page.route('**/localhost:3000/xtream**', async (route) => {
             const action = new URL(route.request().url()).searchParams.get(
                 'action'

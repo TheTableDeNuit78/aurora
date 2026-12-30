@@ -21,18 +21,13 @@ const browser = () =>
     ).navigator;
 
 /**
- * What is heavy and can wait does, never what he asks for himself. The phone
- * app's word (4.16): his « Mettre à jour en Wi-Fi seulement », abroad, data
- * saved. Anywhere else the browser's: a page that cannot tell counts as Wi-Fi.
+ * The network is paid by the gigabyte: what is heavy and can wait does.
+ * Android's word in the phone app (4.38), the browser's anywhere else; a page
+ * that cannot tell counts as Wi-Fi.
  */
-export function heavyWaits(): boolean {
+export function onCountedNetwork(): boolean {
     const network = phoneApp()?.network;
-    if (network) return network.waits;
-    return browserCosts();
-}
-
-/** The browser's word: a mobile network, or data saved on purpose. */
-function browserCosts(): boolean {
+    if (network) return network.counted || network.abroad;
     const connection = browser()?.connection;
     return connection?.type === 'cellular' || connection?.saveData === true;
 }
@@ -55,19 +50,8 @@ export function internetWorks(): boolean {
     return phoneApp()?.network?.state === 'internet';
 }
 
-/** Data saved on purpose: nothing goes out by itself, however light. */
+/** Data saved on purpose: nothing heavy plays by itself. */
 export function savesData(): boolean {
     const network = phoneApp()?.network;
     return network ? network.saving : browser()?.connection?.saveData === true;
-}
-
-/**
- * A film plays by itself, unasked (4.62): never on a network paid by the
- * gigabyte, abroad, or with data saved. Stricter than `heavyWaits`, which lets
- * his lists come over such a network (C729).
- */
-export function dataCosts(): boolean {
-    const network = phoneApp()?.network;
-    if (network) return network.counted || network.abroad;
-    return browserCosts();
 }
