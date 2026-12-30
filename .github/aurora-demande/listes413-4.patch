@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/services/phone-xtream-list.ts b/apps/web/src/app/services/phone-xtream-list.ts
+index fa6ab2425..8b1a90fad 100644
+--- a/apps/web/src/app/services/phone-xtream-list.ts
++++ b/apps/web/src/app/services/phone-xtream-list.ts
+@@ -44,7 +44,7 @@ export function listAsItComes(
+             },
+             (error: unknown) => caller.error(error)
+         );
+-        return () => left.abort();
++        return () => undefined;
+     });
+ }
+ 

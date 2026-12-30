@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/services/phone-xtream-list.ts b/apps/web/src/app/services/phone-xtream-list.ts
+index fa6ab2425..3578eb963 100644
+--- a/apps/web/src/app/services/phone-xtream-list.ts
++++ b/apps/web/src/app/services/phone-xtream-list.ts
+@@ -56,7 +56,7 @@ async function ask(
+     try {
+         const response = await send(url, { signal });
+         const { ok, status, statusText } = response;
+-        if (ok) return await takeAnswer(response.body as ListBody);
++        if (ok) return JSON.parse(await response.text());
+         const error = readable(await response.text());
+         throw new HttpErrorResponse({ error, status, statusText, url });
+     } catch (error) {

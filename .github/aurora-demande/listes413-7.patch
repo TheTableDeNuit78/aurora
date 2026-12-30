@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/app/services/phone-xtream-list.ts b/apps/web/src/app/services/phone-xtream-list.ts
+index fa6ab2425..d6c8f995f 100644
+--- a/apps/web/src/app/services/phone-xtream-list.ts
++++ b/apps/web/src/app/services/phone-xtream-list.ts
+@@ -127,6 +127,6 @@ function textOf(pieces: readonly Uint8Array[]): string {
+ 
+ /** Hidden, nothing moves, and Android holds back the timers of the page. */
+ function letTheScreenMove(): Promise<void> | void {
+-    if (globalThis.document?.hidden) return;
++    
+     return new Promise((resolve) => setTimeout(resolve, 0));
+ }

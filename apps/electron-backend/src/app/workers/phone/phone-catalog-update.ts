@@ -1,4 +1,9 @@
 import type { XtreamCatalogSyncResult } from '@iptvnator/shared/interfaces';
+import {
+    type ListBody,
+    NotAListError,
+    readListRows,
+} from '@iptvnator/shared/interfaces/phone-list-reader';
 import type { AppDatabase } from '../../database/database.types';
 import type { XtreamCategoryInput } from '../../database/operations/category.operations';
 import {
@@ -11,11 +16,6 @@ import {
     emptyResult,
 } from '../../database/operations/xtream-catalog-sync';
 import { markSeriesBackdropsFilled } from '../../database/operations/xtream-series-backdrop-fill';
-import {
-    type ListBody,
-    NotAListError,
-    readListRows,
-} from './phone-list-reader';
 import {
     dropWaitingList,
     openWaitingList,

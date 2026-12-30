@@ -10,13 +10,13 @@ import {
     type PhoneListsKept,
     type PhoneListsToKeep,
 } from '@iptvnator/shared/interfaces';
+import { ListCutError } from '@iptvnator/shared/interfaces/phone-list-reader';
 import type { AppDatabase } from '../../database/database.types';
 import {
     getAppState,
     setAppState,
 } from '../../database/operations/playlist.operations';
 import { updateFromLists } from './phone-catalog-update';
-import { ListCutError } from './phone-list-reader';
 
 class StoppedError extends Error {
     override readonly name = 'StoppedError';

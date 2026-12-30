@@ -34,7 +34,7 @@ import {
     updatePhoneCatalog,
 } from './phone-catalog-update';
 import { keepListsInBase, stopKeepingLists } from './phone-kept-lists';
-import { readListRows } from './phone-list-reader';
+import { readListRows } from '@iptvnator/shared/interfaces/phone-list-reader';
 import { PhoneSqlite } from './phone-sqlite';
 
 /**

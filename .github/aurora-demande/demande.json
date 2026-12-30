@@ -1,23 +1,18 @@
 {
- "source": "f00658513c7347b9b5d3cbf30600f5ca467cff78",
+ "source": "68375546e14d73099ffd23d081c8c0181643d7d1",
  "lots": [
   "commit",
-  "with-content.feature.retry-kept.spec.ts",
-  "with-content.feature.spec.ts",
-  "with-content.feature.connectivity-guard.spec.ts",
-  "with-content.feature.disabled-scope.spec.ts",
-  "with-content.feature.import-phase.spec.ts",
-  "with-content.feature.leaving.spec.ts",
-  "with-content.feature.reload.spec.ts",
-  "with-content.feature.warm-status.spec.ts",
-  "with-content.import-lifecycle.spec.ts",
-  "with-content.completion.spec.ts",
-  "pwa-catalog-follow.spec.ts",
-  "network-status.service.spec.ts",
+  "pwa-xtream-cancellation.spec.ts",
+  "pwa-xtream-request.spec.ts",
+  "pwa-xtream-long-download.spec.ts",
+  "pwa.service.spec.ts",
+  "provider-target-client.spec.ts",
+  "phone-worker.spec.ts",
+  "xtream-catalog-sync.sqlite.spec.ts",
   "fausses.cjs",
   "e2e.json"
  ],
- "base": "e1eb52649daf3bcecb58903c3a53240963651a68",
+ "base": "f9eae36e56e7028941c5e924df76834e5c84049e",
  "copie": null,
  "verts": [
   {
@@ -34,99 +29,90 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-follow.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.completion.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.connectivity-guard.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.disabled-scope.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.import-phase.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.leaving.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.reload.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-status.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.import-lifecycle.spec.ts",
-   "libs/services/src/lib/network-status.service.spec.ts"
+   "apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts",
+   "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts",
+   "apps/web/src/app/services/provider-target-client.spec.ts",
+   "apps/web/src/app/services/pwa-xtream-cancellation.spec.ts",
+   "apps/web/src/app/services/pwa-xtream-long-download.spec.ts",
+   "apps/web/src/app/services/pwa-xtream-request.spec.ts",
+   "apps/web/src/app/services/pwa.service.spec.ts"
   ],
   "fausses": [
    {
-    "id": "reprise474-1",
+    "id": "listes413-1",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts"
+     "apps/web/src/app/services/pwa-xtream-cancellation.spec.ts"
     ],
-    "tombe": "asks only whether the provider answers, then loads by itself on the next free network",
-    "dit": "elle redemande tout, le defaut d avant"
+    "tombe": "gives every row, and never parses a long text at one go",
+    "dit": "la liste lue d un bloc, comme avant"
    },
    {
-    "id": "reprise474-2",
+    "id": "listes413-2",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts"
+     "apps/web/src/app/services/pwa-xtream-cancellation.spec.ts"
     ],
-    "tombe": "loads what he asks for himself",
-    "dit": "sa propre demande attend aussi"
+    "tombe": "says of anything but a list what a browser says",
+    "dit": "un refus coupe en route"
    },
    {
-    "id": "reprise474-3",
+    "id": "listes413-3",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts"
+     "apps/web/src/app/services/pwa-xtream-cancellation.spec.ts"
     ],
-    "tombe": "shows at once the lists the phone keeps",
-    "dit": "les listes gardees attendent elles aussi"
+    "tombe": "never gives half a list for a whole one",
+    "dit": "une liste coupee sans le dire"
    },
    {
-    "id": "reprise474-4",
+    "id": "listes413-4",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts"
+     "apps/web/src/app/services/pwa-xtream-cancellation.spec.ts"
     ],
-    "tombe": "beside saved lists, only says that the provider is back",
-    "dit": "a cote des listes gardees, celles qui manquent se telechargent"
+    "tombe": "stops the download once nobody waits for it",
+    "dit": "le telechargement continue pour personne"
    },
    {
-    "id": "reprise474-5",
+    "id": "listes413-5",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts"
+     "apps/web/src/app/services/pwa-xtream-cancellation.spec.ts"
     ],
-    "tombe": "asks only whether the provider answers, then loads by itself on the next free network",
-    "dit": "elle part sur un reseau pas encore prouve"
+    "tombe": "asks again where the server forgot the address",
+    "dit": "l adresse oubliee par le serveur n est plus redonnee"
    },
    {
-    "id": "reprise474-6",
+    "id": "listes413-6",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts"
+     "apps/web/src/app/services/pwa-xtream-cancellation.spec.ts"
     ],
-    "tombe": "asks only whether the provider answers, then loads by itself on the next free network",
-    "dit": "elle demande encore une fois que le fournisseur a repondu"
+    "tombe": "lets the screen move between two pieces (hidden: false)",
+    "dit": "l ecran arrete pendant toute la liste"
    },
    {
-    "id": "reprise474-7",
+    "id": "listes413-7",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts"
+     "apps/web/src/app/services/pwa-xtream-cancellation.spec.ts"
     ],
-    "tombe": "asks only whether the provider answers, then loads by itself on the next free network",
-    "dit": "au wifi, une seule demande, perdue pour toujours"
+    "tombe": "lets the screen move between two pieces (hidden: true)",
+    "dit": "cachee, la page attend quand meme"
    }
   ],
   "formes": [
+   "apps/electron-backend/src/app/database/operations/testing/xtream-catalog-sync-devices.ts",
    "apps/electron-backend/src/app/workers/phone/phone-catalog-update.ts",
    "apps/electron-backend/src/app/workers/phone/phone-kept-lists.ts",
    "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts",
-   "apps/electron-backend/src/app/workers/phone/phone-worker.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-base.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-head.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-same.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-shorter.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-cache.ts",
+   "apps/web/src/app/services/electron.service.offline-toast.spec.ts",
+   "apps/web/src/app/services/electron.service.spec.ts",
+   "apps/web/src/app/services/electron.service.ts",
+   "apps/web/src/app/services/phone-xtream-list.ts",
+   "apps/web/src/app/services/pwa-xtream-cancellation.spec.ts",
+   "apps/web/src/app/services/pwa-xtream-long-download.spec.ts",
+   "apps/web/src/app/services/pwa-xtream-request.spec.ts",
+   "apps/web/src/app/services/pwa-xtream-request.ts",
+   "apps/web/src/app/services/pwa.service.ts",
    "libs/portal/xtream/data-access/src/lib/stores/features/ask-catalog-after-return.ts",
    "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts",
    "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts",
-   "libs/services/src/lib/phone-database.spec.ts",
-   "libs/services/src/lib/phone-database.ts",
-   "libs/shared/interfaces/src/index.ts",
-   "libs/shared/interfaces/src/lib/phone-app.ts",
-   "libs/shared/interfaces/src/lib/phone-database.ts",
-   "libs/shared/interfaces/src/lib/phone-kept-lists.ts"
+   "libs/shared/interfaces/src/lib/phone-list-reader.ts"
   ]
  }
 }
