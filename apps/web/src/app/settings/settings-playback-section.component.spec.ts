@@ -221,7 +221,7 @@ describe('SettingsPlaybackSectionComponent', () => {
     });
 
     // 3R-TEL-REGLAGES-MOTS-SOURIS-F1: a phone has no mouse nor C key. Idea 16:
-    // nor a sound button in the player.
+    // nor a sound button in the player. 4.54: nor room for the episode rail.
     it('says how the fullscreen list opens: the mouse on the PC, the finger on a phone', () => {
         const kept = Object.getOwnPropertyDescriptor(globalThis, 'matchMedia');
         const said = (phone: boolean) => {
@@ -246,7 +246,9 @@ describe('SettingsPlaybackSectionComponent', () => {
                 .querySelector('[data-setting-id="fullscreen-channel-panel"] p')
                 ?.textContent?.trim();
             const help = Array.from(
-                page.querySelectorAll('[data-setting-id^="subtitles-"]'),
+                page.querySelectorAll(
+                    '[data-setting-id^="subtitles-"], [data-setting-id^="player-up-next-"]'
+                ),
                 (row) => row.getAttribute('data-setting-id')
             );
             own.destroy();
@@ -256,11 +258,14 @@ describe('SettingsPlaybackSectionComponent', () => {
             expect(said(true)).toEqual([
                 'SETTINGS.FULLSCREEN_CHANNEL_PANEL_DESCRIPTION_PHONE',
                 'subtitles-after-back',
+                'player-up-next-card',
             ]);
             expect(said(false)).toEqual([
                 'SETTINGS.FULLSCREEN_CHANNEL_PANEL_DESCRIPTION',
                 'subtitles-when-muted',
                 'subtitles-after-back',
+                'player-up-next-rail',
+                'player-up-next-card',
             ]);
         } finally {
             if (kept) Object.defineProperty(globalThis, 'matchMedia', kept);

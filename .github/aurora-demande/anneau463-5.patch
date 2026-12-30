@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-back-closes.ts b/apps/web/src/app/phone-back-closes.ts
+index 3fdbb2756..65d735a2e 100644
+--- a/apps/web/src/app/phone-back-closes.ts
++++ b/apps/web/src/app/phone-back-closes.ts
+@@ -59,7 +59,7 @@ export function startPhoneBackCloses(): void {
+     };
+     const follow = (): void => {
+         due = false;
+-        if (cover.covered() || overlays.closesOnEscape()) {
++        if (drawer.isOpen() || overlays.closesOnEscape()) {
+             stop ??= askBack(close, () => (stop = null));
+         } else {
+             stop?.();

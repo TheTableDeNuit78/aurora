@@ -294,6 +294,25 @@ test.describe('au téléphone tenu debout', () => {
             page.locator('[data-setting-id^="subtitles-"]')
         ).toHaveCount(1);
 
+        // 4.54 : à côté de l'image, un téléphone n'a jamais la place des
+        // épisodes « À suivre »…
+        const aSuivre = page.locator('[data-setting-id="player-up-next-card"]');
+        await aSuivre.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+        await image(page, 'tel-reglages-lecture-suivre');
+        await expect(aSuivre).toBeVisible();
+        await expect(
+            page.locator('[data-setting-id="player-up-next-rail"]')
+        ).toHaveCount(0);
+        // … ni de programme sous elle : sa vue n'y change rien.
+        await page.goto('/workspace/settings/epg');
+        await expect(
+            page.locator('[data-setting-id="epg-offset"]')
+        ).toBeVisible();
+        await image(page, 'tel-reglages-guide');
+        await expect(
+            page.locator('[data-setting-id="epg-view-mode"]')
+        ).toHaveCount(0);
+
         // Apparence : la taille des jaquettes en valeur et chevron, ses
         // quatre crans cachés ; la ligne ouvre le choix.
         await page.goto('/workspace/settings/appearance');

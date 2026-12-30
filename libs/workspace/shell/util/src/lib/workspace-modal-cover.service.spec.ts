@@ -53,4 +53,31 @@ describe('WorkspaceModalCoverService', () => {
         second();
         expect(cover.held()).toBe(false);
     });
+
+    // Android's back (4.63): the loading screen says how it closes, the
+    // backdrop shown while its chunk loads does not.
+    it('closes the last surface that says how, and none once they are gone', () => {
+        cover.closeTop();
+        const backdrop = cover.hold();
+        cover.closeTop();
+        expect(cover.held()).toBe(true);
+
+        const closed: string[] = [];
+        const under = cover.hold(() => closed.push('under'));
+        const top = cover.hold(() => closed.push('top'));
+        const plain = cover.hold();
+        cover.closeTop();
+        expect(closed).toEqual(['top']);
+
+        top();
+        cover.closeTop();
+        expect(closed).toEqual(['top', 'under']);
+
+        under();
+        plain();
+        backdrop();
+        cover.closeTop();
+        expect(closed).toEqual(['top', 'under']);
+        expect(cover.held()).toBe(false);
+    });
 });

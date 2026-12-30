@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/util/src/lib/workspace-modal-cover.service.ts b/libs/workspace/shell/util/src/lib/workspace-modal-cover.service.ts
+index 917f3f0e0..d8e7b2477 100644
+--- a/libs/workspace/shell/util/src/lib/workspace-modal-cover.service.ts
++++ b/libs/workspace/shell/util/src/lib/workspace-modal-cover.service.ts
+@@ -65,7 +65,7 @@ export class WorkspaceModalCoverService {
+     closeTop(): void {
+         const [top] = this.holds()
+             .filter((one) => one.close)
+-            .slice(-1);
++            .slice(0, 1);
+         top?.close?.();
+     }
+ }

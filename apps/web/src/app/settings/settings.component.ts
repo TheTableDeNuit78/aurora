@@ -304,7 +304,8 @@ export class SettingsComponent
         buildSettingsOverview(
             this.sectionNav,
             this.sectionSizes(),
-            this.form.defaultChangedPaths()
+            this.form.defaultChangedPaths(),
+            this.search.shownRows()
         )
     );
 

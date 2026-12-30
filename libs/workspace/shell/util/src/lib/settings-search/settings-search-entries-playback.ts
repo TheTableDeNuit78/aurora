@@ -61,6 +61,7 @@ export const PLAYBACK_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] =
             labelKey: 'SETTINGS.PLAYER_UP_NEXT_RAIL',
             descriptionKey: 'SETTINGS.PLAYER_UP_NEXT_RAIL_DESCRIPTION',
             keywords: ['up next', 'next episode'],
+            requires: ['pc-layout'],
         },
         {
             id: 'player-up-next-card',

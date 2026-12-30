@@ -1,7 +1,10 @@
 import { OverlayKeyboardDispatcher } from '@angular/cdk/overlay';
 import { DestroyRef, effect, inject } from '@angular/core';
 import { phoneApp, takePhoneBack } from '@iptvnator/shared/interfaces';
-import { WorkspaceShellContextDrawerService } from '@iptvnator/workspace/shell/util';
+import {
+    WorkspaceModalCoverService,
+    WorkspaceShellContextDrawerService,
+} from '@iptvnator/workspace/shell/util';
 import { EscapePastTooltipsDispatcher } from './escape-past-tooltips';
 
 /** What we use of `CloseWatcher`, not in TypeScript's DOM types yet. */
@@ -12,9 +15,9 @@ interface CloseRequestWatcher {
 
 /**
  * 3R-TEL-RETOUR-FEUILLE-QUITTE-LA-PAGE-F8: on a phone, Android's back closes
- * what is open over the page (« Trier », a ⋮ menu, a list, the Catégories
- * page) and nothing else. None of them has a history entry, so back left the
- * page under them, and they went with it.
+ * what is open over the page (« Trier », a ⋮ menu, a list, the loading screen,
+ * the Catégories page) and nothing else. None of them has a history entry, so
+ * back left the page under them, and they went with it.
  *
  * `CloseWatcher` is the platform's own answer: while one waits, back is a
  * request to close, not a step in the history. An entry pushed for each sheet
@@ -22,9 +25,10 @@ interface CloseRequestWatcher {
  * page could be undone by it.
  *
  * Overlays already close on Escape, the topmost first, so back becomes that
- * Escape; the Catégories page is under them all. One watcher at a time: the
- * browser always grants the first, and a dialog that refuses to close (it is
- * saving) gets a new one, so back still does not leave the page under it.
+ * Escape; the loading screen is under them, the Catégories page under them
+ * all. One watcher at a time: the browser always grants the first, and a
+ * dialog that refuses to close (it is saving) gets a new one, so back still
+ * does not leave the page under it.
  *
  * Without `CloseWatcher` (Chrome before 126), back does as before. In the
  * phone app no watcher ever hears of it: the app asks the page itself
@@ -38,12 +42,15 @@ export function startPhoneBackCloses(): void {
         return;
     }
     const drawer = inject(WorkspaceShellContextDrawerService);
+    const cover = inject(WorkspaceModalCoverService);
     let stop: (() => void) | null = null;
     let due = false;
 
     const close = (): void => {
         if (overlays.closesOnEscape()) {
             document.body.dispatchEvent(escapeKey());
+        } else if (cover.held()) {
+            cover.closeTop();
         } else {
             drawer.close();
         }
@@ -52,7 +59,7 @@ export function startPhoneBackCloses(): void {
     };
     const follow = (): void => {
         due = false;
-        if (drawer.isOpen() || overlays.closesOnEscape()) {
+        if (cover.covered() || overlays.closesOnEscape()) {
             stop ??= askBack(close, () => (stop = null));
         } else {
             stop?.();
@@ -69,7 +76,7 @@ export function startPhoneBackCloses(): void {
 
     overlays.changed = followSoon;
     effect(() => {
-        drawer.isOpen();
+        cover.covered();
         followSoon();
     });
     inject(DestroyRef).onDestroy(() => {

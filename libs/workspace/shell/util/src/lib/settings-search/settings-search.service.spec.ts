@@ -224,7 +224,7 @@ describe('SettingsSearchService', () => {
 
         it('offers no Backup row on a phone held upright, and names « Serveur » « Connexion au PC »', () => {
             fakeDevice(true);
-            const { service } = setup({}, FRENCH);
+            const { service } = setup({ supportsProviderEpg: true }, FRENCH);
 
             expect(service.capabilities()['pc-layout']).toBe(false);
             expect(service.visibleSections().map(({ id }) => id)).toEqual(
@@ -249,6 +249,13 @@ describe('SettingsSearchService', () => {
                 ])
             );
             expect(ids(service.search('mute'))).toEqual([]);
+            // 4.54: neither the guide's view nor the episode rail.
+            const shown = service.visibleEntries().map(({ id }) => id);
+            expect(shown).toEqual(
+                expect.arrayContaining(['epg-offset', 'player-up-next-card'])
+            );
+            for (const id of ['epg-view-mode', 'player-up-next-rail'])
+                expect(shown).not.toContain(id);
             const server = service
                 .search('server')
                 .find(({ entry }) => entry.id === 'source-server');
@@ -321,6 +328,9 @@ describe('SettingsSearchService', () => {
             expect(ids(service.search('mute'))).toEqual([
                 'subtitles-when-muted',
             ]);
+            expect(service.visibleEntries().map(({ id }) => id)).toEqual(
+                expect.arrayContaining(['player-up-next-rail'])
+            );
             const server = service
                 .search('server')
                 .find(({ entry }) => entry.id === 'source-server');
