@@ -87,6 +87,8 @@ public final class OtherPlayerActivity extends ComponentActivity {
                 .putLong(AT, now)
                 .apply();
         }
+        // Found again among the recent apps, the player would leave the phone's own home screen behind it.
+        startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         finishAndRemoveTask();
     }
 }
