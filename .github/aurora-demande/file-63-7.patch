@@ -1,0 +1,12 @@
+diff --git a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
+index b86fcd667..067408ad4 100644
+--- a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
++++ b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
+@@ -226,6 +226,7 @@ public final class FilmDownloads {
+     public synchronized Map<String, Object> resume(long id) {
+         Item item = items.get(id);
+         if (item == null || !item.is(PAUSED)) return failed("Download is not paused");
++        toTheEnd(item);
+         becomes(item, QUEUED);
+         return done(id);
+     }

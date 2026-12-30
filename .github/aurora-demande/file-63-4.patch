@@ -1,0 +1,13 @@
+diff --git a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
+index b86fcd667..0346d011c 100644
+--- a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
++++ b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
+@@ -206,7 +206,7 @@ public final class FilmDownloads {
+             Item item = items.get(id);
+             if (item == null || !item.is(QUEUED, DOWNLOADING)) return failed("Download is not in the queue");
+             becomes(item, PAUSED);
+-            cut = item.download;
++            cut = null;
+         }
+         if (cut != null) cut.stop();
+         return done(id);

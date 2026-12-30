@@ -1,0 +1,13 @@
+diff --git a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
+index b86fcd667..953eb6c7d 100644
+--- a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
++++ b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
+@@ -602,7 +602,7 @@ public final class FilmDownloads {
+     private static String identity(Map<String, Object> asked) {
+         Object programme = asked.get("catchup");
+         double start = programme instanceof Map ? number((Map<?, ?>) programme, "startTimestamp") : 0;
+-        return asked.get("playlistId") + " " + asked.get("contentType") + " " + number(asked, "xtreamId") + " " + start;
++        return asked.get("contentType") + " " + number(asked, "xtreamId") + " " + start;
+     }
+ 
+     private static boolean isHere(Item item) {

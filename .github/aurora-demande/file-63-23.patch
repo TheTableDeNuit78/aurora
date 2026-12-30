@@ -1,0 +1,13 @@
+diff --git a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
+index b86fcd667..78615970f 100644
+--- a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
++++ b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
+@@ -216,7 +216,7 @@ public final class FilmDownloads {
+     public void pauseAll() {
+         FilmDownload cut;
+         synchronized (this) {
+-            cut = coming != null ? coming.download : null;
++            cut = null;
+             for (Item item : line()) if (!item.is(PAUSED)) becomes(item, PAUSED);
+         }
+         if (cut != null) cut.stop();

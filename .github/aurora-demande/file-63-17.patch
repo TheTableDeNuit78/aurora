@@ -1,0 +1,13 @@
+diff --git a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
+index b86fcd667..1fb243434 100644
+--- a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
++++ b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
+@@ -388,7 +388,7 @@ public final class FilmDownloads {
+ 
+     /** The first of those whose account has a place free. */
+     private Item next() {
+-        for (Item item : line()) if (item.is(QUEUED) && !waitsForPlace(item)) return item;
++        for (Item item : items.values()) if (item.is(QUEUED) && !waitsForPlace(item)) return item;
+         return null;
+     }
+ 

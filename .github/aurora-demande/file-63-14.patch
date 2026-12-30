@@ -1,0 +1,13 @@
+diff --git a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
+index b86fcd667..d00a5541a 100644
+--- a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
++++ b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
+@@ -179,7 +179,7 @@ public final class FilmDownloads {
+ 
+         long id = Math.max(last + 1, System.currentTimeMillis());
+         Item item = same != null ? same : new Item(id, new File(root, Long.toString(id)));
+-        item.asked = asked;
++        if (same == null) item.asked = asked;
+         // What is here of it goes on under the name it has.
+         if (same == null || !item.part().isFile()) {
+             item.name = nameOf(title, url);

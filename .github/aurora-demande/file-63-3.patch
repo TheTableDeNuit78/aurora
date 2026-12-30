@@ -1,0 +1,13 @@
+diff --git a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
+index b86fcd667..b693f81e5 100644
+--- a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
++++ b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
+@@ -157,7 +157,7 @@ public final class FilmDownloads {
+             said.put("fileAvailability", !whole ? "not-applicable" : file.isFile() ? "available" : "missing");
+             said.put("bytesDownloaded", item.is(CANCELED) ? 0 : item.download != null ? item.download.kept() : file.length());
+             if (item.total > 0) said.put("totalBytes", item.total);
+-            String reason = item.is(QUEUED) && waitsForPlace(item) ? "DOWNLOAD_WAITS_FOR_PLACE" : item.reason;
++            String reason = item.reason;
+             if (reason != null) said.put("errorMessage", reason);
+             int rank = line.indexOf(item);
+             said.put("queuePosition", rank < 0 ? null : rank + 1);

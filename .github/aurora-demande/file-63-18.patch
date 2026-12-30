@@ -1,0 +1,13 @@
+diff --git a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
+index b86fcd667..b2a6395c1 100644
+--- a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
++++ b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
+@@ -293,7 +293,7 @@ public final class FilmDownloads {
+             line.remove(item);
+             int at;
+             if (position.equals("first")) {
+-                boolean stays = coming != null && (waitsForPlace(item) || !coming.download.resumes());
++                boolean stays = coming != null && (waitsForPlace(item));
+                 if (coming != null && !stays) cut = coming.download;
+                 if (stays) said.put("startsAfterActive", true);
+                 at = stays ? 1 : 0;

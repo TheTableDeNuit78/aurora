@@ -4,7 +4,6 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
@@ -27,7 +26,6 @@ import java.util.zip.ZipFile;
  */
 public final class PageStore {
 
-    private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final String STATE = "state.json";
     private static final String PART = "page.part";
     private static final String INDEX = "index.html";
@@ -325,17 +323,14 @@ public final class PageStore {
     }
 
     private void readState() {
-        try {
-            Map<?, ?> state = (Map<?, ?>) Json.parse(new String(Files.readAllBytes(new File(folder, STATE).toPath()), UTF8));
-            proven = number(state, "proven");
-            next = number(state, "next");
-            before = number(state, "before");
-            opening = next != 0 && Boolean.TRUE.equals(state.get("opening"));
-            failures = (int) number(state, "failures");
-            refused = number(state, "refused");
-        } catch (IOException | RuntimeException e) {
-            // Never written: the app's own page.
-        }
+        // Empty when it was never written: the app's own page.
+        Map<String, Object> state = JsonFile.read(new File(folder, STATE));
+        proven = number(state, "proven");
+        next = number(state, "next");
+        before = number(state, "before");
+        opening = next != 0 && Boolean.TRUE.equals(state.get("opening"));
+        failures = (int) number(state, "failures");
+        refused = number(state, "refused");
     }
 
     private static long number(Map<?, ?> state, String name) {
@@ -343,7 +338,6 @@ public final class PageStore {
         return value instanceof Number ? ((Number) value).longValue() : 0;
     }
 
-    /** The whole of it or the one before, whenever the phone goes off. */
     private boolean writeState() {
         Map<String, Object> state = Json.object();
         state.put("proven", proven);
@@ -352,16 +346,10 @@ public final class PageStore {
         state.put("opening", opening);
         state.put("failures", failures);
         state.put("refused", refused);
-        File written = new File(folder, STATE + ".part");
         try {
-            try (FileOutputStream out = new FileOutputStream(written)) {
-                out.write(Json.write(state).getBytes(UTF8));
-                out.getFD().sync();
-            }
-            move(written, new File(folder, STATE));
+            JsonFile.write(new File(folder, STATE), state);
             return true;
         } catch (IOException e) {
-            written.delete();
             return false;
         }
     }

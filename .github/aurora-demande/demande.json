@@ -1,11 +1,11 @@
 {
- "source": "1f23232ba7aeed3b079217abe6af19784a4cdf79",
+ "source": "bebef1f62a9c10af2d0a1a319201eb0873a7cc60",
  "lots": [
   "commit",
   "backend-java.test.mjs",
   "fausses.cjs"
  ],
- "base": "5aaf82a2986cb2b86712cdb96ec17654a774b0a8",
+ "base": "e5c6fff78097f32525df2fbd03e58244e8d08d2a",
  "copie": null,
  "verts": [],
  "fausses": [],
@@ -15,92 +15,212 @@
   ],
   "fausses": [
    {
-    "id": "allure-63-1",
+    "id": "file-63-1",
     "specs": [
      "mobile-shell/tests/backend-java.test.mjs"
     ],
-    "tombe": "testAConnectionIsLeftOnlyOnceItBecameSlow",
-    "dit": "une connexion devenue lente est gardee"
+    "tombe": "testTenFilmsComeOneAtATimeInTheirOrder",
+    "dit": "tous viennent a la fois"
    },
    {
-    "id": "allure-63-2",
+    "id": "file-63-2",
     "specs": [
      "mobile-shell/tests/backend-java.test.mjs"
     ],
-    "tombe": "testAConnectionIsLeftOnlyOnceItBecameSlow",
-    "dit": "jugee dans ses premieres secondes"
+    "tombe": "testTenFilmsComeOneAtATimeInTheirOrder",
+    "dit": "un fil de trop reste"
    },
    {
-    "id": "allure-63-3",
+    "id": "file-63-3",
     "specs": [
      "mobile-shell/tests/backend-java.test.mjs"
     ],
-    "tombe": "testAConnectionIsLeftOnlyOnceItBecameSlow",
-    "dit": "quittee pour un peu moins vite"
+    "tombe": "testTenFilmsComeOneAtATimeInTheirOrder",
+    "dit": "il attend sans dire pourquoi"
    },
    {
-    "id": "allure-63-4",
+    "id": "file-63-4",
     "specs": [
      "mobile-shell/tests/backend-java.test.mjs"
     ],
-    "tombe": "testAConnectionIsLeftOnlyOnceItBecameSlow",
-    "dit": "lente depuis le debut, quittee quand meme"
+    "tombe": "testPausedCanceledOrRemovedItMakesWay",
+    "dit": "en pause, il vient encore"
    },
    {
-    "id": "allure-63-5",
+    "id": "file-63-5",
     "specs": [
      "mobile-shell/tests/backend-java.test.mjs"
     ],
-    "tombe": "testAConnectionIsLeftOnlyOnceItBecameSlow",
-    "dit": "quittee pres de la fin du film"
+    "tombe": "testPausedCanceledOrRemovedItMakesWay",
+    "dit": "annule, ce qui est venu reste"
    },
    {
-    "id": "allure-63-6",
+    "id": "file-63-6",
     "specs": [
      "mobile-shell/tests/backend-java.test.mjs"
     ],
-    "tombe": "testAConnectionIsLeftOnlyOnceItBecameSlow",
-    "dit": "la suivante ne va pas plus vite, il insiste"
+    "tombe": "testPausedCanceledOrRemovedItMakesWay",
+    "dit": "retire de la liste, le film reste au telephone"
    },
    {
-    "id": "allure-63-7",
+    "id": "file-63-7",
     "specs": [
      "mobile-shell/tests/backend-java.test.mjs"
     ],
-    "tombe": "testAConnectionIsLeftOnlyOnceItBecameSlow",
-    "dit": "quittee sans fin"
+    "tombe": "testPausedCanceledOrRemovedItMakesWay",
+    "dit": "repris, il passe apres les autres"
    },
    {
-    "id": "allure-63-8",
+    "id": "file-63-8",
     "specs": [
      "mobile-shell/tests/backend-java.test.mjs"
     ],
-    "tombe": "testAConnectionIsLeftOnlyOnceItBecameSlow",
-    "dit": "le telephone est lent, le fournisseur accuse"
+    "tombe": "testTheAppKilledTheyGoOnFromWhereTheyWere",
+    "dit": "l’app tuee, celui qui venait reste en l’air"
    },
    {
-    "id": "allure-63-9",
+    "id": "file-63-9",
     "specs": [
      "mobile-shell/tests/backend-java.test.mjs"
     ],
-    "tombe": "testAConnectionIsLeftOnlyOnceItBecameSlow",
-    "dit": "arretee net, elle n’est jamais jugee"
+    "tombe": "testTheAppKilledTheyGoOnFromWhereTheyWere",
+    "dit": "entier, sa carte en retard : il redescend"
    },
    {
-    "id": "allure-63-10",
+    "id": "file-63-10",
     "specs": [
      "mobile-shell/tests/backend-java.test.mjs"
     ],
-    "tombe": "testAFilmComesByAnotherConnectionOnceTheFirstIsSlow",
-    "dit": "jugee lente, elle n’est pas quittee"
+    "tombe": "testTheAppKilledTheyGoOnFromWhereTheyWere",
+    "dit": "sa taille ne se garde pas"
    },
    {
-    "id": "allure-63-11",
+    "id": "file-63-11",
     "specs": [
      "mobile-shell/tests/backend-java.test.mjs"
     ],
-    "tombe": "testAFilmComesByAnotherConnectionOnceTheFirstIsSlow",
-    "dit": "un serveur qui ne sait pas reprendre est quitte"
+    "tombe": "testACardLostLosesNoFilm",
+    "dit": "une carte perdue efface son film"
+   },
+   {
+    "id": "file-63-12",
+    "specs": [
+     "mobile-shell/tests/backend-java.test.mjs"
+    ],
+    "tombe": "testAFilmAskedAgainIsNotThereTwice",
+    "dit": "un film deja la se telecharge encore"
+   },
+   {
+    "id": "file-63-13",
+    "specs": [
+     "mobile-shell/tests/backend-java.test.mjs"
+    ],
+    "tombe": "testAFilmAskedAgainIsNotThereTwice",
+    "dit": "un autre compte, le meme numero : pris pour le meme film"
+   },
+   {
+    "id": "file-63-14",
+    "specs": [
+     "mobile-shell/tests/backend-java.test.mjs"
+    ],
+    "tombe": "testRefusedItGoesOnAtItsNewAddress",
+    "dit": "redemande ailleurs, il garde son ancienne adresse"
+   },
+   {
+    "id": "file-63-15",
+    "specs": [
+     "mobile-shell/tests/backend-java.test.mjs"
+    ],
+    "tombe": "testWhatHeWatchesComesFirst",
+    "dit": "il regarde, le film qui vient garde la place"
+   },
+   {
+    "id": "file-63-16",
+    "specs": [
+     "mobile-shell/tests/backend-java.test.mjs"
+    ],
+    "tombe": "testWhatHeWatchesComesFirst",
+    "dit": "un autre compte attend aussi"
+   },
+   {
+    "id": "file-63-17",
+    "specs": [
+     "mobile-shell/tests/backend-java.test.mjs"
+    ],
+    "tombe": "testHisOrderIsKept",
+    "dit": "l’ordre dit ne compte pas"
+   },
+   {
+    "id": "file-63-18",
+    "specs": [
+     "mobile-shell/tests/backend-java.test.mjs"
+    ],
+    "tombe": "testHisOrderIsKept",
+    "dit": "mis premier, il coupe un film qui repartirait du debut"
+   },
+   {
+    "id": "file-63-19",
+    "specs": [
+     "mobile-shell/tests/backend-java.test.mjs"
+    ],
+    "tombe": "testHisOrderIsKept",
+    "dit": "mis premier, il attend la fin de l’autre"
+   },
+   {
+    "id": "file-63-20",
+    "specs": [
+     "mobile-shell/tests/backend-java.test.mjs"
+    ],
+    "tombe": "testHisOrderIsKept",
+    "dit": "l’ordre ne se garde pas"
+   },
+   {
+    "id": "file-63-21",
+    "specs": [
+     "mobile-shell/tests/backend-java.test.mjs"
+    ],
+    "tombe": "testAThreadTakenBackTheFilmsStayInTheQueue",
+    "dit": "un fil repris garde son film"
+   },
+   {
+    "id": "file-63-22",
+    "specs": [
+     "mobile-shell/tests/backend-java.test.mjs"
+    ],
+    "tombe": "testAThreadTakenBackTheFilmsStayInTheQueue",
+    "dit": "un fil repris compte encore"
+   },
+   {
+    "id": "file-63-23",
+    "specs": [
+     "mobile-shell/tests/backend-java.test.mjs"
+    ],
+    "tombe": "testAThreadTakenBackTheFilmsStayInTheQueue",
+    "dit": "tout arreter laisse venir celui qui vient"
+   },
+   {
+    "id": "file-63-24",
+    "specs": [
+     "mobile-shell/tests/backend-java.test.mjs"
+    ],
+    "tombe": "testAFullPhoneSaysHowMuchItNeeds",
+    "dit": "le telephone plein, sans dire combien il faut"
+   },
+   {
+    "id": "file-63-25",
+    "specs": [
+     "mobile-shell/tests/backend-java.test.mjs"
+    ],
+    "tombe": "testItsNameIsOneThePhoneTakes",
+    "dit": "un nom que le telephone refuse"
+   },
+   {
+    "id": "file-63-26",
+    "specs": [
+     "mobile-shell/tests/backend-java.test.mjs"
+    ],
+    "tombe": "testANewPageOpensAtTheNextOpeningAndNeverUnderTheOneOpen",
+    "dit": "un petit fichier jamais ecrit"
    }
   ],
   "formes": []

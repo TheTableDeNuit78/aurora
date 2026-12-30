@@ -1,0 +1,13 @@
+diff --git a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
+index b86fcd667..d4b15e030 100644
+--- a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
++++ b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
+@@ -438,7 +438,7 @@ public final class FilmDownloads {
+             case ANOTHER_FILE:
+                 return "DOWNLOAD_ANOTHER_FILE";
+             case NO_ROOM:
+-                return "DOWNLOAD_DISK_FULL (" + download.needed() + ")";
++                return "DOWNLOAD_DISK_FULL (" + download.kept() + ")";
+             case DISK:
+                 return "DOWNLOAD_DISK_WRITE_FAILED";
+             default:

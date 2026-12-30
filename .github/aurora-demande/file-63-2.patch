@@ -1,0 +1,13 @@
+diff --git a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
+index b86fcd667..8b73b4221 100644
+--- a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
++++ b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
+@@ -373,7 +373,7 @@ public final class FilmDownloads {
+ 
+     /** Waits for the film this thread is to bring. null: it is one too many, or wanted back, and counts no more. */
+     private synchronized Item turn(Object hand) {
+-        while (hands.contains(hand) && hands.size() <= wanted()) {
++        while (hands.contains(hand)) {
+             Item next = coming == null ? next() : null;
+             if (next != null) {
+                 carrier = hand;

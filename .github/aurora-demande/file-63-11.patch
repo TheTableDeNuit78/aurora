@@ -1,0 +1,13 @@
+diff --git a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
+index b86fcd667..06f1d073c 100644
+--- a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
++++ b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
+@@ -568,7 +568,7 @@ public final class FilmDownloads {
+     private static Item fromItsFile(Item item) {
+         for (File file : files(item.folder)) {
+             String name = file.getName();
+-            if (name.startsWith(CARD)) continue;
++            if (true) continue;
+             boolean whole = !name.endsWith(PART);
+             item.name = whole ? name : name.substring(0, name.length() - PART.length());
+             item.asked.put("playlistId", "");

@@ -1,0 +1,13 @@
+diff --git a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
+index b86fcd667..012811b37 100644
+--- a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
++++ b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
+@@ -55,7 +55,7 @@ public final class FilmDownloads {
+     private static final String PART = ".part";
+     private static final String GONE = ".gone";
+     /** A name longer than 255 bytes is refused by the phone; the rest is for its ends. */
+-    private static final int NAME_BYTES = 200;
++    private static final int NAME_BYTES = 2000;
+     private static final Pattern FORBIDDEN = Pattern.compile("[<>:\"/\\\\|?*\\p{Cntrl}]");
+     private static final Pattern EXTENSION =
+         Pattern.compile("[^?#]*\\.(mkv|mp4|avi|ts|m4v|mov|webm|mpg|mpeg|wmv|flv|m2ts|3gp)(?:[?#].*)?", Pattern.CASE_INSENSITIVE);

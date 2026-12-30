@@ -91,6 +91,7 @@ public final class FilmDownload {
     private volatile long total;
     private volatile int refusal;
     private volatile long needed;
+    private volatile boolean resumes = true;
 
     /** Its last bytes are not those of the film: it is compared from its start. */
     private boolean wholeAgain;
@@ -143,6 +144,11 @@ public final class FilmDownload {
         return needed;
     }
 
+    /** False once its server said it cannot: stopped, all of it would come again. */
+    public boolean resumes() {
+        return resumes;
+    }
+
     /** From any thread but the screen's: it lets go of the account's place at once. */
     public synchronized void stop() {
         stopped = true;
@@ -193,7 +199,7 @@ public final class FilmDownload {
             long start = status == 206 ? FilmConnection.startOf(provider.getHeaderField("Content-Range")) : 0;
             if (start != from && start != 0) throw new IOException("Not the place asked");
             // Left without that, it would come from its start again.
-            boolean resumes = status == 206 || from == 0 && "bytes".equalsIgnoreCase(provider.getHeaderField("Accept-Ranges"));
+            resumes = status == 206 || from == 0 && "bytes".equalsIgnoreCase(provider.getHeaderField("Accept-Ranges"));
             pace.watch(provider, resumes ? size - start : 0);
             return take(provider, start, size, status == 206);
         } finally {
