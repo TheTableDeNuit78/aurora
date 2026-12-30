@@ -20,6 +20,10 @@ import {
     XtreamApiService,
     type XtreamCredentials,
 } from '../services/xtream-api.service';
+import {
+    PHONE_ARRIVALS,
+    type PhoneArrivalsCheck,
+} from './phone-arrivals.token';
 import type { PwaCatalogStore } from './pwa-catalog-cache';
 import {
     PWA_CATALOG_RELOAD_GATE,
@@ -196,6 +200,7 @@ export function loadCatalogPage({
     frenchOnly,
     period,
     playlists,
+    arrivals,
 }: {
     readonly apiService: CatalogApiMock;
     readonly account: () => Partial<Playlist> | undefined;
@@ -206,6 +211,8 @@ export function loadCatalogPage({
     readonly period?: WritableSignal<XtreamUpdatePeriod>;
     /** All his accounts, for what looks in each. */
     readonly playlists?: readonly Partial<Playlist>[];
+    /** What the app looks for in the lists that came (4.47). */
+    readonly arrivals?: PhoneArrivalsCheck;
 }): { dataSource: PwaXtreamDataSource; http: HttpTestingController } {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -223,6 +230,9 @@ export function loadCatalogPage({
             { provide: PWA_CATALOG_STORE, useValue: store },
             ...(gate
                 ? [{ provide: PWA_CATALOG_RELOAD_GATE, useValue: gate }]
+                : []),
+            ...(arrivals
+                ? [{ provide: PHONE_ARRIVALS, useValue: arrivals }]
                 : []),
             ...(frenchOnly || period
                 ? [

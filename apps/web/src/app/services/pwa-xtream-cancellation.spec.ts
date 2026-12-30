@@ -5,6 +5,7 @@ import {
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngrx/store';
+import { TextDecoder, TextEncoder } from 'node:util';
 import { signalStore, withState } from '@ngrx/signals';
 import { TranslateService } from '@ngx-translate/core';
 import {
@@ -21,7 +22,7 @@ import {
     XtreamPendingRestoreService,
 } from '@iptvnator/services';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
-import { ERROR } from '@iptvnator/shared/interfaces';
+import { ERROR, XTREAM_RESPONSE } from '@iptvnator/shared/interfaces';
 import { PwaService } from './pwa.service';
 
 const credentials = {
@@ -336,6 +337,8 @@ describe('PWA Xtream request cancellation', () => {
             payload: [],
         });
         await expect(retry).resolves.toMatchObject({ payload: [] });
+        // A list is its caller's alone: the window would copy it whole.
+        expect(window.postMessage).not.toHaveBeenCalled();
     });
 
     it('recovers a missing backend registration before importing categories', async () => {
@@ -440,5 +443,213 @@ describe('PWA Xtream request cancellation', () => {
         await expect(importing).resolves.toMatchObject({ name: 'AbortError' });
         await expect(independent).resolves.toHaveLength(1);
         expect(ownedCancelled).toBe(true);
+    });
+
+    /** 4.13: there, the app's own server answers, and the page reads as it comes. */
+    describe('a whole list, in the phone app', () => {
+        const PIECE = 16 * 1024;
+        const FILMS = Array.from({ length: 20_000 }, (_, id) => ({
+            stream_id: id,
+            name: `L'été « ${id} »`,
+        }));
+        const LIST = JSON.stringify({
+            action: 'get_vod_streams',
+            payload: FILMS,
+        });
+        const decoder = Object.getOwnPropertyDescriptor(
+            globalThis,
+            'TextDecoder'
+        );
+
+        beforeEach(() => {
+            Object.assign(globalThis, { AuroraPhone: { tell: jest.fn() } });
+            Object.defineProperty(globalThis, 'TextDecoder', {
+                configurable: true,
+                value: TextDecoder,
+            });
+        });
+        afterEach(() => {
+            Reflect.deleteProperty(globalThis, 'AuroraPhone');
+            if (decoder)
+                Object.defineProperty(globalThis, 'TextDecoder', decoder);
+            else Reflect.deleteProperty(globalThis, 'TextDecoder');
+        });
+
+        /** The app's server: `text`, a piece at a time. */
+        function serve(
+            text: string,
+            {
+                status = 200,
+                size = PIECE,
+                before = (_at: number): void => undefined,
+            } = {}
+        ) {
+            const bytes = new TextEncoder().encode(text);
+            const served = {
+                url: '',
+                at: 0,
+                all: bytes.length,
+                signal: undefined as AbortSignal | undefined,
+            };
+            globalThis.fetch = jest.fn(async (url, init) => {
+                served.url = String(url);
+                served.signal = init?.signal ?? undefined;
+                const read = async () => {
+                    before(served.at);
+                    if (served.signal?.aborted) throw served.signal.reason;
+                    const value = bytes.subarray(served.at, served.at + size);
+                    served.at += value.length;
+                    return value.length
+                        ? { done: false, value }
+                        : { done: true };
+                };
+                return {
+                    ok: status < 400,
+                    status,
+                    text: async () => text,
+                    body: {
+                        getReader: () => ({
+                            read,
+                            cancel: async () => undefined,
+                        }),
+                    },
+                } as unknown as Response;
+            });
+            return served;
+        }
+
+        async function register(targetId = 'synthetic') {
+            await settle();
+            for (const request of http.match((candidate) =>
+                candidate.url.endsWith('/provider-targets')
+            ))
+                request.flush({ targetId });
+            await settle();
+        }
+
+        /** What was asked, held: awaiting this function does not await it. */
+        async function ask(stop?: AbortSignal) {
+            const asked = TestBed.inject(PwaService)
+                .forwardXtreamRequest(
+                    {
+                        url: credentials.serverUrl,
+                        params: { action: 'get_vod_streams' },
+                    },
+                    stop
+                )
+                .catch((error: unknown) => error);
+            await register();
+            return { asked };
+        }
+
+        it('gives every row, and never parses a long text at one go', async () => {
+            const served = serve(LIST);
+            const parse = jest.spyOn(JSON, 'parse');
+            const { asked } = await ask();
+            expect(await asked).toEqual({
+                type: XTREAM_RESPONSE,
+                action: 'get_vod_streams',
+                payload: FILMS,
+            });
+            const lengths = parse.mock.calls.map(([text]) => text.length);
+            expect(served.all).toBeGreaterThan(40 * PIECE);
+            expect(Math.max(...lengths)).toBeLessThan(2 * PIECE);
+            expect(served.url).toMatch(
+                /\/xtream\?targetId=synthetic&action=get_vod_streams$/
+            );
+        });
+
+        it('says of anything but a list what a browser says', async () => {
+            const refusals = [
+                { message: 'Synthetic provider failure', status: 502 },
+                { message: 'é'.repeat(3000), status: 413, code: 'TOO_LARGE' },
+                { action: 'get_vod_streams', payload: null },
+                {
+                    action: 'get_vod_streams',
+                    payload: { user_info: { auth: 0, message: 'Été' } },
+                },
+            ];
+            const inTheApp: unknown[] = [];
+            for (const refusal of refusals) {
+                serve(JSON.stringify(refusal), { size: 7 });
+                inTheApp.push(await (await ask()).asked);
+            }
+            Reflect.deleteProperty(globalThis, 'AuroraPhone');
+            for (const [index, refusal] of refusals.entries()) {
+                const { asked } = await ask();
+                http.expectOne((request) =>
+                    request.url.endsWith('/xtream')
+                ).flush(refusal);
+                expect(inTheApp[index]).toEqual(await asked);
+            }
+        });
+
+        it('never gives half a list for a whole one', async () => {
+            const lost = (at: number) => {
+                if (at > 5 * PIECE) throw new TypeError('network error');
+            };
+            for (const cut of [
+                () => serve(LIST, { before: lost }),
+                () => serve(LIST.slice(0, LIST.length / 2)),
+            ]) {
+                cut();
+                const answer = await (await ask()).asked;
+                expect(answer).toMatchObject({ type: ERROR, status: 0 });
+                expect(answer).not.toHaveProperty('payload');
+            }
+            expect(snackBar.open).toHaveBeenCalled();
+        });
+
+        it('stops the download once nobody waits for it', async () => {
+            const stop = new AbortController();
+            const served = serve(LIST, {
+                before: (at) => {
+                    if (at > 5 * PIECE) stop.abort();
+                },
+            });
+            const { asked } = await ask(stop.signal);
+            expect(await asked).toMatchObject({ name: 'AbortError' });
+            await settle();
+            expect(served.signal?.aborted).toBe(true);
+            expect(served.at).toBeLessThan(7 * PIECE);
+            expect(snackBar.open).not.toHaveBeenCalled();
+        });
+
+        it('asks again where the server forgot the address', async () => {
+            serve('{"code":"PROVIDER_TARGET_NOT_FOUND"}', { status: 404 });
+            const { asked } = await ask();
+            const served = serve('{"action":null,"payload":[]}');
+            await register('new');
+            expect(await asked).toMatchObject({ payload: [] });
+            expect(served.url).toContain('targetId=new');
+        });
+
+        it.each([false, true])(
+            'lets the screen move between two pieces (hidden: %s)',
+            async (hidden) => {
+                jest.spyOn(document, 'hidden', 'get').mockReturnValue(hidden);
+                let clock = 0;
+                jest.spyOn(performance, 'now').mockImplementation(() => clock);
+                const parse = JSON.parse;
+                jest.spyOn(JSON, 'parse').mockImplementation((text) => {
+                    clock += 5;
+                    return parse(text);
+                });
+                let turns = 0;
+                const served = serve(LIST, {
+                    before: (at) => {
+                        if (at === 0)
+                            setTimeout(function turn() {
+                                turns++;
+                                if (served.at < served.all) setTimeout(turn);
+                            });
+                    },
+                });
+                const { asked } = await ask();
+                expect(await asked).toMatchObject({ type: XTREAM_RESPONSE });
+                if (hidden) expect(turns).toBeLessThan(3);
+                else expect(turns).toBeGreaterThan(15);
+            }
+        );
     });
 });

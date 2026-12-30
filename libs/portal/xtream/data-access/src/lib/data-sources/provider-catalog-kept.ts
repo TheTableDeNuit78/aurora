@@ -10,42 +10,42 @@ import {
     type AuroraCatalogType,
     type XtreamCategory,
 } from '@iptvnator/shared/interfaces';
+import { keepPhoneMovedPictures } from '@iptvnator/shared/interfaces/moved-picture-sites';
 import type { XtreamCredentials } from '../services/xtream-api.service';
+import type { PcCatalogOwner } from './pc-catalog-language';
 import {
-    asHead,
+    forgetArrivalsDue,
+    lookForArrivals,
+    markArrivalsDue,
+} from './provider-arrivals';
+import { forgetInTheBase, keepInTheBase } from './provider-catalog-base';
+import { dropKeptLists } from './provider-catalog-forget';
+import {
     categoryTypeOf,
     credentialsOf,
     keyOf,
     readProviderHead,
     sourceOf,
-    type KeptHead,
 } from './provider-catalog-head';
 import {
     followPeriod,
     isAged,
     type PeriodSettings,
 } from './provider-catalog-due';
-import {
-    readKept,
-    writeKept,
-    type TakeKeptRows,
-} from './provider-catalog-parts';
+import { readProviderLists, writeKept } from './provider-catalog-parts';
 import { sharedAsk, untouched } from './provider-catalog-quiet';
-import {
-    PROVIDER_RECENT_TYPES,
-    keepProviderRecent,
-    providerRecentKey,
-} from './provider-recent';
+import { keepProviderRecent } from './provider-recent';
 import { sameAsKept } from './provider-catalog-same';
 import { refuseShorter } from './provider-catalog-shorter';
 import { forgetHeardTitles } from './provider-heard-rows';
-import type { XtreamCachedContentItem } from './pwa-cached-content';
+import { lookForMovedPictures } from './provider-moved-pictures';
 import {
-    PWA_CATALOG_OBJECT_STORE,
-    notePwaCatalogWritten,
-    type PwaCatalogLists,
-    type PwaCatalogStore,
-} from './pwa-catalog-cache';
+    announceReplacedTitles,
+    followReplacedTitles,
+    planReplacedTitles,
+} from './provider-replaced-titles';
+import type { XtreamCachedContentItem } from './pwa-cached-content';
+import type { PwaCatalogLists, PwaCatalogStore } from './pwa-catalog-cache';
 import { normalizePwaCatalogContent } from './pwa-content-metadata';
 import type { PwaXtreamDataSource } from './pwa-xtream-data-source';
 import {
@@ -54,6 +54,7 @@ import {
 } from './xtream-data-source.interface';
 
 export { asHead, keyOf, sourceOf } from './provider-catalog-head';
+export { readProviderLists } from './provider-catalog-parts';
 export { UNTOUCHED_MS } from './provider-catalog-quiet';
 
 /**
@@ -90,7 +91,8 @@ export type ProviderListsOwner = Pick<
     | 'getPlaylist'
     | 'injector'
     | 'reloadOpenCatalogs'
->;
+> &
+    PcCatalogOwner;
 
 /** The lists of this session, asked again once as old as he chose (4.43). */
 interface FollowedLists {
@@ -168,6 +170,8 @@ function follow(
     }
     following.lists.set(keyOf(lists.playlistId, lists.type), lists);
     void askDueAgain(owner, store, following);
+    void keepInTheBase(owner, lists.playlistId, lists.type);
+    lookForMovedPictures(owner, store, lists.playlistId);
 }
 
 /** One list after the other, each tried once: a failure waits for the next time. */
@@ -194,6 +198,8 @@ async function askDueAgain(
     } finally {
         following.asking = false;
         following.arm();
+        // Once for all the lists that came, and those of a closed app (4.47).
+        void lookForArrivals(owner, store);
     }
 }
 
@@ -278,6 +284,8 @@ export function askProviderLists(
         )
             return null;
         if (followed) followed.savedAt = Date.now();
+        void keepInTheBase(owner, playlistId, type);
+        lookForMovedPictures(owner, store, playlistId);
         const items = normalizePwaCatalogContent(rows, type);
         // Left by the session meanwhile: its next opening reads them.
         if (owner.contentCache.has(`${playlistId}-${type}-content`))
@@ -302,17 +310,34 @@ async function keep(
 ): Promise<boolean> {
     if (categories.length === 0 || rows.length === 0) return false;
     const source = sourceOf(asked);
+    const database = await store.open?.();
+    // 4.25: whatever fails, the lists are kept.
+    const replaced = database
+        ? await planReplacedTitles(
+              database,
+              playlistId,
+              type,
+              source,
+              rows
+          ).catch(() => [])
+        : [];
+    // The film that plays may be one: its place is still told to its old number.
+    if (replaced.length > 0) await owner.catalogReloadGate();
     const playlist = await owner.getPlaylist(playlistId);
     if (!playlist || sourceOf(playlist) !== source) return false;
-    const database = await store.open?.();
+    // Before they are written: closed in between, the app still looks (4.47).
+    markArrivalsDue(playlistId, type);
     if (database) {
-        await writeKept(
+        const written = await writeKept(
             database,
             playlistId,
             type,
             { savedAt: Date.now(), source, categories },
             rows
         );
+        // At once: closed in between, the app would name his by the new lists.
+        const moved =
+            written && followReplacedTitles(playlistId, type, replaced);
         // The Home's newest titles, a few rows of them (3.42).
         await keepProviderRecent(
             database,
@@ -322,27 +347,10 @@ async function keep(
             categories,
             rows
         );
+        // Once this session holds the new lists too, which it does next.
+        if (moved) setTimeout(announceReplacedTitles);
     }
     return true;
-}
-
-/**
- * The lists kept on this phone, part by part, for who keeps none of their rows
- * (3.51, `pwa-kept-title-match`). `null`: none, or another provider's.
- */
-export async function readProviderLists(
-    owner: Pick<ProviderListsOwner, 'getPlaylist'>,
-    store: PwaCatalogStore,
-    playlistId: string,
-    type: AuroraCatalogType,
-    take: TakeKeptRows
-): Promise<Pick<KeptHead, 'savedAt' | 'categories'> | null> {
-    const [database, playlist] = await Promise.all([
-        store.open?.(),
-        owner.getPlaylist(playlistId),
-    ]);
-    if (!database || !playlist) return null;
-    return readKept(database, playlistId, type, sourceOf(playlist), take);
 }
 
 /**
@@ -431,8 +439,8 @@ export async function keepProviderLists(
 
 /**
  * An account that leaves takes its lists with it, his categories (4.5) and the
- * copies he pinned there (4.34), and the titles heard in it, by his PCs (4.7)
- * and by this phone (4.8).
+ * copies he pinned there (4.34), the titles heard in it, by his PCs (4.7) and
+ * by this phone (4.8), and its picture sites that moved (4.66).
  */
 export async function forgetProviderLists(
     owner: ProviderListsOwner,
@@ -443,33 +451,14 @@ export async function forgetProviderLists(
     forgetPhoneCategories(storage, playlistId);
     forgetPhoneSourcePins(storage, playlistId);
     forgetHeardTitles(playlistId);
+    forgetArrivalsDue(playlistId);
+    keepPhoneMovedPictures(storage, playlistId, null);
+    // Behind: its titles leave the app's database one lot after the other.
+    void forgetInTheBase(playlistId);
     const following = followings.get(owner);
     const database = await store.open?.();
     if (!database) return;
-    await new Promise<void>((resolve) => {
-        const transaction = database.transaction(
-            PWA_CATALOG_OBJECT_STORE,
-            'readwrite'
-        );
-        transaction.oncomplete = () => {
-            notePwaCatalogWritten();
-            resolve();
-        };
-        transaction.onerror = () => resolve();
-        transaction.onabort = () => resolve();
-        const kept = transaction.objectStore(PWA_CATALOG_OBJECT_STORE);
-        for (const type of XTREAM_CONTENT_TYPES) {
-            const key = keyOf(playlistId, type);
-            following?.lists.delete(key);
-            const request = kept.get(key);
-            request.onsuccess = () => {
-                const parts = asHead(request.result)?.parts ?? 0;
-                for (let part = 0; part < parts; part++)
-                    kept.delete(`${key}:${part}`);
-                kept.delete(key);
-            };
-        }
-        for (const type of PROVIDER_RECENT_TYPES)
-            kept.delete(providerRecentKey(playlistId, type));
-    });
+    for (const type of XTREAM_CONTENT_TYPES)
+        following?.lists.delete(keyOf(playlistId, type));
+    await dropKeptLists(database, playlistId);
 }

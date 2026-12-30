@@ -107,7 +107,12 @@ export function cutFilmView({ phone = false } = {}) {
                 { provide: ASK_PLACE_AFTER_CUT, useValue: ask },
                 {
                     provide: PLAYER_CHANNEL_ZAP,
-                    useValue: { zapChannel: zaps },
+                    useValue: {
+                        zapChannel: zaps,
+                        zapTarget: (direction: PlayerChannelZapDirection) => ({
+                            name: direction,
+                        }),
+                    },
                 },
                 {
                     provide: NOTE_PLAYBACK_CUT,

@@ -1,6 +1,8 @@
 import type { Locator, Page } from '@playwright/test';
+import { pictureForCase } from './case-picture.helpers';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
+import { importFini } from './telephone-import.fixture';
 import {
     addXtreamPortal,
     interceptXtreamRequests,
@@ -172,5 +174,93 @@ test.describe('@telephone les chaînes du Direct, téléphone tenu debout', () =
         expect(
             Math.round((await boite(page.getByTestId('live-page-title'))).x)
         ).toBe(16);
+    });
+
+    // 4.66 : chez Hugo, 7 332 chaînes ont leur logo sur un site qui ne répond
+    // plus ; un autre site du même compte tient les mêmes images. Au PC, le
+    // réseau de l'app les y demande (idée 55) ; au téléphone, la page.
+    test('dans l’app, un site de logos a déménagé : à l’ouverture suivante, la chaîne a son logo, et l’ancien site n’est plus demandé', async ({
+        page,
+    }) => {
+        test.setTimeout(120_000);
+        const ANCIEN = 'http://logos-avant.test';
+        const NEUF = 'http://logos-neufs.test';
+        await page.addInitScript(() => {
+            Object.assign(window, { AuroraPhone: { tell: () => undefined } });
+        });
+
+        // 120 chaînes : les 60 premières, celles qu'on voit, à l'ancien site.
+        await page.route('**/localhost:3000/xtream**', async (route) => {
+            const demande = new URL(route.request().url());
+            if (demande.searchParams.get('action') !== 'get_live_streams')
+                return route.fallback();
+            const adresse = new URL(`${MOCK_SERVER}/xtream`);
+            adresse.search = demande.search;
+            adresse.searchParams.delete('targetId');
+            const response = await route.fetch({ url: adresse.toString() });
+            const json = (await response.json()) as { payload: object[] };
+            json.payload = Array.from({ length: 120 }, (_, rang) => ({
+                ...json.payload[rang % json.payload.length],
+                num: rang + 1,
+                stream_id: 8_000_001 + rang,
+                name: `Chaîne ${String(rang + 1).padStart(3, '0')}`,
+                stream_icon: `${rang < 60 ? ANCIEN : NEUF}/l/${rang + 1}.png`,
+            }));
+            return route.fulfill({ response, json });
+        });
+        const demandesALAncien: string[] = [];
+        await page.route(`${ANCIEN}/**`, (route) => {
+            demandesALAncien.push(route.request().url());
+            return route.abort('connectionrefused');
+        });
+        await page.route(`${NEUF}/**`, (route) => {
+            const [, numero] =
+                /\/l\/(\d+)\.png$/.exec(route.request().url()) ?? [];
+            if (!numero) return route.fulfill({ status: 404, body: '' });
+            return route.fulfill({
+                contentType: 'image/svg+xml',
+                body: `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" rx="20" fill="#1d6fdc"/><text x="48" y="62" font-family="Arial" font-size="40" font-weight="700" fill="#fff" text-anchor="middle">${numero}</text></svg>`,
+            });
+        });
+
+        await page.reload();
+        await ouvrirLeDirect(page);
+        // Cherché derrière, sans doigt sur la page ; l'app d'avant ne cherche
+        // rien : elle passe, et tombe plus bas, après son image.
+        await page
+            .waitForFunction(
+                ({ cle, site }) => {
+                    const comptes = Object.values(
+                        JSON.parse(localStorage.getItem(cle) ?? '{}')
+                    ) as { at: number; sites: Record<string, string> }[];
+                    return comptes.some(
+                        ({ at, sites }) =>
+                            at > 0 && Object.values(sites).includes(site)
+                    );
+                },
+                { cle: 'aurora.moved-pictures', site: NEUF },
+                { polling: 250, timeout: 40_000 }
+            )
+            .catch(() => undefined);
+
+        // L'app rouverte : la page d'avant ne demande plus rien.
+        const direct = page.url();
+        await page.goto('about:blank');
+        demandesALAncien.length = 0;
+        await page.goto(direct);
+        const premiere = page
+            .locator('app-grid-list#live-channel-tiles')
+            .locator('mat-card.grid-card--tile')
+            .first();
+        await expect(premiere).toContainText('Chaîne 001', { timeout: 20_000 });
+        await importFini(page);
+        await pictureForCase(page, 'tel-logos-demenages');
+
+        const logo = premiere.locator('.channel-tile-logo img');
+        await expect(logo).toHaveClass(/is-loaded/);
+        expect(
+            await logo.evaluate((image: HTMLImageElement) => image.naturalWidth)
+        ).toBeGreaterThan(0);
+        expect(demandesALAncien).toEqual([]);
     });
 });

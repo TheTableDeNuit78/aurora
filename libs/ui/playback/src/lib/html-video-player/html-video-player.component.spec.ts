@@ -1032,9 +1032,66 @@ describe('HtmlVideoPlayerComponent', () => {
         expect(again).toHaveBeenCalledTimes(1);
         expect(jumps).toEqual([1601]);
 
-        opened.destroy();
-        expect(loaded).toStrictEqual([url, undefined]);
+        // 5-EPISODE-VOISIN-DEMANDE-APRES-LE-DESSIN-F2: its next one asked in a
+        // click, this player goes without a word of the 0 it is emptied to.
+        const told = jest.fn();
+        opened.componentRef.setInput('hearTime', told);
+        asked.dispatchEvent(new Event('timeupdate'));
+        expect(told).toHaveBeenCalledTimes(1);
+        jest.spyOn(
+            TestBed.inject(PlayingStreamsService),
+            'playingUrls'
+        ).mockReturnValue([url]);
+        document.body.append(page);
+        const nextUrl = 'https://stream.example/series/s01e05.mp4';
+        // One that never comes: it goes on where he was, never back to the
+        // second it opened at.
+        jumps.push(2400);
+        let stands = true;
+        const dropped = ahead.start(
+            { streamUrl: nextUrl, title: 'Episode 5' },
+            () => stands,
+            () => undefined,
+            url
+        );
+        stands = false;
+        elements[2].dispatchEvent(new Event('loadstart'));
+        await dropped;
+        expect(loaded.splice(1)).toStrictEqual([
+            undefined,
+            nextUrl,
+            undefined,
+            url,
+        ]);
+        expect(elements.splice(1)[3]).toBe(asked);
+        asked.dispatchEvent(new Event('loadedmetadata'));
+        expect(asked.currentTime).toBe(2400);
+
+        void ahead.start(
+            { streamUrl: nextUrl, title: 'Episode 5' },
+            () => true,
+            () => undefined,
+            url
+        );
+        expect(loaded).toStrictEqual([url, undefined, nextUrl]);
         expect(elements[1]).toBe(asked);
+        asked.dispatchEvent(new Event('timeupdate'));
+        expect(told).toHaveBeenCalledTimes(1);
+
+        opened.destroy();
+        expect(loaded).toStrictEqual([url, undefined, nextUrl, undefined]);
+        expect(elements[3]).toBe(asked);
+        const following = TestBed.createComponent(HtmlVideoPlayerComponent);
+        following.componentRef.setInput('isLive', false);
+        following.componentRef.setInput('channel', {
+            ...TEST_CHANNEL,
+            url: nextUrl,
+        });
+        following.detectChanges();
+        expect(following.nativeElement.querySelector('video')).toBe(
+            elements[2]
+        );
+        expect(loaded).toHaveLength(4);
     });
 
     // 3R-FILM-PETITE-FENETRE-REPART-PAS-SEUL-F1: emptied, that window would

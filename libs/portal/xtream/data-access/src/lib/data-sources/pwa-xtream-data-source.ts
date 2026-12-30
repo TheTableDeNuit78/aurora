@@ -18,6 +18,7 @@ import {
     PlaybackPositionData,
     XtreamPendingRestoreState,
     XtreamCategory,
+    XtreamDetailAnswerWrite,
     XtreamLiveStream,
     XtreamSerieItem,
     XtreamVodStream,
@@ -247,9 +248,10 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         this.savePlaylistsToStorage(filtered);
 
         // Also clear favorites and recent items for this playlist
+        const gone = { accountLeaves: true };
         this.collectionStorage.clearCollectionItemsForPlaylist(playlistId);
-        this.collectionStorage.clearFavoritesForPlaylist(playlistId);
-        this.collectionStorage.clearRecentItemsForPlaylist(playlistId);
+        this.collectionStorage.clearFavoritesForPlaylist(playlistId, gone);
+        this.collectionStorage.clearRecentItemsForPlaylist(playlistId, gone);
         this.clearPlaybackPositionsForPlaylist(playlistId);
 
         // Clear cache
@@ -1076,6 +1078,33 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         );
     }
 
+    /**
+     * 4.25: no sheet is kept on this device, but a series' fresh one says the
+     * numbers its episodes have now, and where he stopped follows them.
+     */
+    keepDetailAnswer(entry: XtreamDetailAnswerWrite): void {
+        const { kind, playlistId, itemId, answer } = entry;
+        if (kind !== 'series' || answer === undefined) return;
+        this.renumberEpisodes(playlistId, Number(itemId), answer).catch(
+            (error) => this.logger.warn('Episodes keep their numbers', error)
+        );
+    }
+
+    /** In an idle moment: a long series' answer, 2 MB, is read once more. */
+    private async renumberEpisodes(
+        playlistId: string,
+        seriesXtreamId: number,
+        answer: string
+    ): Promise<void> {
+        const [positions, { whenIdle }] = await Promise.all([
+            this.playbackPositions(),
+            import('../streaming-platforms.util'),
+            this.userDataRead(),
+        ]);
+        await new Promise<void>((idle) => whenIdle(() => idle()));
+        positions.renumberEpisodes(playlistId, seriesXtreamId, answer);
+    }
+
     /** See `IXtreamDataSource.warmPlaybackPositions`: the module, unread. */
     warmPlaybackPositions(): Promise<unknown> {
         return import('./pwa-playback-positions');
@@ -1116,19 +1145,24 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
     }
 
     private savePlaybackPositionsToStorage(
-        positions: Record<string, PlaybackPositionData[]>
+        positions: Record<string, PlaybackPositionData[]>,
+        options?: { accountLeaves?: boolean }
     ): void {
         writeXtreamUserDataMap(
             this.userDataStorage,
             STORAGE_KEYS.PLAYBACK_POSITIONS,
-            positions
+            positions,
+            options
         );
     }
 
+    /** The account leaves this device: no resume of it was taken off. */
     private clearPlaybackPositionsForPlaylist(playlistId: string): void {
         const allPositions = this.getPlaybackPositionsFromStorage();
         delete allPositions[playlistId];
-        this.savePlaybackPositionsToStorage(allPositions);
+        this.savePlaybackPositionsToStorage(allPositions, {
+            accountLeaves: true,
+        });
     }
 
     // =========================================================================

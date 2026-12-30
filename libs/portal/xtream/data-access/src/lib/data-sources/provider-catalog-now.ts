@@ -1,5 +1,6 @@
 import type { AuroraCatalogType } from '@iptvnator/shared/interfaces';
 import type { PcCatalogOwner } from './pc-catalog-language';
+import { lookForArrivals } from './provider-arrivals';
 import {
     askProviderLists,
     readProviderLists,
@@ -68,6 +69,8 @@ export async function prepareProviderLists(
     // just came: on the screen too before « à jour » is said (C729).
     const unshown = takeUnshown(owner, playlistId);
     if (changed || unshown) owner.reloadOpenCatalogs(playlistId);
+    // What he waits for, and the new episodes, as on the PC (4.47).
+    void lookForArrivals(owner, store, true);
     return {
         whole: came === types.length,
         ...(came > 0 && came < types.length ? { partly: true } : {}),

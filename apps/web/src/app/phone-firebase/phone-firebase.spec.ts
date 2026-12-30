@@ -4,7 +4,9 @@ import {
     observeContentLanguageChanges,
     PlaylistsService,
     SettingsStore,
+    XTREAM_USER_DATA_KEYS,
 } from '@iptvnator/services';
+import { observeActivityChanges } from '@iptvnator/services/activity-changes';
 import type {
     PlaylistBackupExportPayload,
     PlaylistBackupImportSummary,
@@ -17,8 +19,11 @@ import type {
     PhoneBackup,
     PhoneBackupAccount,
     PhoneHeardTitle,
+    PhoneListenDeps,
+    PhoneReader,
     readPhoneBackup,
     readPhoneHeard,
+    sendPhoneMarks,
 } from '@iptvnator/shared/firebase-backup/phone';
 import {
     AURORA_HIDDEN_TITLES_STORAGE_KEY,
@@ -63,9 +68,30 @@ const readHeard = jest.fn<
     ReturnType<typeof readPhoneHeard>,
     Parameters<typeof readPhoneHeard>
 >();
+const sendMarks = jest.fn<
+    ReturnType<typeof sendPhoneMarks>,
+    Parameters<typeof sendPhoneMarks>
+>();
+/** What hears the PCs (5.1): tested against their own code (electron-backend,
+ *  `phone-backup-read.spec.ts`). */
+class FakeListen {
+    hasNews = false;
+    readonly start = jest.fn();
+    readonly pause = jest.fn();
+    readonly stop = jest.fn();
+    constructor(readonly deps: PhoneListenDeps) {
+        listens.push(this);
+    }
+}
+const listens: FakeListen[] = [];
 jest.unstable_mockModule('@iptvnator/shared/firebase-backup/phone', () => ({
+    PHONE_BACKUP_BRANCHES: { position: 'positions' },
+    PhoneListen: FakeListen,
     readPhoneBackup: readBackup,
     readPhoneHeard: readHeard,
+    sendPhoneMarks: sendMarks,
+    isRightPhoneKey: async (check: unknown, key: CryptoKey) =>
+        check === 'the check' && key === KEY,
     phoneHashedSegment: async (id: string) => `hash of ${id}`,
     phoneKeyText: async (key: CryptoKey) => (key === KEY ? KEY_TEXT : ''),
     phoneKeyFrom: async (text: string) => (text === KEY_TEXT ? KEY : null),
@@ -99,6 +125,10 @@ jest.unstable_mockModule(settingsFile('backup-file-import'), () => ({
 const { connectPhoneFirebase, forgetPhoneFirebase, rereadPhoneFirebase } =
     await import('./phone-firebase');
 const { readHeardOfTheDay } = await import('./phone-heard');
+const { clearGestures, gesturesOwner, noteGestures, waitingGestures } =
+    await import('./phone-gestures');
+const { PhoneListening } = await import('./phone-listening');
+const { PhoneSender } = await import('./phone-outgoing');
 
 /** The app's word on its network: what is heavy waits for the Wi-Fi (4.16). */
 const onMobileData = (waits: boolean) =>
@@ -385,6 +415,62 @@ describe('The phone reads its Firebase backup', () => {
         forgetPhoneFirebase(connection);
         expect(await again(connection)).toMatchObject({ outcome: 'taken' });
         expect(favoritesHeld().sort()).toEqual([1, 2]);
+    });
+
+    // 4.65: read at each opening, taken a moment later.
+    it('takes only when it may, with what he did meanwhile, and the open pages show it', async () => {
+        const connection = await connected();
+        const pages = [
+            'iptvnator-favorites-changed',
+            'iptvnator-history-changed',
+        ];
+        const told: string[] = [];
+        const hear = ({ type }: Event) => told.push(type);
+        for (const page of pages) window.addEventListener(page, hear);
+        const stop = observeActivityChanges(() => told.push('positions'));
+        const mayTake = jest.fn(async () => true);
+        const asked = () =>
+            rereadPhoneFirebase(
+                TestBed.inject(Injector),
+                SIGN_IN,
+                connection,
+                mayTake
+            );
+        try {
+            readBackup.mockResolvedValue(backup({ accounts: [account(1, 2)] }));
+            mayTake.mockResolvedValueOnce(false);
+            expect(await asked()).toEqual({ ok: false, error: 'not-taken' });
+            expect(importText).toHaveBeenCalledTimes(1);
+
+            // The import replaces what the app holds: his own is in it.
+            mayTake.mockImplementationOnce(async () => {
+                const entry = held[0] as XtreamPlaylistBackupEntry;
+                const { favorites } = entry.userState;
+                const mine = { ...favorites[0], xtreamId: 3 };
+                held = [
+                    {
+                        ...entry,
+                        userState: {
+                            ...entry.userState,
+                            favorites: [...favorites, mine],
+                        },
+                    },
+                ];
+                return true;
+            });
+            expect(told).toEqual([]);
+            expect(await asked()).toMatchObject({ outcome: 'taken' });
+            expect(favoritesHeld().sort()).toEqual([1, 2, 3]);
+            expect(importText.mock.calls[1][2]).toEqual({ inPlace: true });
+            expect(told).toEqual([...pages, 'positions']);
+
+            // Nothing new: no page reads anything again.
+            expect(await asked()).toMatchObject({ outcome: 'same' });
+            expect(told).toHaveLength(3);
+        } finally {
+            stop();
+            for (const page of pages) window.removeEventListener(page, hear);
+        }
     });
 
     it('takes the source he pinned for a film on a PC: one pin a film, the latest of both sides (4.34)', async () => {
@@ -741,6 +827,388 @@ describe('The phone reads its Firebase backup', () => {
         expect(answer).toMatchObject({
             ok: true,
             connection: { session: { idToken: 'new-id-token' } },
+        });
+    });
+
+    // 5.1: what he does on his PCs comes while the app is on screen.
+    it('reads what it heard before the network, and says once the app has it, an account refused too', async () => {
+        const connection = await connected();
+        const heard: PhoneReader = { read: jest.fn() };
+        const taken = jest.fn();
+        const asked = (may: boolean) =>
+            rereadPhoneFirebase(
+                TestBed.inject(Injector),
+                SIGN_IN,
+                connection,
+                async () => may,
+                () => ({ client: heard, taken })
+            );
+        readBackup.mockResolvedValue(backup({ accounts: [account(1, 2)] }));
+        await asked(false);
+        expect(readBackup.mock.calls[1][0]).toBe(heard);
+        expect(taken).not.toHaveBeenCalled();
+        importText.mockResolvedValue(restored({ failed: 1 }));
+        expect(await asked(true)).toMatchObject({ outcome: 'partly' });
+        expect(taken).toHaveBeenCalledTimes(1);
+    });
+
+    describe('and what he does on his PCs, as it is heard', () => {
+        const onNews = jest.fn();
+        let listening: InstanceType<typeof PhoneListening>;
+        let listen: FakeListen;
+
+        beforeEach(() => {
+            jest.useFakeTimers();
+            onNews.mockReset();
+            listens.length = 0;
+            listening = new PhoneListening('his backup', SIGN_IN, {
+                connection: () => null,
+                onSession: () => undefined,
+                onRefused: () => undefined,
+                onNews,
+            });
+            [listen] = listens;
+            listening.start();
+        });
+
+        afterEach(() => {
+            jest.useRealTimers();
+        });
+
+        const hears = (...branches: readonly string[]) => {
+            listen.hasNews = true;
+            for (const branch of branches) listen.deps.news(branch);
+        };
+        /** How many times it asked to take, after so many seconds. */
+        const after = (seconds: number): number => {
+            jest.advanceTimersByTime(seconds * 1_000);
+            return onNews.mock.calls.length;
+        };
+        const ends = (taken: boolean, more = false) => {
+            listen.hasNews = more;
+            listening.readingEnded(taken);
+        };
+
+        it('takes a favourite a second later, and a place in a film once a minute', () => {
+            hears('favorites', 'recent');
+            expect(after(0.9)).toBe(0);
+            expect(after(0.1)).toBe(1);
+            ends(true);
+            hears('positions');
+            expect(after(30)).toBe(1);
+            // Not at the end of the film's minute.
+            hears('favorites');
+            expect(after(1)).toBe(2);
+            ends(true);
+            hears('positions');
+            expect(after(59)).toBe(2);
+            expect(after(1)).toBe(3);
+            // One more came during the reading.
+            ends(true, true);
+            expect(after(4)).toBe(3);
+            expect(after(1)).toBe(4);
+            // The network fell: never a reading a second.
+            ends(false, true);
+            expect(after(59)).toBe(4);
+            expect(after(1)).toBe(5);
+        });
+
+        it('takes nothing behind, and closes its streams after a minute there, even stopped by Android', () => {
+            hears('favorites');
+            listening.pause();
+            hears('recent');
+            expect(after(59)).toBe(0);
+            // Back from another app: they never closed.
+            listening.start();
+            expect(listen.pause).not.toHaveBeenCalled();
+            expect(after(1)).toBe(1);
+
+            ends(true);
+            listening.pause();
+            after(60);
+            expect(listen.pause).toHaveBeenCalledTimes(1);
+            listening.start();
+            listen.pause.mockClear();
+            listen.start.mockClear();
+
+            listening.pause();
+            // Not one of its timers ran meanwhile.
+            jest.setSystemTime(Date.now() + 10 * 60_000);
+            listening.start();
+            expect(listen.pause).toHaveBeenCalledTimes(1);
+            expect(listen.pause.mock.invocationCallOrder[0]).toBeLessThan(
+                listen.start.mock.invocationCallOrder[0]
+            );
+            after(120);
+            expect(listen.pause).toHaveBeenCalledTimes(1);
+
+            // The internet is back: not at the end of a wait of a minute.
+            listening.start(true);
+            expect(listen.pause).toHaveBeenCalledTimes(2);
+            expect(listen.start).toHaveBeenCalledTimes(2);
+        });
+
+        it('says nothing more once he left this backup', () => {
+            hears('favorites');
+            listening.stop();
+            expect(after(120)).toBe(0);
+            expect(listen.stop).toHaveBeenCalledTimes(1);
+            expect(() => listen.deps.session()).toThrow('signed-out');
+        });
+    });
+
+    // 5.1: what he does on this phone leaves for the backup.
+    describe('and what he did on this phone', () => {
+        type Child = PhoneBackupAccount['children'][number];
+        const HOUR = 3_600_000;
+        const OWNER = gesturesOwner(SIGN_IN);
+        const iso = (at: number): string => new Date(at).toISOString();
+        /** As a PC writes it: UTC, to the second. */
+        const pcText = (at: number): string =>
+            iso(at).slice(0, 19).replace('T', ' ');
+        const says = (...children: readonly Child[]) =>
+            readBackup.mockResolvedValue(
+                backup({ accounts: [{ ...account(), children }] })
+            );
+        const change = (
+            over: Partial<XtreamPlaylistBackupEntry['userState']>
+        ): XtreamPlaylistBackupEntry => {
+            const entry = held[0] as XtreamPlaylistBackupEntry;
+            held = [{ ...entry, userState: { ...entry.userState, ...over } }];
+            return entry;
+        };
+
+        it('keeps off what he took off here, its deletion still waiting, until a PC puts it back', async () => {
+            says(favorite(1), favorite(2));
+            const connection = await connected();
+            const { exportedId, userState } = change({});
+            change({
+                favorites: userState.favorites.filter(
+                    ({ xtreamId }) => xtreamId !== 1
+                ),
+            });
+            noteGestures(
+                OWNER,
+                {
+                    key: XTREAM_USER_DATA_KEYS.favorites,
+                    before: { [exportedId]: ['movie:1', 'movie:2'] },
+                    after: { [exportedId]: ['movie:2'] },
+                },
+                DAY + 2 * HOUR
+            );
+
+            // Touched on a PC, but before he took it off.
+            says({ ...favorite(1), at: DAY + HOUR }, favorite(2));
+            expect(await again(connection)).toMatchObject({ outcome: 'same' });
+            expect(favoritesHeld()).toEqual([2]);
+            says({ ...favorite(1), at: DAY + 3 * HOUR }, favorite(2));
+            expect(await again(connection)).toMatchObject({ outcome: 'taken' });
+            expect(favoritesHeld().sort()).toEqual([1, 2]);
+        });
+
+        it('leaves what the backup has not, or older, at its own date, and only once', async () => {
+            const recent = (at: number): Child => ({
+                kind: 'recent',
+                type: 'movie',
+                id: '6',
+                at,
+                value: { title: 'Film 6', viewed_at: pcText(at) },
+            });
+            const place: Child = {
+                kind: 'position',
+                type: 'vod',
+                id: '7',
+                at: DAY,
+                value: { position_seconds: 90, updated_at: pcText(DAY) },
+            };
+            const waiting = () =>
+                waitingGestures(OWNER).map(({ op, kind, id, changedAt }) => [
+                    op,
+                    kind,
+                    id,
+                    changedAt,
+                ]);
+            const VIEWED = DAY + HOUR + 345;
+            const connection = await connected();
+            change({
+                // Added here before this phone knew the backup: no date.
+                favorites: [
+                    { contentType: 'movie', xtreamId: 1 },
+                    { contentType: 'movie', xtreamId: 5 },
+                ],
+                recentlyViewed: [
+                    {
+                        contentType: 'movie',
+                        xtreamId: 6,
+                        viewedAt: iso(VIEWED),
+                    },
+                ],
+                playbackPositions: [
+                    {
+                        contentType: 'vod',
+                        contentXtreamId: 7,
+                        positionSeconds: 90,
+                        updatedAt: iso(DAY),
+                    },
+                ],
+            });
+
+            says(favorite(1), recent(DAY), place);
+            expect(await again(connection)).toMatchObject({ outcome: 'same' });
+            expect(waiting()).toEqual([
+                ['put', 'favorite', '5', expect.any(Number)],
+                ['put', 'recent', '6', VIEWED],
+            ]);
+
+            // Sent: the backup says it back, to the second.
+            clearGestures(OWNER, waitingGestures(OWNER));
+            const added = DAY + 2 * HOUR;
+            const fifth: Child = {
+                ...favorite(5),
+                at: added,
+                value: { title: 'Film 5', added_at: pcText(added) },
+            };
+            says(favorite(1), fifth, recent(VIEWED), place);
+            expect(await again(connection)).toMatchObject({ outcome: 'same' });
+            expect(waiting()).toEqual([]);
+
+            // Dated since: taken off on a PC, they go here too.
+            const off = { at: DAY + 3 * HOUR, value: null };
+            says(
+                { ...favorite(1), ...off },
+                { ...fifth, ...off },
+                recent(VIEWED),
+                place
+            );
+            expect(await again(connection)).toMatchObject({ outcome: 'taken' });
+            expect(favoritesHeld()).toEqual([]);
+            expect(waiting()).toEqual([]);
+        });
+
+        it('sends it where the backup has the account, by Firebase’s clock, until he signs out', async () => {
+            const connection = await connected();
+            const here = [
+                { _id: 'phone-1', serverUrl: 'http://srv.example' },
+                // Added on this phone: the backup does not know it yet.
+                { _id: 'new', serverUrl: 'http://other.example' },
+            ].map((one) => ({ ...one, username: 'hugo' }));
+            jest.spyOn(
+                TestBed.inject(PlaylistsService),
+                'getAllPlaylists'
+            ).mockReturnValue(of(here) as never);
+            const AHEAD = 90_000;
+            send.mockReset().mockImplementation((url) =>
+                replied(
+                    200,
+                    url.includes('/clock/')
+                        ? Date.now() + AHEAD
+                        : url.includes('/backupKey/')
+                          ? 'the check'
+                          : null
+                )
+            );
+            sendMarks.mockReset();
+            let now: PhoneFirebaseConnection | null = connection;
+            const refused = jest.fn();
+            const sender = new PhoneSender(
+                OWNER,
+                TestBed.inject(Injector),
+                SIGN_IN,
+                {
+                    connection: () => now,
+                    onSession: () => undefined,
+                    onRefused: refused,
+                    // What his PCs' streams said, while the app is on screen.
+                    heard: () => ({
+                        read: jest.fn().mockResolvedValue({ value: DAY }),
+                    }),
+                }
+            );
+            // Nothing waits: Firebase is asked nothing.
+            await sender.flush();
+            expect(send).not.toHaveBeenCalled();
+
+            const adds = (playlistId: string, ...ids: readonly number[]) =>
+                noteGestures(
+                    OWNER,
+                    {
+                        key: XTREAM_USER_DATA_KEYS.favorites,
+                        before: {},
+                        after: { [playlistId]: ids.map((id) => `movie:${id}`) },
+                    },
+                    DAY
+                );
+            adds('phone-1', 1, 2);
+            adds('new', 3);
+            adds('left this phone', 4);
+            const keep = (key: string, ofPhone: unknown) =>
+                localStorage.setItem(
+                    key,
+                    JSON.stringify({ 'phone-1': ofPhone })
+                );
+            keep(XTREAM_USER_DATA_KEYS.favorites, ['movie:1', 'movie:2']);
+            // The second one's name is not known yet.
+            keep(XTREAM_USER_DATA_KEYS.collectionItems, {
+                'movie:1': { type: 'movie', xtream_id: 1, title: 'Film 1' },
+            });
+            const left = () =>
+                waitingGestures(OWNER).map(({ playlistId, id }) =>
+                    [playlistId, id].join(' ')
+                );
+
+            // Judged outside: a send that throws is taken for a failure.
+            const told: Record<string, unknown> = {};
+            sendMarks.mockImplementationOnce(async (deps) => {
+                const marks = deps.marks();
+                told['places'] = marks.map(({ account, id }) => [account, id]);
+                told['values'] = marks.map((mark) => deps.valueOf(mark));
+                told['device'] = deps.deviceId;
+                told['clock'] = deps.clockOffsetMs;
+                told['there'] = (
+                    await deps.client.read(deps.session, [])
+                ).value;
+                told['key'] = await deps.checkKey?.(deps.session, true);
+                const before = deps.stopped?.();
+                await deps.clearMarks(marks);
+                now = null;
+                told['stopped'] = [before, deps.stopped?.()];
+                return { sent: 1, skipped: 0, left: false, error: null };
+            });
+            await sender.flush();
+            expect(sendMarks).toHaveBeenCalledTimes(1);
+            expect(told).toEqual({
+                places: [['hash of account-1', '1']],
+                values: [
+                    expect.objectContaining({
+                        title: 'Film 1',
+                        added_at: pcText(DAY),
+                    }),
+                ],
+                device: expect.stringMatching(/^phone-./),
+                clock: expect.any(Number),
+                there: DAY,
+                key: expect.objectContaining({ right: true }),
+                stopped: [false, true],
+            });
+            expect(Math.abs(Number(told['clock']) - AHEAD)).toBeLessThan(5_000);
+            expect(left()).toEqual(['phone-1 2', 'new 3']);
+
+            // Signed out: what is left stays here.
+            adds('phone-1', 1);
+            await sender.flush();
+            expect(sendMarks).toHaveBeenCalledTimes(1);
+
+            // His password changed on a PC: said once, and nothing more leaves.
+            now = connection;
+            sendMarks.mockResolvedValue({
+                ...{ sent: 0, skipped: 0, left: true },
+                error: 'unreadable',
+            });
+            await sender.flush();
+            expect(refused.mock.calls).toEqual([['unreadable']]);
+            await sender.flush();
+            expect(sendMarks).toHaveBeenCalledTimes(2);
+            expect(left()).toEqual(['phone-1 2', 'new 3', 'phone-1 1']);
         });
     });
 });

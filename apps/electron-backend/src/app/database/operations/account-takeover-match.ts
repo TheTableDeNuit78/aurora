@@ -7,7 +7,10 @@ import {
     type AccountTakeoverCandidate,
     type AccountTakeoverType,
 } from '@iptvnator/shared/interfaces';
-import { namesItsYear, wholeTitleKey } from './xtream-title-names';
+import {
+    namesItsYear,
+    wholeTitleKey,
+} from '@iptvnator/shared/interfaces/replaced-titles';
 
 /** One row of the new catalog; a title listed in two categories comes twice. */
 export interface TakeoverRow extends AccountTakeoverCandidate {

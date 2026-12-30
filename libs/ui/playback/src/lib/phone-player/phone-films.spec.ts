@@ -19,7 +19,14 @@ import {
     NO_PICTURE_POLL_MS,
 } from '../html-video-player/html-video-no-picture';
 import { emitMpegTsPlaybackError } from '../html-video-player/html-video-player-diagnostics';
-import { forgetPhoneFilms, PHONE_FILMS_KEPT, PhoneFilms } from './phone-films';
+import {
+    forgetPhoneFilms,
+    headersOf,
+    isToCount,
+    PHONE_FILMS_KEPT,
+    PhoneFilms,
+} from './phone-films';
+import type { FilmHeaders } from './phone-video.model';
 
 const FILM = 'http://provider.test/movie/film.mkv';
 
@@ -30,6 +37,7 @@ describe('PhoneFilms: which films Android’s player takes (4.19)', () => {
     /** What the element says of itself. */
     let element: Record<string, unknown>;
     let film: string | null;
+    let headers: FilmHeaders;
     let audioCodec: string | null;
     let videoNalLengthSize: number | null;
     let there: boolean;
@@ -56,6 +64,7 @@ describe('PhoneFilms: which films Android’s player takes (4.19)', () => {
             Object.defineProperty(video, name, { get: () => element[name] });
         }
         film = FILM;
+        headers = {};
         audioCodec = null;
         videoNalLengthSize = null;
         there = true;
@@ -78,6 +87,7 @@ describe('PhoneFilms: which films Android’s player takes (4.19)', () => {
             },
             video: () => video,
             film: () => film,
+            headers: () => headers,
             isLive: () => live,
             audioCodec: () => audioCodec,
             videoNalLengthSize: () => videoNalLengthSize,
@@ -108,6 +118,79 @@ describe('PhoneFilms: which films Android’s player takes (4.19)', () => {
 
     /** The account answers in its own time. */
     const answered = () => new Promise((resolve) => setTimeout(resolve));
+
+    // Its page played one sound of a film, and listed neither the others nor
+    // its subtitles (Hugo, 29 Dec 2026).
+    it('counts the languages of an .mkv once, and takes the one the page would not list whole', async () => {
+        const page = globalThis as { AuroraPhone?: unknown };
+        const filmLanguages = jest.fn();
+        const app = { tell: jest.fn(), player: true };
+        page.AuroraPhone = { ...app, filmLanguages };
+        const counts = (sounds: number, subtitles: number, address?: string) =>
+            filmLanguages.mockResolvedValueOnce({ sounds, subtitles, address });
+        const counted = async () => (await films.countsFirst())?.more;
+        try {
+            by = 'page';
+            counts(1, 0, '/film?u=1');
+            // The page goes on where they were read.
+            await expect(films.countsFirst()).resolves.toEqual({
+                more: false,
+                address: '/film?u=1',
+            });
+            expect(filmLanguages).toHaveBeenLastCalledWith(FILM);
+            expect(films.countsFirst()).toBeNull();
+
+            // The app could not tell: asked again the next time.
+            film = 'http://provider.test/movie/2.mkv?token=a.b';
+            filmLanguages.mockResolvedValueOnce(null);
+            await expect(counted()).resolves.toBe(false);
+            filmLanguages.mockRejectedValueOnce(new Error('gone'));
+            await expect(counted()).resolves.toBe(false);
+            counts(1, 1);
+            await expect(counted()).resolves.toBe(true);
+            film = 'http://provider.test/movie/3.mkv';
+            counts(2, 0);
+            await expect(counted()).resolves.toBe(true);
+
+            expect(films.playWhole('languages')).toBe(true);
+            expect(play).toHaveBeenLastCalledWith(WANTED);
+            expect(by).toBe('phone');
+            // Chosen again, Android has it at once.
+            films.opens();
+            expect(films.takes()).toBe(true);
+            // It cannot open it: the page plays it, and nothing more is asked.
+            refused = true;
+            expect(films.makesUpFor(UNREADABLE)).toBe(true);
+            expect(by).toBe('page');
+            expect(films.countsFirst()).toBeNull();
+            // Clicked again, the page may ask for it ahead (`FilmAhead`).
+            expect(isToCount(film)).toBe(false);
+
+            // Nor of any other: a channel, another container, a film kept
+            // here, an app from before, a browser.
+            film = 'http://provider.test/movie/4.mkv';
+            live = true;
+            expect(films.countsFirst()).toBeNull();
+            live = false;
+            for (const other of [
+                'http://provider.test/movie/film.mp4',
+                'http://provider.test/a.mkv/film.mp4?name=b.mkv',
+                'blob:http://127.0.0.1/film.mkv',
+            ]) {
+                film = other;
+                expect(films.countsFirst()).toBeNull();
+            }
+            film = 'http://provider.test/movie/4.mkv';
+            page.AuroraPhone = app;
+            expect(films.countsFirst()).toBeNull();
+            there = false;
+            page.AuroraPhone = { ...app, filmLanguages };
+            expect(films.countsFirst()).toBeNull();
+            expect(filmLanguages).toHaveBeenCalledTimes(5);
+        } finally {
+            delete page.AuroraPhone;
+        }
+    });
 
     it('takes the ones announced with a sound or a picture the page cannot read, and nothing else', () => {
         expect(films.takes()).toBe(false);
@@ -261,6 +344,53 @@ describe('PhoneFilms: which films Android’s player takes (4.19)', () => {
         expect(films.makesUpFor(UNREADABLE)).toBe(false);
         play();
         expect(by).toBe('page');
+    });
+
+    // APK-MOBILE.md, 4.22: no page can send them.
+    it('one whose provider wants headers is Android’s at once, a channel too; only what it holds may send it to the page', () => {
+        headers = { 'User-Agent': 'MAG250' };
+        for (const isLive of [true, false]) {
+            live = isLive;
+            play();
+            expect(by).toBe('phone');
+            // Android showed nothing of it: the page would be refused.
+            expect(films.takesBack()).toBe(false);
+        }
+        expect(films.makesUpFor(UNREADABLE)).toBe(false);
+        expect(play).toHaveBeenCalledTimes(2);
+
+        refused = true;
+        expect(films.makesUpFor(UNREADABLE)).toBe(true);
+        expect(by).toBe('page');
+        expect(askPlace).not.toHaveBeenCalled();
+    });
+
+    const REFERER = 'https://tv.test/watch?on=1';
+    it.each<[string, Parameters<typeof headersOf>[0], FilmHeaders]>([
+        ['nothing', undefined, {}],
+        ['nothing but blanks', { 'user-agent': ' ', referrer: '' }, {}],
+        [
+            'all three',
+            {
+                'user-agent': ' MAG250 ',
+                referrer: REFERER,
+                origin: 'https://box.test',
+            },
+            {
+                'User-Agent': 'MAG250',
+                Referer: REFERER,
+                Origin: 'https://box.test',
+            },
+        ],
+        [
+            'a « Referer », its « Origin » with it',
+            { referrer: REFERER },
+            { Referer: REFERER, Origin: 'https://tv.test' },
+        ],
+        ['one that is no address', { referrer: 'tv' }, { Referer: 'tv' }],
+        ['another one hidden inside', { 'user-agent': 'a\r\nCookie: b' }, {}],
+    ])('its headers, from a list that says %s', (_, said, sent) => {
+        expect(headersOf(said)).toEqual(sent);
     });
 
     it('remembers so many films, the oldest forgotten', async () => {

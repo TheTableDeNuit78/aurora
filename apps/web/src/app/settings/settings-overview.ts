@@ -86,18 +86,23 @@ export function settingsCountKey(base: string, count: number): string {
  * from the defaults; like the save bar, a nested group counts per leaf, and a
  * page that is not offered counts nowhere. A value no row shows any more (the
  * player) counts nowhere either: a card's « N changés » is the number of
- * « changé » chips its page shows.
+ * « changé » chips its page shows. `shownRows` are the rows this device draws,
+ * `null` while nobody knows: the PC's guide view, taken from the backup, is no
+ * change a phone can show (4.54).
  */
 export function buildSettingsOverview(
     sections: readonly SettingsSection[],
     sizes: Readonly<Record<string, number>> | null,
-    changedPaths: readonly string[]
+    changedPaths: readonly string[],
+    shownRows: ReadonlySet<string> | null = null
 ): SettingsOverview {
     const changedBySection = new Map<string, number>();
     for (const path of changedPaths) {
-        const section = settingRowOfPath(path)
-            ? sectionOfSettingsPath(path)
-            : null;
+        const row = settingRowOfPath(path);
+        const section =
+            row && (!shownRows || shownRows.has(row))
+                ? sectionOfSettingsPath(path)
+                : null;
         if (section) {
             changedBySection.set(
                 section,

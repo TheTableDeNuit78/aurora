@@ -155,7 +155,7 @@ public final class PhoneFilm implements Player.Listener {
         boolean channel = Boolean.TRUE.equals(said.get("live"));
         decoders = new ChipFirst();
         weight = new FilmWeight(channel);
-        player = PhonePlayer.film(context, keptMs, channel, decoders, weight);
+        player = PhonePlayer.film(context, keptMs, channel, headers(said.get("headers")), decoders, weight);
         player.addListener(this);
         player.addAnalyticsListener(decoding);
         Object url = said.get("url");
@@ -175,11 +175,25 @@ public final class PhoneFilm implements Player.Listener {
         volume(said);
         FilmLines.shift(player, number(said, "delay"));
         long at = milliseconds(said, "at");
+        // Media3 knows a list by the end of its address (« .m3u8 »), which some hide: the page says it.
+        boolean list = Boolean.TRUE.equals(said.get("list"));
+        MediaItem item = new MediaItem.Builder().setUri(uri).setMimeType(list ? MimeTypes.APPLICATION_M3U8 : null).build();
         // Unset, a channel starts at its present, and a film at its beginning.
-        player.setMediaItem(MediaItem.fromUri(uri), at > 0 ? at : C.TIME_UNSET);
+        player.setMediaItem(item, at > 0 ? at : C.TIME_UNSET);
         // Out of sight, it would hold the account's only place in his pocket: show() opens it.
         if (hidden) hiddenAt = SystemClock.elapsedRealtime();
         else player.prepare();
+    }
+
+    /** What its provider wants with each request (4.22), as the page read it (`headersOf`). None from an older page. */
+    private static Map<String, String> headers(Object said) {
+        Map<String, String> out = new LinkedHashMap<>();
+        if (!(said instanceof Map)) return out;
+        for (Map.Entry<?, ?> one : ((Map<?, ?>) said).entrySet()) {
+            boolean words = one.getKey() instanceof String && one.getValue() instanceof String;
+            if (words) out.put((String) one.getKey(), (String) one.getValue());
+        }
+        return out;
     }
 
     /** Its connection and its decoders are given back at once. */

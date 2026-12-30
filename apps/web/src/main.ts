@@ -67,11 +67,15 @@ const phoneFilm =
         : undefined;
 
 // The phone app's copy of what the page keeps (`SettingsCopy.java`): put back
-// before anything opens a database, when Android emptied the page.
+// before anything opens a database, when Android emptied the page. With it, the
+// pictures whose site moved (4.66), before the first one is asked.
 const phoneCopy =
     'AuroraPhone' in window
         ? import('./app/phone-copy')
-              .then(({ openPhoneCopy }) => openPhoneCopy(window))
+              .then(({ openPhoneCopy, showMovedPictures }) => {
+                  showMovedPictures(window);
+                  return openPhoneCopy(window);
+              })
               .catch(() => undefined)
         : undefined;
 
@@ -116,6 +120,12 @@ Promise.all([
         // Favourites, history and Continue watching with the PC (C238 a).
         if (pcPage && localStorage.getItem(QR_SYNC_PENDING_KEY))
             void enableSyncAfterQr(localStorage, syncLoaders(appRef.injector));
+        // Where VLC left a film the phone app handed it (`OtherPlayer.java`).
+        if ('AuroraPhone' in window)
+            void import('./app/services/phone-other-player.lazy').then(
+                ({ hearOtherPlayer }) =>
+                    hearOtherPlayer(window, appRef.injector)
+            );
         // The mobile app linked before 4.52: what it shared stays with it.
         if (leftSourceConnection())
             void import('./app/leave-pc').then(({ leavePc }) =>

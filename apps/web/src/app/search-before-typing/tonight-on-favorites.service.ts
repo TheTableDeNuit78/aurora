@@ -3,13 +3,16 @@ import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import { StreamResolverService } from '@iptvnator/portal/shared/data-access';
 import { SettingsStore } from '@iptvnator/services';
 import {
+    epgDisplayTimeMs,
     epgProviderClockMs,
     type EpgProgram,
     isCatalogUnavailable,
+    phoneApp,
     type PortalActivityItem,
 } from '@iptvnator/shared/interfaces';
 import { buildDashboardPortalLiveEpgEntry } from '@iptvnator/workspace/dashboard/data-access';
 import {
+    EVENING_START_HOUR,
     programmeStartMs,
     type TonightChannel,
     type TonightProgramme,
@@ -26,6 +29,24 @@ const PORTAL_GUIDES_AT_ONCE = 4;
 /** The page opened again within five minutes reuses what was read. */
 const KEPT_MS = 5 * 60_000;
 
+/** The phone app's evening, from one opening of the app to the next (4.60). */
+export const TONIGHT_KEPT_KEY = 'aurora-tonight-guides';
+
+/** The evening's programmes, as the phone app writes them down. */
+interface KeptEvening {
+    readonly evening: string;
+    readonly programmes: Record<string, TonightProgramme[]>;
+}
+
+/** What was read of one evening, at one offset. */
+interface ReadEvening {
+    readonly evening: string;
+    /** The last guide read of each channel. */
+    readonly programmes: Map<string, TonightProgramme[]>;
+    /** The phone app's channels whose guide is not asked for again. */
+    readonly whole: Set<string>;
+}
+
 /** The same favourite row, whatever list it is read from. */
 export function tonightChannelId(item: PortalActivityItem): string {
     return `${item.source ?? 'm3u'}:${item.playlist_id}:${item.id}`;
@@ -39,6 +60,10 @@ export function tonightChannelId(item: PortalActivityItem): string {
  * an Xtream or Stalker channel through the resolver the favourites and
  * history pages use, its portal entry built as the Accueil's live cards
  * build it. A guide that fails leaves its channel with nothing tonight.
+ *
+ * The phone app, whose data are counted, asks a provider once an evening for
+ * each channel (4.60): an answer that goes past midnight holds the evening
+ * whole, and is written down for the next opening of the app.
  */
 @Injectable({ providedIn: 'root' })
 export class TonightOnFavoritesService {
@@ -50,11 +75,12 @@ export class TonightOnFavoritesService {
         readonly at: number;
         readonly channels: Promise<TonightChannel[]>;
     } | null = null;
-    /** The last guide read of each channel, for one evening and one offset. */
-    private lastRead: {
-        readonly evening: string;
-        readonly programmes: Map<string, TonightProgramme[]>;
-    } = { evening: '', programmes: new Map() };
+    private readonly isPhoneApp = phoneApp() !== null;
+    private lastRead: ReadEvening = {
+        evening: '',
+        programmes: new Map(),
+        whole: new Set(),
+    };
 
     /** The Réglages offset the guide is shown with (minutes). */
     offsetMinutes(): number {
@@ -70,7 +96,7 @@ export class TonightOnFavoritesService {
         favourites: readonly PortalActivityItem[],
         nowMs = Date.now()
     ): TonightChannel[] {
-        const programmes = this.readOf(
+        const { programmes } = this.readOf(
             tonightWindow(nowMs),
             this.offsetMinutes()
         );
@@ -103,15 +129,19 @@ export class TonightOnFavoritesService {
     }
 
     /** The programmes read so far, forgotten with the evening they are of. */
-    private readOf(
-        window: TonightWindow,
-        offset: number
-    ): Map<string, TonightProgramme[]> {
+    private readOf(window: TonightWindow, offset: number): ReadEvening {
         const evening = `${window.toMs}#${offset}`;
         if (this.lastRead.evening !== evening) {
-            this.lastRead = { evening, programmes: new Map() };
+            const programmes = this.isPhoneApp
+                ? keptProgrammes(evening)
+                : new Map<string, TonightProgramme[]>();
+            this.lastRead = {
+                evening,
+                programmes,
+                whole: new Set(programmes.keys()),
+            };
         }
-        return this.lastRead.programmes;
+        return this.lastRead;
     }
 
     private async read(
@@ -119,20 +149,43 @@ export class TonightOnFavoritesService {
         window: TonightWindow,
         offset: number
     ): Promise<TonightChannel[]> {
-        const programmes = this.readOf(window, offset);
+        const evening = this.readOf(window, offset);
+        const { programmes, whole } = evening;
+        const asked = channels.filter(
+            (item) => !whole.has(tonightChannelId(item))
+        );
         const [m3u, portals] = await Promise.all([
-            this.readM3u(channels, window, offset),
-            this.readPortals(channels),
+            this.readM3u(asked, window, offset),
+            this.readPortals(asked),
         ]);
-        channels.forEach((item, index) => {
-            const answer = buildDashboardPortalLiveEpgEntry(item)
+        const known = whole.size;
+        asked.forEach((item, index) => {
+            const id = tonightChannelId(item);
+            const isPortal = !!buildDashboardPortalLiveEpgEntry(item);
+            const answer = isPortal
                 ? portals[index]
                 : m3u && (m3u.get(item.epg_lookup_key?.trim() ?? '') ?? []);
             // A guide that fails keeps what it last said of this evening.
-            if (answer) {
-                programmes.set(tonightChannelId(item), answer);
+            if (!answer) {
+                return;
+            }
+            programmes.set(id, answer);
+            // A short guide can stop in the middle of the evening: only one
+            // that goes past midnight has all of it.
+            if (
+                this.isPhoneApp &&
+                isPortal &&
+                answer.some(
+                    ({ startMs }) =>
+                        epgDisplayTimeMs(startMs, offset) >= window.toMs
+                )
+            ) {
+                whole.add(id);
             }
         });
+        if (whole.size > known && evening === this.lastRead) {
+            keepEvening(evening, window, offset);
+        }
         return channels.map((item) => tonightChannel(item, programmes));
     }
 
@@ -223,6 +276,48 @@ function tonightChannel(
         logo: item.poster_url?.trim() || null,
         programmes: programmes.get(id) ?? [],
     };
+}
+
+/** What the phone app wrote down of this evening, at this offset. */
+function keptProgrammes(evening: string): Map<string, TonightProgramme[]> {
+    try {
+        const kept: KeptEvening | null = JSON.parse(
+            localStorage.getItem(TONIGHT_KEPT_KEY) ?? 'null'
+        );
+        return new Map(
+            kept?.evening === evening ? Object.entries(kept.programmes) : []
+        );
+    } catch {
+        return new Map();
+    }
+}
+
+/** Writes down the evening's own programmes of the channels known whole. */
+function keepEvening(
+    { evening, programmes, whole }: ReadEvening,
+    window: TonightWindow,
+    offset: number
+): void {
+    const fromMs = new Date(window.toMs - 1).setHours(
+        EVENING_START_HOUR,
+        0,
+        0,
+        0
+    );
+    const kept: KeptEvening = { evening, programmes: {} };
+    for (const id of whole) {
+        kept.programmes[id] = (programmes.get(id) ?? []).filter(
+            ({ startMs }) => {
+                const shownMs = epgDisplayTimeMs(startMs, offset);
+                return shownMs >= fromMs && shownMs < window.toMs;
+            }
+        );
+    }
+    try {
+        localStorage.setItem(TONIGHT_KEPT_KEY, JSON.stringify(kept));
+    } catch {
+        // A full storage: asked again at the next opening.
+    }
 }
 
 function toProgrammes(

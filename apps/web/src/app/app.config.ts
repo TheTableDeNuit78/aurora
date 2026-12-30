@@ -42,6 +42,7 @@ import {
 } from '@iptvnator/portal/shared/util/tokens';
 import { STALKER_PLAYLIST_CONNECTION_EDITOR } from '@iptvnator/playlist/shared/ui/stalker-connection-editor';
 import {
+    PHONE_ARRIVALS,
     PWA_CATALOG_RELOAD_GATE,
     provideXtreamDataSource,
 } from '@iptvnator/portal/xtream/data-access';
@@ -74,6 +75,7 @@ import {
 } from './services/source-sync.providers';
 import {
     catalogReloadGate,
+    phoneArrivals,
     provideXtreamDailyUpdate,
     waitedSearchesAfterUpdate,
 } from './xtream-daily-update';
@@ -228,7 +230,11 @@ export const appConfig: ApplicationConfig = {
         // 3R-TEL-CATALOGUE: the phone's lists take the PC's new catalog
         // once nothing plays (phone only: the desktop has its base)
         { provide: PWA_CATALOG_RELOAD_GATE, useFactory: catalogReloadGate },
-        // 4.7: the titles his PCs heard in French, once a day (phone app only)
+        // 4.47: the lists the phone updated itself, what he waits for and the
+        // new episodes looked for in them (phone app only)
+        { provide: PHONE_ARRIVALS, useFactory: phoneArrivals },
+        // 4.65: his Firebase backup read again at each opening; 4.7: the titles
+        // his PCs heard in French, once a day (phone app only)
         providePhoneHeardTitles(),
         // 4-15 (idea 15): after « Préparer », the searches he waits for run
         // again, from their chunk (never on the startup path)

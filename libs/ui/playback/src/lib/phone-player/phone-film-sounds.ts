@@ -14,6 +14,7 @@ import {
 import type { PlayerTrack } from '../player-controls/player-controls.model';
 import type { WebVideoFilmSubtitles } from '../web-video-support/web-video-film-subtitles';
 import { setNativeVideoSource } from '../web-video-support/web-video-native-source.util';
+import type { FilmCounted } from './phone-films';
 
 /** What the sounds of a film need of its player. */
 export interface PhoneFilmSoundsHost {
@@ -26,6 +27,10 @@ export interface PhoneFilmSoundsHost {
     readonly startsAt: (seconds: number) => void;
     readonly play: () => void;
     readonly changed: () => void;
+    /** Of a film the page reads itself ({@link PhoneFilms.countsFirst}). */
+    readonly countsFirst: () => Promise<FilmCounted> | null;
+    /** To the player that lists them all; false: the page keeps the film. */
+    readonly playElsewhere: () => boolean;
 }
 
 /**
@@ -68,7 +73,7 @@ export class PhoneFilmSounds {
         const ask = phoneListsSounds(url, this.host.audioCodec())
             ? phoneApp()?.filmTracks?.(url)
             : null;
-        if (!ask) return load(this.address());
+        if (!ask) return this.openOnceCounted(load);
         // The film of before stops now, not once this one answers.
         loadElement(this.host.video());
         const { generation } = this;
@@ -83,6 +88,20 @@ export class PhoneFilmSounds {
             this.host.changed();
         };
         ask.then(start, () => start(null));
+    }
+
+    /** The page reads it itself: with nothing to choose from, or untold. */
+    private openOnceCounted(load: (address: string) => void): void {
+        const count = this.host.countsFirst();
+        if (!count) return load(this.address());
+        // The film of before stops now, here too.
+        loadElement(this.host.video());
+        const { generation } = this;
+        void count.then(({ more, address }) => {
+            if (generation !== this.generation) return;
+            if (more && this.host.playElsewhere()) return;
+            load(address ?? this.address());
+        });
     }
 
     /** The « Language » menu's lines; none for a single sound. */

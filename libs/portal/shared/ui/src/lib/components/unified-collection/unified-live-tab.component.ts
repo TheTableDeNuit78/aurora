@@ -271,14 +271,18 @@ export class UnifiedLiveTabComponent
     readonly channelsForList = this.channelRows.all;
     readonly fullscreenPanelChannels = this.channelRows.fullscreenPanel;
     /** PLAYER_CHANNEL_ZAP: the channel after or before, in the list on screen. */
-    readonly zapChannel = createUnifiedLiveChannelZap({
+    private readonly channelZap = createUnifiedLiveChannelZap({
         rows: this.channelRows.visible,
         activeUid: this.activeUid,
         mode: this.mode,
         isReplay: () => this.activeTimeshift() !== null,
         generation: this.generation,
+        onAir: this.epgMap,
+        offsetMinutes: this.epgOffsetMinutes,
         play: (row) => void this.onChannelSelected(row),
     });
+    readonly zapChannel = this.channelZap.zapChannel;
+    readonly zapTarget = this.channelZap.zapTarget;
 
     constructor() {
         effect(() => {

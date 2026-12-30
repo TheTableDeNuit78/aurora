@@ -3,7 +3,7 @@ import {
     PlaybackDiagnosticCode,
     type PlaybackDiagnostic,
 } from '@iptvnator/playback/util';
-import { phoneApp } from '@iptvnator/shared/interfaces';
+import { type Channel, phoneApp } from '@iptvnator/shared/interfaces';
 import {
     announcedSoundIsDropped,
     forgetSoundlessFilm,
@@ -20,6 +20,7 @@ import {
     PlaceBeforeRestart,
 } from '../web-video-support/place-before-restart';
 import type { HtmlVideoPhone } from './html-video-phone';
+import type { FilmHeaders } from './phone-video.model';
 
 /** How many films the session keeps of each kind, the oldest forgotten. */
 export const PHONE_FILMS_KEPT = 40;
@@ -49,11 +50,17 @@ class Films {
 const unreadable = new Films();
 /** Android's player could not open them. */
 const refused = new Films();
+/** Several sounds, or subtitles: the page would play one, and list none. */
+const unlisted = new Films();
+/** The page plays all there is of them. */
+const plain = new Films();
 
 /** The tests empty the session's memory after each of theirs. */
 export function forgetPhoneFilms(): void {
     unreadable.clear();
     refused.clear();
+    unlisted.clear();
+    plain.clear();
 }
 
 /** What another player may read where the page's cannot (`phone.js`, too). */
@@ -71,21 +78,89 @@ const UNREADABLE: readonly PlaybackDiagnosticCode[] = [
  */
 const wasRead = ({ mpegTs }: PlaybackDiagnostic) =>
     mpegTs?.stage === MpegTsPlaybackStage.MediaSource;
+
+/** A control character could smuggle another header in: thrown away, as on the PC. */
+const CONTROL = /\p{Cc}/u;
+
+function headerValue(said: string | null | undefined): string {
+    const value = said?.trim() ?? '';
+    return CONTROL.test(value) ? '' : value;
+}
+
+function originOf(address: string): string {
+    try {
+        return new URL(address).origin;
+    } catch {
+        return '';
+    }
+}
+
+/**
+ * APK-MOBILE.md, 4.22: what a channel's list, or its account, says to send with
+ * each request. As on the PC (`request-header-overrides.service.ts`), « Origin »
+ * is its « Referer »'s when nothing says it.
+ */
+export function headersOf(
+    http: Partial<Channel['http']> | null | undefined
+): FilmHeaders {
+    const referer = headerValue(http?.referrer);
+    const said = {
+        'User-Agent': headerValue(http?.['user-agent']),
+        Referer: referer,
+        Origin: headerValue(http?.origin) || originOf(referer),
+    };
+    const headers: Record<string, string> = {};
+    for (const [name, value] of Object.entries(said)) {
+        if (value) headers[name] = value;
+    }
+    return headers;
+}
+
+/** No page can send them: asked for by it, the film would be refused. */
+export function wantsHeaders(headers: FilmHeaders | undefined): boolean {
+    return !!headers && Object.keys(headers).length > 0;
+}
+
 /** What is known of a film before any of it loads. */
 export interface FilmToOpen {
     readonly url: string;
+    readonly headers?: FilmHeaders;
     /** As its provider announces them. */
     readonly audioCodec?: string | null;
     readonly videoNalLengthSize?: number | null;
 }
 
-/** The page cannot read it, or not with its sound and its picture. */
+/** Its provider's, in the one container that says its languages at its start. */
+const COUNTED = /^https?:[^?#]*\.mkv(?:[?#]|$)/i;
+
+/**
+ * The page could play this one, and would say nothing of its other sounds nor
+ * of its subtitles: the app counts them first ({@link PhoneFilms.countsFirst}).
+ * Known already, or an app from before: nothing to ask.
+ */
+export function isToCount(url: string): boolean {
+    const app = phoneApp();
+    if (!app?.player || !app.filmLanguages || !COUNTED.test(url)) return false;
+    return !plain.has(url) && !refused.has(url);
+}
+
+/** What {@link PhoneFilms.countsFirst} found of a film. */
+export interface FilmCounted {
+    /** Than the page would list: {@link PhoneFilms.playWhole} is next. */
+    readonly more: boolean;
+    /** Where the page loads it (`PhoneFilmLanguages`); none: as always. */
+    readonly address?: string;
+}
+
+/** The page cannot ask for it, read it, or not whole: its sounds, its picture. */
 function pageFailsOn(film: FilmToOpen, video: HTMLVideoElement): boolean {
-    const { url, audioCodec, videoNalLengthSize } = film;
+    const { url, headers, audioCodec, videoNalLengthSize } = film;
     return (
+        wantsHeaders(headers) ||
         unreadable.has(url) ||
         isSoundlessFilm(url) ||
         isNoPictureFilm(url) ||
+        unlisted.has(url) ||
         pictureNeedsRewrap(videoNalLengthSize) ||
         announcedSoundIsDropped(audioCodec, video)
     );
@@ -106,8 +181,10 @@ export function isAndroidsToOpen(
 export interface PhoneFilmsHost {
     readonly phone: Pick<HtmlVideoPhone, 'isThere' | 'plays' | 'refused'>;
     readonly video: () => HTMLVideoElement;
-    /** Its address; null for a channel given as a list: the page's. */
+    /** Its address; null: the page's alone, as a channel given as a list. */
     readonly film: () => string | null;
+    /** {@link headersOf}; none for a film of the phone's own. */
+    readonly headers: () => FilmHeaders;
     readonly isLive: () => boolean;
     /** Its sound and its picture, as its provider announces them. */
     readonly audioCodec: () => string | null;
@@ -124,8 +201,10 @@ export interface PhoneFilmsHost {
 /**
  * APK-MOBILE.md, 4.19: which films Android's player takes in the phone app —
  * those the page's own player cannot read, or plays without their sound or
- * their picture. Every other film stays with the page. A channel too (4.24),
+ * their picture, or whose other sounds and subtitles it lists nowhere (Hugo,
+ * 29 Dec 2026). Every other film stays with the page. A channel too (4.24),
  * but only once it was seen so: what its provider announces is not read.
+ * And at once, either of them, when its provider wants headers (4.22).
  *
  * A film changes hands at the second it had reached, once each way at most:
  * what one player could not do is remembered for the session.
@@ -165,7 +244,8 @@ export class PhoneFilms {
             audioCodec: host.audioCodec(),
             videoNalLengthSize: host.videoNalLengthSize(),
         };
-        return pageFailsOn({ url, ...announced }, host.video());
+        const film = { url, headers: host.headers(), ...announced };
+        return pageFailsOn(film, host.video());
     }
 
     /** The phone app: a list played mute asks for its one stream (`takes`). */
@@ -178,11 +258,29 @@ export class PhoneFilms {
         return this.reachable() !== null && !this.host.phone.plays();
     }
 
-    /** The page plays it without one of the two. True: Android has it now. */
-    playWhole(missing: 'sound' | 'picture'): boolean {
+    /** Before the page loads it. Null: there is nothing to ask. */
+    countsFirst(): Promise<FilmCounted> | null {
+        const url = this.reachable();
+        if (url === null || this.host.isLive() || !isToCount(url)) return null;
+        const count = phoneApp()?.filmLanguages?.(url);
+        if (!count) return null;
+        return count.then(
+            (found) => {
+                if (!found) return { more: false };
+                const more = found.sounds > 1 || found.subtitles > 0;
+                if (!more) plain.add(url);
+                return { more, address: found.address };
+            },
+            () => ({ more: false })
+        );
+    }
+
+    /** The page plays it without one of these. True: Android has it now. */
+    playWhole(missing: 'sound' | 'picture' | 'languages'): boolean {
         const url = this.reachable();
         if (url === null || this.host.phone.plays()) return false;
-        if (missing === 'sound') rememberSoundlessFilm(url);
+        if (missing === 'languages') unlisted.add(url);
+        else if (missing === 'sound') rememberSoundlessFilm(url);
         else rememberNoPictureFilm(url);
         this.host.play(this.place());
         return true;
@@ -190,11 +288,12 @@ export class PhoneFilms {
 
     /**
      * Android's player never showed a picture of a channel the page did: the
-     * page has it again. False: the page cannot read it.
+     * page has it again. False: the page cannot read it, nor ask for it.
      */
     takesBack(): boolean {
         const url = this.host.film();
         if (url === null || unreadable.has(url)) return false;
+        if (wantsHeaders(this.host.headers())) return false;
         this.kept = true;
         // Chosen again, its picture comes from the page, at once.
         forgetSoundlessFilm(url);

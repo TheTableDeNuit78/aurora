@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { EpgQueueService } from '@iptvnator/portal/xtream/data-access';
+import type { EpgItem } from '@iptvnator/shared/interfaces';
 import { PLAYER_CHANNEL_ZAP } from '@iptvnator/ui/playback';
 import { LiveStreamLayoutComponent } from './live-stream-layout.component';
 import { setupLiveStreamLayoutNativeFixture } from './live-stream-layout-native.test-fixture';
@@ -159,7 +161,31 @@ describe('Xtream live playback in the app', () => {
         });
 
         it('tunes the next channel of the list and the one before, round at its ends', () => {
-            const { component } = playingInList();
+            const { fixture, component } = playingInList();
+
+            // 4.25 (C720 A): named to the finger before it lifts, with what is
+            // on there when it was heard; no stream asked for it.
+            const queue = fixture.debugElement.injector.get(EpgQueueService);
+            const now = Math.floor(Date.now() / 1000);
+            const journal = {
+                title: 'Journal de 20 h',
+                start_timestamp: String(now - 600),
+                stop_timestamp: String(now + 600),
+            } as EpgItem;
+            const heard = jest
+                .spyOn(queue, 'getCached')
+                .mockImplementation((id) => (id === 102 ? [journal] : null));
+            const calls = xtreamStore.constructStreamUrl.mock.calls.length;
+            expect(component.zapTarget('next')).toEqual({
+                name: 'Channel 102',
+                programme: 'Journal de 20 h',
+            });
+            expect(component.zapTarget('previous')).toEqual({
+                name: 'Channel 103',
+                programme: null,
+            });
+            expect(xtreamStore.constructStreamUrl).toHaveBeenCalledTimes(calls);
+            heard.mockRestore();
 
             expect(component.canZap()).toBe(true);
             expect(component.zapChannel('next')).toBe(true);
@@ -196,6 +222,7 @@ describe('Xtream live playback in the app', () => {
             const calls = xtreamStore.constructStreamUrl.mock.calls.length;
 
             expect(component.canZap()).toBe(false);
+            expect(component.zapTarget('next')).toBeNull();
             expect(component.zapChannel('next')).toBe(false);
             expect(component.zapChannel('previous')).toBe(false);
             expect(xtreamStore.constructStreamUrl).toHaveBeenCalledTimes(calls);
@@ -219,6 +246,7 @@ describe('Xtream live playback in the app', () => {
             });
             expect(component.activePlayback()?.isLive).toBe(false);
             expect(component.canZap()).toBe(false);
+            expect(component.zapTarget('next')).toBeNull();
             const calls = xtreamStore.constructStreamUrl.mock.calls.length;
 
             expect(component.zapChannel('next')).toBe(false);
