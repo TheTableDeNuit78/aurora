@@ -48,8 +48,7 @@ const image = (des, plus) => ({
 });
 
 /**
- * Jouée deux fois, un film et une série différents à chaque tour. { va, jusqua } : y aller, pas mesuré ; `carte` : celle du tour ; `horsVitrine` : la
- * première dont la vitrine de l'Accueil ne montre pas le film. { place } : amener la
+ * Jouée deux fois, un film et une série différents à chaque tour. { va, jusqua } : y aller, pas mesuré ; `carte` : celle du tour. { place } : amener la
  * vidéo là et laisser jouer 2 s. { menu } : ouvrir celui d'une série. { vitrine } : y montrer un film jamais commencé. { ferme } : fermer le lecteur ; l'app écrit la reprise elle-même. { passe } : un geste joué, pas compté.
  * `reveler` : la souris sur l'image d'abord, comme sous une vraie main. `nom` : ce que Hugo lira si son plafond tombe (jamais de « : »).
  */
@@ -58,7 +57,7 @@ const SUITE = [
     TEMOIN,
     { va: ACCUEIL, jusqua: '.rails-page' },
     { va: onglet('movies'), jusqua: CARTE },
-    { va: CARTE, horsVitrine: true, jusqua: LIRE },
+    { va: CARTE, carte: true, jusqua: LIRE },
     { va: LIRE, jusqua: LECTEUR },
     { place: LAISSE },
     { ferme: true },
@@ -370,52 +369,6 @@ async function ouvrirMenu(page, points, repere) {
     throw new Error('aucune carte de « Reprendre » ne propose l’épisode');
 }
 
-/**
- * Le rang de la carte à ouvrir. Dans Films, jamais un film que la vitrine montre : elle en tire trois pour tout le lancement, parmi les plus récents, que
- * la liste met aussi en tête ; ouverts et joués ici, il n'en restait parfois aucun de neuf au 2e tour (5-SONDE-LECTURE-VITRINE-TOUS-COMMENCES-F3).
- * L'app retient ses titres sous « compte::movie::numéro » (dashboard-hero-draw.ts:99) ; la carte, elle, ne dit que le titre du film. Lu sans ouvrir la
- * fiche : ouverte, l'app la garderait, et la vitrine la montrerait ensuite plus vite qu'à Hugo.
- */
-async function rangDeLaCarte(page, e, tour, joues) {
-    if (!e.horsVitrine) return e.carte ? tour - 1 : 0;
-    const { cartes, vitrine } = await page.evaluate(async (s) => {
-        const vitrine = [];
-        for (const cle of JSON.parse(
-            localStorage.getItem('aurora.dashboard-hero.shown') ?? '[]'
-        )) {
-            const m = /^(.+)::movie::(\d+)$/.exec(cle);
-            const film =
-                m &&
-                (await window.electron.dbGetContentByXtreamId(
-                    Number(m[2]),
-                    m[1],
-                    'movie'
-                ));
-            if (film?.title) vitrine.push(film.title);
-        }
-        const cartes = [...document.querySelectorAll(s)]
-            .filter((x) => x.getBoundingClientRect().width > 0)
-            .map((x) =>
-                (
-                    x.querySelector('img[alt]:not([alt=""])')?.alt ??
-                    x.querySelector('.grid-row-name, .title')?.textContent ??
-                    ''
-                ).trim()
-            );
-        return { cartes, vitrine };
-    }, e.va);
-    // Sans son affiche, la carte n'écrit que le nom court : contenu dans un titre de la vitrine, il est écarté aussi.
-    const n = cartes.findIndex(
-        (nom) => nom && !joues.has(nom) && !vitrine.some((t) => t.includes(nom))
-    );
-    if (n < 0)
-        throw new Error(
-            `Films ne montre aucun film hors de la vitrine (${cartes.length} cartes, ${vitrine.length} films dans la vitrine, ${joues.size} déjà joués)`
-        );
-    joues.add(cartes[n]);
-    return n;
-}
-
 /** Le compte et le film d'un lien de l'app (workspace-portal-navigation.ts:424) ; null : une série, ou un autre lien. */
 function filmDuLien(lien) {
     const m = /\/xtreams\/([^/?#]+)\/vod\/[^/?#]+\/(\d+)(?:[?#]|$)/.exec(
@@ -446,7 +399,6 @@ async function montrerUnFilmNeuf(page, lus) {
             ),
         PASTILLE
     );
-    const ecartes = [];
     for (let i = 1; i <= combien; i++) {
         const n = (montree + i) % combien;
         await pastilles.nth(n).evaluate((e) => e.click());
@@ -473,29 +425,17 @@ async function montrerUnFilmNeuf(page, lus) {
                   )
               )
             : null;
-        if (!titre) {
-            ecartes.push(venue ? 'une série' : 'une pastille jamais venue');
-            continue;
-        }
-        if (lus.has(`${titre.compte}/${titre.film}`)) {
-            ecartes.push(`${titre.film} lu au tour d’avant`);
-            continue;
-        }
+        if (!titre || lus.has(`${titre.compte}/${titre.film}`)) continue;
         const commence = await page.evaluate(
             ({ compte, film }) =>
                 window.electron.dbGetPlaybackPosition(compte, film, 'vod'),
             titre
         );
-        if (commence) {
-            ecartes.push(`${titre.film} déjà commencé`);
-            continue;
-        }
+        if (commence) continue;
         lus.add(`${titre.compte}/${titre.film}`);
         return;
     }
-    throw new Error(
-        `la vitrine ne montre aucun film jamais commencé (${ecartes.join(', ') || 'aucune pastille'})`
-    );
+    throw new Error('la vitrine ne montre aucun film jamais commencé');
 }
 
 /** Un compte neuf, sur ce PC ; rend son numéro dans l'app, son écran de chargement tenu par le serveur. */
@@ -649,18 +589,12 @@ async function mesurer(port, sortie, sansAnimations) {
             await pause(700);
         };
         const lus = new Set();
-        const joues = new Set();
         for (const tour of [1, 2])
             for (const e of SUITE) {
                 garder();
                 if (e.reveler) await reveler(page);
                 if (e.va)
-                    await aller(
-                        page,
-                        e.va,
-                        e.jusqua,
-                        await rangDeLaCarte(page, e, tour, joues)
-                    );
+                    await aller(page, e.va, e.jusqua, e.carte ? tour - 1 : 0);
                 else if (e.menu) await ouvrirMenu(page, e.menu, e.jusqua);
                 else if (e.vitrine) {
                     await montrerUnFilmNeuf(page, lus);
@@ -726,7 +660,6 @@ async function mesurer(port, sortie, sansAnimations) {
 
 // La 2e ligne sert à ../gestes-telechargement/sonde.cjs, sur le même banc.
 module.exports = {
-    rangDeLaCarte,
     montrerUnFilmNeuf,
     PASTILLE,
     BOUTON_VITRINE,

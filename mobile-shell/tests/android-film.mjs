@@ -1,9 +1,8 @@
 /** Films played by Android under the page (FilmPlayer.java, PhoneFilm.java; the page's half: phone-video.ts), on a
  * simulated phone: what the page is told, the picture seen through it, a jump, the sounds and the subtitles, a film
  * the phone cannot read, a film cut that nobody asks for again, one dropped as it opens that Android asks for again, one
- * left while its provider is silent, a sound nobody reads, one that goes from mono to stereo, a film in pieces, a provider
- * that wants its own headers (4.22), a film locked by a key (4.23),
- * the phone that leaves its Wi-Fi, the app hidden, then for long. Then from its own page in the app: the big player, a call, the full screen, its subtitles and its picture
+ * left while its provider is silent, a sound nobody reads, one that goes from mono to stereo, a film in pieces, the phone
+ * that leaves its Wi-Fi, the app hidden, then for long. Then from its own page in the app: the big player, a call, the full screen, its subtitles and its picture
  * format, the small player, Android's small window, and the page that draws nothing once its buttons are gone. Last, a
  * channel whose sound no page plays: given to Android, it comes back by itself once cut, or out of a tunnel (4.24), and
  * the programme on air is watched again from its start (6.5), on a phone once linked to a PC, which is asked for
@@ -17,7 +16,6 @@ import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { once } from 'node:events';
 import {
-    copyFileSync,
     createReadStream,
     mkdtempSync,
     readFileSync,
@@ -30,7 +28,6 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
-import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { deflateSync } from 'node:zlib';
 
@@ -74,13 +71,6 @@ const LONG_SECONDS = 240;
 const OPENED = 4;
 const BEGUN = 6;
 const folder = mkdtempSync(join(tmpdir(), 'film-'));
-/** Four seconds in pieces behind a DASH list, as they are and locked (ClearKey), and their key: the page's own trial has them. */
-const DASH = fileURLToPath(
-    new URL('../../apps/web-e2e/src/fixtures/dash/', import.meta.url)
-);
-const KEYS = {
-    '00112233445566778899aabbccddeeff': 'ffeeddccbbaa99887766554433221100',
-};
 /** Every request the provider received, by its film, and its headers; and its connections still open. */
 const asked = [];
 const heads = [];
@@ -273,15 +263,6 @@ async function makeFilms() {
         ...['-t', `${LONG_SECONDS}`, '-f', 'mpegts'],
         join(folder, 'channel.ts'),
     ]);
-    for (const name of ['clear', 'clearkey'])
-        for (const part of ['.mpd', '-video.mp4', '-audio.mp4'])
-            copyFileSync(join(DASH, name + part), join(folder, name + part));
-    // Many lists only say which key opens it, without the box in which a key is asked for.
-    const box =
-        /<ContentProtection schemeIdUri="urn:uuid:[^]*?<\/ContentProtection>\s*/g;
-    const list = readFileSync(join(DASH, 'clearkey.mpd'), 'utf8');
-    assert.equal(list.match(box)?.length, 2, 'the boxes of clearkey.mpd');
-    writeFileSync(join(folder, 'bare.mpd'), list.replace(box, ''));
 }
 
 /** Mono, stereo, then mono again, each for as long: an advert between two programmes. Its pieces follow each other as one. */
@@ -460,44 +441,11 @@ function answer(action) {
  * never answers; `whole.mkv` is the same film, sent from its start whatever is asked.
  */
 const SERVED =
-    /^((film|long|tenbits|old|squeezed|whole|cut|mute)\.mkv|(aac|mp3)\.ts|pieces\d*\.(ts|m3u8)|(clear|clearkey|bare)\.mpd|clear(key)?-(video|audio)\.mp4)$/;
+    /^((film|long|tenbits|old|squeezed|whole|cut|mute)\.mkv|(aac|mp3)\.ts|pieces\d*\.(ts|m3u8))$/;
 const KINDS = {
     ...{ mkv: 'video/x-matroska', ts: 'video/mp2t' },
-    ...{ mpd: 'application/dash+xml', mp4: 'video/mp4' },
     m3u8: 'application/vnd.apple.mpegurl',
 };
-/** What « guarded/ » wants with each request (4.22), as a channel's list says it: no page can send it. */
-const WANTED = {
-    'User-Agent': 'AuroraBox/1.0',
-    Referer: 'http://tv.test/watch',
-    Origin: 'http://tv.test',
-};
-/** What was asked under it, and which of the three came with each. */
-const guarded = [];
-/**
- * One of them missing, it is refused. `list` and `locked` (4.23) are lists of a film in pieces, which their address does
- * not say; `door` sends on to another server, where a browser says « null » for its « Origin ». The file to send; null:
- * answered already.
- */
-function guard(req, res, name) {
-    const came = Object.keys(WANTED).filter(
-        (one) => req.headers[one.toLowerCase()] === WANTED[one]
-    );
-    guarded.push([name, came.join()]);
-    const [, moved] = /^moved\/(.+)$/.exec(name) ?? [];
-    const enough = moved ? ['User-Agent', 'Referer'] : Object.keys(WANTED);
-    if (!enough.every((one) => came.includes(one))) {
-        res.writeHead(403).end();
-        return null;
-    }
-    if (name === 'door') {
-        const Location = `http://localhost:${port}/guarded/moved/film.mkv`;
-        res.writeHead(302, { Location }).end();
-        return null;
-    }
-    const lists = { list: 'pieces.m3u8', locked: 'clearkey.mpd' };
-    return lists[name] ?? moved ?? name;
-}
 const server = createServer((req, res) => {
     const { pathname, searchParams } = new URL(req.url, 'http://provider');
     if (pathname.startsWith('/pc/')) {
@@ -516,11 +464,9 @@ const server = createServer((req, res) => {
         }).end(JSON.stringify(answer(searchParams.get('action'))));
         return;
     }
-    let name = pathname.startsWith('/movie/') ? 'long.mkv' : pathname.slice(1);
-    if (name.startsWith('guarded/')) {
-        name = guard(req, res, name.slice('guarded/'.length));
-        if (name === null) return;
-    }
+    const name = pathname.startsWith('/movie/')
+        ? 'long.mkv'
+        : pathname.slice(1);
     if (name === 'ticket/cut.mkv') {
         if (hangsUp) {
             // Before its ticket: on a connection already used, Android asks again by itself, and would find it spent.
@@ -547,10 +493,7 @@ const server = createServer((req, res) => {
     const file = join(folder, same ? 'film.mkv' : name);
     const range = name === 'whole.mkv' ? undefined : req.headers.range;
     const { size } = statSync(file);
-    const [, begins, ends] = /^bytes=(\d+)-(\d*)/.exec(range ?? '') ?? [];
-    const from = Number(begins ?? 0);
-    // Behind a DASH list, a piece is a part of a file, asked for up to its end.
-    const to = Math.min(Number(ends || size), size - 1);
+    const from = Number(/^bytes=(\d+)-/.exec(range ?? '')?.[1] ?? 0);
     // On a connection already used, Android asks again by itself: they could not be counted.
     if (drops) res.shouldKeepAlive = false;
     if (from > size * 0.2 && from < size * 0.9) {
@@ -563,16 +506,16 @@ const server = createServer((req, res) => {
     }
     res.writeHead(range ? 206 : 200, {
         'Content-Type': KINDS[name.split('.').pop()],
-        'Content-Length': to + 1 - from,
+        'Content-Length': size - from,
         ...(range && {
             'Accept-Ranges': 'bytes',
-            'Content-Range': `bytes ${from}-${to}/${size}`,
+            'Content-Range': `bytes ${from}-${size - 1}/${size}`,
         }),
     });
     const half = Math.round(size / 2);
     if (name === 'cut.mkv' && from < half)
         res.write(readFileSync(file).subarray(from, half));
-    else createReadStream(file, { start: from, end: to }).pipe(res);
+    else createReadStream(file, { start: from }).pipe(res);
 });
 
 let page;
@@ -1102,85 +1045,6 @@ async function checkPieces() {
     assert.deepEqual([seen.sounds.length, seen.captions], [1, []]);
     assert.equal(seen.bytes, 0, 'a piece passes for the whole');
     return { duration: seen.duration };
-}
-
-/**
- * A provider that wants to know who asks, and from where (4.22): said with each request, of a film, of each piece of a
- * list, and past another server. Said for one film alone: the next one, without them, is refused, and says so.
- */
-async function checkGuarded() {
-    const seen = {};
-    for (const name of ['film.mkv', 'list', 'door']) {
-        guarded.length = 0;
-        const list = name === 'list' && { list: true };
-        await start(`guarded/${name}`, { headers: WANTED, ...list });
-        await tell('play');
-        await hears(plays, `« ${name} », with its headers`);
-        seen[name] = guarded.map((one) => one.join(': '));
-    }
-    const asked = seen.list.map((one) => one.split(':')[0]);
-    assert.deepEqual(asked.slice(0, 2), ['list', 'pieces0.ts']);
-    assert.match(seen.door.at(-1), /^moved\/film\.mkv: User-Agent,Referer/);
-    await start('guarded/film.mkv');
-    await tell('play');
-    const { error } = await hears(
-        ({ state }) => state === 'failed',
-        'without them'
-    );
-    assert.equal(error.code, 2);
-    assert.match(error.message, / 403$/);
-    return seen;
-}
-
-/**
- * Locked by a key its channel's list gives (ClearKey, 4.23): what the phone shows of it is the very picture of the same film
- * as it was before. The same when its list only says which key opens it, or when its provider wants its own headers and its
- * address does not say what it is. Without its key, it is said at once.
- */
-async function checkLocked() {
-    // Seen or not, its picture has a place in the page: a photo of nothing is no photo.
-    await page.evaluate(({ x, y, w, h }) => {
-        const video = { width: w, height: h, x, y, w, h, playing: true };
-        window.AuroraPhone.tell('video', video);
-    }, PLACE);
-    const still = async (name, more = {}) => {
-        await start(name, { at: 1, dash: true, ...more });
-        await hears((one) => one.state === 'ready', `« ${name} »`);
-        await wait(500);
-        return page.evaluate(async () => {
-            const photo = await window.AuroraPhone.photograph();
-            const dots = Array.from(photo?.data ?? []);
-            return dots.filter((_, at) => at % 64 === 0);
-        });
-    };
-    const before = await still('clear.mpd');
-    const kinds = new Set(before).size;
-    assert.ok(kinds > 20, `no picture of the film as it was: ${kinds}`);
-    const seen = { kinds };
-    const headers = WANTED;
-    for (const [name, more] of [
-        ['clearkey.mpd'],
-        ['bare.mpd'],
-        ['guarded/locked', { headers }],
-    ]) {
-        const dots = await still(name, { keys: KEYS, ...more });
-        const apart = before.map((dot, at) => Math.abs(dot - dots[at]));
-        const mean = apart.reduce((sum, one) => sum + one) / apart.length;
-        assert.ok(mean < 3, `« ${name} » shows something else: ${mean}`);
-        await tell('play');
-        await hears(plays, `« ${name} », with its key`);
-        seen[name] = mean;
-    }
-    await start('clearkey.mpd', { dash: true });
-    const { error } = await hears(
-        ({ state }) => state === 'failed',
-        'without its key'
-    );
-    assert.deepEqual(error, {
-        code: 4,
-        message: 'picture video/x-vnd.on2.vp9',
-    });
-    return seen;
 }
 
 /**
@@ -1998,8 +1862,6 @@ try {
         ['a sound nobody reads, a picture on the processor', checkUnheard],
         ['a sound from mono to stereo, and back', checkVoices],
         ['a film in pieces, its subtitle made up', checkPieces],
-        ['a provider that wants its own headers', checkGuarded],
-        ['a film locked by a key', checkLocked],
         ['the phone leaves its Wi-Fi', checkNetwork],
         ['the video chip breaks', checkChip],
         ['the app hidden, and back', checkHidden],

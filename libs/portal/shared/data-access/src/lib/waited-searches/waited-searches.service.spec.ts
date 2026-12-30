@@ -1,8 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import {
-    AURORA_LISTS_TAKEN_EVENT,
-    AURORA_OWN_LISTS_EVENT,
-} from '@iptvnator/shared/interfaces';
+import { AURORA_LISTS_TAKEN_EVENT } from '@iptvnator/shared/interfaces';
 
 import {
     WAITED_SEARCHES_LIMIT,
@@ -99,28 +96,13 @@ describe('WaitedSearchesService', () => {
 
     it('« Ne plus attendre » takes it away, on that account only', () => {
         const service = create();
-        service.wait(search('dune'), 10);
-        service.wait(search('dune', 'acc-2'), 10);
-        const told = jest.fn();
-        window.addEventListener(AURORA_OWN_LISTS_EVENT, told);
-        service.stop('acc-1', 'DUNE', 20);
-        service.stop('acc-1', 'orbite', 20);
-        window.removeEventListener(AURORA_OWN_LISTS_EVENT, told);
+        service.wait(search('dune'));
+        service.wait(search('dune', 'acc-2'));
+        service.stop('acc-1', 'DUNE');
 
-        expect(told).toHaveBeenCalledTimes(1);
         expect(service.find('acc-1', 'dune')).toBeUndefined();
         expect(service.find('acc-2', 'dune')).toBeDefined();
-        // A trace: his other devices stop waiting too.
-        const other = { ...search('dune', 'acc-2'), since: 10 };
-        expect(stored()).toEqual([
-            other,
-            { gone: 'dune', playlistId: 'acc-1', at: 20 },
-        ]);
-        // Waited for again, even by a clock gone back: after the trace.
-        const next = create();
-        expect(next.find('acc-1', 'dune')).toBeUndefined();
-        next.wait(search('Dune'), 5);
-        expect(stored()).toEqual([{ ...search('Dune'), since: 21 }, other]);
+        expect(create().find('acc-1', 'dune')).toBeUndefined();
     });
 
     it('says an arrival once per session until seen, again at the next launch, never once seen', () => {

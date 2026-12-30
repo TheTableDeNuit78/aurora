@@ -1,15 +1,9 @@
-import { Component, type Provider, signal } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { EpgProgrammeDialogService } from '@iptvnator/ui/epg';
 import { TranslateModule } from '@ngx-translate/core';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
-import { of } from 'rxjs';
-import {
-    PLAYER_START_OVER,
-    type PlayerStartOverHost,
-} from '../player-controls/player-start-over';
 import { historySettled } from '../portal-inline-player/history.spec-helpers';
 import { INLINE_PLAYER_PHONE_MEDIA } from '../portal-inline-player/inline-player-phone';
 import { MINI_PLAYER_STORAGE_KEY } from '../portal-inline-player/mini-player-box';
@@ -182,6 +176,12 @@ describe('Direct’s player on a phone: its sheet', () => {
             'padding: max(16px, env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px)) 0 max(20px, env(safe-area-inset-left, 0px));'
         );
         expect(upright).not.toContain('safe-area');
+        // Upright, the whole screen's own black border keeps the time's room
+        // (the mobile app, 6.7), never the mini.
+        expect(declarations(sheet.upright, BIG)).toBe(
+            'border-top: env(safe-area-inset-top, 0px) solid #000;'
+        );
+        expect(sheet.upright.match(/safe-area/g)).toHaveLength(1);
         // The corner's own margin clears the controls' own, as the fiches'.
         expect(turned).not.toContain('padding-right');
         expect(
@@ -201,7 +201,7 @@ describe('Direct’s player on a phone: its sheet', () => {
         ).toContain('display: none');
     });
 
-    it('draws ‹ as a 44 px round; the row around it takes no tap', () => {
+    it('draws ‹ as a 44 px round that alone takes a tap in its row', () => {
         const back = declarations(sheet.both, '.live-player-phone__back');
         expect(back).toContain('width: 44px');
         expect(back).toContain('height: 44px');
@@ -218,7 +218,7 @@ describe('Direct’s player on a phone: its sheet', () => {
     it('puts what is on and what comes next on two lines upright, on the name’s own turned, each cut (3.35)', () => {
         const guide = '.live-player-phone__guide';
         expect(declarations(sheet.upright, guide)).toBe(
-            'flex-direction: column; align-items: flex-start;'
+            'flex-direction: column;'
         );
         const turned = declarations(sheet.turned, guide);
         expect(turned).toContain('flex-direction: row');
@@ -241,27 +241,6 @@ describe('Direct’s player on a phone: its sheet', () => {
         expect(name).toContain('grid-area: title');
         expect(name).toContain('min-width: 0');
         expect(name).toContain('pointer-events: none');
-        // 4.58: each is touched, but while hidden with the controls; upright,
-        // the first one's box goes up and the second one's down.
-        const touched = '.live-player-phone__programme';
-        expect(declarations(sheet.both, touched)).toContain(
-            'pointer-events: auto'
-        );
-        expect(
-            declarations(
-                sheet.both,
-                `.live-player-phone__top--hidden ${touched}`
-            )
-        ).toBe('pointer-events: none;');
-        expect(declarations(sheet.both, `${touched}::after`)).toContain(
-            'height: max(100%, 48px)'
-        );
-        expect(
-            declarations(sheet.upright, `${touched}:not(:last-child)::after`)
-        ).toContain('top: auto; bottom: 0;');
-        expect(
-            declarations(sheet.upright, `${touched}:not(:first-child)::after`)
-        ).toContain('top: -1px;');
     });
 
     it('locks as the fiches do, only under Direct’s player: the layer over all, the controls hidden, the round fading in', () => {
@@ -390,7 +369,6 @@ function setMatchMedia(value: typeof window.matchMedia | undefined): void {
                 class="video-player"
                 [appLivePlayerPhone]="stream()"
                 [livePlayerTitle]="title()"
-                livePlayerLogo="tf1.png"
                 [livePlayerProgramme]="programme()"
                 [livePlayerSchedule]="schedule()"
                 [livePlayerEpgOffset]="offset()"
@@ -426,10 +404,7 @@ describe('Direct’s player on a phone: big, then the mini', () => {
     let service: MiniPlayerService;
     let listeners: ((event: MediaQueryListEvent) => void)[];
 
-    function mount(
-        onPhone: boolean | undefined,
-        providers: Provider[] = []
-    ): HTMLElement {
+    function mount(onPhone: boolean | undefined): HTMLElement {
         setMatchMedia(
             onPhone === undefined
                 ? undefined
@@ -437,7 +412,7 @@ describe('Direct’s player on a phone: big, then the mini', () => {
         );
         TestBed.configureTestingModule({
             imports: [TranslateModule.forRoot()],
-            providers: [provideRouter([]), ...providers],
+            providers: [provideRouter([])],
         });
         service = TestBed.inject(MiniPlayerService);
         fixture = TestBed.createComponent(LivePlayerHostComponent);
@@ -499,7 +474,7 @@ describe('Direct’s player on a phone: big, then the mini', () => {
         await historySettled();
     });
 
-    it('says under the name what is on, then what comes next, by the guide’s clock (3.35); each opens its sheet (4.58)', async () => {
+    it('says under the name what is on, then what comes next, by the guide’s clock (3.35)', async () => {
         const at = (hour: number, minute: number, second = 0) =>
             new Date(2026, 11, 23, hour, minute, second).toISOString();
         const news = { title: 'Journal', start: at(20, 0), stop: at(20, 55) };
@@ -509,67 +484,23 @@ describe('Direct’s player on a phone: big, then the mini', () => {
                 ...(byTestId('live-player-phone-guide')?.children ?? []),
             ].map((line) => squash(line.textContent ?? ''));
         };
-        const programTitle = signal<string | null>(null);
-        const startOver = jest.fn();
-        const replay: Partial<PlayerStartOverHost> = {
-            programTitle,
-            startOver,
-        };
-        mount(true, [{ provide: PLAYER_START_OVER, useValue: replay }]);
+        mount(true);
         expect(byTestId('live-player-phone-guide')).toBeNull();
 
         host.programme.set(news);
         expect(guide()).toEqual(['Journal']);
 
         // Out of order, the news itself, an old one, a feed 30 s early.
-        const weather = {
-            title: 'Météo',
-            start: at(20, 54, 30),
-            stop: at(21, 5),
-            desc: 'Le temps de demain.',
-        };
         host.schedule.set([
             { title: 'Film', start: at(21, 5), stop: at(23, 0) },
-            { ...news, desc: 'Les titres du soir.' },
+            news,
             { title: 'Jeu', start: at(19, 0), stop: at(20, 0) },
-            weather,
+            { title: 'Météo', start: at(20, 54, 30), stop: at(21, 5) },
         ]);
         expect(guide()).toEqual(['Journal', 'EPG.GUIDE.NEXT_UP 20:54 · Météo']);
 
         host.offset.set(60);
         expect(guide()).toEqual(['Journal', 'EPG.GUIDE.NEXT_UP 21:54 · Météo']);
-
-        // 4.58: touched, the PC's own sheet: the summary the schedule alone
-        // has, the provider's times (the sheet shifts them itself). « Voir
-        // depuis le début » for the one on air, when the channel can: never
-        // for the next one, even of the same name.
-        const open = jest
-            .spyOn(TestBed.inject(EpgProgrammeDialogService), 'open')
-            .mockReturnValue(of('timeshift'));
-        const sheetOf = (id: 'now' | 'next') => {
-            byTestId(`live-player-phone-${id}`)?.click();
-            return open.mock.calls.pop()?.[0];
-        };
-        const channel = { channelName: 'TF1 HD', channelLogo: 'tf1.png' };
-        const journal = { ...news, ...channel, desc: 'Les titres du soir.' };
-        expect(sheetOf('now')).toMatchObject({
-            ...journal,
-            primaryAction: null,
-        });
-        expect(startOver).not.toHaveBeenCalled();
-        programTitle.set('Journal');
-        expect(sheetOf('now')).toMatchObject({
-            ...journal,
-            primaryAction: 'timeshift',
-        });
-        expect(startOver).toHaveBeenCalledTimes(1);
-        programTitle.set('Météo');
-        expect(sheetOf('next')).toMatchObject({
-            ...weather,
-            ...channel,
-            primaryAction: null,
-        });
-        expect(startOver).toHaveBeenCalledTimes(1);
 
         // The error card needs the room: the name alone above it.
         const card = document.createElement('app-playback-diagnostic-panel');

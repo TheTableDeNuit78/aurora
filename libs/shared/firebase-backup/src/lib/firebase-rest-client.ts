@@ -514,6 +514,6 @@ const HASHED_SEGMENT = new RegExp(`^${BACKUP_HASH_PREFIX}[0-9a-f]{64}$`);
  * key — escaped again, it would name a place where nothing is (4.7) —, any
  * other text goes through `firebaseKey`.
  */
-export function pathKey(segment: string): string {
+function pathKey(segment: string): string {
     return HASHED_SEGMENT.test(segment) ? segment : firebaseKey(segment);
 }

@@ -212,16 +212,6 @@
                                 </span>
                             }
                         </div>
-                        <!-- Every French category hidden: the column says it
-                             at its top, which this phone does not show (4.64). -->
-                        @if (cats.notice?.(); as notice) {
-                            <ng-container
-                                *ngComponentOutlet="
-                                    notice.component;
-                                    inputs: notice.inputs
-                                "
-                            />
-                        }
                     }
                     @if (showcase.mode()) {
                         <!-- The tools in one box: on the PC it draws no box

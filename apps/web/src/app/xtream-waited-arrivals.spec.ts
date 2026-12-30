@@ -16,8 +16,6 @@ import {
 } from '@iptvnator/portal/shared/data-access';
 import {
     type HiddenTitle,
-    type PhoneNews,
-    PWA_CATALOG_RELOAD_GATE,
     XTREAM_DATA_SOURCE,
     XtreamApiService,
 } from '@iptvnator/portal/xtream/data-access';
@@ -28,10 +26,7 @@ import type {
     XtreamCatalogUpdateOutcome,
 } from '@iptvnator/shared/interfaces';
 import { Subject } from 'rxjs';
-import {
-    phoneArrivals,
-    waitedSearchesAfterUpdate,
-} from './xtream-daily-update';
+import { waitedSearchesAfterUpdate } from './xtream-daily-update';
 import {
     newEpisodesText,
     openNewEpisodesToast,
@@ -105,8 +100,6 @@ function toastBar() {
         dismissed: Subject<void>;
     }[] = [];
     const bar = {
-        /** Another message on screen: what a test puts there. */
-        _openedSnackBarRef: null as unknown,
         openFromComponent: jest.fn(
             (
                 _component: unknown,
@@ -743,12 +736,9 @@ describe('xtream-waited-arrivals', () => {
         let source: Record<
             | 'searchContent'
             | 'getAllPlaybackPositions'
-            | 'getContentByXtreamId'
-            | 'getPlaylist',
+            | 'getContentByXtreamId',
             jest.Mock
         >;
-        /** In the phone app: the film that plays, until its end. */
-        let film: Promise<void>;
         let api: { getSeriesInfo: jest.Mock };
         let router: { navigateByUrl: jest.Mock; navigate: jest.Mock };
         let followed: NewEpisodesService;
@@ -770,10 +760,8 @@ describe('xtream-waited-arrivals', () => {
         beforeEach(() => {
             localStorage.removeItem(NEW_EPISODES_STORAGE_KEY);
             bar = toastBar();
-            film = Promise.resolve();
             // « Dark », its first episode played, its date moved since.
             source = {
-                getPlaylist: jest.fn().mockResolvedValue(ACCOUNT),
                 searchContent: jest
                     .fn()
                     .mockResolvedValue([{ title: 'Dune', type: 'movie' }]),
@@ -809,7 +797,6 @@ describe('xtream-waited-arrivals', () => {
                 providers: [
                     { provide: XTREAM_DATA_SOURCE, useValue: source },
                     { provide: XtreamApiService, useValue: api },
-                    { provide: PWA_CATALOG_RELOAD_GATE, useValue: () => film },
                     {
                         provide: LazySnackBar,
                         useValue: { resolve: async () => bar.bar },
@@ -998,135 +985,6 @@ describe('xtream-waited-arrivals', () => {
                     for (const name of names)
                         expect(said[key]).toContain(`{{${name}}}`);
             }
-        });
-
-        /**
-         * 4.47: the same two after the updates the phone makes itself, found
-         * in the lists it keeps (`PHONE_ARRIVALS`, `provider-arrivals`): the
-         * session's hold nothing on the Home alone.
-         */
-        describe('in the phone app (4.47)', () => {
-            const NEWS: PhoneNews = {
-                playlistId: 'a',
-                types: ['movie', 'series'],
-            };
-            const DUNE = { title: 'Dune', type: 'movie' };
-            let kept: { search: jest.Mock; series: jest.Mock };
-            let waited: WaitedSearchesService;
-            const check = (...news: PhoneNews[]) =>
-                TestBed.runInInjectionContext(phoneArrivals)(news, kept);
-            const turns = async () => {
-                for (let turn = 0; turn < 5; turn++) await settle();
-            };
-            const waitFor = (term: string) =>
-                waited.wait({
-                    term,
-                    playlistId: 'a',
-                    types: ['movie'],
-                    excludeHidden: false,
-                });
-
-            beforeEach(() => {
-                source.searchContent.mockResolvedValue([]);
-                source.getContentByXtreamId.mockResolvedValue(null);
-                const dark = { title: 'Dark', category_id: 5, added: '200' };
-                kept = {
-                    search: jest.fn(async () => new Map([['dune', [DUNE]]])),
-                    series: jest.fn(async () => new Map([[7, dark]])),
-                };
-                waited = TestBed.inject(WaitedSearchesService);
-            });
-
-            it('both found in the lists it keeps, read once for all; « Voir » opens the sheet, nothing of it in memory', async () => {
-                waitFor('alien');
-                await check(NEWS);
-                expect(kept.search.mock.calls).toEqual([
-                    [
-                        NEWS,
-                        [
-                            expect.objectContaining({ term: 'alien' }),
-                            expect.objectContaining({ term: 'dune' }),
-                        ],
-                    ],
-                ]);
-                expect(kept.series.mock.calls).toEqual([['a', new Set([7])]]);
-                expect(api.getSeriesInfo).toHaveBeenCalledTimes(1);
-
-                await turns();
-                expect(texts()).toEqual([`${WAIT}.ARRIVED_ONE|Dune|dune`]);
-                bar.toasts[0].dismissed.next();
-                await turns();
-                expect(texts()[1]).toBe(`${NEW}.ONE|Dark|1|3|1`);
-                bar.toasts[1].action.next();
-                await turns();
-                expect(router.navigate).toHaveBeenCalledWith(
-                    ['/workspace', 'xtreams', 'a', 'series', '5', '7'],
-                    { state: undefined }
-                );
-            });
-
-            it('nothing is read for what the lists that came cannot bring', async () => {
-                await check({ playlistId: 'a', types: ['live'] });
-                await check({ playlistId: 'b', types: ['movie'] });
-                expect(kept.search).not.toHaveBeenCalled();
-                expect(source.getAllPlaybackPositions).not.toHaveBeenCalled();
-            });
-
-            it('written before it is said, never over a film; not seen, said at the next opening', async () => {
-                let over: () => void = () => undefined;
-                film = new Promise((resolve) => (over = resolve));
-                await check(NEWS);
-                await turns();
-                expect(waited.find('a', 'dune')?.arrived?.title).toBe('Dune');
-                expect(followed.unsaid()).toHaveLength(1);
-                expect(texts()).toEqual([]);
-                over();
-                await turns();
-                expect(texts()).toHaveLength(1);
-            });
-
-            it('what an earlier opening found is said again, nothing read', async () => {
-                waited.arrive('a', 'dune', { at: 2, title: 'Dune', count: 1 });
-                await check();
-                await turns();
-                expect(texts()).toEqual([`${WAIT}.ARRIVED_ONE|Dune|dune`]);
-                expect(kept.search).not.toHaveBeenCalled();
-            });
-
-            it('« à jour » of « Préparer » stays its whole time', async () => {
-                const gone = new Subject<void>();
-                bar.bar._openedSnackBarRef = { afterDismissed: () => gone };
-                await check(NEWS);
-                await turns();
-                expect(texts()).toEqual([]);
-                bar.bar._openedSnackBarRef = null;
-                gone.next();
-                await turns();
-                expect(texts()).toHaveLength(1);
-            });
-
-            it('two updates: one message at a time', async () => {
-                const films: PhoneNews = { playlistId: 'a', types: ['movie'] };
-                await check(films);
-                await turns();
-                waitFor('alien');
-                kept.search.mockResolvedValue(
-                    new Map([['alien', [{ title: 'Alien', type: 'movie' }]]])
-                );
-                await check(films);
-                await turns();
-                expect(texts()).toHaveLength(1);
-                bar.toasts[0].dismissed.next();
-                await turns();
-                expect(texts()[1]).toBe(`${WAIT}.ARRIVED_ONE|Alien|alien`);
-            });
-
-            it('lists that cannot be read: he still waits, the rest goes on', async () => {
-                kept.search.mockRejectedValue(new Error('No list to look in'));
-                await check(NEWS);
-                expect(waited.find('a', 'dune')?.arrived).toBeUndefined();
-                expect(followed.unsaid()).toHaveLength(1);
-            });
         });
     });
 });

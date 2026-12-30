@@ -258,11 +258,9 @@ test.describe('@telephone les chaînes du Direct, téléphone tenu debout', () =
 
         const logo = premiere.locator('.channel-tile-logo img');
         await expect(logo).toHaveClass(/is-loaded/);
-        await expect
-            .poll(() =>
-                logo.evaluate((image: HTMLImageElement) => image.naturalWidth)
-            )
-            .toBeGreaterThan(0);
+        expect(
+            await logo.evaluate((image: HTMLImageElement) => image.naturalWidth)
+        ).toBeGreaterThan(0);
         expect(demandesALAncien).toEqual([]);
     });
 });

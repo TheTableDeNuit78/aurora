@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.scss b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.scss
+index 32474e8e4..05df2b7f1 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.scss
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.scss
+@@ -218,7 +218,7 @@
+     .workspace-shell.sheet-under-bar
+         .workspace-body.has-back
+         .workspace-content {
+-        --workspace-sheet-top: calc(56px + env(safe-area-inset-top, 0px));
++        --workspace-sheet-top: 56px;
+     }
+ 
+     .workspace-shell.content-under-bar,

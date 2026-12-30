@@ -21,7 +21,6 @@ import type {
     AccountTakeoverChoice,
     FirebaseBackupSignIn,
     FirebaseBackupStatus,
-    OtherPlayerPlace,
     OtherPlayerRequest,
     ElectronBridgeFavoriteReorderUpdate,
     XtreamFavoriteRemovalRef,
@@ -741,14 +740,6 @@ const electronApi: ElectronBridgeApi = {
     listOtherPlayers: () => ipcRenderer.invoke('OTHER_PLAYER:LIST'),
     openInOtherPlayer: (request: OtherPlayerRequest) =>
         ipcRenderer.invoke('OTHER_PLAYER:OPEN', request),
-    onOtherPlayerPlace: (callback: (place: OtherPlayerPlace) => void) => {
-        const handler = (
-            _event: Electron.IpcRendererEvent,
-            place: OtherPlayerPlace
-        ) => callback(place);
-        ipcRenderer.on('OTHER_PLAYER:PLACE', handler);
-        return () => ipcRenderer.off('OTHER_PLAYER:PLACE', handler);
-    },
     xtreamRequest: (payload: {
         userAgent?: string;
         probe?: SourceProbeContext;

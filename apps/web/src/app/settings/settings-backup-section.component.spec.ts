@@ -1,14 +1,8 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import type { PlaylistBackupImportSummary } from '@iptvnator/services/playlist-backup';
 import { TOUCH_PHONE_MEDIA } from '@iptvnator/workspace/shell/util';
 import { SettingsBackupSectionComponent } from './settings-backup-section.component';
-import {
-    SIGNED_IN,
-    makeBridge,
-    status,
-} from './test-stubs/firebase-backup-bridge.stub';
 
 describe('SettingsBackupSectionComponent export availability', () => {
     it.each([true, false])(
@@ -482,22 +476,29 @@ describe('SettingsBackupSectionComponent — the Firebase card offers its import
         delete host.electron;
     });
 
-    async function render(
-        electron: unknown = {
-            firebaseBackupStatus: jest.fn(() => Promise.resolve(status())),
+    async function render() {
+        host.electron = {
+            firebaseBackupStatus: jest.fn(() =>
+                Promise.resolve({
+                    configured: false,
+                    state: 'off',
+                    lastSuccessAt: null,
+                    lastError: null,
+                    apiKey: null,
+                    databaseUrl: null,
+                    email: null,
+                })
+            ),
             firebaseBackupConnect: jest.fn(),
             firebaseBackupDisconnect: jest.fn(),
             firebaseBackupSendNow: jest.fn(),
             firebaseBackupImportConnection: jest.fn(),
-        }
-    ) {
-        host.electron = electron;
+        };
         await TestBed.configureTestingModule({
             imports: [
                 SettingsBackupSectionComponent,
                 TranslateModule.forRoot(),
             ],
-            providers: [provideRouter([])],
         }).compileComponents();
         const fixture = TestBed.createComponent(SettingsBackupSectionComponent);
         fixture.componentRef.setInput('playlistDeleteSummary', {
@@ -561,86 +562,5 @@ describe('SettingsBackupSectionComponent — the Firebase card offers its import
         expect(
             element.querySelector('[data-test="import-note"]')?.textContent
         ).toContain('SETTINGS.FIREBASE_BACKUP.IMPORT_NO_CONNECTION');
-    });
-
-    // The mobile app, 5.3 (Hugo, 30 Dec 2026 at 02:05): « Téléphone perdu ? »,
-    // under the card whose password cuts that phone off.
-    async function lostPhone(electron: unknown) {
-        const { element, settle } = await render(electron);
-        const find = (selector: string) =>
-            element.querySelector<HTMLElement>(selector);
-        const press = async (selector: string) => {
-            find(selector)?.click();
-            await settle();
-        };
-        const steps = () =>
-            Array.from(element.querySelectorAll('.lost-phone__step')).map(
-                (step) => step.getAttribute('data-test')
-            );
-        return { element, find, press, steps };
-    }
-    const TOGGLE = '[data-test="lost-phone-toggle"]';
-    const CHANGE = '[data-test="lost-phone-password"] button';
-
-    it('the phone lost: what to do, in order, once asked for; its password button leads to the card’s box', async () => {
-        const { bridge } = makeBridge(SIGNED_IN);
-        const { element, find, press, steps } = await lostPhone(bridge);
-        expect(
-            Array.from(element.querySelectorAll('[data-setting-id]')).map(
-                (row) => row.getAttribute('data-setting-id')
-            )
-        ).toEqual([
-            'import-export-data',
-            'firebase-backup-pc',
-            'lost-phone',
-            'remove-all-playlists',
-        ]);
-        expect(steps()).toEqual([]);
-
-        await press(TOGGLE);
-        expect(find(TOGGLE)?.getAttribute('aria-expanded')).toBe('true');
-        // The backup's password before the provider's, or the lost phone
-        // would be sent the new account.
-        expect(steps()).toEqual([
-            'lost-phone-lock',
-            'lost-phone-erase',
-            'lost-phone-password',
-            'lost-phone-provider',
-        ]);
-        expect(
-            Array.from(element.querySelectorAll('.lost-phone__step a')).map(
-                (link) => link.getAttribute('href')
-            )
-        ).toEqual([
-            'https://android.com/lock',
-            'https://www.android.com/find',
-            '/workspace/sources',
-        ]);
-
-        const OLD = '[data-test="old-password"]';
-        await press(CHANGE);
-        expect(find(OLD)).not.toBeNull();
-        expect(document.activeElement).toBe(find(OLD));
-        // The box is open already: the cursor comes back to it.
-        find(TOGGLE)?.focus();
-        await press(CHANGE);
-        expect(document.activeElement).toBe(find(OLD));
-
-        // Greyed as the card's own while it sends.
-        bridge.firebaseBackupSendNow.mockReturnValueOnce(
-            new Promise(() => undefined)
-        );
-        await press('[data-test="send-now"]');
-        expect((find(CHANGE) as HTMLButtonElement).disabled).toBe(true);
-    });
-
-    it('the phone lost, no backup on this PC: no password to change, the three others', async () => {
-        const { press, steps } = await lostPhone(makeBridge(status()).bridge);
-        await press(TOGGLE);
-        expect(steps()).toEqual([
-            'lost-phone-lock',
-            'lost-phone-erase',
-            'lost-phone-provider',
-        ]);
     });
 });

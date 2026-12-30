@@ -8,7 +8,6 @@ import {
     resetHostConnectivityGuard,
     XTREAM_NEW_TITLES_KEYS,
     XTREAM_NEW_TITLES_TOAST_MS,
-    XTREAM_NEW_TITLES_URL,
     xtreamNewTitlesText,
 } from '@iptvnator/services';
 import {
@@ -17,6 +16,12 @@ import {
     type PlaylistMeta,
 } from '@iptvnator/shared/interfaces';
 import { pcCatalogueUrl } from './pc-catalogue-url';
+
+/**
+ * `XTREAM_CATALOG_SORT_STATE` of `@iptvnator/portal/xtream/feature`, kept equal
+ * by the spec: written here, those screens stay out of this one's code.
+ */
+const CATALOG_SORT_STATE = 'xtreamCatalogSort';
 
 /**
  * Whether « Préparer » asks the provider itself: in the phone app, for an
@@ -77,7 +82,10 @@ export class PhonePrepareService {
         }
     }
 
-    /** « Voir » opens the page of these titles, as on the PC (4.68). */
+    /**
+     * « Voir » opens Films, or Séries when only series came, the newest first:
+     * the PC's page of new titles reads its database, which a phone has not.
+     */
     private sayUpdated(
         account: PlaylistMeta,
         movies: number,
@@ -99,7 +107,15 @@ export class PhonePrepareService {
                 () =>
                     void this.injector
                         .get(Router)
-                        .navigateByUrl(XTREAM_NEW_TITLES_URL)
+                        .navigate(
+                            [
+                                '/workspace',
+                                'xtreams',
+                                account._id,
+                                movies > 0 ? 'vod' : 'series',
+                            ],
+                            { state: { [CATALOG_SORT_STATE]: 'date-desc' } }
+                        )
             );
     }
 

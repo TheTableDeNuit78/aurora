@@ -1,26 +1,16 @@
 import { DestroyRef, inject, Injectable, signal } from '@angular/core';
 import {
     AURORA_LISTS_TAKEN_EVENT,
-    AURORA_OWN_LISTS_EVENT,
     AURORA_WAITED_SEARCHES_STORAGE_KEY,
 } from '@iptvnator/shared/interfaces';
 
 /**
  * Where the searches he waits for are kept, on this computer; its backup
- * merges them with his other devices' (`apps/web/src/app/backup-lists.ts`).
+ * keeps them (`apps/web/src/app/backup-lists.ts`).
  */
 export const WAITED_SEARCHES_STORAGE_KEY = AURORA_WAITED_SEARCHES_STORAGE_KEY;
 /** The old app kept fifty at most; the oldest goes first. */
 export const WAITED_SEARCHES_LIMIT = 50;
-/** The searches stopped it still tells his other devices, the latest ones. */
-const STOPPED_LIMIT = 500;
-
-/** The trace of « Ne plus attendre », beside the searches kept. */
-interface StoppedSearch {
-    readonly gone: string;
-    readonly playlistId: string;
-    readonly at: number;
-}
 
 /** What arrived for a waited search: the first title found, and how many. */
 export interface WaitedArrival {
@@ -69,15 +59,14 @@ const keyOf = (search: WaitedSearch): string =>
  */
 @Injectable({ providedIn: 'root' })
 export class WaitedSearchesService {
-    private stopped: readonly StoppedSearch[] = [];
-    private readonly items = signal(this.read());
+    private readonly items = signal<readonly WaitedSearch[]>(readStored());
     readonly searches = this.items.asReadonly();
     /** The arrivals already said in this session: once per launch. */
     private readonly said = new Set<string>();
 
     constructor() {
-        // The backup changed the list, this service already there.
-        const again = () => this.items.set(this.read());
+        // A new PC took its list from the backup, this service already there.
+        const again = () => this.items.set(readStored());
         window.addEventListener(AURORA_LISTS_TAKEN_EVENT, again);
         inject(DestroyRef).onDestroy(() =>
             window.removeEventListener(AURORA_LISTS_TAKEN_EVENT, again)
@@ -99,35 +88,24 @@ export class WaitedSearchesService {
     ): void {
         const term = search.term.trim();
         if (!term || !search.playlistId) return;
-        const key = waitedSearchKey(search.playlistId, term);
-        const isIt = ({ playlistId, gone }: StoppedSearch) =>
-            waitedSearchKey(playlistId, gone) === key;
-        // After what was last done to it, even by a clock ahead of ours.
-        const before =
-            this.find(search.playlistId, term)?.since ??
-            this.stopped.find(isIt)?.at ??
-            0;
         const kept: WaitedSearch = {
             term,
             playlistId: search.playlistId,
             types: [...search.types],
             excludeHidden: search.excludeHidden,
-            since: Math.max(now, before + 1),
+            since: now,
         };
-        this.stopped = this.stopped.filter((stopped) => !isIt(stopped));
+        const key = keyOf(kept);
         this.write([
             kept,
             ...this.items().filter((item) => keyOf(item) !== key),
         ]);
     }
 
-    /** « Ne plus attendre », on his other devices too: it leaves a trace. */
-    stop(playlistId: string, term: string, now = Date.now()): void {
-        const item = this.find(playlistId, term);
-        if (!item) return;
-        const at = Math.max(now, item.since + 1);
-        this.stopped = [{ gone: item.term, playlistId, at }, ...this.stopped];
-        this.write(this.items().filter((other) => other !== item));
+    /** « Ne plus attendre ». */
+    stop(playlistId: string, term: string): void {
+        const key = waitedSearchKey(playlistId, term);
+        this.write(this.items().filter((item) => keyOf(item) !== key));
     }
 
     /** Found: kept with its arrival, not seen yet. */
@@ -178,25 +156,14 @@ export class WaitedSearchesService {
         return unsaid;
     }
 
-    private read(): readonly WaitedSearch[] {
-        const saved = readStored();
-        this.stopped = saved.filter(isStopped);
-        return saved
-            .map(readOne)
-            .filter((item): item is WaitedSearch => item !== null)
-            .slice(0, WAITED_SEARCHES_LIMIT);
-    }
-
     private write(searches: readonly WaitedSearch[]): void {
         const kept = searches.slice(0, WAITED_SEARCHES_LIMIT);
         this.items.set(kept);
-        this.stopped = this.stopped.slice(0, STOPPED_LIMIT);
         try {
             localStorage.setItem(
                 WAITED_SEARCHES_STORAGE_KEY,
-                JSON.stringify([...kept, ...this.stopped])
+                JSON.stringify(kept)
             );
-            window.dispatchEvent(new Event(AURORA_OWN_LISTS_EVENT));
         } catch {
             // A storage that refuses keeps them for this session only.
         }
@@ -239,22 +206,16 @@ function readOne(value: unknown): WaitedSearch | null {
     };
 }
 
-function isStopped(value: unknown): value is StoppedSearch {
-    const item = value as Partial<StoppedSearch> | null;
-    return (
-        !!item &&
-        typeof item.gone === 'string' &&
-        typeof item.playlistId === 'string' &&
-        typeof item.at === 'number'
-    );
-}
-
-function readStored(): readonly unknown[] {
+function readStored(): readonly WaitedSearch[] {
     try {
         const parsed: unknown = JSON.parse(
             localStorage.getItem(WAITED_SEARCHES_STORAGE_KEY) ?? '[]'
         );
-        return Array.isArray(parsed) ? parsed : [];
+        if (!Array.isArray(parsed)) return [];
+        return parsed
+            .map(readOne)
+            .filter((item): item is WaitedSearch => item !== null)
+            .slice(0, WAITED_SEARCHES_LIMIT);
     } catch {
         return [];
     }

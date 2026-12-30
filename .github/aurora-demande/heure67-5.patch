@@ -1,0 +1,13 @@
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.scss b/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.scss
+index 01efe66df..51dc6a52c 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.scss
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.scss
+@@ -78,7 +78,7 @@ $violet: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
+         }
+ 
+         .catalog-showcase-lead {
+-            margin-inline: -16px;
++            margin-inline: 0;
+         }
+     }
+ 

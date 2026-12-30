@@ -6,17 +6,14 @@ import {
     asHead,
     keyOf,
     ROWS_PER_PART,
-    sourceOf,
     type KeptHead,
 } from './provider-catalog-head';
 import type { XtreamCachedContentItem } from './pwa-cached-content';
 import {
     PWA_CATALOG_OBJECT_STORE,
     notePwaCatalogWritten,
-    type PwaCatalogStore,
 } from './pwa-catalog-cache';
 import { normalizePwaCatalogContent } from './pwa-content-metadata';
-import type { PwaXtreamDataSource } from './pwa-xtream-data-source';
 import type { XtreamContentItem } from './xtream-data-source.interface';
 
 // How the lists kept on the phone are read and written, a head then its parts;
@@ -74,25 +71,6 @@ export function readKept(
             }
         };
     });
-}
-
-/**
- * The lists kept on this phone, part by part, for who keeps none of their rows
- * (3.51, `pwa-kept-title-match`). `null`: none, or another provider's.
- */
-export async function readProviderLists(
-    owner: Pick<PwaXtreamDataSource, 'getPlaylist'>,
-    store: PwaCatalogStore,
-    playlistId: string,
-    type: AuroraCatalogType,
-    take: TakeKeptRows
-): Promise<Pick<KeptHead, 'savedAt' | 'categories'> | null> {
-    const [database, playlist] = await Promise.all([
-        store.open?.(),
-        owner.getPlaylist(playlistId),
-    ]);
-    if (!database || !playlist) return null;
-    return readKept(database, playlistId, type, sourceOf(playlist), take);
 }
 
 /**

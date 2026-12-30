@@ -95,7 +95,7 @@
                     />
                 }
             }
-            @if (isM3uImport() && offersGuide()) {
+            @if (isM3uImport() && epgEnabled()) {
                 <div class="apd-epg-option">
                     <mat-checkbox
                         [checked]="autoImportEpg()"

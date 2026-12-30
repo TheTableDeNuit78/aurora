@@ -179,9 +179,8 @@
     </section>
 
     <!-- The settings page's form always has it (SettingsFormFacade); the app
-         on the PC and the phone's alone run the update, so only they show the
-         row, each with a choice of its own (4.43). -->
-    @if (supportsXtreamUpdatePeriod() && form().get(updatePeriodSetting)) {
+         on the PC alone runs the update, so only it shows the row. -->
+    @if (supportsXtreamUpdatePeriod() && form().get('xtreamUpdatePeriod')) {
         <section
             class="settings-section"
             data-test-id="xtream-update-period-setting"
@@ -203,11 +202,8 @@
                         </h4>
                         <p id="xtream-update-period-description">
                             {{
-                                phoneOwnApp
-                                    ? ('SETTINGS.XTREAM_UPDATE_PERIOD_DESCRIPTION_PHONE'
-                                      | translate)
-                                    : ('SETTINGS.XTREAM_UPDATE_PERIOD_DESCRIPTION'
-                                      | translate)
+                                'SETTINGS.XTREAM_UPDATE_PERIOD_DESCRIPTION'
+                                    | translate
                             }}
                         </p>
                     </div>
@@ -218,7 +214,7 @@
                             subscriptSizing="dynamic"
                         >
                             <mat-select
-                                [formControlName]="updatePeriodSetting"
+                                formControlName="xtreamUpdatePeriod"
                                 aria-labelledby="xtream-update-period-label"
                                 aria-describedby="xtream-update-period-description"
                                 data-test-id="select-xtream-update-period"

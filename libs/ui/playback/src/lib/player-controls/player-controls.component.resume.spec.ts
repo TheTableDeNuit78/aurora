@@ -254,11 +254,6 @@ describe('PlayerControlsComponent — « Recommencer depuis le début » (C143 a
         };
         const originalResizeObserver = page.ResizeObserver;
         const FILM = 'http://provider.test/movie/film.mkv';
-        const CONTENT = {
-            playlistId: 'a',
-            contentXtreamId: 42,
-            contentType: 'vod' as const,
-        };
         const tell = jest.fn();
 
         beforeEach(() => {
@@ -287,7 +282,6 @@ describe('PlayerControlsComponent — « Recommencer depuis le début » (C143 a
                         resolvedPlayback: signal({
                             streamUrl: FILM,
                             title: 'Fight Club',
-                            contentInfo: CONTENT,
                         }),
                     },
                 },
@@ -340,42 +334,15 @@ describe('PlayerControlsComponent — « Recommencer depuis le début » (C143 a
             expect(find('player-sound-unread')).not.toBeNull();
         });
 
-        it('« Ouvrir dans un autre lecteur »: its address, its title, its second; that player closed, this one goes on from there', async () => {
-            const { find, play, refresh, commands, fixture } =
-                await silentFilm();
+        it('« Ouvrir dans un autre lecteur »: its address, its title, its second', async () => {
+            const { find, play, refresh } = await silentFilm();
             play();
             find('player-open-elsewhere')?.click();
             refresh();
-            const handed = {
-                url: FILM,
-                content: CONTENT,
-                startSeconds: 5025,
-                durationSeconds: 7200,
-            };
-            const said = JSON.stringify(handed);
             expect(
                 tell.mock.calls.filter(([order]) => order === 'openExternal')
-            ).toEqual([['openExternal', FILM, 'Fight Club', 5025, said]]);
+            ).toEqual([['openExternal', FILM, 'Fight Club', 5025]]);
             expect(find('player-sound-unread')).toBeNull();
-
-            const closed = (film: string, seconds: number, openMs = 0) =>
-                window.dispatchEvent(
-                    new CustomEvent('aurora:app', {
-                        detail: {
-                            order: 'otherPlayerClosed',
-                            args: [film, seconds, 0, 0, openMs],
-                        },
-                    })
-                );
-            closed(JSON.stringify({ ...handed, url: 'http://other' }), 6000);
-            expect(commands.seekTo).not.toHaveBeenCalled();
-            closed(said, 6000);
-            // Played to its end there: « Vu », and nothing that follows starts.
-            closed(said, 0, 2_200_000);
-            expect(commands.seekTo.mock.calls).toEqual([[6000], [6840]]);
-            fixture.destroy();
-            closed(said, 6100);
-            expect(commands.seekTo).toHaveBeenCalledTimes(2);
         });
     });
 

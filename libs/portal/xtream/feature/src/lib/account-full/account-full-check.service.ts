@@ -195,21 +195,6 @@ export class AccountFullCheckService {
     }
 
     /**
-     * 5-ACCUEIL-LIRE-UN-FILM-DE-LA-VITRINE-129MS-F4: the film of a button
-     * going down. `true`: the account read ahead has a free place, taken
-     * there and then — that read lets no other start go. It asks and waits
-     * for nothing: `false` leaves the click to {@link beforeStart}.
-     */
-    takesKnownPlace(playlist: AccountFullPlaylist, streamUrl: string): boolean {
-        const account = { ...playlist, _id: playlist.id };
-        return (
-            isXtreamAccountStreamUrl(streamUrl, account) &&
-            !this.holds(account) &&
-            this.startsOnKnown(account)
-        );
-    }
-
-    /**
      * A player of this app reads from this account now: a new title takes its
      * place, so a zap never waits for the provider (Direct asks this first,
      * synchronously). Not one whose film the provider cut: its place went to

@@ -230,28 +230,20 @@ function retirablePinKeys(keys: PinKeySets): string[] {
 }
 
 /**
- * The full pinned-play errand: wait for the pin, then for the discovery that
- * brings its row, confirm this film still owns the screen, and start it.
+ * The full pinned-play errand: wait out a discovery still in flight, confirm
+ * this film still owns the screen, then start the pinned source.
  *
- * Both waits matter: answering before the pin is read would make a persisted
- * preference lose to worker latency, and its row only comes WITH discovery.
- * So does the re-check after them, because the user can navigate across them.
- *
- * Without a pin nothing in that list can start: « Play » leaves as soon as
- * the pin is known absent, never after the search of every other copy
- * (5-ACCUEIL-LIRE-UN-FILM-DE-LA-VITRINE-129MS-F4).
+ * The wait matters — the pin arrives WITH discovery, so answering before the
+ * lookup lands would make a persisted preference lose to worker latency — and
+ * so does the re-check after it, because the user can navigate across it.
  */
 export async function startPinnedSource(
     deps: Omit<PinnedPlayDeps, 'pinnedSourceId'> & {
-        pinInFlight: Promise<VodSourcePin | null> | null;
         loadInFlight: Promise<void> | null;
         pinnedSourceId: () => string | null;
     }
 ): Promise<PinnedPlayOutcome> {
-    // The controller's own: pinned since, or read under an earlier key.
-    if ((await deps.pinInFlight) || deps.controller.pinnedSourceId()) {
-        await deps.loadInFlight;
-    }
+    await deps.loadInFlight;
     if (!deps.isCurrent()) {
         return 'superseded';
     }

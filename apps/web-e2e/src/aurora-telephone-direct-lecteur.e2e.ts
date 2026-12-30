@@ -116,34 +116,6 @@ async function changerDeChaine(
 }
 
 /**
- * Un vrai doigt qui glisse sur l'image, par ces points (fractions de sa
- * largeur) ; `tenu` se vérifie le doigt encore posé, avant qu'il se ramène.
- */
-async function glisser(
-    page: Page,
-    [depart, ...points]: readonly number[],
-    tenu?: () => Promise<void>,
-    ramene: readonly number[] = []
-): Promise<void> {
-    const b = await boite(lecteur(page).locator('video'));
-    const doigt = await page.context().newCDPSession(page);
-    const envoyer = (type: 'touchStart' | 'touchMove', x: number) =>
-        doigt.send('Input.dispatchTouchEvent', {
-            type,
-            touchPoints: [{ x: b.x + b.width * x, y: b.y + b.height * 0.3 }],
-        });
-    await envoyer('touchStart', depart);
-    for (const x of points) await envoyer('touchMove', x);
-    await tenu?.();
-    for (const x of ramene) await envoyer('touchMove', x);
-    await doigt.send('Input.dispatchTouchEvent', {
-        type: 'touchEnd',
-        touchPoints: [],
-    });
-    await doigt.detach();
-}
-
-/**
  * Sur la carte d'une chaîne tombée : la chaîne d'avant, « Réessayer », celle
  * d'après, sur une ligne, tout entières dans l'écran, à la taille d'un doigt.
  */
@@ -245,59 +217,6 @@ async function lEmissionEnCours(page: Page) {
     expect(entre).toBeLessThan(20);
 }
 
-/** La rangée du haut ramenée d'un toucher sur l'image, si elle s'est cachée. */
-async function rangeeDuHaut(page: Page): Promise<void> {
-    const haut = page.locator('.live-player-phone__top');
-    await expect(async () => {
-        const classes = (await haut.getAttribute('class')) ?? '';
-        if (classes.includes('live-player-phone__top--hidden')) {
-            const b = await boite(lecteur(page).locator('video'));
-            await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height * 0.3);
-        }
-        await expect(haut).not.toHaveClass(/__top--hidden/, {
-            timeout: 1_000,
-        });
-    }).toPass({ timeout: 15_000 });
-}
-
-/**
- * 4.58 : le nom d'une émission touché ouvre sa fiche, celle du PC : le même
- * nom, l'heure et le résumé ; fermée, la même chaîne joue encore, en grand.
- */
-async function laFiche(
-    page: Page,
-    laquelle: 'now' | 'next',
-    image: string
-): Promise<void> {
-    const nom = page.locator(`[data-testid="live-player-phone-${laquelle}"]`);
-    const fiche = page.locator('.epg-programme-dialog-panel');
-    await page
-        .locator('video')
-        .evaluate((video) => video.setAttribute('data-avant-la-fiche', ''));
-    // `soft` jusqu'à l'image : le code d'avant y arrive aussi, puis tombe.
-    await expect
-        .soft(async () => {
-            await rangeeDuHaut(page);
-            await nom.tap({ timeout: 1_500 });
-            await expect(fiche).toBeVisible({ timeout: 1_500 });
-        })
-        .toPass({ timeout: 15_000 });
-    await expect.soft(fiche.locator('.epg-dialog__desc')).not.toBeEmpty();
-    if (!(await fiche.isVisible())) await rangeeDuHaut(page);
-    await pictureForCase(page, image);
-    await expect(fiche).toBeVisible();
-    // Attendu, pas lu une seule fois à l'ouverture de la fiche.
-    const ligneDuTitre = fiche.locator('.epg-dialog__title');
-    await expect(ligneDuTitre).toHaveText(/\S/);
-    const titre = (await ligneDuTitre.textContent())?.trim() ?? '';
-    await expect(nom).toContainText(titre);
-    await fiche.locator('.epg-dialog__close').tap();
-    await expect(fiche).toHaveCount(0);
-    await expect(lecteur(page)).not.toHaveClass(/live-player-phone--mini/);
-    await expect(page.locator('video')).toHaveCount(1);
-    await expect(page.locator('video[data-avant-la-fiche]')).toHaveCount(1);
-}
-
 /** Le lecteur couvre tout l'écran, barres comprises. */
 async function toutLEcran(
     page: Page,
@@ -365,7 +284,6 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
                 path: testInfo.outputPath('direct-emission-en-cours.png'),
             });
             await lEmissionEnCours(page);
-            await laFiche(page, 'now', 'tel-direct-fiche-emission');
             // La page du PC n'est plus là : ni la colonne, ni le guide.
             await expect(
                 page.locator('app-live-stream-layout .sidebar')
@@ -452,40 +370,10 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
             const jouee = await nom.innerText();
             await changerDeChaine(page, 'after');
             await expect(nom).not.toHaveText(jouee);
-            const suivante = await nom.innerText();
             await toutLEcran(page, DEBOUT);
             await expect(page.locator('video')).toHaveCount(1);
             await changerDeChaine(page, 'before');
             await expect(nom).toHaveText(jouee);
-
-            // Le doigt glissé (4.25, C720 A) : avant de lâcher, le nom de la
-            // chaîne visée et son émission, ceux de sa tuile, sur une ligne ;
-            // ramené, il ne change rien.
-            const bulle = lecteur(page).locator('.player-controls__feedback');
-            const emission = tuiles(page)
-                .filter({ has: page.getByText(suivante, { exact: true }) })
-                .locator('.channel-tile-now-title');
-            const nommee = async () => {
-                // Tenue par le doigt : elle ne s'efface pas.
-                await expect(bulle).toHaveCSS('animation-name', 'none');
-                await pictureForCase(page, 'glisser-chaine-telephone');
-                await expect(bulle.locator('span')).toHaveText(suivante);
-                await expect(bulle.locator('small')).toHaveText(
-                    await emission.allTextContents()
-                );
-                const place = await boite(bulle);
-                expect(place.x).toBeGreaterThanOrEqual(0);
-                expect(place.x + place.width).toBeLessThanOrEqual(DEBOUT.width);
-                expect(place.height).toBeLessThan(50);
-            };
-            await glisser(page, [0.7, 0.5, 0.3], nommee, [0.5, 0.68]);
-            await expect(bulle).toHaveCount(0);
-            await expect(nom).toHaveText(jouee);
-            await glisser(page, [0.7, 0.5, 0.3]);
-            await expect(nom).toHaveText(suivante);
-            await glisser(page, [0.3, 0.5, 0.7]);
-            await expect(nom).toHaveText(jouee);
-            await expect(page.locator('video')).toHaveCount(1);
 
             // Couché : tout l'écran, ‹ et le nom sur une seule ligne. Couchées,
             // les chaînes disent « Tourne ton téléphone » : la chaîne s'est
@@ -505,7 +393,19 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
             ).toBeLessThan(4);
 
             // L'émission et « Ensuite » à la suite du nom, sur sa ligne (3.35).
-            await rangeeDuHaut(page);
+            const haut = page.locator('.live-player-phone__top');
+            await expect(async () => {
+                const classes = (await haut.getAttribute('class')) ?? '';
+                if (classes.includes('live-player-phone__top--hidden')) {
+                    await page.touchscreen.tap(
+                        COUCHE.width / 2,
+                        COUCHE.height * 0.3
+                    );
+                }
+                await expect(haut).not.toHaveClass(/__top--hidden/, {
+                    timeout: 1_000,
+                });
+            }).toPass({ timeout: 15_000 });
             const emissions = page.locator(
                 '[data-testid="live-player-phone-guide"]'
             );
@@ -515,7 +415,6 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
             await page.screenshot({
                 path: test.info().outputPath('direct-couche-emission.png'),
             });
-            await laFiche(page, 'next', 'tel-direct-fiche-suivante');
         });
 
         // DEFAUT-LISTE-CHAINES-PERDUE-AU-RETOUR (24 déc. 2026) : les chaînes

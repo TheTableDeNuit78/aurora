@@ -399,15 +399,6 @@ export class SettingsFirebaseBackupComponent implements OnInit {
     }
 
     /**
-     * « Changer le mot de passe » asked under this card (« Téléphone perdu ? »):
-     * the cursor in the box, already open or not, which brings it into view.
-     */
-    leadToPassword(): void {
-        this.askPassword('change');
-        this.afterNextRenderOn('old-password', (field) => field.focus());
-    }
-
-    /**
      * Closed by « Annuler », Échap (both greyed during a command) or a change
      * done: the focus back on « Changer le mot de passe » — « Mot de passe
      * oublié ? » when the fields are back —, unless elsewhere.

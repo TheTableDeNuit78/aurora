@@ -39,8 +39,6 @@ import {
     type VodMoreMenuSection,
 } from '@iptvnator/ui/components';
 import { OtherPlayerService } from '../other-player/other-player.service';
-import { knownDurationOf } from '../xtream-known-duration';
-import { xtreamSeen } from '../xtream-recent-history';
 import type { XtreamSerieDetailsView } from './serial-details-playback.service';
 
 interface SerialDetailsMenuBindings {
@@ -294,10 +292,6 @@ export class SerialDetailsMenuService {
             quickStart.kind === 'resume'
                 ? { startTime: quickStart.position.positionSeconds }
                 : {}),
-            ...knownDurationOf(
-                quickStart.position?.durationSeconds,
-                episode.info
-            ),
             contentInfo,
         };
     }
@@ -316,8 +310,7 @@ export class SerialDetailsMenuService {
             episode.season,
             episode.episode_num
         );
-        const info = this.bindings()?.selectedItem()?.info;
-        const series = info?.name?.trim();
+        const series = this.bindings()?.selectedItem()?.info?.name?.trim();
         return this.otherPlayer.open(
             this.xtreamStore.currentPlaylist(),
             {
@@ -326,7 +319,6 @@ export class SerialDetailsMenuService {
                     ? [series, code].filter(Boolean).join(' ')
                     : playback.title,
             },
-            xtreamSeen(info),
             () => !this.gone && this.seriesId() === seriesId
         );
     }

@@ -100,11 +100,10 @@ export async function readHeardOfTheDay(
         await quiet();
         // The Wi-Fi may have gone during a whole film.
         if (!isDue(uid)) return;
-        const known = readHeardPlaces(uid);
-        const { places } = known;
+        const { places } = readHeardPlaces(uid);
         keepHeardPlaces(uid, {
-            ...known,
             askedAt: Date.now() - DAY_MS + AGAIN_MS,
+            places,
         });
         const client = new FirebaseRestClient(address, {
             timeoutMs: READ_TIMEOUT_MS,
@@ -134,18 +133,18 @@ export async function readHeardOfTheDay(
                         if (!before || before.t < title.t)
                             heard.set(key, title);
                     }
-            const all = keepHeard(account._id, own && heard);
-            if (all.changed) changed = true;
+            const known = keepHeard(account._id, own && heard);
+            if (known.changed) changed = true;
             const listen = await source.listenToNewTitles(
                 account._id,
-                all.titles,
+                known.titles,
                 (entries) => {
                     if (noteListened(account._id, entries)) changed = true;
                 }
             );
             if (listen) listenings.push(listen);
         }
-        keepHeardPlaces(uid, { ...known, askedAt: Date.now() });
+        keepHeardPlaces(uid, { askedAt: Date.now(), places });
     } catch {
         // The titles he has stay; asked again in an hour.
     } finally {

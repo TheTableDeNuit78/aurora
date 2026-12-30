@@ -13,7 +13,6 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { WaitedSearchesService } from '@iptvnator/portal/shared/data-access';
 import { LazySnackBar, RuntimeCapabilitiesService } from '@iptvnator/services';
 import type { SearchFilters } from '@iptvnator/portal/xtream/data-access';
-import { phoneApp } from '@iptvnator/shared/interfaces';
 
 const WAIT_KEYS = 'PORTALS.SEARCH_VIEW.WAIT';
 /** Long enough to read « Tu seras prévenu… ». */
@@ -28,9 +27,8 @@ const ASKED_TOAST_MS = 4000;
  * attendre ». The search is kept with the account and the filters on screen:
  * what arrives is what this very search would show.
  *
- * Where Aurora updates the catalog itself, and so runs it again: on the PC
- * (`runXtreamDailyUpdate`) and in the phone app (4.47, `provider-arrivals`),
- * never in a browser. Its search found again — a waited title that
+ * On the PC only (Electron): the catalog updates that run it again live there
+ * (`runXtreamDailyUpdate`). Its search found again — a waited title that
  * arrived, searched by hand — is seen: no toast for it at the next launch.
  */
 @Component({
@@ -132,9 +130,8 @@ export class SearchWaitComponent {
 
     protected readonly keys = WAIT_KEYS;
     private readonly waited = inject(WaitedSearchesService);
-    private readonly updatesItself =
-        inject(RuntimeCapabilitiesService).supportsXtreamSqliteDataSource ||
-        phoneApp() !== null;
+    private readonly onPc = inject(RuntimeCapabilitiesService)
+        .supportsXtreamSqliteDataSource;
     private readonly snackBar = inject(LazySnackBar);
     private readonly translate = inject(TranslateService);
 
@@ -149,7 +146,7 @@ export class SearchWaitComponent {
     /** Shown with « Aucun résultat » (`SearchLayoutComponent.showNoResults`). */
     protected readonly offered = computed(
         () =>
-            this.updatesItself &&
+            this.onPc &&
             !!this.playlistId() &&
             this.term().trim().length >= this.minLength() &&
             this.results() === 0 &&

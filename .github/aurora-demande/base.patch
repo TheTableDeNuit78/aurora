@@ -1,316 +1,1021 @@
-diff --git a/apps/web/src/app/app.routes.spec.ts b/apps/web/src/app/app.routes.spec.ts
-index 8a6de051b..e5f27620c 100644
---- a/apps/web/src/app/app.routes.spec.ts
-+++ b/apps/web/src/app/app.routes.spec.ts
-@@ -264,20 +264,6 @@ describe('app routes', () => {
-         expect(route?.canActivate).toBeUndefined();
-     });
- 
--    // 6.4 (C633): in the phone app alone; elsewhere, an address like any
--    // other the app does not have.
--    it('opens an empty page for the night, outside the shell', () => {
--        const route = topLevelRoutes.find((r) => r.path === 'night');
--        expect(route?.children).toEqual([]);
--        expect(route?.loadComponent).toBeUndefined();
--        const [inPhoneApp] = (route?.canMatch ?? []) as (() => boolean)[];
--        const page = window as { AuroraPhone?: unknown };
--        expect(inPhoneApp()).toBe(false);
--        page.AuroraPhone = {};
--        expect(inPhoneApp()).toBe(true);
--        delete page.AuroraPhone;
--    });
--
-     // The old Aurora's Films showcase (Hugo, 17 Nov 2026 at 13:22: "films
-     // on garde comme l'ancien avec la vitrine"): loaded with Films, from the
-     // home page's chunk, only where the catalogue database can fill it.
-diff --git a/apps/web/src/app/app.routes.ts b/apps/web/src/app/app.routes.ts
-index 346466d3e..c63774819 100644
---- a/apps/web/src/app/app.routes.ts
-+++ b/apps/web/src/app/app.routes.ts
-@@ -358,13 +358,6 @@ export const routes: Routes = [
-         redirectTo: '/workspace/settings',
-         pathMatch: 'full',
-     },
--    // 6.4: the page the phone app opens at night, that nobody sees: neither
--    // the shell, nor its showcase, nor a poster.
--    {
--        path: 'night',
--        canMatch: [() => 'AuroraPhone' in window],
--        children: [],
--    },
-     // An address the app no longer has (a removed page such as Discover, C169
-     // b; a stale bookmark) lands in the workspace. The redirect is absolute:
-     // the router does not follow a relative redirect with another one, so the
-diff --git a/apps/web/src/app/phone-copy.spec.ts b/apps/web/src/app/phone-copy.spec.ts
-index e09183448..9fe112c2e 100644
---- a/apps/web/src/app/phone-copy.spec.ts
-+++ b/apps/web/src/app/phone-copy.spec.ts
-@@ -232,7 +232,6 @@ describe('phone-copy (APK-MOBILE.md, 3.25)', () => {
-         jest.restoreAllMocks();
-         jest.useRealTimers();
-         delete app.AuroraPhone;
--        history.replaceState(null, '', '/');
-         Reflect.deleteProperty(page, 'indexedDB');
-         localStorage.clear();
-     });
-@@ -262,22 +261,6 @@ describe('phone-copy (APK-MOBILE.md, 3.25)', () => {
-         expect(startOver).not.toHaveBeenCalled();
-     });
- 
--    it('emptied, the page of the night makes nothing: his accounts come back in the morning (6.4)', async () => {
--        await open();
--        await leave();
--        empty();
--        history.replaceState(null, '', '/night');
--        const waited = new Promise((resolve) => setTimeout(resolve, 50));
--        expect(await Promise.race([open(), waited])).toBeUndefined();
--        expect(told).toEqual(['nightDone']);
--        expect(bases.bases.size).toBe(0);
--        expect(localStorage).toHaveLength(0);
--
--        history.replaceState(null, '', '/');
--        expect(await open()).toBe(false);
--        expect(bases.bases.get('iptvnator')).toEqual(accounts(ACCOUNT));
--    });
--
-     it('puts a lost database back alone: what the page still has is newer', async () => {
-         await open();
-         await leave();
-diff --git a/apps/web/src/app/phone-copy.ts b/apps/web/src/app/phone-copy.ts
-index 164cf9a45..37b4f8832 100644
---- a/apps/web/src/app/phone-copy.ts
-+++ b/apps/web/src/app/phone-copy.ts
-@@ -53,13 +53,6 @@ export async function openPhoneCopy(
-     const there = await baseNames(page);
-     const had = markIn(page.localStorage);
-     if (!had || had.some((name) => !there.includes(name))) {
--        // At night (6.4) nobody hands the copy back; going on, the app would
--        // make its databases anew, empty, and in the morning they would not be
--        // « gone » any more: his accounts would never come back.
--        if (page.location.pathname === '/night') {
--            phoneApp()?.tell('nightDone');
--            return new Promise(() => undefined);
--        }
-         const copy = await askForCopy(page);
-         if (copy && (await putBack(page, copy, there, !had))) {
-             startOver();
-diff --git a/apps/web/src/main.ts b/apps/web/src/main.ts
-index f5bb1804b..56aab693a 100644
---- a/apps/web/src/main.ts
-+++ b/apps/web/src/main.ts
-@@ -126,11 +126,6 @@ Promise.all([
-                 ({ hearOtherPlayer }) =>
-                     hearOtherPlayer(window, appRef.injector)
-             );
--        // Its catalog asked again at night (6.4, `NightUpdate.java`).
--        if ('AuroraPhone' in window)
--            void import('./app/phone-night').then(({ hearNight }) =>
--                hearNight(window, appRef.injector)
--            );
-         // The mobile app linked before 4.52: what it shared stays with it.
-         if (leftSourceConnection())
-             void import('./app/leave-pc').then(({ leavePc }) =>
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-due.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-due.ts
-index eaaf3c1ab..9e7505719 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-due.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-due.ts
-@@ -29,16 +29,6 @@ export const isAged = (settings: PeriodSettings, since: number): boolean =>
-     phoneApp()?.calm !== true &&
-     Math.abs(Date.now() - since) >= periodOf(settings);
- 
--/**
-- * At night (6.4), from half his period on: lists that came at 2 are not a day
-- * old at half past 1, and the morning would ask what the night left. Neither
-- * the heat nor the battery is looked at: the page may know them no more.
-- */
--export const isAgedByNight = (
--    settings: PeriodSettings,
--    since: number
--): boolean => Math.abs(Date.now() - since) >= periodOf(settings) / 2;
--
- /** Due, but his network or his phone makes them wait: looked at again then. */
- export const HELD_BACK_MS = 30 * 60 * 1000;
- 
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
-index 217576665..401f9e561 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
-@@ -219,16 +219,7 @@ async function askAgain(
-     lists.triedAt = Date.now();
-     const came = await askProviderLists(owner, store, playlistId, type);
-     if (!came || typeof came === 'string') return;
--    await showNewLists(owner, playlistId);
--}
--
--/** On the open screens, once no film plays; a page that shows none has none. */
--export async function showNewLists(
--    owner: ProviderListsOwner,
--    playlistId: string
--): Promise<void> {
--    const unshown = followings.get(owner)?.unshown;
--    if (!unshown) return;
-+    const { unshown } = following;
-     unshown.add(playlistId);
-     await owner.catalogReloadGate();
-     // « Rafraîchir », pressed under this film, may have shown them since.
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts
-index e59c6c7cf..e0d69bb99 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts
-@@ -677,105 +677,6 @@ describe('« Préparer » in the phone app (provider-catalog-now)', () => {
-                 expect(looked()).toEqual([expected]);
-             }
+diff --git a/apps/web-e2e/src/aurora-telephone-acteur.e2e.ts b/apps/web-e2e/src/aurora-telephone-acteur.e2e.ts
+index 556dde677..ee8461a41 100644
+--- a/apps/web-e2e/src/aurora-telephone-acteur.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-acteur.e2e.ts
+@@ -2,12 +2,6 @@ import type { Locator, Page } from '@playwright/test';
+ import { expect, test } from './fixtures';
+ import { setSwitch } from './e2e-helpers';
+ import { configureMockProviderBackend } from './provider-target-route';
+-import {
+-    donnerHeure,
+-    HEURE,
+-    paysage,
+-    photoHeure,
+-} from './telephone-heure.fixture';
+ import { tropPetits } from './touch-target.fixture';
+ import {
+     addXtreamPortal,
+@@ -40,7 +34,7 @@ const PERSONNE = 7000;
+ /** Le 1er film du compte : la fiche d'où l'on vient. */
+ const ORIGINE = 9001;
+ const IMAGE = `<svg xmlns="http://www.w3.org/2000/svg" width="500" height="750"><rect width="500" height="750" fill="#2b3a5c"/></svg>`;
+-const FOND = paysage(1280, 720, 30);
++const FOND = `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><rect width="1280" height="720" fill="#7a5a2a"/></svg>`;
+ const BIO =
+     'Mara Venn est une actrice et réalisatrice. Elle a joué dans des films et des séries, ' +
+     'au cinéma comme à la télévision, et a fondé un studio qui a reçu plusieurs prix. ' +
+@@ -382,27 +376,6 @@ test.describe('@telephone la fiche d’un acteur au téléphone tenu debout', ()
+             ).toBeLessThanOrEqual(TELEPHONE.width);
          });
--
--        // 6.4 (C633) — asked again while the phone charges, nobody looking
--        // (`provider-night`): the app closed, or asleep.
--        describe('at night (6.4)', () => {
--            const HOUR_MS = 60 * 60 * 1000;
--            const later = (hours: number) =>
--                jest.setSystemTime(Date.now() + hours * HOUR_MS);
--            async function night(stopped: () => boolean = () => false) {
--                const updating = dataSource.updateByNight(stopped);
--                await pass(1_000);
--                return updating;
--            }
--
--            it('from half his period on, the oldest first, whatever the page last knew of the phone; what came is said in the morning', async () => {
--                later(1);
--                await prepared('movie');
--                later(2);
--                await prepared('live');
--                // 14 hours, 13 hours, and 11: the morning would ask the first two.
--                later(11);
--                phone.AuroraPhone = {
--                    tell: jest.fn(),
--                    calm: true,
--                    network: { waits: true },
--                };
--                given.movie = rows('movie', 1, 2, 3);
--                reopen();
--                expect(await night()).toEqual({ due: 2, came: 2, silent: 0 });
--                expect(asked()).toEqual(['series', 'movie']);
--                await pass(LOOKED_MS);
--                expect(looked()).toEqual([]);
--
--                // The same night again: they are of the day.
--                reopen();
--                expect(await night()).toEqual({ due: 0, came: 0, silent: 0 });
--                expect(asked()).toEqual([]);
--
--                phone.AuroraPhone = { tell: jest.fn() };
--                reopen();
--                await read('movie');
--                expect(await list('movie')).toHaveLength(3);
--                await pass(LOOKED_MS);
--                expect(asked()).toEqual([]);
--                expect(looked()).toEqual([['movie']]);
--            });
--
--            it('a provider that gives nothing is left at once, his lists kept; stopped, the next night goes on from there', async () => {
--                later(24);
--                reopen();
--                given.live = new Error('No provider');
--                expect(await night()).toEqual({ due: 3, came: 0, silent: 1 });
--                expect(asked()).toEqual(['live']);
--
--                // Unplugged while the channels were on their way.
--                given.live = rows('live', 1, 2);
--                let unplugged = false;
--                reopen();
--                apiService.getStreams.mockImplementationOnce(async () => {
--                    unplugged = true;
--                    return given.live;
--                });
--                expect(await night(() => unplugged)).toEqual({
--                    due: 3,
--                    came: 1,
--                    silent: 0,
--                });
--                expect(asked()).toEqual(['live']);
--
--                reopen();
--                expect(await night()).toEqual({ due: 2, came: 2, silent: 0 });
--                expect(asked()).toEqual(['movie', 'series']);
--                const live = list('live');
--                await pass(200);
--                expect(await live).toHaveLength(2);
--            });
--
--            it('the app asleep: its own lists change, its screens read them again once, after the film left open; the way back asks nothing', async () => {
--                let over: () => void = () => undefined;
--                const film = new Promise<void>((resolve) => (over = resolve));
--                reopen(() => film);
--                const mine = openCatalog(ACCOUNT);
--                TestBed.inject(XTREAM_OPEN_CATALOGS).add(mine);
--                await read(...TYPES);
--                later(24);
--                given.movie = rows('movie', 1, 2, 3);
--                given.series = rows('series', 1, 2);
--                expect(await night()).toEqual({ due: 3, came: 3, silent: 0 });
--                expect(mine.reloadCategories).not.toHaveBeenCalled();
--
--                over();
--                await pass(LOOKED_MS);
--                expect(mine.reloadCategories).toHaveBeenCalledTimes(1);
--                document.dispatchEvent(new Event('visibilitychange'));
--                await pass(LOOKED_MS);
--                expect(asked()).toHaveLength(3);
--                expect(looked().at(-1)).toEqual(['movie', 'series']);
--                expect(await list('movie')).toHaveLength(3);
--            });
--        });
-     });
  
-     // 4.69 — idea 159 (Hugo, 22 Dec 2026) without a PC. The rule's own cases:
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog.spec-helpers.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog.spec-helpers.ts
-index 94ad4194b..b9f581017 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog.spec-helpers.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog.spec-helpers.ts
-@@ -68,7 +68,6 @@ interface FakeObjectStore {
-     get(key: string): FakeRequest;
-     put(value: unknown, key: string): FakeRequest;
-     delete(key: string): FakeRequest;
--    getAllKeys(): FakeRequest;
+-        await test.step('l’heure du téléphone au-dessus : l’image monte derrière elle, le reste descend d’autant (l’app mobile, 6.7)', async () => {
+-            const places = async () => {
+-                const image = await boite(
+-                    vue.locator('.actor-view__origin-art')
+-                );
+-                return [
+-                    image.y,
+-                    image.height,
+-                    (await boite(vue.locator('.actor-view__origin-note'))).y,
+-                    (await boite(vue.locator('.actor-view__photo'))).y,
+-                ];
+-            };
+-            await donnerHeure(page);
+-            await expect
+-                .poll(places)
+-                .toEqual([0, 230 + HEURE, 58 + HEURE, 154 + HEURE]);
+-            await photoHeure(page, 'acteur');
+-            await donnerHeure(page, 0);
+-            await expect.poll(places).toEqual([0, 230, 58, 154]);
+-        });
+-
+         await test.step('défilée, la barre prend son voile quand le portrait arrive sous elle', async () => {
+             const barre = page.locator('aside.app-rail');
+             // 80 px : le portrait encore sous la barre, l'image seule dessous.
+diff --git a/apps/web-e2e/src/aurora-telephone-fiche.e2e.ts b/apps/web-e2e/src/aurora-telephone-fiche.e2e.ts
+index c110c22c6..e60f2a416 100644
+--- a/apps/web-e2e/src/aurora-telephone-fiche.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-fiche.e2e.ts
+@@ -4,13 +4,6 @@ import { expect, test } from './fixtures';
+ import { setSwitch } from './e2e-helpers';
+ import { configureMockProviderBackend } from './provider-target-route';
+ import { waitForSheetHeadSettled } from './sheet-head.helpers';
+-import {
+-    donnerHeure,
+-    HEURE,
+-    paysage,
+-    photoHeure,
+-    servirPaysages,
+-} from './telephone-heure.fixture';
+ import { filmsGardes, importFini } from './telephone-import.fixture';
+ import {
+     addXtreamPortal,
+@@ -144,7 +137,7 @@ const DISTRIBUTION = [
+     'Ines Calder',
+     'Rafe Ondine',
+ ];
+-const IMAGE = paysage(500, 750, 220);
++const IMAGE = `<svg xmlns="http://www.w3.org/2000/svg" width="500" height="750"><rect width="500" height="750" fill="#2b3a5c"/></svg>`;
+ 
+ /**
+  * Un faux TMDB : la fiche du 1er film (Black Harbor, 2026), sa distribution
+@@ -402,31 +395,6 @@ async function barreSurLImage(page: Page, tete: Locator): Promise<void> {
+     await expect
+         .poll(() => barre(page))
+         .toEqual({ ...surImage, voile: false, ronds: ronds(VERRE) });
+-
+-    // L'heure du téléphone au-dessus (l'app mobile, 6.7) : l'image monte
+-    // derrière elle, la barre et l'affiche descendent d'autant ; le voile
+-    // vient toujours quand l'affiche arrive sous la barre.
+-    await donnerHeure(page);
+-    const imageEtAffiche = async () => {
+-        const i = await boite(page.locator('app-content-hero .hero__backdrop'));
+-        const a = await boite(tete.locator('.poster'));
+-        return [i.y, i.height, a.y].map(Math.round);
+-    };
+-    await expect.poll(imageEtAffiche).toEqual([0, 280 + HEURE, 168 + HEURE]);
+-    await expect.poll(async () => (await barre(page)).haut).toBe(56 + HEURE);
+-    await photoHeure(page, page.url().includes('/series') ? 'serie' : 'film');
+-    for (const [top, vitrine] of [
+-        [100, true],
+-        [140, false],
+-        [0, true],
+-    ] as const) {
+-        await coquille.evaluate((c, haut) => c.scrollTo({ top: haut }), top);
+-        await expect
+-            .poll(async () => (await barre(page)).vitrine)
+-            .toBe(vitrine);
+-    }
+-    await donnerHeure(page, 0);
+-    await expect.poll(imageEtAffiche).toEqual([0, 280, 168]);
  }
  
- export interface FakeIndexedDb {
-@@ -131,7 +130,6 @@ export function fakeIndexedDb(
-                     staged.push(() => records.delete(key));
-                     return answer(() => undefined);
-                 },
--                getAllKeys: () => answer(() => [...records.keys()]),
-             };
-             const transaction: FakeTransaction = {
-                 oncomplete: null,
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
-index ca35065cd..034c63c01 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
-@@ -61,7 +61,6 @@ import {
- } from './xtream-data-source.interface';
+ test.use({ serviceWorkers: 'block', testIdAttribute: 'data-test-id' });
+@@ -452,7 +420,6 @@ test.describe('@telephone la fiche au téléphone tenu debout', () => {
+         page,
+     }, testInfo) => {
+         test.setTimeout(120_000);
+-        await servirPaysages(page);
+         const base = await ajouterCompte(page);
+         const fiche = await ouvrirFiche(page, base);
  
- import type { PreparedLists } from './provider-catalog-now';
--import type { NightUpdate } from './provider-night';
+@@ -843,7 +810,6 @@ test.describe('@telephone la fiche au téléphone tenu debout', () => {
+         page,
+     }, testInfo) => {
+         test.setTimeout(120_000);
+-        await servirPaysages(page);
+         const base = await ajouterCompte(page);
+         const fiche = await ouvrirFiche(page, base, 'series');
+         const ligne = page
+diff --git a/apps/web-e2e/src/aurora-telephone-voile.e2e.ts b/apps/web-e2e/src/aurora-telephone-voile.e2e.ts
+index 89b2cf3f3..23503a82f 100644
+--- a/apps/web-e2e/src/aurora-telephone-voile.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-voile.e2e.ts
+@@ -1,12 +1,6 @@
+ import type { APIRequestContext, Locator, Page } from '@playwright/test';
+ import { expect, test } from './fixtures';
+ import { configureMockProviderBackend } from './provider-target-route';
+-import {
+-    donnerHeure,
+-    HEURE,
+-    photoHeure,
+-    servirPaysages,
+-} from './telephone-heure.fixture';
  import {
-     CollectionKey,
-     type CollectionIdentity,
-@@ -1662,18 +1661,6 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
-         return prepared ?? null;
-     }
+     addXtreamPortal,
+     interceptXtreamRequests,
+@@ -109,7 +103,7 @@ async function preparer(page: Page, request: APIRequestContext) {
+                     xtream_id: f.stream_id,
+                     type: 'movie',
+                     title: f.name,
+-                    poster_url: `https://images.example.test/${f.stream_id}.jpg`,
++                    poster_url: '/assets/icons/icon-192x192.png',
+                     release_year: '2024',
+                     added_at: '2026-12-01',
+                     position: rang,
+@@ -149,45 +143,6 @@ async function preparer(page: Page, request: APIRequestContext) {
+     );
+ }
  
--    /**
--     * The mobile app, 6.4: every account's lists kept on this phone, asked
--     * again while it charges (`provider-night`). `null`: they could not be.
--     */
--    async updateByNight(stopped: () => boolean): Promise<NightUpdate | null> {
--        const did = await this.withKeptLists(async (_, store) => {
--            const { updateListsByNight } = await import('./provider-night');
--            return updateListsByNight(this, store, stopped);
--        });
--        return did ?? null;
+-/**
+- * La barre monte derrière l'heure, ses boutons dessous ; le premier contenu
+- * de la page (`debut`) commence `sous` px sous l'heure, rien n'y est caché.
+- */
+-async function sousHeure(
+-    page: Page,
+-    debut: Locator,
+-    sous: number
+-): Promise<void> {
+-    await expect(debut).toBeVisible();
+-    await expect
+-        .poll(async () => {
+-            const [barre, bouton, premier] = [
+-                await page.locator('aside.app-rail').boundingBox(),
+-                await page.getByTestId('bar-favorites').boundingBox(),
+-                await debut.boundingBox(),
+-            ];
+-            return {
+-                barre: [barre?.y, barre?.height],
+-                bouton: (bouton?.y ?? 0) >= HEURE,
+-                debut: Math.round((premier?.y ?? 0) - HEURE),
+-            };
+-        })
+-        .toEqual({ barre: [0, 56 + HEURE], bouton: true, debut: sous });
+-}
+-
+-/** L'image du titre montré, floue, du haut de l'écran, d'un bord à l'autre. */
+-async function imageDerriere(page: Page): Promise<void> {
+-    const image = page.getByTestId('dashboard-hero-wash');
+-    await expect(image.locator('img.is-shown')).toHaveCSS('opacity', '1');
+-    const b = await image.boundingBox();
+-    expect([b?.x, b?.y, b?.width].map((n) => Math.round(n ?? -1))).toEqual([
+-        0,
+-        0,
+-        page.viewportSize()?.width,
+-    ]);
+-    expect(b?.height).toBeGreaterThan(56 + HEURE);
+-}
+-
+ /** Fait défiler `zone` de `haut` pixels (au moins 100 à défiler). */
+ async function defiler(zone: Locator, haut: number): Promise<void> {
+     expect(
+@@ -224,11 +179,8 @@ test.describe('@telephone la barre du haut, téléphone tenu debout', () => {
+         request,
+     }) => {
+         test.setTimeout(60_000);
+-        await servirPaysages(page);
+         await preparer(page, request);
+-        await donnerHeure(page);
+         await page.goto('/workspace/dashboard');
+-        const cartes = page.locator('.hero-phone__card').first();
+ 
+         // L'Accueil défile dans la boîte du shell ; rien n'est sous la barre
+         // en haut de page.
+@@ -239,9 +191,6 @@ test.describe('@telephone la barre du haut, téléphone tenu debout', () => {
+             )
+             .toBeGreaterThanOrEqual(100);
+         await claire(page);
+-        await sousHeure(page, cartes, 106);
+-        await imageDerriere(page);
+-        await photoHeure(page, 'accueil');
+         await defiler(accueil, 100);
+         await voilee(page);
+         await defiler(accueil, 0);
+@@ -253,11 +202,6 @@ test.describe('@telephone la barre du haut, téléphone tenu debout', () => {
+         const grille = page.locator('app-grid-list').first();
+         await expect(grille.locator('mat-card').first()).toBeVisible();
+         await claire(page);
+-        // Sous la barre comme l'Accueil : 146 px de vide avant ses cartes,
+-        // avant la 6.7 (56 de barre et 90 de bande).
+-        await sousHeure(page, cartes, 90);
+-        await imageDerriere(page);
+-        await photoHeure(page, 'films');
+         await defiler(grille, 100);
+         await voilee(page);
+         await defiler(grille, 0);
+@@ -275,7 +219,6 @@ test.describe('@telephone la barre du haut, téléphone tenu debout', () => {
+             page.locator('app-grid-list#live-channel-tiles mat-card').first()
+         ).toBeVisible();
+         await claire(page);
+-        await photoHeure(page, 'direct');
+         await page.getByTestId('bar-favorites').tap();
+         await expect(page).toHaveURL(/\/workspace\/global-favorites/);
+         await claire(page);
+diff --git a/apps/web/src/app/entrance-first-frame.spec.ts b/apps/web/src/app/entrance-first-frame.spec.ts
+index 8481fbebc..1c93971dd 100644
+--- a/apps/web/src/app/entrance-first-frame.spec.ts
++++ b/apps/web/src/app/entrance-first-frame.spec.ts
+@@ -43,8 +43,6 @@ const LATER: Record<string, string> = {
+         'the same, its poster',
+     'dashboard-hero-showcase.scss calc(var(--hero-rotation-ms) / 2)':
+         'the second film comes by itself, half a turn later',
+-    'dashboard-hero-phone.component.scss opacity 600ms var(--hero-ease, ease)':
+-        'the same on a phone, its picture behind the bar',
+     'hero-trailer-backdrop.component.scss opacity 600ms ease':
+         'the trailer comes by itself, once it plays',
+     'dashboard-rail.component.scss opacity 130ms cubic-bezier(0.2, 0.7, 0.3, 1) 300ms':
+diff --git a/apps/web/src/index.html b/apps/web/src/index.html
+index bb8b983f2..818f7527e 100644
+--- a/apps/web/src/index.html
++++ b/apps/web/src/index.html
+@@ -6,12 +6,6 @@
+         <base href="/" />
+ 
+         <meta name="viewport" content="width=device-width, initial-scale=1" />
+-        <!-- Where the page keeps the time's room itself, its images behind it:
+-             the phone app then gives it the top of the screen (phone.js). -->
+-        <meta
+-            name="aurora-phone-top"
+-            content="(hover: none) and (pointer: coarse) and (max-width: 699px)"
+-        />
+         <meta
+             http-equiv="Content-Security-Policy"
+             content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-src https://www.youtube-nocookie.com; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' http: https: file: data: blob:; font-src 'self' data:; media-src 'self' http: https: file: data: blob:; connect-src 'self' http: https: ws: wss: blob: data:; worker-src 'self' blob:"
+diff --git a/apps/web/src/styles.scss b/apps/web/src/styles.scss
+index 4cf90f60b..9e72311af 100644
+--- a/apps/web/src/styles.scss
++++ b/apps/web/src/styles.scss
+@@ -663,14 +663,6 @@ body.dark-theme {
+     ::-webkit-scrollbar {
+         display: none !important;
+     }
+-
+-    // The page reaches the top of the screen (the mobile app, 6.7): a dialog
+-    // stands in what the phone's time leaves (`dialog-shell` limits its
+-    // height to it), its veil over everything.
+-    .cdk-global-overlay-wrapper {
+-        box-sizing: border-box;
+-        padding-top: env(safe-area-inset-top, 0px);
+-    }
+ }
+ 
+ // T-TEL-LECTEUR (Hugo, 7 Dec 2026 at 21:10, #2184): on a phone, upright or
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.scss b/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.scss
+index 01efe66df..162e79a08 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.scss
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.scss
+@@ -67,21 +67,6 @@ $violet: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
+ }
+ 
+ @media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+-    // The showcase from one edge of the screen to the other, and from its top,
+-    // as on the home page and in the mock (`.hero-defile`): the grid's 12px
+-    // above it and 16px on both sides cut its cards, and its picture behind
+-    // the bar (the mobile app, 6.7). The title keeps the page's 16px. From
+-    // 641px, a folding phone's inner screen, the PC's sheet does it already.
+-    @media (max-width: 640px) {
+-        app-grid-list.category-content-grid--showcase {
+-            padding-top: 0;
+-        }
+-
+-        .catalog-showcase-lead {
+-            margin-inline: -16px;
+-        }
 -    }
 -
-     /** 4.68: what the last update brought (`provider-new-titles`). */
-     async getNewTitles(
-         playlistId: string,
+     // 3R-TEL-FILMS-SAUT-IMPORT-F5: the showcase's box on a phone, before its
+     // code has loaded (the app opened on Films) — the bar's band above, as
+     // `lib-catalog-hero` keeps it, the cards and their row of bars from the
+@@ -116,7 +101,7 @@ $violet: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
+     // The mock's `.titre-page`: 30px, 750, -0.02em, 1.1, on the page's edge.
+     .catalog-page-title {
+         margin: 0;
+-        padding: 8px 16px 0;
++        padding: 8px 0 0;
+         font-size: 30px;
+         font-weight: 700;
+         line-height: 1.1;
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts b/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts
+index 50d9ca964..9404382cd 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts
+@@ -128,13 +128,6 @@ describe('CategoryContentViewComponent — Films on a phone held upright', () =>
+         for (const rule of ['height: 30px;', 'margin-top: 10px;']) {
+             expect(points).toContain(rule);
+         }
+-        // Its box and the showcase's: the whole width, from the screen's top
+-        // (the mobile app, 6.7); the title alone keeps the page's 16px.
+-        expect(phone('app-grid-list.category-content-grid--showcase')).toBe(
+-            'padding-top: 0;'
+-        );
+-        expect(phone('.catalog-showcase-lead')).toBe('margin-inline: -16px;');
+-        expect(phone('.catalog-page-title')).toContain('padding: 8px 16px 0;');
+     });
+ 
+     // T-FEUILLES-OUTILS (Hugo, 7 Dec 2026 at 21:10, #2184): the sort and the
+diff --git a/libs/ui/components/src/lib/dialog-shell/dialog-shell.component.scss b/libs/ui/components/src/lib/dialog-shell/dialog-shell.component.scss
+index c67b98b84..4c3b60817 100644
+--- a/libs/ui/components/src/lib/dialog-shell/dialog-shell.component.scss
++++ b/libs/ui/components/src/lib/dialog-shell/dialog-shell.component.scss
+@@ -12,9 +12,8 @@ app-dialog-shell {
+     // An opener without a `maxHeight` leaves the pane unbounded, so the
+     // shell caps itself at the viewport minus the preset's margins and the
+     // surface borders; only the body scrolls. A pane limit tighter than
+-    // this reaches the shell through the chain below. The room of a phone's
+-    // time is not the dialog's (`styles.scss`; 0 on the PC).
+-    max-height: calc(100vh - 34px - env(safe-area-inset-top, 0px));
++    // this reaches the shell through the chain below.
++    max-height: calc(100vh - 34px);
+ 
+     // The shell draws its own section paddings and headline. Material's
+     // paddings, text sizes and the 40px headline strut are overridden on
+diff --git a/libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.bar-mark.spec.ts b/libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.bar-mark.spec.ts
+index 8e430f7ca..bbdb6e272 100644
+--- a/libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.bar-mark.spec.ts
++++ b/libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.bar-mark.spec.ts
+@@ -98,9 +98,7 @@ describe('PortalDetailShellComponent — the bar mark (3R-FICHE-DEFILE)', () =>
+                 css
+             );
+         expect(phone?.[1].replace(/\s+/g, ' ').trim()).toBe(
+-            // The time's room, in `--detail-under-bar` but not in the
+-            // service's band, taken back (the mobile app, 6.7).
+-            'top: calc(var(--detail-under-bar) + 112px + 90px - 56px - env(safe-area-inset-top, 0px));'
++            'top: calc(var(--detail-under-bar) + 112px + 90px - 56px);'
+         );
+         // The PC's rule, outside any media query, is still the first one.
+         expect(css.indexOf(PC_TOP)).toBeGreaterThan(-1);
+@@ -132,7 +130,7 @@ describe('PortalDetailShellComponent — the bar mark (3R-FICHE-DEFILE)', () =>
+                 )?.[1]
+             );
+         const bar = Number(
+-            /@media \(hover: none\) and \(pointer: coarse\) and \(max-width: 699px\) \{\s*\.app-rail \{[^}]*?height: calc\((\d+)px \+ env\(safe-area-inset-top, 0px\)\);/.exec(
++            /@media \(hover: none\) and \(pointer: coarse\) and \(max-width: 699px\) \{\s*\.app-rail \{[^}]*?height: (\d+)px;/.exec(
+                 rail
+             )?.[1]
+         );
+diff --git a/libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.scss b/libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.scss
+index 7a4464e1d..00a82b33b 100644
+--- a/libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.scss
++++ b/libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.scss
+@@ -146,15 +146,10 @@
+ // the poster, 112px under the bar (`content-hero.phone.scss`: the hero's 20px
+ // and its content's 92px), and the bar is 56px, not the 90px band the bar
+ // service watches (`SHEET_BAR_BAND`): the mark sits 34px lower still, so the
+-// bar takes its veil as the poster reaches its foot. That band is counted
+-// from the top of the screen, the phone's time in it: the mark takes back the
+-// room `--detail-under-bar` keeps for the time (the mobile app, 6.7).
++// bar takes its veil as the poster reaches its foot.
+ @media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+     .shell__bar-mark {
+-        top: calc(
+-            var(--detail-under-bar) + 112px + 90px -
+-                56px - env(safe-area-inset-top, 0px)
+-        );
++        top: calc(var(--detail-under-bar) + 112px + 90px - 56px);
+     }
+ }
+ 
+diff --git a/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.scss b/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.scss
+index a31992fae..26616c33b 100644
+--- a/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.scss
++++ b/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.scss
+@@ -11,7 +11,7 @@ $second-ink: var(--app-body-color, #{$text-secondary});
+ .epg-dialog {
+     display: flex;
+     flex-direction: column;
+-    max-height: calc(100dvh - 32px - env(safe-area-inset-top, 0px));
++    max-height: calc(100dvh - 32px);
+     box-sizing: border-box;
+     width: 540px;
+     max-width: 100%;
+diff --git a/libs/ui/epg/src/lib/epg-programme-dialog.service.ts b/libs/ui/epg/src/lib/epg-programme-dialog.service.ts
+index 1b42d80f6..7507d7864 100644
+--- a/libs/ui/epg/src/lib/epg-programme-dialog.service.ts
++++ b/libs/ui/epg/src/lib/epg-programme-dialog.service.ts
+@@ -14,8 +14,7 @@ import {
+ export const EPG_PROGRAMME_DIALOG_CONFIG = {
+     width: '540px',
+     maxWidth: 'calc(100vw - 32px)',
+-    // Less the room of a phone's time, above every dialog (`styles.scss`).
+-    maxHeight: 'calc(100dvh - 32px - env(safe-area-inset-top, 0px))',
++    maxHeight: 'calc(100dvh - 32px)',
+     panelClass: 'epg-programme-dialog-panel',
+     // `DIALOG_CLOSES_AT_ONCE` (ui/components, which uses this library).
+     exitAnimationDuration: '0ms',
+diff --git a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss
+index ae86c65ca..e0a161ae3 100644
+--- a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss
++++ b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss
+@@ -285,12 +285,6 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
+ // Upright: ‹ and the corner on the first line, the name under them
+ // (lecteur.html:238).
+ @media #{$phone-upright} {
+-    // Up to the top of the screen, as the fiches' player: black where the
+-    // phone keeps its time and its camera's hole (the mobile app, 6.7).
+-    #{$big} {
+-        border-top: env(safe-area-inset-top, 0px) solid #000;
+-    }
+-
+     .live-player-phone__top {
+         padding: 8px 14px 0;
+         grid-template-columns: auto minmax(0, 1fr);
+diff --git a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts
+index a8e5a3557..d83d52472 100644
+--- a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts
++++ b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts
+@@ -176,12 +176,6 @@ describe('Direct’s player on a phone: its sheet', () => {
+             'padding: max(16px, env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px)) 0 max(20px, env(safe-area-inset-left, 0px));'
+         );
+         expect(upright).not.toContain('safe-area');
+-        // Upright, the whole screen's own black border keeps the time's room
+-        // (the mobile app, 6.7), never the mini.
+-        expect(declarations(sheet.upright, BIG)).toBe(
+-            'border-top: env(safe-area-inset-top, 0px) solid #000;'
+-        );
+-        expect(sheet.upright.match(/safe-area/g)).toHaveLength(1);
+         // The corner's own margin clears the controls' own, as the fiches'.
+         expect(turned).not.toContain('padding-right');
+         expect(
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-mini.scss b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-mini.scss
+index f19a8b39b..fb3dcb7df 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-mini.scss
++++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-mini.scss
+@@ -10,7 +10,6 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
+     :host(.portal-inline-player--mini) .player-shell--phone {
+         inset: auto;
+         overflow: hidden;
+-        border-top: 0;
+         border-bottom: 0;
+         border-radius: 12px;
+         box-shadow:
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.scss b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.scss
+index d9e899a40..ebf887d1c 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.scss
++++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.scss
+@@ -196,13 +196,6 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
+ // Upright: ‹ and the corner on the first line, the title under them
+ // (lecteur.html:238).
+ @media #{$phone-upright} {
+-    // Up to the top of the screen, black where the phone keeps its time and
+-    // its camera's hole, as its foot (the mobile app, 6.7); turned,
+-    // `_phone-notch.scss` clears them.
+-    .player-shell--phone {
+-        border-top: env(safe-area-inset-top, 0px) solid #000;
+-    }
+-
+     .player-shell__phone-top {
+         padding: 8px 14px 0;
+         grid-template-columns: auto minmax(0, 1fr);
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts
+index 2d28fcdae..b11867fec 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts
+@@ -164,13 +164,8 @@ describe('the fiches’ player on a phone: its sheets', () => {
+         expect(lock.turned).toContain(
+             `padding: ${clear('top', '16px')} ${clear('right', '20px')} 0 20px;`
+         );
+-        // Upright, the player's own black border keeps the time's room (the
+-        // mobile app, 6.7): nothing inside it adds it twice.
+-        expect(declarations(player.upright, '.player-shell--phone')).toBe(
+-            'border-top: env(safe-area-inset-top, 0px) solid #000;'
+-        );
+-        expect(player.upright.match(/safe-area/g)).toHaveLength(1);
+-        for (const sheet of [controls, lock]) {
++        // Upright, the app itself keeps the top: nothing is added twice.
++        for (const sheet of [player, controls, lock]) {
+             expect(sheet.upright).not.toContain('safe-area');
+         }
+     });
+@@ -387,18 +382,15 @@ describe('the fiches’ player on a phone: its sheets', () => {
+         expect(shell).toContain(
+             'border-bottom: env(safe-area-inset-bottom, 0px) solid #000'
+         );
+-        const mini = declarations(
+-            read(
+-                resolve(
+-                    LIB,
+-                    'portal-inline-player/portal-inline-player-mini.scss'
+-                )
+-            ).phone,
+-            ':host(.portal-inline-player--mini) .player-shell--phone'
++        const mini = read(
++            resolve(LIB, 'portal-inline-player/portal-inline-player-mini.scss')
+         );
+-        expect(mini).toContain('border-bottom: 0;');
+-        // Nor the time's, which the whole screen keeps black upright.
+-        expect(mini).toContain('border-top: 0;');
++        expect(
++            declarations(
++                mini.phone,
++                ':host(.portal-inline-player--mini) .player-shell--phone'
++            )
++        ).toContain('border-bottom: 0;');
+         expect(
+             declarations(
+                 player.phone,
+diff --git a/libs/ui/shared-portals/src/lib/actor-view/actor-view.phone.scss b/libs/ui/shared-portals/src/lib/actor-view/actor-view.phone.scss
+index 67bd1712b..f24c6f1ed 100644
+--- a/libs/ui/shared-portals/src/lib/actor-view/actor-view.phone.scss
++++ b/libs/ui/shared-portals/src/lib/actor-view/actor-view.phone.scss
+@@ -62,20 +62,13 @@
+ 
+     // The bar takes its veil once the portrait's top reaches its foot: the
+     // mark sits 34 px under it, the bar service's 90 px band less the
+-    // phone's 56 px bar (`SHEET_BAR_BAND`), as the sheets' mark; the time's
+-    // room, which that band does not know, taken back (the mobile app, 6.7).
++    // phone's 56 px bar (`SHEET_BAR_BAND`), as the sheets' mark.
+     .actor-view__bar-mark {
+-        top: calc(
+-            var(--workspace-sheet-top, 0px) + 16px + 90px -
+-                56px - env(safe-area-inset-top, 0px)
+-        );
++        top: calc(var(--workspace-sheet-top, 0px) + 16px + 90px - 56px);
+     }
+ 
+     .actor-view:has(> .actor-view__origin-art) > .actor-view__bar-mark {
+-        top: calc(
+-            var(--workspace-sheet-top, 0px) + 98px + 90px -
+-                56px - env(safe-area-inset-top, 0px)
+-        );
++        top: calc(var(--workspace-sheet-top, 0px) + 98px + 90px - 56px);
+     }
+ 
+     // `.acteur-fond`: the sheet the viewer came from across the width, 230 px
+@@ -97,8 +90,7 @@
+         );
+     }
+ 
+-    // `.acteur-fond-legende`: 2 px under the bar, on the right; its shadow
+-    // keeps it readable over a light picture.
++    // `.acteur-fond-legende`: 2 px under the bar, on the right.
+     .actor-view__origin-note {
+         top: calc(var(--workspace-sheet-top, 0px) + 2px);
+         right: 16px;
+@@ -107,9 +99,6 @@
+         font-size: 11px;
+         line-height: 1.35;
+         text-align: right;
+-        text-shadow:
+-            0 0 2px rgba(0, 0, 0, 0.9),
+-            0 1px 8px rgba(0, 0, 0, 0.9);
+     }
+ 
+     // `.acteur-portrait`: 4/5, radius 14, ringed with the page. It spans the
+diff --git a/libs/ui/shared-portals/src/lib/actor-view/actor-view.phone.spec.ts b/libs/ui/shared-portals/src/lib/actor-view/actor-view.phone.spec.ts
+index f4f22d4ed..9fa529359 100644
+--- a/libs/ui/shared-portals/src/lib/actor-view/actor-view.phone.spec.ts
++++ b/libs/ui/shared-portals/src/lib/actor-view/actor-view.phone.spec.ts
+@@ -149,17 +149,15 @@ describe('ActorViewComponent — on a phone held upright', () => {
+             `padding: calc(${top} + 16px) 16px 32px;`
+         );
+         // The bar's mark 34 px under the portrait's top: the bar service's
+-        // 90 px band less the phone's 56 px bar, and the time's room, which
+-        // that band does not know (the mobile app, 6.7).
+-        const time = 'env(safe-area-inset-top, 0px)';
++        // 90 px band less the phone's 56 px bar.
+         expect(phone('.actor-view__bar-mark')).toBe(
+-            `top: calc(${top} + 16px + 90px - 56px - ${time});`
++            `top: calc(${top} + 16px + 90px - 56px);`
+         );
+         expect(
+             phone(
+                 '.actor-view:has(> .actor-view__origin-art) > .actor-view__bar-mark'
+             )
+-        ).toBe(`top: calc(${top} + 98px + 90px - 56px - ${time});`);
++        ).toBe(`top: calc(${top} + 98px + 90px - 56px);`);
+         // The mock-up's veil, into the page's own ground.
+         expect(phone('.actor-view__origin-veil')).toContain(
+             'color-mix(in srgb, var(--surface-bg) 97%, transparent)'
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.html b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.html
+index d168aa921..2edd83b3f 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.html
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.html
+@@ -1,26 +1,3 @@
+-<!-- The shown title's picture, blurred, up to the top of the screen: behind the
+-     bar and the phone's time (the mobile app, 6.7). A title's is asked for
+-     once it has been shown, never the row's all at once. -->
+-<div
+-    class="hero-phone__wash"
+-    aria-hidden="true"
+-    data-test-id="dashboard-hero-wash"
+->
+-    @for (slide of slides(); track slide.id) {
+-        @if (washOf(slide); as url) {
+-            @if (shownIds().has(slide.id)) {
+-                <img
+-                    class="hero-phone__wash-image"
+-                    [class.is-shown]="$index === activeIndex()"
+-                    [src]="url"
+-                    alt=""
+-                    decoding="async"
+-                />
+-            }
+-        }
+-    }
+-</div>
+-
+ <div class="hero-phone__track" #track>
+     @for (slide of slides(); track slide.id) {
+         @let current = $index === activeIndex();
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.scss b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.scss
+index 0c825a0e8..abf3644c3 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.scss
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.scss
+@@ -12,45 +12,6 @@
+     display: block;
+ }
+ 
+-// ── Behind the bar and the phone's time ────────────────────────────────────
+-// The shown title's picture, blurred and dark, from the top of the screen to
+-// two thirds of the cards, fading into the page (the mobile app, 6.7; C631: « comme
+-// dans les apps de films »). Laid against the showcase's section
+-// (`.hero--phone`), under the cards. A still blur is painted once, with the
+-// page: it costs at each image only while one title fades into the next.
+-.hero-phone__wash {
+-    position: absolute;
+-    top: calc(-1 * (var(--hero-top, 0px) + var(--dashboard-top-gutter, 20px)));
+-    right: 0;
+-    bottom: 33%;
+-    left: 0;
+-    z-index: -1;
+-    overflow: hidden;
+-    pointer-events: none;
+-    mask-image: linear-gradient(180deg, #000 40%, transparent);
+-}
+-
+-// Past the edges, so that the blur never lets them show.
+-.hero-phone__wash-image {
+-    position: absolute;
+-    top: -48px;
+-    left: -48px;
+-    width: calc(100% + 96px);
+-    height: calc(100% + 96px);
+-    object-fit: cover;
+-    filter: blur(28px) saturate(1.15) brightness(0.5);
+-    opacity: 0;
+-    transition: opacity 600ms var(--hero-ease, ease);
+-
+-    &.is-shown {
+-        opacity: 1;
+-
+-        @starting-style {
+-            opacity: 0;
+-        }
+-    }
+-}
+-
+ .hero-phone__track {
+     @include geometry.track;
+     // The cards' offsets are read against it (`offsetLeft`).
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts
+index 49510e215..25eeab9de 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts
+@@ -246,48 +246,6 @@ describe('DashboardHeroPhoneComponent', () => {
+         expect(cards[0].querySelector('.hero-phone__star')).toBeNull();
+         expect(cards[1].querySelector('.hero-phone__star')).not.toBeNull();
+     });
+-
+-    // The mobile app, 6.7 (C631: the picture behind the phone's time).
+-    it("lays the shown title's picture behind the bar, none for a channel nor without one", () => {
+-        const pictured = (id: string): DashboardHeroSlide => ({
+-            ...slide(id, id),
+-            backdropUrl: `https://images.test/${id}.jpg`,
+-        });
+-        render(
+-            [
+-                pictured('a'),
+-                pictured('b'),
+-                { ...pictured('live'), contentType: 'live' },
+-                slide('none', 'None'),
+-            ],
+-            0
+-        );
+-        /** Each picture there, « * » on the one that shows. */
+-        const washes = () =>
+-            [...host.querySelectorAll('.hero-phone__wash img')].map(
+-                (image) =>
+-                    `${/(\w+)\.jpg$/.exec(image.getAttribute('src') ?? '')?.[1]}${image.classList.contains('is-shown') ? '*' : ''}`
+-            );
+-        const show = (index: number) => {
+-            fixture.componentRef.setInput('activeIndex', index);
+-            fixture.detectChanges();
+-        };
+-
+-        // The next title's is not asked for before its turn.
+-        expect(washes()).toEqual(['a*']);
+-        show(1);
+-        // The one before stays, for the fade.
+-        expect(washes()).toEqual(['a', 'b*']);
+-        show(2);
+-        expect(washes()).toEqual(['a', 'b']);
+-        show(3);
+-        expect(washes()).toEqual(['a', 'b']);
+-        show(0);
+-        expect(washes()).toEqual(['a*', 'b']);
+-        expect(
+-            host.querySelector('.hero-phone__wash')?.getAttribute('aria-hidden')
+-        ).toBe('true');
+-    });
+ });
+ 
+ describe('DashboardHeroComponent on a phone held upright', () => {
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.ts
+index 3e42299e3..cf6eade7a 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.ts
+@@ -8,7 +8,6 @@ import {
+     ElementRef,
+     inject,
+     input,
+-    linkedSignal,
+     output,
+     viewChild,
+ } from '@angular/core';
+@@ -18,11 +17,7 @@ import { TranslatePipe } from '@ngx-translate/core';
+ import type { SheetOpening } from '@iptvnator/portal/shared/util';
+ import { SheetPrefetchDirective } from '@iptvnator/ui/components';
+ import { playsTitle } from './dashboard-hero-actions';
+-import {
+-    heroPhoneIndexAt,
+-    heroPhonePill,
+-    heroPhoneWash,
+-} from './dashboard-hero-phone.utils';
++import { heroPhoneIndexAt, heroPhonePill } from './dashboard-hero-phone.utils';
+ import { HERO_THUMBNAILS_ALL_SHOWN } from './dashboard-hero-places';
+ import type { DashboardHeroSlide } from './dashboard-hero.utils';
+ 
+@@ -83,14 +78,6 @@ export class DashboardHeroPhoneComponent {
+ 
+     readonly pillOf = heroPhonePill;
+     readonly playsTitle = playsTitle;
+-    readonly washOf = heroPhoneWash;
+-
+-    /** The titles shown so far: their pictures stay for the next fade. */
+-    readonly shownIds = linkedSignal<string | null, ReadonlySet<string>>({
+-        source: () => this.slides()[this.activeIndex()]?.id ?? null,
+-        computation: (id, previous) =>
+-            new Set([...(previous?.value ?? []), ...(id === null ? [] : [id])]),
+-    });
+ 
+     /**
+      * The shown title's bar is filled, running or standing still. About to
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.utils.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.utils.ts
+index 31a3c8964..b8b92ad05 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.utils.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.utils.ts
+@@ -22,14 +22,6 @@ export function heroPhoneIndexAt(
+     return nearest;
+ }
+ 
+-/**
+- * The title's picture, laid blurred behind the bar and the phone's time (the
+- * mobile app, 6.7): none for a channel, whose logo is not a picture of it.
+- */
+-export function heroPhoneWash(slide: DashboardHeroSlide): string | null {
+-    return slide.contentType === 'live' ? null : (slide.backdropUrl ?? null);
+-}
+-
+ /**
+  * The pill of a phone's card (« FR | 1 h 40 »): the facts of the PC's plate
+  * (`.hero__meta`), in its order — the language, the episode, then a
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.scss b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.scss
+index 46c73bda4..5b4958f10 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.scss
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.scss
+@@ -92,20 +92,13 @@
+ 
+ // A phone held upright: its cards (`lib-dashboard-hero-phone`) carry their
+ // own frames, ground and height. The section only holds them, under the bar,
+-// edge to edge (the gutters stay cancelled), 26px above the first rail. The
+-// shown title's picture climbs out of it, behind the bar (the mobile app, 6.7).
++// edge to edge (the gutters stay cancelled), 26px above the first rail.
+ .hero--phone {
+     display: block;
+     min-height: 0;
+     padding: 0;
+     margin-top: 0;
+-    overflow: visible;
+     background: none;
+-
+-    // The band the bar's service watches does not know the phone's time.
+-    .hero__top-mark {
+-        top: calc(-1 * env(safe-area-inset-top, 0px));
+-    }
+ }
+ 
+ // Its skeleton comes in place, with no fade: Films and Series keep the same
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen-phone.scss b/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen-phone.scss
+index bb9ede4e3..4991adeb0 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen-phone.scss
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen-phone.scss
+@@ -12,8 +12,7 @@
+     // Android's larger text may make it taller than the phone: it then slides,
+     // so « Continuer sans attendre » is never cut off.
+     .aurora-loading {
+-        padding: calc(24px + env(safe-area-inset-top, 0px)) 16px
+-            calc(24px + env(safe-area-inset-bottom, 0px));
++        padding: 24px 16px calc(24px + env(safe-area-inset-bottom, 0px));
+         overflow-y: auto;
+         overscroll-behavior: contain;
+     }
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component.scss b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component.scss
+index ecb7519f5..b5a464fb6 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component.scss
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component.scss
+@@ -163,13 +163,9 @@
+         transition: none;
+     }
+ 
+-    // Down from the top of the screen: its content starts under the phone's
+-    // time (the mobile app, 6.7).
+     :host {
+         display: flex;
+         flex-direction: column;
+-        box-sizing: border-box;
+-        padding-top: env(safe-area-inset-top, 0px);
+         background: var(--app-rail-bg, var(--mat-sys-surface-container-low));
+     }
+ 
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.scss b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.scss
+index 32fbd15ce..b9acefcb3 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.scss
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.scss
+@@ -534,7 +534,7 @@
+     .search-field:focus-within .search-box,
+     .search-field.is-open .search-box {
+         position: absolute;
+-        top: calc(8px + env(safe-area-inset-top, 0px));
++        top: 8px;
+         right: 16px;
+         left: 16px;
+         z-index: 3;
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.phone.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.phone.spec.ts
+index 9c387cbac..93945cf31 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.phone.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.phone.spec.ts
+@@ -85,11 +85,8 @@ describe('the top bar on a phone held upright', () => {
+     it('is one line of 56px, 16px from the edges, its screens elsewhere', () => {
+         const bar = declarations(rail.phone, '.app-rail');
+         expect(bar).toContain('flex-wrap: nowrap;');
+-        // Under the phone's time, the bar behind both (the mobile app, 6.7).
+-        expect(bar).toContain(
+-            'height: calc(56px + env(safe-area-inset-top, 0px));'
+-        );
+-        expect(bar).toContain('padding: env(safe-area-inset-top, 0px) 16px 0;');
++        expect(bar).toContain('height: 56px;');
++        expect(bar).toContain('padding: 0 16px;');
+         expect(declarations(rail.phone, '.rail-scroller')).toContain(
+             'display: none;'
+         );
+@@ -116,10 +113,6 @@ describe('the top bar on a phone held upright', () => {
+             '.search-field:focus-within .search-box'
+         );
+         expect(open).toContain('position: absolute;');
+-        // On the bar's line, never over the phone's time.
+-        expect(open).toContain(
+-            'top: calc(8px + env(safe-area-inset-top, 0px));'
+-        );
+         expect(open).toContain('left: 16px;');
+         expect(open).toContain('right: 16px;');
+         expect(open).toContain('opacity: 1;');
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
+index a70a074e0..7d58fd204 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
+@@ -579,14 +579,12 @@
+ // the star or in Réglages, so the top one has room for « Aurora » again.
+ // The phone's mock-ups (Hugo, 7 Dec 2026 at 19:53, #2170): one line, 56px,
+ // 16px from the edges — « Aurora », then the rounds; the header's items join
+-// it (its own phone block), nothing wraps. The page reaches the top of the
+-// screen (the mobile app, 6.7): the line stands under the phone's time, the
+-// bar's veil behind both.
++// it (its own phone block), nothing wraps.
+ @media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+     .app-rail {
+         flex-wrap: nowrap;
+-        height: calc(56px + env(safe-area-inset-top, 0px));
+-        padding: env(safe-area-inset-top, 0px) 16px 0;
++        height: 56px;
++        padding: 0 16px;
+     }
+ 
+     // 48px under the finger, as the rounds.
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.scss b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.scss
+index 32474e8e4..862f2451a 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.scss
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.scss
+@@ -209,35 +209,13 @@
+ }
+ 
+ // The phone's bar is one 56px line, Back in it (`workspace-shell-rail`'s and
+-// the header's phone blocks): the sheet keeps that clear, no Back band. The
+-// phone's time stands above that line, over the page's image (the mobile app,
+-// 6.7): what runs under the bar keeps its room too. The pages below the bar
+-// need nothing: the bar's own row holds it.
++// the header's phone blocks): the sheet keeps that clear, no Back band.
+ @media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+     .workspace-shell.sheet-under-bar .workspace-content,
+     .workspace-shell.sheet-under-bar
+         .workspace-body.has-back
+         .workspace-content {
+-        --workspace-sheet-top: calc(56px + env(safe-area-inset-top, 0px));
+-    }
+-
+-    .workspace-shell.content-under-bar,
+-    .workspace-shell.catalog-showcase:not(
+-            .catalog-showcase--fixed,
+-            .catalog-showcase--noticed
+-        ) {
+-        --workspace-bar-band: calc(90px + env(safe-area-inset-top, 0px));
+-    }
+-
+-    // Films and Series run under the bar as the home page: they stood below
+-    // it and kept its 90px band as well, 146px of nothing above their cards,
+-    // where their showcase's image could not climb.
+-    .workspace-shell.catalog-showcase:not(
+-            .catalog-showcase--fixed,
+-            .catalog-showcase--noticed
+-        )
+-        .workspace-body {
+-        grid-row: 1 / 3;
++        --workspace-sheet-top: 56px;
+     }
+ }
+ 
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts
+index 4748d0bf0..e65f6f5b0 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts
+@@ -1453,11 +1453,10 @@ describe('WorkspaceShellComponent — the home page under the bar', () => {
+     // phone's one-line bar clear — its own height, Back inside it.
+     it('keeps the phone’s bar clear on a sheet, the bar’s own height, no Back band', () => {
+         const phone =
+-            /@media \(hover: none\) and \(pointer: coarse\) and \(max-width: 699px\) \{\s*\.workspace-shell\.sheet-under-bar \.workspace-content,\s*\.workspace-shell\.sheet-under-bar\s+\.workspace-body\.has-back\s+\.workspace-content \{\s*--workspace-sheet-top: (calc\([^;]+\));\s*\}/.exec(
++            /@media \(hover: none\) and \(pointer: coarse\) and \(max-width: 699px\) \{\s*\.workspace-shell\.sheet-under-bar \.workspace-content,\s*\.workspace-shell\.sheet-under-bar\s+\.workspace-body\.has-back\s+\.workspace-content \{\s*--workspace-sheet-top: (\d+px);\s*\}\s*\}/.exec(
+                 scss
+             );
+-        // Its line, and the phone's time above it (the mobile app, 6.7).
+-        expect(phone?.[1]).toBe('calc(56px + env(safe-area-inset-top, 0px))');
++        expect(phone?.[1]).toBe('56px');
+         // After the wide windows' block, which it overrides on a phone.
+         expect(scss.indexOf(phone?.[0] ?? '-')).toBeGreaterThan(
+             scss.indexOf('.workspace-shell.sheet-under-bar {')
+@@ -1471,26 +1470,12 @@ describe('WorkspaceShellComponent — the home page under the bar', () => {
+             'utf8'
+         );
+         const railPhone =
+-            /@media \(hover: none\) and \(pointer: coarse\) and \(max-width: 699px\) \{\s*\.app-rail \{[^}]*?height: (calc\([^;]+\));/.exec(
++            /@media \(hover: none\) and \(pointer: coarse\) and \(max-width: 699px\) \{\s*\.app-rail \{[^}]*?height: (\d+px);/.exec(
+                 rail
+             );
+         expect(railPhone?.[1]).toBe(phone?.[1]);
+     });
+ 
+-    // The mobile app, 6.7: on a phone held upright, Films and Series run
+-    // under the bar as the home page, their band the time's room taller.
+-    // Not Direct, nor under a notice: they stand below the bar, whose own row
+-    // holds the time.
+-    it('runs Films and Series under the phone’s bar, as the home page', () => {
+-        const films =
+-            '\\.workspace-shell\\.catalog-showcase:not\\(\\s*\\.catalog-showcase--fixed,\\s*\\.catalog-showcase--noticed\\s*\\)';
+-        expect(scss).toMatch(
+-            new RegExp(
+-                `@media \\(hover: none\\) and \\(pointer: coarse\\) and \\(max-width: 699px\\) \\{[^@]*?\\.workspace-shell\\.content-under-bar,\\s*${films} \\{\\s*--workspace-bar-band: calc\\(90px \\+ env\\(safe-area-inset-top, 0px\\)\\);\\s*\\}[^{}]*?${films}\\s+\\.workspace-body \\{\\s*grid-row: 1 / 3;`
+-            )
+-        );
+-    });
+-
+     // The old Direct (T12 D3, direct.md « Fixe / défile »): the page never
+     // scrolls, so the column stays under the header, as tall as what remains.
+     it('keeps the categories under Direct’s header, never rising', () => {

@@ -18,7 +18,6 @@ import {
 import { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { MockStore } from '@ngrx/store/testing';
 import { SettingsContextService } from '@iptvnator/workspace/shell/util/settings-context';
-import { SettingsSearchService } from '@iptvnator/workspace/shell/util/settings-search';
 import { SettingsComponent } from './settings.component';
 import { createSettingsFromFormValue } from './settings-form.utils';
 import { SettingsNavigationFacade } from './settings-navigation.facade';
@@ -308,19 +307,6 @@ describe('SettingsComponent', () => {
             expect(
                 byTestId('settings-overview-summary')?.textContent
             ).not.toContain('SETTINGS.OVERVIEW_CHANGED');
-
-            // 4.54: a row this device does not draw counts nowhere.
-            expect(
-                TestBed.inject(SettingsSearchService)
-                    .visibleEntries()
-                    .map(({ id }) => id)
-            ).not.toContain('vod-auto-failover');
-            component.settingsForm.get('vodAutoFailover')?.setValue(true);
-            fixture.detectChanges();
-            expect(component.form.defaultChangedPaths()).toContain(
-                'vodAutoFailover'
-            );
-            expect(byTestId('settings-section-changed-playback')).toBeNull();
 
             component.settingsForm.get('coverSize')?.setValue('large');
             fixture.detectChanges();

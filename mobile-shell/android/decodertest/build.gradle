@@ -26,6 +26,5 @@ dependencies {
     // another one could stop it while a film plays. Both change together (../decoders/README.md).
     implementation('androidx.media3:media3-exoplayer') { version { strictly '1.11.0' } }
     implementation('androidx.media3:media3-exoplayer-hls') { version { strictly '1.11.0' } }
-    implementation('androidx.media3:media3-exoplayer-dash') { version { strictly '1.11.0' } }
     implementation 'io.github.vertualstars:media3-ffmpeg-lgpl:1.11.0-1@aar'
 }

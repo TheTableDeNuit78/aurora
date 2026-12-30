@@ -144,16 +144,6 @@ describe('database file guard', () => {
             false
         );
         expect(isTransientDatabaseError(new TypeError('x'))).toBe(false);
-        // Its text alone, from another thread or from the phone's app (4.17).
-        for (const [text, passes] of [
-            ['Error code: 13, message: database or disk is full', true],
-            ['database is locked', true],
-            ['disk I/O error', true],
-            ['UNIQUE constraint failed: content.category_id', false],
-            ['database disk image is malformed', false],
-        ] as const) {
-            expect(isTransientDatabaseError(new Error(text))).toBe(passes);
-        }
     });
 });
 

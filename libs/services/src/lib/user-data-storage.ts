@@ -43,10 +43,8 @@ export function createBrowserUserDataStorage(): UserDataStorage {
 }
 
 export {
-    listenToXtreamUserDataEdits,
     XTREAM_USER_DATA_KEYS,
     writeXtreamUserDataMap,
-    type XtreamUserDataEdit,
 } from './xtream-user-data-keys';
 
 /**

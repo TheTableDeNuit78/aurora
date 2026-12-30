@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.scss b/libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.scss
+index 7a4464e1d..693008396 100644
+--- a/libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.scss
++++ b/libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.scss
+@@ -153,7 +153,7 @@
+     .shell__bar-mark {
+         top: calc(
+             var(--detail-under-bar) + 112px + 90px -
+-                56px - env(safe-area-inset-top, 0px)
++                56px
+         );
+     }
+ }

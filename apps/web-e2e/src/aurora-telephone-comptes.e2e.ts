@@ -225,59 +225,6 @@ test.describe('@telephone Comptes, téléphone tenu debout', () => {
             await page.setViewportSize(TELEPHONE);
         });
 
-        // 4.63 : « Continuer sans attendre » ne laissait au téléphone aucun
-        // signe de ce qui charge encore, ni de quoi l'arrêter.
-        await test.step('« Continuer sans attendre » laisse un anneau dans la barre ; touché, l’écran revient ; « Retour » le quitte sans quitter Films', async () => {
-            const anneau = page.getByTestId('workspace-work-ring');
-            const loupe = page.getByTestId('workspace-search-loupe');
-            for (const largeur of [360, TELEPHONE.width]) {
-                await page.setViewportSize({
-                    width: largeur,
-                    height: TELEPHONE.height,
-                });
-                const place = (await boite(loupe)).x;
-                await continuer.tap();
-                await expect(ecran).toHaveCount(0);
-                // `soft` jusqu'à l'image : le code d'avant y arrive aussi.
-                await expect.soft(anneau).toBeVisible();
-                if (largeur === 360) {
-                    await pictureForCase(page, 'tel-anneau-mise-a-jour');
-                }
-                await expect(anneau).toBeVisible();
-                const a = await boite(anneau);
-                const l = await boite(loupe);
-                expect([a.width, a.height].map(Math.round)).toEqual([40, 40]);
-                expect(Math.round(a.y)).toBe(Math.round(l.y));
-                // Il vient à gauche de tous les ronds : aucun ne bouge.
-                expect(a.x + a.width).toBeLessThan(l.x);
-                expect(Math.round(l.x)).toBe(Math.round(place));
-                const nomApp = await boite(page.locator('.bar-brand'));
-                expect(nomApp.x + nomApp.width).toBeLessThanOrEqual(a.x);
-                await sansDebordement(page, largeur);
-                await anneau.tap();
-                await expect(ecran).toBeVisible();
-            }
-
-            // Le « Retour » d'Android, tel que l'app le demande à la page.
-            await expect
-                .poll(() =>
-                    page.evaluate(
-                        () =>
-                            !window.dispatchEvent(
-                                new CustomEvent('aurora:app', {
-                                    cancelable: true,
-                                    detail: { order: 'takeBack', args: [] },
-                                })
-                            )
-                    )
-                )
-                .toBe(true);
-            await expect(ecran).toHaveCount(0);
-            await expect(page).toHaveURL(/\/vod\b/);
-            await anneau.tap();
-            await expect(ecran).toBeVisible();
-        });
-
         await test.step('« Arrêter la synchronisation » l’arrête ; « Réessayer » fait venir les films', async () => {
             const arreter = ecran.getByRole('button', {
                 name: 'Arrêter la synchronisation',
@@ -463,29 +410,6 @@ test.describe('@telephone Comptes, téléphone tenu debout', () => {
             });
         });
 
-        // 4.53 : aucun fichier à glisser au téléphone, et l'app lit la liste
-        // elle-même, sans le serveur dont l'avis parlait.
-        await test.step('dans l’app, une playlist : un fichier se choisit, aucun avis sur un serveur', async () => {
-            await page.setViewportSize(TELEPHONE);
-            await page.getByTestId('account-add').tap();
-            await page.getByTestId('welcome-kind-m3u').tap();
-            await page.getByTestId('welcome-m3u-file').tap();
-            const ajout = page
-                .getByRole('dialog')
-                .filter({ has: page.locator('app-add-playlist') });
-            await settleDialog(ajout);
-            await pictureForCase(page, 'tel-playlist-fichier');
-            await expect
-                .soft(ajout.locator('.file-drop span'))
-                .toHaveText(['Parcourir les fichiers']);
-            await ajout.getByRole('radio', { name: 'URL M3U' }).tap();
-            await expect(ajout.locator('app-url-upload form')).toBeVisible();
-            await pictureForCase(page, 'tel-playlist-lien');
-            await expect(ajout.locator('.url-server-info')).toHaveCount(0);
-            // 4.54 : l'app n'a pas de guide pour une playlist.
-            await expect(ajout.locator('.apd-epg-option')).toHaveCount(0);
-        });
-
         // 4.69 : l'idée 159 dans l'app, sans PC. Trois favoris du premier
         // compte : une série que son nom prouve, un film sans année, qui se
         // vérifie, et un film que l'autre compte n'a pas.
@@ -558,7 +482,7 @@ test.describe('@telephone Comptes, téléphone tenu debout', () => {
                 expect(b.y).toBeGreaterThanOrEqual(a.y + a.height);
                 expect(b.height).toBeLessThan(30);
             }
-            await expect.poll(() => tropPetits(page)).toEqual([]);
+            expect(await tropPetits(page)).toEqual([]);
 
             await bouton.tap();
             const fenetre = page.getByRole('dialog');
@@ -575,15 +499,13 @@ test.describe('@telephone Comptes, téléphone tenu debout', () => {
             for (const largeur of [360, TELEPHONE.width]) {
                 await page.setViewportSize({ width: largeur, height: 800 });
                 await sansDebordement(page, largeur);
-                await expect
-                    .poll(() =>
-                        fenetre
-                            .locator('mat-dialog-content')
-                            .evaluate((e) => e.scrollWidth - e.clientWidth)
-                    )
-                    .toBeLessThanOrEqual(0);
+                expect(
+                    await fenetre
+                        .locator('mat-dialog-content')
+                        .evaluate((e) => e.scrollWidth - e.clientWidth)
+                ).toBeLessThanOrEqual(0);
             }
-            await expect.poll(() => tropPetits(page)).toEqual([]);
+            expect(await tropPetits(page)).toEqual([]);
             await pictureForCase(page, 'tel-reprendre-compte-boite');
 
             await fenetre.getByTestId('takeover-take').tap();

@@ -1,4 +1,3 @@
-import { TestBed } from '@angular/core/testing';
 import type { VodSourceCandidate } from '@iptvnator/shared/interfaces';
 import {
     ALT_THREE,
@@ -7,7 +6,6 @@ import {
     MOVIE_A,
     MOVIE_B,
     createDeferred,
-    type DiscoveryResult,
     setupVodMultiSourceHost,
 } from './vod-multi-source-host.fixtures';
 
@@ -330,67 +328,11 @@ describe('VodMultiSourceHostService — pinning', () => {
         expect(rowFor(ALT_TWO.id)?.isActive).toBe(true);
     });
 
-    it('leaves Play alone when nothing is pinned, without waiting for the other copies', async () => {
-        const lookup = createDeferred<null>();
-        const search = createDeferred<DiscoveryResult>();
-        pins.get.mockReturnValueOnce(lookup.promise);
-        discovery.discover.mockReturnValueOnce(search.promise);
-        // `bind()` watches the movie: its first run drops what came before it.
-        TestBed.tick();
-        const loading = service.load(MOVIE_A);
-
-        const answered = jest.fn();
-        const playing = service.playPinnedSource().then(answered);
-        await new Promise((resolve) => setTimeout(resolve));
-        // The pin is still being read: « nothing » would be a guess.
-        expect(answered).not.toHaveBeenCalled();
-
-        // None: the route's own film starts now, its other copies unknown.
-        lookup.resolve(null);
-        await playing;
-        expect(answered).toHaveBeenCalledWith('unavailable');
-        expect(discovery.discover).toHaveBeenCalledTimes(1);
-        service.markRouteSourceActive();
-
-        // They land under a film already playing, and take nothing from it.
-        search.resolve({ sources: [ALT_TWO], matchKind: 'title-year' });
-        await loading;
-        expect(rowFor(CURRENT_A_ID)).toMatchObject({
-            isActive: true,
-            isTried: true,
-        });
-        expect(rowFor(ALT_TWO.id)?.isActive).toBe(false);
+    it('leaves Play alone when nothing is pinned', async () => {
+        await loadMovie([ALT_TWO]);
 
         await expect(service.playPinnedSource()).resolves.toBe('unavailable');
         expect(startPlayback).not.toHaveBeenCalled();
-    });
-
-    it('still waits for the copies when the pin was found under an earlier key', async () => {
-        pins.get.mockResolvedValueOnce({
-            matchKey: 'title:the matrix:',
-            playlistId: ALT_TWO.playlistId,
-            contentId: ALT_TWO.contentId,
-            portalType: 'xtream',
-        });
-        const first = createDeferred<DiscoveryResult>();
-        const second = createDeferred<DiscoveryResult>();
-        discovery.discover
-            .mockReturnValueOnce(first.promise)
-            .mockReturnValueOnce(second.promise);
-        TestBed.tick();
-        const yearless = service.load({ ...MOVIE_A, year: null });
-        await new Promise((resolve) => setTimeout(resolve));
-
-        // The year lands before any row did, and this read finds no pin.
-        const dated = service.load(MOVIE_A);
-        const playing = service.playPinnedSource();
-        await new Promise((resolve) => setTimeout(resolve));
-        first.resolve({ sources: [], matchKind: 'title-year' });
-        second.resolve({ sources: [ALT_TWO], matchKind: 'title-year' });
-        await Promise.all([yearless, dated]);
-
-        await expect(playing).resolves.toBe('played');
-        expect(rowFor(ALT_TWO.id)?.isActive).toBe(true);
     });
 
     it('prefers the pinned source when failing over', async () => {

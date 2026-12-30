@@ -293,7 +293,7 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
         page,
         request,
     }) => {
-        test.setTimeout(170_000);
+        test.setTimeout(150_000);
         await ouvrirFilms(page);
 
         await test.step('la vitrine du compte : ses cartes, sur ses ajouts les plus récents', async () => {
@@ -947,23 +947,6 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
                     AuroraPhone: { tell: () => undefined },
                 });
             });
-            // 4.47 : un film qu'il attend, « Me prévenir quand il arrive ».
-            await page.evaluate(() => {
-                const compte = /\/xtreams\/([^/]+)/.exec(location.pathname);
-                if (!compte) throw new Error('aucun compte dans l’adresse');
-                localStorage.setItem(
-                    'aurora-waited-searches',
-                    JSON.stringify([
-                        {
-                            term: 'harbor lantern',
-                            playlistId: decodeURIComponent(compte[1]),
-                            types: ['movie'],
-                            excludeHidden: false,
-                            since: 1,
-                        },
-                    ])
-                );
-            });
             await page.reload();
             await page.getByTestId('bottom-tab-movies').tap();
             await expect(page).toHaveURL(/\/vod/);
@@ -1024,12 +1007,6 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
             expect(page.url()).toBe(films);
             await expect(bouton).toBeEnabled();
             await image(page, 'rafraichir-tel-film-neuf');
-            // 4.47 : « à jour » parti, cinq secondes sans doigt, l'app lui dit
-            // qu'il est arrivé ; la croix ôte le message.
-            const arrive = message('Arrivé');
-            await expect(arrive).toContainText(NEUF, { timeout: 30_000 });
-            await page.getByTestId('xtream-new-titles-toast-close').tap();
-            await expect(arrive).toHaveCount(0);
 
             // Les films ne viennent plus, les chaînes et les séries oui.
             rate = true;

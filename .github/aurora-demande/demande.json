@@ -1,146 +1,314 @@
 {
- "source": "a890abe5be7fa92db0bb5b4fb497e1c76d0a8db0",
+ "source": "87d796564e9612bc322f1a9fbbb6a6588b8212a1",
  "lots": [
   "commit",
-  "provider-catalog-now.spec.ts",
-  "phone-night.spec.ts",
-  "phone-copy.spec.ts",
-  "app.routes.spec.ts",
-  "french-tu.spec.ts",
-  "provider-catalog-kept.spec.ts",
-  "provider-replaced-titles.spec.ts",
-  "pwa-kept-title-match.spec.ts",
-  "pwa-pc-recent.spec.ts",
-  "pwa-playback-positions.spec.ts",
-  "pwa-title-search.spec.ts",
-  "pwa-xtream-catalog-cache.spec.ts",
-  "pwa-xtream-cold-vod-favorite.spec.ts",
-  "pwa-xtream-collection-availability.spec.ts",
-  "pwa-xtream-collection-identity.spec.ts",
-  "pwa-xtream-data-source.spec.ts",
-  "pwa-xtream-data-source.storage.spec.ts",
-  "pwa-xtream-favorite-actions.spec.ts",
-  "pwa-xtream-pc-categories.spec.ts",
-  "pwa-xtream-saved-catalog.spec.ts",
-  "workspace-bar.service.phone-title.spec.ts",
-  "fausses.cjs"
+  "workspace-shell.component.spec.ts",
+  "workspace-shell-header.phone.spec.ts",
+  "portal-detail-shell.bar-mark.spec.ts",
+  "actor-view.phone.spec.ts",
+  "dashboard-hero-phone.component.spec.ts",
+  "portal-inline-player-phone.spec.ts",
+  "live-player-phone.spec.ts",
+  "category-showcase-phone.spec.ts",
+  "category-content-view.component.spec.ts",
+  "app.component.spec.ts",
+  "entrance-first-frame.spec.ts",
+  "phone-turn-back.component.spec.ts",
+  "styles.dialog-shell.spec.ts",
+  "styles.phone-scrollbar.spec.ts",
+  "tight-lines.spec.ts",
+  "content-hero.under-bar.spec.ts",
+  "detail-rail-shapes.spec.ts",
+  "detail-rows-phone.spec.ts",
+  "portal-detail-shell-page-scrollbar.spec.ts",
+  "epg-item-description.component.spec.ts",
+  "epg-programme-dialog.service.spec.ts",
+  "live-player-desktop.spec.ts",
+  "player-controls.look.spec.ts",
+  "dashboard-hero-second-image.spec.ts",
+  "dashboard-hero-styles.spec.ts",
+  "dashboard-hero.component.spec.ts",
+  "dashboard-progress-colour.spec.ts",
+  "workspace-context-panel.phone-sheets.spec.ts",
+  "workspace-context-panel.showcase-style.spec.ts",
+  "drawer-layout.spec.ts",
+  "workspace-shell-header.component.spec.ts",
+  "workspace-shell-rail.back-band.spec.ts",
+  "workspace-shell-rail.sheet-image.phone.spec.ts",
+  "workspace-shell-rail.top-bar.spec.ts",
+  "pages-scrollbar.spec.ts",
+  "touch-phone.spec.ts",
+  "workspace-content-frame.spec.ts",
+  "workspace-shell-page-scrollbar.spec.ts",
+  "fausses.cjs",
+  "e2e.json"
  ],
- "base": "7c585da6a2a8c2a5b6c7444b06bf69298e0d755a",
+ "base": "bb70f11af04ad4719de1bed5b83fa4feda5d9d8a",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-voile.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 1,
+   "images": [
+    "tel-heure-accueil.png",
+    "tel-heure-films.png",
+    "tel-heure-direct.png"
+   ]
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 2,
+   "images": [
+    "tel-heure-film.png",
+    "tel-heure-serie.png"
+   ]
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 2,
+   "images": [
+    "tel-heure-acteur.png"
+   ]
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-hero.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-haut.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-accueil.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-categories-gerer.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-mini.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-films-liste-neuve.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-recherche.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/app.routes.spec.ts",
-   "apps/web/src/app/french-tu.spec.ts",
-   "apps/web/src/app/phone-copy.spec.ts",
-   "apps/web/src/app/phone-night.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-replaced-titles.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-playback-positions.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-catalog-cache.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-cold-vod-favorite.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-collection-availability.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-collection-identity.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.storage.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-favorite-actions.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-pc-categories.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-saved-catalog.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.phone-title.spec.ts"
+   "apps/web/src/app/app.component.spec.ts",
+   "apps/web/src/app/entrance-first-frame.spec.ts",
+   "apps/web/src/app/phone-turn-back.component.spec.ts",
+   "apps/web/src/styles.dialog-shell.spec.ts",
+   "apps/web/src/styles.phone-scrollbar.spec.ts",
+   "apps/web/src/tight-lines.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts",
+   "libs/ui/components/src/lib/content-hero/content-hero.under-bar.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/detail-rail-shapes.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/detail-rows-phone.spec.ts",
+   "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell-page-scrollbar.spec.ts",
+   "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.bar-mark.spec.ts",
+   "libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-programme-dialog.service.spec.ts",
+   "libs/ui/playback/src/lib/live-player-phone/live-player-desktop.spec.ts",
+   "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.look.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts",
+   "libs/ui/shared-portals/src/lib/actor-view/actor-view.phone.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-second-image.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-styles.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-progress-colour.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.phone-sheets.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.showcase-style.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/drawer-layout.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.phone.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.back-band.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.sheet-image.phone.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/pages-scrollbar.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/touch-phone.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-content-frame.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell-page-scrollbar.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "nuit64-1",
+    "id": "heure67-1",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.phone.spec.ts"
     ],
-    "tombe": "from half his period on, the oldest first",
-    "dit": "la nuit attend un jour entier"
+    "tombe": "is one line of 56px",
+    "dit": "la barre reste sous l heure, sans sa place"
    },
    {
-    "id": "nuit64-2",
+    "id": "heure67-2",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.phone.spec.ts"
     ],
-    "tombe": "from half his period on, the oldest first",
-    "dit": "la nuit ne commence pas par la plus vieille"
+    "tombe": "joins the header to that line",
+    "dit": "la recherche ouverte passe sur l heure"
    },
    {
-    "id": "nuit64-3",
+    "id": "heure67-3",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
     ],
-    "tombe": "a provider that gives nothing is left at once",
-    "dit": "le fournisseur muet est redemande"
+    "tombe": "bar clear on a sheet",
+    "dit": "la fiche commence sous l heure, sans sa place"
    },
    {
-    "id": "nuit64-4",
+    "id": "heure67-4",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
     ],
-    "tombe": "a provider that gives nothing is left at once",
-    "dit": "debranche, la nuit continue"
+    "tombe": "runs Films and Series under the phone",
+    "dit": "Films et Series restent sous la barre"
    },
    {
-    "id": "nuit64-5",
+    "id": "heure67-5",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
+     "libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts"
     ],
-    "tombe": "the app asleep: its own lists change",
-    "dit": "l app endormie garde ses anciens ecrans"
+    "tombe": "place while its code loads",
+    "dit": "la vitrine de Films coupee sur les cotes"
    },
    {
-    "id": "nuit64-6",
+    "id": "heure67-6",
     "specs": [
-     "apps/web/src/app/phone-night.spec.ts"
+     "libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts"
     ],
-    "tombe": "asked, reads how often he wants the lists",
-    "dit": "ses reglages pas lus"
+    "tombe": "place while its code loads",
+    "dit": "une bande sans image en haut de Films"
    },
    {
-    "id": "nuit64-7",
+    "id": "heure67-7",
     "specs": [
-     "apps/web/src/app/phone-night.spec.ts"
+     "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.bar-mark.spec.ts"
     ],
-    "tombe": "asked, reads how often he wants the lists",
-    "dit": "une nuit ratee ne dit pas sa fin"
+    "tombe": "top on a phone held upright",
+    "dit": "le voile de la fiche vient trop tard"
    },
    {
-    "id": "nuit64-8",
+    "id": "heure67-8",
     "specs": [
-     "apps/web/src/app/phone-copy.spec.ts"
+     "libs/ui/shared-portals/src/lib/actor-view/actor-view.phone.spec.ts"
     ],
-    "tombe": "emptied, the page of the night makes nothing",
-    "dit": "la nuit refait des bases vides"
+    "tombe": "lays the image of the sheet the viewer came from under the bar",
+    "dit": "le voile de l acteur vient trop tard"
    },
    {
-    "id": "nuit64-9",
+    "id": "heure67-9",
     "specs": [
-     "apps/web/src/app/app.routes.spec.ts"
+     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts"
     ],
-    "tombe": "opens an empty page for the night",
-    "dit": "la page de la nuit hors de l app du telephone"
+    "tombe": "covers the whole screen, black, without the PC header",
+    "dit": "la bande de l heure dans le mini lecteur"
+   },
+   {
+    "id": "heure67-10",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts"
+    ],
+    "tombe": "lays the shown title's picture behind the bar",
+    "dit": "toutes les images demandees d un coup"
+   },
+   {
+    "id": "heure67-11",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts"
+    ],
+    "tombe": "lays the shown title's picture behind the bar",
+    "dit": "le logo d une chaine derriere l heure"
    }
   ],
   "formes": [
-   "apps/web/src/app/app.routes.spec.ts",
-   "apps/web/src/app/app.routes.ts",
-   "apps/web/src/app/phone-copy.spec.ts",
-   "apps/web/src/app/phone-copy.ts",
-   "apps/web/src/app/phone-night.spec.ts",
-   "apps/web/src/app/phone-night.ts",
-   "apps/web/src/main.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-due.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-night.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog.spec-helpers.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts"
+   "apps/web-e2e/src/aurora-telephone-acteur.e2e.ts",
+   "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
+   "apps/web-e2e/src/aurora-telephone-voile.e2e.ts",
+   "apps/web-e2e/src/telephone-heure.fixture.ts",
+   "apps/web/src/app/entrance-first-frame.spec.ts",
+   "apps/web/src/index.html",
+   "apps/web/src/styles.scss",
+   "libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.scss",
+   "libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts",
+   "libs/ui/components/src/lib/dialog-shell/dialog-shell.component.scss",
+   "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.bar-mark.spec.ts",
+   "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.scss",
+   "libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.scss",
+   "libs/ui/epg/src/lib/epg-programme-dialog.service.ts",
+   "libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss",
+   "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-mini.scss",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.scss",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-phone.spec.ts",
+   "libs/ui/shared-portals/src/lib/actor-view/actor-view.phone.scss",
+   "libs/ui/shared-portals/src/lib/actor-view/actor-view.phone.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.html",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.scss",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.utils.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.scss",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen-phone.scss",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component.scss",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.scss",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.phone.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.scss",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
   ]
  }
 }

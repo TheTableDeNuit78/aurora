@@ -35,7 +35,6 @@ import type { ElectronDownloadDiskSpace } from './download-space-wait';
 import { EpgChannelMetadata } from './epg-channel-metadata.model';
 import { EpgProgram } from './epg-program.model';
 import { M3uFavoriteChannel } from './m3u-favorite-channel.interface';
-import type { OtherPlayerPlace } from './phone-other-player';
 import type { PlaybackCut } from './playback-cut';
 import { PlaybackPositionData } from './playback-position.interface';
 import type {
@@ -917,11 +916,6 @@ export interface OtherPlayerRequest {
     readonly title?: string;
     /** Where the film was left, in seconds. */
     readonly startTime?: number;
-    /**
-     * What the page wants back with its place there (`phoneHandedFilm`), kept
-     * as it is; none: nothing is awaited.
-     */
-    readonly film?: string | null;
 }
 
 export interface ElectronBridgeApi
@@ -1311,10 +1305,6 @@ export interface ElectronBridgeApi
     openInOtherPlayer?: (
         request: OtherPlayerRequest
     ) => Promise<{ success: boolean }>;
-    /** Where that film is over there, while it plays and as it is closed. */
-    onOtherPlayerPlace?: (
-        callback: (place: OtherPlayerPlace) => void
-    ) => () => void;
     xtreamRequest: (
         payload: ElectronBridgeXtreamRequestPayload
     ) => Promise<ElectronBridgeXtreamResult>;

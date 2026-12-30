@@ -23,26 +23,56 @@ import {
     XtreamKeptSheets,
 } from './xtream-kept-sheets';
 import { XtreamPositionsAhead } from './xtream-positions-ahead';
-import {
-    XtreamFilmSheetAhead,
-    type VodHelpers,
-} from './xtream-film-sheet-ahead';
-import {
-    sheetAheadCredentials,
-    type SheetAheadSource,
-} from './xtream-sheet-ahead-source';
 import { createSheetAheadStores } from './xtream-sheet-ahead-stores';
 import { createSheetPrefetchQueue } from './xtream-sheet-prefetch-queue';
+import { vodInfoForEnrichment } from './xtream-tmdb-kept-merges';
 import { XtreamStore } from './xtream.store';
 
 type Kind = 'vod' | 'series';
 type Item = { [key: string]: unknown };
+type VodHelpers = typeof import('./xtream-details-request');
 
 /** How many seasons TMDB was found without one session keeps (C145 d2). */
 export const SEASONS_MISSING_KEPT = 200;
 
 /** How many sheets TMDB found nothing for ahead are kept (H26 4-2). */
 export const SHEETS_FOUND_NOTHING_KEPT = 200;
+
+/** The account a sheet asked ahead is asked with. */
+export interface SheetAheadCredentials {
+    readonly serverUrl: string;
+    readonly username: string;
+    readonly password: string;
+    readonly userAgent?: string;
+}
+
+/**
+ * Where a sheet is asked ahead (C145 d2): its playlist, its account, and
+ * whether what comes back still belongs — for an Xtream workspace's cards,
+ * while that playlist stays open; for a card of the home page, the global
+ * collections or the global search (its own playlist, named by the card),
+ * always: the sheet is kept under its playlist, whichever is open.
+ */
+export interface SheetAheadSource {
+    readonly playlistId: string;
+    readonly credentials: SheetAheadCredentials;
+    readonly isCurrent: () => boolean;
+}
+
+/** A playlist's account as its opening asks with it. */
+export function sheetAheadCredentials(playlist: {
+    readonly serverUrl: string;
+    readonly username: string;
+    readonly password: string;
+    readonly userAgent?: string | null;
+}): SheetAheadCredentials {
+    return {
+        serverUrl: playlist.serverUrl,
+        username: playlist.username,
+        password: playlist.password,
+        userAgent: playlist.userAgent?.trim() || undefined,
+    };
+}
 
 /** What TMDB is still to be asked for a sheet; null: nothing. */
 type TmdbPass = (() => Promise<void>) | null;
@@ -65,7 +95,6 @@ export class XtreamSheetPrefetch {
     private readonly tmdb = inject(TmdbEnrichmentService);
     private readonly airing = inject(TmdbAiringService);
     private readonly kept = inject(XtreamKeptSheets);
-    private readonly filmSheets = inject(XtreamFilmSheetAhead);
     private readonly positionsAhead = inject(XtreamPositionsAhead);
     private readonly categoriesAhead = inject(XtreamCategoryRowsAhead);
     private readonly phoneCalm = inject(PHONE_CALM);
@@ -274,11 +303,29 @@ export class XtreamSheetPrefetch {
         answer: XtreamVodDetails
     ): (() => Promise<void>) | null {
         if (this.foundNothingLately(key)) return null;
-        const { selection, sheet } = this.filmSheets.sheet(
-            helpers,
-            source,
+        const { playlistId } = source;
+        // The selection an opening draws first: the same inputs, nothing asked
+        // (`isCurrent` false, `xtream-details-request.ts:160`); the open
+        // catalog's only when it is this playlist's (`:235-238`).
+        const { selection } = helpers.resolveXtreamVodDetailsSelection({
+            apiService: this.api,
+            currentCategories: this.store.vodCategories(),
+            currentCategoriesPlaylistId: this.store.vodCategoriesPlaylistId(),
+            currentStreams: this.store.vodStreams(),
+            currentStreamsPlaylistId: this.store.vodStreamsPlaylistId(),
+            credentials: source.credentials,
+            dataSource: this.dataSource,
+            isCurrent: () => false,
+            playlistId,
+            routeCategoryId: 0,
+            vodDetails: answer,
+            vodId: id,
+        });
+        const sheet = this.kept.tmdbSheet.ahead(
+            'vod',
+            playlistId,
             id,
-            answer
+            vodInfoForEnrichment(selection)
         );
         const drawn = sheet.draw(selection);
         if (drawn !== selection) {

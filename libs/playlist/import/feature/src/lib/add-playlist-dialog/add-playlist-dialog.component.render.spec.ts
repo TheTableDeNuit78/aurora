@@ -97,30 +97,6 @@ describe('AddPlaylistDialogComponent with the real URL form', () => {
         expect(fixture.componentInstance.autoImportEpg()).toBe(true);
     });
 
-    // 4.54: a playlist has no guide in the phone app. The choice stays made
-    // as on the PC, which reads the same accounts.
-    it('offers no M3U EPG choice in the phone app, and keeps it made', async () => {
-        const app = globalThis as { AuroraPhone?: unknown };
-        app.AuroraPhone = { tell: jest.fn() };
-        try {
-            fixture.destroy();
-            fixture = TestBed.createComponent(AddPlaylistDialogComponent);
-            fixture.autoDetectChanges();
-            for (const method of ['url', 'file', 'text'] as const) {
-                fixture.componentInstance.selectMethod(method);
-                await settle();
-                expect(
-                    (fixture.nativeElement as HTMLElement).querySelector(
-                        '.apd-epg-option'
-                    )
-                ).toBeNull();
-            }
-            expect(fixture.componentInstance.autoImportEpg()).toBe(true);
-        } finally {
-            delete app.AuroraPhone;
-        }
-    });
-
     it('keeps the M3U EPG choice while switching methods and hides it for portals', async () => {
         const component = fixture.componentInstance;
         const checkbox = () =>

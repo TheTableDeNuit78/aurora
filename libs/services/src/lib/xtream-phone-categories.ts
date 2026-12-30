@@ -2,7 +2,6 @@ import type {
     XtreamBackupCategoryType,
     XtreamBackupHiddenCategory,
 } from '@iptvnator/shared/interfaces';
-import { tellXtreamUserDataEdit } from './xtream-user-data-keys';
 
 /**
  * The categories Hugo hides, or shows by hand, kept in the phone app itself
@@ -12,8 +11,7 @@ import { tellXtreamUserDataEdit } from './xtream-user-data-keys';
  * category showed.
  *
  * One key of the page, by account then by type, in the provider's ids. The
- * phone's sealed copy takes it with the rest of the page (`phone-copy.ts`);
- * each choice made here leaves for his backup as a favourite does (5.1).
+ * phone's sealed copy takes it with the rest of the page (`phone-copy.ts`).
  */
 export const PHONE_CATEGORIES_KEY = 'xtream-phone-categories';
 
@@ -56,7 +54,7 @@ const idsOf = (value: unknown): number[] =>
         : [];
 
 /** Damaged: nothing left to save in it, read as nothing chosen. */
-function readAll(storage: Pick<Storage, 'getItem'>): Record<string, unknown> {
+function readAll(storage: ChoicesStorage): Record<string, unknown> {
     const raw = storage.getItem(PHONE_CATEGORIES_KEY);
     if (raw === null) return {};
     try {
@@ -108,7 +106,7 @@ function write(
 
 /** What he chose for a type of an account; never throws. */
 export function readPhoneCategories(
-    storage: Pick<Storage, 'getItem'>,
+    storage: ChoicesStorage,
     playlistId: string,
     type: XtreamBackupCategoryType
 ): PhoneCategoryChoices {
@@ -126,24 +124,15 @@ export function keepPhoneCategories(
     type: XtreamBackupCategoryType,
     choices: PhoneCategoryChoices
 ): void {
-    const hidden = () => ({
-        [playlistId]: hiddenPhoneCategories(storage, playlistId) ?? [],
-    });
-    const had = hidden();
     const before = readAll(storage)[playlistId];
     write(storage, playlistId, (each) =>
         each === type ? choices : choicesIn(before, each)
     );
-    tellXtreamUserDataEdit({
-        key: PHONE_CATEGORIES_KEY,
-        before: had,
-        after: hidden(),
-    });
 }
 
 /** The hidden ones for a backup; `null`: never said on this phone. */
 export function hiddenPhoneCategories(
-    storage: Pick<Storage, 'getItem'>,
+    storage: ChoicesStorage,
     playlistId: string
 ): XtreamBackupHiddenCategory[] | null {
     const account = readAll(storage)[playlistId];

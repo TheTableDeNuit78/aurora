@@ -94,10 +94,7 @@ async function abime(page: Page): Promise<string[]> {
         const BOUTON =
             'button, a[href], select, [role="button"], [role="tab"], ' +
             '[role="radio"], [role="switch"], [role="menuitem"]';
-        // Dans une carte, ou le nom d'une émission en haut du lecteur (4.58) :
-        // un titre, même quand il se touche.
-        const CARTE =
-            'mat-card, app-content-card, li, .poster, .live-player-phone__programme';
+        const CARTE = 'mat-card, app-content-card, li, .poster';
         const nom = (e: Element) =>
             [e, e.parentElement]
                 .map(
@@ -614,19 +611,6 @@ test.describe('@telephone chaque bouton se touche sur 48 points, chaque texte ti
     test('les Réglages', async ({ page, request }) => {
         test.setTimeout(180_000);
         await preparer(page, request);
-        // Treize titres masqués : douze « Réafficher », puis « Voir les 1
-        // autres » (4.56).
-        await page.evaluate(() =>
-            localStorage.setItem(
-                'aurora-hidden-titles',
-                JSON.stringify(
-                    Array.from({ length: 13 }, (_, n) => ({
-                        type: n % 2 ? 'series' : 'vod',
-                        name: `Un titre masqué, le numéro ${n + 1}`,
-                    }))
-                )
-            )
-        );
         const sections = [
             'general',
             'appearance',

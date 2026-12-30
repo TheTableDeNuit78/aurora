@@ -126,8 +126,7 @@ export class PhoneVideo {
     }
 
     /** Not playing yet: `play()` follows, as after any `load()`. */
-    open(film: PhoneVideoFilm): void {
-        const { url, at, length, language, headers, list, dash, keys } = film;
+    open({ url, at, length, language }: PhoneVideoFilm): void {
         this.empty();
         this.film = films += 1;
         this.url = url;
@@ -141,10 +140,6 @@ export class PhoneVideo {
             speed,
             volume: this.volume(),
             language,
-            ...(headers && { headers }),
-            ...(list && { list }),
-            ...(dash && { dash }),
-            ...(keys && { keys }),
             ...(this.config.stopped && { live: true }),
             delay: this.delay,
             // Hidden for longer, Android asks for nothing by itself.

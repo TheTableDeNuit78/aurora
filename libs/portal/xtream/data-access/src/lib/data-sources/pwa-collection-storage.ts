@@ -62,7 +62,7 @@ export class PwaCollectionStorage {
 
     saveFavoritesToStorage(
         favorites: Record<string, CollectionKey[]>,
-        options?: { userEdit?: boolean; accountLeaves?: boolean }
+        options?: { userEdit?: boolean }
     ): void {
         writeXtreamUserDataMap(
             this.storage,
@@ -107,13 +107,10 @@ export class PwaCollectionStorage {
         );
     }
 
-    clearFavoritesForPlaylist(
-        playlistId: string,
-        options?: { accountLeaves?: boolean }
-    ): void {
+    clearFavoritesForPlaylist(playlistId: string): void {
         const allFavorites = this.getFavoritesFromStorage();
         delete allFavorites[playlistId];
-        this.saveFavoritesToStorage(allFavorites, options);
+        this.saveFavoritesToStorage(allFavorites);
     }
 
     getLocalRecentItems(playlistId: string): XtreamContentItem[] {
@@ -232,7 +229,7 @@ export class PwaCollectionStorage {
 
     saveRecentItemsToStorage(
         recentItems: Record<string, StoredRecentItem[]>,
-        options?: { userEdit?: boolean; accountLeaves?: boolean }
+        options?: { userEdit?: boolean }
     ): void {
         writeXtreamUserDataMap(
             this.storage,
@@ -242,13 +239,10 @@ export class PwaCollectionStorage {
         );
     }
 
-    clearRecentItemsForPlaylist(
-        playlistId: string,
-        options?: { accountLeaves?: boolean }
-    ): void {
+    clearRecentItemsForPlaylist(playlistId: string): void {
         const allRecent = this.getRecentItemsFromStorage();
         delete allRecent[playlistId];
-        this.saveRecentItemsToStorage(allRecent, options);
+        this.saveRecentItemsToStorage(allRecent);
     }
 
     getCollectionItemsFromStorage(): Record<

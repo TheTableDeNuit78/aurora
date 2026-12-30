@@ -6,6 +6,12 @@
         <base href="/" />
 
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <!-- Where the page keeps the time's room itself, its images behind it:
+             the phone app then gives it the top of the screen (phone.js). -->
+        <meta
+            name="aurora-phone-top"
+            content="(hover: none) and (pointer: coarse) and (max-width: 699px)"
+        />
         <meta
             http-equiv="Content-Security-Policy"
             content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-src https://www.youtube-nocookie.com; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' http: https: file: data: blob:; font-src 'self' data:; media-src 'self' http: https: file: data: blob:; connect-src 'self' http: https: ws: wss: blob: data:; worker-src 'self' blob:"

@@ -3,7 +3,7 @@
  * one (the mobile app, 4.34). A film has one pin, whatever the accounts: the
  * latest wins, and one moved to another account leaves the first. Taken off on
  * a PC, it goes away here when the phone's own is older; taken off here, it
- * stays off until a PC pins it anew. The phone writes no pin in Firebase.
+ * stays off until a PC pins it anew. The phone writes nothing in Firebase.
  *
  * A film goes by its hashed place: a deletion says no more of it, and the
  * phone's memory holds no title.
@@ -28,7 +28,7 @@ import {
     type PhoneAccounts,
     type SeenAccounts,
 } from './phone-backup-manifest';
-import { timeOf } from './phone-dates';
+import { timeOf } from './phone-backup-union';
 
 /** Beside the accounts, each under its hash, in what the phone remembers. */
 const PINS_SEEN = 'pins';

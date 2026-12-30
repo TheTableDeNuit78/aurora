@@ -20,11 +20,4 @@ rm -f "$DEST"/ngsw-worker.js "$DEST"/ngsw.json "$DEST"/safety-worker.js "$DEST"/
 # Every font comes twice, the .woff2 named first: the phone (Android 14 and newer) opens that one, and
 # never asks for the old .woff copy. 646 KB less; check-apk.mjs refuses an app whose font is missing.
 find "$DEST" -name '*.woff' -delete
-# Browsers and stores want an icon of every size; the phone's own is Android's. Those no file of the page
-# names stay out: 12 of the 19, 140 KB less; check-apk.mjs refuses an app where one it names is missing.
-asked="$(grep -rhoE --include='*.js' --include='*.css' --include='*.html' --include='*.webmanifest' 'assets/icons/[A-Za-z0-9._-]+' "$DEST" | sort -u)" \
-  || { echo "the page in $SRC names no icon — built some other way?"; exit 1; }
-for icon in "$DEST"/assets/icons/*; do
-  grep -qxF "assets/icons/$(basename "$icon")" <<<"$asked" || rm -f "$icon"
-done
 echo "PWA bundled into $DEST ($(du -sh "$DEST" | cut -f1), $(find "$DEST" -type f | wc -l) files)"

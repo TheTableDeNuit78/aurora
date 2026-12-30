@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.scss b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.scss
+index 32fbd15ce..b9acefcb3 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.scss
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.scss
+@@ -534,7 +534,7 @@
+     .search-field:focus-within .search-box,
+     .search-field.is-open .search-box {
+         position: absolute;
+-        top: calc(8px + env(safe-area-inset-top, 0px));
++        top: 8px;
+         right: 16px;
+         left: 16px;
+         z-index: 3;

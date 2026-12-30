@@ -579,12 +579,14 @@
 // the star or in Réglages, so the top one has room for « Aurora » again.
 // The phone's mock-ups (Hugo, 7 Dec 2026 at 19:53, #2170): one line, 56px,
 // 16px from the edges — « Aurora », then the rounds; the header's items join
-// it (its own phone block), nothing wraps.
+// it (its own phone block), nothing wraps. The page reaches the top of the
+// screen (the mobile app, 6.7): the line stands under the phone's time, the
+// bar's veil behind both.
 @media (hover: none) and (pointer: coarse) and (max-width: 699px) {
     .app-rail {
         flex-wrap: nowrap;
-        height: 56px;
-        padding: 0 16px;
+        height: calc(56px + env(safe-area-inset-top, 0px));
+        padding: env(safe-area-inset-top, 0px) 16px 0;
     }
 
     // 48px under the finger, as the rounds.

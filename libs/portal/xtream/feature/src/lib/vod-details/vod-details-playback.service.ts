@@ -39,7 +39,7 @@ import {
 import { ownedExternalSession } from './vod-details-external-session';
 import {
     injectXtreamRecentHistory,
-    xtreamSeen,
+    xtreamPlayedDetail,
 } from '../xtream-recent-history';
 import { buildXtreamVodPlayback } from './vod-details-build-playback';
 import { VodDetailsPositionState } from './vod-details-position-state';
@@ -130,8 +130,10 @@ export class VodDetailsPlaybackService {
 
     constructor() {
         const stopActivityUpdates = observeActivityChanges(() => {
-            if (this.inlinePlayback()) this.changedMeanwhile = true;
-            else this.readPositionAgain();
+            const id = this.xtreamStore.currentPlaylist()?.id;
+            const contentId = this.bindings()?.vodId();
+            if (id && contentId && !this.inlinePlayback())
+                void this.loadPosition(id, contentId).catch(() => undefined);
         });
         const unsubscribePositionUpdates =
             this.playbackPositionBridge.onPlaybackPositionUpdate(
@@ -189,12 +191,13 @@ export class VodDetailsPlaybackService {
         this.recordRecentItem(playback.streamUrl, {
             xtreamId: this.bindings()?.vodId() ?? NaN,
             contentType: 'movie',
-            ...this.seen(playback),
+            backdropUrl: this.bindings()?.vodInfo()?.backdrop_path?.[0],
+            playedContent: xtreamPlayedDetail(
+                this.bindings()?.vodInfo(),
+                playback.title,
+                playback.thumbnail
+            ),
         });
-    }
-
-    private seen({ title, thumbnail }: ResolvedPortalPlayback) {
-        return xtreamSeen(this.bindings()?.vodInfo(), title, thumbnail);
     }
 
     /** The start is route-owned: the page moving on drops it. */
@@ -225,7 +228,6 @@ export class VodDetailsPlaybackService {
             this.otherPlayer.open(
                 this.xtreamStore.currentPlaylist(),
                 this.titled(playback),
-                this.seen(playback),
                 isCurrent
             )
         );
@@ -265,21 +267,6 @@ export class VodDetailsPlaybackService {
         this.positionWriter.flush();
         this.inlinePlayback.set(null);
         this.positionWriter.reset();
-        if (this.changedMeanwhile) this.readPositionAgain();
-    }
-
-    /**
-     * The film's place moved while its player was open: VLC, opened from its
-     * error screen, was closed further on. Read once the player is gone.
-     */
-    private changedMeanwhile = false;
-
-    private readPositionAgain(): void {
-        this.changedMeanwhile = false;
-        const id = this.xtreamStore.currentPlaylist()?.id;
-        const contentId = this.bindings()?.vodId();
-        if (id && contentId)
-            void this.loadPosition(id, contentId).catch(() => undefined);
     }
 
     private readonly positionWriter = createInlinePlaybackPositionWriter({

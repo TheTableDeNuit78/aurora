@@ -48,7 +48,6 @@ import {
     internetWorks,
     pcLibraryFileId,
     phoneApp,
-    phoneHandedFilm,
     type ResolvedPortalPlayback,
     type VodSourceDescriptor,
 } from '@iptvnator/shared/interfaces';
@@ -260,12 +259,10 @@ export class PlaybackDiagnosticPanelComponent {
     private readonly host: HTMLElement = inject(ElementRef).nativeElement;
     constructor() {
         // The phone app offers the video to another player (mobile-shell, phone.js):
-        // it opens this address, under this title, where this one had stopped, and
-        // says where that one did (`film`).
+        // it opens this address, under this title, where this one had stopped.
         afterRenderEffect(() => {
             const { code } = this.diagnostic();
             const { streamUrl, title } = untracked(this.playback);
-            const film = untracked(() => this.handedFilm());
             this.host.dispatchEvent(
                 new CustomEvent('iptvnator:playback-issue', {
                     bubbles: true,
@@ -274,7 +271,6 @@ export class PlaybackDiagnosticPanelComponent {
                         url: streamUrl,
                         title,
                         startTime: untracked(this.startTime),
-                        film,
                     },
                 })
             );
@@ -325,14 +321,8 @@ export class PlaybackDiagnosticPanelComponent {
             'openExternal',
             streamUrl,
             title ?? '',
-            this.startTime(),
-            this.handedFilm()
+            this.startTime()
         );
-    }
-
-    private handedFilm(): string | null {
-        const startTime = this.startTime();
-        return phoneHandedFilm({ ...this.playback(), startTime });
     }
 
     openOutside(localFile: string): void {

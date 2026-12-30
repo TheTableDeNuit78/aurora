@@ -1,4 +1,8 @@
-import { heavyWaits, lacksInternet } from '@iptvnator/shared/interfaces';
+import {
+    heavyWaits,
+    lacksInternet,
+    type AuroraCatalogType,
+} from '@iptvnator/shared/interfaces';
 import {
     findMovedSites,
     keepPhoneMovedPictures,
@@ -7,18 +11,12 @@ import {
     type PictureAnswer,
 } from '@iptvnator/shared/interfaces/moved-picture-sites';
 import { PROVIDER_LISTS_DAY_MS } from './provider-catalog-head';
-import { readProviderLists } from './provider-catalog-parts';
+import type { TakeKeptRows } from './provider-catalog-parts';
 import { untouched } from './provider-catalog-quiet';
-import type { PwaCatalogStore } from './pwa-catalog-cache';
 import type { PwaXtreamDataSource } from './pwa-xtream-data-source';
 import { XTREAM_CONTENT_TYPES } from './xtream-data-source.interface';
 
 const ANSWER_MS = 6_000;
-
-type MovedPicturesOwner = Pick<
-    PwaXtreamDataSource,
-    'catalogReloadGate' | 'getPlaylist'
->;
 
 /** The accounts being searched. */
 const searching = new Set<string>();
@@ -28,20 +26,15 @@ const searching = new Set<string>();
  * from the lists kept on this phone. Once a day, once neither a film nor his
  * finger is there, never where the big downloads wait. What it finds serves
  * from the next picture on (`phone-moved-pictures.ts`), and from the first one
- * of the next opening. Whatever fails, the next lists search again.
+ * of the next opening.
+ *
+ * `read`: the lists of one type, part by part (`readProviderLists`); nothing
+ * when they are not kept.
  */
-export function lookForMovedPictures(
-    owner: MovedPicturesOwner,
-    store: PwaCatalogStore,
-    playlistId: string
-): void {
-    searchMovedPictures(owner, store, playlistId).catch(() => undefined);
-}
-
-async function searchMovedPictures(
-    owner: MovedPicturesOwner,
-    store: PwaCatalogStore,
-    playlistId: string
+export async function searchMovedPictures(
+    owner: Pick<PwaXtreamDataSource, 'catalogReloadGate' | 'getPlaylist'>,
+    playlistId: string,
+    read: (type: AuroraCatalogType, take: TakeKeptRows) => Promise<unknown>
 ): Promise<void> {
     const last = phoneMovedPictures(localStorage)[playlistId];
     // A clock set back never puts it off for good.
@@ -54,16 +47,10 @@ async function searchMovedPictures(
         const pictures = new PictureSites();
         let whole = true;
         for (const type of XTREAM_CONTENT_TYPES) {
-            const kept = await readProviderLists(
-                owner,
-                store,
-                playlistId,
-                type,
-                (rows) => {
-                    for (const { poster_url } of rows)
-                        pictures.add(poster_url, type === 'live');
-                }
-            );
+            const kept = await read(type, (rows) => {
+                for (const { poster_url } of rows)
+                    pictures.add(poster_url, type === 'live');
+            });
             if (!kept) whole = false;
         }
         let answered = false;
