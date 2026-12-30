@@ -886,8 +886,34 @@ test.describe('@telephone la fiche au téléphone tenu debout', () => {
                 await page.evaluate(() => document.documentElement.scrollWidth)
             ).toBeLessThanOrEqual(TELEPHONE.width);
 
+            // Comme ses voisins de la rangée : un rond de 46 px, à leur
+            // hauteur, et son mot dessous, en entier.
+            const commeSesVoisins = async (bouton: Locator, mot: string) => {
+                const dessous = bouton.locator('.icon-btn__word');
+                await expect(dessous).toHaveText(mot);
+                await expect(dessous).toBeVisible();
+                const voisin = await boite(
+                    page.locator('[data-testid="vod-trailer"] .play-btn__icon')
+                );
+                const lui = await boite(bouton.locator('.icon-btn__round'));
+                expect(lui.width).toBeCloseTo(voisin.width, 0);
+                expect(lui.height).toBeCloseTo(voisin.height, 0);
+                expect(lui.y).toBeCloseTo(voisin.y, 0);
+                const nom = await boite(dessous);
+                expect(nom.y).toBeGreaterThanOrEqual(lui.y + lui.height);
+                expect(nom.x + nom.width / 2).toBeCloseTo(
+                    lui.x + lui.width / 2,
+                    0
+                );
+                expect(
+                    await dessous.evaluate(
+                        (el) => el.scrollWidth - el.clientWidth
+                    )
+                ).toBeLessThanOrEqual(0);
+            };
             await rond('start').tap();
             await expect(rond('progress')).toHaveAccessibleName(/40/);
+            await commeSesVoisins(rond('progress'), '40%');
             await toutPose(page);
             await pictureForCase(page, 'tel-fiche-en-cours');
 
@@ -896,6 +922,16 @@ test.describe('@telephone la fiche au téléphone tenu debout', () => {
             );
             await expect(rond('done')).toHaveAccessibleName(
                 'Téléchargé — voir dans Téléchargements'
+            );
+            await commeSesVoisins(rond('done'), 'Téléchargé');
+            await commeSesVoisins(
+                page.locator('[data-testid="vod-play-provider"]'),
+                'Lire depuis cette source'
+            );
+            // « Ajouté à la file » parti, l'image montre les ronds et leurs mots.
+            await expect(page.locator('mat-snack-bar-container')).toHaveCount(
+                0,
+                { timeout: 15_000 }
             );
             await toutPose(page);
             await pictureForCase(page, 'tel-fiche-telecharge');

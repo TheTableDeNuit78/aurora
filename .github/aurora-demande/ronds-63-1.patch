@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html
+index 1f6bdefdc..530192666 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html
+@@ -102,7 +102,7 @@
+             @if (isDownloaded()) {
+                 <app-detail-icon-button
+                     [label]="'DOWNLOADS.DOWNLOADED_REVEAL' | translate"
+-                    [word]="'EMBEDDED_MPV.PLAYER.DOWNLOAD_DONE' | translate"
++                    
+                     icon="check_circle"
+                     tone="done"
+                     testId="vod-download-done"
