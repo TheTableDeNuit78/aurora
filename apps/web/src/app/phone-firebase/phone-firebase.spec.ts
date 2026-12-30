@@ -1,17 +1,12 @@
-import { InjectionToken, Injector } from '@angular/core';
+import { Injector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
     observeContentLanguageChanges,
     PlaylistsService,
-    SettingsStore,
     XTREAM_USER_DATA_KEYS,
 } from '@iptvnator/services';
 import { observeActivityChanges } from '@iptvnator/services/activity-changes';
 import { PHONE_CATEGORIES_KEY } from '@iptvnator/services/xtream-phone-categories';
-import type {
-    PlaylistBackupExportPayload,
-    PlaylistBackupImportSummary,
-} from '@iptvnator/services/playlist-backup';
 import {
     BackupCryptoError,
     type FirebaseSession,
@@ -21,10 +16,6 @@ import type {
     PhoneBackupAccount,
     PhoneHeardTitle,
     PhoneReader,
-    readPhoneBackup,
-    readPhoneHeard,
-    sendPhoneLists,
-    sendPhoneMarks,
 } from '@iptvnator/shared/firebase-backup/phone';
 import {
     AURORA_HIDDEN_TITLES_STORAGE_KEY,
@@ -34,25 +25,42 @@ import {
     AURORA_TITLE_LISTS_STORAGE_KEY,
     AURORA_WAITED_SEARCHES_STORAGE_KEY,
     HEARD_FRENCH_PREFIX,
-    Language,
     PHONE_LISTENED_PREFIX,
     type HeardFrenchEntry,
-    type PlaylistBackupEntry,
-    type PlaylistBackupManifestV1,
     type XtreamPlaylistBackupEntry,
 } from '@iptvnator/shared/interfaces';
 import {
+    auroraHomeHiddenMark,
     auroraTitleListsText,
     setAuroraListedTitle,
 } from '@iptvnator/shared/interfaces/aurora-sync';
-import { fileURLToPath } from 'node:url';
 import { of } from 'rxjs';
-import type { restoreBackupText } from '../settings/backup-file-import';
-import { settingsHolding } from '../settings/test-stubs/settings-store-holding.stub';
-import type {
-    PhoneFirebaseAnswer,
-    PhoneFirebaseConnection,
-} from './phone-firebase';
+import type { PhoneFirebaseConnection } from './phone-firebase';
+import {
+    account,
+    again,
+    backup,
+    connect,
+    connected,
+    DAY,
+    eachOnAFreshPhone,
+    favorite,
+    favoritesHeld,
+    held,
+    hold,
+    importedFile,
+    importText,
+    KEY,
+    listenToNewTitles,
+    readBackup,
+    readHeard,
+    replied,
+    restored,
+    send,
+    sendLists,
+    sendMarks,
+    SIGN_IN,
+} from './test-stubs/phone-backup-reading.stub';
 
 /**
  * From the sign-in to the app holding the backup (the mobile app, 4.2): what
@@ -61,60 +69,7 @@ import type {
  * `phone-backup-read.spec.ts`); what is joined, in `phone-backup-*.spec.ts`.
  */
 
-const readBackup = jest.fn<
-    ReturnType<typeof readPhoneBackup>,
-    Parameters<typeof readPhoneBackup>
->();
-const readHeard = jest.fn<
-    ReturnType<typeof readPhoneHeard>,
-    Parameters<typeof readPhoneHeard>
->();
-const sendMarks = jest.fn<
-    ReturnType<typeof sendPhoneMarks>,
-    Parameters<typeof sendPhoneMarks>
->();
-const sendLists = jest.fn<
-    ReturnType<typeof sendPhoneLists>,
-    Parameters<typeof sendPhoneLists>
->();
-jest.unstable_mockModule('@iptvnator/shared/firebase-backup/phone', () => ({
-    readPhoneBackup: readBackup,
-    readPhoneHeard: readHeard,
-    sendPhoneLists: sendLists,
-    sendPhoneMarks: sendMarks,
-    isRightPhoneKey: async (check: unknown, key: CryptoKey) =>
-        check === 'the check' && key === KEY,
-    phoneHashedSegment: async (id: string) => `hash of ${id}`,
-    phoneKeyText: async (key: CryptoKey) => (key === KEY ? KEY_TEXT : ''),
-    phoneKeyFrom: async (text: string) => (text === KEY_TEXT ? KEY : null),
-}));
-type Known = Readonly<Record<string, HeardFrenchEntry>>;
-type Note = (entries: [string, HeardFrenchEntry][]) => void;
-/** The phone's own listening (4.8): `pwa-pc-recent.spec.ts` tests it. */
-const listenToNewTitles = jest.fn<
-    Promise<(() => Promise<void>) | null>,
-    [string, Known, Note]
->();
-const PwaXtreamDataSource = new InjectionToken('the phone data source');
-jest.unstable_mockModule('@iptvnator/portal/xtream/data-access', () => ({
-    PWA_CATALOG_RELOAD_GATE: new InjectionToken('gate'),
-    PwaXtreamDataSource,
-    untouched: jest.fn(),
-}));
-const exportBackup = jest.fn<Promise<PlaylistBackupExportPayload>, []>();
-const importText = jest.fn<
-    ReturnType<typeof restoreBackupText>,
-    Parameters<typeof restoreBackupText>
->();
-const settingsFile = (name: string): string =>
-    fileURLToPath(new URL(`../settings/${name}.ts`, import.meta.url));
-jest.unstable_mockModule(settingsFile('backup-file-export'), () => ({
-    exportAppBackup: exportBackup,
-}));
-jest.unstable_mockModule(settingsFile('backup-file-import'), () => ({
-    restoreBackupText: importText,
-}));
-const { connectPhoneFirebase, forgetPhoneFirebase, rereadPhoneFirebase } =
+const { forgetPhoneFirebase, rereadPhoneFirebase } =
     await import('./phone-firebase');
 const { readHeardOfTheDay } = await import('./phone-heard');
 const {
@@ -132,15 +87,6 @@ const onMobileData = (waits: boolean) =>
         AuroraPhone: { tell: () => undefined, network: { waits } },
     });
 
-const DAY = Date.parse('2026-12-20T10:00:00.000Z');
-const SIGN_IN = {
-    apiKey: 'fake-key',
-    databaseUrl: 'https://fake-default-rtdb.firebasedatabase.app',
-    email: 'hugo@example.test',
-    password: 'secret-phrase',
-};
-const KEY = { name: 'the key' } as unknown as CryptoKey;
-const KEY_TEXT = 'the key, as text';
 /** The PC window's lists, by their name in the backup (4.6). */
 const SHEET = `${AURORA_SHEET_CHOICE_KEY_PREFIX}film-1`;
 const LISTS: Record<string, string> = {
@@ -161,137 +107,8 @@ const LISTS: Record<string, string> = {
     sheetChoices: JSON.stringify([[SHEET, '{"tmdbId":438631}']]),
 };
 
-const favorite = (id: number): PhoneBackupAccount['children'][number] => ({
-    kind: 'favorite',
-    type: 'movie',
-    id: String(id),
-    at: DAY,
-    value: { title: `Film ${id}`, added_at: '2026-12-20 10:00:00' },
-});
-const account = (...favorites: readonly number[]): PhoneBackupAccount => ({
-    id: 'account-1',
-    at: DAY,
-    value: {
-        name: 'Compte 1',
-        type: 'xtream',
-        serverUrl: 'http://srv.example',
-        username: 'hugo',
-        password: 'secret',
-    },
-    lists: null,
-    children: favorites.map(favorite),
-});
-const backup = (over: Partial<PhoneBackup> = {}): PhoneBackup => ({
-    key: KEY,
-    accounts: [account(1)],
-    deletedAccounts: new Map(),
-    settings: [],
-    pins: [],
-    damaged: 0,
-    ...over,
-});
-
 describe('The phone reads its Firebase backup', () => {
-    let send: jest.Mock<Promise<unknown>, [string, RequestInit]>;
-    /** What the app holds: the import writes it, the export gives it. */
-    let held: PlaylistBackupEntry[];
-    const realFetch = globalThis.fetch;
-
-    beforeEach(() => {
-        localStorage.clear();
-        held = [];
-        send = jest.fn((_url: string, _init: RequestInit) =>
-            replied(200, {
-                localId: 'uid-1',
-                email: SIGN_IN.email,
-                idToken: 'id-token',
-                refreshToken: 'refresh-token',
-                expiresIn: '3600',
-            })
-        );
-        globalThis.fetch = send as unknown as typeof fetch;
-        readBackup.mockReset().mockResolvedValue(backup());
-        listenToNewTitles.mockReset().mockResolvedValue(null);
-        exportBackup.mockReset().mockImplementation(async () => ({
-            defaultFileName: 'backup.json',
-            json: '',
-            manifest: { playlists: held } as PlaylistBackupManifestV1,
-        }));
-        importText.mockReset().mockImplementation(async (_, json) => {
-            const { playlists } = JSON.parse(json) as PlaylistBackupManifestV1;
-            held = playlists;
-            return restored({ imported: playlists.length });
-        });
-        TestBed.configureTestingModule({
-            providers: [
-                {
-                    provide: PwaXtreamDataSource,
-                    useValue: { listenToNewTitles },
-                },
-                {
-                    provide: SettingsStore,
-                    useValue: settingsHolding(() => Language.FRENCH),
-                },
-                {
-                    // Typed by hand on the phone: another id, the same account.
-                    provide: PlaylistsService,
-                    useValue: {
-                        getAllPlaylists: () =>
-                            of([
-                                { _id: 'list', url: 'http://srv.example/m3u' },
-                                {
-                                    _id: 'phone-1',
-                                    serverUrl: 'HTTP://srv.example/',
-                                    username: 'hugo',
-                                },
-                            ]),
-                    },
-                },
-            ],
-        });
-    });
-
-    afterEach(() => {
-        globalThis.fetch = realFetch;
-    });
-
-    const replied = (status: number, body: unknown) =>
-        Promise.resolve({
-            status,
-            ok: status === 200,
-            text: () => Promise.resolve(JSON.stringify(body)),
-        });
-    const restored = (summary: Partial<PlaylistBackupImportSummary>) => ({
-        freshInstall: false,
-        summary: {
-            imported: 0,
-            merged: 0,
-            skipped: 0,
-            failed: 0,
-            errors: [],
-            ...summary,
-        },
-    });
-
-    const connect = (): Promise<PhoneFirebaseAnswer> =>
-        connectPhoneFirebase(TestBed.inject(Injector), SIGN_IN);
-    async function connected(): Promise<PhoneFirebaseConnection> {
-        const answer = await connect();
-        if (!answer.ok) throw new Error(answer.error);
-        // As the phone's vault gives it back (4.3): a text, no password in it.
-        const kept = JSON.stringify(answer.connection);
-        expect(kept).toContain(KEY_TEXT);
-        expect(kept).not.toContain(SIGN_IN.password);
-        return JSON.parse(kept) as PhoneFirebaseConnection;
-    }
-    const again = (connection: PhoneFirebaseConnection) =>
-        rereadPhoneFirebase(TestBed.inject(Injector), SIGN_IN, connection);
-    const importedFile = (call = 0): PlaylistBackupManifestV1 =>
-        JSON.parse(importText.mock.calls[call][1]) as PlaylistBackupManifestV1;
-    const favoritesHeld = (): number[] =>
-        (held[0] as XtreamPlaylistBackupEntry).userState.favorites.map(
-            ({ xtreamId }) => xtreamId
-        );
+    eachOnAFreshPhone();
 
     it('signs in, reads with the password, and gives it all to the import', async () => {
         readBackup.mockResolvedValue(
@@ -394,7 +211,7 @@ describe('The phone reads its Firebase backup', () => {
         readBackup.mockResolvedValue(backup({ accounts: [account(1, 2)] }));
         const connection = await connected();
         const entry = held[0] as XtreamPlaylistBackupEntry;
-        held = [
+        hold([
             {
                 ...entry,
                 userState: {
@@ -402,7 +219,7 @@ describe('The phone reads its Firebase backup', () => {
                     favorites: entry.userState.favorites.slice(1),
                 },
             },
-        ];
+        ]);
         const left = favoritesHeld();
         expect(await again(connection)).toMatchObject({ outcome: 'same' });
         expect(favoritesHeld()).toEqual(left);
@@ -443,7 +260,7 @@ describe('The phone reads its Firebase backup', () => {
                 const entry = held[0] as XtreamPlaylistBackupEntry;
                 const { favorites } = entry.userState;
                 const mine = { ...favorites[0], xtreamId: 3 };
-                held = [
+                hold([
                     {
                         ...entry,
                         userState: {
@@ -451,7 +268,7 @@ describe('The phone reads its Firebase backup', () => {
                             favorites: [...favorites, mine],
                         },
                     },
-                ];
+                ]);
                 return true;
             });
             expect(told).toEqual([]);
@@ -506,9 +323,12 @@ describe('The phone reads its Firebase backup', () => {
             const answer = await again(connection);
             const written = entries();
             // The import leaves alone an account its file does not name.
-            held = before.map(
-                (entry) =>
-                    written.find((it) => urlOf(it) === urlOf(entry)) ?? entry
+            hold(
+                before.map(
+                    (entry) =>
+                        written.find((it) => urlOf(it) === urlOf(entry)) ??
+                        entry
+                )
             );
             return [answer.ok && answer.outcome, ...pinsHeld()];
         };
@@ -517,13 +337,15 @@ describe('The phone reads its Firebase backup', () => {
             place: number,
             ...sourcePins: ReturnType<typeof own>[]
         ) => {
-            held = entries().map((entry, i) =>
-                i === place
-                    ? {
-                          ...entry,
-                          userState: { ...entry.userState, sourcePins },
-                      }
-                    : entry
+            hold(
+                entries().map((entry, i) =>
+                    i === place
+                        ? {
+                              ...entry,
+                              userState: { ...entry.userState, sourcePins },
+                          }
+                        : entry
+                )
             );
         };
 
@@ -883,7 +705,7 @@ describe('The phone reads its Firebase backup', () => {
             over: Partial<XtreamPlaylistBackupEntry['userState']>
         ): XtreamPlaylistBackupEntry => {
             const entry = held[0] as XtreamPlaylistBackupEntry;
-            held = [{ ...entry, userState: { ...entry.userState, ...over } }];
+            hold([{ ...entry, userState: { ...entry.userState, ...over } }]);
             return entry;
         };
 
@@ -1247,6 +1069,160 @@ describe('The phone reads its Firebase backup', () => {
                 key: expect.objectContaining({ right: true }),
             });
             expect(waitingGestures(OWNER)).toEqual([]);
+        });
+
+        // Typed here before « Se connecter », an account has another id than
+        // on his PCs: a film put in « À voir plus tard » was on one side only.
+        it('names an account in his lists as each side does, and leaves out one the backup has not', async () => {
+            const connection = await connected();
+            const [ofPc] = held as XtreamPlaylistBackupEntry[];
+            const other = {
+                ...ofPc.connection,
+                serverUrl: 'http://other.example',
+            };
+            hold([
+                { ...ofPc, exportedId: 'phone-1' },
+                { ...ofPc, exportedId: 'new', connection: other },
+            ]);
+            jest.spyOn(
+                TestBed.inject(PlaylistsService),
+                'getAllPlaylists'
+            ).mockReturnValue(
+                of([
+                    {
+                        ...{ _id: 'phone-1', username: 'hugo' },
+                        serverUrl: 'http://srv.example',
+                    },
+                    {
+                        ...{ _id: 'new', username: 'hugo' },
+                        serverUrl: 'http://other.example',
+                    },
+                ]) as never
+            );
+            /** The three lists that name accounts, one film each time. */
+            const naming = (
+                ...films: readonly (readonly [string, number])[]
+            ): Record<string, string> => ({
+                homeHidden: JSON.stringify(
+                    films.map(([account, id]) =>
+                        auroraHomeHiddenMark(account, `movie:${id}`, 1_000 + id)
+                    )
+                ),
+                titleLists: auroraTitleListsText([
+                    {
+                        ...{ id: 'later', name: '', made: 0, named: 0 },
+                        titles: films.map(([account, id]) => ({
+                            account,
+                            type: 'movie' as const,
+                            id: String(id),
+                            name: `Film ${id}`,
+                            at: 1_000 + id,
+                        })),
+                    },
+                ]),
+                waitedSearches: JSON.stringify(
+                    films.map(([playlistId, id]) => ({
+                        term: `film ${id}`,
+                        playlistId,
+                        since: 1_000 + id,
+                    }))
+                ),
+            });
+            const keys: Record<string, string> = {
+                homeHidden: AURORA_HOME_HIDDEN_STORAGE_KEY,
+                titleLists: AURORA_TITLE_LISTS_STORAGE_KEY,
+                waitedSearches: AURORA_WAITED_SEARCHES_STORAGE_KEY,
+            };
+            const names = Object.keys(keys);
+            /** Whatever the order of a list's entries. */
+            const parts = (texts: Record<string, string | null>) =>
+                names.map((name) =>
+                    (JSON.parse(texts[name] ?? '[]') as unknown[])
+                        .map((one) => JSON.stringify(one))
+                        .sort()
+                );
+            const kept = () => {
+                const texts: Record<string, string | null> = {};
+                for (const name of names)
+                    texts[name] = localStorage.getItem(keys[name]);
+                return parts(texts);
+            };
+            const there = naming(['account-1', 1]);
+            readBackup.mockResolvedValue(
+                backup({
+                    settings: names.map((name) => ({
+                        name: `lists.${name}`,
+                        at: DAY,
+                        json: JSON.stringify(there[name]),
+                    })),
+                })
+            );
+            await again(connection);
+            expect(kept()).toEqual(parts(naming(['phone-1', 1])));
+            expect(waitingGestures(OWNER)).toEqual([]);
+
+            // The last two were taken before this, under the PC's id; the
+            // second film is here under both.
+            const mine = naming(
+                ['phone-1', 1],
+                ['phone-1', 2],
+                ['new', 3],
+                ['account-1', 4],
+                ['account-1', 2]
+            );
+            for (const name of names)
+                localStorage.setItem(keys[name], mine[name]);
+            await again(connection);
+            expect(kept()).toEqual(
+                parts(
+                    naming(
+                        ['phone-1', 1],
+                        ['phone-1', 2],
+                        ['new', 3],
+                        ['phone-1', 4]
+                    )
+                )
+            );
+            expect(waitingGestures(OWNER).map(({ id }) => id)).toEqual(names);
+
+            answers();
+            const done = { sent: 0, skipped: 0, left: false, error: null };
+            sendMarks.mockReset().mockResolvedValue(done);
+            const texts: Record<string, string | null>[] = [];
+            sendLists.mockReset().mockImplementation(async (deps) => {
+                const marks = deps.marks();
+                const joinedWith = (theirs: Record<string, string | null>) => {
+                    const joined: Record<string, string | null> = {};
+                    for (const mark of marks) {
+                        const name = deps.nameOf(mark).slice('lists.'.length);
+                        joined[name] = deps.joined(mark, theirs[name]);
+                    }
+                    return joined;
+                };
+                const sent = joinedWith(there);
+                texts.push(sent, joinedWith(sent));
+                await deps.clearMarks(marks);
+                return done;
+            });
+            const sender = new PhoneSender(
+                OWNER,
+                TestBed.inject(Injector),
+                SIGN_IN,
+                {
+                    connection: () => connection,
+                    onSession: () => undefined,
+                    onRefused: () => undefined,
+                }
+            );
+            await sender.flush();
+            sender.stop();
+            expect(parts(texts[0])).toEqual(
+                parts(
+                    naming(['account-1', 1], ['account-1', 2], ['account-1', 4])
+                )
+            );
+            // Then the backup says it all: the film of « new » still waits.
+            expect(Object.values(texts[1])).toEqual([null, null, null]);
         });
     });
 });

@@ -1,38 +1,23 @@
 {
- "source": "0a000d1b84050a7434dcdd9ff4e2dd93d5bf71f2",
+ "source": "109d36e842ac2af07e6c1970585e710e09a57f9f",
  "lots": [
   "commit",
-  "pas6-fausses.cjs"
+  "boucle-fausses.cjs"
  ],
- "base": "948a75fd47983a8652474c64a25ca3a406b279b6",
+ "base": "99b45cc2fdc0f1135c65cb4f7cbc152c8f551961",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/services/firebase-backup/backup-send-catchup.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs-listen.sqlite.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs.sqlite.spec.ts",
    "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts",
-   "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts",
-   "apps/web/src/app/phone-firebase/phone-backup-settings.spec.ts",
+   "apps/web/src/app/french-tu.spec.ts",
    "apps/web/src/app/phone-firebase/phone-firebase.spec.ts",
-   "apps/web/src/app/phone-firebase/phone-listening.spec.ts",
-   "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.storage.spec.ts",
-   "libs/services/src/lib/pwa-xtream-backup-storage.progress.spec.ts",
-   "libs/services/src/lib/user-data-storage.spec.ts",
-   "libs/shared/database/src/lib/backup-kind-setting.spec.ts",
-   "libs/shared/database/src/lib/backup-lists.spec.ts",
-   "libs/shared/database/src/lib/backup-read-back.spec.ts",
-   "libs/shared/database/src/lib/backup-setting-merge.spec.ts",
-   "libs/shared/database/src/lib/backup-settings.spec.ts"
+   "apps/web/src/app/phone-firebase/phone-listening.spec.ts"
   ],
   "fausses": [
    {
-    "id": "listes-1",
+    "id": "boucle-1",
     "specs": [
      "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
     ],
@@ -40,7 +25,7 @@
     "dit": "datée avant celle du PC : il la prendrait pour plus vieille"
    },
    {
-    "id": "listes-2",
+    "id": "boucle-2",
     "specs": [
      "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
     ],
@@ -48,7 +33,7 @@
     "dit": "une place illisible est écrasée"
    },
    {
-    "id": "listes-3",
+    "id": "boucle-3",
     "specs": [
      "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
     ],
@@ -56,232 +41,19 @@
     "dit": "écrite autrement que le PC"
    },
    {
-    "id": "listes-4",
+    "id": "boucle-4",
     "specs": [
      "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
     ],
-    "tombe": "seals what the PC opens, at its own place alone, never twice the same",
-    "dit": "scellée sans sa place"
-   },
-   {
-    "id": "listes-5",
-    "specs": [
-     "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
-    ],
-    "tombe": "seals what the PC opens, at its own place alone, never twice the same",
-    "dit": "le même départ à chaque fois"
-   },
-   {
-    "id": "listes-6",
-    "specs": [
-     "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
-    ],
-    "tombe": "reads the four branches it hears with no request, as the network gives them, and nothing else for a PC’s news",
-    "dit": "une lecture de mémoire ne le dit pas"
-   },
-   {
-    "id": "listes-7",
-    "specs": [
-     "libs/shared/database/src/lib/backup-setting-merge.spec.ts"
-    ],
-    "tombe": "at the cap, merges but never sends again (no endless round trips)",
-    "dit": "au plafond, les deux s’envoient sans fin"
-   },
-   {
-    "id": "listes-8",
-    "specs": [
-     "libs/shared/database/src/lib/backup-setting-merge.spec.ts"
-    ],
-    "tombe": "merges his own lists of titles, the latest gesture winning, and sends them again only when the other lacks one",
-    "dit": "ses listes de titres repartent toujours"
-   },
-   {
-    "id": "listes-9",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
-    ],
-    "tombe": "is what a write added, dated anew or took off, title by title",
-    "dit": "une catégorie remontrée passe pour supprimée"
-   },
-   {
-    "id": "listes-10",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
-    ],
-    "tombe": "is what a write added, dated anew or took off, title by title",
-    "dit": "une catégorie cachée fait taire celle remontrée"
-   },
-   {
-    "id": "listes-11",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
-    ],
-    "tombe": "waits as one gesture a title, the last one, for one backup at a time",
-    "dit": "rien de changé est un geste"
-   },
-   {
-    "id": "listes-12",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
-    ],
-    "tombe": "leaves by the names and in the values of the PC’s own rows",
-    "dit": "remontrée, elle part cachée"
-   },
-   {
-    "id": "listes-13",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
-    ],
-    "tombe": "is a category he hides here too, unless a PC showed it since",
-    "dit": "montrée depuis par un PC, elle est recachée là-bas"
-   },
-   {
-    "id": "listes-14",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts"
-    ],
-    "tombe": "is a category he hides here too, unless a PC showed it since",
-    "dit": "déjà cachée là-bas, elle repart"
-   },
-   {
-    "id": "listes-15",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
-    ],
-    "tombe": "keeps off what he took off here, and shown a category he shows again, all still waiting, until a PC says otherwise",
-    "dit": "remontrée ici, la lecture suivante la recache"
-   },
-   {
-    "id": "listes-16",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
-    ],
-    "tombe": "keeps off what he took off here, and shown a category he shows again, all still waiting, until a PC says otherwise",
-    "dit": "la lecture d’avant ne sert pas à comparer"
-   },
-   {
-    "id": "listes-17",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
-    ],
-    "tombe": "leaves a list that says more than the backup just read, never than an older reading of it",
-    "dit": "à chaque nouvelle du PC, ses listes repartent"
-   },
-   {
-    "id": "listes-18",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
-    ],
-    "tombe": "leaves a list that says more than the backup just read, never than an older reading of it",
-    "dit": "ce qu’il a changé avant n’est pas trouvé"
-   },
-   {
-    "id": "listes-19",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
-    ],
-    "tombe": "then sends his lists, joined with the backup’s, once his titles left",
-    "dit": "dite déjà là-bas, elle part encore"
-   },
-   {
-    "id": "listes-20",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
-    ],
-    "tombe": "then sends his lists, joined with the backup’s, once his titles left",
-    "dit": "celle du PC est écrasée par la sienne"
-   },
-   {
-    "id": "listes-21",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
-    ],
-    "tombe": "then sends his lists, joined with the backup’s, once his titles left",
-    "dit": "les titres n’ont pas pu partir, les listes insistent"
-   },
-   {
-    "id": "listes-22",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
-    ],
-    "tombe": "then sends his lists, joined with the backup’s, once his titles left",
-    "dit": "une liste s’efface comme un compte parti"
-   },
-   {
-    "id": "listes-23",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
-    ],
-    "tombe": "then sends his lists, joined with the backup’s, once his titles left",
-    "dit": "une liste seule ne part pas"
-   },
-   {
-    "id": "listes-24",
-    "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
-    ],
-    "tombe": "starts with the app, then at each of its returns",
-    "dit": "ses listes ne sont pas suivies"
-   },
-   {
-    "id": "listes-25",
-    "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
-    ],
-    "tombe": "starts with the app, then at each of its returns",
-    "dit": "suivies une fois de plus à chaque retour"
-   },
-   {
-    "id": "listes-26",
-    "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
-    ],
-    "tombe": "is each of his lists too, by the app’s own word that it changed",
-    "dit": "une liste sous le nom d’une autre"
-   },
-   {
-    "id": "listes-27",
-    "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
-    ],
-    "tombe": "is each of his lists too, by the app’s own word that it changed",
-    "dit": "les recherches attendues ne partent pas"
-   },
-   {
-    "id": "listes-28",
-    "specs": [
-     "libs/services/src/lib/pwa-xtream-backup-storage.progress.spec.ts"
-    ],
-    "tombe": "his choice is told, of what it hides alone; what a restore brings, or no room kept, never",
-    "dit": "sa catégorie ne se dit pas"
+    "tombe": "joins a list of his with the one a PC left, sealed as the PC does, and writes it only to say more (sendPhoneLists)",
+    "dit": "une liste changée pendant les lectures les fait durer sans fin"
    }
   ],
   "formes": [
-   "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts",
-   "apps/web/src/app/phone-firebase/phone-backup-gestures.ts",
-   "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts",
-   "apps/web/src/app/phone-firebase/phone-backup-union.ts",
-   "apps/web/src/app/phone-firebase/phone-firebase.service.ts",
-   "apps/web/src/app/phone-firebase/phone-firebase.spec.ts",
-   "apps/web/src/app/phone-firebase/phone-firebase.ts",
-   "apps/web/src/app/phone-firebase/phone-gestures.ts",
-   "apps/web/src/app/phone-firebase/phone-heard-start.ts",
    "apps/web/src/app/phone-firebase/phone-listening.spec.ts",
-   "apps/web/src/app/phone-firebase/phone-lists.ts",
-   "apps/web/src/app/phone-firebase/phone-outgoing.ts",
-   "apps/web/src/app/phone-firebase/phone-values.ts",
-   "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts",
-   "libs/services/src/lib/pwa-xtream-backup-storage.progress.spec.ts",
-   "libs/services/src/lib/xtream-phone-categories.ts",
-   "libs/services/src/lib/xtream-user-data-keys.ts",
-   "libs/shared/database/src/lib/backup-setting-merge.ts",
-   "libs/shared/firebase-backup/src/lib/phone/phone-crypto.ts",
-   "libs/shared/firebase-backup/src/lib/phone/phone-listen.ts",
-   "libs/shared/firebase-backup/src/lib/phone/phone-send-lists.ts",
-   "libs/shared/firebase-backup/src/lib/phone/phone-send.ts",
-   "libs/shared/firebase-backup/src/phone.ts",
-   "libs/shared/interfaces/src/aurora-sync.ts",
-   "libs/shared/interfaces/src/lib/aurora-backup-lists-merge.ts"
+   "apps/web/src/assets/i18n/en.json",
+   "apps/web/src/assets/i18n/fr.json",
+   "libs/shared/firebase-backup/src/lib/phone/phone-send-lists.ts"
   ]
  }
 }

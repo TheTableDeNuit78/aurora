@@ -41,7 +41,11 @@ import {
     type PhoneGesture,
 } from './phone-gestures';
 import { accountMark, readHeardPlaces } from './phone-heard-places';
-import { joinedList } from './phone-lists';
+import {
+    accountNames,
+    joinedList,
+    type PhoneAccountNames,
+} from './phone-lists';
 import { phoneValues } from './phone-values';
 
 const DEVICE_KEY = 'aurora:phone-firebase-device';
@@ -129,7 +133,7 @@ export class PhoneSender {
     private async send(): Promise<BackupSendResult> {
         const connection = this.host.connection();
         if (connection === null) return NOTHING;
-        const places = await this.places(connection.session.uid);
+        const { places, names } = await this.accounts(connection.session.uid);
         let values = phoneValues(this.storage);
         const marks = (): Outgoing[] => {
             // Read again: what he did meanwhile is in the lists.
@@ -199,7 +203,7 @@ export class PhoneSender {
             key,
             marks: lists,
             nameOf: ({ id }) => `lists.${id}`,
-            joined: ({ id }, theirs) => joinedList(id, theirs),
+            joined: ({ id }, theirs) => joinedList(id, theirs, names),
         });
         return {
             ...listed,
@@ -219,23 +223,26 @@ export class PhoneSender {
     }
 
     /**
-     * Where each account of this phone is in the backup, as the last reading
-     * found it. One the backup has not yet: what he did there waits. One that
-     * left this phone: what he did there goes.
+     * Where each account of this phone is in the backup, and its name there,
+     * as the last reading found them. One the backup has not yet: what he did
+     * there waits. One that left this phone: what he did there goes.
      */
-    private async places(uid: string): Promise<ReadonlyMap<string, string>> {
+    private async accounts(uid: string): Promise<{
+        readonly places: ReadonlyMap<string, string>;
+        readonly names: PhoneAccountNames;
+    }> {
         const accounts = (await firstValueFrom(
             this.injector.get(PlaylistsService).getAllPlaylists()
         )) as readonly Playlist[];
-        const known = readHeardPlaces(uid).places;
-        const here = new Set<string>();
+        const known = readHeardPlaces(uid);
+        const here = new Map<string, readonly string[]>();
         const places = new Map<string, string>();
         for (const account of accounts) {
             const mark = accountMark(account);
             if (mark === null) continue;
-            here.add(account._id);
+            here.set(account._id, known.ids[mark] ?? []);
             // Two accounts of the PC may be one here: the first has them all.
-            const place = known[mark]?.[0];
+            const place = known.places[mark]?.[0];
             if (place !== undefined) places.set(account._id, place);
         }
         // Not one account at all: nothing says that they left.
@@ -247,7 +254,7 @@ export class PhoneSender {
                         !isList(gesture) && !here.has(gesture.playlistId)
                 )
             );
-        return places;
+        return { places, names: accountNames(here) };
     }
 
     /** Another key, another check: nothing trusted from the one before. */

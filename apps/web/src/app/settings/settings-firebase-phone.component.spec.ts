@@ -736,6 +736,53 @@ describe('SettingsFirebasePhoneComponent', () => {
                 window.dispatchEvent(new Event('online'));
                 await settle();
                 expect(senders[0].retry).toHaveBeenCalledTimes(1);
+
+                // 5.2: he leaves in the middle of a film. The same word pauses
+                // it and its place is written just after: the page stays awake
+                // until that place has left.
+                const timers = jest.spyOn(globalThis, 'setTimeout');
+                const work: Promise<unknown>[] = [];
+                /** The wait it began, by its call; -1: none. */
+                const leave = async (): Promise<number> => {
+                    const waitUntil = (one: Promise<unknown>) =>
+                        // As `phone.js`: an app of a test before answers no more.
+                        work.push(one.catch(() => undefined));
+                    window.dispatchEvent(
+                        new CustomEvent('aurora:leave', {
+                            detail: { playing: [], waitUntil },
+                        })
+                    );
+                    await settle();
+                    return timers.mock.calls
+                        .map(([, ms]) => ms)
+                        .lastIndexOf(500);
+                };
+                const { flush } = senders[0];
+                const wait = await leave();
+                // Not waited for: run at once, below.
+                clearTimeout(timers.mock.results[wait].value);
+                expect(flush).not.toHaveBeenCalled();
+                let left: () => void = () => undefined;
+                flush.mockReturnValueOnce(
+                    new Promise<undefined>((resolve) => {
+                        left = () => resolve(undefined);
+                    })
+                );
+                const asleep = jest.fn();
+                void work[work.length - 1].then(asleep);
+                (timers.mock.calls[wait][0] as () => void)();
+                await settle();
+                expect(flush).toHaveBeenCalledTimes(1);
+                expect(asleep).not.toHaveBeenCalled();
+                left();
+                await settle();
+                expect(asleep).toHaveBeenCalled();
+
+                // Signed out, nothing is to leave: it sleeps at once.
+                await press('sign-out');
+                timers.mockClear();
+                expect(await leave()).toBe(-1);
+                await work[work.length - 1];
             });
 
             it('is each of his lists too, by the app’s own word that it changed', async () => {

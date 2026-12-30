@@ -462,7 +462,7 @@
         "GENERAL_SUBTITLE": "Langue, démarrage et préférences des chaînes.",
         "SERVER_PHONE_SUBTITLE": "Ce téléphone passe par le serveur d’Aurora sur ton PC.",
         "PHONE_FIREBASE": {
-            "DESCRIPTION": "Ton téléphone lit ta sauvegarde lui-même, sans le PC : tes comptes, tes réglages et ta clé TMDB, tes favoris, ton historique et tes reprises. Il n'y écrit rien. Ton mot de passe n'est jamais gardé : seule la connexion reste, dans le coffre du téléphone et, si tu l'exportes, dans ton fichier de sauvegarde.",
+            "DESCRIPTION": "Ton téléphone lit ta sauvegarde lui-même, sans le PC : tes comptes, tes réglages et ta clé TMDB, tes favoris, ton historique et tes reprises. Ce que tu y changes repart dans ta sauvegarde, et ton PC le reçoit : tes favoris, ton historique, tes reprises, tes listes et tes catégories. Ton mot de passe n'est jamais gardé : seule la connexion reste, dans le coffre du téléphone et, si tu l'exportes, dans ton fichier de sauvegarde.",
             "PASTE_HELP": "Dans la console Firebase, copie le bloc « firebaseConfig » de ton projet et colle-le en entier dans le premier champ : la clé et l'adresse se remplissent toutes seules.",
             "READING": "Lecture de ta sauvegarde en cours",
             "CONNECTED": "Connecté à ta sauvegarde",

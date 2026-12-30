@@ -35,11 +35,14 @@ const ADDRESS = {
 
 describe('What he does on his PCs, as the phone hears it', () => {
     const onNews = jest.fn();
+    // This bench has none, and what opens the streams takes it at its birth.
+    const realFetch = globalThis.fetch;
     let listening: InstanceType<typeof PhoneListening>;
     let listen: FakeListen;
 
     beforeEach(() => {
         jest.useFakeTimers();
+        globalThis.fetch = jest.fn();
         onNews.mockReset();
         listens.length = 0;
         listening = new PhoneListening('his backup', ADDRESS, {
@@ -54,6 +57,7 @@ describe('What he does on his PCs, as the phone hears it', () => {
 
     afterEach(() => {
         jest.useRealTimers();
+        globalThis.fetch = realFetch;
     });
 
     const hears = (...branches: readonly string[]) => {

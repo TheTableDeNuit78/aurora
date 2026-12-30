@@ -111,7 +111,8 @@ export function sendPhoneLists<M extends SendableMark>(
         readsKeyFirst: () => true,
         heard: {
             caughtUp: async () => {
-                for (const mark of marks())
+                // As they are now: what comes during the readings waits.
+                for (const mark of [...marks()])
                     ready.set(mark.seq, await look(mark));
             },
             newestAt: () => undefined,

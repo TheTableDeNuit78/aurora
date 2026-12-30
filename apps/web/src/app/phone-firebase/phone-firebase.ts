@@ -34,6 +34,7 @@ import {
 import {
     PLAYLIST_BACKUP_KIND,
     PLAYLIST_BACKUP_VERSION,
+    type PlaylistBackupEntry,
     type PlaylistBackupManifestV1,
 } from '@iptvnator/shared/interfaces';
 import { takeBackupLists } from '../backup-lists';
@@ -44,6 +45,7 @@ import {
     comparePhoneTitles,
     phoneTwins,
     withTakenOff,
+    type PhoneTwins,
 } from './phone-backup-gestures';
 import {
     forgetPhoneMemory,
@@ -61,7 +63,12 @@ import {
     waitingGestures,
 } from './phone-gestures';
 import { forgetHeardPlaces, rememberHeardPlaces } from './phone-heard-places';
-import { listsSayingMore } from './phone-lists';
+import {
+    accountNames,
+    listsNamedHere,
+    listsSayingMore,
+    type PhoneAccountNames,
+} from './phone-lists';
 
 /** A whole branch in one answer, on a slow mobile network. */
 const READ_TIMEOUT_MS = 60_000;
@@ -197,6 +204,21 @@ async function readInto(
     };
 }
 
+/** What each account of this phone is called on his PCs. */
+const namesOf = (
+    here: readonly PlaylistBackupEntry[],
+    twins: readonly PhoneTwins[]
+): PhoneAccountNames =>
+    accountNames(
+        here
+            .filter(({ portalType }) => portalType === 'xtream')
+            .map((entry) => {
+                const twin = twins.find(({ own }) => own === entry);
+                const ids = (twin?.accounts ?? []).map(({ id }) => id);
+                return [entry.exportedId, ids] as const;
+            })
+    );
+
 /** @param kept its settings are those of the reading before. */
 async function takeBackup(
     injector: Injector,
@@ -250,8 +272,12 @@ async function takeBackup(
     }
     // Against lists read before his last change left, it would leave again at
     // each news of a PC.
-    const more = kept ? [] : listsSayingMore(settings.lists);
-    takeBackupLists({ storage: localStorage, window }, settings.lists);
+    const names = namesOf(here, twins);
+    const more = kept ? [] : listsSayingMore(settings.lists, names);
+    takeBackupLists(
+        { storage: localStorage, window },
+        listsNamedHere(settings.lists, names)
+    );
     noteLists(owner, more, Date.now());
     // One account refused: the next reading starts again from the memory of
     // before, or it would take what is missing for a title taken off here.

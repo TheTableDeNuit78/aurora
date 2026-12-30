@@ -77,6 +77,13 @@ const OWN_LISTS = [
     ['liveVersions', AURORA_LIVE_VERSIONS_STORAGE_KEY],
 ] as const;
 
+/** Where this window keeps each list two devices merge. */
+export const WINDOW_LISTS = [
+    ['homeHidden', AURORA_HOME_HIDDEN_STORAGE_KEY],
+    ['titleLists', AURORA_TITLE_LISTS_STORAGE_KEY],
+    ...OWN_LISTS,
+] as const;
+
 export type BackupListsBridge = Pick<
     ElectronBridgeApi,
     | 'firebaseBackupKeepLists'
@@ -106,11 +113,7 @@ export const BACKUP_LISTS_EVERY_MS = 30_000;
 export function readWindowLists(storage: Storage): BackupLists {
     const lists: BackupLists = {};
     try {
-        for (const [name, key] of [
-            ['homeHidden', AURORA_HOME_HIDDEN_STORAGE_KEY],
-            ['titleLists', AURORA_TITLE_LISTS_STORAGE_KEY],
-            ...OWN_LISTS,
-        ] as const) {
+        for (const [name, key] of WINDOW_LISTS) {
             const text = storage.getItem(key);
             if (text !== null) lists[name] = text;
         }
