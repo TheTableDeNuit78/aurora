@@ -273,16 +273,10 @@ describe('Direct shows one line per channel, whatever its versions (idea 44)', (
         expect(shown()).toEqual([1, 3, 6, 7, 9]);
         store.setSelectedItem(row(8));
         expect(shown()).toEqual([1, 3, 6, 7, 8]);
-        // Kept by its name, for the next start, and its date for his other
-        // devices.
-        expect(
-            JSON.parse(
-                localStorage.getItem(AURORA_LIVE_VERSIONS_STORAGE_KEY) ?? 'null'
-            )
-        ).toEqual([
-            ['fr|canal+', 'fr - canal+ hd'],
-            { channel: 'fr|canal+', at: expect.any(Number) },
-        ]);
+        // Kept by its name, for the next start.
+        expect(localStorage.getItem(AURORA_LIVE_VERSIONS_STORAGE_KEY)).toBe(
+            JSON.stringify([['fr|canal+', 'fr - canal+ hd']])
+        );
         // The same number open in Films is a film, not the channel.
         store.setSelectedContentType('vod');
         expect(store.liveLines().lineOf(row(9))).toBe(row(9));

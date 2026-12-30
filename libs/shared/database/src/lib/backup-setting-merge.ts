@@ -1,12 +1,10 @@
 import type Database from 'better-sqlite3';
 import {
     AURORA_HOME_HIDDEN_CAP,
-    AURORA_OWN_LIST_NAMES,
     auroraHomeHiddenAdd,
     auroraHomeHiddenMarksOf,
     auroraTitleListsHoldMore,
     auroraTitleListsText,
-    mergeAuroraOwnList,
     mergeAuroraTitleLists,
     parseAuroraHomeHiddenStore,
     parseAuroraTitleLists,
@@ -34,10 +32,6 @@ import { BACKUP_SETTING_PREFIX } from './backup-settings';
  *
  * Idea 122 (22 Dec 2026): his own lists of films and series merge the same
  * way, the latest gesture on each title winning (`aurora-title-lists.ts`).
- *
- * DEFAUT-TELEPHONE-CHAINE-MASQUEE-AU-PC-RESTE-F1 (29 Dec 2026): so do the
- * titles hidden by hand, the version chosen for a channel and the searches he
- * waits for (`aurora-own-lists.ts`).
  */
 interface ListMerge {
     /** The page's text to keep; null: this PC's says it all already. */
@@ -46,16 +40,11 @@ interface ListMerge {
     readonly more: boolean;
 }
 
-type Merge = (mine: string, theirs: string) => ListMerge;
-
-const MERGES: ReadonlyMap<string, Merge> = new Map<string, Merge>([
-    ['lists.homeHidden', mergeHomeHidden],
-    ['lists.titleLists', mergeTitleLists],
-    ...AURORA_OWN_LIST_NAMES.map((name): [string, Merge] => [
-        `lists.${name}`,
-        (mine, theirs) => mergeAuroraOwnList(name, mine, theirs),
-    ]),
-]);
+const MERGES: ReadonlyMap<string, (mine: string, theirs: string) => ListMerge> =
+    new Map([
+        ['lists.homeHidden', mergeHomeHidden],
+        ['lists.titleLists', mergeTitleLists],
+    ]);
 
 export interface BackupSettingMerge {
     readonly outcome: 'applied' | 'unchanged' | 'failed';
@@ -83,8 +72,7 @@ function holdsMore(
     for (const account of Object.keys(mine)) {
         const titles = mine[account];
         for (const title of Object.keys(titles)) {
-            if (!((theirs[account]?.[title] ?? 0) >= titles[title]))
-                return true;
+            if (!((theirs[account]?.[title] ?? 0) >= titles[title])) return true;
         }
     }
     return false;

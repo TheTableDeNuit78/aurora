@@ -1,6 +1,8 @@
 import { WebPlayerActivity } from './web-player-activity';
-import { PlayingStreamsService } from './playing-streams.service';
-import { notePlayingStream } from './note-playing-stream';
+import {
+    notePlayingStream,
+    PlayingStreamsService,
+} from './playing-streams.service';
 import { PLAYBACK_ACTIVITY_EVENTS } from '@iptvnator/services/activity-events';
 import {
     Component,

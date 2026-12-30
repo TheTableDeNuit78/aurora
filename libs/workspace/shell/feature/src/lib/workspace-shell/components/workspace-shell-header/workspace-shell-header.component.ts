@@ -126,8 +126,12 @@ export class WorkspaceShellHeaderComponent {
             : action;
     });
 
+    /** Not on a phone: it has no loading screen for the ring to open. */
+    readonly shownWorkRing = computed(() =>
+        this.phone() ? null : this.workRing()
+    );
     readonly workRingText = computed(() => {
-        const ring = this.workRing();
+        const ring = this.shownWorkRing();
         if (!ring) return '';
         return ring.percent === null
             ? ring.label
@@ -177,7 +181,7 @@ export class WorkspaceShellHeaderComponent {
     /** Everything else that moves the controls; recorded, not slid. */
     readonly controlsLayoutKey = computed(
         () =>
-            `${this.isSettingsRoute()}|${this.hasNoPlaylists()}|${this.searchOwnedByPage()}|${this.searchPageLoupe()}|${this.headerSidebarToggle() !== null}|${this.shownShortcut() !== null}|${this.workRing() !== null}`
+            `${this.isSettingsRoute()}|${this.hasNoPlaylists()}|${this.searchOwnedByPage()}|${this.searchPageLoupe()}|${this.headerSidebarToggle() !== null}|${this.shownShortcut() !== null}|${this.shownWorkRing() !== null}`
     );
 
     readonly backRequested = output<void>();

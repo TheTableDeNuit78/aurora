@@ -4,6 +4,7 @@ import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
 import { settleDialog } from './sources-pwa.helpers';
 import { importFini } from './telephone-import.fixture';
+import { tropPetits } from './touch-target.fixture';
 import {
     addXtreamPortal,
     interceptXtreamRequests,
@@ -55,13 +56,25 @@ async function sansDebordement(page: Page, largeur: number): Promise<void> {
     expect(large).toBeLessThanOrEqual(largeur);
 }
 
-/** Le compte ajouté, l'import fini, l'app en français, la page Comptes. */
-async function preparer(page: Page): Promise<void> {
+/** Le numéro du compte dont une page est ouverte. */
+function numeroDuCompte(page: Page): string {
+    const numero = /\/xtreams\/([^/]+)/.exec(new URL(page.url()).pathname)?.[1];
+    if (!numero) throw new Error('aucun compte dans cette adresse');
+    return decodeURIComponent(numero);
+}
+
+/**
+ * Le compte ajouté, l'import fini, l'app en français, la page Comptes ; rend
+ * le numéro du compte.
+ */
+async function preparer(page: Page): Promise<string> {
     await addXtreamPortal(page, COMPTE);
+    const numero = numeroDuCompte(page);
     await importFini(page);
     await page.evaluate((cle) => localStorage.setItem(cle, 'fr'), LANGUE);
     await page.goto('/workspace/sources');
     await expect(page.locator('html')).toHaveAttribute('lang', /^fr/);
+    return numero;
 }
 
 /** La carte, ses chiffres et ses bords, à la largeur donnée. */
@@ -212,59 +225,6 @@ test.describe('@telephone Comptes, téléphone tenu debout', () => {
             await page.setViewportSize(TELEPHONE);
         });
 
-        // 4.63 : « Continuer sans attendre » ne laissait au téléphone aucun
-        // signe de ce qui charge encore, ni de quoi l'arrêter.
-        await test.step('« Continuer sans attendre » laisse un anneau dans la barre ; touché, l’écran revient ; « Retour » le quitte sans quitter Films', async () => {
-            const anneau = page.getByTestId('workspace-work-ring');
-            const loupe = page.getByTestId('workspace-search-loupe');
-            for (const largeur of [360, TELEPHONE.width]) {
-                await page.setViewportSize({
-                    width: largeur,
-                    height: TELEPHONE.height,
-                });
-                const place = (await boite(loupe)).x;
-                await continuer.tap();
-                await expect(ecran).toHaveCount(0);
-                // `soft` jusqu'à l'image : le code d'avant y arrive aussi.
-                await expect.soft(anneau).toBeVisible();
-                if (largeur === 360) {
-                    await pictureForCase(page, 'tel-anneau-mise-a-jour');
-                }
-                await expect(anneau).toBeVisible();
-                const a = await boite(anneau);
-                const l = await boite(loupe);
-                expect([a.width, a.height].map(Math.round)).toEqual([40, 40]);
-                expect(Math.round(a.y)).toBe(Math.round(l.y));
-                // Il vient à gauche de tous les ronds : aucun ne bouge.
-                expect(a.x + a.width).toBeLessThan(l.x);
-                expect(Math.round(l.x)).toBe(Math.round(place));
-                const nomApp = await boite(page.locator('.bar-brand'));
-                expect(nomApp.x + nomApp.width).toBeLessThanOrEqual(a.x);
-                await sansDebordement(page, largeur);
-                await anneau.tap();
-                await expect(ecran).toBeVisible();
-            }
-
-            // Le « Retour » d'Android, tel que l'app le demande à la page.
-            await expect
-                .poll(() =>
-                    page.evaluate(
-                        () =>
-                            !window.dispatchEvent(
-                                new CustomEvent('aurora:app', {
-                                    cancelable: true,
-                                    detail: { order: 'takeBack', args: [] },
-                                })
-                            )
-                    )
-                )
-                .toBe(true);
-            await expect(ecran).toHaveCount(0);
-            await expect(page).toHaveURL(/\/vod\b/);
-            await anneau.tap();
-            await expect(ecran).toBeVisible();
-        });
-
         await test.step('« Arrêter la synchronisation » l’arrête ; « Réessayer » fait venir les films', async () => {
             const arreter = ecran.getByRole('button', {
                 name: 'Arrêter la synchronisation',
@@ -289,8 +249,8 @@ test.describe('@telephone Comptes, téléphone tenu debout', () => {
     test('le compte dans sa carte à 16 px ; tourné puis redressé ; « Ajouter un compte » ouvre notre écran', async ({
         page,
     }, info) => {
-        test.setTimeout(120_000);
-        await preparer(page);
+        test.setTimeout(180_000);
+        const premier = await preparer(page);
 
         await test.step('le compte dans sa carte à 16 px, ses chiffres, rien qui déborde ; sans PC, les quatre boutons', async () => {
             await mesurerCarte(page, TELEPHONE.width);
@@ -450,27 +410,119 @@ test.describe('@telephone Comptes, téléphone tenu debout', () => {
             });
         });
 
-        // 4.53 : aucun fichier à glisser au téléphone, et l'app lit la liste
-        // elle-même, sans le serveur dont l'avis parlait.
-        await test.step('dans l’app, une playlist : un fichier se choisit, aucun avis sur un serveur', async () => {
-            await page.setViewportSize(TELEPHONE);
-            await page.getByTestId('account-add').tap();
-            await page.getByTestId('welcome-kind-m3u').tap();
-            await page.getByTestId('welcome-m3u-file').tap();
-            const ajout = page
-                .getByRole('dialog')
-                .filter({ has: page.locator('app-add-playlist') });
-            await settleDialog(ajout);
-            await pictureForCase(page, 'tel-playlist-fichier');
-            await expect
-                .soft(ajout.locator('.file-drop span'))
-                .toHaveText(['Parcourir les fichiers']);
-            await ajout.getByRole('radio', { name: 'URL M3U' }).tap();
-            await expect(ajout.locator('app-url-upload form')).toBeVisible();
-            await pictureForCase(page, 'tel-playlist-lien');
-            await expect(ajout.locator('.url-server-info')).toHaveCount(0);
-            // 4.54 : l'app n'a pas de guide pour une playlist.
-            await expect(ajout.locator('.apd-epg-option')).toHaveCount(0);
+        // 4.69 : l'idée 159 dans l'app, sans PC. Trois favoris du premier
+        // compte : une série que son nom prouve, un film sans année, qui se
+        // vérifie, et un film que l'autre compte n'a pas.
+        await test.step('dans l’app, à deux comptes : « Reprendre depuis un autre compte » sous « Ajouter un compte », sa boîte au doigt, et ses favoris continuent', async () => {
+            await page.evaluate((id) => {
+                const favoris = [
+                    ['movie', 62000, 'Crimson Skylark'],
+                    ['series', 72000, 'Skyline Sentinels'],
+                    ['movie', 62001, 'Un film parti du fournisseur'],
+                ] as const;
+                const fiches: Record<string, unknown> = {};
+                favoris.forEach(([type, numero, title], rang) => {
+                    fiches[`${type}:${numero}`] = {
+                        id: numero,
+                        xtream_id: numero,
+                        type,
+                        title,
+                        poster_url: '',
+                        added_at: '2026-12-01',
+                        position: rang,
+                        catalog_status: 'present',
+                    };
+                });
+                localStorage.setItem(
+                    'xtream-favorites',
+                    JSON.stringify({ [id]: Object.keys(fiches) })
+                );
+                localStorage.setItem(
+                    'xtream-collection-items',
+                    JSON.stringify({ [id]: fiches })
+                );
+            }, premier);
+            // Le même catalogue, sous un autre compte.
+            await addXtreamPortal(page, {
+                name: AUTRE_COMPTE,
+                username: 'marketing2',
+                password: 'marketing2',
+            });
+            const second = numeroDuCompte(page);
+            await importFini(page);
+            await page.goto('/workspace/sources');
+            await expect(page.locator('.poster__name')).toHaveText(
+                AUTRE_COMPTE
+            );
+            const carte = page.getByTestId('account-phone-card');
+            await carte.getByTestId('account-prepare').tap();
+            const pret = page.locator('mat-snack-bar-container', {
+                hasText: 'est à jour',
+            });
+            await expect(pret).toBeVisible({ timeout: 30_000 });
+            await expect(pret).toHaveCount(0, { timeout: 15_000 });
+            await expect(carte.getByTestId('account-catalogue')).toContainText(
+                /[1-9]\d* films?/
+            );
+            const ajouter = page.getByTestId('account-add');
+            await ajouter.evaluate((e) =>
+                e.scrollIntoView({ block: 'center' })
+            );
+            await pictureForCase(page, 'tel-reprendre-compte-bouton');
+
+            const bouton = page.getByTestId('account-takeover');
+            await expect(bouton).toBeEnabled();
+            for (const largeur of [360, TELEPHONE.width]) {
+                await page.setViewportSize({ width: largeur, height: 800 });
+                await sansDebordement(page, largeur);
+                // L'un sous l'autre, à la même marge, chacun sur une ligne.
+                const a = await boite(ajouter);
+                const b = await boite(bouton);
+                expect(Math.round(b.x)).toBe(Math.round(a.x));
+                expect(b.y).toBeGreaterThanOrEqual(a.y + a.height);
+                expect(b.height).toBeLessThan(30);
+            }
+            expect(await tropPetits(page)).toEqual([]);
+
+            await bouton.tap();
+            const fenetre = page.getByRole('dialog');
+            await expect(fenetre.getByTestId('takeover-found')).toContainText(
+                'Skyline Sentinels'
+            );
+            await expect(
+                fenetre.getByTestId('takeover-doubtful')
+            ).toContainText('Crimson Skylark');
+            await expect(fenetre.getByTestId('takeover-missing')).toContainText(
+                'Un film parti du fournisseur'
+            );
+            await settleDialog(fenetre);
+            for (const largeur of [360, TELEPHONE.width]) {
+                await page.setViewportSize({ width: largeur, height: 800 });
+                await sansDebordement(page, largeur);
+                expect(
+                    await fenetre
+                        .locator('mat-dialog-content')
+                        .evaluate((e) => e.scrollWidth - e.clientWidth)
+                ).toBeLessThanOrEqual(0);
+            }
+            expect(await tropPetits(page)).toEqual([]);
+            await pictureForCase(page, 'tel-reprendre-compte-boite');
+
+            await fenetre.getByTestId('takeover-take').tap();
+            await expect(fenetre).toHaveCount(0);
+            await expect(
+                page.locator('mat-snack-bar-container', {
+                    hasText: 'continue ici',
+                })
+            ).toBeVisible();
+            const favoris = await page.evaluate(() =>
+                JSON.parse(localStorage.getItem('xtream-favorites') ?? '{}')
+            );
+            // Son film était au 62000 : l'autre compte l'a au 62035, après les
+            // 35 films de `POSTER_SHOWCASE_MOVIES`. Le nom le retrouve, jamais
+            // le numéro, qui est ici celui d'un autre film.
+            expect(favoris[second]).toEqual(['movie:62035', 'series:72000']);
+            expect(favoris[premier]).toHaveLength(3);
         });
     });
 });

@@ -1,71 +1,30 @@
 {
- "source": "d846d02b1d0abd81f4f0b86e40eda62519f53b29",
+ "source": "8086c82212c3d79e2d6ab042cbc2dcfb9c23869e",
  "lots": [
   "commit",
-  "petits.json",
-  "mesure-e2e.json"
+  "portal-detail-shell.bar-mark.spec.ts",
+  "e2e-avant.json"
  ],
- "base": "a78c83a17faf2076ffeac75deee783af418c626a",
+ "base": "bb70f11af04ad4719de1bed5b83fa4feda5d9d8a",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-places-normal-1.e2e.ts",
-   "sorte": "electron",
+   "e2e": "apps/web-e2e/src/aurora-telephone-voile.e2e.ts",
+   "sorte": "web",
    "telephone": false,
-   "machine": 1,
    "images": [
-    "sonde-mesures.png",
-    "places-planche.png"
+    "tel-heure-accueil-avant.png",
+    "tel-heure-films-avant.png",
+    "tel-heure-direct-avant.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-places-normal-2.e2e.ts",
-   "sorte": "electron",
+   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
+   "sorte": "web",
    "telephone": false,
-   "machine": 2,
    "images": [
-    "sonde-mesures.png",
-    "places-planche.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f3-places-normal-3.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": [
-    "sonde-mesures.png",
-    "places-planche.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f3-places-normal-4.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4,
-   "images": [
-    "sonde-mesures.png",
-    "places-planche.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f3-places-normal-5.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 5,
-   "images": [
-    "sonde-mesures.png",
-    "places-planche.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f3-places-normal-6.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 6,
-   "images": [
-    "sonde-mesures.png",
-    "places-planche.png"
+    "tel-heure-film-avant.png",
+    "tel-heure-serie-avant.png"
    ]
   }
  ],
@@ -75,6 +34,10 @@
    "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.bar-mark.spec.ts"
   ],
   "fausses": [],
-  "formes": []
+  "formes": [
+   "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
+   "apps/web-e2e/src/aurora-telephone-voile.e2e.ts",
+   "apps/web-e2e/src/telephone-heure.fixture.ts"
+  ]
  }
 }

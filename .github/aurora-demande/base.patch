@@ -1,0 +1,138 @@
+diff --git a/apps/web-e2e/src/aurora-telephone-fiche.e2e.ts b/apps/web-e2e/src/aurora-telephone-fiche.e2e.ts
+index 9828415b4..e60f2a416 100644
+--- a/apps/web-e2e/src/aurora-telephone-fiche.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-fiche.e2e.ts
+@@ -4,12 +4,6 @@ import { expect, test } from './fixtures';
+ import { setSwitch } from './e2e-helpers';
+ import { configureMockProviderBackend } from './provider-target-route';
+ import { waitForSheetHeadSettled } from './sheet-head.helpers';
+-import {
+-    donnerHeure,
+-    paysage,
+-    photoHeure,
+-    servirPaysages,
+-} from './telephone-heure.fixture';
+ import { filmsGardes, importFini } from './telephone-import.fixture';
+ import {
+     addXtreamPortal,
+@@ -143,7 +137,7 @@ const DISTRIBUTION = [
+     'Ines Calder',
+     'Rafe Ondine',
+ ];
+-const IMAGE = paysage(500, 750, 220);
++const IMAGE = `<svg xmlns="http://www.w3.org/2000/svg" width="500" height="750"><rect width="500" height="750" fill="#2b3a5c"/></svg>`;
+ 
+ /**
+  * Un faux TMDB : la fiche du 1er film (Black Harbor, 2026), sa distribution
+@@ -401,30 +395,6 @@ async function barreSurLImage(page: Page, tete: Locator): Promise<void> {
+     await expect
+         .poll(() => barre(page))
+         .toEqual({ ...surImage, voile: false, ronds: ronds(VERRE) });
+-
+-    // L'heure du téléphone au-dessus (l'app mobile, 6.7) : l'image monte
+-    // derrière elle, la barre et l'affiche descendent d'autant ; le voile
+-    // vient toujours quand l'affiche arrive sous la barre.
+-    await donnerHeure(page);
+-    const imageEtAffiche = async () => {
+-        const i = await boite(page.locator('app-content-hero .hero__backdrop'));
+-        const a = await boite(tete.locator('.poster'));
+-        return [i.y, i.height, a.y].map(Math.round);
+-    };
+-    await waitForSheetHeadSettled(page);
+-    await photoHeure(page, page.url().includes('/series') ? 'serie' : 'film');
+-    for (const [top, vitrine] of [
+-        [100, true],
+-        [140, false],
+-        [0, true],
+-    ] as const) {
+-        await coquille.evaluate((c, haut) => c.scrollTo({ top: haut }), top);
+-        await expect
+-            .poll(async () => (await barre(page)).vitrine)
+-            .toBe(vitrine);
+-    }
+-    await donnerHeure(page, 0);
+-    await expect.poll(imageEtAffiche).toEqual([0, 280, 168]);
+ }
+ 
+ test.use({ serviceWorkers: 'block', testIdAttribute: 'data-test-id' });
+@@ -450,7 +420,6 @@ test.describe('@telephone la fiche au téléphone tenu debout', () => {
+         page,
+     }, testInfo) => {
+         test.setTimeout(120_000);
+-        await servirPaysages(page);
+         const base = await ajouterCompte(page);
+         const fiche = await ouvrirFiche(page, base);
+ 
+@@ -841,7 +810,6 @@ test.describe('@telephone la fiche au téléphone tenu debout', () => {
+         page,
+     }, testInfo) => {
+         test.setTimeout(120_000);
+-        await servirPaysages(page);
+         const base = await ajouterCompte(page);
+         const fiche = await ouvrirFiche(page, base, 'series');
+         const ligne = page
+diff --git a/apps/web-e2e/src/aurora-telephone-voile.e2e.ts b/apps/web-e2e/src/aurora-telephone-voile.e2e.ts
+index da90d0395..23503a82f 100644
+--- a/apps/web-e2e/src/aurora-telephone-voile.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-voile.e2e.ts
+@@ -1,11 +1,6 @@
+ import type { APIRequestContext, Locator, Page } from '@playwright/test';
+ import { expect, test } from './fixtures';
+ import { configureMockProviderBackend } from './provider-target-route';
+-import {
+-    donnerHeure,
+-    photoHeure,
+-    servirPaysages,
+-} from './telephone-heure.fixture';
+ import {
+     addXtreamPortal,
+     interceptXtreamRequests,
+@@ -108,7 +103,7 @@ async function preparer(page: Page, request: APIRequestContext) {
+                     xtream_id: f.stream_id,
+                     type: 'movie',
+                     title: f.name,
+-                    poster_url: `https://images.example.test/${f.stream_id}.jpg`,
++                    poster_url: '/assets/icons/icon-192x192.png',
+                     release_year: '2024',
+                     added_at: '2026-12-01',
+                     position: rang,
+@@ -184,11 +179,8 @@ test.describe('@telephone la barre du haut, téléphone tenu debout', () => {
+         request,
+     }) => {
+         test.setTimeout(60_000);
+-        await servirPaysages(page);
+         await preparer(page, request);
+-        await donnerHeure(page);
+         await page.goto('/workspace/dashboard');
+-        const cartes = page.locator('.hero-phone__card').first();
+ 
+         // L'Accueil défile dans la boîte du shell ; rien n'est sous la barre
+         // en haut de page.
+@@ -199,8 +191,6 @@ test.describe('@telephone la barre du haut, téléphone tenu debout', () => {
+             )
+             .toBeGreaterThanOrEqual(100);
+         await claire(page);
+-        await expect(cartes).toBeVisible();
+-        await photoHeure(page, 'accueil');
+         await defiler(accueil, 100);
+         await voilee(page);
+         await defiler(accueil, 0);
+@@ -212,10 +202,6 @@ test.describe('@telephone la barre du haut, téléphone tenu debout', () => {
+         const grille = page.locator('app-grid-list').first();
+         await expect(grille.locator('mat-card').first()).toBeVisible();
+         await claire(page);
+-        // Sous la barre comme l'Accueil : 146 px de vide avant ses cartes,
+-        // avant la 6.7 (56 de barre et 90 de bande).
+-        await expect(cartes).toBeVisible();
+-        await photoHeure(page, 'films');
+         await defiler(grille, 100);
+         await voilee(page);
+         await defiler(grille, 0);
+@@ -233,7 +219,6 @@ test.describe('@telephone la barre du haut, téléphone tenu debout', () => {
+             page.locator('app-grid-list#live-channel-tiles mat-card').first()
+         ).toBeVisible();
+         await claire(page);
+-        await photoHeure(page, 'direct');
+         await page.getByTestId('bar-favorites').tap();
+         await expect(page).toHaveURL(/\/workspace\/global-favorites/);
+         await claire(page);

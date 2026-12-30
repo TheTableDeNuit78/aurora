@@ -19,7 +19,6 @@ import {
 import { isAndroidsToOpen } from '../phone-player/phone-films';
 import { ElectronStreamHeadersService } from '../web-player-view/electron-stream-headers.service';
 import { PlayingStreamsService } from '../web-player-view/playing-streams.service';
-import { FilmLeft, readsAsItIs } from './film-left';
 import {
     clearNativeVideoSources,
     resolveNativeSourceMimeType,
@@ -54,8 +53,6 @@ interface FilmAsked {
     readonly gone: Promise<void>;
     /** The newest start that waits for it still wants its player. */
     stands: () => boolean;
-    /** Asked by a press: ends the place it is counted for ({@link press}). */
-    readonly held: (() => void) | null;
     /** Nothing more is heard here, nor dropped by itself. */
     readonly leave: () => void;
 }
@@ -69,12 +66,10 @@ interface FilmAsked {
  * that asked ends: drawn in it, the player still held it back 35 to 40 ms
  * (GitHub run 52227966883), so it is drawn in a later one ({@link start}).
  *
- * Only while nothing else of this app reads: a download holds its place of
- * the account until it is paused, another player as long as it is there, and
- * the two would meet. The film this one takes the place of is let go of first,
- * in the same click ({@link FilmLeft}). Refused before its player came, the
- * film is asked again as always: only that answer is said (the rule of
- * `HlsListAhead`).
+ * Only while nothing of this app reads: the player before holds its place of
+ * the account until the next is drawn, a download until it is paused, and the
+ * two would meet. Refused before its player came, the film is asked again as
+ * always: only that answer is said (the rule of `HlsListAhead`).
  */
 @Injectable({ providedIn: 'root' })
 export class FilmAhead {
@@ -83,10 +78,6 @@ export class FilmAhead {
     private asked: FilmAsked | null = null;
     /** Given to a player in this very task: its film is not asked again. */
     private readonly given = new WeakSet<HTMLVideoElement>();
-    /** The element of the newest film a player reads by itself. */
-    private reads: HTMLVideoElement | null = null;
-    /** What it read, let go of for the film asked, until its player goes. */
-    private left: FilmLeft | null = null;
 
     /** A page that will ask: the first film of the session too has no header to wait for. */
     prepare(): void {
@@ -99,55 +90,24 @@ export class FilmAhead {
      * most), if the start still `stands`. Its page left meanwhile, or its
      * player closed, the film goes at once, its place with it, unless a newer
      * start waits for that same one. Nothing to ask ahead: drawn at once.
-     * `replaced`: the address the player of this page reads, which goes for
-     * this film; it goes on where it was if its next one never comes.
      */
     start(
         playback: ResolvedPortalPlayback,
         stands: () => boolean,
-        draw: () => void,
-        replaced?: string
+        draw: () => void
     ): Promise<void> | void {
-        const asked = this.ask(playback, stands, { replaced });
-        if (!asked) {
-            // Its player goes with what is drawn.
-            this.left = null;
-            return draw();
-        }
+        const asked = this.ask(playback, stands);
+        if (!asked) return draw();
         return asked.gone.then(() => {
             if (stands()) return draw();
             if (this.asked === asked && !asked.stands()) this.giveBack();
-            if (!this.asked) this.putBack();
         });
-    }
-
-    /**
-     * 5-ACCUEIL-LIRE-UN-FILM-DE-LA-VITRINE-129MS-F4: the film the click of
-     * this button starts, asked as the button goes down; that {@link start}
-     * takes it on its way. `free`, read last, takes its place on the account:
-     * it counts as read by this app from here on, or the sheet that opens
-     * meanwhile would ask the provider, and take it for somebody else's.
-     * The function it returns lets it go, unless a start waits for it;
-     * `null`: nothing was asked.
-     */
-    press(
-        playback: ResolvedPortalPlayback,
-        free: () => boolean
-    ): (() => void) | null {
-        let down = true;
-        const asked = this.ask(playback, () => down, { free });
-        if (!asked) return null;
-        return () => {
-            down = false;
-            if (this.asked === asked && !asked.stands()) this.giveBack();
-        };
     }
 
     /** `null`: its player asks for it, as always. */
     private ask(
         playback: ResolvedPortalPlayback,
-        stands: () => boolean,
-        { free, replaced }: { free?: () => boolean; replaced?: string }
+        stands: () => boolean
     ): FilmAsked | null {
         const { streamUrl: url, startTime: start = 0, audioCodec } = playback;
         // Clicked twice while its player loads: on its way already.
@@ -156,20 +116,13 @@ export class FilmAhead {
             return this.asked;
         }
         this.giveBack();
-        // Let go of by another page's click.
-        if (this.left?.url !== replaced) this.putBack();
-        if (!this.canAsk(playback, replaced)) return null;
+        if (!this.canAsk(playback)) return null;
         const video = document.createElement('video');
         const film = { ...playback, url };
         if (mayStartInRelay(playback, video) || isAndroidsToOpen(film, video))
             return null;
         // Its sounds first: only its player knows the one wanted.
         if (phoneListsSounds(url, audioCodec ?? null)) return null;
-        if (free && !free()) return null;
-        const streams = this.injector.get(PlayingStreamsService);
-        const held = free ? streams.beginAhead(url) : null;
-        if (!this.left && replaced && readsAsItIs(this.reads, replaced))
-            this.left = new FilmLeft(this.reads, replaced);
 
         const said: string[] = [];
         let go!: () => void;
@@ -185,15 +138,8 @@ export class FilmAhead {
                 video.currentTime = start;
         };
         // Refused: it took no place.
-        const fail = (): void => {
-            if (!this.drop() || !held) return;
-            streams.refused(url);
-            held();
-        };
-        const timer = setTimeout(() => {
-            this.giveBack();
-            this.putBack();
-        }, FILM_KEPT_MS);
+        const fail = (): void => void this.drop();
+        const timer = setTimeout(() => this.giveBack(), FILM_KEPT_MS);
         for (const event of OPENING_EVENTS) video.addEventListener(event, hear);
         // In the capture phase: a `<source>` says its failure on itself.
         video.addEventListener('error', fail, true);
@@ -204,7 +150,6 @@ export class FilmAhead {
             said,
             gone,
             stands,
-            held,
             leave: () => {
                 go();
                 clearTimeout(patience);
@@ -240,10 +185,7 @@ export class FilmAhead {
         }
         this.asked = null;
         asked.leave();
-        const { video, said, held } = asked;
-        // Its player says so itself from here on, and takes that place up; one
-        // closed before it could never does.
-        if (held) setTimeout(held, FILM_KEPT_MS);
+        const { video, said } = asked;
         for (const { name, value } of Array.from(own.nativeElement.attributes))
             video.setAttribute(name, value);
         video.controls = !sharedControls;
@@ -270,29 +212,19 @@ export class FilmAhead {
 
     /** `url` in `video`: given with it ({@link take}), it is on its way there. */
     load(video: HTMLVideoElement, url: string, mimeType?: string): void {
-        this.reads = video;
         if (this.given.has(video)) return;
         setNativeVideoSource(video, url, mimeType);
         video.load();
     }
 
-    /** The player of `video` goes. */
-    gone(video: HTMLVideoElement): void {
-        if (this.reads === video) this.reads = null;
-        if (this.left?.video === video) this.left = null;
-    }
-
-    private canAsk(
-        playback: ResolvedPortalPlayback,
-        replaced?: string
-    ): boolean {
+    private canAsk(playback: ResolvedPortalPlayback): boolean {
         const url = playback.streamUrl;
         return (
             !playback.isLive &&
             !playback.localFile &&
             !isLocalFilmUrl(url) &&
             resolvePlaybackUrlSourceKind(url) === PlaybackSourceKind.Native &&
-            this.readsNothingBut(replaced) &&
+            !this.injector.get(PlayingStreamsService).playingUrls().length &&
             !this.injector
                 .get(DownloadsService)
                 .downloads()
@@ -303,41 +235,24 @@ export class FilmAhead {
         );
     }
 
-    /** This app reads nothing, or `replaced` alone, which can be let go of here. */
-    private readsNothingBut(replaced: string | undefined): boolean {
-        const playing = this.injector.get(PlayingStreamsService).playingUrls();
-        if (!playing.length) return true;
-        if (playing.length > 1 || playing[0] !== replaced) return false;
-        return !!this.left || readsAsItIs(this.reads, replaced);
-    }
-
-    /** The film let go of goes on: its next one never came. */
-    private putBack(): void {
-        const left = this.left;
-        this.left = null;
-        left?.putBack();
-    }
-
     /**
      * No player took it: its provider counts the stream a while more, as one a
      * player closed, and « Compte plein » must know it for ours.
      */
     private giveBack(): void {
-        const asked = this.drop();
-        if (asked?.held) asked.held();
-        else if (asked)
-            this.injector.get(PlayingStreamsService).begin(asked.url)();
+        const url = this.drop();
+        if (url) this.injector.get(PlayingStreamsService).begin(url)();
     }
 
     /** Emptied, then loaded empty: Chromium keeps the connection otherwise. */
-    private drop(): FilmAsked | null {
+    private drop(): string | null {
         const asked = this.asked;
         if (!asked) return null;
         this.asked = null;
         asked.leave();
         clearNativeVideoSources(asked.video);
         asked.video.load();
-        return asked;
+        return asked.url;
     }
 }
 

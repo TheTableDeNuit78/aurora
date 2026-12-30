@@ -11,7 +11,6 @@ import {
     IXtreamDataSource,
     XTREAM_DATA_SOURCE,
     XtreamCategoryFromDb,
-    XtreamPcCategory,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import {
@@ -19,14 +18,10 @@ import {
     RuntimeCapabilitiesService,
     SettingsStore,
 } from '@iptvnator/services';
-import { EveryXtreamCategoryService } from '../every-xtream-category.service';
 import { ContextFrenchHiddenNoticeComponent } from './context-french-hidden-notice.component';
 
 type Store = InstanceType<typeof XtreamStore>;
 type Settings = InstanceType<typeof SettingsStore>;
-type PcLists = Awaited<
-    ReturnType<NonNullable<IXtreamDataSource['pcCategoryLists']>>
->;
 
 const NOTICE = 'WORKSPACE.CONTEXT.FRENCH_HIDDEN.NOTICE';
 
@@ -106,8 +101,6 @@ describe('ContextFrenchHiddenNoticeComponent (3R-CATEGORIES-FR-CACHEES C)', () =
             readonly provider?: string;
             readonly sqlite?: boolean;
             readonly rows?: XtreamCategoryFromDb[];
-            /** What a phone keeps, or its PC lends it. */
-            readonly lists?: PcLists;
         } = {}
     ): Promise<void> {
         stored = { p1: options.rows ?? films() };
@@ -150,13 +143,8 @@ describe('ContextFrenchHiddenNoticeComponent (3R-CATEGORIES-FR-CACHEES C)', () =
             isLoadingCategories: loading,
             reloadCategories,
         };
-        const { lists } = options;
-        const dataSource: Pick<
-            IXtreamDataSource,
-            'getAllCategories' | 'pcCategoryLists'
-        > = {
+        const dataSource: Pick<IXtreamDataSource, 'getAllCategories'> = {
             getAllCategories,
-            ...(lists ? { pcCategoryLists: async () => lists } : {}),
         };
         const db: Pick<DatabaseService, 'updateCategoryVisibility'> = {
             updateCategoryVisibility,
@@ -364,97 +352,10 @@ describe('ContextFrenchHiddenNoticeComponent (3R-CATEGORIES-FR-CACHEES C)', () =
         expect(getAllCategories).not.toHaveBeenCalled();
     });
 
-    it('says nothing with neither a base nor a phone’s lists', async () => {
+    it('says nothing without SQLite (the PWA)', async () => {
         await setup({ sqlite: false });
         expect(notice()).toBeNull();
         expect(getAllCategories).not.toHaveBeenCalled();
-    });
-
-    // The mobile app, 4.64: a phone has no base; the lists it keeps, or its
-    // PC's, say which ones he hid (4.5), by the provider's own numbers.
-    describe('on a phone', () => {
-        let list: XtreamPcCategory[] | null;
-        let save: jest.Mock<Promise<boolean>, Parameters<PcLists['save']>>;
-
-        beforeEach(() => {
-            list = [
-                { xtreamId: 511, name: 'FR| Action', hidden: true },
-                { xtreamId: 512, name: 'FR| Comédie', hidden: true },
-                { xtreamId: 514, name: 'EN| Action', hidden: true },
-                { xtreamId: 515, name: 'Nouveautés', hidden: false },
-            ];
-            save = jest.fn<Promise<boolean>, Parameters<PcLists['save']>>(
-                async () => true
-            );
-        });
-
-        const onPhone = () =>
-            setup({ sqlite: false, lists: { read: async () => list, save } });
-
-        it('says it from its own lists, never from the base; nothing without them', async () => {
-            await onPhone();
-            expect(notice()).not.toBeNull();
-            expect(translateArgs()).toEqual({ count: 2 });
-            expect(getAllCategories).not.toHaveBeenCalled();
-
-            list = null;
-            storeList.set([]);
-            await settle();
-            expect(notice()).toBeNull();
-        });
-
-        it('« Les montrer » shows the two there, « Annuler » hides the same two', async () => {
-            await onPhone();
-            showButton().click();
-            await settle();
-            // Not a word on the foreign ones shown by hand: they stay.
-            expect(save.mock.calls).toEqual([
-                ['p1', 'movies', { hide: [], show: [511, 512] }],
-            ]);
-            expect(updateCategoryVisibility).not.toHaveBeenCalled();
-            expect(notice()).toBeNull();
-            expect(reloadCategories).toHaveBeenCalledTimes(1);
-
-            undo$.next();
-            await settle();
-            expect(save.mock.calls.slice(1)).toEqual([
-                ['p1', 'movies', { hide: [511, 512], show: [] }],
-            ]);
-            expect(notice()).not.toBeNull();
-        });
-
-        it('not saved — its PC away —, nothing moves, and it is said', async () => {
-            await onPhone();
-            save.mockResolvedValueOnce(false);
-            showButton().click();
-            await settle();
-            expect(notice()).not.toBeNull();
-            expect(reloadCategories).not.toHaveBeenCalled();
-            expect(open.mock.calls.map(([message]) => message)).toEqual([
-                'WORKSPACE.CONTEXT.FRENCH_HIDDEN.FAILED',
-            ]);
-        });
-
-        it('leaves the number of « Catégories (N) » what the others read', async () => {
-            await onPhone();
-            const every = TestBed.inject(EveryXtreamCategoryService);
-            expect(every.known('p1\nmovies')).toBeNull();
-            expect(every.known('p1\nmovies\nphone')?.categories).toHaveLength(
-                4
-            );
-        });
-
-        it('on Films’ page, takes no place once it has nothing to say', async () => {
-            await onPhone();
-            fixture.componentRef.setInput('page', true);
-            fixture.detectChanges();
-            const { classList } = fixture.nativeElement as HTMLElement;
-            expect([...classList]).toEqual(['is-on-page']);
-
-            showButton().click();
-            await settle();
-            expect([...classList]).toEqual(['is-on-page', 'is-silent']);
-        });
     });
 
     it('2. says nothing once « FR| Drame » is shown nor while the categories load, then reads them', async () => {

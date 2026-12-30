@@ -148,7 +148,7 @@ describe('AppStartupStatusComponent, when the first page cannot open', () => {
         );
     });
 
-    // APK-MOBILE.md, 4.37; the wait too long, 4.53.
+    // APK-MOBILE.md, 4.37.
     it('nor in the phone app, which has them too', async () => {
         Object.assign(globalThis, { AuroraPhone: { tell: jest.fn() } });
         try {
@@ -156,15 +156,6 @@ describe('AppStartupStatusComponent, when the first page cannot open', () => {
             await open(fixture, '/lost');
             expect(words(find(fixture, '.startup-failed p'))).toBe(
                 'STARTUP.LOST_PC'
-            );
-
-            jest.useFakeTimers();
-            phone(true);
-            const waiting = create();
-            jest.advanceTimersByTime(15_000);
-            waiting.detectChanges();
-            expect(words(find(waiting, '.startup-box p'))).toBe(
-                'STARTUP.LATE STARTUP.LOST_PC'
             );
         } finally {
             Reflect.deleteProperty(globalThis, 'AuroraPhone');

@@ -128,11 +128,8 @@ export class AuroraLoadingScreenComponent {
         destroyRef.onDestroy(() => clearInterval(timer));
         // The screen covers the window, and « Annuler » is its way out: the
         // shortcuts that act on the page behind it stand still while it is
-        // up (Ctrl/Cmd+F opened the search and paused the loading). Android's
-        // back leaves it, never the page under it: the loading goes on.
-        destroyRef.onDestroy(
-            inject(WorkspaceModalCoverService).hold(() => this.onContinue())
-        );
+        // up (Ctrl/Cmd+F opened the search and paused the loading).
+        destroyRef.onDestroy(inject(WorkspaceModalCoverService).hold());
     }
 
     protected stepLabel(key: AuroraLoadingStepKey): string {

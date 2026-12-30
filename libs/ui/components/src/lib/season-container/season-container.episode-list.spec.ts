@@ -710,37 +710,30 @@ describe('SeasonContainerComponent episode list', () => {
             expect(rows()).toHaveLength(SHOWN + 12);
         });
 
-        it('builds within the first image the waiting rows whose place the window shows, never every one', () => {
+        it('builds every waiting row within the first image where the window shows the place of one', () => {
             roomAt(window.innerHeight - 1);
             wait(true);
-            open(season(300));
+            open();
             expect(waitingRows()).toHaveLength(SHOWN);
             runFrame();
-            expect(waitingRows()).toHaveLength(SHOWN + 1);
-            expect(room()).toBe(`${(300 - SHOWN - 1) * EPISODE_ROW_STEP}px`);
+            expect(waitingRows()).toHaveLength(24);
+            expect(room()).toBeUndefined();
         });
 
         it.each(['scroll', 'resize'])(
-            'builds the waiting rows a %s comes to show, never every one, and the rows that replace them as at an opening',
+            'builds every waiting row at a %s, and the rows that replace them as at an opening',
             (move) => {
-                // The sheet's own scroll does not bubble.
-                const moves = () =>
-                    (move === 'scroll' ? host() : window).dispatchEvent(
-                        new Event(move)
-                    );
                 roomAt(window.innerHeight);
                 wait(true);
                 open();
                 drawFirstImage();
 
-                // Moved, but no row to build in the window: its player opens.
-                moves();
-                expect(waitingRows()).toHaveLength(SHOWN);
-
-                roomAt(window.innerHeight - 1);
-                moves();
-                expect(waitingRows()).toHaveLength(SHOWN + 12);
-                expect(room()).toBe('808px');
+                // The sheet's own scroll does not bubble.
+                (move === 'scroll' ? host() : window).dispatchEvent(
+                    new Event(move)
+                );
+                expect(waitingRows()).toHaveLength(24);
+                expect(room()).toBeUndefined();
 
                 wait(false);
                 fixture.detectChanges();

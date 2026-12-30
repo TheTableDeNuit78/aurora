@@ -1,4 +1,4 @@
-import { PlaylistsService, SettingsStore } from '@iptvnator/services';
+import { PlaylistsService } from '@iptvnator/services';
 import {
     AURORA_RECENT_LIMIT,
     heavyWaits,
@@ -7,10 +7,9 @@ import {
     type AuroraRecentRow,
 } from '@iptvnator/shared/interfaces';
 import { firstValueFrom } from 'rxjs';
-import { isAged } from './provider-catalog-due';
 import { credentialsOf } from './provider-catalog-head';
 import {
-    followProviderLists,
+    PROVIDER_LISTS_DAY_MS,
     sourceOf,
     type ProviderListsOwner,
 } from './provider-catalog-kept';
@@ -29,10 +28,9 @@ import type { XtreamPlaylistData } from './xtream-data-source.interface';
 /**
  * The phone app's Home, without a PC to ask (3.42): the newest titles kept
  * from the provider's lists (`provider-recent`), at once. An account that has
- * none yet has them asked behind, and those it has are asked again as often as
- * he chose (4.43) — the Home may be the only screen of the day —, then the
- * Home reads again. A category he hides leaves at once, and its place is
- * filled the same way (4.5).
+ * none yet, or whose lists are a day old, has them asked behind — the Home may
+ * be the only screen of the day —, then the Home reads again. A category he
+ * hides leaves at once, and its place is filled the same way (4.5).
  */
 export type ProviderRecentOwner = ProviderListsOwner &
     Pick<PwaXtreamDataSource, 'getContent'>;
@@ -85,14 +83,17 @@ export async function providerRecentlyAdded(
         series: [],
     };
     const wanted: WantedLists[] = [];
-    const drawn: (WantedLists & { savedAt: number })[] = [];
     for (const list of await homeLists(owner)) {
         const { playlist, type } = list;
         const kept = await readProviderRecent(database, playlist.id, type);
         const his = kept?.source === sourceOf(playlist) ? kept : null;
         const choices = providerCategoryChoices(playlist.id, type);
-        if (!his || (his.choices ?? '') !== choices.key) wanted.push(list);
-        else drawn.push({ ...list, savedAt: his.savedAt });
+        if (
+            !his ||
+            (his.choices ?? '') !== choices.key ||
+            Math.abs(Date.now() - his.savedAt) >= PROVIDER_LISTS_DAY_MS
+        )
+            wanted.push(list);
         for (const row of (french ? his?.french : his?.all) ?? [])
             if (!choices.hidden.has(Number(row['category_id'])))
                 rows[type].push({
@@ -101,29 +102,7 @@ export async function providerRecentlyAdded(
                 });
     }
     if (wanted.length > 0) void askBehind(owner, database, wanted);
-    void followBehind(owner, store, database, drawn).catch(() => undefined);
     return { movies: newest(rows.movie), series: newest(rows.series) };
-}
-
-/**
- * Asked again when their time comes, by what keeps them. No room for them on
- * this phone: these few rows alone say when they came.
- */
-async function followBehind(
-    owner: ProviderRecentOwner,
-    store: PwaCatalogStore,
-    database: IDBDatabase,
-    drawn: readonly (WantedLists & { savedAt: number })[]
-): Promise<void> {
-    const settings = owner.injector.get(SettingsStore);
-    const unkept: WantedLists[] = [];
-    for (const list of drawn) {
-        const { playlist, type, savedAt } = list;
-        if (await followProviderLists(owner, store, playlist.id, type))
-            continue;
-        if (isAged(settings, savedAt)) unkept.push(list);
-    }
-    await askBehind(owner, database, unkept);
 }
 
 /**
@@ -158,8 +137,8 @@ async function askBehind(
 }
 
 /**
- * The session's lists, those kept on this phone, or the provider's: of age,
- * they are asked again by what keeps them, and drawn again there.
+ * The session's lists, those kept on this phone, or the provider's: a day
+ * old, they are asked again by what keeps them, and drawn again there.
  */
 async function drawFromLists(
     owner: ProviderRecentOwner,

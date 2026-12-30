@@ -2,6 +2,7 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { XTREAM_OPEN_CATALOGS } from '@iptvnator/services';
+import { observeActivityChanges } from '@iptvnator/services/activity-changes';
 import {
     keepPhoneSourcePin,
     phoneSourcePinsOf,
@@ -20,8 +21,12 @@ import {
     writtenAt,
     type KeptHead,
     type Playlist,
-    type XtreamUpdatePeriod,
 } from '@iptvnator/shared/interfaces';
+import {
+    keepPhoneMovedPictures,
+    PHONE_MOVED_PICTURES,
+    phoneMovedPictures,
+} from '@iptvnator/shared/interfaces/moved-picture-sites';
 import { BehaviorSubject, first, firstValueFrom } from 'rxjs';
 import {
     IndexedDbPwaCatalogStore,
@@ -41,7 +46,6 @@ import {
     type FakeIndexedDb,
 } from './pwa-catalog.spec-helpers';
 import { isShownByHand } from './french-only-rows';
-import { HELD_BACK_MS } from './provider-catalog-due';
 import { PROVIDER_LISTS_DAY_MS, UNTOUCHED_MS } from './provider-catalog-kept';
 import { type PwaXtreamDataSource } from './pwa-xtream-data-source';
 
@@ -139,6 +143,11 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
 
     beforeEach(async () => {
         localStorage.clear();
+        // Searched today: only the test of 4.66 looks for these sites.
+        keepPhoneMovedPictures(localStorage, ACCOUNT, {
+            at: Date.now(),
+            sites: {},
+        });
         await prepareSourceConnection();
         apiService = { getStreams: jest.fn(), getCategories: jest.fn() };
         fake = fakeIndexedDb();
@@ -157,6 +166,7 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
         jest.useRealTimers();
         delete phone.AuroraPhone;
         delete (navigator as { connection?: unknown }).connection;
+        delete (globalThis as { fetch?: unknown }).fetch;
         await settle();
         http.verify();
         localStorage.clear();
@@ -708,144 +718,6 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
         expect(apiService.getStreams).toHaveBeenCalledTimes(2);
     });
 
-    // 4.43 — « Recherche des nouveautés », the PC's setting, in the phone app
-    // (Hugo, 23 Dec 2026 at 23:30: « je valide »).
-    describe('as often as he chose, the app left open (4.43)', () => {
-        const HOUR_MS = 60 * 60 * 1000;
-        /** No finger, then the lists come. */
-        const COME_MS = UNTOUCHED_MS * 2;
-        const asked = () => apiService.getCategories.mock.calls.length;
-        const back = () =>
-            document.dispatchEvent(new Event('visibilitychange'));
-        const calm = (on: boolean) => {
-            phone.AuroraPhone = { tell: jest.fn(), calm: on };
-            window.dispatchEvent(
-                new CustomEvent('aurora:app', { detail: { order: 'calm' } })
-            );
-        };
-
-        /** Its films just come, and nothing asked since. */
-        async function leftOpen(chosen: XtreamUpdatePeriod) {
-            jest.useFakeTimers();
-            const period = signal(chosen);
-            ({ dataSource, http } = loadCatalogPage({
-                apiService,
-                account: () => account,
-                store: new IndexedDbPwaCatalogStore(() => fake.factory),
-                period,
-            }));
-            providerGives(films(2));
-            await timed(movies());
-            providerGives(films(3));
-            return period;
-        }
-
-        it.each([
-            ['1h', 1],
-            ['6h', 6],
-            ['12h', 12],
-            ['24h', 24],
-        ] as const)(
-            '%s: asked again by itself then, and not before; and so on',
-            async (chosen, hours) => {
-                await leftOpen(chosen);
-                await pass(hours * HOUR_MS - 1_000);
-                expect(asked()).toBe(0);
-                await pass(1_000 + COME_MS);
-                expect(asked()).toBe(1);
-                expect(await timed(movies())).toHaveLength(3);
-                await pass(hours * HOUR_MS + COME_MS);
-                expect(asked()).toBe(2);
-            }
-        );
-
-        it('a shorter choice counts at once; anything unknown is the day', async () => {
-            const period = await leftOpen('24h');
-            await pass(2 * HOUR_MS);
-            period.set('6h');
-            await pass(COME_MS);
-            expect(asked()).toBe(0);
-            period.set('1h');
-            await pass(COME_MS);
-            expect(asked()).toBe(1);
-
-            period.set('5min' as XtreamUpdatePeriod);
-            await pass(23 * HOUR_MS);
-            expect(asked()).toBe(1);
-        });
-
-        it('a provider that fails is asked once each time, never in a loop; at once when the app comes back', async () => {
-            await leftOpen('1h');
-            apiService.getCategories.mockRejectedValue(new Error('Down'));
-            await pass(HOUR_MS + COME_MS);
-            expect(asked()).toBe(1);
-            await pass(HOUR_MS - COME_MS);
-            expect(asked()).toBe(1);
-            await pass(2 * COME_MS);
-            expect(asked()).toBe(2);
-            back();
-            await pass(COME_MS);
-            expect(asked()).toBe(3);
-        });
-
-        it('never on a phone hot or short of battery (C641), even grown so at the last moment; asked once it is over', async () => {
-            await leftOpen('1h');
-            calm(true);
-            await pass(3 * HOUR_MS);
-            back();
-            await pass(COME_MS);
-            expect(asked()).toBe(0);
-            expect(await timed(movies())).toHaveLength(2);
-
-            // Behind another app, it waits for the way back.
-            const hidden = jest
-                .spyOn(document, 'hidden', 'get')
-                .mockReturnValue(true);
-            calm(false);
-            await pass(COME_MS);
-            expect(asked()).toBe(0);
-            calm(true);
-            await pass(100);
-            hidden.mockRestore();
-            calm(false);
-            // Hot again before his finger had left the page.
-            await pass(UNTOUCHED_MS - 1_000);
-            calm(true);
-            await pass(COME_MS);
-            expect(asked()).toBe(0);
-            calm(false);
-            await pass(COME_MS);
-            expect(asked()).toBe(1);
-        });
-
-        it('hidden when their time comes: on the way back', async () => {
-            await leftOpen('1h');
-            const hidden = jest
-                .spyOn(document, 'hidden', 'get')
-                .mockReturnValue(true);
-            await pass(5 * HOUR_MS);
-            expect(asked()).toBe(0);
-            hidden.mockRestore();
-            back();
-            await pass(COME_MS);
-            expect(asked()).toBe(1);
-        });
-
-        it('without the Wi-Fi when their time comes: within the half hour of its return', async () => {
-            await leftOpen('1h');
-            const network = { type: 'cellular' };
-            Object.defineProperty(navigator, 'connection', {
-                configurable: true,
-                value: network,
-            });
-            await pass(3 * HOUR_MS);
-            expect(asked()).toBe(0);
-            network.type = 'wifi';
-            await pass(HELD_BACK_MS + COME_MS);
-            expect(asked()).toBe(1);
-        });
-    });
-
     it('another address under the same account never shows the lists of the first', async () => {
         await kept(2);
         account = { ...account, serverUrl: 'http://other.test' };
@@ -905,6 +777,7 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
             heardIn(id).map((name) => localStorage.getItem(name));
         for (const id of [ACCOUNT, 'another-account']) {
             for (const name of heardIn(id)) localStorage.setItem(name, '{}');
+            keepPhoneMovedPictures(localStorage, id, { at: 1, sites: {} });
             keepPhoneCategories(localStorage, id, 'movies', choices);
             const matchKey = `title:${id}`;
             keepPhoneSourcePin(
@@ -933,6 +806,105 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
         );
         expect(heardLeft(ACCOUNT)).toEqual([null, null]);
         expect(heardLeft('another-account')).toEqual(['{}', '{}']);
+        expect(Object.keys(phoneMovedPictures(localStorage))).toEqual([
+            'another-account',
+        ]);
+    });
+
+    // 4.66 — at Hugo's, 7 332 channels keep their letters on the phone: the
+    // site of their logos moved (idea 55, `moved-pictures.spec` on the PC).
+    it('the picture sites that moved are looked for behind them, once a day, never under a film nor on mobile data (4.66)', async () => {
+        const OLD = 'http://old.invalid';
+        const NEW = 'http://new.invalid:8080';
+        const answering = new Set([NEW]);
+        const asked = jest.fn(async (address: string) => {
+            if (!answering.has(new URL(address).origin))
+                throw new TypeError('Failed to fetch');
+        });
+        (globalThis as { fetch?: unknown }).fetch = asked;
+        // jsdom loads no picture. Only the new site holds these; and a
+        // question never goes by `src`, which the page sends elsewhere.
+        const picture = jest
+            .spyOn(HTMLImageElement.prototype, 'setAttributeNode')
+            .mockImplementation(function (this: HTMLImageElement, { value }) {
+                const held =
+                    value.startsWith(NEW) && !value.includes('no-such');
+                setTimeout(() =>
+                    this.dispatchEvent(new Event(held ? 'load' : 'error'))
+                );
+                return null;
+            });
+        const from = (site: string) =>
+            films(60).map((row, index) => {
+                const address = `${site}/l/${index}.png`;
+                return { ...row, stream_icon: address, cover: address };
+            });
+        localStorage.removeItem(PHONE_MOVED_PICTURES);
+        const other = { at: 1, sites: {} };
+        keepPhoneMovedPictures(localStorage, 'another-account', other);
+        const found = () => phoneMovedPictures(localStorage)[ACCOUNT];
+
+        jest.useFakeTimers();
+        const film = new BehaviorSubject(true);
+        newPage(
+            async () =>
+                void (await firstValueFrom(film.pipe(first((on) => !on))))
+        );
+        const comes = async (
+            type: 'live' | 'movie' | 'series',
+            site: string
+        ) => {
+            providerGives(from(site));
+            await timed(dataSource.getContent(ACCOUNT, credentials, type));
+        };
+        await comes('live', NEW);
+        await comes('movie', OLD);
+        await pass(UNTOUCHED_MS * 3);
+        expect(asked).not.toHaveBeenCalled();
+        film.next(false);
+        await pass(UNTOUCHED_MS * 3);
+        // The series are not here: searched again as soon as they come.
+        expect(found()).toEqual({ at: 0, sites: { [OLD]: NEW } });
+        await comes('series', OLD);
+        await pass(UNTOUCHED_MS * 3);
+        expect(found()).toEqual({
+            at: expect.any(Number),
+            sites: { [OLD]: NEW },
+        });
+        expect(found().at).toBeGreaterThan(0);
+
+        const askedWhenOpened = async () => {
+            asked.mockClear();
+            newPage();
+            await timed(movies());
+            await pass(UNTOUCHED_MS * 3);
+            return asked.mock.calls.length > 0;
+        };
+        expect(await askedWhenOpened()).toBe(false);
+        jest.setSystemTime(Date.now() + PROVIDER_LISTS_DAY_MS);
+        const network = { type: 'cellular' };
+        Object.defineProperty(navigator, 'connection', {
+            configurable: true,
+            value: network,
+        });
+        expect(await askedWhenOpened()).toBe(false);
+
+        // Nothing answers: that proves nothing, and is no search.
+        network.type = 'wifi';
+        answering.clear();
+        const { at } = found();
+        expect(await askedWhenOpened()).toBe(true);
+        expect(found()).toEqual({ at, sites: { [OLD]: NEW } });
+
+        // The old site is back: its pictures are its own again.
+        answering.add(NEW).add(OLD);
+        expect(await askedWhenOpened()).toBe(true);
+        expect(found().sites).toEqual({});
+        expect(found().at).toBeGreaterThan(at);
+        expect(phoneMovedPictures(localStorage)['another-account']).toEqual(
+            other
+        );
+        picture.mockRestore();
     });
 
     it('the app’s database takes them behind: nothing plays nor touches, a film stops it, new ones follow, an account that leaves goes with them (4.12)', async () => {
@@ -1014,6 +986,212 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
             ...forgotten,
             `dbDeletePlaylist "${ACCOUNT}"`,
         ]);
+    });
+
+    // 4.25 — idea 126 (Hugo, 22 Dec 2026) without a PC. The rule's own cases:
+    // `xtream-catalog-sync-replaced-scenario`, played by the PC.
+    it('a title under another number keeps his favourite, his history and where he stopped, once the new lists are written; never a guess (4.25)', async () => {
+        const named = (id: number, name: string) => ({
+            stream_id: id,
+            series_id: id,
+            name,
+            category_id: '201',
+        });
+        const before = {
+            movie: [
+                named(50, 'Heat (1995)'),
+                named(51, 'Ran (1985)'),
+                named(52, 'Dune (2021)'),
+                named(53, 'Fargo'),
+                named(54, 'Jaws (1975)'),
+                named(55, 'Jaws (1975)'),
+                named(56, 'Alien (1979)'),
+                named(57, 'Solaris (1972)'),
+                named(58, 'Solaris (1972)'),
+                named(59, 'Tenet (2020)'),
+            ],
+            live: [named(7, 'Arte HD'), named(8, 'Mezzo')],
+            series: [named(9, 'Dark')],
+        };
+        const after: typeof before = {
+            movie: [
+                // Each has the other's number.
+                named(51, 'Heat (1995)'),
+                named(50, 'Ran (1985)'),
+                // Two bear its name; it names no year.
+                named(60, 'Dune (2021)'),
+                named(61, 'Dune (2021)'),
+                named(63, 'Fargo'),
+                // The one he chose is only labelled anew.
+                named(54, 'Jaws (1975) 4K'),
+                named(55, 'Jaws (1975)'),
+                named(66, 'Alien (1979)'),
+                named(58, 'Solaris (1972)'),
+                named(69, 'Tenet (2020)'),
+            ],
+            live: [named(17, 'Arte HD'), named(7, 'Mezzo')],
+            series: [named(19, 'Dark')],
+        };
+        const gives = (lists: typeof before) => {
+            providerGives([]);
+            apiService.getStreams.mockImplementation(
+                async (_: unknown, type: keyof typeof before) => lists[type]
+            );
+        };
+        const everyList = async () => {
+            for (const type of ['movie', 'live', 'series'] as const)
+                await timed(dataSource.getContent(ACCOUNT, credentials, type));
+        };
+        const stored = (key: string) =>
+            JSON.parse(localStorage.getItem(key) ?? '{}');
+        const favorites = (): string[] => stored('xtream-favorites')[ACCOUNT];
+        const stopped = (
+            contentXtreamId: number,
+            positionSeconds: number,
+            seriesXtreamId?: number
+        ) =>
+            timed(
+                dataSource.savePlaybackPosition(ACCOUNT, {
+                    contentXtreamId,
+                    contentType: seriesXtreamId ? 'episode' : 'vod',
+                    seriesXtreamId,
+                    positionSeconds,
+                })
+            );
+
+        jest.useFakeTimers();
+        const phoneIs = { failWrites: false };
+        fake = fakeIndexedDb(phoneIs);
+        gives(before);
+        await everyList();
+        for (const id of [50, 51, 52, 53, 54, 56, 59])
+            await timed(dataSource.addFavorite({ id, type: 'movie' }, ACCOUNT));
+        await timed(dataSource.addFavorite({ id: 7, type: 'live' }, ACCOUNT));
+        await timed(dataSource.addFavorite({ id: 9, type: 'series' }, ACCOUNT));
+        await timed(
+            dataSource.addRecentItem({ id: 50, type: 'movie' }, ACCOUNT)
+        );
+        await timed(dataSource.addRecentItem({ id: 7, type: 'live' }, ACCOUNT));
+        await stopped(50, 100);
+        // Both copies begun; no photo names them.
+        await stopped(57, 10);
+        await stopped(58, 20);
+        await stopped(900, 30, 9);
+        // A photo older than the list.
+        const photos = stored('xtream-collection-items');
+        photos[ACCOUNT]['movie:56'].title = 'Alien (1979) SD';
+        // His was another film already: it never follows what took its number.
+        Object.assign(photos[ACCOUNT]['movie:59'], {
+            title: 'Old (2020)',
+            catalog_status: 'missing',
+            catalog_missing_reason: 'identity_conflict',
+        });
+        localStorage.setItem('xtream-collection-items', JSON.stringify(photos));
+        localStorage.setItem(
+            'xtream-favorites',
+            JSON.stringify({
+                ...stored('xtream-favorites'),
+                'another-account': ['movie:50'],
+            })
+        );
+        const his = favorites();
+        expect(his).toHaveLength(9);
+
+        // No room for the new lists: the old ones stay, and so do his numbers.
+        jest.setSystemTime(Date.now() + PROVIDER_LISTS_DAY_MS);
+        phoneIs.failWrites = true;
+        newPage();
+        const told: unknown[] = [];
+        const tell = () =>
+            told.push(
+                dataSource.contentCache
+                    .get(`${ACCOUNT}-movie-content`)
+                    ?.find((row) => row.xtream_id === 51)?.title
+            );
+        window.addEventListener('iptvnator-favorites-changed', tell);
+        const seen = jest.fn();
+        const unheard = observeActivityChanges(seen);
+        gives(after);
+        await everyList();
+        await pass(UNTOUCHED_MS * 6);
+        expect(apiService.getStreams).toHaveBeenCalledTimes(3);
+        expect(favorites()).toEqual(his);
+
+        // A film begun while they come: its place is still told to its old
+        // number, so nothing moves before its end.
+        phoneIs.failWrites = false;
+        const film = new BehaviorSubject(false);
+        newPage(
+            async () =>
+                void (await firstValueFrom(film.pipe(first((on) => !on))))
+        );
+        gives(after);
+        apiService.getStreams.mockImplementationOnce(async () => {
+            film.next(true);
+            return after.movie;
+        });
+        await everyList();
+        await pass(UNTOUCHED_MS * 6);
+        expect(apiService.getStreams).toHaveBeenCalledTimes(1);
+        expect(favorites()).toEqual(his);
+        await stopped(50, 140);
+        expect(told).toEqual([]);
+
+        film.next(false);
+        await pass(UNTOUCHED_MS * 6);
+        const now: Record<string, string> = {
+            'movie:50': 'movie:51',
+            'movie:51': 'movie:50',
+            'movie:56': 'movie:66',
+            'live:7': 'live:17',
+            'series:9': 'series:19',
+        };
+        // Each keeps its place in his list.
+        expect(favorites()).toEqual(his.map((key) => now[key] ?? key));
+        expect(stored('xtream-favorites')['another-account']).toEqual([
+            'movie:50',
+        ]);
+        // Once a list, when the session already holds the new one.
+        expect(told).toEqual(Array(3).fill('Heat (1995)'));
+        expect(seen).toHaveBeenCalledTimes(3);
+        window.removeEventListener('iptvnator-favorites-changed', tell);
+        unheard();
+
+        const starred = await timed(dataSource.getFavorites(ACCOUNT));
+        expect(
+            starred
+                .map((row) =>
+                    [row.xtream_id, row.title, row.catalog_status].join(' ')
+                )
+                .sort()
+        ).toEqual([
+            '17 Arte HD present',
+            '19 Dark present',
+            '50 Ran (1985) present',
+            '51 Heat (1995) present',
+            '52 Dune (2021) missing',
+            '53 Fargo missing',
+            '54 Jaws (1975) 4K present',
+            '59 Old (2020) missing',
+            '66 Alien (1979) present',
+        ]);
+        const watched = await timed(dataSource.getRecentItems(ACCOUNT));
+        expect(
+            watched.map((row) => `${row.xtream_id} ${row.title}`).sort()
+        ).toEqual(['17 Arte HD', '51 Heat (1995)']);
+        const places = await timed(dataSource.getAllPlaybackPositions(ACCOUNT));
+        expect(
+            places
+                .map((place) =>
+                    [
+                        place.contentType,
+                        place.contentXtreamId,
+                        place.seriesXtreamId ?? 'film',
+                        place.positionSeconds,
+                    ].join(' ')
+                )
+                .sort()
+        ).toEqual(['episode 900 19 30', 'vod 51 film 140', 'vod 58 film 20']);
     });
 
     it('counts the account for « Comptes »: the three lists whole, once each is kept (3.54)', async () => {

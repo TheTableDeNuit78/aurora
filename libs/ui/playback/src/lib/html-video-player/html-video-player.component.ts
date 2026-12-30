@@ -469,7 +469,6 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
         // connection until the element was collected (17.7 s, measured), and
         // cut there by a parent's channel, Chromium asked for it again.
         const video = this.videoPlayer?.nativeElement;
-        if (video) this.filmAhead.gone(video);
         if (!video || holdsPictureInPicture(video)) return;
         clearNativeVideoSources(video);
         video.load();

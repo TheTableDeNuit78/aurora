@@ -117,7 +117,6 @@ export const DEFAULT_SETTINGS = {
     waitDuringGames: true,
     showFrenchContentOnly: true,
     xtreamUpdatePeriod: '1h',
-    phoneUpdatePeriod: '24h',
     coverSize: 'medium',
     showCoverTitles: true,
     barOrder: [...BAR_SCREEN_DEFAULT_ORDER],

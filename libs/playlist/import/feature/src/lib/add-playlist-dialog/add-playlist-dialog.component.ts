@@ -43,7 +43,6 @@ import {
     StalkerPortalsShownService,
 } from '@iptvnator/m3u-state';
 import { EpgPreferencesService } from '@iptvnator/services';
-import { phoneApp } from '@iptvnator/shared/interfaces';
 import { AutoImportComponent } from '../auto-import/auto-import.component';
 import { FileUploadComponent } from '../file-upload/file-upload.component';
 import { StalkerPortalImportComponent } from '../stalker-portal-import/stalker-portal-import.component';
@@ -107,11 +106,7 @@ export class AddPlaylistDialogComponent {
 
     readonly method = signal<PlaylistType>('url');
     readonly autoImportEpg = signal(true);
-    private readonly epgEnabled = inject(EpgPreferencesService).enabled;
-    /** The phone app has no guide for a playlist: no choice there (4.54). */
-    readonly offersGuide = computed(
-        () => phoneApp() === null && this.epgEnabled()
-    );
+    readonly epgEnabled = inject(EpgPreferencesService).enabled;
     readonly isM3uImport = computed(() =>
         ['url', 'file', 'text'].includes(this.method())
     );

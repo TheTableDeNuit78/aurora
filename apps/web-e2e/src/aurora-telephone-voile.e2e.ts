@@ -2,6 +2,11 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
 import {
+    donnerHeure,
+    photoHeure,
+    servirPaysages,
+} from './telephone-heure.fixture';
+import {
     addXtreamPortal,
     interceptXtreamRequests,
     MOCK_SERVER,
@@ -103,7 +108,7 @@ async function preparer(page: Page, request: APIRequestContext) {
                     xtream_id: f.stream_id,
                     type: 'movie',
                     title: f.name,
-                    poster_url: '/assets/icons/icon-192x192.png',
+                    poster_url: `https://images.example.test/${f.stream_id}.jpg`,
                     release_year: '2024',
                     added_at: '2026-12-01',
                     position: rang,
@@ -179,8 +184,11 @@ test.describe('@telephone la barre du haut, téléphone tenu debout', () => {
         request,
     }) => {
         test.setTimeout(60_000);
+        await servirPaysages(page);
         await preparer(page, request);
+        await donnerHeure(page);
         await page.goto('/workspace/dashboard');
+        const cartes = page.locator('.hero-phone__card').first();
 
         // L'Accueil défile dans la boîte du shell ; rien n'est sous la barre
         // en haut de page.
@@ -191,6 +199,8 @@ test.describe('@telephone la barre du haut, téléphone tenu debout', () => {
             )
             .toBeGreaterThanOrEqual(100);
         await claire(page);
+        await expect(cartes).toBeVisible();
+        await photoHeure(page, 'accueil');
         await defiler(accueil, 100);
         await voilee(page);
         await defiler(accueil, 0);
@@ -202,6 +212,10 @@ test.describe('@telephone la barre du haut, téléphone tenu debout', () => {
         const grille = page.locator('app-grid-list').first();
         await expect(grille.locator('mat-card').first()).toBeVisible();
         await claire(page);
+        // Sous la barre comme l'Accueil : 146 px de vide avant ses cartes,
+        // avant la 6.7 (56 de barre et 90 de bande).
+        await expect(cartes).toBeVisible();
+        await photoHeure(page, 'films');
         await defiler(grille, 100);
         await voilee(page);
         await defiler(grille, 0);
@@ -219,6 +233,7 @@ test.describe('@telephone la barre du haut, téléphone tenu debout', () => {
             page.locator('app-grid-list#live-channel-tiles mat-card').first()
         ).toBeVisible();
         await claire(page);
+        await photoHeure(page, 'direct');
         await page.getByTestId('bar-favorites').tap();
         await expect(page).toHaveURL(/\/workspace\/global-favorites/);
         await claire(page);

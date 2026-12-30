@@ -24,6 +24,7 @@ import {
     EpgViewMode,
     normalizeBarOrder,
     normalizeDashboardRailOrder,
+    normalizeXtreamUpdatePeriod,
 } from '@iptvnator/shared/interfaces';
 import { FrenchOnlySwitchService } from './french-only-switch';
 import {
@@ -41,7 +42,6 @@ import {
 import { SettingsLaunchValuesService } from './settings-launch-values.service';
 import {
     applyEpgUrlsToFormArray,
-    chosenUpdatePeriod,
     createEpgUrlControl,
     createSettingsForm,
     createSettingsFromFormValue,
@@ -324,7 +324,9 @@ export class SettingsFormFacade {
                 this.form,
                 this.settingsStore.getSettings()
             ),
-            ...chosenUpdatePeriod(this.form),
+            xtreamUpdatePeriod: normalizeXtreamUpdatePeriod(
+                this.form.get('xtreamUpdatePeriod')?.value
+            ),
         };
         const frenchOnlyChanged =
             (settings.showFrenchContentOnly !== false) !==

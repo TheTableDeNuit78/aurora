@@ -335,32 +335,6 @@ describe('The phone reads its Firebase backup', () => {
         expect(readBackup.mock.calls[1][2]).toBe(KEY);
         // The session is still good: no second sign-in.
         expect(send).toHaveBeenCalledTimes(1);
-
-        // DEFAUT-TELEPHONE-CHAINE-MASQUEE-AU-PC-RESTE-F1 (Hugo, 29 Dec 2026 at
-        // 20:32): it had taken an empty list, and refused each one since. A
-        // channel hidden on his PC, then shown again, is so here.
-        for (const entries of [
-            [],
-            [{ type: 'live', name: 'FR - TF1', at: 10 }],
-            [{ off: 'live', name: 'FR - TF1', at: 20 }],
-        ]) {
-            const text = JSON.stringify(entries);
-            readBackup.mockResolvedValue(
-                backup({
-                    settings: [
-                        {
-                            name: 'lists.hiddenTitles',
-                            at: DAY,
-                            json: JSON.stringify(text),
-                        },
-                    ],
-                })
-            );
-            expect(await again(connection)).toMatchObject({ outcome: 'same' });
-            expect(localStorage.getItem(AURORA_HIDDEN_TITLES_STORAGE_KEY)).toBe(
-                text
-            );
-        }
         expect(importText).toHaveBeenCalledTimes(1);
     });
 
