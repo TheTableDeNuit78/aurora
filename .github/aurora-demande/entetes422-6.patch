@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/phone-player/html-video-phone-films.ts b/libs/ui/playback/src/lib/phone-player/html-video-phone-films.ts
+index 9ef1aa3a3..b85a08ec7 100644
+--- a/libs/ui/playback/src/lib/phone-player/html-video-phone-films.ts
++++ b/libs/ui/playback/src/lib/phone-player/html-video-phone-films.ts
+@@ -116,7 +116,7 @@ export class HtmlVideoPhoneFilms {
+         const { channel } = this.player;
+         const kind = kindOf(channel);
+         // Android's reads no DASH here.
+-        if (kind === PlaybackSourceKind.Dash) return null;
++        if (kind === null) return null;
+         // A channel in pieces is the page's, unless it cannot ask for it (4.22).
+         const isPages =
+             this.player.isLive() &&

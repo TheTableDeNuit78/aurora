@@ -1,8 +1,8 @@
 /** Films played by Android under the page (FilmPlayer.java, PhoneFilm.java; the page's half: phone-video.ts), on a
  * simulated phone: what the page is told, the picture seen through it, a jump, the sounds and the subtitles, a film
  * the phone cannot read, a film cut that nobody asks for again, one dropped as it opens that Android asks for again, one
- * left while its provider is silent, a sound nobody reads, one that goes from mono to stereo, a film in pieces, the phone
- * that leaves its Wi-Fi, the app hidden, then for long. Then from its own page in the app: the big player, a call, the full screen, its subtitles and its picture
+ * left while its provider is silent, a sound nobody reads, one that goes from mono to stereo, a film in pieces, a provider
+ * that wants its own headers (4.22), the phone that leaves its Wi-Fi, the app hidden, then for long. Then from its own page in the app: the big player, a call, the full screen, its subtitles and its picture
  * format, the small player, Android's small window, and the page that draws nothing once its buttons are gone. Last, a
  * channel whose sound no page plays: given to Android, it comes back by itself once cut, or out of a tunnel (4.24), and
  * the programme on air is watched again from its start (6.5), on a phone once linked to a PC, which is asked for
@@ -446,6 +446,36 @@ const KINDS = {
     ...{ mkv: 'video/x-matroska', ts: 'video/mp2t' },
     m3u8: 'application/vnd.apple.mpegurl',
 };
+/** What « guarded/ » wants with each request (4.22), as a channel's list says it: no page can send it. */
+const WANTED = {
+    'User-Agent': 'AuroraBox/1.0',
+    Referer: 'http://tv.test/watch',
+    Origin: 'http://tv.test',
+};
+/** What was asked under it, and which of the three came with each. */
+const guarded = [];
+/**
+ * One of them missing, it is refused. `list` is the list of a film in pieces, which its address does not say; `door` sends
+ * on to another server, where a browser says « null » for its « Origin ». The file to send; null: answered already.
+ */
+function guard(req, res, name) {
+    const came = Object.keys(WANTED).filter(
+        (one) => req.headers[one.toLowerCase()] === WANTED[one]
+    );
+    guarded.push([name, came.join()]);
+    const [, moved] = /^moved\/(.+)$/.exec(name) ?? [];
+    const enough = moved ? ['User-Agent', 'Referer'] : Object.keys(WANTED);
+    if (!enough.every((one) => came.includes(one))) {
+        res.writeHead(403).end();
+        return null;
+    }
+    if (name === 'door') {
+        const Location = `http://localhost:${port}/guarded/moved/film.mkv`;
+        res.writeHead(302, { Location }).end();
+        return null;
+    }
+    return name === 'list' ? 'pieces.m3u8' : (moved ?? name);
+}
 const server = createServer((req, res) => {
     const { pathname, searchParams } = new URL(req.url, 'http://provider');
     if (pathname.startsWith('/pc/')) {
@@ -464,9 +494,11 @@ const server = createServer((req, res) => {
         }).end(JSON.stringify(answer(searchParams.get('action'))));
         return;
     }
-    const name = pathname.startsWith('/movie/')
-        ? 'long.mkv'
-        : pathname.slice(1);
+    let name = pathname.startsWith('/movie/') ? 'long.mkv' : pathname.slice(1);
+    if (name.startsWith('guarded/')) {
+        name = guard(req, res, name.slice('guarded/'.length));
+        if (name === null) return;
+    }
     if (name === 'ticket/cut.mkv') {
         if (hangsUp) {
             // Before its ticket: on a connection already used, Android asks again by itself, and would find it spent.
@@ -1045,6 +1077,34 @@ async function checkPieces() {
     assert.deepEqual([seen.sounds.length, seen.captions], [1, []]);
     assert.equal(seen.bytes, 0, 'a piece passes for the whole');
     return { duration: seen.duration };
+}
+
+/**
+ * A provider that wants to know who asks, and from where (4.22): said with each request, of a film, of each piece of a
+ * list, and past another server. Said for one film alone: the next one, without them, is refused, and says so.
+ */
+async function checkGuarded() {
+    const seen = {};
+    for (const name of ['film.mkv', 'list', 'door']) {
+        guarded.length = 0;
+        const list = name === 'list' && { list: true };
+        await start(`guarded/${name}`, { headers: WANTED, ...list });
+        await tell('play');
+        await hears(plays, `« ${name} », with its headers`);
+        seen[name] = guarded.map((one) => one.join(': '));
+    }
+    const asked = seen.list.map((one) => one.split(':')[0]);
+    assert.deepEqual(asked.slice(0, 2), ['list', 'pieces0.ts']);
+    assert.match(seen.door.at(-1), /^moved\/film\.mkv: User-Agent,Referer/);
+    await start('guarded/film.mkv');
+    await tell('play');
+    const { error } = await hears(
+        ({ state }) => state === 'failed',
+        'without them'
+    );
+    assert.equal(error.code, 2);
+    assert.match(error.message, / 403$/);
+    return seen;
 }
 
 /**
@@ -1862,6 +1922,7 @@ try {
         ['a sound nobody reads, a picture on the processor', checkUnheard],
         ['a sound from mono to stereo, and back', checkVoices],
         ['a film in pieces, its subtitle made up', checkPieces],
+        ['a provider that wants its own headers', checkGuarded],
         ['the phone leaves its Wi-Fi', checkNetwork],
         ['the video chip breaks', checkChip],
         ['the app hidden, and back', checkHidden],

@@ -323,6 +323,8 @@ describe('FilmAhead (5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4)', () => {
         try {
             ask(film({ audioCodec: 'ac3' }));
             ask(film({ videoNalLengthSize: 3 }));
+            // The page cannot send what its provider wants (4.22).
+            ask(film({ userAgent: 'MAG250' }));
             // Seen without a sound earlier in the session.
             rememberSoundlessFilm(EPISODE);
             ask(film());
@@ -337,7 +339,8 @@ describe('FilmAhead (5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4)', () => {
             page.AuroraPhone = { ...app, filmTracks: jest.fn() };
             ask(film({ audioCodec: 'vorbis' }));
             expect(loaded).toHaveLength(1);
-            ask(film({ audioCodec: 'aac' }));
+            // A portal's Cookie is no reason: Android is not told of it.
+            ask(film({ audioCodec: 'aac', headers: { Cookie: 'a=1' } }));
             expect(loaded.slice(1)).toEqual([EPISODE]);
         } finally {
             forgetSoundlessFilms();

@@ -1,31 +1,161 @@
 {
- "source": "3be61c6e60715922acf33ee23fdda366644248ba",
+ "source": "fdf47b01e30c3eed1674139bf23213a4b977c950",
  "lots": [
   "commit",
-  "search-wait.component.spec.ts",
-  "e2e-avant.json"
+  "phone-films.spec.ts",
+  "html-video-phone.spec.ts",
+  "film-ahead.spec.ts",
+  "fausses.cjs"
  ],
- "base": "9194db9b96eec21c99707223d357af84402fe5f9",
+ "base": "ee0f683450fd6a8fbc5ffb591de512bfbaff4712",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-recherche.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "captures": "avant",
-   "images": [
-    "tel-recherche-prevenir-avant.png"
-   ]
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/search-results/search-wait.component.spec.ts"
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.bridge.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.hls-captions.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.hls.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.native-captions.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.native.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-diagnostics.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-relay-controls.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.captions.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.dash.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-silence.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.phone-hidden.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.remote-playback.spec.ts",
+   "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-films.spec.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-video.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/electron-stream-headers.service.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/playback-recovery-session.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/playing-streams.service.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/stopped-streams-storage.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-activity-forwarding.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-activity.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-playback-state.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-recovery-policy.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-sounds-heard.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.external-recovery.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.history.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-format.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.network-return.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.recovery.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.resume-offer.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.shared-controls.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.title-source.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "entetes422-1",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/phone-films.spec.ts"
+    ],
+    "tombe": "one whose provider wants headers is Android’s at once",
+    "dit": "la page demande sans ses en-tetes"
+   },
+   {
+    "id": "entetes422-2",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/phone-films.spec.ts"
+    ],
+    "tombe": "one whose provider wants headers is Android’s at once",
+    "dit": "rendu a la page, qui serait refusee"
+   },
+   {
+    "id": "entetes422-3",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/phone-films.spec.ts"
+    ],
+    "tombe": "another one hidden inside",
+    "dit": "un en-tete cache dans un autre"
+   },
+   {
+    "id": "entetes422-4",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/phone-films.spec.ts"
+    ],
+    "tombe": "its « Origin » with it",
+    "dit": "l Origin oublie"
+   },
+   {
+    "id": "entetes422-5",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "http://provider.test/live/2.m3u8, seen mute",
+    "dit": "une chaine en liste reste a la page"
+   },
+   {
+    "id": "entetes422-6",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "http://provider.test/live/2.mpd, seen mute",
+    "dit": "un DASH donne a Android"
+   },
+   {
+    "id": "entetes422-7",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "http://provider.test/live/2.m3u8, seen mute",
+    "dit": "une liste dont rien ne dit que c en est une"
+   },
+   {
+    "id": "entetes422-8",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "http://127.0.0.1:4500/film/",
+    "dit": "les en-tetes d un compte pour un film du telephone"
+   },
+   {
+    "id": "entetes422-9",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "http://provider.test/live/2.m3u8, seen mute",
+    "dit": "Android les attend, la page ne les dit pas"
+   },
+   {
+    "id": "entetes422-10",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts"
+    ],
+    "tombe": "never for a film Android’s player takes",
+    "dit": "demande d avance par la page"
+   },
+   {
+    "id": "entetes422-11",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts"
+    ],
+    "tombe": "never for a film Android’s player takes",
+    "dit": "le Cookie d un portail pris pour un en-tete"
+   }
+  ],
   "formes": [
-   "apps/web-e2e/src/aurora-telephone-recherche.e2e.ts"
+   "libs/ui/playback/src/lib/phone-player/html-video-phone-films.ts",
+   "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-films.spec.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-films.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-video.model.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-video.ts",
+   "libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/film-ahead.ts"
   ]
  }
 }

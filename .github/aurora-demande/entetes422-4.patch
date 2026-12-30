@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/phone-player/phone-films.ts b/libs/ui/playback/src/lib/phone-player/phone-films.ts
+index 47f05de02..e424e58fb 100644
+--- a/libs/ui/playback/src/lib/phone-player/phone-films.ts
++++ b/libs/ui/playback/src/lib/phone-player/phone-films.ts
+@@ -101,7 +101,7 @@ export function headersOf(
+     const said = {
+         'User-Agent': headerValue(http?.['user-agent']),
+         Referer: referer,
+-        Origin: headerValue(http?.origin) || originOf(referer),
++        Origin: headerValue(http?.origin) || originOf(''),
+     };
+     const headers: Record<string, string> = {};
+     for (const [name, value] of Object.entries(said)) {

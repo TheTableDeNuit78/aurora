@@ -112,8 +112,15 @@ export interface PhoneVideoReport extends PhoneVideoTracks {
 
 export type PhoneVideoFailure = NonNullable<PhoneVideoReport['error']>;
 
+/** What a provider wants with each request, by the name of its header (4.22). */
+export type FilmHeaders = Readonly<Record<string, string>>;
+
 export interface PhoneVideoFilm {
     readonly url: string;
+    /** Sent with all that is asked of it, its pieces and its subtitles too. */
+    readonly headers?: FilmHeaders;
+    /** In pieces behind a list (`.m3u8`), whatever its address ends with. */
+    readonly list?: boolean;
     /** Seconds: opened there at once, never at 0 and then moved. */
     readonly at: number;
     /** Seconds, as the page knows it, for when its server says none; 0: no. */

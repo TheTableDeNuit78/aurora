@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/film-ahead.ts b/libs/ui/playback/src/lib/web-video-support/film-ahead.ts
+index 59acab6aa..3c6189a0a 100644
+--- a/libs/ui/playback/src/lib/web-video-support/film-ahead.ts
++++ b/libs/ui/playback/src/lib/web-video-support/film-ahead.ts
+@@ -121,7 +121,7 @@ export class FilmAhead {
+         const video = document.createElement('video');
+         // As its player will know them: never the Cookie a portal adds.
+         const headers = headersOf(createWebPlayerChannel(playback).http);
+-        const film = { ...playback, url, headers };
++        const film = { ...playback, url, headers: { ...playback.headers, ...headers } };
+         if (mayStartInRelay(playback, video) || isAndroidsToOpen(film, video))
+             return null;
+         // Its sounds first: only its player knows the one wanted.

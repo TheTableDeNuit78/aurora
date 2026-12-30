@@ -19,7 +19,13 @@ import {
     NO_PICTURE_POLL_MS,
 } from '../html-video-player/html-video-no-picture';
 import { emitMpegTsPlaybackError } from '../html-video-player/html-video-player-diagnostics';
-import { forgetPhoneFilms, PHONE_FILMS_KEPT, PhoneFilms } from './phone-films';
+import {
+    forgetPhoneFilms,
+    headersOf,
+    PHONE_FILMS_KEPT,
+    PhoneFilms,
+} from './phone-films';
+import type { FilmHeaders } from './phone-video.model';
 
 const FILM = 'http://provider.test/movie/film.mkv';
 
@@ -30,6 +36,7 @@ describe('PhoneFilms: which films Android’s player takes (4.19)', () => {
     /** What the element says of itself. */
     let element: Record<string, unknown>;
     let film: string | null;
+    let headers: FilmHeaders;
     let audioCodec: string | null;
     let videoNalLengthSize: number | null;
     let there: boolean;
@@ -56,6 +63,7 @@ describe('PhoneFilms: which films Android’s player takes (4.19)', () => {
             Object.defineProperty(video, name, { get: () => element[name] });
         }
         film = FILM;
+        headers = {};
         audioCodec = null;
         videoNalLengthSize = null;
         there = true;
@@ -78,6 +86,7 @@ describe('PhoneFilms: which films Android’s player takes (4.19)', () => {
             },
             video: () => video,
             film: () => film,
+            headers: () => headers,
             isLive: () => live,
             audioCodec: () => audioCodec,
             videoNalLengthSize: () => videoNalLengthSize,
@@ -261,6 +270,53 @@ describe('PhoneFilms: which films Android’s player takes (4.19)', () => {
         expect(films.makesUpFor(UNREADABLE)).toBe(false);
         play();
         expect(by).toBe('page');
+    });
+
+    // APK-MOBILE.md, 4.22: no page can send them.
+    it('one whose provider wants headers is Android’s at once, a channel too; only what it holds may send it to the page', () => {
+        headers = { 'User-Agent': 'MAG250' };
+        for (const isLive of [true, false]) {
+            live = isLive;
+            play();
+            expect(by).toBe('phone');
+            // Android showed nothing of it: the page would be refused.
+            expect(films.takesBack()).toBe(false);
+        }
+        expect(films.makesUpFor(UNREADABLE)).toBe(false);
+        expect(play).toHaveBeenCalledTimes(2);
+
+        refused = true;
+        expect(films.makesUpFor(UNREADABLE)).toBe(true);
+        expect(by).toBe('page');
+        expect(askPlace).not.toHaveBeenCalled();
+    });
+
+    const REFERER = 'https://tv.test/watch?on=1';
+    it.each<[string, Parameters<typeof headersOf>[0], FilmHeaders]>([
+        ['nothing', undefined, {}],
+        ['nothing but blanks', { 'user-agent': ' ', referrer: '' }, {}],
+        [
+            'all three',
+            {
+                'user-agent': ' MAG250 ',
+                referrer: REFERER,
+                origin: 'https://box.test',
+            },
+            {
+                'User-Agent': 'MAG250',
+                Referer: REFERER,
+                Origin: 'https://box.test',
+            },
+        ],
+        [
+            'a « Referer », its « Origin » with it',
+            { referrer: REFERER },
+            { Referer: REFERER, Origin: 'https://tv.test' },
+        ],
+        ['one that is no address', { referrer: 'tv' }, { Referer: 'tv' }],
+        ['another one hidden inside', { 'user-agent': 'a\r\nCookie: b' }, {}],
+    ])('its headers, from a list that says %s', (_, said, sent) => {
+        expect(headersOf(said)).toEqual(sent);
     });
 
     it('remembers so many films, the oldest forgotten', async () => {

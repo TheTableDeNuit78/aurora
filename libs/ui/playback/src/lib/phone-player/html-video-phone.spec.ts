@@ -24,7 +24,11 @@ import {
     type PhoneFilmsPlayer,
 } from './html-video-phone-films';
 import { forgetPhoneFilms } from './phone-films';
-import type { PhoneVideoReport, PhoneVideoTrack } from './phone-video.model';
+import type {
+    PhoneVideoFilm,
+    PhoneVideoReport,
+    PhoneVideoTrack,
+} from './phone-video.model';
 import { holeIn } from './phone-video-window';
 
 const FILM = 'http://provider.test/movie/film.mkv';
@@ -653,18 +657,24 @@ describe('HtmlVideoPhone: the phone app’s player, and its tracks in our menus 
         });
 
         const PROGRAMME = [{ title: '', startSeconds: 0, endSeconds: 3600 }];
+        const WANTED = { 'user-agent': 'MAG250' };
+        const DOWNLOADED = `http://127.0.0.1:4500/film/${'a'.repeat(24)}/1.mkv`;
         it.each([
-            [CHANNEL, true, Infinity, PROGRAMME],
-            ['http://provider.test/live/1.m3u8', false, NaN, PROGRAMME],
+            [CHANNEL, true, Infinity, PROGRAMME, {}],
+            ['http://provider.test/live/1.m3u8', false, NaN, PROGRAMME, {}],
             // Watched again (6.5): as long as its programme, or as it was before.
-            ['http://provider.test/timeshift/1.ts', true, 3600, PROGRAMME],
-            ['http://provider.test/timeshift/1.ts', true, 900, null],
+            ['http://provider.test/timeshift/1.ts', true, 3600, PROGRAMME, {}],
+            ['http://provider.test/timeshift/1.ts', true, 900, null, {}],
+            // The page cannot send what its provider wants (4.22), and Android reads no DASH.
+            ['http://provider.test/live/2.m3u8', true, Infinity, null, WANTED],
+            ['http://provider.test/live/2.mpd', false, NaN, null, WANTED],
+            [DOWNLOADED, true, 900, null, WANTED],
         ])('%s, seen mute, is Android’s to play: %s, %s s long', (...one) => {
-            const [url, takes, length, segments] = one;
+            const [url, takes, length, segments, http] = one;
             live = url.includes('/live/');
             rememberSoundlessFilm(url);
             const player = {
-                channel: { url },
+                channel: { url, http },
                 isLive: () => live,
                 knownDurationSeconds: () => 900,
                 timelineSegments: () => segments,
@@ -682,7 +692,15 @@ describe('HtmlVideoPhone: the phone app’s player, and its tracks in our menus 
                 () => undefined
             );
             expect(films.start(url)).toBe(takes);
-            expect(opened()).toBe(takes ? 1 : 0);
+            const said = opens().map((order) => {
+                const [, , details] = order as [string, string, object];
+                const { headers, list } = details as PhoneVideoFilm;
+                return { headers, list };
+            });
+            const more = url.endsWith('.m3u8')
+                ? { headers: { 'User-Agent': 'MAG250' }, list: true }
+                : {};
+            expect(said).toEqual(takes ? [more] : []);
             report({ at: 2 });
             expect(video.duration).toBe(length);
             films.destroy();

@@ -1,5 +1,4 @@
 import type { Locator, Page } from '@playwright/test';
-import { pictureForCase } from './case-picture.helpers';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
 import { importFini } from './telephone-import.fixture';
@@ -273,19 +272,6 @@ test.describe('@telephone La Recherche, téléphone tenu debout', () => {
             await expect(rond).toHaveCSS('width', '72px');
             await expect(rond).toHaveCSS('height', '72px');
             await sansDebordement(page, TELEPHONE.width);
-
-            // 4.47 : l'app du téléphone relit ses listes seule, elle peut donc le
-            // prévenir ; un navigateur, non.
-            await expect(page.getByTestId('search-wait')).toHaveCount(0);
-            await page.addInitScript(() => {
-                Object.assign(window, {
-                    AuroraPhone: { tell: () => undefined },
-                });
-            });
-            await page.reload();
-            await expect(rond).toBeVisible({ timeout: 30_000 });
-            await page.waitForTimeout(3_000);
-            await pictureForCase(page, 'tel-recherche-prevenir');
         });
     });
 });
