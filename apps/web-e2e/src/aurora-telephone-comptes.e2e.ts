@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
+import { pictureForCase } from './case-picture.helpers';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
 import { settleDialog } from './sources-pwa.helpers';
@@ -224,6 +225,11 @@ test.describe('@telephone Comptes, téléphone tenu debout', () => {
                 const place = (await boite(loupe)).x;
                 await continuer.tap();
                 await expect(ecran).toHaveCount(0);
+                // `soft` jusqu'à l'image : le code d'avant y arrive aussi.
+                await expect.soft(anneau).toBeVisible();
+                if (largeur === 360) {
+                    await pictureForCase(page, 'tel-anneau-mise-a-jour');
+                }
                 await expect(anneau).toBeVisible();
                 const a = await boite(anneau);
                 const l = await boite(loupe);
@@ -235,11 +241,6 @@ test.describe('@telephone Comptes, téléphone tenu debout', () => {
                 const nomApp = await boite(page.locator('.bar-brand'));
                 expect(nomApp.x + nomApp.width).toBeLessThanOrEqual(a.x);
                 await sansDebordement(page, largeur);
-                if (largeur === TELEPHONE.width) {
-                    await page.screenshot({
-                        path: info.outputPath('tel-anneau-mise-a-jour.png'),
-                    });
-                }
                 await anneau.tap();
                 await expect(ecran).toBeVisible();
             }
@@ -460,18 +461,14 @@ test.describe('@telephone Comptes, téléphone tenu debout', () => {
                 .getByRole('dialog')
                 .filter({ has: page.locator('app-add-playlist') });
             await settleDialog(ajout);
-            await expect(ajout.locator('.file-drop span')).toHaveText([
-                'Parcourir les fichiers',
-            ]);
-            await page.screenshot({
-                path: info.outputPath('tel-playlist-fichier.png'),
-            });
+            await pictureForCase(page, 'tel-playlist-fichier');
+            await expect
+                .soft(ajout.locator('.file-drop span'))
+                .toHaveText(['Parcourir les fichiers']);
             await ajout.getByRole('radio', { name: 'URL M3U' }).tap();
             await expect(ajout.locator('app-url-upload form')).toBeVisible();
+            await pictureForCase(page, 'tel-playlist-lien');
             await expect(ajout.locator('.url-server-info')).toHaveCount(0);
-            await page.screenshot({
-                path: info.outputPath('tel-playlist-lien.png'),
-            });
             // 4.54 : l'app n'a pas de guide pour une playlist.
             await expect(ajout.locator('.apd-epg-option')).toHaveCount(0);
         });

@@ -300,9 +300,9 @@ test.describe('au téléphone tenu debout', () => {
         await aSuivre.evaluate((e) => e.scrollIntoView({ block: 'center' }));
         await image(page, 'tel-reglages-lecture-suivre');
         await expect(aSuivre).toBeVisible();
-        await expect(
-            page.locator('[data-setting-id="player-up-next-rail"]')
-        ).toHaveCount(0);
+        await expect
+            .soft(page.locator('[data-setting-id="player-up-next-rail"]'))
+            .toHaveCount(0);
         // … ni de programme sous elle : sa vue n'y change rien.
         await page.goto('/workspace/settings/epg');
         await expect(

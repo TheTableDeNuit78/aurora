@@ -1,8 +1,14 @@
 diff --git a/apps/web-e2e/src/aurora-telephone-comptes.e2e.ts b/apps/web-e2e/src/aurora-telephone-comptes.e2e.ts
-index cc53d0e17..534264db8 100644
+index 5a1a461e2..534264db8 100644
 --- a/apps/web-e2e/src/aurora-telephone-comptes.e2e.ts
 +++ b/apps/web-e2e/src/aurora-telephone-comptes.e2e.ts
-@@ -211,59 +211,6 @@ test.describe('@telephone Comptes, téléphone tenu debout', () => {
+@@ -1,5 +1,4 @@
+ import type { Locator, Page } from '@playwright/test';
+-import { pictureForCase } from './case-picture.helpers';
+ import { expect, test } from './fixtures';
+ import { configureMockProviderBackend } from './provider-target-route';
+ import { settleDialog } from './sources-pwa.helpers';
+@@ -212,59 +211,6 @@ test.describe('@telephone Comptes, téléphone tenu debout', () => {
              await page.setViewportSize(TELEPHONE);
          });
  
@@ -19,6 +25,11 @@ index cc53d0e17..534264db8 100644
 -                const place = (await boite(loupe)).x;
 -                await continuer.tap();
 -                await expect(ecran).toHaveCount(0);
+-                // `soft` jusqu'à l'image : le code d'avant y arrive aussi.
+-                await expect.soft(anneau).toBeVisible();
+-                if (largeur === 360) {
+-                    await pictureForCase(page, 'tel-anneau-mise-a-jour');
+-                }
 -                await expect(anneau).toBeVisible();
 -                const a = await boite(anneau);
 -                const l = await boite(loupe);
@@ -30,11 +41,6 @@ index cc53d0e17..534264db8 100644
 -                const nomApp = await boite(page.locator('.bar-brand'));
 -                expect(nomApp.x + nomApp.width).toBeLessThanOrEqual(a.x);
 -                await sansDebordement(page, largeur);
--                if (largeur === TELEPHONE.width) {
--                    await page.screenshot({
--                        path: info.outputPath('tel-anneau-mise-a-jour.png'),
--                    });
--                }
 -                await anneau.tap();
 -                await expect(ecran).toBeVisible();
 -            }
@@ -62,7 +68,7 @@ index cc53d0e17..534264db8 100644
          await test.step('« Arrêter la synchronisation » l’arrête ; « Réessayer » fait venir les films', async () => {
              const arreter = ecran.getByRole('button', {
                  name: 'Arrêter la synchronisation',
-@@ -448,32 +395,5 @@ test.describe('@telephone Comptes, téléphone tenu debout', () => {
+@@ -449,28 +395,5 @@ test.describe('@telephone Comptes, téléphone tenu debout', () => {
                  path: info.outputPath('tel-comptes-prepare.png'),
              });
          });
@@ -78,28 +84,30 @@ index cc53d0e17..534264db8 100644
 -                .getByRole('dialog')
 -                .filter({ has: page.locator('app-add-playlist') });
 -            await settleDialog(ajout);
--            await expect(ajout.locator('.file-drop span')).toHaveText([
--                'Parcourir les fichiers',
--            ]);
--            await page.screenshot({
--                path: info.outputPath('tel-playlist-fichier.png'),
--            });
+-            await pictureForCase(page, 'tel-playlist-fichier');
+-            await expect
+-                .soft(ajout.locator('.file-drop span'))
+-                .toHaveText(['Parcourir les fichiers']);
 -            await ajout.getByRole('radio', { name: 'URL M3U' }).tap();
 -            await expect(ajout.locator('app-url-upload form')).toBeVisible();
+-            await pictureForCase(page, 'tel-playlist-lien');
 -            await expect(ajout.locator('.url-server-info')).toHaveCount(0);
--            await page.screenshot({
--                path: info.outputPath('tel-playlist-lien.png'),
--            });
 -            // 4.54 : l'app n'a pas de guide pour une playlist.
 -            await expect(ajout.locator('.apd-epg-option')).toHaveCount(0);
 -        });
      });
  });
 diff --git a/apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts b/apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts
-index a34f984cd..79e6616ce 100644
+index ffebef361..79e6616ce 100644
 --- a/apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts
 +++ b/apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts
-@@ -184,54 +184,6 @@ async function lEmissionEnCours(page: Page) {
+@@ -1,5 +1,4 @@
+ import type { Locator, Page } from '@playwright/test';
+-import { pictureForCase } from './case-picture.helpers';
+ import { expect, test } from './fixtures';
+ import { chainesQuiJouent } from './live-channels-playing.fixture';
+ import { configureMockProviderBackend } from './provider-target-route';
+@@ -185,59 +184,6 @@ async function lEmissionEnCours(page: Page) {
      expect(entre).toBeLessThan(20);
  }
  
@@ -132,18 +140,23 @@ index a34f984cd..79e6616ce 100644
 -    await page
 -        .locator('video')
 -        .evaluate((video) => video.setAttribute('data-avant-la-fiche', ''));
--    await expect(async () => {
--        await rangeeDuHaut(page);
--        await nom.tap({ timeout: 1_500 });
--        await expect(fiche).toBeVisible({ timeout: 1_500 });
--    }).toPass({ timeout: 15_000 });
+-    // `soft` jusqu'à l'image : le code d'avant y arrive aussi, puis tombe.
+-    await expect
+-        .soft(async () => {
+-            await rangeeDuHaut(page);
+-            await nom.tap({ timeout: 1_500 });
+-            await expect(fiche).toBeVisible({ timeout: 1_500 });
+-        })
+-        .toPass({ timeout: 15_000 });
+-    await expect.soft(fiche.locator('.epg-dialog__desc')).not.toBeEmpty();
+-    if (!(await fiche.isVisible())) await rangeeDuHaut(page);
+-    await pictureForCase(page, image);
+-    await expect(fiche).toBeVisible();
 -    // Attendu, pas lu une seule fois à l'ouverture de la fiche.
 -    const ligneDuTitre = fiche.locator('.epg-dialog__title');
 -    await expect(ligneDuTitre).toHaveText(/\S/);
 -    const titre = (await ligneDuTitre.textContent())?.trim() ?? '';
 -    await expect(nom).toContainText(titre);
--    await expect(fiche.locator('.epg-dialog__desc')).not.toBeEmpty();
--    await page.screenshot({ path: test.info().outputPath(image) });
 -    await fiche.locator('.epg-dialog__close').tap();
 -    await expect(fiche).toHaveCount(0);
 -    await expect(lecteur(page)).not.toHaveClass(/live-player-phone--mini/);
@@ -154,15 +167,15 @@ index a34f984cd..79e6616ce 100644
  /** Le lecteur couvre tout l'écran, barres comprises. */
  async function toutLEcran(
      page: Page,
-@@ -299,7 +251,6 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
+@@ -305,7 +251,6 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
                  path: testInfo.outputPath('direct-emission-en-cours.png'),
              });
              await lEmissionEnCours(page);
--            await laFiche(page, 'now', 'direct-fiche-emission.png');
+-            await laFiche(page, 'now', 'tel-direct-fiche-emission');
              // La page du PC n'est plus là : ni la colonne, ni le guide.
              await expect(
                  page.locator('app-live-stream-layout .sidebar')
-@@ -409,7 +360,19 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
+@@ -415,7 +360,19 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
              ).toBeLessThan(4);
  
              // L'émission et « Ensuite » à la suite du nom, sur sa ligne (3.35).
@@ -183,11 +196,11 @@ index a34f984cd..79e6616ce 100644
              const emissions = page.locator(
                  '[data-testid="live-player-phone-guide"]'
              );
-@@ -419,7 +382,6 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
+@@ -425,7 +382,6 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
              await page.screenshot({
                  path: test.info().outputPath('direct-couche-emission.png'),
              });
--            await laFiche(page, 'next', 'direct-couche-fiche-suivante.png');
+-            await laFiche(page, 'next', 'tel-direct-fiche-suivante');
          });
  
          // DEFAUT-LISTE-CHAINES-PERDUE-AU-RETOUR (24 déc. 2026) : les chaînes
@@ -208,7 +221,7 @@ index d1db1461c..b490d2154 100644
              [e, e.parentElement]
                  .map(
 diff --git a/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts b/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts
-index f0c2becdb..85b634c46 100644
+index 20864eaad..85b634c46 100644
 --- a/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts
 +++ b/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts
 @@ -294,25 +294,6 @@ test.describe('au téléphone tenu debout', () => {
@@ -221,9 +234,9 @@ index f0c2becdb..85b634c46 100644
 -        await aSuivre.evaluate((e) => e.scrollIntoView({ block: 'center' }));
 -        await image(page, 'tel-reglages-lecture-suivre');
 -        await expect(aSuivre).toBeVisible();
--        await expect(
--            page.locator('[data-setting-id="player-up-next-rail"]')
--        ).toHaveCount(0);
+-        await expect
+-            .soft(page.locator('[data-setting-id="player-up-next-rail"]'))
+-            .toHaveCount(0);
 -        // … ni de programme sous elle : sa vue n'y change rien.
 -        await page.goto('/workspace/settings/epg');
 -        await expect(
@@ -1209,6 +1222,216 @@ index aa13ef292..2c889a42a 100644
              [livePlayerProgramme]="liveEpgPanelSummary()"
              [livePlayerSchedule]="phonePlayer() ? timelinePrograms() : []"
              [livePlayerEpgOffset]="epgOffsetMinutes()"
+diff --git a/libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.spec.ts b/libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.spec.ts
+index bcc0e72fb..57d38dbf4 100644
+--- a/libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.spec.ts
+@@ -27,7 +27,6 @@ describe('PlaceAfterCutService', () => {
+     /** What this app stopped, and what his PC did once asked. */
+     let stopped: string[];
+     let elsewhere: string[];
+-    let stoppedAgoMs: number;
+     /** What his phone reads, seen from the PC; his PC, from the phone. */
+     let phoneReads: string[];
+     let pcReads: string[];
+@@ -44,7 +43,6 @@ describe('PlaceAfterCutService', () => {
+         getAccountInfo.mockReset();
+         stopped = [];
+         elsewhere = [];
+-        stoppedAgoMs = 60_000;
+         phoneReads = [];
+         pcReads = [];
+         held = [];
+@@ -58,24 +56,14 @@ describe('PlaceAfterCutService', () => {
+                 {
+                     provide: PlayingStreamsService,
+                     useValue: {
+-                        // As the real one: what a probe opened too, and the
+-                        // older stops forgotten.
+-                        stoppedWithin: (withinMs: number, nowMs: number) => {
+-                            if (withinMs <= stoppedAgoMs) stopped = [];
+-                            return [
+-                                ...stopped,
+-                                ...TestBed.inject(
+-                                    StreamProbeService
+-                                ).openedWithin(withinMs, nowMs),
+-                            ];
+-                        },
+-                        stopsWithin: (withinMs: number, nowMs: number) =>
+-                            withinMs > stoppedAgoMs
+-                                ? stopped.map((url) => ({
+-                                      url,
+-                                      at: nowMs - stoppedAgoMs,
+-                                  }))
+-                                : [],
++                        // As the real one: what a probe opened too.
++                        stoppedWithin: (withinMs: number, nowMs: number) => [
++                            ...stopped,
++                            ...TestBed.inject(StreamProbeService).openedWithin(
++                                withinMs,
++                                nowMs
++                            ),
++                        ],
+                         placesHeld: () => held,
+                         losses: { within: () => losses, mayCount: () => true },
+                     },
+@@ -89,8 +77,7 @@ describe('PlaceAfterCutService', () => {
+                 {
+                     provide: PlayingAnywhereService,
+                     useValue: {
+-                        elsewhereStoppedWithin: (withinMs: number) =>
+-                            withinMs > stoppedAgoMs ? elsewhere : [],
++                        elsewhereStoppedWithin: () => elsewhere,
+                         elsewhereHeldNow: () => phoneReads,
+                         pcReadingNow: () => pcReads,
+                         refreshElsewhereStops,
+@@ -349,41 +336,6 @@ describe('PlaceAfterCutService', () => {
+             await Promise.resolve();
+             expect(seen()).toBe(false);
+         });
+-
+-        // APK-MOBILE.md, 4.70: a channel put down on the phone and looked at
+-        // again within six minutes came back by itself, and cut a parent who
+-        // had come meanwhile.
+-        it.each<[string, string, (at: number) => object]>([
+-            ['for sure', OTHERS_SEEN_KEY, (at) => ({ u: at })],
+-            [
+-                'in doubt',
+-                OTHERS_SEEN_DOUBTS_KEY,
+-                (at) => ({ u: { since: at, at } }),
+-            ],
+-        ])(
+-            'asks before a channel let go comes back, somebody seen %s this evening',
+-            async (_, key, seenAt) => {
+-                const before = JSON.stringify(seenAt(Date.now() - 60_000));
+-                localStorage.setItem(key, before);
+-                const back = (userInfo: object) => ask(userInfo, FILM, true);
+-                stopped = [FILM];
+-                await expect(back(FULL)).resolves.toBe('full');
+-                // The place may be his channel's: nobody new, nobody
+-                // forgotten, and the next look says the same.
+-                expect(stopped).toEqual([FILM]);
+-                expect(localStorage.getItem(key)).toBe(before);
+-                await expect(back(FULL)).resolves.toBe('full');
+-                // Seconds after his own stop, nobody had the time to come.
+-                stoppedAgoMs = 9_999;
+-                await expect(back(FULL)).resolves.toBe('free');
+-                stopped = [];
+-                elsewhere = [FILM];
+-                await expect(back(FULL)).resolves.toBe('free');
+-                stoppedAgoMs = 10_000;
+-                await expect(back(FULL)).resolves.toBe('full');
+-                await expect(back(FREE)).resolves.toBe('free');
+-            }
+-        );
+     });
+ 
+     it('counts a download of this account as ours, not another one', async () => {
+diff --git a/libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.ts b/libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.ts
+index d136e2821..38cb1e00b 100644
+--- a/libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.ts
++++ b/libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.ts
+@@ -21,7 +21,7 @@ import {
+ } from '@iptvnator/ui/playback';
+ import { AccountOthersService } from './account-others.service';
+ import { readAccountUserInfo } from './account-user-info';
+-import { JUST_STOPPED_MS, OthersSeenService } from './others-seen.service';
++import { OthersSeenService } from './others-seen.service';
+ 
+ /**
+  * 3R-FILM-COUPE-REPART-SEUL-F1 (C647 B, Hugo, 22 Dec 2026 at 21:35): whether
+@@ -38,9 +38,7 @@ import { JUST_STOPPED_MS, OthersSeenService } from './others-seen.service';
+  * A channel the phone app closed itself (`letGo`, APK-MOBILE.md 3.19) is
+  * weighed as a start of his is (`AccountFullCheckService`): this app's stops
+  * of the last minutes are taken out, those of his PC too before « full » is
+- * said — else each look at a phone put down would read « Compte plein ». On an
+- * evening somebody else was there, only what stopped seconds ago (4.70): a
+- * parent who came after passed for that channel, and it cut them coming back.
++ * said — else each look at a phone put down would read « Compte plein ».
+  *
+  * Told « Compte plein », he is asked before his next starts too (C655 = 3): on
+  * a doubt, nobody is cut. Not when his own phone or PC cut the film
+@@ -68,17 +66,12 @@ export class PlaceAfterCutService {
+                     item.status === 'downloading' &&
+                     isXtreamAccountStreamUrl(item.url, account)
+             ).length;
+-        const ownMs = () =>
+-            this.othersSeen.lately(account)
+-                ? JUST_STOPPED_MS
+-                : RELEASED_STREAM_GRACE_MS;
+-        const weigh = (withinMs = ownMs(), elsewhere = 0) =>
++        const weigh = (elsewhere = 0) =>
+             xtreamConnectionState(userInfo, {
+                 ...NOTHING_HELD,
+                 downloads: pulling,
+                 recentlyReleased:
+-                    elsewhere +
+-                    (stream.letGo ? this.ownStops(account, withinMs) : 0),
++                    elsewhere + (stream.letGo ? this.ownStops(account) : 0),
+             });
+         let state = weigh();
+         if (stream.letGo && state?.full) {
+@@ -90,13 +83,10 @@ export class PlaceAfterCutService {
+         if (!state.full) return 'free';
+         // Not waited for: « Compte plein » shows as fast as before.
+         const cut = !stream.letGo;
+-        const others = (withinMs?: number) =>
+-            !!weigh(withinMs, this.elsewhere(account, cut))?.others;
+         void this.noteWho(
+             account,
+             cut,
+-            () => others(RELEASED_STREAM_GRACE_MS),
+-            others
++            () => !!weigh(this.elsewhere(account, cut))?.others
+         );
+         return 'full';
+     }
+@@ -104,19 +94,16 @@ export class PlaceAfterCutService {
+     /**
+      * Somebody else has the place, unless his phone or his PC explains it. On
+      * the phone, a film cut has not asked its PC yet: what was noted meanwhile
+-     * is taken back. The channel he let go may explain it too: nobody new is
+-     * noted, and whoever was in doubt stays so (`perhaps`) — or the next look,
+-     * 30 s later, would take the place from them.
++     * is taken back.
+      */
+     private async noteWho(
+         account: StreamAccount,
+         cut: boolean,
+-        somebody: () => boolean,
+-        perhaps: () => boolean
++        somebody: () => boolean
+     ): Promise<void> {
+         if (somebody()) this.others.note(account, cut);
+         if (cut) await this.anywhere.refreshElsewhereStops();
+-        if (!perhaps()) this.othersSeen.nobody(account);
++        if (!somebody()) this.othersSeen.nobody(account);
+     }
+ 
+     /**
+@@ -136,15 +123,15 @@ export class PlaceAfterCutService {
+         ].filter((url) => isXtreamAccountStreamUrl(url, account)).length;
+     }
+ 
+-    /**
+-     * What this app, and his others, stopped there less than `withinMs` ago.
+-     * Never `stoppedWithin`: asked for seconds, it forgets the older stops.
+-     */
+-    private ownStops(account: StreamAccount, withinMs: number): number {
++    /** What this app, and his others, stopped there a moment ago. */
++    private ownStops(account: StreamAccount): number {
+         const nowMs = Date.now();
+         return [
+-            ...this.streams.stopsWithin(withinMs, nowMs).map(({ url }) => url),
+-            ...this.anywhere.elsewhereStoppedWithin(withinMs, nowMs),
++            ...this.streams.stoppedWithin(RELEASED_STREAM_GRACE_MS, nowMs),
++            ...this.anywhere.elsewhereStoppedWithin(
++                RELEASED_STREAM_GRACE_MS,
++                nowMs
++            ),
+         ].filter((url) => isXtreamAccountStreamUrl(url, account)).length;
+     }
+ }
 diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
 index f3e766ce4..26926ef3f 100644
 --- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html

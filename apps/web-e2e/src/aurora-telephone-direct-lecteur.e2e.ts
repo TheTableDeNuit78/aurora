@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
+import { pictureForCase } from './case-picture.helpers';
 import { expect, test } from './fixtures';
 import { chainesQuiJouent } from './live-channels-playing.fixture';
 import { configureMockProviderBackend } from './provider-target-route';
@@ -213,18 +214,23 @@ async function laFiche(
     await page
         .locator('video')
         .evaluate((video) => video.setAttribute('data-avant-la-fiche', ''));
-    await expect(async () => {
-        await rangeeDuHaut(page);
-        await nom.tap({ timeout: 1_500 });
-        await expect(fiche).toBeVisible({ timeout: 1_500 });
-    }).toPass({ timeout: 15_000 });
+    // `soft` jusqu'à l'image : le code d'avant y arrive aussi, puis tombe.
+    await expect
+        .soft(async () => {
+            await rangeeDuHaut(page);
+            await nom.tap({ timeout: 1_500 });
+            await expect(fiche).toBeVisible({ timeout: 1_500 });
+        })
+        .toPass({ timeout: 15_000 });
+    await expect.soft(fiche.locator('.epg-dialog__desc')).not.toBeEmpty();
+    if (!(await fiche.isVisible())) await rangeeDuHaut(page);
+    await pictureForCase(page, image);
+    await expect(fiche).toBeVisible();
     // Attendu, pas lu une seule fois à l'ouverture de la fiche.
     const ligneDuTitre = fiche.locator('.epg-dialog__title');
     await expect(ligneDuTitre).toHaveText(/\S/);
     const titre = (await ligneDuTitre.textContent())?.trim() ?? '';
     await expect(nom).toContainText(titre);
-    await expect(fiche.locator('.epg-dialog__desc')).not.toBeEmpty();
-    await page.screenshot({ path: test.info().outputPath(image) });
     await fiche.locator('.epg-dialog__close').tap();
     await expect(fiche).toHaveCount(0);
     await expect(lecteur(page)).not.toHaveClass(/live-player-phone--mini/);
@@ -299,7 +305,7 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
                 path: testInfo.outputPath('direct-emission-en-cours.png'),
             });
             await lEmissionEnCours(page);
-            await laFiche(page, 'now', 'direct-fiche-emission.png');
+            await laFiche(page, 'now', 'tel-direct-fiche-emission');
             // La page du PC n'est plus là : ni la colonne, ni le guide.
             await expect(
                 page.locator('app-live-stream-layout .sidebar')
@@ -419,7 +425,7 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
             await page.screenshot({
                 path: test.info().outputPath('direct-couche-emission.png'),
             });
-            await laFiche(page, 'next', 'direct-couche-fiche-suivante.png');
+            await laFiche(page, 'next', 'tel-direct-fiche-suivante');
         });
 
         // DEFAUT-LISTE-CHAINES-PERDUE-AU-RETOUR (24 déc. 2026) : les chaînes

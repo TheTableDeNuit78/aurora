@@ -1,139 +1,108 @@
 {
- "source": "ebccdc958a7b7d91047333f64a4b9480070dbbd1",
+ "source": "2e8da2d2e27e26a056159776ecfc2d997d1dd79a",
  "lots": [
   "commit",
-  "workspace-shell-header.phone.spec.ts",
-  "aurora-loading-screen.component.spec.ts",
-  "workspace-modal-cover.service.spec.ts",
-  "phone-back-closes.spec.ts",
-  "workspace-shell-header.component.spec.ts",
-  "workspace-shell-import-overlay.component.spec.ts",
-  "workspace-shell-rail.sheet-image.phone.spec.ts",
-  "workspace-shell-rail.top-bar.spec.ts",
-  "touch-phone.spec.ts",
-  "workspace-shell.facade.cover.spec.ts",
-  "workspace-shell-xtream-import.service.spec.ts",
-  "workspace-shell.component.spec.ts",
-  "workspace-keyboard-shortcuts.service.spec.ts",
-  "phone-turn-back.component.spec.ts",
-  "entrance-first-frame.spec.ts",
-  "fausses.cjs",
+  "live-player-phone.spec.ts",
   "e2e.json"
  ],
  "base": "1164e8939003f32b24c803f02e5db7304db9019c",
  "copie": null,
  "verts": [
   {
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 2,
+   "captures": "apres",
+   "images": [
+    "tel-direct-fiche-emission-apres.png"
+   ]
+  },
+  {
    "e2e": "apps/web-e2e/src/aurora-telephone-comptes.e2e.ts",
    "sorte": "web",
-   "telephone": false
+   "telephone": false,
+   "machine": 1,
+   "captures": "apres",
+   "images": [
+    "tel-anneau-mise-a-jour-apres.png",
+    "tel-playlist-fichier-apres.png",
+    "tel-playlist-lien-apres.png"
+   ]
   },
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
+   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
    "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-haut.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
-   "sorte": "web",
-   "telephone": false
+   "telephone": false,
+   "machine": 2,
+   "captures": "apres",
+   "images": [
+    "tel-reglages-lecture-suivre-apres.png",
+    "tel-reglages-guide-apres.png"
+   ]
   }
  ],
- "fausses": [],
+ "fausses": [
+  {
+   "id": "avant-direct",
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 2,
+   "nom": "l'écran d'avant, pour ses images : l'essai y tombe exprès",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+    "de": 216,
+    "a": 232
+   },
+   "captures": "avant",
+   "images": [
+    "tel-direct-fiche-emission-avant.png"
+   ]
+  },
+  {
+   "id": "avant-comptes",
+   "e2e": "apps/web-e2e/src/aurora-telephone-comptes.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 1,
+   "nom": "l'écran d'avant, pour ses images : l'essai y tombe exprès",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-comptes.e2e.ts",
+    "de": 228,
+    "a": 475
+   },
+   "captures": "avant",
+   "images": [
+    "tel-anneau-mise-a-jour-avant.png",
+    "tel-playlist-fichier-avant.png",
+    "tel-playlist-lien-avant.png"
+   ]
+  },
+  {
+   "id": "avant-reglages",
+   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 2,
+   "nom": "l'écran d'avant, pour ses images : l'essai y tombe exprès",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+    "de": 303,
+    "a": 315
+   },
+   "captures": "avant",
+   "images": [
+    "tel-reglages-lecture-suivre-avant.png",
+    "tel-reglages-guide-avant.png"
+   ]
+  }
+ ],
  "petits": {
   "verts": [
-   "apps/web/src/app/entrance-first-frame.spec.ts",
-   "apps/web/src/app/phone-back-closes.spec.ts",
-   "apps/web/src/app/phone-turn-back.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-keyboard-shortcuts/workspace-keyboard-shortcuts.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.phone.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-import-overlay/workspace-shell-import-overlay.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.sheet-image.phone.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/touch-phone.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.cover.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts",
-   "libs/workspace/shell/util/src/lib/workspace-modal-cover.service.spec.ts"
+   "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "anneau463-1",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.phone.spec.ts"
-    ],
-    "tombe": "is a button after the bar items on its left, that opens the search page",
-    "dit": "l anneau encore cache au telephone"
-   },
-   {
-    "id": "anneau463-2",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.phone.spec.ts"
-    ],
-    "tombe": "lets the ring come and go without moving a round",
-    "dit": "le bouton des categories bouge quand l anneau vient"
-   },
-   {
-    "id": "anneau463-3",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.phone.spec.ts"
-    ],
-    "tombe": "lets the ring come and go without moving a round",
-    "dit": "Tout vider bouge quand l anneau vient"
-   },
-   {
-    "id": "anneau463-4",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.phone.spec.ts"
-    ],
-    "tombe": "lets the ring come and go without moving a round",
-    "dit": "le champ de la recherche bouge quand l anneau vient"
-   },
-   {
-    "id": "anneau463-5",
-    "specs": [
-     "apps/web/src/app/phone-back-closes.spec.ts"
-    ],
-    "tombe": "closes the loading screen after a sheet over it, never the page under it",
-    "dit": "Retour ne connait pas l ecran de chargement"
-   },
-   {
-    "id": "anneau463-6",
-    "specs": [
-     "apps/web/src/app/phone-back-closes.spec.ts"
-    ],
-    "tombe": "closes the loading screen after a sheet over it, never the page under it",
-    "dit": "Retour pris, mais l ecran de chargement reste"
-   },
-   {
-    "id": "anneau463-7",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.spec.ts"
-    ],
-    "tombe": "holds the page while it is up, and gives it back when it goes",
-    "dit": "l ecran de chargement ne dit pas comment il se quitte"
-   },
-   {
-    "id": "anneau463-8",
-    "specs": [
-     "libs/workspace/shell/util/src/lib/workspace-modal-cover.service.spec.ts"
-    ],
-    "tombe": "closes the last surface that says how, and none once they are gone",
-    "dit": "Retour ferme celui du dessous"
-   }
-  ],
+  "fausses": [],
   "formes": [
    "apps/web-e2e/src/aurora-telephone-comptes.e2e.ts",
    "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
@@ -169,6 +138,8 @@
    "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-epg-source-editor.ts",
    "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info-epg-sources.component.spec.ts",
    "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.html",
+   "libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.ts",
    "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html",
    "libs/ui/playback/src/lib/live-player-phone/live-player-desktop.ts",
    "libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.html",
