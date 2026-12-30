@@ -1,0 +1,13 @@
+diff --git a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/KeptFilms.java b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/KeptFilms.java
+index 38817c195..f7f91d630 100644
+--- a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/KeptFilms.java
++++ b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/KeptFilms.java
+@@ -74,7 +74,7 @@ public final class KeptFilms {
+             }
+         }
+         FileInputStream body = new FileInputStream(film);
+-        body.getChannel().position(from);
++        
+         // Its server reads as many bytes as said here, and closes it.
+         FilmRelay.Answer answer = new FilmRelay.Answer(isPiece ? 206 : 200, typeOf(film), to - from + 1, body);
+         answer.headers.put("Accept-Ranges", "bytes");

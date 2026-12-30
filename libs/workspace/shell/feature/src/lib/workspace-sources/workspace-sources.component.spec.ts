@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { SourceActivityService } from '@iptvnator/services';
 import { MatDialog } from '@angular/material/dialog';
 import { PlaylistRefreshActionService } from '@iptvnator/playlist/shared/ui';
@@ -1209,7 +1207,7 @@ describe('WorkspaceSourcesComponent', () => {
                         .spyOn(TestBed.inject(MatSnackBar), 'open')
                         .mockReturnValue({ onAction: () => view } as never);
                     navigate = jest
-                        .spyOn(TestBed.inject(Router), 'navigate')
+                        .spyOn(TestBed.inject(Router), 'navigateByUrl')
                         .mockResolvedValue(true);
                 });
 
@@ -1268,23 +1266,11 @@ describe('WorkspaceSourcesComponent', () => {
                     });
                     expect(said()).toEqual(['UPDATING', 'UPDATED_NEW']);
                     expect(navigate).not.toHaveBeenCalled();
+                    // Their own page, as on the PC (4.68).
                     view.next();
-                    expect(navigate).toHaveBeenLastCalledWith(
-                        ['/workspace', 'xtreams', ACCOUNT._id, 'vod'],
-                        { state: { xtreamCatalogSort: 'date-desc' } }
-                    );
-                    // The word Films reads, which this screen cannot import.
-                    expect(
-                        readFileSync(
-                            join(
-                                __dirname,
-                                '../../../../../../portal/xtream/feature/src/lib/xtream-catalog-facade.service.ts'
-                            ),
-                            'utf8'
-                        )
-                    ).toContain(
-                        "XTREAM_CATALOG_SORT_STATE = 'xtreamCatalogSort'"
-                    );
+                    expect(navigate.mock.calls).toEqual([
+                        ['/workspace/new-titles'],
+                    ]);
                 });
 
                 it('says a list not read, nothing new, only series, nothing ticked', async () => {
@@ -1320,11 +1306,6 @@ describe('WorkspaceSourcesComponent', () => {
                         'UPDATING',
                         'UPDATED_NEW',
                     ]);
-                    view.next();
-                    expect(navigate).toHaveBeenLastCalledWith(
-                        ['/workspace', 'xtreams', ACCOUNT._id, 'series'],
-                        expect.anything()
-                    );
                     prepareKeptLists.mockClear();
                     expect(
                         await press(lists, {

@@ -1,0 +1,11 @@
+diff --git a/libs/services/src/lib/downloader.ts b/libs/services/src/lib/downloader.ts
+index 7f0f39662..f90829a83 100644
+--- a/libs/services/src/lib/downloader.ts
++++ b/libs/services/src/lib/downloader.ts
+@@ -18,5 +18,5 @@ export type Downloader = Pick<
+  * (`PhoneDownloads`): what asks for one is not shown there.
+  */
+ export function downloader(): Downloader {
+-    return window.electron ?? (phoneApp()?.downloads as Downloader);
++    return window.electron;
+ }

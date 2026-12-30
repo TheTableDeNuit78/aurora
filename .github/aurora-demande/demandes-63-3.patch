@@ -1,0 +1,13 @@
+diff --git a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmOrders.java b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmOrders.java
+index 7ed6ff168..f2fd79147 100644
+--- a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmOrders.java
++++ b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmOrders.java
+@@ -74,7 +74,7 @@ public final class FilmOrders {
+             case "move":
+                 String position = Json.optString(asked, "position");
+                 if (position == null || !position.matches("first|before|after")) return refused();
+-                return WebBackend.json(200, films.get().move(id, position, number(asked, "target")));
++                return WebBackend.json(200, films.get().move(id, position, 0));
+             case "open":
+                 String address = kept.addressOf(id);
+                 Map<String, Object> found = Json.object();

@@ -1,0 +1,12 @@
+diff --git a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
+index 286923ffb..ac0d43162 100644
+--- a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
++++ b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
+@@ -615,7 +615,6 @@ public final class FilmDownloads {
+     }
+ 
+     private void told() {
+-        revision++;
+         notifyAll();
+         phone.changed();
+     }

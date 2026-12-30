@@ -7,6 +7,7 @@ export * from './lib/data.service';
 export * from './lib/host-connectivity-reset';
 export * from './lib/lazy-snack-bar/lazy-snack-bar';
 export * from './lib/database-electron.service';
+export * from './lib/downloader';
 export * from './lib/downloads.models';
 export * from './lib/downloads.service';
 export * from './lib/settled-downloads';

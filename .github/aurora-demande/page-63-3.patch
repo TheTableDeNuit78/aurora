@@ -1,0 +1,13 @@
+diff --git a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
+index 286923ffb..fed1cead6 100644
+--- a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
++++ b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
+@@ -207,7 +207,7 @@ public final class FilmDownloads {
+         List<Long> ready = new ArrayList<>();
+         for (Item item : line()) {
+             Matcher needs = ROOM.matcher(item.is(PAUSED) && item.reason != null ? item.reason : "");
+-            if (needs.matches() && Long.parseLong(needs.group(1)) <= free) ready.add(item.id);
++            if (needs.matches() && Long.parseLong(needs.group(1)) < 0) ready.add(item.id);
+         }
+         Map<String, Object> said = Json.object();
+         said.put("freeBytes", free);

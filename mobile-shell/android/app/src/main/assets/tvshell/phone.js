@@ -8,6 +8,7 @@
  *   AuroraPhone.film(url, sound, track) where the player asks for a film (TvShellServer.java, /film)
  *   AuroraPhone.filmTracks(url)        the sounds of a film the app reads, said before it loads
  *   AuroraPhone.filmSubtitles(url, after) its subtitles, read as it goes by; their pictures: /film/subtitle/<number>.png
+ *   AuroraPhone.films                  what downloads films to the phone (Films.java); the page does not use it yet
  *   AuroraPhone.player                 the app plays films itself, under the page (FilmPlayer.java)
  *   AuroraPhone.small                  the page is in Android's small window
  *   AuroraPhone.photograph(place)      a photo of that place of the page; without one, of the film the
@@ -572,7 +573,7 @@
 
     function receive(order, args) {
         if (order === 'leave') leave(args[0]);
-        else if (order === 'back') hidden = false;
+        else if (order === 'back') onBack();
         // The headphones just went, the phone or an alarm rings: nothing goes on, now or after.
         else if (order === 'pause') {
             cut();
@@ -676,6 +677,210 @@
         return answer.ok ? answer.json() : null;
     }
 
+    // ------------------------------------------- the films kept on the phone
+    /*
+     * The page has one way to download, the PC's (downloader.ts): the phone's own queue (Films.java) answers
+     * under the same names. What only a PC has is not there: a folder to choose or to show, another player,
+     * a recycle bin.
+     */
+    var FILMS_EVERY_MS = 1000;
+    /** The list as it was last said, and its revision. */
+    var kept = [];
+    var keptSeen = 0;
+    var followers = [];
+    var nextLook = 0;
+    /** The accounts his own films leave no place on. */
+    var watched = [];
+
+    function askFilms(what, more) {
+        return fetch('/api/films', {
+            method: 'POST',
+            body: JSON.stringify(Object.assign({ do: what }, more)),
+        }).then(function (answer) {
+            if (!answer.ok) throw new Error('The phone said ' + answer.status);
+            return answer.json();
+        });
+    }
+
+    /** The list is read again at once, whatever the answer. */
+    function order(what, more) {
+        return askFilms(what, more).then(function (said) {
+            look();
+            return said;
+        });
+    }
+
+    function orderOne(what) {
+        return function (id) {
+            return order(what, { id: id });
+        };
+    }
+
+    function listFilms() {
+        // A page loaded again: what the one before watched is over.
+        if (!keptSeen) sayWatched().catch(function () {});
+        return askFilms('list', { seen: keptSeen }).then(
+            function (said) {
+                if (said.films) kept = said.films;
+                else if (said.id)
+                    kept = kept.map(function (film) {
+                        return film.id === said.id
+                            ? Object.assign({}, film, {
+                                  bytesDownloaded: said.bytesDownloaded,
+                              })
+                            : film;
+                    });
+                keptSeen = said.revision;
+                lookLater();
+                return kept;
+            },
+            function (error) {
+                lookLater();
+                throw error;
+            }
+        );
+    }
+
+    /** What comes or waits moves by itself; nothing else does. */
+    function lookLater() {
+        clearTimeout(nextLook);
+        var moves = kept.some(function (film) {
+            return film.status === 'queued' || film.status === 'downloading';
+        });
+        if (moves && followers.length)
+            nextLook = setTimeout(look, FILMS_EVERY_MS);
+    }
+
+    function look() {
+        followers.forEach(function (follower) {
+            follower();
+        });
+    }
+
+    function sayWatched() {
+        return askFilms('watches', { accounts: watched });
+    }
+
+    /** Hidden, the page's timers slept, and the app gave the films their place back (Films.java). */
+    function onBack() {
+        hidden = false;
+        if (watched.length) sayWatched().catch(function () {});
+        look();
+    }
+
+    /** One by one: { id, deleted, bytes } as the PC says it. */
+    function erase(ids) {
+        var results = [];
+        return ids
+            .reduce(function (before, id) {
+                return before.then(function () {
+                    var film = kept.find(function (one) {
+                        return one.id === id;
+                    });
+                    return askFilms('remove', { id: id }).then(function (said) {
+                        results.push(
+                            said.success
+                                ? {
+                                      id: id,
+                                      deleted: true,
+                                      bytes:
+                                          (film && film.bytesDownloaded) || 0,
+                                  }
+                                : { id: id, deleted: false, reason: 'failed' }
+                        );
+                    });
+                });
+            }, Promise.resolve())
+            .then(function () {
+                look();
+                return results;
+            });
+    }
+
+    var films = {
+        downloadsGetList: listFilms,
+        downloadsStart: function (film) {
+            return order('start', { film: film });
+        },
+        downloadsCancel: orderOne('cancel'),
+        downloadsPause: orderOne('pause'),
+        downloadsResume: orderOne('resume'),
+        downloadsRetry: orderOne('retry'),
+        downloadsRedownloadMissing: orderOne('again'),
+        downloadsRemove: orderOne('remove'),
+        downloadsMove: function (id, place) {
+            return order('move', {
+                id: id,
+                position: place.position,
+                target: place.targetId,
+            });
+        },
+        downloadsUpdateMetadata: function (id, sheet) {
+            return order('describe', { id: id, sheet: sheet });
+        },
+        downloadsClearCompleted: function (account) {
+            return order('clear', { account: account });
+        },
+        downloadsDiskSpace: function () {
+            return askFilms('space');
+        },
+        /** « 1767080000000/Film.mkv »: its number comes first. */
+        downloadsOpenFileHere: function (path) {
+            return askFilms('open', { id: parseInt(path, 10) }).then(
+                function (said) {
+                    if (said.url) said.url = location.origin + said.url;
+                    return said;
+                }
+            );
+        },
+        downloadsDeleteFiles: function (ids) {
+            return erase(ids).then(function (results) {
+                var freed = results.reduce(function (sum, one) {
+                    return sum + (one.bytes || 0);
+                }, 0);
+                return { success: true, results: results, freedBytes: freed };
+            });
+        },
+        /** For good: a phone has no recycle bin. */
+        downloadsRemoveFile: function (id) {
+            return erase([id]).then(function (results) {
+                return results[0].deleted
+                    ? {
+                          outcome: 'removed',
+                          mode: 'permanent',
+                          bytes: results[0].bytes,
+                      }
+                    : { outcome: 'kept', reason: 'failed' };
+            });
+        },
+        downloadsRedownloadFile: function (id) {
+            return order('again', { id: id }).then(function (said) {
+                return said.success
+                    ? { outcome: 'requeued' }
+                    : { outcome: 'requeue-failed', error: said.error };
+            });
+        },
+        /** Its folder is the app's own: the page asks whether there is one. */
+        downloadsGetDefaultFolder: function () {
+            return Promise.resolve('phone');
+        },
+        /** The phone's own: these accounts have no place left for a film (playback-download-pause.service.ts). */
+        downloadsWatches: function (accounts) {
+            if (accounts.join('\n') === watched.join('\n'))
+                return Promise.resolve();
+            watched = accounts.slice();
+            return sayWatched();
+        },
+        onDownloadsUpdate: function (follower) {
+            followers.push(follower);
+            return function () {
+                followers = followers.filter(function (one) {
+                    return one !== follower;
+                });
+            };
+        },
+    };
+
     // -------------------------------------------------------------- opening
     // No opening animation on the phone (Hugo, 8 Dec 2026): intro-gate.ts reads this.
     try {
@@ -727,6 +932,8 @@
     window.AuroraPhone.film = film;
     window.AuroraPhone.filmTracks = filmTracks;
     window.AuroraPhone.filmSubtitles = filmSubtitles;
+    // « downloads » once its screen is ready: the page looks for that name (downloader.ts).
+    window.AuroraPhone.films = films;
     if (document.body) init();
     else document.addEventListener('DOMContentLoaded', init);
 })();

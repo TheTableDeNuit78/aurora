@@ -25,6 +25,7 @@ import { sameAsKept } from './provider-catalog-same';
 import { refuseShorter } from './provider-catalog-shorter';
 import { forgetHeardTitles } from './provider-heard-rows';
 import { lookForMovedPictures } from './provider-moved-pictures';
+import { watchNewTitles } from './provider-new-titles';
 import {
     announceReplacedTitles,
     followReplacedTitles,
@@ -183,18 +184,23 @@ export const takeUnshown = (
     playlistId: string
 ): boolean => followings.get(owner)?.unshown.delete(playlistId) ?? false;
 
+/** Lists that came, and how many titles of theirs he had not (4.68). */
+export type ProviderListsCome = PwaCatalogLists & { readonly added: number };
+
 /**
  * Asked at once, kept, and this session's when it holds this type: the day's
  * update, or « Préparer » (4.15). `null`: nothing to take, he keeps his;
  * `'shorter'`: he keeps his too, much longer than what came; `'same'`: what
- * came is what he has, nothing to write nor to show again.
+ * came is what he has, nothing to write nor to show again. `since`: when the
+ * update these are of began (`keepNewTitles`).
  */
 export function askProviderLists(
     owner: ProviderListsOwner,
     store: PwaCatalogStore,
     playlistId: string,
-    type: AuroraCatalogType
-): Promise<PwaCatalogLists | 'same' | 'shorter' | null> {
+    type: AuroraCatalogType,
+    since?: number
+): Promise<ProviderListsCome | 'same' | 'shorter' | null> {
     const key = keyOf(playlistId, type);
     return sharedAsk(owner, key, async () => {
         const playlist = await owner.getPlaylist(playlistId);
@@ -223,6 +229,12 @@ export function askProviderLists(
             if (followed) followed.savedAt = Date.now();
             return 'same';
         }
+        // Before the new ones take their place.
+        const keepNewTitles = await watchNewTitles(owner, store, {
+            playlistId,
+            type,
+            source: sourceOf(asked),
+        });
         if (
             !(await keep(
                 owner,
@@ -242,7 +254,8 @@ export function askProviderLists(
         // Left by the session meanwhile: its next opening reads them.
         if (owner.contentCache.has(`${playlistId}-${type}-content`))
             owner.applyAuroraCatalog(playlistId, type, { categories, items });
-        return { categories, items };
+        const added = await keepNewTitles(categories, rows, since);
+        return { categories, items, added };
     });
 }
 

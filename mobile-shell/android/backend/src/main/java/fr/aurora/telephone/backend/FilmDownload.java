@@ -5,6 +5,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.RandomAccessFile;
 import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLConnection;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
@@ -47,6 +49,10 @@ public final class FilmDownload {
     /** What it needs of the phone. */
     public interface Phone {
         long freeBytes();
+
+        default URLConnection open(URL place) throws IOException {
+            return place.openConnection();
+        }
 
         /** To be given back at the next try. Said before the first byte of a film is written. */
         void sizeKnown(long bytes) throws IOException;
@@ -186,7 +192,7 @@ public final class FilmDownload {
         // The app was killed between its last byte and its name.
         if (total > 0 && kept == total) return named();
         long from = wholeAgain ? 0 : Math.max(0, kept - COMPARED);
-        HttpURLConnection provider = FilmConnection.open(url, from == 0 ? null : "bytes=" + from + "-", userAgent, this::hold);
+        HttpURLConnection provider = FilmConnection.open(url, from == 0 ? null : "bytes=" + from + "-", userAgent, phone::open, this::hold);
         try {
             int status = provider.getResponseCode();
             long size = sizeOf(provider);

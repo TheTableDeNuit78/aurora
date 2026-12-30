@@ -1,0 +1,12 @@
+diff --git a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
+index 286923ffb..cb2ca3096 100644
+--- a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
++++ b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
+@@ -501,7 +501,6 @@ public final class FilmDownloads {
+         coming = null;
+         carrier = null;
+         if (items.get(item.id) != item) {
+-            erase(item.folder);
+             told();
+             return;
+         }

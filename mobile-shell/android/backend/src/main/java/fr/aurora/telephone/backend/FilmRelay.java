@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.SequenceInputStream;
 import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -25,7 +26,7 @@ public final class FilmRelay {
     private static final int KEPT_MS = 5_000;
     private static final String[] PASSED = {"Content-Range", "Accept-Ranges", "ETag", "Last-Modified", "Cache-Control"};
 
-    /** What the provider answers, the film's start changed. */
+    /** What the provider answers, the film's start changed; or a film kept here ({@link KeptFilms}). */
     public static final class Answer {
         public final int status;
         public final String contentType;
@@ -35,7 +36,7 @@ public final class FilmRelay {
         /** To be closed: it holds the account's place. */
         public final InputStream body;
 
-        private Answer(int status, String contentType, long length, InputStream body) {
+        Answer(int status, String contentType, long length, InputStream body) {
             this.status = status;
             this.contentType = contentType;
             this.length = length;
@@ -233,7 +234,7 @@ public final class FilmRelay {
     }
 
     private HttpURLConnection connect(int mine, String url, String range, String userAgent) throws IOException {
-        return FilmConnection.open(url, range, userAgent, connection -> hold(mine, connection));
+        return FilmConnection.open(url, range, userAgent, URL::openConnection, connection -> hold(mine, connection));
     }
 
     /** Kept for the last film only: the page may ask again for a piece of its start. */

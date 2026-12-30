@@ -4,6 +4,8 @@ import fr.aurora.telephone.backend.FilmDownload.End;
 
 import java.io.File;
 import java.io.IOException;
+import java.net.URL;
+import java.net.URLConnection;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -35,6 +37,11 @@ public final class FilmDownloads {
     public interface Phone {
         long freeBytes();
 
+        /** By the network of the transfers. */
+        default URLConnection open(URL place) throws IOException {
+            return place.openConnection();
+        }
+
         /** The list changed, or a film needs a thread. Said from any thread, the list held: to be passed on. */
         void changed();
     }
@@ -57,6 +64,7 @@ public final class FilmDownloads {
     /** A name longer than 255 bytes is refused by the phone; the rest is for its ends. */
     private static final int NAME_BYTES = 200;
     private static final Pattern FORBIDDEN = Pattern.compile("[<>:\"/\\\\|?*\\p{Cntrl}]");
+    private static final Pattern ROOM = Pattern.compile("DOWNLOAD_WAITS_FOR_SPACE \\((\\d+)\\)");
     private static final Pattern EXTENSION =
         Pattern.compile("[^?#]*\\.(mkv|mp4|avi|ts|m4v|mov|webm|mpg|mpeg|wmv|flv|m2ts|3gp)(?:[?#].*)?", Pattern.CASE_INSENSITIVE);
 
@@ -113,6 +121,8 @@ public final class FilmDownloads {
     private final TreeMap<Long, Item> items = new TreeMap<>();
     /** No number is given twice, even once its film is gone. */
     private long last;
+    /** Another one each time the list changes: the bytes that come do not count. */
+    private long revision = 1;
     /** The threads given, and not wanted back. */
     private final Set<Object> hands = new HashSet<>();
     private Item coming;
@@ -166,6 +176,43 @@ public final class FilmDownloads {
             all.add(said);
         }
         return all;
+    }
+
+    /** To be played; null when it is not here, or not whole. */
+    synchronized File film(long id) {
+        Item item = items.get(id);
+        return item != null && isHere(item) ? item.film() : null;
+    }
+
+    /**
+     * For a page that has the list already: only how far the film that comes is, as long as nothing else changed.
+     *
+     * @param seen the revision of the list it has; 0 when it has none.
+     */
+    public synchronized Map<String, Object> list(long seen) {
+        Map<String, Object> said = Json.object();
+        said.put("revision", revision);
+        if (seen != revision) {
+            said.put("films", list());
+        } else if (coming != null) {
+            said.put("id", coming.id);
+            said.put("bytesDownloaded", coming.download.kept());
+        }
+        return said;
+    }
+
+    /** What is free on the phone, and those that waited for room and have it now. */
+    public synchronized Map<String, Object> space() {
+        long free = phone.freeBytes();
+        List<Long> ready = new ArrayList<>();
+        for (Item item : line()) {
+            Matcher needs = ROOM.matcher(item.is(PAUSED) && item.reason != null ? item.reason : "");
+            if (needs.matches() && Long.parseLong(needs.group(1)) <= free) ready.add(item.id);
+        }
+        Map<String, Object> said = Json.object();
+        said.put("freeBytes", free);
+        said.put("ready", ready);
+        return said;
     }
 
     /** A film as the page asks it. One that failed, or whose file is gone, goes on with what is here of it. */
@@ -241,6 +288,50 @@ public final class FilmDownloads {
         return done(id);
     }
 
+    /** One that is here, or is no more: what is left of it is erased, and it comes from its start, after all the others. */
+    public synchronized Map<String, Object> again(long id) {
+        Item item = items.get(id);
+        if (item == null || item.is(QUEUED, DOWNLOADING, PAUSED)) return failed("Download cannot be retried");
+        if (item.url() == null) return failed("DOWNLOAD_UNREACHABLE");
+        item.film().delete();
+        return retry(id);
+    }
+
+    /** Its sheet, read again with a network. All the episodes of a series have the same one, each with its own number. */
+    public synchronized Map<String, Object> describe(long id, Map<String, Object> sheet) {
+        Item item = items.get(id);
+        if (item == null) return failed("Download not found");
+        for (Item one : items.values()) {
+            if (one != item && !sameSeries(one, item)) continue;
+            Map<String, Object> its = Json.object();
+            its.putAll(sheet);
+            Object before = one.asked.get("metadataSnapshot");
+            Object episode = before instanceof Map ? ((Map<?, ?>) before).get("episode") : null;
+            if (episode != null) its.put("episode", episode);
+            else if (one != item) its.remove("episode");
+            one.asked.put("metadataSnapshot", its);
+            one.changed = System.currentTimeMillis();
+            keep(one);
+        }
+        told();
+        return done(id);
+    }
+
+    /**
+     * Out of the list, those that failed, were canceled or are no more on the phone: never a film that is here.
+     *
+     * @param playlist of this account only; null for all of them.
+     */
+    public synchronized Map<String, Object> clear(String playlist) {
+        for (Item item : new ArrayList<>(items.values())) {
+            boolean asked = playlist == null || playlist.equals(Json.optString(item.asked, "playlistId"));
+            if (!asked || item.is(QUEUED, DOWNLOADING, PAUSED) || isHere(item)) continue;
+            Map<String, Object> said = remove(item.id);
+            if (said.get("error") != null) return said;
+        }
+        return done(0);
+    }
+
     /** What came of it is erased; it stays in the list. */
     public Map<String, Object> cancel(long id) {
         FilmDownload cut;
@@ -264,15 +355,18 @@ public final class FilmDownloads {
         synchronized (this) {
             Item item = items.get(id);
             if (item == null) return failed("Download not found");
-            // At once, and for good: whatever is not erased now is at the next start.
-            if (item.folder.exists() && !item.folder.renameTo(gone)) return failed("DOWNLOAD_DISK_WRITE_FAILED");
+            cut = item.download;
+            // Still written, it goes in settle(): not every system moves a folder whose file is open.
+            // Otherwise at once, and for good: whatever is not erased now is at the next start.
+            if (cut == null && item.folder.exists() && !item.folder.renameTo(gone)) return failed("DOWNLOAD_DISK_WRITE_FAILED");
             items.remove(id);
             item.status = CANCELED;
-            cut = item.download;
+            // The app killed before settle(), its next start erases what came.
+            if (cut != null) keep(item);
             told();
         }
         if (cut != null) cut.stop();
-        erase(gone);
+        else erase(gone);
         return done(id);
     }
 
@@ -407,6 +501,7 @@ public final class FilmDownloads {
         coming = null;
         carrier = null;
         if (items.get(item.id) != item) {
+            erase(item.folder);
             told();
             return;
         }
@@ -422,7 +517,7 @@ public final class FilmDownloads {
                 status = COMPLETED;
             } else if (item.is(DOWNLOADING)) {
                 // Otherwise he paused it, or asked it again meanwhile: it is as he said last.
-                status = end == End.STOPPED ? QUEUED : FAILED;
+                status = end == End.STOPPED ? QUEUED : end == End.NO_ROOM ? PAUSED : FAILED;
                 if (end != End.STOPPED) reason = why(end, download);
             }
         }
@@ -438,7 +533,8 @@ public final class FilmDownloads {
             case ANOTHER_FILE:
                 return "DOWNLOAD_ANOTHER_FILE";
             case NO_ROOM:
-                return "DOWNLOAD_DISK_FULL (" + download.needed() + ")";
+                // As on the PC: paused, the page starts it again once it has its room (space()).
+                return "DOWNLOAD_WAITS_FOR_SPACE (" + download.needed() + ")";
             case DISK:
                 return "DOWNLOAD_DISK_WRITE_FAILED";
             default:
@@ -454,11 +550,16 @@ public final class FilmDownloads {
             }
 
             @Override
+            public URLConnection open(URL place) throws IOException {
+                return phone.open(place);
+            }
+
+            @Override
             public void sizeKnown(long bytes) throws IOException {
                 synchronized (FilmDownloads.this) {
                     item.total = bytes;
                     write(item);
-                    phone.changed();
+                    told();
                 }
             }
         };
@@ -514,6 +615,7 @@ public final class FilmDownloads {
     }
 
     private void told() {
+        revision++;
         notifyAll();
         phone.changed();
     }
@@ -603,6 +705,11 @@ public final class FilmDownloads {
         Object programme = asked.get("catchup");
         double start = programme instanceof Map ? number((Map<?, ?>) programme, "startTimestamp") : 0;
         return asked.get("playlistId") + " " + asked.get("contentType") + " " + number(asked, "xtreamId") + " " + start;
+    }
+
+    private static boolean sameSeries(Item one, Item other) {
+        double series = number(one.asked, "seriesXtreamId");
+        return series > 0 && series == number(other.asked, "seriesXtreamId") && String.valueOf(one.asked.get("playlistId")).equals(String.valueOf(other.asked.get("playlistId")));
     }
 
     private static boolean isHere(Item item) {

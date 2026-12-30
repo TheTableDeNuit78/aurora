@@ -51,7 +51,7 @@ test('declares a phone app, not a TV app', () => {
     assert.match(manifest, /android\.intent\.category\.LAUNCHER/);
 });
 
-test('asks for the network and its media buttons, and stays able to sleep', () => {
+test('asks for the network, its media buttons and his films, and stays able to sleep', () => {
     const rights = [...manifest.matchAll(/<uses-permission\s[^>]*>/g)].map(
         ([tag]) => ({
             name: /android:name="([^"]+)"/.exec(tag)[1],
@@ -68,6 +68,9 @@ test('asks for the network and its media buttons, and stays able to sleep', () =
         'FOREGROUND_SERVICE',
         'FOREGROUND_SERVICE_MEDIA_PLAYBACK',
         'INTERNET',
+        'POST_NOTIFICATIONS',
+        'RECEIVE_BOOT_COMPLETED',
+        'RUN_USER_INITIATED_JOBS',
     ]);
     // Media3's player brings it along.
     assert.deepEqual(names(true), ['WAKE_LOCK']);
@@ -103,6 +106,10 @@ test('opens to other apps by its icon alone', () => {
 
     const service = declared('service', '.ui.MediaButtonsService');
     assert.match(service, /android:foregroundServiceType="mediaPlayback"/);
+    assert.match(
+        declared('service', '.FilmTransfer'),
+        /android:exported="false"\s+android:permission="android\.permission\.BIND_JOB_SERVICE"/
+    );
     const space = declared('activity-alias', '.ui.ManageSpace');
     assert.match(space, /android:targetActivity="\.ui\.MainActivity"/);
     // In full: the build leaves this one as it is, and Android reads « .ui » under APP_ID.
@@ -203,7 +210,7 @@ test('the trial app alone closes when its screen waits, from its first moment', 
     // Once a crash is written down, and before anything else is started.
     assert.match(
         created,
-        /Crashes\.watch\(this\);\s+if \(BuildConfig\.TRIAL\) ScreenThread\.watch\(\);\s+beside\./
+        /Crashes\.watch\(this\);\s+if \(BuildConfig\.TRIAL\) ScreenThread\.watch\(\);\s+diesAtStart = /
     );
 });
 

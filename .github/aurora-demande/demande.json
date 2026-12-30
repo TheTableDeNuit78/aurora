@@ -1,45 +1,110 @@
 {
- "source": "bebef1f62a9c10af2d0a1a319201eb0873a7cc60",
+ "source": "a524d6b7917a910dffa2e10654ddd476671a2327",
  "lots": [
   "commit",
   "backend-java.test.mjs",
+  "phone-page.test.mjs",
+  "download-folder-path.spec.ts",
+  "download-library-navigation.service.spec.ts",
+  "download-library.component.spec.ts",
+  "download-library.viewmodel.spec.ts",
+  "download-manager-actions.move.spec.ts",
+  "download-manager-actions.remove-from-disk.spec.ts",
+  "download-manager.order.spec.ts",
+  "download-manager.viewmodel.spec.ts",
+  "download-queue.component.spec.ts",
+  "download-queue.order.spec.ts",
+  "downloaded-series-dialog.component.spec.ts",
+  "downloads-list-refresh.spec.ts",
+  "downloads.component.spec.ts",
+  "download-disk-removal-dialog.component.spec.ts",
+  "download-disk-removal.spec.ts",
+  "download-disk-tab.component.spec.ts",
+  "download-library-layout.spec.ts",
+  "download-library-list.component.spec.ts",
+  "download-library-list.progress.spec.ts",
+  "download-metadata-refresh.spec.ts",
+  "download-metadata.mapper.spec.ts",
+  "download-offline-detail.component.spec.ts",
+  "download-offline-detail.look.spec.ts",
+  "download-offline-detail.presentation.spec.ts",
+  "download-offline-detail.viewmodel.spec.ts",
+  "download-offline-metadata.service.spec.ts",
+  "download-progress-ring.component.spec.ts",
+  "download-progress-ring.look.spec.ts",
+  "download-rate-line.component.spec.ts",
+  "download-speed-test.component.spec.ts",
+  "download-throughput-panel.component.spec.ts",
+  "playback-download-pause.phone.spec.ts",
+  "playback-download-pause.service.spec.ts",
+  "download-file-deletion.service.spec.ts",
+  "download-queue-order.service.spec.ts",
+  "download-speed-test.service.spec.ts",
+  "download-speed-verdict.spec.ts",
+  "download-throughput-tracker.spec.ts",
+  "download-throughput.spec.ts",
+  "downloads.service.spec.ts",
+  "runtime-capabilities.service.spec.ts",
+  "season-download-presenter.spec.ts",
+  "fausses-place.cjs",
+  "fausses.cjs",
+  "fausses.cjs",
   "fausses.cjs"
  ],
- "base": "e5c6fff78097f32525df2fbd03e58244e8d08d2a",
+ "base": "11b2e77a347f4da09579401c41225963023596a7",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "mobile-shell/tests/backend-java.test.mjs"
+   "libs/portal/downloads/feature/src/lib/download-folder-path.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-library-navigation.service.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-library.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-library.viewmodel.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-manager-actions.move.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-manager-actions.remove-from-disk.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-manager.order.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-manager.viewmodel.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-queue.order.spec.ts",
+   "libs/portal/downloads/feature/src/lib/downloaded-series-dialog.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/downloads-list-refresh.spec.ts",
+   "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/library/download-disk-removal-dialog.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/library/download-disk-removal.spec.ts",
+   "libs/portal/downloads/feature/src/lib/library/download-disk-tab.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/library/download-library-layout.spec.ts",
+   "libs/portal/downloads/feature/src/lib/library/download-library-list.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/library/download-library-list.progress.spec.ts",
+   "libs/portal/downloads/feature/src/lib/offline-detail/download-metadata-refresh.spec.ts",
+   "libs/portal/downloads/feature/src/lib/offline-detail/download-metadata.mapper.spec.ts",
+   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.look.spec.ts",
+   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.presentation.spec.ts",
+   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.viewmodel.spec.ts",
+   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-metadata.service.spec.ts",
+   "libs/portal/downloads/feature/src/lib/progress-ring/download-progress-ring.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/progress-ring/download-progress-ring.look.spec.ts",
+   "libs/portal/downloads/feature/src/lib/throughput/download-rate-line.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/throughput/download-speed-test.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/throughput/download-throughput-panel.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.phone.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.spec.ts",
+   "libs/services/src/lib/download-file-deletion.service.spec.ts",
+   "libs/services/src/lib/download-queue-order.service.spec.ts",
+   "libs/services/src/lib/download-speed-test.service.spec.ts",
+   "libs/services/src/lib/download-speed-verdict.spec.ts",
+   "libs/services/src/lib/download-throughput-tracker.spec.ts",
+   "libs/services/src/lib/download-throughput.spec.ts",
+   "libs/services/src/lib/downloads.service.spec.ts",
+   "libs/services/src/lib/runtime-capabilities.service.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-download-presenter.spec.ts",
+   "mobile-shell/tests/backend-java.test.mjs",
+   "mobile-shell/tests/phone-page.test.mjs"
   ],
   "fausses": [
    {
-    "id": "file-63-1",
-    "specs": [
-     "mobile-shell/tests/backend-java.test.mjs"
-    ],
-    "tombe": "testTenFilmsComeOneAtATimeInTheirOrder",
-    "dit": "tous viennent a la fois"
-   },
-   {
-    "id": "file-63-2",
-    "specs": [
-     "mobile-shell/tests/backend-java.test.mjs"
-    ],
-    "tombe": "testTenFilmsComeOneAtATimeInTheirOrder",
-    "dit": "un fil de trop reste"
-   },
-   {
-    "id": "file-63-3",
-    "specs": [
-     "mobile-shell/tests/backend-java.test.mjs"
-    ],
-    "tombe": "testTenFilmsComeOneAtATimeInTheirOrder",
-    "dit": "il attend sans dire pourquoi"
-   },
-   {
-    "id": "file-63-4",
+    "id": "place-63-1",
     "specs": [
      "mobile-shell/tests/backend-java.test.mjs"
     ],
@@ -47,7 +112,7 @@
     "dit": "en pause, il vient encore"
    },
    {
-    "id": "file-63-5",
+    "id": "place-63-2",
     "specs": [
      "mobile-shell/tests/backend-java.test.mjs"
     ],
@@ -55,7 +120,7 @@
     "dit": "annule, ce qui est venu reste"
    },
    {
-    "id": "file-63-6",
+    "id": "place-63-3",
     "specs": [
      "mobile-shell/tests/backend-java.test.mjs"
     ],
@@ -63,7 +128,15 @@
     "dit": "retire de la liste, le film reste au telephone"
    },
    {
-    "id": "file-63-7",
+    "id": "place-63-4",
+    "specs": [
+     "mobile-shell/tests/backend-java.test.mjs"
+    ],
+    "tombe": "testPausedCanceledOrRemovedItMakesWay",
+    "dit": "retire pendant qu’il vient, son dossier reste"
+   },
+   {
+    "id": "place-63-5",
     "specs": [
      "mobile-shell/tests/backend-java.test.mjs"
     ],
@@ -71,158 +144,311 @@
     "dit": "repris, il passe apres les autres"
    },
    {
-    "id": "file-63-8",
+    "id": "demandes-63-1",
     "specs": [
      "mobile-shell/tests/backend-java.test.mjs"
     ],
-    "tombe": "testTheAppKilledTheyGoOnFromWhereTheyWere",
-    "dit": "l’app tuee, celui qui venait reste en l’air"
+    "tombe": "testThePageAsksInItsOwnWords",
+    "dit": "un ordre inconnu passe pour fait"
    },
    {
-    "id": "file-63-9",
+    "id": "demandes-63-2",
     "specs": [
      "mobile-shell/tests/backend-java.test.mjs"
     ],
-    "tombe": "testTheAppKilledTheyGoOnFromWhereTheyWere",
-    "dit": "entier, sa carte en retard : il redescend"
+    "tombe": "testThePageAsksInItsOwnWords",
+    "dit": "une demande sans film n’est pas refusee"
    },
    {
-    "id": "file-63-10",
+    "id": "demandes-63-3",
     "specs": [
      "mobile-shell/tests/backend-java.test.mjs"
     ],
-    "tombe": "testTheAppKilledTheyGoOnFromWhereTheyWere",
-    "dit": "sa taille ne se garde pas"
+    "tombe": "testThePageAsksInItsOwnWords",
+    "dit": "deplace sans dire devant qui"
    },
    {
-    "id": "file-63-11",
+    "id": "demandes-63-4",
     "specs": [
      "mobile-shell/tests/backend-java.test.mjs"
     ],
-    "tombe": "testACardLostLosesNoFilm",
-    "dit": "une carte perdue efface son film"
+    "tombe": "testThePageAsksInItsOwnWords",
+    "dit": "une place qui n’existe pas"
    },
    {
-    "id": "file-63-12",
+    "id": "demandes-63-5",
     "specs": [
      "mobile-shell/tests/backend-java.test.mjs"
     ],
-    "tombe": "testAFilmAskedAgainIsNotThereTwice",
-    "dit": "un film deja la se telecharge encore"
+    "tombe": "testThePageAsksInItsOwnWords",
+    "dit": "ce qu’il regarde ne compte pas"
    },
    {
-    "id": "file-63-13",
+    "id": "demandes-63-6",
     "specs": [
      "mobile-shell/tests/backend-java.test.mjs"
     ],
-    "tombe": "testAFilmAskedAgainIsNotThereTwice",
-    "dit": "un autre compte, le meme numero : pris pour le meme film"
+    "tombe": "testThePageAsksInItsOwnWords",
+    "dit": "redemander ne fait que reprendre"
    },
    {
-    "id": "file-63-14",
+    "id": "demandes-63-7",
     "specs": [
      "mobile-shell/tests/backend-java.test.mjs"
     ],
-    "tombe": "testRefusedItGoesOnAtItsNewAddress",
-    "dit": "redemande ailleurs, il garde son ancienne adresse"
+    "tombe": "testThePageAsksInItsOwnWords",
+    "dit": "retirer ne fait qu’annuler"
    },
    {
-    "id": "file-63-15",
+    "id": "demandes-63-8",
     "specs": [
      "mobile-shell/tests/backend-java.test.mjs"
     ],
-    "tombe": "testWhatHeWatchesComesFirst",
-    "dit": "il regarde, le film qui vient garde la place"
+    "tombe": "testThePageAsksInItsOwnWords",
+    "dit": "un film ne passe pas par le reseau des transferts"
    },
    {
-    "id": "file-63-16",
+    "id": "demandes-63-9",
     "specs": [
      "mobile-shell/tests/backend-java.test.mjs"
     ],
-    "tombe": "testWhatHeWatchesComesFirst",
-    "dit": "un autre compte attend aussi"
+    "tombe": "testThePageAsksInItsOwnWords",
+    "dit": "la file garde ce reseau pour elle"
    },
    {
-    "id": "file-63-17",
+    "id": "lire-63-1",
     "specs": [
      "mobile-shell/tests/backend-java.test.mjs"
     ],
-    "tombe": "testHisOrderIsKept",
-    "dit": "l’ordre dit ne compte pas"
+    "tombe": "testOnceHereItIsReadLikeAnyOther",
+    "dit": "sans la bonne cle, il se lit"
    },
    {
-    "id": "file-63-18",
+    "id": "lire-63-2",
     "specs": [
      "mobile-shell/tests/backend-java.test.mjs"
     ],
-    "tombe": "testHisOrderIsKept",
-    "dit": "mis premier, il coupe un film qui repartirait du debut"
+    "tombe": "testOnceHereItIsReadLikeAnyOther",
+    "dit": "la meme cle a chaque depart"
    },
    {
-    "id": "file-63-19",
+    "id": "lire-63-3",
     "specs": [
      "mobile-shell/tests/backend-java.test.mjs"
     ],
-    "tombe": "testHisOrderIsKept",
-    "dit": "mis premier, il attend la fin de l’autre"
+    "tombe": "testOnceHereItIsReadLikeAnyOther",
+    "dit": "il se lit toujours du debut"
    },
    {
-    "id": "file-63-20",
+    "id": "lire-63-4",
     "specs": [
      "mobile-shell/tests/backend-java.test.mjs"
     ],
-    "tombe": "testHisOrderIsKept",
-    "dit": "l’ordre ne se garde pas"
+    "tombe": "testOnceHereItIsReadLikeAnyOther",
+    "dit": "la fin demandee ne compte pas"
    },
    {
-    "id": "file-63-21",
+    "id": "lire-63-5",
     "specs": [
      "mobile-shell/tests/backend-java.test.mjs"
     ],
-    "tombe": "testAThreadTakenBackTheFilmsStayInTheQueue",
-    "dit": "un fil repris garde son film"
+    "tombe": "testOnceHereItIsReadLikeAnyOther",
+    "dit": "ses derniers octets, demandes seuls"
    },
    {
-    "id": "file-63-22",
+    "id": "lire-63-6",
     "specs": [
      "mobile-shell/tests/backend-java.test.mjs"
     ],
-    "tombe": "testAThreadTakenBackTheFilmsStayInTheQueue",
-    "dit": "un fil repris compte encore"
+    "tombe": "testOnceHereItIsReadLikeAnyOther",
+    "dit": "au-dela de sa fin, pas de refus"
    },
    {
-    "id": "file-63-23",
+    "id": "lire-63-7",
     "specs": [
      "mobile-shell/tests/backend-java.test.mjs"
     ],
-    "tombe": "testAThreadTakenBackTheFilmsStayInTheQueue",
-    "dit": "tout arreter laisse venir celui qui vient"
+    "tombe": "testOnceHereItIsReadLikeAnyOther",
+    "dit": "la reponse ne dit pas quel morceau"
    },
    {
-    "id": "file-63-24",
+    "id": "lire-63-8",
+    "specs": [
+     "mobile-shell/tests/backend-java.test.mjs"
+    ],
+    "tombe": "testOnceHereItIsReadLikeAnyOther",
+    "dit": "pas encore entier, il s’ouvre"
+   },
+   {
+    "id": "lire-63-9",
+    "specs": [
+     "mobile-shell/tests/backend-java.test.mjs"
+    ],
+    "tombe": "testOnceHereItIsReadLikeAnyOther",
+    "dit": "absent, l’adresse est rendue quand meme"
+   },
+   {
+    "id": "page-63-1",
+    "specs": [
+     "mobile-shell/tests/backend-java.test.mjs"
+    ],
+    "tombe": "testThePageFollowsTheListWithoutReadingItAgain",
+    "dit": "la liste entiere redite a chaque seconde"
+   },
+   {
+    "id": "page-63-2",
+    "specs": [
+     "mobile-shell/tests/backend-java.test.mjs"
+    ],
+    "tombe": "testThePageFollowsTheListWithoutReadingItAgain",
+    "dit": "un changement ne se dit pas a la page"
+   },
+   {
+    "id": "page-63-3",
     "specs": [
      "mobile-shell/tests/backend-java.test.mjs"
     ],
     "tombe": "testAFullPhoneSaysHowMuchItNeeds",
-    "dit": "le telephone plein, sans dire combien il faut"
+    "dit": "le telephone vide, il attend encore sa place"
    },
    {
-    "id": "file-63-25",
+    "id": "page-63-4",
     "specs": [
      "mobile-shell/tests/backend-java.test.mjs"
     ],
-    "tombe": "testItsNameIsOneThePhoneTakes",
-    "dit": "un nom que le telephone refuse"
+    "tombe": "testWhatIsNotHereLeavesTheListAndASheetIsReadAgain",
+    "dit": "sa fiche relue, l’episode perd son numero"
    },
    {
-    "id": "file-63-26",
+    "id": "page-63-5",
     "specs": [
      "mobile-shell/tests/backend-java.test.mjs"
     ],
-    "tombe": "testANewPageOpensAtTheNextOpeningAndNeverUnderTheOneOpen",
-    "dit": "un petit fichier jamais ecrit"
+    "tombe": "testWhatIsNotHereLeavesTheListAndASheetIsReadAgain",
+    "dit": "la fiche de la serie change aussi sur un autre compte"
+   },
+   {
+    "id": "page-63-6",
+    "specs": [
+     "mobile-shell/tests/backend-java.test.mjs"
+    ],
+    "tombe": "testWhatIsNotHereLeavesTheListAndASheetIsReadAgain",
+    "dit": "vider la liste efface un film qui est la"
+   },
+   {
+    "id": "page-63-7",
+    "specs": [
+     "mobile-shell/tests/backend-java.test.mjs"
+    ],
+    "tombe": "testWhatIsNotHereLeavesTheListAndASheetIsReadAgain",
+    "dit": "vider un compte vide les autres"
+   },
+   {
+    "id": "page-63-8",
+    "specs": [
+     "mobile-shell/tests/phone-page.test.mjs"
+    ],
+    "tombe": "the films kept on the phone answer under the names of the PC",
+    "dit": "la page ne dit pas la liste qu’elle a deja"
+   },
+   {
+    "id": "page-63-9",
+    "specs": [
+     "mobile-shell/tests/phone-page.test.mjs"
+    ],
+    "tombe": "the films kept on the phone answer under the names of the PC",
+    "dit": "rien ne vient, elle demande quand meme"
+   },
+   {
+    "id": "page-63-10",
+    "specs": [
+     "mobile-shell/tests/phone-page.test.mjs"
+    ],
+    "tombe": "the films kept on the phone answer under the names of the PC",
+    "dit": "rechargee, elle laisse croire qu’il regarde"
+   },
+   {
+    "id": "page-63-11",
+    "specs": [
+     "mobile-shell/tests/phone-page.test.mjs"
+    ],
+    "tombe": "the films kept on the phone answer under the names of the PC",
+    "dit": "l’app revenue, ce qu’il regarde ne se redit pas"
+   },
+   {
+    "id": "page-63-12",
+    "specs": [
+     "mobile-shell/tests/phone-page.test.mjs"
+    ],
+    "tombe": "the films kept on the phone answer under the names of the PC",
+    "dit": "un film ouvert sans son adresse entiere"
+   },
+   {
+    "id": "page-63-13",
+    "specs": [
+     "libs/services/src/lib/runtime-capabilities.service.spec.ts"
+    ],
+    "tombe": "requires the complete downloads preload surface",
+    "dit": "le telephone ne dit pas qu’il telecharge"
+   },
+   {
+    "id": "page-63-14",
+    "specs": [
+     "libs/services/src/lib/downloads.service.spec.ts"
+    ],
+    "tombe": "forwards pause requests to the main process",
+    "dit": "la page ne connait que le PC"
+   },
+   {
+    "id": "page-63-15",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.spec.ts"
+    ],
+    "tombe": "on the phone pauses nothing: its own queue is told the accounts with no place left",
+    "dit": "au telephone, la page met en pause pour toujours"
+   },
+   {
+    "id": "page-63-16",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.spec.ts"
+    ],
+    "tombe": "on the phone pauses nothing: its own queue is told the accounts with no place left",
+    "dit": "le film endormi garde sa place"
+   },
+   {
+    "id": "page-63-17",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.spec.ts"
+    ],
+    "tombe": "on the phone pauses nothing: its own queue is told the accounts with no place left",
+    "dit": "une longue pause ne sait pas qu’un film attend"
+   },
+   {
+    "id": "page-63-18",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.spec.ts"
+    ],
+    "tombe": "on the phone pauses nothing: its own queue is told the accounts with no place left",
+    "dit": "avec une place de libre, il attend quand meme"
    }
   ],
-  "formes": []
+  "formes": [
+   "libs/portal/downloads/feature/src/lib/download-free-space.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.ts",
+   "libs/services/src/index.ts",
+   "libs/services/src/lib/download-file-deletion.service.ts",
+   "libs/services/src/lib/download-queue-order.service.ts",
+   "libs/services/src/lib/download-speed-test.service.ts",
+   "libs/services/src/lib/download-watch.ts",
+   "libs/services/src/lib/downloader.ts",
+   "libs/services/src/lib/downloads-metadata-update.ts",
+   "libs/services/src/lib/downloads.service.spec.ts",
+   "libs/services/src/lib/downloads.service.ts",
+   "libs/services/src/lib/runtime-capabilities.service.spec.ts",
+   "libs/services/src/lib/runtime-capabilities.service.ts",
+   "libs/shared/interfaces/src/lib/phone-app.ts",
+   "libs/ui/components/src/lib/season-container/series-download.ts"
+  ]
  }
 }

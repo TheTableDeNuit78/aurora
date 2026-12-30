@@ -1,0 +1,13 @@
+diff --git a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
+index 286923ffb..75d82c7f4 100644
+--- a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
++++ b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmDownloads.java
+@@ -551,7 +551,7 @@ public final class FilmDownloads {
+ 
+             @Override
+             public URLConnection open(URL place) throws IOException {
+-                return phone.open(place);
++                return place.openConnection();
+             }
+ 
+             @Override

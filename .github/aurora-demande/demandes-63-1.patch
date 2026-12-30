@@ -1,0 +1,13 @@
+diff --git a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmOrders.java b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmOrders.java
+index 7ed6ff168..6b3fe349b 100644
+--- a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmOrders.java
++++ b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/FilmOrders.java
+@@ -91,7 +91,7 @@ public final class FilmOrders {
+                 done.put("success", true);
+                 return WebBackend.json(200, done);
+             default:
+-                return refused();
++                return WebBackend.json(200, Json.object());
+         }
+     }
+ 

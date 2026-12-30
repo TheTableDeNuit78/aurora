@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.ts b/libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.ts
+index 13b7cb542..cc1858220 100644
+--- a/libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.ts
++++ b/libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.ts
+@@ -340,7 +340,7 @@ export class PlaybackDownloadPauseService {
+      */
+     private tellPhone(): void {
+         const full = [...this.holds.values()].filter(
+-            (hold) => hold.full && !hold.lent
++            (hold) => hold.full
+         );
+         phoneApp()
+             ?.downloads?.downloadsWatches?.(

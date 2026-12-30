@@ -1,0 +1,13 @@
+diff --git a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/KeptFilms.java b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/KeptFilms.java
+index 38817c195..05b826cc1 100644
+--- a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/KeptFilms.java
++++ b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/KeptFilms.java
+@@ -33,7 +33,7 @@ public final class KeptFilms {
+     public KeptFilms(Supplier<FilmDownloads> films) {
+         this.films = films;
+         byte[] random = new byte[16];
+-        new SecureRandom().nextBytes(random);
++        
+         StringBuilder hex = new StringBuilder();
+         for (byte one : random) hex.append(String.format(Locale.ROOT, "%02x", one));
+         this.key = hex.toString();

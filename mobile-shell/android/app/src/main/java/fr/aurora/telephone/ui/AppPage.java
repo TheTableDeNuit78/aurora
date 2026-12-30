@@ -6,6 +6,7 @@ import android.app.usage.NetworkStatsManager;
 import android.app.usage.StorageStats;
 import android.app.usage.StorageStatsManager;
 import android.content.ComponentName;
+import android.content.Context;
 import android.content.Intent;
 import android.net.ConnectivityManager;
 import android.os.Bundle;
@@ -13,6 +14,7 @@ import android.os.Debug;
 import android.os.Process;
 import android.os.SystemClock;
 import android.os.storage.StorageManager;
+import android.text.format.Formatter;
 import android.util.Log;
 import android.webkit.CookieManager;
 import android.webkit.WebStorage;
@@ -125,14 +127,9 @@ final class AppPage extends PhonePart {
     private Map<String, Object> state() {
         Map<String, Object> state = new LinkedHashMap<>();
         state.put("version", Crashes.version(app));
-        state.put("openedAt", System.currentTimeMillis() - (SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime()));
-        // The app's own: the page's process is Android's, and what it takes is not told.
-        state.put("memory", Debug.getPss() * 1024);
         state.put("diagnostics", app.diagnostics());
         state.put("pageBefore", ShellApp.pages().hasBefore());
-        putSpace(state);
-        putNetwork(state, "wifiBytes", ConnectivityManager.TYPE_WIFI);
-        putNetwork(state, "mobileBytes", ConnectivityManager.TYPE_MOBILE);
+        putFigures(app, state);
         state.put("smallWindow", prefs.smallWindowAuto());
         state.put("otherPlayer", prefs.promptExternalOnError());
         state.put("wifiOnly", prefs.wifiOnly());
@@ -151,7 +148,31 @@ final class AppPage extends PhonePart {
         return state;
     }
 
-    private void putSpace(Map<String, Object> state) {
+    private static void putFigures(Context app, Map<String, Object> state) {
+        state.put("openedAt", System.currentTimeMillis() - (SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime()));
+        // The app's own: the page's process is Android's, and what it takes is not told.
+        state.put("memory", Debug.getPss() * 1024);
+        putSpace(app, state);
+        putNetwork(app, state, "wifi", ConnectivityManager.TYPE_WIFI);
+        putNetwork(app, state, "mobile", ConnectivityManager.TYPE_MOBILE);
+    }
+
+    /** The same ones in words, for the report (3.60); « ? » for what Android does not tell. */
+    static String figures(Context app) {
+        Map<String, Object> state = new LinkedHashMap<>();
+        putFigures(app, state);
+        return app.getString(R.string.report_figures, Crashes.when((Long) state.get("openedAt")), size(app, state, "memory"),
+            size(app, state, "appBytes"), size(app, state, "dataBytes"), size(app, state, "imageBytes"),
+            size(app, state, "wifiBytes"), size(app, state, "wifiHiddenBytes"),
+            size(app, state, "mobileBytes"), size(app, state, "mobileHiddenBytes"));
+    }
+
+    private static String size(Context app, Map<String, Object> state, String name) {
+        Object bytes = state.get(name);
+        return bytes == null ? "?" : Formatter.formatShortFileSize(app, (Long) bytes);
+    }
+
+    private static void putSpace(Context app, Map<String, Object> state) {
         try {
             StorageStats space = app.getSystemService(StorageStatsManager.class)
                 .queryStatsForPackage(StorageManager.UUID_DEFAULT, app.getPackageName(), Process.myUserHandle());
@@ -164,17 +185,32 @@ final class AppPage extends PhonePart {
         }
     }
 
-    /** This month's, both ways. An app may ask for its own without any permission. */
-    private void putNetwork(Map<String, Object> state, String name, int network) {
+    /**
+     * This month's, both ways; apart, what was taken neither on the screen nor playing (3.60): Android counts a
+     * sound that goes on, its card shown, as the app being used. An app may ask for its own without any permission.
+     * Without an end: Android counts by two hours, and up to now would leave out the two that are not over.
+     */
+    private static void putNetwork(Context app, Map<String, Object> state, String name, int network) {
         long month = LocalDate.now().withDayOfMonth(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
-        try (NetworkStats taken = app.getSystemService(NetworkStatsManager.class)
-            .queryDetailsForUid(network, null, month, System.currentTimeMillis(), Process.myUid())) {
+        NetworkStatsManager counts = app.getSystemService(NetworkStatsManager.class);
+        try {
+            long used = bytes(counts.queryDetailsForUidTagState(network, null, month, Long.MAX_VALUE, Process.myUid(),
+                NetworkStats.Bucket.TAG_NONE, NetworkStats.Bucket.STATE_FOREGROUND));
+            // Asked last: what comes in between is counted hidden, never less than nothing.
+            long all = bytes(counts.queryDetailsForUid(network, null, month, Long.MAX_VALUE, Process.myUid()));
+            state.put(name + "Bytes", all);
+            state.put(name + "HiddenBytes", Math.max(0, all - used));
+        } catch (RuntimeException e) { // not told on this phone
+            Log.w(ShellApp.TAG, name + " not known (" + e.getClass().getSimpleName() + ")");
+        }
+    }
+
+    private static long bytes(NetworkStats taken) {
+        try (taken) {
             long bytes = 0;
             NetworkStats.Bucket part = new NetworkStats.Bucket();
             while (taken.getNextBucket(part)) bytes += part.getRxBytes() + part.getTxBytes();
-            state.put(name, bytes);
-        } catch (RuntimeException e) { // not told on this phone
-            Log.w(ShellApp.TAG, name + " not known (" + e.getClass().getSimpleName() + ")");
+            return bytes;
         }
     }
 

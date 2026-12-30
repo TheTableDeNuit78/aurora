@@ -585,6 +585,25 @@ describe('DownloadsService', () => {
             success: true,
         });
         expect(electron.downloadsPause).toHaveBeenCalledWith(42);
+
+        // In the phone app, its own queue (6.3).
+        const app = globalThis as { AuroraPhone?: unknown };
+        const downloads = {
+            downloadsGetList: jest.fn(async () => [createDownload(3)]),
+            downloadsPause: jest.fn(async (_id: number) => ({ success: true })),
+        };
+        testWindow.electron = undefined;
+        app.AuroraPhone = { tell: jest.fn(), downloads };
+        try {
+            await expect(service.pauseDownload(3)).resolves.toEqual({
+                success: true,
+            });
+            expect(downloads.downloadsPause).toHaveBeenCalledWith(3);
+            await service.loadDownloads();
+            expect(service.downloads().map(({ id }) => id)).toEqual([3]);
+        } finally {
+            delete app.AuroraPhone;
+        }
     });
 
     it('shows a download resumed from the click, paused again when refused, its true status kept', async () => {

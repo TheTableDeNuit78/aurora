@@ -1,0 +1,606 @@
+diff --git a/libs/portal/downloads/feature/src/lib/download-free-space.ts b/libs/portal/downloads/feature/src/lib/download-free-space.ts
+index 13704a843..ea9bfc580 100644
+--- a/libs/portal/downloads/feature/src/lib/download-free-space.ts
++++ b/libs/portal/downloads/feature/src/lib/download-free-space.ts
+@@ -1,6 +1,6 @@
+ import { inject, Injectable, type Signal } from '@angular/core';
+ import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+-import { downloader, DownloadsService } from '@iptvnator/services';
++import { DownloadsService } from '@iptvnator/services';
+ import { asyncScheduler, map, merge, switchMap, tap, throttleTime } from 'rxjs';
+ 
+ /** A running download refreshes the list twice a second. */
+@@ -52,7 +52,7 @@ export function injectFreeBytes(): Signal<number | null> {
+ 
+ async function readFreeBytes(): Promise<number | null> {
+     try {
+-        const space = await downloader()?.downloadsDiskSpace?.();
++        const space = await window.electron?.downloadsDiskSpace?.();
+         return space?.freeBytes ?? null;
+     } catch {
+         return null;
+diff --git a/libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.spec.ts b/libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.spec.ts
+index e1a6ddacc..b707de276 100644
+--- a/libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.spec.ts
+@@ -357,38 +357,5 @@ describe('PlaybackDownloadPauseService (C226 b)', () => {
+             expect(ids(t.pauseDownload)).toEqual([1]);
+             expect(ids(t.resumeDownload)).toEqual([1]);
+         });
+-
+-        // 6.3: the page of the phone sleeps with its app, its queue does not.
+-        it('on the phone pauses nothing: its own queue is told the accounts with no place left', () => {
+-            const app = globalThis as { AuroraPhone?: unknown };
+-            const watches = jest.fn(async (_accounts: string[]) => undefined);
+-            const told = () =>
+-                watches.mock.calls[watches.mock.calls.length - 1][0];
+-            app.AuroraPhone = {
+-                tell: jest.fn(),
+-                downloads: { downloadsWatches: watches },
+-            };
+-            try {
+-                const t = watching(item(1, 'queued'));
+-                expect(told()).toEqual(['mine']);
+-                expect(t.open).toHaveBeenCalledTimes(1);
+-                expect(t.streams.awaited()).toEqual([FILM]);
+-                t.sleeps();
+-                expect(told()).toEqual([]);
+-                expect(t.streams.awaited()).toEqual([]);
+-                t.wakes();
+-                expect(told()).toEqual(['mine']);
+-                t.closes();
+-                expect(told()).toEqual([]);
+-
+-                // A place is left beside the film.
+-                t.service.beforeStart(ACCOUNT, { max_connections: '2' });
+-                expect(told()).toEqual([]);
+-                expect(ids(t.pauseDownload)).toEqual([]);
+-                expect(ids(t.resumeDownload)).toEqual([]);
+-            } finally {
+-                delete app.AuroraPhone;
+-            }
+-        });
+     });
+ });
+diff --git a/libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.ts b/libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.ts
+index 13b7cb542..993900ef9 100644
+--- a/libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.ts
++++ b/libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.ts
+@@ -13,7 +13,7 @@ import {
+     DownloadPlaceService,
+     DownloadsService,
+ } from '@iptvnator/services';
+-import { phoneApp, type PlaylistMeta } from '@iptvnator/shared/interfaces';
++import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
+ import {
+     PlayingAnywhereService,
+     PlayingStreamsService,
+@@ -55,8 +55,6 @@ interface Hold {
+     /** Its film is asleep: the downloads run meanwhile (IDEE-160). */
+     lent: boolean;
+     timer: ReturnType<typeof setTimeout> | null;
+-    /** No place is left for a download. */
+-    full: boolean;
+     told: boolean;
+ }
+ 
+@@ -147,7 +145,6 @@ export class PlaybackDownloadPauseService {
+                 seen: false,
+                 lent: false,
+                 timer: null,
+-                full: false,
+                 told: false,
+             };
+             this.holds.set(account._id, hold);
+@@ -163,7 +160,6 @@ export class PlaybackDownloadPauseService {
+             untracked(this.anywhere.connectedNow)
+         );
+         this.place.taken.set(true);
+-        this.tellPhone();
+     }
+ 
+     /**
+@@ -246,7 +242,6 @@ export class PlaybackDownloadPauseService {
+         }
+         this.tellPlace(connected);
+         this.sayAwaited(reading, list);
+-        this.tellPhone();
+     }
+ 
+     /**
+@@ -263,15 +258,9 @@ export class PlaybackDownloadPauseService {
+         reading: readonly string[],
+         list: readonly DownloadItem[]
+     ): void {
+-        const onPhone = !!phoneApp()?.downloads;
+-        const waiting = [...this.holds.values()].filter((hold) =>
+-            list.some(({ id, status, playlistId }) =>
+-                onPhone
+-                    ? hold.full &&
+-                      !hold.lent &&
+-                      status === 'queued' &&
+-                      playlistId === hold.account._id
+-                    : status === 'paused' && hold.paused.includes(id)
++        const waiting = [...this.holds.values()].filter(({ paused }) =>
++            list.some(
++                ({ id, status }) => status === 'paused' && paused.includes(id)
+             )
+         );
+         this.streams.awaited.set(
+@@ -311,9 +300,7 @@ export class PlaybackDownloadPauseService {
+         const toPause = over > 0 ? fresh('downloading').slice(-over) : [];
+         // With no room at all, a queued one would take the place next.
+         if (room === 0) toPause.push(...fresh('queued'));
+-        hold.full = room === 0;
+-        // On the phone they wait by themselves (`tellPhone`).
+-        for (const item of phoneApp()?.downloads ? [] : toPause) {
++        for (const item of toPause) {
+             hold.paused.push(item.id);
+             void this.downloads.pauseDownload(item.id);
+         }
+@@ -333,24 +320,6 @@ export class PlaybackDownloadPauseService {
+         }
+     }
+ 
+-    /**
+-     * The phone's queue (`FilmDownloads.java`) gives the place and takes it
+-     * back itself, with the page asleep too: it is told the accounts that
+-     * have none left. A pause made from here would outlive a page closed.
+-     */
+-    private tellPhone(): void {
+-        const full = [...this.holds.values()].filter(
+-            (hold) => hold.full && !hold.lent
+-        );
+-        phoneApp()
+-            ?.downloads?.downloadsWatches?.(
+-                full.map(({ account }) => account._id)
+-            )
+-            .catch((error) =>
+-                console.error('[Downloads] The phone was not told:', error)
+-            );
+-    }
+-
+     private release(hold: Hold): void {
+         hold.timer = null;
+         const connected = untracked(this.anywhere.connectedNow);
+@@ -358,7 +327,6 @@ export class PlaybackDownloadPauseService {
+         // Asleep, still on screen: the hold stays, for his « Lecture ».
+         hold.lent = reads(this.anywhere.playingUrls(), hold);
+         if (!hold.lent) this.holds.delete(hold.account._id);
+-        this.tellPhone();
+         this.tellPlace(connected);
+         const byId = new Map(
+             this.downloads.downloads().map((item) => [item.id, item])
+diff --git a/libs/services/src/index.ts b/libs/services/src/index.ts
+index 3f7fc68d6..5b2f28c57 100644
+--- a/libs/services/src/index.ts
++++ b/libs/services/src/index.ts
+@@ -7,7 +7,6 @@ export * from './lib/data.service';
+ export * from './lib/host-connectivity-reset';
+ export * from './lib/lazy-snack-bar/lazy-snack-bar';
+ export * from './lib/database-electron.service';
+-export * from './lib/downloader';
+ export * from './lib/downloads.models';
+ export * from './lib/downloads.service';
+ export * from './lib/settled-downloads';
+diff --git a/libs/services/src/lib/download-file-deletion.service.ts b/libs/services/src/lib/download-file-deletion.service.ts
+index 1b8c28aea..73688edb8 100644
+--- a/libs/services/src/lib/download-file-deletion.service.ts
++++ b/libs/services/src/lib/download-file-deletion.service.ts
+@@ -4,7 +4,6 @@ import type {
+     ElectronDownloadFileRemovalMode,
+     ElectronDownloadFileSheetResult,
+ } from '@iptvnator/shared/interfaces';
+-import { downloader, type Downloader } from './downloader';
+ import { DownloadsService } from './downloads.service';
+ 
+ /**
+@@ -21,7 +20,7 @@ export class DownloadFileDeletionService {
+         ids: readonly number[]
+     ): Promise<ElectronDownloadFileDeletionResult> {
+         const deleteFiles = this.downloads.isAvailable()
+-            ? downloader().downloadsDeleteFiles
++            ? window.electron.downloadsDeleteFiles
+             : undefined;
+         if (!deleteFiles) return failed('Downloads not available');
+         try {
+@@ -63,11 +62,11 @@ export class DownloadFileDeletionService {
+     private async sheetCall(
+         what: string,
+         call: (
+-            bridge: Downloader
++            bridge: typeof window.electron
+         ) => Promise<ElectronDownloadFileSheetResult> | undefined
+     ): Promise<ElectronDownloadFileSheetResult> {
+         const pending = this.downloads.isAvailable()
+-            ? call(downloader())
++            ? call(window.electron)
+             : undefined;
+         if (!pending) {
+             return { outcome: 'unavailable', error: 'Downloads not available' };
+diff --git a/libs/services/src/lib/download-queue-order.service.ts b/libs/services/src/lib/download-queue-order.service.ts
+index dbee85543..2593344a4 100644
+--- a/libs/services/src/lib/download-queue-order.service.ts
++++ b/libs/services/src/lib/download-queue-order.service.ts
+@@ -3,7 +3,6 @@ import type {
+     ElectronDownloadMovePlacement,
+     ElectronDownloadMoveResult,
+ } from '@iptvnator/shared/interfaces';
+-import { downloader } from './downloader';
+ import { DownloadsService } from './downloads.service';
+ 
+ /**
+@@ -21,7 +20,7 @@ export class DownloadQueueOrderService {
+     canMove(): boolean {
+         return (
+             this.downloads.isAvailable() &&
+-            typeof downloader()?.downloadsMove === 'function'
++            typeof window.electron?.downloadsMove === 'function'
+         );
+     }
+ 
+@@ -33,7 +32,7 @@ export class DownloadQueueOrderService {
+         downloadId: number,
+         placement: ElectronDownloadMovePlacement
+     ): Promise<ElectronDownloadMoveResult> {
+-        const move = this.canMove() ? downloader().downloadsMove : undefined;
++        const move = this.canMove() ? window.electron.downloadsMove : undefined;
+         if (!move) {
+             return { success: false, error: 'Downloads not available' };
+         }
+diff --git a/libs/services/src/lib/download-speed-test.service.ts b/libs/services/src/lib/download-speed-test.service.ts
+index de3dafb37..e1248bb2b 100644
+--- a/libs/services/src/lib/download-speed-test.service.ts
++++ b/libs/services/src/lib/download-speed-test.service.ts
+@@ -1,6 +1,5 @@
+ import { inject, Injectable } from '@angular/core';
+ import type { ElectronDownloadSpeedTestResult } from '@iptvnator/shared/interfaces';
+-import { downloader } from './downloader';
+ import { DownloadsService } from './downloads.service';
+ import { StreamProbeService } from './stream-probe.service';
+ 
+@@ -24,7 +23,7 @@ export class DownloadSpeedTestService {
+         { orCatalogue = false } = {}
+     ): Promise<ElectronDownloadSpeedTestResult> {
+         const test = this.downloads.isAvailable()
+-            ? downloader().downloadsSpeedTest
++            ? window.electron.downloadsSpeedTest
+             : undefined;
+         if (!test) return { ok: false, reason: 'failed' };
+         try {
+@@ -47,7 +46,7 @@ export class DownloadSpeedTestService {
+     /** Cuts the test under way, its place on the account freed at once. */
+     cancel(): void {
+         if (!this.downloads.isAvailable()) return;
+-        void downloader()
++        void window.electron
+             .downloadsCancelSpeedTest?.()
+             .catch(() => undefined);
+     }
+diff --git a/libs/services/src/lib/download-watch.ts b/libs/services/src/lib/download-watch.ts
+index 89fd25ada..d1f54fdfd 100644
+--- a/libs/services/src/lib/download-watch.ts
++++ b/libs/services/src/lib/download-watch.ts
+@@ -3,7 +3,6 @@ import { TranslateService } from '@ngx-translate/core';
+ import { spaceNeeded } from '@iptvnator/shared/interfaces';
+ import { byteSizeText } from './byte-size/byte-size-text';
+ import { DownloadPlaceService } from './download-place.service';
+-import { downloader } from './downloader';
+ import { DownloadRetries } from './download-retries';
+ import type { DownloadItem } from './downloads.models';
+ import { LazySnackBar } from './lazy-snack-bar/lazy-snack-bar';
+@@ -103,7 +102,7 @@ export class DownloadWatch {
+         const waits = (item?: DownloadItem) =>
+             item !== undefined && spaceNeeded(item) !== null;
+         if (this.place.taken() || !this.owner.downloads().some(waits)) return;
+-        const space = await downloader()?.downloadsDiskSpace?.();
++        const space = await window.electron?.downloadsDiskSpace?.();
+         for (const id of space?.ready ?? []) {
+             // Meanwhile a film may have started, or the user cancelled it.
+             if (this.place.taken()) return;
+diff --git a/libs/services/src/lib/downloads-metadata-update.ts b/libs/services/src/lib/downloads-metadata-update.ts
+index 46c5e52d9..bf911ed08 100644
+--- a/libs/services/src/lib/downloads-metadata-update.ts
++++ b/libs/services/src/lib/downloads-metadata-update.ts
+@@ -1,5 +1,4 @@
+ import type { DownloadMetadataSnapshot } from '@iptvnator/shared/interfaces';
+-import { downloader } from './downloader';
+ 
+ interface DownloadMetadataHost {
+     isAvailable(): boolean;
+@@ -14,7 +13,7 @@ export async function updateDownloadMetadata(
+     if (!host.isAvailable()) return { success: false };
+ 
+     try {
+-        const result = await downloader().downloadsUpdateMetadata(
++        const result = await window.electron.downloadsUpdateMetadata(
+             downloadId,
+             metadataSnapshot
+         );
+diff --git a/libs/services/src/lib/downloads.service.spec.ts b/libs/services/src/lib/downloads.service.spec.ts
+index 5d266017e..8506ae1d2 100644
+--- a/libs/services/src/lib/downloads.service.spec.ts
++++ b/libs/services/src/lib/downloads.service.spec.ts
+@@ -585,25 +585,6 @@ describe('DownloadsService', () => {
+             success: true,
+         });
+         expect(electron.downloadsPause).toHaveBeenCalledWith(42);
+-
+-        // In the phone app, its own queue (6.3).
+-        const app = globalThis as { AuroraPhone?: unknown };
+-        const downloads = {
+-            downloadsGetList: jest.fn(async () => [createDownload(3)]),
+-            downloadsPause: jest.fn(async (_id: number) => ({ success: true })),
+-        };
+-        testWindow.electron = undefined;
+-        app.AuroraPhone = { tell: jest.fn(), downloads };
+-        try {
+-            await expect(service.pauseDownload(3)).resolves.toEqual({
+-                success: true,
+-            });
+-            expect(downloads.downloadsPause).toHaveBeenCalledWith(3);
+-            await service.loadDownloads();
+-            expect(service.downloads().map(({ id }) => id)).toEqual([3]);
+-        } finally {
+-            delete app.AuroraPhone;
+-        }
+     });
+ 
+     it('shows a download resumed from the click, paused again when refused, its true status kept', async () => {
+diff --git a/libs/services/src/lib/downloads.service.ts b/libs/services/src/lib/downloads.service.ts
+index 4226e24df..7be66a0fd 100644
+--- a/libs/services/src/lib/downloads.service.ts
++++ b/libs/services/src/lib/downloads.service.ts
+@@ -4,7 +4,6 @@ import type { DownloadMetadataSnapshot } from '@iptvnator/shared/interfaces';
+ import type { ElectronBridgeDownloadStartResult } from '@iptvnator/shared/interfaces';
+ import { playsInApp } from '@iptvnator/shared/interfaces';
+ import { DownloadListLoadState } from './download-list-load-state';
+-import { downloader } from './downloader';
+ import { DownloadThroughputTracker } from './download-throughput-tracker';
+ import { DownloadWaits } from './download-waits';
+ import { updateDownloadMetadata } from './downloads-metadata-update';
+@@ -70,7 +69,7 @@ export class DownloadsService implements OnDestroy {
+      */
+     private readonly resumingIds = signal<readonly number[]>([]);
+ 
+-    /** Whether something downloads here (`downloader`) */
++    /** Whether the download feature is available (Electron only) */
+     readonly isAvailable = computed(() => this.runtime.supportsDownloads);
+ 
+     /** Active downloads count */
+@@ -103,7 +102,7 @@ export class DownloadsService implements OnDestroy {
+         // Subscribe BEFORE the initial load, so a transition pinged while
+         // that request is pending is coalesced into a trailing refresh
+         // instead of being lost with the pre-transition response.
+-        this.unsubscribe = downloader().onDownloadsUpdate(() => {
++        this.unsubscribe = window.electron.onDownloadsUpdate(() => {
+             this.loadDownloads();
+         });
+ 
+@@ -129,7 +128,7 @@ export class DownloadsService implements OnDestroy {
+ 
+         return this.downloadListLoadState.run(async () => {
+             try {
+-                const list = await downloader().downloadsGetList();
++                const list = await window.electron.downloadsGetList();
+                 this.firstList ??= list;
+                 this.downloads.set(list);
+                 this.throughput.observe(list);
+@@ -156,7 +155,7 @@ export class DownloadsService implements OnDestroy {
+         // dialog, rather than trusting renderer-managed settings.
+         try {
+             const defaultFolder =
+-                await downloader().downloadsGetDefaultFolder();
++                await window.electron.downloadsGetDefaultFolder();
+             this.downloadFolder.set(defaultFolder);
+             return defaultFolder;
+         } catch (error) {
+@@ -184,7 +183,7 @@ export class DownloadsService implements OnDestroy {
+         }
+ 
+         try {
+-            const result = await downloader().downloadsStart({
++            const result = await window.electron.downloadsStart({
+                 ...data,
+                 downloadFolder: folder,
+             });
+@@ -206,7 +205,7 @@ export class DownloadsService implements OnDestroy {
+         }
+ 
+         try {
+-            return await downloader().downloadsCancel(downloadId);
++            return await window.electron.downloadsCancel(downloadId);
+         } catch (error) {
+             console.error(
+                 '[DownloadsService] Error canceling download:',
+@@ -227,7 +226,7 @@ export class DownloadsService implements OnDestroy {
+         }
+ 
+         try {
+-            return await downloader().downloadsPause(downloadId);
++            return await window.electron.downloadsPause(downloadId);
+         } catch (error) {
+             console.error('[DownloadsService] Error pausing download:', error);
+             return failed(error);
+@@ -273,7 +272,7 @@ export class DownloadsService implements OnDestroy {
+         }
+ 
+         try {
+-            return await downloader().downloadsResume(downloadId, folder);
++            return await window.electron.downloadsResume(downloadId, folder);
+         } catch (error) {
+             console.error('[DownloadsService] Error resuming download:', error);
+             return failed(error);
+@@ -296,7 +295,7 @@ export class DownloadsService implements OnDestroy {
+         }
+ 
+         try {
+-            return await downloader().downloadsRetry(downloadId, folder);
++            return await window.electron.downloadsRetry(downloadId, folder);
+         } catch (error) {
+             console.error('[DownloadsService] Error retrying download:', error);
+             return failed(error);
+@@ -314,7 +313,7 @@ export class DownloadsService implements OnDestroy {
+         }
+ 
+         try {
+-            return await downloader().downloadsRedownloadMissing(downloadId);
++            return await window.electron.downloadsRedownloadMissing(downloadId);
+         } catch (error) {
+             console.error(
+                 '[DownloadsService] Error re-downloading missing file:',
+@@ -333,7 +332,7 @@ export class DownloadsService implements OnDestroy {
+         }
+ 
+         try {
+-            return await downloader().downloadsRemove(downloadId);
++            return await window.electron.downloadsRemove(downloadId);
+         } catch (error) {
+             console.error('[DownloadsService] Error removing download:', error);
+             return failed(error);
+@@ -359,7 +358,7 @@ export class DownloadsService implements OnDestroy {
+         }
+ 
+         try {
+-            return await downloader().downloadsPlayFile(filePath);
++            return await window.electron.downloadsPlayFile(filePath);
+         } catch (error) {
+             console.error('[DownloadsService] Error playing file:', error);
+             return failed(error);
+@@ -374,7 +373,7 @@ export class DownloadsService implements OnDestroy {
+     async openDownloadHere(
+         filePath: string
+     ): Promise<{ success: boolean; error?: string; url?: string }> {
+-        const open = downloader()?.downloadsOpenFileHere;
++        const open = window.electron?.downloadsOpenFileHere;
+         if (!open || !playsInApp(filePath)) {
+             return { success: false, error: 'Not played here' };
+         }
+@@ -397,7 +396,7 @@ export class DownloadsService implements OnDestroy {
+         }
+ 
+         try {
+-            return await downloader().downloadsRevealFile(filePath);
++            return await window.electron.downloadsRevealFile(filePath);
+         } catch (error) {
+             console.error('[DownloadsService] Error revealing file:', error);
+             return failed(error);
+@@ -419,7 +418,7 @@ export class DownloadsService implements OnDestroy {
+ 
+         try {
+             const folder =
+-                await downloader().downloadsSelectFolder(defaultPath);
++                await window.electron.downloadsSelectFolder(defaultPath);
+             if (folder) {
+                 this.downloadFolder.set(folder);
+             }
+@@ -439,7 +438,7 @@ export class DownloadsService implements OnDestroy {
+         }
+ 
+         try {
+-            return await downloader().downloadsClearCompleted(playlistId);
++            return await window.electron.downloadsClearCompleted(playlistId);
+         } catch (error) {
+             console.error(
+                 '[DownloadsService] Error clearing completed:',
+diff --git a/libs/services/src/lib/runtime-capabilities.service.spec.ts b/libs/services/src/lib/runtime-capabilities.service.spec.ts
+index 1d4d77452..638620631 100644
+--- a/libs/services/src/lib/runtime-capabilities.service.spec.ts
++++ b/libs/services/src/lib/runtime-capabilities.service.spec.ts
+@@ -546,19 +546,6 @@ describe('RuntimeCapabilitiesService', () => {
+         };
+ 
+         expect(service.supportsDownloads).toBe(true);
+-
+-        // The phone app's own queue (6.3), with no bridge of the PC.
+-        const app = globalThis as { AuroraPhone?: unknown };
+-        testWindow.electron = undefined;
+-        try {
+-            app.AuroraPhone = { tell: jest.fn() };
+-            expect(service.supportsDownloads).toBe(false);
+-            app.AuroraPhone = { tell: jest.fn(), downloads: {} };
+-            expect(service.supportsDownloads).toBe(true);
+-            expect(service.isElectron).toBe(false);
+-        } finally {
+-            delete app.AuroraPhone;
+-        }
+     });
+ 
+     // C125 (Hugo, 24 Nov 2026 at 18:32: « si on peut totalement la
+diff --git a/libs/services/src/lib/runtime-capabilities.service.ts b/libs/services/src/lib/runtime-capabilities.service.ts
+index c334ab33e..74e495253 100644
+--- a/libs/services/src/lib/runtime-capabilities.service.ts
++++ b/libs/services/src/lib/runtime-capabilities.service.ts
+@@ -268,9 +268,7 @@ export class RuntimeCapabilitiesService {
+         return this.hasElectronMethod('onPlaybackPositionUpdate');
+     }
+ 
+-    /** The phone app's queue says itself what it lacks (`downloader`). */
+     get supportsDownloads(): boolean {
+-        if (phoneApp()?.downloads) return true;
+         return [
+             'downloadsStart',
+             'downloadsCancel',
+diff --git a/libs/shared/interfaces/src/lib/phone-app.ts b/libs/shared/interfaces/src/lib/phone-app.ts
+index e1cf9ec53..ada02f7f2 100644
+--- a/libs/shared/interfaces/src/lib/phone-app.ts
++++ b/libs/shared/interfaces/src/lib/phone-app.ts
+@@ -1,5 +1,4 @@
+ import type {
+-    ElectronBridgeApi,
+     ElectronBridgePicturePlace,
+     ElectronBridgePictureStill,
+ } from './electron-api.interface';
+@@ -55,30 +54,8 @@ export interface PhoneApp {
+     readonly small?: boolean;
+     /** The app keeps a database for its page (4.12); not said yet by any. */
+     readonly base?: boolean;
+-    /** The app downloads films itself (6.3); not said yet by any. */
+-    readonly downloads?: PhoneDownloads;
+ }
+ 
+-/**
+- * What downloads on the phone, under the names the PC's bridge gives it, but
+- * what only a PC has: a folder to choose or to show, another player.
+- */
+-export type PhoneDownloads = Partial<
+-    Pick<
+-        ElectronBridgeApi,
+-        Extract<
+-            keyof ElectronBridgeApi,
+-            `downloads${string}` | 'onDownloadsUpdate'
+-        >
+-    >
+-> & {
+-    /**
+-     * The accounts whose last place is taken by what he watches: their films
+-     * wait in the phone's own queue, the page asleep or not.
+-     */
+-    downloadsWatches?(accounts: readonly string[]): Promise<unknown>;
+-};
+-
+ /** The phone's network (`PhoneNetwork.java`; the mobile app, 4.38). */
+ export interface PhoneNetwork {
+     /**
+diff --git a/libs/ui/components/src/lib/season-container/series-download.ts b/libs/ui/components/src/lib/season-container/series-download.ts
+index 9729c05e8..3e2b96583 100644
+--- a/libs/ui/components/src/lib/season-container/series-download.ts
++++ b/libs/ui/components/src/lib/season-container/series-download.ts
+@@ -8,7 +8,7 @@ import {
+     batchFileBytes,
+     episodeFileBytes,
+ } from '@iptvnator/portal/shared/util';
+-import { downloader, injectByteSizeText } from '@iptvnator/services';
++import { injectByteSizeText } from '@iptvnator/services';
+ import type { XtreamSerieEpisode } from '@iptvnator/shared/interfaces';
+ import { TranslateService } from '@ngx-translate/core';
+ import { DialogService } from '../confirm-dialog/dialog.service';
+@@ -153,7 +153,7 @@ function bySeason(one: string, other: string): number {
+ /** `null` where nothing says it. */
+ async function freeDiskBytes(): Promise<number | null> {
+     try {
+-        const space = await downloader()?.downloadsDiskSpace?.();
++        const space = await window.electron?.downloadsDiskSpace?.();
+         return typeof space?.freeBytes === 'number' ? space.freeBytes : null;
+     } catch {
+         return null;

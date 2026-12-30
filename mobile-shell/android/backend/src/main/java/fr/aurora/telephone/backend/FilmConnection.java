@@ -3,6 +3,7 @@ package fr.aurora.telephone.backend;
 import java.io.IOException;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URLConnection;
 
 /** One request for a film, followed to where the provider keeps it. */
 final class FilmConnection {
@@ -17,6 +18,11 @@ final class FilmConnection {
         void hold(HttpURLConnection connection) throws IOException;
     }
 
+    /** By which network: the phone's own choice, or the one Android gave to a transfer. */
+    interface Opener {
+        URLConnection open(URL place) throws IOException;
+    }
+
     private FilmConnection() {}
 
     /**
@@ -24,11 +30,11 @@ final class FilmConnection {
      *
      * @param range null from the start.
      */
-    static HttpURLConnection open(String url, String range, String userAgent, Holder holder) throws IOException {
+    static HttpURLConnection open(String url, String range, String userAgent, Opener opener, Holder holder) throws IOException {
         URL place = new URL(url);
         for (int redirects = 0; ; redirects++) {
             if (!place.getProtocol().equals("http") && !place.getProtocol().equals("https")) throw new IOException("Not a web address");
-            HttpURLConnection connection = (HttpURLConnection) place.openConnection();
+            HttpURLConnection connection = (HttpURLConnection) opener.open(place);
             holder.hold(connection);
             connection.setInstanceFollowRedirects(false);
             connection.setConnectTimeout(CONNECT_MS);

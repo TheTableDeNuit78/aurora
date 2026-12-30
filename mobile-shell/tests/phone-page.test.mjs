@@ -235,6 +235,91 @@ test('hidden: everything is cut at once, and « quiet » waits for what must be 
     assert.deepEqual(page.told, []);
 });
 
+test('the films kept on the phone answer under the names of the PC', async () => {
+    const page = open('');
+    const asked = [];
+    let revision = 5;
+    const rows = [
+        { id: 1, status: 'downloading', bytesDownloaded: 10 },
+        { id: 2, status: 'completed', bytesDownloaded: 300 },
+    ];
+    page.window.fetch = async (path, { method, body }) => {
+        const { do: what, ...more } = JSON.parse(body);
+        assert.deepEqual([path, method], ['/api/films', 'POST']);
+        asked.push([what, more]);
+        const answers = {
+            list:
+                more.seen === revision
+                    ? { revision, id: 1, bytesDownloaded: 20 }
+                    : { revision, films: rows },
+            open: { success: true, url: '/kept/key/2.mkv' },
+        };
+        return {
+            ok: true,
+            json: async () => answers[what] ?? { success: true },
+        };
+    };
+    const last = () => asked.splice(0).filter(([what]) => what !== 'list');
+    const { films } = page.window.AuroraPhone;
+    let looked = 0;
+    const leave = films.onDownloadsUpdate(() => {
+        looked++;
+        void films.downloadsGetList();
+    });
+
+    assert.deepEqual([...(await films.downloadsGetList())], rows);
+    const next = await films.downloadsGetList();
+    assert.deepEqual(asked, [
+        // A page loaded again while he watched: its films would wait for ever.
+        ['watches', { accounts: [] }],
+        ['list', { seen: 0 }],
+        ['list', { seen: 5 }],
+    ]);
+    assert.equal(next[0].bytesDownloaded, 20, 'only the one that comes moved');
+    assert.notEqual(next[0], rows[0], 'another row, or the page sees nothing');
+    assert.equal(looked, 0);
+    await delay(1100);
+    assert.equal(looked, 1, 'something comes: looked at again by itself');
+
+    asked.length = 0;
+    await films.downloadsMove(1, { position: 'before', targetId: 2 });
+    assert.equal(looked, 2, 'at once after an order');
+    assert.deepEqual(last(), [
+        ['move', { id: 1, position: 'before', target: 2 }],
+    ]);
+    const opened = await films.downloadsOpenFileHere('2/Film: the « 2 ».mkv');
+    assert.equal(opened.url, `${HOME}kept/key/2.mkv`);
+    assert.deepEqual(last(), [['open', { id: 2 }]]);
+    assert.deepEqual(
+        JSON.parse(JSON.stringify(await films.downloadsDeleteFiles([2]))),
+        {
+            success: true,
+            results: [{ id: 2, deleted: true, bytes: 300 }],
+            freedBytes: 300,
+        }
+    );
+    last();
+
+    // He watches: said once, and again when the app comes back.
+    await films.downloadsWatches(['one']);
+    await films.downloadsWatches(['one']);
+    assert.deepEqual(last(), [['watches', { accounts: ['one'] }]]);
+    page.app('leave', 1);
+    page.app('back');
+    await delay(0);
+    assert.deepEqual(last(), [['watches', { accounts: ['one'] }]]);
+
+    rows[0].status = 'paused';
+    revision = 6;
+    await films.downloadsGetList();
+    looked = 0;
+    await delay(1100);
+    assert.equal(looked, 0, 'nothing comes: nothing is asked');
+    leave();
+    await films.downloadsPause(1);
+    assert.equal(looked, 0, 'nobody follows any more');
+});
+
 test('Back leaves the full screen, unless the page has another use for it', () => {
     const page = open('');
     let left = 0;

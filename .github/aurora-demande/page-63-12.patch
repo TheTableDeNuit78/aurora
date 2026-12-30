@@ -1,0 +1,13 @@
+diff --git a/mobile-shell/android/app/src/main/assets/tvshell/phone.js b/mobile-shell/android/app/src/main/assets/tvshell/phone.js
+index 387d3d25a..8e5942b5a 100644
+--- a/mobile-shell/android/app/src/main/assets/tvshell/phone.js
++++ b/mobile-shell/android/app/src/main/assets/tvshell/phone.js
+@@ -828,7 +828,7 @@
+         downloadsOpenFileHere: function (path) {
+             return askFilms('open', { id: parseInt(path, 10) }).then(
+                 function (said) {
+-                    if (said.url) said.url = location.origin + said.url;
++                    if (said.url) said.url = String(said.url);
+                     return said;
+                 }
+             );

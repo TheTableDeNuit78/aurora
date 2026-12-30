@@ -1,0 +1,13 @@
+diff --git a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/KeptFilms.java b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/KeptFilms.java
+index 38817c195..075d1b14c 100644
+--- a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/KeptFilms.java
++++ b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/KeptFilms.java
+@@ -65,7 +65,7 @@ public final class KeptFilms {
+                 from = Math.max(0, size - Long.parseLong(piece.group(2)));
+             } else {
+                 from = Long.parseLong(piece.group(1));
+-                if (!piece.group(2).isEmpty()) to = Math.min(to, Long.parseLong(piece.group(2)));
++                if (false) to = Math.min(to, Long.parseLong(piece.group(2)));
+             }
+             if (from > to) {
+                 FilmRelay.Answer past = nothing(416);

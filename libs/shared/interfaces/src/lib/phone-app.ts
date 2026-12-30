@@ -1,4 +1,5 @@
 import type {
+    ElectronBridgeApi,
     ElectronBridgePicturePlace,
     ElectronBridgePictureStill,
 } from './electron-api.interface';
@@ -54,7 +55,29 @@ export interface PhoneApp {
     readonly small?: boolean;
     /** The app keeps a database for its page (4.12); not said yet by any. */
     readonly base?: boolean;
+    /** The app downloads films itself (6.3); not said yet by any. */
+    readonly downloads?: PhoneDownloads;
 }
+
+/**
+ * What downloads on the phone, under the names the PC's bridge gives it, but
+ * what only a PC has: a folder to choose or to show, another player.
+ */
+export type PhoneDownloads = Partial<
+    Pick<
+        ElectronBridgeApi,
+        Extract<
+            keyof ElectronBridgeApi,
+            `downloads${string}` | 'onDownloadsUpdate'
+        >
+    >
+> & {
+    /**
+     * The accounts whose last place is taken by what he watches: their films
+     * wait in the phone's own queue, the page asleep or not.
+     */
+    downloadsWatches?(accounts: readonly string[]): Promise<unknown>;
+};
 
 /** The phone's network (`PhoneNetwork.java`; the mobile app, 4.38). */
 export interface PhoneNetwork {
