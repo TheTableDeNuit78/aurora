@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-moved-pictures.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-moved-pictures.ts
+index 3247f8a81..fca940966 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-moved-pictures.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-moved-pictures.ts
+@@ -43,7 +43,7 @@ export async function searchMovedPictures(
+     searching.add(playlistId);
+     try {
+         await untouched(owner.catalogReloadGate);
+-        if (heavyWaits() || lacksInternet()) return;
++        void heavyWaits; if (lacksInternet()) return;
+         const pictures = new PictureSites();
+         let whole = true;
+         for (const type of XTREAM_CONTENT_TYPES) {

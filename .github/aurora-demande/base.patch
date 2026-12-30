@@ -1,783 +1,629 @@
-diff --git a/apps/electron-backend/src/app/database/operations/testing/xtream-catalog-sync-devices.ts b/apps/electron-backend/src/app/database/operations/testing/xtream-catalog-sync-devices.ts
-index 380ef9d4d..5ad617dd8 100644
---- a/apps/electron-backend/src/app/database/operations/testing/xtream-catalog-sync-devices.ts
-+++ b/apps/electron-backend/src/app/database/operations/testing/xtream-catalog-sync-devices.ts
-@@ -1,4 +1,4 @@
--import type { ListBody } from '@iptvnator/shared/interfaces/phone-list-reader';
-+import type { ListBody } from '../../../workers/phone/phone-list-reader';
- import { updatePhoneCatalog } from '../../../workers/phone/phone-catalog-update';
- import { syncXtreamCatalogAnswers as answersOnThePc } from '../xtream-catalog-answers';
- import { syncXtreamCatalog as inMemory } from '../xtream-catalog-sync';
-diff --git a/apps/electron-backend/src/app/workers/phone/phone-catalog-update.ts b/apps/electron-backend/src/app/workers/phone/phone-catalog-update.ts
-index da910a37f..6b95dfe92 100644
---- a/apps/electron-backend/src/app/workers/phone/phone-catalog-update.ts
-+++ b/apps/electron-backend/src/app/workers/phone/phone-catalog-update.ts
-@@ -1,9 +1,4 @@
- import type { XtreamCatalogSyncResult } from '@iptvnator/shared/interfaces';
+diff --git a/apps/electron-backend/build-worker.js b/apps/electron-backend/build-worker.js
+index 3785e0175..73dc4e45f 100644
+--- a/apps/electron-backend/build-worker.js
++++ b/apps/electron-backend/build-worker.js
+@@ -159,12 +159,6 @@ async function buildWorker() {
+                         __dirname,
+                         '../../libs/shared/interfaces/src/lib/title-search.util.ts'
+                     ),
+-                    // The sites of the pictures (picture-sites.operations.ts).
+-                    '@iptvnator/shared/interfaces/moved-picture-sites':
+-                        path.join(
+-                            __dirname,
+-                            '../../libs/shared/interfaces/src/lib/moved-picture-sites.ts'
+-                        ),
+                     '@iptvnator/shared/interfaces': path.join(
+                         __dirname,
+                         '../../libs/shared/interfaces/src/index.ts'
+diff --git a/apps/electron-backend/src/app/database/operations/picture-sites.operations.ts b/apps/electron-backend/src/app/database/operations/picture-sites.operations.ts
+index 4ea465070..8a28eae2b 100644
+--- a/apps/electron-backend/src/app/database/operations/picture-sites.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/picture-sites.operations.ts
+@@ -1,23 +1,36 @@
+ import { asc, eq, gt } from 'drizzle-orm';
+ import * as schema from '@iptvnator/shared/database/schema';
 -import {
--    type ListBody,
--    NotAListError,
--    readListRows,
--} from '@iptvnator/shared/interfaces/phone-list-reader';
- import type { AppDatabase } from '../../database/database.types';
- import type { XtreamCategoryInput } from '../../database/operations/category.operations';
- import {
-@@ -16,6 +11,11 @@ import {
-     emptyResult,
- } from '../../database/operations/xtream-catalog-sync';
- import { markSeriesBackdropsFilled } from '../../database/operations/xtream-series-backdrop-fill';
-+import {
-+    type ListBody,
-+    NotAListError,
-+    readListRows,
-+} from './phone-list-reader';
- import {
-     dropWaitingList,
-     openWaitingList,
-diff --git a/apps/electron-backend/src/app/workers/phone/phone-kept-lists.ts b/apps/electron-backend/src/app/workers/phone/phone-kept-lists.ts
-index bb5cd8d1c..338222d37 100644
---- a/apps/electron-backend/src/app/workers/phone/phone-kept-lists.ts
-+++ b/apps/electron-backend/src/app/workers/phone/phone-kept-lists.ts
-@@ -10,13 +10,13 @@ import {
-     type PhoneListsKept,
-     type PhoneListsToKeep,
- } from '@iptvnator/shared/interfaces';
--import { ListCutError } from '@iptvnator/shared/interfaces/phone-list-reader';
- import type { AppDatabase } from '../../database/database.types';
- import {
-     getAppState,
-     setAppState,
- } from '../../database/operations/playlist.operations';
- import { updateFromLists } from './phone-catalog-update';
-+import { ListCutError } from './phone-list-reader';
+-    PictureSites,
+-    type PictureSite,
+-} from '@iptvnator/shared/interfaces/moved-picture-sites';
+ import type { AppDatabase } from '../database.types';
  
- class StoppedError extends Error {
-     override readonly name = 'StoppedError';
-diff --git a/apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts b/apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts
-index ec1f53e97..03c686541 100644
---- a/apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts
-+++ b/apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts
-@@ -34,7 +34,7 @@ import {
-     updatePhoneCatalog,
- } from './phone-catalog-update';
- import { keepListsInBase, stopKeepingLists } from './phone-kept-lists';
--import { readListRows } from '@iptvnator/shared/interfaces/phone-list-reader';
-+import { readListRows } from './phone-list-reader';
- import { PhoneSqlite } from './phone-sqlite';
++/** One site (« http://host:port ») the pictures of an account come from. */
++export interface PictureSite {
++    readonly site: string;
++    readonly pictures: number;
++    /** How many of them are a channel's logo. */
++    readonly logos: number;
++    /** Three of its addresses, without the site, taken far apart. */
++    readonly paths: readonly string[];
++}
++
++/** Under this, a site is not worth a question. */
++export const PICTURES_OF_A_SITE = 50;
++const SAMPLED_AT = [1, 25, PICTURES_OF_A_SITE];
+ const ROWS_PER_READ = 10_000;
++const SITE = /^(https?:\/\/[^/\s]+)(\/\S+)$/i;
  
  /**
-diff --git a/apps/web/src/app/services/electron.service.offline-toast.spec.ts b/apps/web/src/app/services/electron.service.offline-toast.spec.ts
-index e494ff45f..bd42d20f6 100644
---- a/apps/web/src/app/services/electron.service.offline-toast.spec.ts
-+++ b/apps/web/src/app/services/electron.service.offline-toast.spec.ts
-@@ -74,6 +74,10 @@ describe('ElectronService — the PC without any network', () => {
-     beforeEach(() => {
-         jest.spyOn(console, 'error').mockImplementation(() => undefined);
-         jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-+        // jsdom throws on a one-argument postMessage (Chromium takes it): an
-+        // Xtream answer would land in the failure path, as in
-+        // electron.service.spec.ts.
-+        jest.spyOn(window, 'postMessage').mockImplementation(() => undefined);
-         Object.defineProperty(window, 'electron', {
-             configurable: true,
-             value: electronBridge,
-diff --git a/apps/web/src/app/services/electron.service.spec.ts b/apps/web/src/app/services/electron.service.spec.ts
-index 6869eab89..fb6275b75 100644
---- a/apps/web/src/app/services/electron.service.spec.ts
-+++ b/apps/web/src/app/services/electron.service.spec.ts
-@@ -794,6 +794,8 @@ describe('ElectronService', () => {
-             params: { action: 'get_live_categories' },
-             fallbackUrls: ['https://backup.example'],
-         };
-+        // jsdom wants a target origin; the renderer's one-argument call is
-+        // what Chromium accepts.
-         const post = jest
-             .spyOn(window, 'postMessage')
-             .mockImplementation(() => undefined);
-@@ -822,8 +824,6 @@ describe('ElectronService', () => {
-                 fallbackUrls: undefined,
-             })
-         ).not.toHaveProperty('servedBy');
--        // A list is its caller's alone: the window would copy it whole.
--        expect(post).not.toHaveBeenCalled();
-         post.mockRestore();
-     });
- 
-diff --git a/apps/web/src/app/services/electron.service.ts b/apps/web/src/app/services/electron.service.ts
-index 876db1e1c..58a32b41a 100644
---- a/apps/web/src/app/services/electron.service.ts
-+++ b/apps/web/src/app/services/electron.service.ts
-@@ -696,8 +696,7 @@ export class ElectronService extends DataService {
-             // phone (`pwa-xtream-request.ts`). Not for a probe or a
-             // connection test: they may ask another source's provider.
-             this.failureToasts?.dismissPassingFailureToast(this.snackBar);
--            // Its caller alone has it: posted to the window too, a whole
--            // catalogue was copied at one go, for nobody.
-+            window.postMessage(result);
-             return result;
-         } catch (error: unknown) {
-             if (payload.probe) throw error;
-diff --git a/apps/web/src/app/services/pwa-xtream-cancellation.spec.ts b/apps/web/src/app/services/pwa-xtream-cancellation.spec.ts
-index 6a600d557..647764c46 100644
---- a/apps/web/src/app/services/pwa-xtream-cancellation.spec.ts
-+++ b/apps/web/src/app/services/pwa-xtream-cancellation.spec.ts
-@@ -5,7 +5,6 @@ import {
- import { signal } from '@angular/core';
- import { TestBed } from '@angular/core/testing';
- import { Store } from '@ngrx/store';
--import { TextDecoder, TextEncoder } from 'node:util';
- import { signalStore, withState } from '@ngrx/signals';
- import { TranslateService } from '@ngx-translate/core';
+  * Idea 55: where the logos and the posters of each account come from, one
+- * list per account, for `moved-pictures.instance.ts`. Every row is read
+- * (150 000 at Hugo's), so the main process asks it of a worker of its own.
++ * list per account, for `moved-pictures.ts`. Every row is read (150 000 at
++ * Hugo's), so the main process asks it of a worker of its own.
+  */
+ export async function pictureSitesOfAccounts(
+     db: AppDatabase,
+     rowsPerRead = ROWS_PER_READ
+ ): Promise<PictureSite[][]> {
+-    const accounts = new Map<string, PictureSites>();
++    const accounts = new Map<
++        string,
++        Map<string, { pictures: number; logos: number; paths: string[] }>
++    >();
+     for (let last = 0; ;) {
+         const rows = await db
+             .select({
+@@ -35,12 +48,30 @@ export async function pictureSitesOfAccounts(
+             .orderBy(asc(schema.content.id))
+             .limit(rowsPerRead);
+         for (const { picture, type, playlistId } of rows) {
+-            const sites = accounts.get(playlistId) ?? new PictureSites();
++            const [, site, path] = SITE.exec(picture?.trim() ?? '') ?? [];
++            if (!site) continue;
++            const sites = accounts.get(playlistId) ?? new Map();
+             accounts.set(playlistId, sites);
+-            sites.add(picture, type === 'live');
++            const seen = sites.get(site) ?? {
++                pictures: 0,
++                logos: 0,
++                paths: [],
++            };
++            sites.set(site, seen);
++            seen.pictures += 1;
++            if (type === 'live') seen.logos += 1;
++            if (SAMPLED_AT.includes(seen.pictures)) seen.paths.push(path);
+         }
+         if (rows.length < rowsPerRead) break;
+         last = rows[rows.length - 1].id;
+     }
+-    return [...accounts.values()].map((sites) => sites.list());
++    return [...accounts.values()].map((sites) =>
++        [...sites]
++            .filter(
++                ([site, { pictures }]) =>
++                    pictures >= PICTURES_OF_A_SITE && URL.canParse(site)
++            )
++            // As the browser writes it: no default port, no capital.
++            .map(([site, seen]) => ({ site: new URL(site).origin, ...seen }))
++    );
+ }
+diff --git a/apps/electron-backend/src/app/services/moved-pictures.instance.ts b/apps/electron-backend/src/app/services/moved-pictures.instance.ts
+index 690dac63e..c5a97c19f 100644
+--- a/apps/electron-backend/src/app/services/moved-pictures.instance.ts
++++ b/apps/electron-backend/src/app/services/moved-pictures.instance.ts
+@@ -1,12 +1,13 @@
+ import { net } from 'electron';
++import type { PictureSite } from '../database/operations/picture-sites.operations';
++import { onCatalogChanged, onCatalogImported } from './catalog-imported-signal';
++import { askAWorkerOfItsOwn } from './database-worker-of-its-own';
  import {
-@@ -22,7 +21,7 @@ import {
-     XtreamPendingRestoreService,
- } from '@iptvnator/services';
- import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
--import { ERROR, XTREAM_RESPONSE } from '@iptvnator/shared/interfaces';
-+import { ERROR } from '@iptvnator/shared/interfaces';
- import { PwaService } from './pwa.service';
+     findMovedSites,
++    keptMovedSites,
++    redirectMovedPictures,
+     type PictureAnswer,
+-    type PictureSite,
+-} from '@iptvnator/shared/interfaces/moved-picture-sites';
+-import { onCatalogChanged, onCatalogImported } from './catalog-imported-signal';
+-import { askAWorkerOfItsOwn } from './database-worker-of-its-own';
+-import { keptMovedSites, redirectMovedPictures } from './moved-pictures';
++} from './moved-pictures';
+ import { MOVED_PICTURE_SITES, store } from './store.service';
  
- const credentials = {
-@@ -337,8 +336,6 @@ describe('PWA Xtream request cancellation', () => {
-             payload: [],
-         });
-         await expect(retry).resolves.toMatchObject({ payload: [] });
--        // A list is its caller's alone: the window would copy it whole.
--        expect(window.postMessage).not.toHaveBeenCalled();
-     });
+ /** The app's own search of the picture sites that moved: its timer, worker and network. */
+diff --git a/apps/electron-backend/src/app/services/moved-pictures.ts b/apps/electron-backend/src/app/services/moved-pictures.ts
+index 6bc64431b..3f8aee776 100644
+--- a/apps/electron-backend/src/app/services/moved-pictures.ts
++++ b/apps/electron-backend/src/app/services/moved-pictures.ts
+@@ -1,25 +1,117 @@
+ /**
+  * The logos and posters whose site moved (idea 55, « moins de chaînes sans
+- * logo »): the rule is `moved-picture-sites`, shared with the phone. Here, a
+- * picture asked of an old site goes to the new one in the network of the app:
+- * every screen gains it, and nothing stored changes.
++ * logo »).
++ *
++ * A provider that changes its picture server leaves the old addresses in its
++ * lists. At Hugo's (23 Dec 2026), 7 332 channels of 21 855 and 3 500 films
++ * and series pointed to three sites that no longer answer, while the site of
++ * its other logos holds the same pictures under the same paths (120 asked,
++ * 120 found). So a picture asked of an old site goes to the new one, in the
++ * network of the app: every screen gains it, and nothing stored changes.
+  *
+  * Which sites moved is found at rest (`moved-pictures.instance.ts`) and kept,
+  * so that the next launch redirects from its first picture.
+  */
+-import {
+-    pictureAddressNow,
+-    wholeSites,
+-    type MovedSites,
+-} from '@iptvnator/shared/interfaces/moved-picture-sites';
++import type { PictureSite } from '../database/operations/picture-sites.operations';
+ import { beforeRequestsOf } from './before-request';
+ import { MOVED_PICTURE_SITES, store } from './store.service';
  
-     it('recovers a missing backend registration before importing categories', async () => {
-@@ -444,212 +441,4 @@ describe('PWA Xtream request cancellation', () => {
-         await expect(independent).resolves.toHaveLength(1);
-         expect(ownedCancelled).toBe(true);
+-export type { MovedSites };
++/** Each site that stopped, and the one that holds its pictures now. */
++export type MovedSites = Readonly<Record<string, string>>;
++
++/** `other`: the site is there, but gave no picture. */
++export type PictureAnswer = 'picture' | 'other' | 'silent';
++
++type Ask = (address: string) => Promise<PictureAnswer>;
++
++/** The new site is looked for among the account's busiest logo sites. */
++const NEW_SITES_TRIED = 3;
++/** A site that shows a picture for this one says yes to everything. */
++const NO_SUCH_PICTURE = '/aurora-no-such-picture.png';
++
++const isSilent = async (ask: Ask, { site, paths }: PictureSite) => {
++    for (const path of paths) {
++        if ((await ask(site + path)) !== 'silent') return false;
++    }
++    return true;
++};
++
++const holdsMostOf = async (
++    ask: Ask,
++    site: string,
++    paths: readonly string[]
++) => {
++    const answers = await Promise.all(paths.map((path) => ask(site + path)));
++    const found = answers.filter((answer) => answer === 'picture').length;
++    return found * 2 > paths.length;
++};
++
++/** The first of `sites` that holds most of these pictures, and not everything. */
++const newSiteOf = async (
++    ask: Ask,
++    paths: readonly string[],
++    sites: readonly string[]
++): Promise<string | undefined> => {
++    const folder = paths[0].slice(0, paths[0].lastIndexOf('/'));
++    for (const site of sites) {
++        if (
++            (await holdsMostOf(ask, site, paths)) &&
++            (await ask(site + folder + NO_SUCH_PICTURE)) !== 'picture'
++        ) {
++            return site;
++        }
++    }
++    return undefined;
++};
++
++/**
++ * The sites that moved, account by account. What was found before (`known`)
++ * stays without a new question while the old site is silent and the new one
++ * answers, and stays too while the new one is silent: a network that is down
++ * proves nothing. An old site that answers again is let go.
++ */
++export async function findMovedSites(
++    accounts: readonly (readonly PictureSite[])[],
++    ask: Ask,
++    known: MovedSites
++): Promise<MovedSites> {
++    const moved: Record<string, string> = {};
++    for (const sites of accounts) {
++        const silent = await Promise.all(
++            sites.map((site) => isSilent(ask, site))
++        );
++        const alive = sites.filter((_, index) => !silent[index]);
++        const newSites = alive
++            .filter(({ logos }) => logos > 0)
++            .sort((a, b) => b.logos - a.logos)
++            .slice(0, NEW_SITES_TRIED)
++            .map(({ site }) => site);
++        for (const { site, paths } of sites.filter((_, i) => silent[i])) {
++            const kept = known[site];
++            if (newSites.includes(kept)) {
++                moved[site] = kept;
++                continue;
++            }
++            const found = await newSiteOf(ask, paths, newSites);
++            if (found) moved[site] = found;
++            else if (kept && !alive.some((other) => other.site === kept)) {
++                moved[site] = kept;
++            }
++        }
++    }
++    return moved;
++}
+ 
+-/** What the last search found, read back from the settings. */
+-export const keptMovedSites = (): MovedSites =>
+-    wholeSites(store.get(MOVED_PICTURE_SITES));
++/** What the last search found, read back from the settings: only whole sites. */
++export function keptMovedSites(): MovedSites {
++    const isSite = (value: unknown) =>
++        typeof value === 'string' && /^https?:\/\/[^/\s*]+$/.test(value);
++    return Object.fromEntries(
++        Object.entries(store.get(MOVED_PICTURE_SITES) ?? {}).filter(
++            ([from, to]) => isSite(from) && isSite(to)
++        )
++    );
++}
+ 
+ /** The sites in force. */
+ let movedSites: MovedSites = {};
+@@ -28,8 +120,12 @@ let movedSites: MovedSites = {};
+  * Where this picture is now. For the pages, the network of the app asks it;
+  * whoever is outside them (the TV fetches its poster itself) asks it here.
+  */
+-export const pictureAddress = (url: string): string =>
+-    pictureAddressNow(url, movedSites);
++export function pictureAddress(url: string): string {
++    if (!URL.canParse(url)) return url;
++    const { origin, pathname, search } = new URL(url);
++    const to = movedSites[origin];
++    return to ? to + pathname + search : url;
++}
+ 
+ /** The pictures alone: none is looked at while no site moved. */
+ export function redirectMovedPictures(moved: MovedSites): void {
+diff --git a/apps/web-e2e/src/aurora-telephone-chaines.e2e.ts b/apps/web-e2e/src/aurora-telephone-chaines.e2e.ts
+index a84205bd0..2f99c5a79 100644
+--- a/apps/web-e2e/src/aurora-telephone-chaines.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-chaines.e2e.ts
+@@ -1,8 +1,6 @@
+ import type { Locator, Page } from '@playwright/test';
+-import { pictureForCase } from './case-picture.helpers';
+ import { expect, test } from './fixtures';
+ import { configureMockProviderBackend } from './provider-target-route';
+-import { importFini } from './telephone-import.fixture';
+ import {
+     addXtreamPortal,
+     interceptXtreamRequests,
+@@ -175,92 +173,4 @@ test.describe('@telephone les chaînes du Direct, téléphone tenu debout', () =
+             Math.round((await boite(page.getByTestId('live-page-title'))).x)
+         ).toBe(16);
      });
 -
--    /** 4.13: there, the app's own server answers, and the page reads as it comes. */
--    describe('a whole list, in the phone app', () => {
--        const PIECE = 16 * 1024;
--        const FILMS = Array.from({ length: 20_000 }, (_, id) => ({
--            stream_id: id,
--            name: `L'été « ${id} »`,
--        }));
--        const LIST = JSON.stringify({
--            action: 'get_vod_streams',
--            payload: FILMS,
+-    // 4.66 : chez Hugo, 7 332 chaînes ont leur logo sur un site qui ne répond
+-    // plus ; un autre site du même compte tient les mêmes images. Au PC, le
+-    // réseau de l'app les y demande (idée 55) ; au téléphone, la page.
+-    test('dans l’app, un site de logos a déménagé : à l’ouverture suivante, la chaîne a son logo, et l’ancien site n’est plus demandé', async ({
+-        page,
+-    }) => {
+-        test.setTimeout(120_000);
+-        const ANCIEN = 'http://logos-avant.test';
+-        const NEUF = 'http://logos-neufs.test';
+-        await page.addInitScript(() => {
+-            Object.assign(window, { AuroraPhone: { tell: () => undefined } });
 -        });
--        const decoder = Object.getOwnPropertyDescriptor(
--            globalThis,
--            'TextDecoder'
--        );
 -
--        beforeEach(() => {
--            Object.assign(globalThis, { AuroraPhone: { tell: jest.fn() } });
--            Object.defineProperty(globalThis, 'TextDecoder', {
--                configurable: true,
--                value: TextDecoder,
+-        // 120 chaînes : les 60 premières, celles qu'on voit, à l'ancien site.
+-        await page.route('**/localhost:3000/xtream**', async (route) => {
+-            const demande = new URL(route.request().url());
+-            if (demande.searchParams.get('action') !== 'get_live_streams')
+-                return route.fallback();
+-            const adresse = new URL(`${MOCK_SERVER}/xtream`);
+-            adresse.search = demande.search;
+-            adresse.searchParams.delete('targetId');
+-            const response = await route.fetch({ url: adresse.toString() });
+-            const json = (await response.json()) as { payload: object[] };
+-            json.payload = Array.from({ length: 120 }, (_, rang) => ({
+-                ...json.payload[rang % json.payload.length],
+-                num: rang + 1,
+-                stream_id: 8_000_001 + rang,
+-                name: `Chaîne ${String(rang + 1).padStart(3, '0')}`,
+-                stream_icon: `${rang < 60 ? ANCIEN : NEUF}/l/${rang + 1}.png`,
+-            }));
+-            return route.fulfill({ response, json });
+-        });
+-        const demandesALAncien: string[] = [];
+-        await page.route(`${ANCIEN}/**`, (route) => {
+-            demandesALAncien.push(route.request().url());
+-            return route.abort('connectionrefused');
+-        });
+-        await page.route(`${NEUF}/**`, (route) => {
+-            const [, numero] =
+-                /\/l\/(\d+)\.png$/.exec(route.request().url()) ?? [];
+-            if (!numero) return route.fulfill({ status: 404, body: '' });
+-            return route.fulfill({
+-                contentType: 'image/svg+xml',
+-                body: `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" rx="20" fill="#1d6fdc"/><text x="48" y="62" font-family="Arial" font-size="40" font-weight="700" fill="#fff" text-anchor="middle">${numero}</text></svg>`,
 -            });
 -        });
--        afterEach(() => {
--            Reflect.deleteProperty(globalThis, 'AuroraPhone');
--            if (decoder)
--                Object.defineProperty(globalThis, 'TextDecoder', decoder);
--            else Reflect.deleteProperty(globalThis, 'TextDecoder');
--        });
 -
--        /** The app's server: `text`, a piece at a time. */
--        function serve(
--            text: string,
--            {
--                status = 200,
--                size = PIECE,
--                before = (_at: number): void => undefined,
--            } = {}
--        ) {
--            const bytes = new TextEncoder().encode(text);
--            const served = {
--                url: '',
--                at: 0,
--                all: bytes.length,
--                signal: undefined as AbortSignal | undefined,
--            };
--            globalThis.fetch = jest.fn(async (url, init) => {
--                served.url = String(url);
--                served.signal = init?.signal ?? undefined;
--                const read = async () => {
--                    before(served.at);
--                    if (served.signal?.aborted) throw served.signal.reason;
--                    const value = bytes.subarray(served.at, served.at + size);
--                    served.at += value.length;
--                    return value.length
--                        ? { done: false, value }
--                        : { done: true };
--                };
--                return {
--                    ok: status < 400,
--                    status,
--                    text: async () => text,
--                    body: {
--                        getReader: () => ({
--                            read,
--                            cancel: async () => undefined,
--                        }),
--                    },
--                } as unknown as Response;
--            });
--            return served;
--        }
--
--        async function register(targetId = 'synthetic') {
--            await settle();
--            for (const request of http.match((candidate) =>
--                candidate.url.endsWith('/provider-targets')
--            ))
--                request.flush({ targetId });
--            await settle();
--        }
--
--        /** What was asked, held: awaiting this function does not await it. */
--        async function ask(stop?: AbortSignal) {
--            const asked = TestBed.inject(PwaService)
--                .forwardXtreamRequest(
--                    {
--                        url: credentials.serverUrl,
--                        params: { action: 'get_vod_streams' },
--                    },
--                    stop
--                )
--                .catch((error: unknown) => error);
--            await register();
--            return { asked };
--        }
--
--        it('gives every row, and never parses a long text at one go', async () => {
--            const served = serve(LIST);
--            const parse = jest.spyOn(JSON, 'parse');
--            const { asked } = await ask();
--            expect(await asked).toEqual({
--                type: XTREAM_RESPONSE,
--                action: 'get_vod_streams',
--                payload: FILMS,
--            });
--            const lengths = parse.mock.calls.map(([text]) => text.length);
--            expect(served.all).toBeGreaterThan(40 * PIECE);
--            expect(Math.max(...lengths)).toBeLessThan(2 * PIECE);
--            expect(served.url).toMatch(
--                /\/xtream\?targetId=synthetic&action=get_vod_streams$/
--            );
--        });
--
--        it('says of anything but a list what a browser says', async () => {
--            const refusals = [
--                { message: 'Synthetic provider failure', status: 502 },
--                { message: 'é'.repeat(3000), status: 413, code: 'TOO_LARGE' },
--                { action: 'get_vod_streams', payload: null },
--                {
--                    action: 'get_vod_streams',
--                    payload: { user_info: { auth: 0, message: 'Été' } },
+-        await page.reload();
+-        await ouvrirLeDirect(page);
+-        // Cherché derrière, sans doigt sur la page ; l'app d'avant ne cherche
+-        // rien : elle passe, et tombe plus bas, après son image.
+-        await page
+-            .waitForFunction(
+-                ({ cle, site }) => {
+-                    const comptes = Object.values(
+-                        JSON.parse(localStorage.getItem(cle) ?? '{}')
+-                    ) as { at: number; sites: Record<string, string> }[];
+-                    return comptes.some(
+-                        ({ at, sites }) =>
+-                            at > 0 && Object.values(sites).includes(site)
+-                    );
 -                },
--            ];
--            const inTheApp: unknown[] = [];
--            for (const refusal of refusals) {
--                serve(JSON.stringify(refusal), { size: 7 });
--                inTheApp.push(await (await ask()).asked);
--            }
--            Reflect.deleteProperty(globalThis, 'AuroraPhone');
--            for (const [index, refusal] of refusals.entries()) {
--                const { asked } = await ask();
--                http.expectOne((request) =>
--                    request.url.endsWith('/xtream')
--                ).flush(refusal);
--                expect(inTheApp[index]).toEqual(await asked);
--            }
--        });
+-                { cle: 'aurora.moved-pictures', site: NEUF },
+-                { polling: 250, timeout: 40_000 }
+-            )
+-            .catch(() => undefined);
 -
--        it('never gives half a list for a whole one', async () => {
--            const lost = (at: number) => {
--                if (at > 5 * PIECE) throw new TypeError('network error');
--            };
--            for (const cut of [
--                () => serve(LIST, { before: lost }),
--                () => serve(LIST.slice(0, LIST.length / 2)),
--            ]) {
--                cut();
--                const answer = await (await ask()).asked;
--                expect(answer).toMatchObject({ type: ERROR, status: 0 });
--                expect(answer).not.toHaveProperty('payload');
--            }
--            expect(snackBar.open).toHaveBeenCalled();
--        });
+-        // L'app rouverte : la page d'avant ne demande plus rien.
+-        const direct = page.url();
+-        await page.goto('about:blank');
+-        demandesALAncien.length = 0;
+-        await page.goto(direct);
+-        const premiere = page
+-            .locator('app-grid-list#live-channel-tiles')
+-            .locator('mat-card.grid-card--tile')
+-            .first();
+-        await expect(premiere).toContainText('Chaîne 001', { timeout: 20_000 });
+-        await importFini(page);
+-        await pictureForCase(page, 'tel-logos-demenages');
 -
--        it('stops the download once nobody waits for it', async () => {
--            const stop = new AbortController();
--            const served = serve(LIST, {
--                before: (at) => {
--                    if (at > 5 * PIECE) stop.abort();
--                },
--            });
--            const { asked } = await ask(stop.signal);
--            expect(await asked).toMatchObject({ name: 'AbortError' });
--            await settle();
--            expect(served.signal?.aborted).toBe(true);
--            expect(served.at).toBeLessThan(7 * PIECE);
--            expect(snackBar.open).not.toHaveBeenCalled();
--        });
--
--        it('asks again where the server forgot the address', async () => {
--            serve('{"code":"PROVIDER_TARGET_NOT_FOUND"}', { status: 404 });
--            const { asked } = await ask();
--            const served = serve('{"action":null,"payload":[]}');
--            await register('new');
--            expect(await asked).toMatchObject({ payload: [] });
--            expect(served.url).toContain('targetId=new');
--        });
--
--        it.each([false, true])(
--            'lets the screen move between two pieces (hidden: %s)',
--            async (hidden) => {
--                jest.spyOn(document, 'hidden', 'get').mockReturnValue(hidden);
--                let clock = 0;
--                jest.spyOn(performance, 'now').mockImplementation(() => clock);
--                const parse = JSON.parse;
--                jest.spyOn(JSON, 'parse').mockImplementation((text) => {
--                    clock += 5;
--                    return parse(text);
--                });
--                let turns = 0;
--                const served = serve(LIST, {
--                    before: (at) => {
--                        if (at === 0)
--                            setTimeout(function turn() {
--                                turns++;
--                                if (served.at < served.all) setTimeout(turn);
--                            });
--                    },
--                });
--                const { asked } = await ask();
--                expect(await asked).toMatchObject({ type: XTREAM_RESPONSE });
--                if (hidden) expect(turns).toBeLessThan(3);
--                else expect(turns).toBeGreaterThan(15);
--            }
--        );
+-        const logo = premiere.locator('.channel-tile-logo img');
+-        await expect(logo).toHaveClass(/is-loaded/);
+-        expect(
+-            await logo.evaluate((image: HTMLImageElement) => image.naturalWidth)
+-        ).toBeGreaterThan(0);
+-        expect(demandesALAncien).toEqual([]);
 -    });
  });
-diff --git a/apps/web/src/app/services/pwa-xtream-long-download.spec.ts b/apps/web/src/app/services/pwa-xtream-long-download.spec.ts
-index 0fdea3172..76bacc32f 100644
---- a/apps/web/src/app/services/pwa-xtream-long-download.spec.ts
-+++ b/apps/web/src/app/services/pwa-xtream-long-download.spec.ts
-@@ -64,7 +64,6 @@ describe('PWA long catalog downloads', () => {
-             const result = forwardPwaXtreamRequest(
-                 {
-                     http: new HttpClient(backend),
--                    send: jest.fn(),
-                     proxyUrl: '/api',
-                     providerTargets: new ProviderTargetClient(
-                         async () => 'synthetic'
-diff --git a/apps/web/src/app/services/pwa-xtream-request.spec.ts b/apps/web/src/app/services/pwa-xtream-request.spec.ts
-index a06603e8a..8f74685de 100644
---- a/apps/web/src/app/services/pwa-xtream-request.spec.ts
-+++ b/apps/web/src/app/services/pwa-xtream-request.spec.ts
-@@ -27,7 +27,6 @@ describe('forwardPwaXtreamRequest: the toast of a failed request', () => {
-         } as unknown as HttpClient;
-         const transport = {
-             http,
--            send: jest.fn(),
-             proxyUrl: 'http://192.168.1.20:4334/api',
-             providerTargets: new ProviderTargetClient(async () => 'target-1'),
-             logger: createLogger('test'),
-@@ -221,7 +220,6 @@ describe('forwardPwaXtreamRequest: the PC answered with a provider error', () =>
-         };
-         const transport = {
-             http: { get: jest.fn(() => of(body)) } as unknown as HttpClient,
--            send: jest.fn(),
-             proxyUrl: 'http://192.168.1.20:4334/api',
-             providerTargets: new ProviderTargetClient(async () => 'target-1'),
-             logger: createLogger('test'),
-@@ -401,7 +399,6 @@ describe('forwardPwaXtreamRequest: an answer closes the toast that said otherwis
-         } as unknown as HttpClient;
-         const transport = {
-             http,
--            send: jest.fn(),
-             proxyUrl: 'http://192.168.1.20:4334/api',
-             providerTargets: new ProviderTargetClient(async () => 'target-1'),
-             logger: createLogger('test'),
-diff --git a/apps/web/src/app/services/pwa-xtream-request.ts b/apps/web/src/app/services/pwa-xtream-request.ts
-index 191e4f2cd..0cce2eba6 100644
---- a/apps/web/src/app/services/pwa-xtream-request.ts
-+++ b/apps/web/src/app/services/pwa-xtream-request.ts
-@@ -1,8 +1,7 @@
- import type { HttpClient } from '@angular/common/http';
- import type { TranslateService } from '@ngx-translate/core';
- import type { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
--import { firstValueFrom, fromEvent, type Observable, takeUntil } from 'rxjs';
--import { isWholeList, listAsItComes } from './phone-xtream-list';
-+import { firstValueFrom, fromEvent, takeUntil } from 'rxjs';
- import type { ProviderTargetClient } from './provider-target-client';
- import {
-     dismissPassingFailureToast,
-@@ -12,7 +11,6 @@ import {
- } from './request-failure-toast';
- import {
-     ERROR,
--    phoneApp,
-     XTREAM_RESPONSE,
-     XtreamCodeActions,
+diff --git a/apps/web/src/app/phone-copy.ts b/apps/web/src/app/phone-copy.ts
+index 37b4f8832..e769a98a1 100644
+--- a/apps/web/src/app/phone-copy.ts
++++ b/apps/web/src/app/phone-copy.ts
+@@ -1,9 +1,6 @@
+ import { PHONE_TMDB_BASE, phoneApp } from '@iptvnator/shared/interfaces';
+ import { askPhoneApp } from './phone-ask';
+ 
+-/** Awaited at the same moment as the copy: in its chunk. */
+-export { showMovedPictures } from './phone-moved-pictures';
+-
+ /** Written with each copy: the databases there were. Gone, so is the rest. */
+ const MARK_KEY = 'aurora.copied';
+ /** Asked for again: the provider's catalog (`pwa-catalog-cache.ts`), TMDB's sheets. */
+diff --git a/apps/web/src/main.ts b/apps/web/src/main.ts
+index e2e68af93..ca39ccc53 100644
+--- a/apps/web/src/main.ts
++++ b/apps/web/src/main.ts
+@@ -67,15 +67,11 @@ const phoneFilm =
+         : undefined;
+ 
+ // The phone app's copy of what the page keeps (`SettingsCopy.java`): put back
+-// before anything opens a database, when Android emptied the page. With it, the
+-// pictures whose site moved (4.66), before the first one is asked.
++// before anything opens a database, when Android emptied the page.
+ const phoneCopy =
+     'AuroraPhone' in window
+         ? import('./app/phone-copy')
+-              .then(({ openPhoneCopy, showMovedPictures }) => {
+-                  showMovedPictures(window);
+-                  return openPhoneCopy(window);
+-              })
++              .then(({ openPhoneCopy }) => openPhoneCopy(window))
+               .catch(() => undefined)
+         : undefined;
+ 
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts
+index a17681206..6f06b9c3b 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts
+@@ -21,11 +21,6 @@ import {
+     type KeptHead,
+     type Playlist,
  } from '@iptvnator/shared/interfaces';
-@@ -57,8 +55,6 @@ interface PwaErrorResult {
- 
- interface XtreamTransport {
-     http: HttpClient;
--    /** `fetch` to the backend: an answer read as it comes. */
--    send: (url: string, init: RequestInit) => Promise<Response>;
-     proxyUrl: string;
-     providerTargets: ProviderTargetClient;
-     logger: ReturnType<typeof createLogger>;
-@@ -127,17 +123,6 @@ export async function forwardPwaXtreamRequest(
-                     },
-                 });
-                 logPortalDebugRequest(context);
--                if (
--                    phoneApp() &&
--                    isWholeList(payload.params?.action) &&
--                    !payload.macAddress &&
--                    !payload.connectionTest
--                )
--                    return listAsItComes(
--                        `${transport.proxyUrl}/xtream`,
--                        params,
--                        transport.send
--                    ) as Observable<PwaXtreamResponse>;
-                 return transport.http.get<PwaXtreamResponse>(
-                     `${transport.proxyUrl}/xtream`,
-                     {
-@@ -211,8 +196,7 @@ export async function forwardPwaXtreamRequest(
-             // 3R-TEL-BANDEAU-RESTE-APRES-RETOUR-F5: the PC and its provider
-             // answered — a toast that said otherwise goes now.
-             dismissPassingFailureToast(transport.snackBar);
--            // Its caller alone has it: posted to the window too, a whole
--            // catalogue was copied at one go, for nobody.
-+            window.postMessage(result);
-         }
-         return result;
-     } catch (error: unknown) {
-diff --git a/apps/web/src/app/services/pwa.service.ts b/apps/web/src/app/services/pwa.service.ts
-index 190439644..6e5cd755b 100644
---- a/apps/web/src/app/services/pwa.service.ts
-+++ b/apps/web/src/app/services/pwa.service.ts
-@@ -402,7 +402,6 @@ export class PwaService extends DataService {
-         return forwardPwaXtreamRequest(
-             {
-                 http: this.http,
--                send: (url, init) => this.backendFetch(url, init),
-                 proxyUrl: this.corsProxyUrl,
-                 providerTargets: this.providerTargets,
-                 logger: this.logger,
-diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/ask-catalog-after-return.ts b/libs/portal/xtream/data-access/src/lib/stores/features/ask-catalog-after-return.ts
-index 7252ea543..2e5ee9b40 100644
---- a/libs/portal/xtream/data-access/src/lib/stores/features/ask-catalog-after-return.ts
-+++ b/libs/portal/xtream/data-access/src/lib/stores/features/ask-catalog-after-return.ts
-@@ -4,11 +4,6 @@ import {
-     NetworkStatusService,
-     type XtreamOpenCatalog,
- } from '@iptvnator/services';
 -import {
--    heavyWaits,
--    internetWorks,
--    phoneApp,
--} from '@iptvnator/shared/interfaces';
+-    keepPhoneMovedPictures,
+-    PHONE_MOVED_PICTURES,
+-    phoneMovedPictures,
+-} from '@iptvnator/shared/interfaces/moved-picture-sites';
+ import { BehaviorSubject, first, firstValueFrom } from 'rxjs';
+ import {
+     IndexedDbPwaCatalogStore,
+@@ -142,11 +137,6 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
  
- /**
-  * How long after an ask that failed the next one goes, once the network is
-@@ -35,18 +30,10 @@ type CatalogAskedAgain = Pick<
-     | 'isContentInitialized'
-     | 'portalStatus'
- > & {
--    retryContentInitialization(byItself?: boolean): Promise<void>;
-+    retryContentInitialization(): Promise<void>;
-     recheckPortal(): Promise<void>;
- };
- 
--/**
-- * Whether the whole lists nobody asked for wait for another network (the
-- * mobile app, 4.74): up to 83 MB each time, where the phone app lets what is
-- * heavy wait (4.16). His own ask, « Réessayer » or a page he opens, never does.
-- */
--export const wholeListsWait = (): boolean =>
--    phoneApp() !== null && heavyWaits();
--
- /**
-  * 3R-HORS-LIGNE-RETOUR-AUTRE-PAGE-F1 (fenêtre 1, 14 Dec 2026): the network
-  * back (`online`, as the film sheet does: detail-failure-watch.ts), a load
-@@ -63,9 +50,6 @@ export const wholeListsWait = (): boolean =>
-  * reach, and stops {@link RETURN_COUNTS_FOR_MS} after the return: one really
-  * down is left alone. Called in an injection context (the store's `onInit`),
-  * and ends with it.
-- *
-- * Where {@link wholeListsWait}, only the light ask goes: once the provider
-- * answers it, the lists wait for the phone's next network.
-  */
- export function askCatalogAfterReturn(store: CatalogAskedAgain): void {
-     const network = inject(NetworkStatusService);
-@@ -74,10 +58,6 @@ export function askCatalogAfterReturn(store: CatalogAskedAgain): void {
-     /** The newest ask while it is under way; an older one says nothing. */
-     let asking: symbol | null = null;
-     let closed = false;
--    /** The lists' own return: the network where they wait no more. */
--    let freedAt = -Infinity;
--    const sinceReturn = () =>
--        Math.min(network.sinceReturn(), performance.now() - freedAt);
- 
-     const listsMissing = () =>
-         asksCatalogAgain(store) ||
-@@ -87,8 +67,7 @@ export function askCatalogAfterReturn(store: CatalogAskedAgain): void {
- 
-     const askLater = () => {
-         if (asking || next !== undefined || !listsMissing()) return;
--        if (sinceReturn() > RETURN_COUNTS_FOR_MS) return;
--        if (wholeListsWait() && store.portalStatus?.() === 'active') return;
-+        if (network.sinceReturn() > RETURN_COUNTS_FOR_MS) return;
-         // A provider that answers, a list that fails: each ask downloads
-         // whole lists again, and the few above are enough.
-         const wait =
-@@ -105,7 +84,7 @@ export function askCatalogAfterReturn(store: CatalogAskedAgain): void {
-         next = undefined;
-         try {
-             await (asksCatalogAgain(store)
--                ? store.retryContentInitialization(true)
-+                ? store.retryContentInitialization()
-                 : store.recheckPortal());
-         } catch {
-             // Said by the store itself; the next ask is what matters here.
-@@ -120,20 +99,7 @@ export function askCatalogAfterReturn(store: CatalogAskedAgain): void {
-         void ask();
-     };
- 
--    // From the 4G to the Wi-Fi, the browser was « online » all along.
--    let waited = wholeListsWait();
--    const heard = (event: Event) => {
--        if ((event as CustomEvent).detail?.order !== 'network') return;
--        if (wholeListsWait()) waited = true;
--        else if (waited && internetWorks()) {
--            waited = false;
--            freedAt = performance.now();
--            returned();
--        }
--    };
--
-     window.addEventListener('online', returned);
--    window.addEventListener('aurora:app', heard);
-     // The load the return cut: nothing was to ask again yet at « online ».
-     effect(() => {
-         if (listsMissing()) untracked(askLater);
-@@ -142,6 +108,5 @@ export function askCatalogAfterReturn(store: CatalogAskedAgain): void {
-         // What waits, or ends after this, asks nothing more.
-         closed = true;
-         window.removeEventListener('online', returned);
--        window.removeEventListener('aurora:app', heard);
-     });
- }
-diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts
-index 1bd7c377b..008e0712b 100644
---- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts
-+++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts
-@@ -537,117 +537,6 @@ describe('withContent retry of a load that failed after some types', () => {
-             }
-         });
- 
--        // 4.74 (the mobile app): up to 83 MB at each of those asks, on a
--        // network where what is heavy waits (4.16).
--        describe('in the phone app, where what is heavy waits', () => {
--            const phone = window as unknown as { AuroraPhone?: unknown };
--            const says = (waits: boolean, state = 'internet') => {
--                phone.AuroraPhone = {
--                    tell: () => undefined,
--                    network: {
--                        state,
--                        counted: waits,
--                        abroad: false,
--                        saving: false,
--                        waits,
--                    },
--                };
--                window.dispatchEvent(
--                    new CustomEvent('aurora:app', {
--                        detail: { order: 'network' },
--                    })
--                );
--            };
--            let onLine: jest.SpyInstance;
--            const blink = async () => {
--                jest.useFakeTimers();
--                onLine.mockReturnValue(false);
--                window.dispatchEvent(new Event('offline'));
--                onLine.mockReturnValue(true);
--                online();
--                await jest.advanceTimersByTimeAsync(60_000);
--            };
--
--            beforeEach(() => {
--                onLine = jest.spyOn(navigator, 'onLine', 'get');
--                says(true);
--            });
--
--            afterEach(() => {
--                delete phone.AuroraPhone;
--                onLine.mockRestore();
--                jest.useRealTimers();
--            });
--
--            it('asks only whether the provider answers, then loads by itself on the next free network', async () => {
--                await failAfterTheFilms();
--                seriesFails = false;
--                checkPortalStatusMock.mockResolvedValueOnce('unavailable');
--
--                // Out of reach, then it answers: one second later, no more.
--                await blink();
--                expect(checkPortalStatusMock).toHaveBeenCalledTimes(2);
--                expect(store.contentInitBlockReason()).toBe('error');
--                expect(askedContent()).toEqual([]);
--
--                // No network at all is not a free one, nor one not proven yet.
--                says(false, 'none');
--                says(false, 'unproven');
--                await jest.advanceTimersByTimeAsync(2 * RETURN_COUNTS_FOR_MS);
--                expect(checkPortalStatusMock).toHaveBeenCalledTimes(2);
--
--                // Home, long after: the first ask lost, the next one goes.
--                checkPortalStatusMock.mockResolvedValueOnce('unavailable');
--                says(false);
--                await jest.advanceTimersByTimeAsync(0);
--                expect(checkPortalStatusMock).toHaveBeenCalledTimes(3);
--                expect(askedContent()).toEqual([]);
--                await jest.advanceTimersByTimeAsync(2_000);
--                expect(checkPortalStatusMock).toHaveBeenCalledTimes(4);
--                expect(askedContent()).toEqual(['series']);
--                expect(store.serialStreams()).toEqual(SERIES);
--                expect(store.contentInitBlockReason()).toBeNull();
--            });
--
--            it('loads what he asks for himself', async () => {
--                await failAfterTheFilms();
--                seriesFails = false;
--
--                await store.retryContentInitialization();
--
--                expect(askedContent()).toEqual(['series']);
--                expect(store.contentInitBlockReason()).toBeNull();
--            });
--
--            it('shows at once the lists the phone keeps', async () => {
--                await failAfterTheFilms();
--                seriesFails = false;
--                dataSource.hasContent.mockResolvedValue(true);
--                dataSource.hasCategories.mockResolvedValue(true);
--
--                await blink();
--
--                expect(store.contentLoadStateByType().series).toBe('ready');
--                expect(checkPortalStatusMock).toHaveBeenCalledTimes(1);
--            });
--
--            it('beside saved lists, only says that the provider is back', async () => {
--                dataSource.getCachedContent.mockResolvedValue(LIVE);
--                await store.hydrateCachedContent('live');
--                checkPortalStatusMock.mockResolvedValue('unavailable');
--                await store.checkPortalStatus();
--                checkPortalStatusMock.mockResolvedValue('active');
--
--                await blink();
--
--                expect(checkPortalStatusMock).toHaveBeenCalledTimes(2);
--                expect(store.portalStatus()).toBe('active');
--                expect(askedContent()).toEqual([]);
--                expect(store.contentLoadStateByType().live).toBe('ready');
--                expect(store.contentInitBlockReason()).toBeNull();
--            });
+     beforeEach(async () => {
+         localStorage.clear();
+-        // Searched today: only the test of 4.66 looks for these sites.
+-        keepPhoneMovedPictures(localStorage, ACCOUNT, {
+-            at: Date.now(),
+-            sites: {},
 -        });
+         await prepareSourceConnection();
+         apiService = { getStreams: jest.fn(), getCategories: jest.fn() };
+         fake = fakeIndexedDb();
+@@ -165,7 +155,6 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
+         jest.useRealTimers();
+         delete phone.AuroraPhone;
+         delete (navigator as { connection?: unknown }).connection;
+-        delete (globalThis as { fetch?: unknown }).fetch;
+         await settle();
+         http.verify();
+         localStorage.clear();
+@@ -776,7 +765,6 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
+             heardIn(id).map((name) => localStorage.getItem(name));
+         for (const id of [ACCOUNT, 'another-account']) {
+             for (const name of heardIn(id)) localStorage.setItem(name, '{}');
+-            keepPhoneMovedPictures(localStorage, id, { at: 1, sites: {} });
+             keepPhoneCategories(localStorage, id, 'movies', choices);
+             const matchKey = `title:${id}`;
+             keepPhoneSourcePin(
+@@ -805,105 +793,6 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
+         );
+         expect(heardLeft(ACCOUNT)).toEqual([null, null]);
+         expect(heardLeft('another-account')).toEqual(['{}', '{}']);
+-        expect(Object.keys(phoneMovedPictures(localStorage))).toEqual([
+-            'another-account',
+-        ]);
+-    });
 -
-         it('asks nothing while nothing failed', async () => {
-             online();
-             await new Promise((resolve) => setTimeout(resolve, 0));
-diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
-index dffe10727..2b9de200a 100644
---- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
-+++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
-@@ -52,10 +52,7 @@ import {
- } from '../../xtream-state';
- import { readChannelNamesAhead } from '../../streaming-platforms.util';
- import { lacksAlsoInFrenchCategory } from './also-in-french-after-import';
--import {
--    askCatalogAfterReturn,
--    wholeListsWait,
--} from './ask-catalog-after-return';
-+import { askCatalogAfterReturn } from './ask-catalog-after-return';
- import { keepUnchangedRows } from './keep-unchanged-rows.util';
- import { readWithOneRetry } from './xtream-read-with-one-retry';
- 
-@@ -569,25 +566,6 @@ export function withContent() {
-                 return hasCategories && hasContent;
-             };
- 
--            /**
--             * Whether a load nobody asked for is to wait (4.74): one list at
--             * least would come whole from the provider. Those on hand show at
--             * once, on any network.
--             */
--            const loadWaits = async (playlistId: string): Promise<boolean> => {
--                if (!wholeListsWait()) return false;
--                for (const type of importTypes) {
--                    if (
--                        isEnabled(type) &&
--                        store.contentLoadStateByType()[type] !== 'ready' &&
--                        !(await hasCachedContentForType(playlistId, type))
--                    ) {
--                        return true;
--                    }
--                }
--                return false;
--            };
+-    // 4.66 — at Hugo's, 7 332 channels keep their letters on the phone: the
+-    // site of their logos moved (idea 55, `moved-pictures.spec` on the PC).
+-    it('the picture sites that moved are looked for behind them, once a day, never under a film nor on mobile data (4.66)', async () => {
+-        const OLD = 'http://old.invalid';
+-        const NEW = 'http://new.invalid:8080';
+-        const answering = new Set([NEW]);
+-        const asked = jest.fn(async (address: string) => {
+-            if (!answering.has(new URL(address).origin))
+-                throw new TypeError('Failed to fetch');
+-        });
+-        (globalThis as { fetch?: unknown }).fetch = asked;
+-        // jsdom loads no picture. Only the new site holds these; and a
+-        // question never goes by `src`, which the page sends elsewhere.
+-        const picture = jest
+-            .spyOn(HTMLImageElement.prototype, 'setAttributeNode')
+-            .mockImplementation(function (this: HTMLImageElement, { value }) {
+-                const held =
+-                    value.startsWith(NEW) && !value.includes('no-such');
+-                setTimeout(() =>
+-                    this.dispatchEvent(new Event(held ? 'load' : 'error'))
+-                );
+-                return null;
+-            });
+-        const from = (site: string) =>
+-            films(60).map((row, index) => {
+-                const address = `${site}/l/${index}.png`;
+-                return { ...row, stream_icon: address, cover: address };
+-            });
+-        localStorage.removeItem(PHONE_MOVED_PICTURES);
+-        const other = { at: 1, sites: {} };
+-        keepPhoneMovedPictures(localStorage, 'another-account', other);
+-        const found = () => phoneMovedPictures(localStorage)[ACCOUNT];
 -
-             const hasCachedContentForScope = async (
-                 playlistId: string,
-                 scope?: XtreamCachedContentScope | null
-@@ -2155,10 +2133,7 @@ export function withContent() {
-                     warmContentPrefetch = null;
-                 },
- 
--                /** `byItself`: nobody pressed « Réessayer ». */
--                async retryContentInitialization(
--                    byItself = false
--                ): Promise<void> {
-+                async retryContentInitialization(): Promise<void> {
-                     // FIRST, before the status check below: that check is the
-                     // one request a tripped connectivity guard would fast-fail,
-                     // and its 'unavailable' verdict returns early — so a reset
-@@ -2200,21 +2175,6 @@ export function withContent() {
-                         return;
-                     }
- 
--                    if (byItself && ctx && (await loadWaits(ctx.playlistId))) {
--                        // It answers: no longer « out of reach », unless he
--                        // pressed « Réessayer » or left meanwhile.
--                        if (
--                            store.contentInitBlockReason() === 'unavailable' &&
--                            getCredentialsFromStore()?.playlistId ===
--                                ctx.playlistId
--                        ) {
--                            patchState(store, {
--                                contentInitBlockReason: 'error',
--                            });
--                        }
--                        return;
--                    }
+-        jest.useFakeTimers();
+-        const film = new BehaviorSubject(true);
+-        newPage(
+-            async () =>
+-                void (await firstValueFrom(film.pipe(first((on) => !on))))
+-        );
+-        const comes = async (
+-            type: 'live' | 'movie' | 'series',
+-            site: string
+-        ) => {
+-            providerGives(from(site));
+-            await timed(dataSource.getContent(ACCOUNT, credentials, type));
+-        };
+-        await comes('live', NEW);
+-        await comes('movie', OLD);
+-        await pass(UNTOUCHED_MS * 3);
+-        expect(asked).not.toHaveBeenCalled();
+-        film.next(false);
+-        await pass(UNTOUCHED_MS * 3);
+-        // The series are not here: searched again as soon as they come.
+-        expect(found()).toEqual({ at: 0, sites: { [OLD]: NEW } });
+-        await comes('series', OLD);
+-        await pass(UNTOUCHED_MS * 3);
+-        expect(found()).toEqual({
+-            at: expect.any(Number),
+-            sites: { [OLD]: NEW },
+-        });
+-        expect(found().at).toBeGreaterThan(0);
 -
-                     patchState(store, {
-                         contentInitBlockReason: null,
-                         isContentInitialized: false,
-@@ -2250,7 +2210,6 @@ export function withContent() {
-                     );
-                     if (
-                         (await portal.checkPortalStatus?.()) === 'active' &&
--                        !(await loadWaits(ctx.playlistId)) &&
-                         getCredentialsFromStore()?.playlistId === ctx.playlistId
-                     ) {
-                         await runContentInitialization();
+-        const askedWhenOpened = async () => {
+-            asked.mockClear();
+-            newPage();
+-            await timed(movies());
+-            await pass(UNTOUCHED_MS * 3);
+-            return asked.mock.calls.length > 0;
+-        };
+-        expect(await askedWhenOpened()).toBe(false);
+-        jest.setSystemTime(Date.now() + PROVIDER_LISTS_DAY_MS);
+-        const network = { type: 'cellular' };
+-        Object.defineProperty(navigator, 'connection', {
+-            configurable: true,
+-            value: network,
+-        });
+-        expect(await askedWhenOpened()).toBe(false);
+-
+-        // Nothing answers: that proves nothing, and is no search.
+-        network.type = 'wifi';
+-        answering.clear();
+-        const { at } = found();
+-        expect(await askedWhenOpened()).toBe(true);
+-        expect(found()).toEqual({ at, sites: { [OLD]: NEW } });
+-
+-        // The old site is back: its pictures are its own again.
+-        answering.add(NEW).add(OLD);
+-        expect(await askedWhenOpened()).toBe(true);
+-        expect(found().sites).toEqual({});
+-        expect(found().at).toBeGreaterThan(at);
+-        expect(phoneMovedPictures(localStorage)['another-account']).toEqual(
+-            other
+-        );
+-        picture.mockRestore();
+     });
+ 
+     it('the app’s database takes them behind: nothing plays nor touches, a film stops it, new ones follow, an account that leaves goes with them (4.12)', async () => {
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
+index bd0903e43..45919efca 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
+@@ -7,7 +7,6 @@ import {
+     type AuroraCatalogType,
+     type XtreamCategory,
+ } from '@iptvnator/shared/interfaces';
+-import { keepPhoneMovedPictures } from '@iptvnator/shared/interfaces/moved-picture-sites';
+ import type { XtreamCredentials } from '../services/xtream-api.service';
+ import { forgetInTheBase, keepInTheBase } from './provider-catalog-base';
+ import {
+@@ -33,7 +32,6 @@ import {
+ import { sameAsKept } from './provider-catalog-same';
+ import { refuseShorter } from './provider-catalog-shorter';
+ import { forgetHeardTitles } from './provider-heard-rows';
+-import { searchMovedPictures } from './provider-moved-pictures';
+ import type { XtreamCachedContentItem } from './pwa-cached-content';
+ import {
+     PWA_CATALOG_OBJECT_STORE,
+@@ -140,18 +138,6 @@ function follow(
+     following.lists.set(keyOf(lists.playlistId, lists.type), lists);
+     void askDueAgain(owner, store, following);
+     void keepInTheBase(owner, lists.playlistId, lists.type);
+-    lookForMovedPictures(owner, store, lists.playlistId);
+-}
+-
+-/** 4.66, behind what they show; whatever fails, the next lists search again. */
+-function lookForMovedPictures(
+-    owner: ProviderListsOwner,
+-    store: PwaCatalogStore,
+-    playlistId: string
+-): void {
+-    searchMovedPictures(owner, playlistId, (type, take) =>
+-        readProviderLists(owner, store, playlistId, type, take)
+-    ).catch(() => undefined);
+ }
+ 
+ /** One list after the other, each tried once: a failure waits for the next time. */
+@@ -256,7 +242,6 @@ export function askProviderLists(
+             return null;
+         if (followed) followed.savedAt = Date.now();
+         void keepInTheBase(owner, playlistId, type);
+-        lookForMovedPictures(owner, store, playlistId);
+         const items = normalizePwaCatalogContent(rows, type);
+         // Left by the session meanwhile: its next opening reads them.
+         if (owner.contentCache.has(`${playlistId}-${type}-content`))
+@@ -383,8 +368,8 @@ export async function keepProviderLists(
+ 
+ /**
+  * An account that leaves takes its lists with it, his categories (4.5) and the
+- * copies he pinned there (4.34), the titles heard in it, by his PCs (4.7) and
+- * by this phone (4.8), and its picture sites that moved (4.66).
++ * copies he pinned there (4.34), and the titles heard in it, by his PCs (4.7)
++ * and by this phone (4.8).
+  */
+ export async function forgetProviderLists(
+     owner: ProviderListsOwner,
+@@ -395,7 +380,6 @@ export async function forgetProviderLists(
+     forgetPhoneCategories(storage, playlistId);
+     forgetPhoneSourcePins(storage, playlistId);
+     forgetHeardTitles(playlistId);
+-    keepPhoneMovedPictures(storage, playlistId, null);
+     // Behind: its titles leave the app's database one lot after the other.
+     void forgetInTheBase(playlistId);
+     const following = followings.get(owner);

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-moved-pictures.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-moved-pictures.ts
+index 3247f8a81..7e36c5aa9 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-moved-pictures.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-moved-pictures.ts
+@@ -65,7 +65,7 @@ export async function searchMovedPictures(
+         );
+         // Nothing at all answered: the network, not the sites. And the account
+         // may have left meanwhile.
+-        if (answered && (await owner.getPlaylist(playlistId)))
++        if (answered || (await owner.getPlaylist(playlistId)))
+             keepPhoneMovedPictures(localStorage, playlistId, {
+                 // Lists still on their way: searched again once they are here.
+                 at: whole ? Date.now() : 0,

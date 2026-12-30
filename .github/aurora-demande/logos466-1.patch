@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-moved-pictures.ts b/apps/web/src/app/phone-moved-pictures.ts
+index e82748a05..6214a7e4d 100644
+--- a/apps/web/src/app/phone-moved-pictures.ts
++++ b/apps/web/src/app/phone-moved-pictures.ts
+@@ -28,7 +28,7 @@ export function showMovedPictures(page: Page): void {
+         );
+         if (redirected || Object.keys(moved).length === 0) return;
+         redirected = true;
+-        redirectImages(page.HTMLImageElement.prototype);
++        
+         redirectBackgrounds(page.CSSStyleDeclaration.prototype);
+     };
+     follow();

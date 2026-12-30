@@ -21,6 +21,11 @@ import {
     type KeptHead,
     type Playlist,
 } from '@iptvnator/shared/interfaces';
+import {
+    keepPhoneMovedPictures,
+    PHONE_MOVED_PICTURES,
+    phoneMovedPictures,
+} from '@iptvnator/shared/interfaces/moved-picture-sites';
 import { BehaviorSubject, first, firstValueFrom } from 'rxjs';
 import {
     IndexedDbPwaCatalogStore,
@@ -137,6 +142,11 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
 
     beforeEach(async () => {
         localStorage.clear();
+        // Searched today: only the test of 4.66 looks for these sites.
+        keepPhoneMovedPictures(localStorage, ACCOUNT, {
+            at: Date.now(),
+            sites: {},
+        });
         await prepareSourceConnection();
         apiService = { getStreams: jest.fn(), getCategories: jest.fn() };
         fake = fakeIndexedDb();
@@ -155,6 +165,7 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
         jest.useRealTimers();
         delete phone.AuroraPhone;
         delete (navigator as { connection?: unknown }).connection;
+        delete (globalThis as { fetch?: unknown }).fetch;
         await settle();
         http.verify();
         localStorage.clear();
@@ -765,6 +776,7 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
             heardIn(id).map((name) => localStorage.getItem(name));
         for (const id of [ACCOUNT, 'another-account']) {
             for (const name of heardIn(id)) localStorage.setItem(name, '{}');
+            keepPhoneMovedPictures(localStorage, id, { at: 1, sites: {} });
             keepPhoneCategories(localStorage, id, 'movies', choices);
             const matchKey = `title:${id}`;
             keepPhoneSourcePin(
@@ -793,6 +805,105 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
         );
         expect(heardLeft(ACCOUNT)).toEqual([null, null]);
         expect(heardLeft('another-account')).toEqual(['{}', '{}']);
+        expect(Object.keys(phoneMovedPictures(localStorage))).toEqual([
+            'another-account',
+        ]);
+    });
+
+    // 4.66 — at Hugo's, 7 332 channels keep their letters on the phone: the
+    // site of their logos moved (idea 55, `moved-pictures.spec` on the PC).
+    it('the picture sites that moved are looked for behind them, once a day, never under a film nor on mobile data (4.66)', async () => {
+        const OLD = 'http://old.invalid';
+        const NEW = 'http://new.invalid:8080';
+        const answering = new Set([NEW]);
+        const asked = jest.fn(async (address: string) => {
+            if (!answering.has(new URL(address).origin))
+                throw new TypeError('Failed to fetch');
+        });
+        (globalThis as { fetch?: unknown }).fetch = asked;
+        // jsdom loads no picture. Only the new site holds these; and a
+        // question never goes by `src`, which the page sends elsewhere.
+        const picture = jest
+            .spyOn(HTMLImageElement.prototype, 'setAttributeNode')
+            .mockImplementation(function (this: HTMLImageElement, { value }) {
+                const held =
+                    value.startsWith(NEW) && !value.includes('no-such');
+                setTimeout(() =>
+                    this.dispatchEvent(new Event(held ? 'load' : 'error'))
+                );
+                return null;
+            });
+        const from = (site: string) =>
+            films(60).map((row, index) => {
+                const address = `${site}/l/${index}.png`;
+                return { ...row, stream_icon: address, cover: address };
+            });
+        localStorage.removeItem(PHONE_MOVED_PICTURES);
+        const other = { at: 1, sites: {} };
+        keepPhoneMovedPictures(localStorage, 'another-account', other);
+        const found = () => phoneMovedPictures(localStorage)[ACCOUNT];
+
+        jest.useFakeTimers();
+        const film = new BehaviorSubject(true);
+        newPage(
+            async () =>
+                void (await firstValueFrom(film.pipe(first((on) => !on))))
+        );
+        const comes = async (
+            type: 'live' | 'movie' | 'series',
+            site: string
+        ) => {
+            providerGives(from(site));
+            await timed(dataSource.getContent(ACCOUNT, credentials, type));
+        };
+        await comes('live', NEW);
+        await comes('movie', OLD);
+        await pass(UNTOUCHED_MS * 3);
+        expect(asked).not.toHaveBeenCalled();
+        film.next(false);
+        await pass(UNTOUCHED_MS * 3);
+        // The series are not here: searched again as soon as they come.
+        expect(found()).toEqual({ at: 0, sites: { [OLD]: NEW } });
+        await comes('series', OLD);
+        await pass(UNTOUCHED_MS * 3);
+        expect(found()).toEqual({
+            at: expect.any(Number),
+            sites: { [OLD]: NEW },
+        });
+        expect(found().at).toBeGreaterThan(0);
+
+        const askedWhenOpened = async () => {
+            asked.mockClear();
+            newPage();
+            await timed(movies());
+            await pass(UNTOUCHED_MS * 3);
+            return asked.mock.calls.length > 0;
+        };
+        expect(await askedWhenOpened()).toBe(false);
+        jest.setSystemTime(Date.now() + PROVIDER_LISTS_DAY_MS);
+        const network = { type: 'cellular' };
+        Object.defineProperty(navigator, 'connection', {
+            configurable: true,
+            value: network,
+        });
+        expect(await askedWhenOpened()).toBe(false);
+
+        // Nothing answers: that proves nothing, and is no search.
+        network.type = 'wifi';
+        answering.clear();
+        const { at } = found();
+        expect(await askedWhenOpened()).toBe(true);
+        expect(found()).toEqual({ at, sites: { [OLD]: NEW } });
+
+        // The old site is back: its pictures are its own again.
+        answering.add(NEW).add(OLD);
+        expect(await askedWhenOpened()).toBe(true);
+        expect(found().sites).toEqual({});
+        expect(found().at).toBeGreaterThan(at);
+        expect(phoneMovedPictures(localStorage)['another-account']).toEqual(
+            other
+        );
+        picture.mockRestore();
     });
 
     it('the app’s database takes them behind: nothing plays nor touches, a film stops it, new ones follow, an account that leaves goes with them (4.12)', async () => {

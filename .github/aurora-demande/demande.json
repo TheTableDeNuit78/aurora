@@ -1,118 +1,149 @@
 {
- "source": "68375546e14d73099ffd23d081c8c0181643d7d1",
+ "source": "eddfe42c95abc80b154eaeafe660d27a4cac9a03",
  "lots": [
   "commit",
-  "pwa-xtream-cancellation.spec.ts",
-  "pwa-xtream-request.spec.ts",
-  "pwa-xtream-long-download.spec.ts",
-  "pwa.service.spec.ts",
-  "provider-target-client.spec.ts",
-  "phone-worker.spec.ts",
-  "xtream-catalog-sync.sqlite.spec.ts",
+  "moved-pictures.spec.ts",
+  "media-redemand-gate.spec.ts",
+  "cast.service.spec.ts",
+  "cast.events.spec.ts",
+  "download-kept-artwork.spec.ts",
+  "deferred-events.spec.ts",
+  "provider-catalog-kept.spec.ts",
+  "phone-moved-pictures.spec.ts",
+  "phone-copy.spec.ts",
   "fausses.cjs",
   "e2e.json"
  ],
- "base": "f9eae36e56e7028941c5e924df76834e5c84049e",
+ "base": "991bf9655fb3996d8acd55e78024ce9b95739b12",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-chargement-coupe.e2e.ts",
+   "e2e": "apps/web-e2e/src/aurora-telephone-chaines.e2e.ts",
    "sorte": "web",
-   "telephone": false
+   "telephone": false,
+   "machine": 1,
+   "captures": "apres",
+   "images": [
+    "tel-logos-demenages-apres.png"
+   ]
   },
   {
-   "e2e": "apps/web-e2e/src/aurora-hors-ligne.e2e.ts",
+   "e2e": "apps/web-e2e/src/aurora-telephone-accueil.e2e.ts",
    "sorte": "web",
    "telephone": false
   }
  ],
- "fausses": [],
+ "fausses": [
+  {
+   "id": "avant-logos",
+   "e2e": "apps/web-e2e/src/aurora-telephone-chaines.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 1,
+   "nom": "l'écran d'avant, pour son image : l'essai y tombe exprès",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-chaines.e2e.ts",
+    "de": 259,
+    "a": 262
+   },
+   "captures": "avant",
+   "images": [
+    "tel-logos-demenages-avant.png"
+   ]
+  }
+ ],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/database/operations/xtream-catalog-sync.sqlite.spec.ts",
-   "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts",
-   "apps/web/src/app/services/provider-target-client.spec.ts",
-   "apps/web/src/app/services/pwa-xtream-cancellation.spec.ts",
-   "apps/web/src/app/services/pwa-xtream-long-download.spec.ts",
-   "apps/web/src/app/services/pwa-xtream-request.spec.ts",
-   "apps/web/src/app/services/pwa.service.spec.ts"
+   "apps/electron-backend/src/app/events/cast.events.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-kept-artwork.spec.ts",
+   "apps/electron-backend/src/app/services/cast/cast.service.spec.ts",
+   "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts",
+   "apps/electron-backend/src/app/services/moved-pictures.spec.ts",
+   "apps/electron-backend/src/app/startup/deferred-events.spec.ts",
+   "apps/web/src/app/phone-copy.spec.ts",
+   "apps/web/src/app/phone-moved-pictures.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
   ],
   "fausses": [
    {
-    "id": "listes413-1",
+    "id": "logos466-1",
     "specs": [
-     "apps/web/src/app/services/pwa-xtream-cancellation.spec.ts"
+     "apps/web/src/app/phone-moved-pictures.spec.ts"
     ],
-    "tombe": "gives every row, and never parses a long text at one go",
-    "dit": "la liste lue d un bloc, comme avant"
+    "tombe": "leaves the page as it is while no site moved",
+    "dit": "l image reste demandee a l ancien site"
    },
    {
-    "id": "listes413-2",
+    "id": "logos466-2",
     "specs": [
-     "apps/web/src/app/services/pwa-xtream-cancellation.spec.ts"
+     "apps/web/src/app/phone-moved-pictures.spec.ts"
     ],
-    "tombe": "says of anything but a list what a browser says",
-    "dit": "un refus coupe en route"
+    "tombe": "leaves the page as it is while no site moved",
+    "dit": "la page relit la nouvelle adresse"
    },
    {
-    "id": "listes413-3",
+    "id": "logos466-3",
     "specs": [
-     "apps/web/src/app/services/pwa-xtream-cancellation.spec.ts"
+     "apps/web/src/app/phone-moved-pictures.spec.ts"
     ],
-    "tombe": "never gives half a list for a whole one",
-    "dit": "une liste coupee sans le dire"
+    "tombe": "leaves the page as it is while no site moved",
+    "dit": "le fond flou reste demande a l ancien site"
    },
    {
-    "id": "listes413-4",
+    "id": "logos466-4",
     "specs": [
-     "apps/web/src/app/services/pwa-xtream-cancellation.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
     ],
-    "tombe": "stops the download once nobody waits for it",
-    "dit": "le telechargement continue pour personne"
+    "tombe": "the picture sites that moved are looked for behind them",
+    "dit": "la question passe par la nouvelle adresse"
    },
    {
-    "id": "listes413-5",
+    "id": "logos466-5",
     "specs": [
-     "apps/web/src/app/services/pwa-xtream-cancellation.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
     ],
-    "tombe": "asks again where the server forgot the address",
-    "dit": "l adresse oubliee par le serveur n est plus redonnee"
+    "tombe": "the picture sites that moved are looked for behind them",
+    "dit": "cherches aussi sur les donnees du telephone"
    },
    {
-    "id": "listes413-6",
+    "id": "logos466-6",
     "specs": [
-     "apps/web/src/app/services/pwa-xtream-cancellation.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
     ],
-    "tombe": "lets the screen move between two pieces (hidden: false)",
-    "dit": "l ecran arrete pendant toute la liste"
+    "tombe": "the picture sites that moved are looked for behind them",
+    "dit": "une recherche sans toutes les listes compte pour le jour"
    },
    {
-    "id": "listes413-7",
+    "id": "logos466-7",
     "specs": [
-     "apps/web/src/app/services/pwa-xtream-cancellation.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
     ],
-    "tombe": "lets the screen move between two pieces (hidden: true)",
-    "dit": "cachee, la page attend quand meme"
+    "tombe": "the picture sites that moved are looked for behind them",
+    "dit": "rien ne repond, et tout est a refaire demain"
+   },
+   {
+    "id": "logos466-8",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+    ],
+    "tombe": "a deleted account takes its lists",
+    "dit": "un compte qui part laisse ses sites"
    }
   ],
   "formes": [
-   "apps/electron-backend/src/app/database/operations/testing/xtream-catalog-sync-devices.ts",
-   "apps/electron-backend/src/app/workers/phone/phone-catalog-update.ts",
-   "apps/electron-backend/src/app/workers/phone/phone-kept-lists.ts",
-   "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts",
-   "apps/web/src/app/services/electron.service.offline-toast.spec.ts",
-   "apps/web/src/app/services/electron.service.spec.ts",
-   "apps/web/src/app/services/electron.service.ts",
-   "apps/web/src/app/services/phone-xtream-list.ts",
-   "apps/web/src/app/services/pwa-xtream-cancellation.spec.ts",
-   "apps/web/src/app/services/pwa-xtream-long-download.spec.ts",
-   "apps/web/src/app/services/pwa-xtream-request.spec.ts",
-   "apps/web/src/app/services/pwa-xtream-request.ts",
-   "apps/web/src/app/services/pwa.service.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/ask-catalog-after-return.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts",
-   "libs/shared/interfaces/src/lib/phone-list-reader.ts"
+   "apps/electron-backend/build-worker.js",
+   "apps/electron-backend/src/app/database/operations/picture-sites.operations.ts",
+   "apps/electron-backend/src/app/services/moved-pictures.instance.ts",
+   "apps/electron-backend/src/app/services/moved-pictures.ts",
+   "apps/web-e2e/src/aurora-telephone-chaines.e2e.ts",
+   "apps/web/src/app/phone-copy.ts",
+   "apps/web/src/app/phone-moved-pictures.spec.ts",
+   "apps/web/src/app/phone-moved-pictures.ts",
+   "apps/web/src/main.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-moved-pictures.ts",
+   "libs/shared/interfaces/src/lib/moved-picture-sites.ts"
   ]
  }
 }

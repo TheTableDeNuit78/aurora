@@ -7,6 +7,7 @@ import {
     type AuroraCatalogType,
     type XtreamCategory,
 } from '@iptvnator/shared/interfaces';
+import { keepPhoneMovedPictures } from '@iptvnator/shared/interfaces/moved-picture-sites';
 import type { XtreamCredentials } from '../services/xtream-api.service';
 import { forgetInTheBase, keepInTheBase } from './provider-catalog-base';
 import {
@@ -32,6 +33,7 @@ import {
 import { sameAsKept } from './provider-catalog-same';
 import { refuseShorter } from './provider-catalog-shorter';
 import { forgetHeardTitles } from './provider-heard-rows';
+import { searchMovedPictures } from './provider-moved-pictures';
 import type { XtreamCachedContentItem } from './pwa-cached-content';
 import {
     PWA_CATALOG_OBJECT_STORE,
@@ -138,6 +140,18 @@ function follow(
     following.lists.set(keyOf(lists.playlistId, lists.type), lists);
     void askDueAgain(owner, store, following);
     void keepInTheBase(owner, lists.playlistId, lists.type);
+    lookForMovedPictures(owner, store, lists.playlistId);
+}
+
+/** 4.66, behind what they show; whatever fails, the next lists search again. */
+function lookForMovedPictures(
+    owner: ProviderListsOwner,
+    store: PwaCatalogStore,
+    playlistId: string
+): void {
+    searchMovedPictures(owner, playlistId, (type, take) =>
+        readProviderLists(owner, store, playlistId, type, take)
+    ).catch(() => undefined);
 }
 
 /** One list after the other, each tried once: a failure waits for the next time. */
@@ -242,6 +256,7 @@ export function askProviderLists(
             return null;
         if (followed) followed.savedAt = Date.now();
         void keepInTheBase(owner, playlistId, type);
+        lookForMovedPictures(owner, store, playlistId);
         const items = normalizePwaCatalogContent(rows, type);
         // Left by the session meanwhile: its next opening reads them.
         if (owner.contentCache.has(`${playlistId}-${type}-content`))
@@ -368,8 +383,8 @@ export async function keepProviderLists(
 
 /**
  * An account that leaves takes its lists with it, his categories (4.5) and the
- * copies he pinned there (4.34), and the titles heard in it, by his PCs (4.7)
- * and by this phone (4.8).
+ * copies he pinned there (4.34), the titles heard in it, by his PCs (4.7) and
+ * by this phone (4.8), and its picture sites that moved (4.66).
  */
 export async function forgetProviderLists(
     owner: ProviderListsOwner,
@@ -380,6 +395,7 @@ export async function forgetProviderLists(
     forgetPhoneCategories(storage, playlistId);
     forgetPhoneSourcePins(storage, playlistId);
     forgetHeardTitles(playlistId);
+    keepPhoneMovedPictures(storage, playlistId, null);
     // Behind: its titles leave the app's database one lot after the other.
     void forgetInTheBase(playlistId);
     const following = followings.get(owner);
