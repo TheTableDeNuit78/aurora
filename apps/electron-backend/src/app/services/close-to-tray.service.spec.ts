@@ -433,7 +433,9 @@ describe('close to tray', () => {
                 beforeQuit,
                 endWait: async () => {
                     lastSecond();
-                    await new Promise<void>((done) => setImmediate(done));
+                    // The wait's reaction, then the task the quit starts in.
+                    for (let task = 0; task < 2; task++)
+                        await new Promise<void>((done) => setImmediate(done));
                 },
             };
         }
