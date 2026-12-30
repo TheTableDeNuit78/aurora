@@ -1,1984 +1,920 @@
-diff --git a/apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts b/apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts
-index 5a7c53b4d..79e6616ce 100644
---- a/apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts
-@@ -1,5 +1,4 @@
- import type { Locator, Page } from '@playwright/test';
--import { pictureForCase } from './case-picture.helpers';
- import { expect, test } from './fixtures';
- import { chainesQuiJouent } from './live-channels-playing.fixture';
- import { configureMockProviderBackend } from './provider-target-route';
-@@ -114,34 +113,6 @@ async function changerDeChaine(
-     }).toPass({ timeout: 15_000 });
- }
- 
--/**
-- * Un vrai doigt qui glisse sur l'image, par ces points (fractions de sa
-- * largeur) ; `tenu` se vérifie le doigt encore posé, avant qu'il se ramène.
-- */
--async function glisser(
--    page: Page,
--    [depart, ...points]: readonly number[],
--    tenu?: () => Promise<void>,
--    ramene: readonly number[] = []
--): Promise<void> {
--    const b = await boite(lecteur(page).locator('video'));
--    const doigt = await page.context().newCDPSession(page);
--    const envoyer = (type: 'touchStart' | 'touchMove', x: number) =>
--        doigt.send('Input.dispatchTouchEvent', {
--            type,
--            touchPoints: [{ x: b.x + b.width * x, y: b.y + b.height * 0.3 }],
--        });
--    await envoyer('touchStart', depart);
--    for (const x of points) await envoyer('touchMove', x);
--    await tenu?.();
--    for (const x of ramene) await envoyer('touchMove', x);
--    await doigt.send('Input.dispatchTouchEvent', {
--        type: 'touchEnd',
--        touchPoints: [],
--    });
--    await doigt.detach();
--}
--
- /** Les boutons du mini : montrés d'un toucher s'ils ne le sont pas. */
- async function boutonDuMini(page: Page, testId: string): Promise<Locator> {
-     const bouton = page.locator(`[data-testid="${testId}"]`);
-@@ -366,41 +337,11 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
-             const jouee = await nom.innerText();
-             await changerDeChaine(page, 'after');
-             await expect(nom).not.toHaveText(jouee);
--            const suivante = await nom.innerText();
-             await toutLEcran(page, DEBOUT);
-             await expect(page.locator('video')).toHaveCount(1);
-             await changerDeChaine(page, 'before');
-             await expect(nom).toHaveText(jouee);
- 
--            // Le doigt glissé (4.25, C720 A) : avant de lâcher, le nom de la
--            // chaîne visée et son émission, ceux de sa tuile, sur une ligne ;
--            // ramené, il ne change rien.
--            const bulle = lecteur(page).locator('.player-controls__feedback');
--            const emission = tuiles(page)
--                .filter({ has: page.getByText(suivante, { exact: true }) })
--                .locator('.channel-tile-now-title');
--            const nommee = async () => {
--                // Tenue par le doigt : elle ne s'efface pas.
--                await expect(bulle).toHaveCSS('animation-name', 'none');
--                await pictureForCase(page, 'glisser-chaine-telephone');
--                await expect(bulle.locator('span')).toHaveText(suivante);
--                await expect(bulle.locator('small')).toHaveText(
--                    await emission.allTextContents()
--                );
--                const place = await boite(bulle);
--                expect(place.x).toBeGreaterThanOrEqual(0);
--                expect(place.x + place.width).toBeLessThanOrEqual(DEBOUT.width);
--                expect(place.height).toBeLessThan(50);
--            };
--            await glisser(page, [0.7, 0.5, 0.3], nommee, [0.5, 0.68]);
--            await expect(bulle).toHaveCount(0);
--            await expect(nom).toHaveText(jouee);
--            await glisser(page, [0.7, 0.5, 0.3]);
--            await expect(nom).toHaveText(suivante);
--            await glisser(page, [0.3, 0.5, 0.7]);
--            await expect(nom).toHaveText(jouee);
--            await expect(page.locator('video')).toHaveCount(1);
--
-             // Couché : tout l'écran, ‹ et le nom sur une seule ligne. Couchées,
-             // les chaînes disent « Tourne ton téléphone » : la chaîne s'est
-             // touchée debout, puis le téléphone se couche avec elle.
-diff --git a/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts b/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts
-index d914eaf2f..a65c7668c 100644
---- a/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts
-@@ -26,8 +26,6 @@ import {
- 
- const LANGUE = 'iptvnator:preferred-language';
- const COFFRE = 'faux-coffre';
--/** Sa sauvegarde Firebase, dernière lecture comprise (`phone-firebase.service.ts`). */
--const SAUVEGARDE = 'aurora:phone-firebase';
- /** Ses catégories cachées, gardées dans l'app (`xtream-phone-categories.ts`). */
- const CATEGORIES = 'xtream-phone-categories';
- const COMPTE = { username: 'marketing', password: 'marketing' };
-@@ -569,8 +567,7 @@ test.describe('au téléphone tenu debout', () => {
-     }) => {
-         // La Bienvenue, la lecture, puis dix écrans rechargés.
-         test.setTimeout(240_000);
--        // Le film en favori : mis sur le PC plus tard (4.65, plus bas).
--        const firebase = await servePhoneFirebase(page, 'favorites');
-+        const ecritures = await servePhoneFirebase(page);
-         const tmdb = await servirTitres(page);
-         await page.addInitScript((tiroir) => {
-             // L'app et son coffre (Vault.java) : ici, un tiroir de la page.
-@@ -820,40 +817,6 @@ test.describe('au téléphone tenu debout', () => {
-             await expect.poll(nombre, { timeout: 20_000 }).toBe(entier);
-         }
- 
--        await test.step('un film mis en favori sur le PC : l’app rouverte le prend toute seule, ses Favoris ouverts (4.65)', async () => {
--            firebase.notYet.clear();
--            firebase.reads.length = 0;
--            // Sa dernière lecture, il y a deux minutes.
--            await page.evaluate((cle) => {
--                const lue = JSON.parse(localStorage.getItem(cle) ?? '{}');
--                lue.readAt -= 120_000;
--                localStorage.setItem(cle, JSON.stringify(lue));
--            }, SAUVEGARDE);
--            await page.goto('/workspace/global-favorites');
--            await expect(
--                page.locator('.fav-pills:visible, .fav-empty:visible').first()
--            ).toBeVisible({ timeout: 30_000 });
--            const films = page.locator('.fav-pills [data-pill="movie"]');
--            const unSeul = films
--                .locator('.fav-pill__count')
--                .filter({ hasText: /^\s*1\s*$/ });
--            await expect(unSeul).toHaveCount(0);
--            await expect(unSeul).toHaveCount(1, { timeout: 40_000 });
--            await films.tap();
--            await expect(
--                page.locator('app-unified-grid-tab app-content-card')
--            ).toHaveCount(1);
--            // Une ouverture : chaque branche une fois, et rien de lourd.
--            const lues = firebase.reads.map(({ branch }) => branch);
--            expect(lues).toContain('favorites');
--            expect(new Set(lues).size).toBe(lues.length);
--            const octets = firebase.reads.reduce(
--                (n, { bytes }) => n + bytes,
--                0
--            );
--            expect(octets).toBeLessThan(30_000);
--        });
--
-         // L'app rouverte, par le sommaire : toujours connectée (4.3), rien à
-         // retaper pour relire ; relue, la catégorie montrée ici le reste.
-         await page.goto('/workspace/settings/overview');
-@@ -911,6 +874,6 @@ test.describe('au téléphone tenu debout', () => {
-             await expect(bouton).toBeChecked({ checked: false });
-             await expect(barre).toHaveCount(0);
-         });
--        expect(firebase.writes).toEqual([]);
-+        expect(ecritures).toEqual([]);
-     });
- });
-diff --git a/apps/web-e2e/src/phone-firebase.fixture.ts b/apps/web-e2e/src/phone-firebase.fixture.ts
-index 79e921293..d21becc3d 100644
---- a/apps/web-e2e/src/phone-firebase.fixture.ts
-+++ b/apps/web-e2e/src/phone-firebase.fixture.ts
-@@ -24,31 +24,15 @@ export const PHONE_BACKUP = {
- const UID = 'phone-uid';
- const ID_TOKEN = 'phone-id-token';
- 
--export interface ServedPhoneFirebase {
--    /** What the page tried to write there. */
--    readonly writes: string[];
--    /** Each branch read, in order, with its weight. */
--    readonly reads: { readonly branch: string; readonly bytes: number }[];
--    /** What no PC has sent yet: empty, until it is taken out of here. */
--    readonly notYet: Set<string>;
--}
--
--/** Serves it to `page`, all but the branches `notYet`. */
--export async function servePhoneFirebase(
--    page: Page,
--    ...notYet: string[]
--): Promise<ServedPhoneFirebase> {
-+/** Serves it to `page`; the answer lists what the page tried to write there. */
-+export async function servePhoneFirebase(page: Page): Promise<string[]> {
-     const backup = JSON.parse(
-         readFileSync(
-             join(__dirname, 'fixtures/phone-firebase-backup.json'),
-             'utf8'
-         )
-     ) as Record<string, unknown>;
--    const served: ServedPhoneFirebase = {
--        writes: [],
--        reads: [],
--        notYet: new Set(notYet),
--    };
-+    const writes: string[] = [];
-     const reply = async (
-         route: Route,
-         answer: (request: Request) => { status: number; json: unknown }
-@@ -95,7 +79,7 @@ export async function servePhoneFirebase(
-         reply(route, (request) => {
-             const { pathname, searchParams } = new URL(request.url());
-             if (request.method() !== 'GET') {
--                served.writes.push(`${request.method()} ${pathname}`);
-+                writes.push(`${request.method()} ${pathname}`);
-                 return { status: 401, json: { error: 'Permission denied' } };
-             }
-             const branch = new RegExp(`^/users/${UID}/([^/]+)[.]json$`).exec(
-@@ -103,13 +87,8 @@ export async function servePhoneFirebase(
-             )?.[1];
-             if (branch === undefined || searchParams.get('auth') !== ID_TOKEN)
-                 return { status: 401, json: { error: 'Permission denied' } };
--            const json = served.notYet.has(branch)
--                ? null
--                : (backup[branch] ?? null);
--            const bytes = Buffer.byteLength(JSON.stringify(json));
--            served.reads.push({ branch, bytes });
--            return { status: 200, json };
-+            return { status: 200, json: backup[branch] ?? null };
-         })
-     );
--    return served;
-+    return writes;
- }
-diff --git a/apps/web/src/app/app.config.ts b/apps/web/src/app/app.config.ts
-index 0096da100..bcb80d88b 100644
---- a/apps/web/src/app/app.config.ts
-+++ b/apps/web/src/app/app.config.ts
-@@ -228,8 +228,7 @@ export const appConfig: ApplicationConfig = {
-         // 3R-TEL-CATALOGUE: the phone's lists take the PC's new catalog
-         // once nothing plays (phone only: the desktop has its base)
-         { provide: PWA_CATALOG_RELOAD_GATE, useFactory: catalogReloadGate },
--        // 4.65: his Firebase backup read again at each opening; 4.7: the titles
--        // his PCs heard in French, once a day (phone app only)
-+        // 4.7: the titles his PCs heard in French, once a day (phone app only)
-         providePhoneHeardTitles(),
-         // 4-15 (idea 15): after « Préparer », the searches he waits for run
-         // again, from their chunk (never on the startup path)
-diff --git a/apps/web/src/app/phone-firebase/phone-firebase.service.ts b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
-index ef088fdb7..4ea3bcfb9 100644
---- a/apps/web/src/app/phone-firebase/phone-firebase.service.ts
-+++ b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
-@@ -5,7 +5,6 @@ import type {
- } from '@iptvnator/shared/interfaces';
- import { connectionOfFile } from './phone-file-connection';
- import type {
--    MayTake,
-     PhoneFirebaseAnswer,
-     PhoneFirebaseConnection,
-     PhoneFirebaseOutcome,
-@@ -37,21 +36,16 @@ const NO_PROJECT: PhoneFirebaseProject = {
- /** After these, only the password opens the backup again. */
- const ASKS_PASSWORD = ['signed-out', 'unreadable', 'denied', 'vault-lost'];
- 
--/** He goes from one app to another: not read again at each return. */
--const REREAD_MS = 60_000;
--
- /**
-  * The phone app's own Firebase backup (the mobile app, 4.2 and 4.3): connected
-  * once, it stays so from one start to the next, through the phone's vault.
-  * Settings can be left during a reading. The reading itself loads at the
-- * first press, or a few seconds after the start (4.65).
-+ * first press.
-  */
- @Injectable({ providedIn: 'root' })
- export class PhoneFirebaseService {
-     private readonly injector = inject(Injector);
-     private connection: PhoneFirebaseConnection | null = null;
--    /** `rereadQuietly` is at work, its wait included. */
--    private looking = false;
- 
-     readonly project = signal(readProject());
-     readonly connected = signal(this.project().held);
-@@ -86,61 +80,16 @@ export class PhoneFirebaseService {
-         await this.woken;
-         if (!this.connected()) return;
-         const project = this.project();
--        await this.read(() => this.askAgain(project), project);
--    }
--
--    /**
--     * At each opening (4.65), with nothing to press: what a PC changed since is
--     * here. As « Relire », but the app takes it once nothing plays and no
--     * finger is on the page, and only what asks for the password again is said:
--     * without the internet, the next opening tries again.
--     */
--    async rereadQuietly(): Promise<void> {
--        await this.woken;
--        const project = this.project();
--        if (
--            this.looking ||
--            !this.connected() ||
--            Math.abs(Date.now() - project.readAt) < REREAD_MS
--        )
--            return;
--        this.looking = true;
--        // « Relire » pressed meanwhile, or signed out: his press wins.
--        const overtaken = () => this.reading() || this.project() !== project;
--        let taking = false;
--        let old = false;
--        try {
--            const { quietMoment } = await import('./phone-firebase');
--            const mayTake = async () => {
--                const arrived = Date.now();
--                await quietMoment(this.injector);
--                // The app left meanwhile: its return asks again.
--                if (document.hidden || overtaken()) return false;
--                // After a whole film, or a night in his pocket: read anew.
--                old = Date.now() - arrived >= REREAD_MS;
--                taking = !old;
--                if (taking) this.reading.set(true);
--                return taking;
--            };
--            let answer: PhoneFirebaseAnswer;
--            do {
--                old = false;
--                answer = await this.askAgain(project, mayTake);
--            } while (old);
--            if (answer.ok) {
--                this.outcome.set(null);
--                this.error.set(null);
--                this.keepRead(answer.connection, project);
--            } else if (ASKS_PASSWORD.includes(answer.error) && !overtaken()) {
--                this.outcome.set(null);
--                this.refused(answer.error);
--            }
--        } catch {
--            // The vault, or the code, did not come: the next opening asks again.
--        } finally {
--            if (taking) this.reading.set(false);
--            this.looking = false;
--        }
-+        await this.read(async () => {
-+            const connection =
-+                this.connection ?? (await connectionInVault(window));
-+            if (connection === null) return { ok: false, error: 'vault-lost' };
-+            return (await import('./phone-firebase')).rereadPhoneFirebase(
-+                this.injector,
-+                project,
-+                connection
-+            );
-+        }, project);
-     }
- 
-     async disconnect(): Promise<void> {
-@@ -239,10 +188,19 @@ export class PhoneFirebaseService {
-         try {
-             const answer = await run();
-             if (answer.ok) {
-+                this.keepProject({ ...project, readAt: Date.now() });
-                 this.outcome.set(answer.outcome);
--                this.keepRead(answer.connection, project);
--            } else if (again) this.refused(answer.error);
--            else this.error.set(answer.error);
-+                this.stay(answer.connection);
-+                void this.hear();
-+                return;
-+            }
-+            if (again && ASKS_PASSWORD.includes(answer.error)) this.leave();
-+            // The key of before no longer opens it: changed on a PC.
-+            this.error.set(
-+                again && answer.error === 'unreadable'
-+                    ? 'needs-backup-key'
-+                    : answer.error
-+            );
-         } catch {
-             this.error.set('unknown');
-         } finally {
-@@ -250,38 +208,6 @@ export class PhoneFirebaseService {
-         }
-     }
- 
--    /** @param mayTake asked once it is read, before the app takes it. */
--    private async askAgain(
--        project: PhoneFirebaseProject,
--        mayTake?: MayTake
--    ): Promise<PhoneFirebaseAnswer> {
--        const connection = this.connection ?? (await connectionInVault(window));
--        if (connection === null) return { ok: false, error: 'vault-lost' };
--        return (await import('./phone-firebase')).rereadPhoneFirebase(
--            this.injector,
--            project,
--            connection,
--            mayTake
--        );
--    }
--
--    /** The app holds what was read. */
--    private keepRead(
--        connection: PhoneFirebaseConnection,
--        project: PhoneFirebaseProject
--    ): void {
--        this.keepProject({ ...project, readAt: Date.now() });
--        this.stay(connection);
--        void this.hear();
--    }
--
--    /** Connected until then. */
--    private refused(error: string): void {
--        if (ASKS_PASSWORD.includes(error)) this.leave();
--        // The key of before no longer opens it: changed on a PC.
--        this.error.set(error === 'unreadable' ? 'needs-backup-key' : error);
--    }
--
-     /** Connected; the vault takes it meanwhile, and nothing waits for it. */
-     private stay(connection: PhoneFirebaseConnection): void {
-         this.connection = connection;
-diff --git a/apps/web/src/app/phone-firebase/phone-firebase.spec.ts b/apps/web/src/app/phone-firebase/phone-firebase.spec.ts
-index cd7cbfa9b..18ac4ddcf 100644
---- a/apps/web/src/app/phone-firebase/phone-firebase.spec.ts
-+++ b/apps/web/src/app/phone-firebase/phone-firebase.spec.ts
-@@ -5,7 +5,6 @@ import {
-     PlaylistsService,
-     SettingsStore,
- } from '@iptvnator/services';
--import { observeActivityChanges } from '@iptvnator/services/activity-changes';
- import type {
-     PlaylistBackupExportPayload,
-     PlaylistBackupImportSummary,
-@@ -362,62 +361,6 @@ describe('The phone reads its Firebase backup', () => {
-         expect(favoritesHeld().sort()).toEqual([1, 2]);
-     });
- 
--    // 4.65: read at each opening, taken a moment later.
--    it('takes only when it may, with what he did meanwhile, and the open pages show it', async () => {
--        const connection = await connected();
--        const pages = [
--            'iptvnator-favorites-changed',
--            'iptvnator-history-changed',
--        ];
--        const told: string[] = [];
--        const hear = ({ type }: Event) => told.push(type);
--        for (const page of pages) window.addEventListener(page, hear);
--        const stop = observeActivityChanges(() => told.push('positions'));
--        const mayTake = jest.fn(async () => true);
--        const asked = () =>
--            rereadPhoneFirebase(
--                TestBed.inject(Injector),
--                SIGN_IN,
--                connection,
--                mayTake
--            );
--        try {
--            readBackup.mockResolvedValue(backup({ accounts: [account(1, 2)] }));
--            mayTake.mockResolvedValueOnce(false);
--            expect(await asked()).toEqual({ ok: false, error: 'not-taken' });
--            expect(importText).toHaveBeenCalledTimes(1);
--
--            // The import replaces what the app holds: his own is in it.
--            mayTake.mockImplementationOnce(async () => {
--                const entry = held[0] as XtreamPlaylistBackupEntry;
--                const { favorites } = entry.userState;
--                const mine = { ...favorites[0], xtreamId: 3 };
--                held = [
--                    {
--                        ...entry,
--                        userState: {
--                            ...entry.userState,
--                            favorites: [...favorites, mine],
--                        },
--                    },
--                ];
--                return true;
--            });
--            expect(told).toEqual([]);
--            expect(await asked()).toMatchObject({ outcome: 'taken' });
--            expect(favoritesHeld().sort()).toEqual([1, 2, 3]);
--            expect(importText.mock.calls[1][2]).toEqual({ inPlace: true });
--            expect(told).toEqual([...pages, 'positions']);
--
--            // Nothing new: no page reads anything again.
--            expect(await asked()).toMatchObject({ outcome: 'same' });
--            expect(told).toHaveLength(3);
--        } finally {
--            stop();
--            for (const page of pages) window.removeEventListener(page, hear);
--        }
--    });
--
-     it('takes the source he pinned for a film on a PC: one pin a film, the latest of both sides (4.34)', async () => {
-         const HOUR = 3_600_000;
-         const film = 'tmdb:603';
-diff --git a/apps/web/src/app/phone-firebase/phone-firebase.ts b/apps/web/src/app/phone-firebase/phone-firebase.ts
-index 6cda560f5..bee6f8579 100644
---- a/apps/web/src/app/phone-firebase/phone-firebase.ts
-+++ b/apps/web/src/app/phone-firebase/phone-firebase.ts
-@@ -5,15 +5,10 @@
-  * phone already holds, then taken back by the import a backup file goes
-  * through. The phone writes nothing in Firebase.
-  *
-- * Loaded on demand by its card in Settings (`settings-firebase-phone`), and a
-- * few seconds after each opening (4.65, `phone-heard-start`): scrypt and the
-- * client never weigh on the launch.
-+ * Loaded on demand by its card in Settings (`settings-firebase-phone`): scrypt
-+ * and the client never weigh on the launch.
-  */
- import { EnvironmentInjector, Injector } from '@angular/core';
--import {
--    PWA_CATALOG_RELOAD_GATE,
--    untouched,
--} from '@iptvnator/portal/xtream/data-access';
- import { SettingsStore } from '@iptvnator/services';
- import {
-     BackupCryptoError,
-@@ -33,7 +28,6 @@ import {
-     type PlaylistBackupManifestV1,
- } from '@iptvnator/shared/interfaces';
- import { takeBackupLists } from '../backup-lists';
--import { announceHostedMirrorWatched } from '../services/hosted-mirror-incoming.service';
- import { exportAppBackup } from '../settings/backup-file-export';
- import { restoreBackupText } from '../settings/backup-file-import';
- import {
-@@ -80,22 +74,9 @@ export type PhoneFirebaseAnswer =
-           readonly outcome: PhoneFirebaseOutcome;
-           readonly connection: PhoneFirebaseConnection;
-       }
--    /**
--     * A code the Firebase cards name (`KNOWN_ERRORS`), or `no-backup`; or
--     * `not-taken`: read, then `mayTake` said no.
--     */
-+    /** A code the Firebase cards name (`KNOWN_ERRORS`), or `no-backup`. */
-     | { readonly ok: false; readonly error: string };
- 
--/** Asked once the backup is here, right before the app takes it. */
--export type MayTake = () => Promise<boolean>;
--
--/**
-- * Nothing plays, and no finger on the page: what the app holds is replaced by
-- * what it takes, so a favourite added at that very moment would be lost.
-- */
--export const quietMoment = (injector: Injector): Promise<void> =>
--    untouched(injector.get(PWA_CATALOG_RELOAD_GATE));
--
- /** The first reading: the password opens the account, then the backup. */
- export function connectPhoneFirebase(
-     injector: Injector,
-@@ -111,8 +92,7 @@ export function connectPhoneFirebase(
- export function rereadPhoneFirebase(
-     injector: Injector,
-     project: PhoneFirebaseAddress,
--    { session, key }: PhoneFirebaseConnection,
--    mayTake?: MayTake
-+    { session, key }: PhoneFirebaseConnection
- ): Promise<PhoneFirebaseAnswer> {
-     return answered(async () => {
-         const client = clientOf(project);
-@@ -120,8 +100,7 @@ export function rereadPhoneFirebase(
-             injector,
-             client,
-             await client.fresh(session),
--            await phoneKeyFrom(key),
--            mayTake
-+            await phoneKeyFrom(key)
-         );
-     });
- }
-@@ -147,12 +126,10 @@ async function readInto(
-     injector: Injector,
-     client: FirebaseRestClient,
-     session: FirebaseSession,
--    opener: string | CryptoKey,
--    mayTake?: MayTake
-+    opener: string | CryptoKey
- ): Promise<PhoneFirebaseAnswer> {
-     const backup = await readPhoneBackup(client, session, opener);
-     if (backup === null) return { ok: false, error: 'no-backup' };
--    if (mayTake && !(await mayTake())) return { ok: false, error: 'not-taken' };
-     const outcome = await takeBackup(injector, backup, session.uid);
-     return {
-         ok: true,
-@@ -193,17 +170,9 @@ async function takeBackup(
-         };
-         const { summary } = await restoreBackupText(
-             injector,
--            JSON.stringify(manifest),
--            { inPlace: true }
-+            JSON.stringify(manifest)
-         );
-         failed = summary.failed;
--        // The open pages show it at once, as on the PC when the other PC's
--        // changes come (`firebase-applied-refresh`).
--        announceHostedMirrorWatched({
--            favorites: true,
--            history: true,
--            positions: true,
--        });
-     }
-     takeBackupLists({ storage: localStorage, window }, settings.lists);
-     // One account refused: the next reading starts again from the memory of
-diff --git a/apps/web/src/app/phone-firebase/phone-heard-start.ts b/apps/web/src/app/phone-firebase/phone-heard-start.ts
-index bc006b05f..5d6b1734a 100644
---- a/apps/web/src/app/phone-firebase/phone-heard-start.ts
-+++ b/apps/web/src/app/phone-firebase/phone-heard-start.ts
-@@ -6,14 +6,13 @@ import {
- } from '@angular/core';
- import { phoneApp } from '@iptvnator/shared/interfaces';
- 
--/** The first screen first; what is read waits for a quiet moment besides. */
--const START_MS = 5_000;
-+/** The first screen and its pictures first. */
-+const START_MS = 20_000;
- 
- /**
-- * The phone app looks at his Firebase backup after the start, and each time it
-- * comes back — it may stay open for days: what his PC changed since (4.65),
-- * then, once a day, the titles his PCs heard in French (4.7). Everything else
-- * loads with the first look (`phone-firebase`, `phone-heard`).
-+ * The phone app takes, once a day, the titles his PCs heard in French (4.7):
-+ * looked at after the start, and each time the app comes back — it may stay
-+ * open for days. Everything else loads with the first look (`phone-heard`).
-  */
- export function providePhoneHeardTitles(): EnvironmentProviders {
-     return provideAppInitializer(() => {
-@@ -22,11 +21,8 @@ export function providePhoneHeardTitles(): EnvironmentProviders {
-         const look = () => {
-             if (document.hidden) return;
-             void import('./phone-firebase.service').then(
--                async ({ PhoneFirebaseService }) => {
--                    const firebase = injector.get(PhoneFirebaseService);
--                    await firebase.rereadQuietly();
--                    await firebase.hear();
--                },
-+                ({ PhoneFirebaseService }) =>
-+                    injector.get(PhoneFirebaseService).hear(),
-                 () => undefined
-             );
-         };
-diff --git a/apps/web/src/app/settings/backup-file-import.spec.ts b/apps/web/src/app/settings/backup-file-import.spec.ts
-index d34cbbdb5..265cccd9c 100644
---- a/apps/web/src/app/settings/backup-file-import.spec.ts
-+++ b/apps/web/src/app/settings/backup-file-import.spec.ts
-@@ -20,7 +20,6 @@ import { AppDateLocaleService } from '../app-date-locales';
- import { PhoneFirebaseService } from '../phone-firebase/phone-firebase.service';
- import {
-     importBackupText,
--    restoreBackupText,
-     restoreDroppedBackup,
-     RESTORED_SOURCES_WAIT_MS,
- } from './backup-file-import';
-@@ -159,15 +158,6 @@ describe('restoreDroppedBackup', () => {
-         ]);
-     });
- 
--    it('reads the list again without emptying it under an open page (4.65)', async () => {
--        const injector = configure([xtream], [xtream]);
--        importBackup.mockResolvedValue(summaryOf({ merged: 1 }));
--        await restoreBackupText(injector, BACKUP, { inPlace: true });
--        expect(jest.mocked(store.dispatch).mock.calls).toEqual([
--            [PlaylistActions.loadSharedPlaylists()],
--        ]);
--    });
--
-     it("gives the file's Firebase connection to the phone app itself (4.2)", async () => {
-         const injector = configure([], [xtream]);
-         importBackup.mockImplementation(async (_json, _favorites, take) =>
-diff --git a/apps/web/src/app/settings/backup-file-import.ts b/apps/web/src/app/settings/backup-file-import.ts
-index fcda36306..44b1d4624 100644
---- a/apps/web/src/app/settings/backup-file-import.ts
-+++ b/apps/web/src/app/settings/backup-file-import.ts
-@@ -73,18 +73,14 @@ export interface BackupTextRestore {
-  * importBackupText, the fresh install read in the same turn: a restore
-  * crossing another one on an empty app sees the sources the first one
-  * brought back, so only the first opens its source.
-- *
-- * `inPlace` (the phone's Firebase backup, 4.65): under an open page, the
-- * account it shows is never taken out of the list, not even for a moment.
-  */
- export function restoreBackupText(
-     injector: Injector,
--    json: string,
--    options: { readonly inPlace?: boolean } = {}
-+    json: string
- ): Promise<BackupTextRestore> {
-     return inTurn(async () => {
-         const freshInstall = await hasNoSource(injector);
--        const summary = await runBackupImport(injector, json, options.inPlace);
-+        const summary = await runBackupImport(injector, json);
-         return { freshInstall, summary };
-     });
- }
-@@ -100,8 +96,7 @@ function inTurn<T>(run: () => Promise<T>): Promise<T> {
- 
- async function runBackupImport(
-     injector: Injector,
--    json: string,
--    inPlace = false
-+    json: string
- ): Promise<PlaylistBackupImportSummary> {
-     const environment = injector.get(EnvironmentInjector);
-     const restoreFavorites = favoritesProfileUsed()
-@@ -125,11 +120,8 @@ async function runBackupImport(
- 
-     if (summary.imported > 0 || summary.merged > 0 || summary.failed > 0) {
-         const store = injector.get(Store);
--        if (inPlace) store.dispatch(PlaylistActions.loadSharedPlaylists());
--        else {
--            store.dispatch(PlaylistActions.removeAllPlaylists());
--            store.dispatch(PlaylistActions.loadPlaylists());
--        }
-+        store.dispatch(PlaylistActions.removeAllPlaylists());
-+        store.dispatch(PlaylistActions.loadPlaylists());
-     }
-     await showRestoredLanguage(injector, languageBefore);
-     return summary;
-diff --git a/apps/web/src/app/settings/settings-firebase-phone.component.spec.ts b/apps/web/src/app/settings/settings-firebase-phone.component.spec.ts
-index 01a2bdf9d..66bd495e1 100644
---- a/apps/web/src/app/settings/settings-firebase-phone.component.spec.ts
-+++ b/apps/web/src/app/settings/settings-firebase-phone.component.spec.ts
-@@ -1,4 +1,3 @@
--import type { EnvironmentProviders } from '@angular/core';
- import { ComponentFixture, TestBed } from '@angular/core/testing';
- import { MatIconTestingModule } from '@angular/material/icon/testing';
- import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-@@ -9,7 +8,6 @@ import type {
-     forgetPhoneFirebase,
-     PhoneFirebaseAnswer,
-     PhoneFirebaseConnection,
--    quietMoment,
-     rereadPhoneFirebase,
- } from '../phone-firebase/phone-firebase';
- 
-@@ -29,7 +27,6 @@ const reread = jest.fn<
-     Parameters<typeof rereadPhoneFirebase>
- >();
- const forget = jest.fn<void, Parameters<typeof forgetPhoneFirebase>>();
--const quiet = jest.fn<Promise<void>, Parameters<typeof quietMoment>>();
- jest.unstable_mockModule(
-     fileURLToPath(
-         new URL('../phone-firebase/phone-firebase.ts', import.meta.url)
-@@ -38,15 +35,12 @@ jest.unstable_mockModule(
-         connectPhoneFirebase: connect,
-         rereadPhoneFirebase: reread,
-         forgetPhoneFirebase: forget,
--        quietMoment: quiet,
-     })
- );
- const { SettingsFirebasePhoneComponent } =
-     await import('./settings-firebase-phone.component');
- const { PhoneFirebaseService } =
-     await import('../phone-firebase/phone-firebase.service');
--const { providePhoneHeardTitles } =
--    await import('../phone-firebase/phone-heard-start');
- 
- const KEY = 'AIzaSyFakeFakeFakeFakeFakeFakeFakeFake0';
- const ADDRESS = 'https://fake-default-rtdb.europe-west1.firebasedatabase.app';
-@@ -74,12 +68,11 @@ describe('SettingsFirebasePhoneComponent', () => {
-         connect.mockReset().mockResolvedValue(answer('taken'));
-         reread.mockReset().mockResolvedValue(answer('same'));
-         forget.mockReset();
--        quiet.mockReset().mockResolvedValue(undefined);
-         openApp();
-     });
- 
-     /** The app as it starts: nothing held but what the phone kept. */
--    function openApp(providers: EnvironmentProviders[] = []): void {
-+    function openApp(): void {
-         TestBed.resetTestingModule();
-         TestBed.configureTestingModule({
-             imports: [
-@@ -88,7 +81,6 @@ describe('SettingsFirebasePhoneComponent', () => {
-                 MatIconTestingModule,
-                 NoopAnimationsModule,
-             ],
--            providers,
-         });
-         openSettings();
-     }
-@@ -416,174 +408,6 @@ describe('SettingsFirebasePhoneComponent', () => {
-             expect(find('error')).toBeNull();
-         });
- 
--        // 4.65: what a PC changed since is here, with nothing to press.
--        describe('and at each opening', () => {
--            const MINUTE = 60_000;
--            const service = () => TestBed.inject(PhoneFirebaseService);
--            const readAt = () => service().project().readAt;
--            let now: number;
--            /** « Lecture… », as the backup is taken. */
--            let shown: boolean;
--
--            beforeEach(() => {
--                now = Date.now() + MINUTE;
--                jest.spyOn(Date, 'now').mockImplementation(() => now);
--                shown = false;
--                // It comes, then is taken only if it still may.
--                reread.mockImplementation(async (...asked) => {
--                    const mayTake = asked[3];
--                    if (mayTake && !(await mayTake()))
--                        return refusal('not-taken');
--                    shown = service().reading();
--                    return { ok: true, outcome: 'taken', connection: HELD };
--                });
--                openApp();
--            });
--
--            afterEach(() => {
--                jest.restoreAllMocks();
--            });
--
--            async function opened(): Promise<void> {
--                await service().rereadQuietly();
--                await settle();
--            }
--
--            it('takes it once he is quiet, a minute apart, and says nothing', async () => {
--                const before = readAt();
--                let calm: () => void = () => undefined;
--                quiet.mockReturnValueOnce(
--                    new Promise((resolve) => {
--                        calm = resolve;
--                    })
--                );
--                const opening = opened();
--                await settle();
--                expect(reread.mock.calls[0][2]).toEqual(HELD);
--                // Under his finger, nothing moves, and « Relire » stays his.
--                expect(textOf('state')).toBe(
--                    'SETTINGS.PHONE_FIREBASE.CONNECTED'
--                );
--                expect(readAt()).toBe(before);
--                // Seen again meanwhile: it is asked for already.
--                await opened();
--                expect(reread).toHaveBeenCalledTimes(1);
--
--                calm();
--                await opening;
--                expect(shown).toBe(true);
--                expect(service().reading()).toBe(false);
--                expect(readAt()).toBe(now);
--                for (const word of ['done', 'error'])
--                    expect(find(word)).toBeNull();
--
--                now += MINUTE - 1;
--                await opened();
--                expect(reread).toHaveBeenCalledTimes(1);
--                now += 1;
--                await opened();
--                expect(reread).toHaveBeenCalledTimes(2);
--            });
--
--            it('reads anew what waited for a whole film', async () => {
--                quiet.mockImplementationOnce(async () => {
--                    now += 120 * MINUTE;
--                });
--                await opened();
--                expect(reread).toHaveBeenCalledTimes(2);
--                expect(quiet).toHaveBeenCalledTimes(2);
--                expect(readAt()).toBe(now);
--            });
--
--            it('takes nothing once the app is left, and reads at its return', async () => {
--                const before = readAt();
--                const hidden = jest.spyOn(document, 'hidden', 'get');
--                quiet.mockImplementationOnce(async () => {
--                    hidden.mockReturnValue(true);
--                });
--                await opened();
--                expect(readAt()).toBe(before);
--                hidden.mockReturnValue(false);
--                await opened();
--                expect(readAt()).toBe(now);
--            });
--
--            it('gives way to « Relire » and « Se déconnecter »', async () => {
--                quiet.mockImplementationOnce(() => press('read-again'));
--                await opened();
--                expect(reread).toHaveBeenCalledTimes(2);
--                expect(textOf('done')).toContain(
--                    'SETTINGS.PHONE_FIREBASE.TAKEN'
--                );
--
--                now += MINUTE;
--                quiet.mockImplementationOnce(() => press('sign-out'));
--                await opened();
--                expect(reread).toHaveBeenCalledTimes(3);
--                expect(vault).toBeNull();
--                expect(localStorage.length).toBe(0);
--                await opened();
--                expect(reread).toHaveBeenCalledTimes(3);
--            });
--
--            it('says only what asks for the password again', async () => {
--                reread.mockResolvedValueOnce(refusal('offline'));
--                await opened();
--                reread.mockRejectedValueOnce(new Error('no code'));
--                await opened();
--                expect(find('error')).toBeNull();
--                expect(textOf('state')).toBe(
--                    'SETTINGS.PHONE_FIREBASE.CONNECTED'
--                );
--                // Said at his press; no longer true once an opening read it.
--                reread.mockResolvedValueOnce(refusal('offline'));
--                await press('read-again');
--                expect(find('error')).not.toBeNull();
--                await opened();
--                expect(readAt()).toBe(now);
--                expect(find('error')).toBeNull();
--
--                now += MINUTE;
--                reread.mockResolvedValueOnce(refusal('unreadable'));
--                await opened();
--                expect(textOf('state')).toBe(
--                    'SETTINGS.FIREBASE_BACKUP.STATE_OFF'
--                );
--                expect(textOf('error')).toBe(
--                    'SETTINGS.FIREBASE_BACKUP.ERROR_NEEDS_BACKUP_KEY'
--                );
--                expect(vault).toBeNull();
--            });
--
--            it('starts with the app, then at each of its returns', async () => {
--                const timers = jest.spyOn(globalThis, 'setTimeout');
--                openApp([providePhoneHeardTitles()]);
--                const start = timers.mock.calls.findIndex(
--                    ([, ms]) => ms === 5_000
--                );
--                // Not waited for: run at once, below.
--                clearTimeout(timers.mock.results[start].value);
--                const looked = jest.spyOn(service(), 'rereadQuietly');
--                await settle();
--                expect(looked).not.toHaveBeenCalled();
--                (timers.mock.calls[start][0] as () => void)();
--                await settle();
--                await settle();
--                expect(reread).toHaveBeenCalledTimes(1);
--
--                now += MINUTE;
--                const hidden = jest.spyOn(document, 'hidden', 'get');
--                for (const left of [true, false]) {
--                    hidden.mockReturnValue(left);
--                    document.dispatchEvent(new Event('visibilitychange'));
--                    await settle();
--                    await settle();
--                }
--                expect(looked).toHaveBeenCalledTimes(2);
--                expect(reread).toHaveBeenCalledTimes(2);
--            });
--        });
--
-         // 4.36: the phone's own backup file carries it, as the PC's does.
-         describe('and its backup file', () => {
-             const FILE = {
-diff --git a/apps/web/src/main.ts b/apps/web/src/main.ts
-index ddab4501b..5f7f9d62e 100644
---- a/apps/web/src/main.ts
-+++ b/apps/web/src/main.ts
-@@ -118,7 +118,7 @@ Promise.all([
-             void enableSyncAfterQr(localStorage, syncLoaders(appRef.injector));
-         // Where VLC left a film the phone app handed it (`OtherPlayer.java`).
-         if ('AuroraPhone' in window)
--            void import('./app/services/phone-other-player.lazy').then(
-+            void import('@iptvnator/portal/xtream/phone-other-player-return').then(
-                 ({ hearOtherPlayer }) =>
-                     hearOtherPlayer(window, appRef.injector)
-             );
-diff --git a/libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.fullscreen-panel.spec.ts b/libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.fullscreen-panel.spec.ts
-index e3f822990..d251880c6 100644
---- a/libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.fullscreen-panel.spec.ts
-+++ b/libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.fullscreen-panel.spec.ts
-@@ -671,14 +671,6 @@ describe('VideoPlayerComponent fullscreen channel panel + zapping', () => {
- 
-         it('plays the channel after or before the playing one, looping at both ends', () => {
-             expect(component.canZap()).toBe(true);
--            // 4.25: named to a finger that slides, before it lifts.
--            expect(component.zapTarget('next')).toEqual({
--                name: nextChannel.name,
--            });
--            expect(component.zapTarget('previous')).toEqual({
--                name: 'Third TV',
--            });
--            expect(storeMock.dispatch).not.toHaveBeenCalled();
-             expect(component.zapChannel('next')).toBe(true);
-             expect(storeMock.dispatch).toHaveBeenLastCalledWith(
-                 setActiveChannelDispatch(nextChannel)
-@@ -727,7 +719,6 @@ describe('VideoPlayerComponent fullscreen channel panel + zapping', () => {
-             arrange();
- 
-             expect(component.canZap()).toBe(false);
--            expect(component.zapTarget('next')).toBeNull();
-             expect(component.zapChannel('next')).toBe(false);
-             expect(component.zapChannel('previous')).toBe(false);
-             expect(storeMock.dispatch).not.toHaveBeenCalled();
-diff --git a/libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.ts b/libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.ts
-index c62fda77a..c0e1c3971 100644
---- a/libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.ts
-+++ b/libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.ts
-@@ -99,7 +99,6 @@ import {
-     PLAYER_CHANNEL_ZAP,
-     PLAYER_LIVE_PROGRAMME,
-     type PlayerChannelZapHost,
--    type PlayerChannelZapTarget,
-     programmeOnClock,
-     SidebarComponent,
-     WebPlayerViewComponent,
-@@ -917,27 +916,17 @@ export class VideoPlayerComponent
-      * fewer than two channels, or when the playing one is not in the list.
-      */
-     zapChannel(direction: 'next' | 'previous'): boolean {
--        const next = this.zappedChannel(direction);
--        if (!next) {
--            return false;
--        }
--        this.store.dispatch(createM3uChannelPlaybackRequest(next));
--        return true;
--    }
--
--    /** The channel `zapChannel` would play, for a finger that slides (4.25). */
--    zapTarget(direction: 'next' | 'previous'): PlayerChannelZapTarget | null {
--        const next = this.zappedChannel(direction);
--        return next && { name: next.name };
--    }
--
--    private zappedChannel(direction: 'next' | 'previous'): Channel | null {
--        return this.channelBeside(
-+        const next = this.channelBeside(
-             this.isLivePlayerFullscreen()
-                 ? this.fullscreenPanelChannels()
-                 : this.channels(),
-             direction
-         );
-+        if (!next) {
-+            return false;
-+        }
-+        this.store.dispatch(createM3uChannelPlaybackRequest(next));
-+        return true;
-     }
- 
-     /** ⏭ has a channel to play (idea 2: read from outside fullscreen only). */
-diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-channel-zap.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-channel-zap.ts
-index 74ae3131b..59a8dc4ed 100644
---- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-channel-zap.ts
-+++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-channel-zap.ts
-@@ -1,19 +1,10 @@
- import { Signal } from '@angular/core';
- import {
--    collectionEpgKey,
-     getAdjacentChannelItem,
-     UnifiedFavoriteChannel,
- } from '@iptvnator/portal/shared/util';
--import type {
--    PlayerChannelZapDirection,
--    PlayerChannelZapTarget,
--} from '@iptvnator/ui/playback';
--import {
--    channelNameWithoutFrames,
--    type EpgProgram,
--    epgProviderClockMs,
--    isCatalogUnavailable,
--} from '@iptvnator/shared/interfaces';
-+import type { PlayerChannelZapDirection } from '@iptvnator/ui/playback';
-+import { isCatalogUnavailable } from '@iptvnator/shared/interfaces';
- import { UnifiedLiveSelectionGeneration } from './unified-live-selection-generation';
- 
- /**
-@@ -39,26 +30,17 @@ export function createUnifiedLiveChannelZap(options: {
-     /** An older programme plays: the keys keep their 15 s, as on a film. */
-     isReplay(): boolean;
-     generation: Pick<UnifiedLiveSelectionGeneration, 'current'>;
--    /** What the list shows on air, by `collectionEpgKey`. */
--    onAir: Signal<ReadonlyMap<string, EpgProgram | null>>;
--    offsetMinutes: Signal<number>;
-     play(row: UnifiedFavoriteChannel): void;
--}): {
--    zapChannel(direction: PlayerChannelZapDirection): boolean;
--    /** The channel `zapChannel` would play, and what is on there (4.25). */
--    zapTarget(
--        direction: PlayerChannelZapDirection
--    ): PlayerChannelZapTarget | null;
--} {
-+}): (direction: PlayerChannelZapDirection) => boolean {
-     let walk: {
-         readonly uids: readonly string[];
-         readonly at: string;
-         readonly generation: number;
-     } | null = null;
- 
--    const next = (direction: PlayerChannelZapDirection) => {
-+    return (direction) => {
-         const active = options.activeUid();
--        if (!active || options.isReplay()) return null;
-+        if (!active || options.isReplay()) return false;
- 
-         const rows = new Map(
-             options
-@@ -66,7 +48,7 @@ export function createUnifiedLiveChannelZap(options: {
-                 .filter((row) => !isCatalogUnavailable(row))
-                 .map((row) => [row.uid, row] as const)
-         );
--        if (rows.size < 2) return null;
-+        if (rows.size < 2) return false;
- 
-         // Any other choice, a click or a replay, takes another generation.
-         const going =
-@@ -88,34 +70,14 @@ export function createUnifiedLiveChannelZap(options: {
-             (candidate) => candidate
-         );
-         const row = uid ? rows.get(uid) : undefined;
--        return row ? { row, uids } : null;
--    };
-+        if (!row) return false;
- 
--    return {
--        zapChannel: (direction) => {
--            const found = next(direction);
--            if (!found) return false;
--
--            options.play(found.row);
--            walk = {
--                uids: found.uids,
--                at: found.row.uid,
--                generation: options.generation.current(),
--            };
--            return true;
--        },
--        zapTarget: (direction) => {
--            const row = next(direction)?.row;
--            if (!row) return null;
--            const program = options.onAir().get(collectionEpgKey(row) ?? '');
--            const now = epgProviderClockMs(Date.now(), options.offsetMinutes());
--            return {
--                name: channelNameWithoutFrames(row.name),
--                programme:
--                    program && Date.parse(program.stop) > now
--                        ? program.title
--                        : null,
--            };
--        },
-+        options.play(row);
-+        walk = {
-+            uids,
-+            at: row.uid,
-+            generation: options.generation.current(),
-+        };
-+        return true;
-     };
- }
-diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.ts
-index 961a826ea..bed6555c5 100644
---- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.ts
-+++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.ts
-@@ -271,18 +271,14 @@ export class UnifiedLiveTabComponent
-     readonly channelsForList = this.channelRows.all;
-     readonly fullscreenPanelChannels = this.channelRows.fullscreenPanel;
-     /** PLAYER_CHANNEL_ZAP: the channel after or before, in the list on screen. */
--    private readonly channelZap = createUnifiedLiveChannelZap({
-+    readonly zapChannel = createUnifiedLiveChannelZap({
-         rows: this.channelRows.visible,
-         activeUid: this.activeUid,
-         mode: this.mode,
-         isReplay: () => this.activeTimeshift() !== null,
-         generation: this.generation,
--        onAir: this.epgMap,
--        offsetMinutes: this.epgOffsetMinutes,
-         play: (row) => void this.onChannelSelected(row),
-     });
--    readonly zapChannel = this.channelZap.zapChannel;
--    readonly zapTarget = this.channelZap.zapTarget;
- 
-     constructor() {
-         effect(() => {
-diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.fullscreen-panel.spec.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.fullscreen-panel.spec.ts
-index 92f61fb45..dfd1f3529 100644
---- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.fullscreen-panel.spec.ts
-+++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.fullscreen-panel.spec.ts
-@@ -646,40 +646,16 @@ describe('UnifiedLiveTabComponent fullscreen channel panel', () => {
-         });
- 
-         it('walks the list as it is shown, round at both ends, past a channel gone from its source', async () => {
--            const until = (title: string, minutes: number) => ({
--                title,
--                start: new Date(Date.now() - 36e5).toISOString(),
--                stop: new Date(Date.now() + minutes * 6e4).toISOString(),
--            });
--            streamResolver.loadEpgForItems.mockResolvedValue(
--                new Map([
--                    ['C', until('Journal de 20 h', 10)],
--                    ['D', until('Fini', -10)],
--                ])
--            );
--            show(
--                [
--                    row('C'),
--                    row('A'),
--                    { ...row('B'), catalogStatus: 'missing' as const },
--                    row('D'),
--                ].map((one) => ({ ...one, tvgId: undefined }))
--            );
-+            show([
-+                row('C'),
-+                row('A'),
-+                { ...row('B'), catalogStatus: 'missing' },
-+                row('D'),
-+            ]);
-             fixture.componentRef.setInput('sortMode', 'name-asc');
-             fixture.detectChanges();
-             await choose('A');
- 
--            // 4.25 (C720 A): named to a finger before it lifts, with what is
--            // on there now; asking for it opens nothing.
--            expect(component.zapTarget('next')).toEqual({
--                name: 'C',
--                programme: 'Journal de 20 h',
--            });
--            expect(component.zapTarget('previous')).toEqual({
--                name: 'D',
--                programme: null,
--            });
--            expect(component.activeItem()?.name).toBe('A');
-             expect(await press('next')).toBe('C');
-             expect(await press('next')).toBe('D');
-             expect(await press('next')).toBe('A');
-@@ -699,14 +675,11 @@ describe('UnifiedLiveTabComponent fullscreen channel panel', () => {
- 
-             // On screen: C, A, B, D.
-             const walked: (string | undefined)[] = [];
--            const named: (string | undefined)[] = [];
-             for (let presses = 0; presses < 4; presses++) {
--                named.push(component.zapTarget('next')?.name);
-                 walked.push(await press('next'));
-                 played();
-             }
-             expect(walked).toEqual(['A', 'B', 'D', 'C']);
--            expect(named).toEqual(walked);
- 
-             // Chosen by hand, the list as it is now shown: B, C, D, A.
-             await choose('B');
-@@ -755,7 +728,6 @@ describe('UnifiedLiveTabComponent fullscreen channel panel', () => {
-             arrange();
-             fixture.detectChanges();
- 
--            expect(component.zapTarget('next')).toBeNull();
-             expect(component.zapChannel('next')).toBe(false);
-             expect(component.zapChannel('previous')).toBe(false);
-             expect(
-diff --git a/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.spec.ts b/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.spec.ts
-index 3d84f0416..db55ad0b6 100644
---- a/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.spec.ts
-+++ b/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.spec.ts
-@@ -540,8 +540,6 @@ describe('StalkerLiveStreamLayoutComponent', () => {
-         });
- 
-         expect(component.canZap()).toBe(true);
--        const { o_name, name } = itvChannels()[1];
--        expect(component.zapTarget('next')).toEqual({ name: o_name || name });
-         expect(component.zapChannel('next')).toBe(true);
-         await fixture.whenStable();
- 
-diff --git a/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.ts b/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.ts
-index 60771ef81..edac4e986 100644
---- a/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.ts
-+++ b/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.ts
-@@ -73,7 +73,6 @@ import {
-     LivePlayerPhoneDirective,
-     PLAYER_CHANNEL_ZAP,
-     type PlayerChannelZapHost,
--    type PlayerChannelZapTarget,
-     playerPhoneMedia,
-     WebPlayerViewComponent,
- } from '@iptvnator/ui/playback';
-@@ -1755,18 +1754,6 @@ export class StalkerLiveStreamLayoutComponent
-         return !!this.navigation.beside('down');
-     }
- 
--    /** The channel `zapChannel` would play, for a finger that slides (4.25). */
--    zapTarget(direction: 'next' | 'previous'): PlayerChannelZapTarget | null {
--        const item = this.navigation.beside(
--            direction === 'next' ? 'down' : 'up'
--        );
--        return (
--            item && {
--                name: channelNameWithoutFrames(item.o_name || item.name || ''),
--            }
--        );
--    }
--
-     private navigationRows(
-         term?: Signal<string>
-     ): readonly StalkerItvChannel[] {
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
-index c3e87e126..89c85e4cd 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
-@@ -106,7 +106,6 @@ import {
-     PLAYER_START_ROUND,
-     type PlayerChannelZapDirection,
-     type PlayerChannelZapHost,
--    type PlayerChannelZapTarget,
-     type PlayerLiveVersionsHost,
-     playerPhoneMedia,
-     WebPlayerViewComponent,
-@@ -1972,35 +1971,15 @@ export class LiveStreamLayoutComponent
-     /** `zapChannel` has a channel to tune (idea 2). */
-     canZap(): boolean {
-         if (this.activePlayback()?.isLive === false) return false;
-+        const channels = this.channelNavigation.remoteChannels();
-         return (
--            this.channelNavigation.remoteChannels().length > 1 &&
--            !!this.channelBeside('down')
--        );
--    }
--
--    /** The channel `zapChannel` would tune, and what is on there (4.25). */
--    zapTarget(
--        direction: PlayerChannelZapDirection
--    ): PlayerChannelZapTarget | null {
--        const item = this.canZap()
--            ? this.channelBeside(direction === 'next' ? 'down' : 'up')
--            : null;
--        return item
--            ? {
--                  name: channelNameWithoutFrames(item.title ?? item.name ?? ''),
--                  programme: this.liveTileEpg.onAir({ ...item }),
--              }
--            : null;
--    }
--
--    private channelBeside(
--        direction: 'up' | 'down'
--    ): XtreamLiveChannelItem | null {
--        return getAdjacentChannelItem(
--            this.channelNavigation.remoteChannels(),
--            this.selectedLiveItem()?.xtream_id,
--            direction,
--            (item) => item.xtream_id
-+            channels.length > 1 &&
-+            !!getAdjacentChannelItem(
-+                channels,
-+                this.selectedLiveItem()?.xtream_id,
-+                'down',
-+                (item) => item.xtream_id
-+            )
-         );
-     }
- 
-@@ -2011,7 +1990,13 @@ export class LiveStreamLayoutComponent
-             return false;
-         }
- 
--        const nextItem = this.channelBeside(direction);
-+        const channels = this.getVisibleChannels();
-+        const nextItem = getAdjacentChannelItem(
-+            channels,
-+            activeItem.xtream_id,
-+            direction,
-+            (item) => item.xtream_id
-+        );
- 
-         if (!nextItem) return false;
-         if (
-@@ -2036,6 +2021,10 @@ export class LiveStreamLayoutComponent
-         return this.xtreamStore.liveStreams() as unknown as XtreamLiveChannelItem[];
-     }
- 
-+    private getVisibleChannels(): XtreamLiveChannelItem[] {
-+        return [...this.channelNavigation.remoteChannels()];
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/backup-clock.ts b/apps/electron-backend/src/app/services/firebase-backup/backup-clock.ts
+index e874f4216..788901c6a 100644
+--- a/apps/electron-backend/src/app/services/firebase-backup/backup-clock.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/backup-clock.ts
+@@ -1,16 +1,202 @@
+-// Moved to the library the app of the phone sends the backup with too (5.1);
+-// importers keep this path.
+-export {
+-    BACKUP_CLOCK_BRANCH,
+-    BACKUP_CLOCK_MAX_GAP_MS,
+-    BACKUP_CLOCK_MAX_ROUND_TRIP_MS,
+-    BACKUP_CLOCK_REMEASURE_MS,
+-    BackupClock,
+-    measureBackupClock,
+-    nextBackupClockGap,
+-} from '@iptvnator/shared/firebase-backup';
+-export type {
+-    BackupClockDeps,
+-    BackupClockHost,
+-    BackupClockSample,
+-} from '@iptvnator/shared/firebase-backup';
++/**
++ * 3R-FIREBASE-HORLOGE (C409 B; Hugo, 8 Dec 2026 at 13:04: « Le choix B pour
++ * l'horloge. »): each PC dates its changes by its own clock (the outbox's
++ * triggers, SQLite's `now`), and « the newest wins » everywhere — the send,
++ * the read-back, the listening. Two PCs whose clocks differ by S seconds: a
++ * change made on the late one less than S seconds after the other's lost,
++ * on every PC (0.80 s measured on Hugo's PC, 8 Dec 2026;
++ * notes/fenetre-1-7dec/course/HORLOGE.md). The old Aurora did the same
++ * (`Date.now()`, no server time).
++ *
++ * The gap of this PC's clock to Firebase's: Firebase's own time written
++ * (`{".sv": "timestamp"}`) at `users/<uid>/clock/<this PC>`, then read back;
++ * the PC's time of the write is taken at the middle of its round trip, so the
++ * error is half that round trip at most (tens of ms, against ~0.8 s). Every
++ * date of this PC is then read as Firebase's: the `at` sent
++ * (`backup-sender.ts`) and each one compared with a remote date
++ * (`applyBackupItems`). Not measured: the last gap stays (0 at first).
++ */
++import type { BackupClient } from './backup-runner-types';
++import { firebaseKey } from './firebase-rest-client';
++import type { FirebaseSession } from './firebase-rest-client';
++
++/** One place per PC under `users/<uid>`: never one of the backup's branches. */
++export const BACKUP_CLOCK_BRANCH = 'clock';
++/** A write slower than this measures too loosely: its gap is not taken. */
++export const BACKUP_CLOCK_MAX_ROUND_TRIP_MS = 10_000;
++/**
++ * Beyond a day, an answer is broken, not a clock: not taken. Hours are
++ * taken: a PC set hours wrong (two systems on one PC, one keeping the
++ * hardware clock in UTC) is the one whose changes most need it.
++ */
++export const BACKUP_CLOCK_MAX_GAP_MS = 24 * 60 * 60 * 1000;
++/**
++ * A PC's clock drifts (about a second a day without the time service, which
++ * starts only on demand on Hugo's PC): measured again at the next send once
++ * this old, beside the start and each return of the network.
++ */
++export const BACKUP_CLOCK_REMEASURE_MS = 6 * 60 * 60 * 1000;
++
++export interface BackupClockDeps {
++    readonly client: BackupClient;
++    readonly session: FirebaseSession;
++    /** A session renewed by a request: the engine keeps it. */
++    readonly onSession: (session: FirebaseSession) => void;
++    /** This PC (`BackupSettings.deviceId`): its own place. */
++    readonly deviceId: string;
++    /** This PC's clock, the one the base dates its changes by. */
++    readonly now: () => number;
++}
++
++export interface BackupClockSample {
++    /** What to add to a date of this PC, to the ms. */
++    readonly offsetMs: number;
++    /** The write's round trip: the true gap is within half of it. */
++    readonly roundTripMs: number;
++}
++
++/**
++ * One measure: a write and a read. `null` for an answer that is not a
++ * time, a round trip too slow or a gap beyond a day. A Firebase error is
++ * thrown as the client's.
++ */
++export async function measureBackupClock(
++    deps: BackupClockDeps
++): Promise<BackupClockSample | null> {
++    const { client, deviceId, now } = deps;
++    const base = ['users', deps.session.uid];
++    const change = {
++        [`${BACKUP_CLOCK_BRANCH}/${firebaseKey(deviceId)}`]: {
++            '.sv': 'timestamp',
++        },
++    };
++    let session = deps.session;
++    let sent = now();
++    let written = await client.update(session, base, change);
++    let answered = now();
++    if (written !== session) {
++        // The token renewed first: that round trip is not the write's alone
++        // (its middle is off), so the write is made again, fresh.
++        session = written;
++        deps.onSession(session);
++        sent = now();
++        written = await client.update(session, base, change);
++        answered = now();
++        if (written !== session) deps.onSession(written);
++    }
++    const read = await client.read<unknown>(written, [
++        'users',
++        written.uid,
++        BACKUP_CLOCK_BRANCH,
++        deviceId,
++    ]);
++    if (read.session !== written) deps.onSession(read.session);
++    const firebaseTime = read.value;
++    const roundTrip = answered - sent;
++    if (
++        typeof firebaseTime !== 'number' ||
++        !Number.isFinite(firebaseTime) ||
++        roundTrip < 0 ||
++        roundTrip > BACKUP_CLOCK_MAX_ROUND_TRIP_MS
++    )
++        return null;
++    const offsetMs = Math.round(firebaseTime - (sent + answered) / 2);
++    return Math.abs(offsetMs) > BACKUP_CLOCK_MAX_GAP_MS
++        ? null
++        : { offsetMs, roundTripMs: roundTrip };
++}
++
++/**
++ * The gap kept: the last one while the measure's error (half its round
++ * trip, 1 ms more for the rounding) still covers it — no jitter from one
++ * measure to the next, and 0 between two clocks that agree —, else the
++ * measured one.
++ */
++export function nextBackupClockGap(
++    kept: number,
++    sample: BackupClockSample
++): number {
++    const error = sample.roundTripMs / 2 + 1;
++    return Math.abs(sample.offsetMs - kept) <= error ? kept : sample.offsetMs;
++}
++
++export interface BackupClockHost {
++    /** This PC's clock (the engine's `now`). */
++    readonly now: () => number;
++    /** The app's log: never a token, a key or a password. */
++    readonly log: (message: string, error?: unknown) => void;
++    /** The client to measure with; `null`: nothing measured (stopped, off). */
++    readonly client: () => BackupClient | null;
++    readonly session: () => FirebaseSession;
++    readonly onSession: (session: FirebaseSession) => void;
++    readonly deviceId: () => string;
++}
++
++/** The engine's gap: measured, kept, measured again. */
++export class BackupClock {
++    private readonly host: BackupClockHost;
++    private gap = 0;
++    private triedAt: number | null = null;
++    private running: Promise<void> | null = null;
++
++    constructor(host: BackupClockHost) {
++        this.host = host;
 +    }
 +
-     /**
-      * `categoryId`: its line's, for a version just picked, often filed
-      * elsewhere (idea 44); clicked again since, it opens the same one. An
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.remote-playback.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.remote-playback.spec.ts
-index e889a473e..cce581d78 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.remote-playback.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.remote-playback.spec.ts
-@@ -1,7 +1,5 @@
- import { TestBed } from '@angular/core/testing';
- import { By } from '@angular/platform-browser';
--import { EpgQueueService } from '@iptvnator/portal/xtream/data-access';
--import type { EpgItem } from '@iptvnator/shared/interfaces';
- import { PLAYER_CHANNEL_ZAP } from '@iptvnator/ui/playback';
- import { LiveStreamLayoutComponent } from './live-stream-layout.component';
- import { setupLiveStreamLayoutNativeFixture } from './live-stream-layout-native.test-fixture';
-@@ -161,31 +159,7 @@ describe('Xtream live playback in the app', () => {
-         });
++    /** What to add to a date of this PC: the last gap measured, 0 before. */
++    get offsetMs(): number {
++        return this.gap;
++    }
++
++    /** Never tried, or tried `BACKUP_CLOCK_REMEASURE_MS` ago or more. */
++    stale(): boolean {
++        return (
++            this.triedAt === null ||
++            this.host.now() - this.triedAt >= BACKUP_CLOCK_REMEASURE_MS
++        );
++    }
++
++    /**
++     * One measure at a time (one under way is joined), never throwing: a
++     * failure or an answer not taken keeps the last gap, and is logged.
++     * Without a client: nothing, and not tried.
++     */
++    measure(): Promise<void> {
++        if (this.running !== null) return this.running;
++        const client = this.host.client();
++        if (client === null) return Promise.resolve();
++        this.triedAt = this.host.now();
++        this.running = this.measureOnce({
++            client,
++            session: this.host.session(),
++            onSession: this.host.onSession,
++            deviceId: this.host.deviceId(),
++        }).finally(() => {
++            this.running = null;
++        });
++        return this.running;
++    }
++
++    /** The measure under way; at once without one. Never rejects. */
++    settled(): Promise<void> {
++        return this.running ?? Promise.resolve();
++    }
++
++    private async measureOnce(
++        deps: Omit<BackupClockDeps, 'now'>
++    ): Promise<void> {
++        try {
++            const sample = await measureBackupClock({
++                ...deps,
++                now: this.host.now,
++            });
++            if (sample === null)
++                this.host.log(
++                    'the clock gap was not taken: the last one stays'
++                );
++            else this.gap = nextBackupClockGap(this.gap, sample);
++        } catch (error) {
++            this.host.log('the clock gap could not be measured', error);
++        }
++    }
++}
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/backup-key.ts b/apps/electron-backend/src/app/services/firebase-backup/backup-key.ts
+index bde183831..08c8f8650 100644
+--- a/apps/electron-backend/src/app/services/firebase-backup/backup-key.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/backup-key.ts
+@@ -15,7 +15,6 @@ import {
+     BACKUP_KEY_BRANCH,
+     storedKeyOf,
+ } from '@iptvnator/shared/firebase-backup';
+-import type { BackupKeyVerdict } from '@iptvnator/shared/firebase-backup';
+ import {
+     BackupCryptoError,
+     deriveBackupKey,
+@@ -34,7 +33,6 @@ export {
+     BACKUP_KEY_BRANCH,
+     storedKeyOf,
+ } from '@iptvnator/shared/firebase-backup';
+-export type { BackupKeyVerdict } from '@iptvnator/shared/firebase-backup';
  
-         it('tunes the next channel of the list and the one before, round at its ends', () => {
--            const { fixture, component } = playingInList();
--
--            // 4.25 (C720 A): named to the finger before it lifts, with what is
--            // on there when it was heard; no stream asked for it.
--            const queue = fixture.debugElement.injector.get(EpgQueueService);
--            const now = Math.floor(Date.now() / 1000);
--            const journal = {
--                title: 'Journal de 20 h',
--                start_timestamp: String(now - 600),
--                stop_timestamp: String(now + 600),
--            } as EpgItem;
--            const heard = jest
--                .spyOn(queue, 'getCached')
--                .mockImplementation((id) => (id === 102 ? [journal] : null));
--            const calls = xtreamStore.constructStreamUrl.mock.calls.length;
--            expect(component.zapTarget('next')).toEqual({
--                name: 'Channel 102',
--                programme: 'Journal de 20 h',
--            });
--            expect(component.zapTarget('previous')).toEqual({
--                name: 'Channel 103',
--                programme: null,
--            });
--            expect(xtreamStore.constructStreamUrl).toHaveBeenCalledTimes(calls);
--            heard.mockRestore();
-+            const { component } = playingInList();
+ export interface BackupKeyDeps {
+     readonly client: Pick<FirebaseRestClient, 'read' | 'update'>;
+@@ -110,6 +108,13 @@ export async function obtainBackupKey(
+  */
+ export const BACKUP_KEY_FRESH_MS = 5 * 60_000;
  
-             expect(component.canZap()).toBe(true);
-             expect(component.zapChannel('next')).toBe(true);
-@@ -222,7 +196,6 @@ describe('Xtream live playback in the app', () => {
-             const calls = xtreamStore.constructStreamUrl.mock.calls.length;
- 
-             expect(component.canZap()).toBe(false);
--            expect(component.zapTarget('next')).toBeNull();
-             expect(component.zapChannel('next')).toBe(false);
-             expect(component.zapChannel('previous')).toBe(false);
-             expect(xtreamStore.constructStreamUrl).toHaveBeenCalledTimes(calls);
-@@ -246,7 +219,6 @@ describe('Xtream live playback in the app', () => {
-             });
-             expect(component.activePlayback()?.isLive).toBe(false);
-             expect(component.canZap()).toBe(false);
--            expect(component.zapTarget('next')).toBeNull();
-             const calls = xtreamStore.constructStreamUrl.mock.calls.length;
- 
-             expect(component.zapChannel('next')).toBe(false);
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts
-index c106b944d..a4a8023bb 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts
-@@ -524,35 +524,6 @@ describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88
-         });
-     });
- 
--    // 4.25: the channel a sliding finger aims at (`zapTarget`).
--    it('tells what is on a channel its tiles do not show, from what was heard, the provider never asked', () => {
--        cache.set(101, [JOURNAL, FILM]);
--        old.set(102, [JOURNAL]);
--        // Not begun yet; over; heard, and nothing on.
--        cache.set(103, [FILM]);
--        cache.set(104, [item('Il y a une heure', -60, -10)]);
--        cache.set(105, []);
--        const { epg } = create();
--        const onAir = () =>
--            [101, 102, 103, 104, 105, 106].map((id) => epg.onAir(tile(id)));
--
--        expect(onAir()).toEqual([
--            'Le Journal',
--            'Le Journal',
--            null,
--            null,
--            null,
--            null,
--        ]);
--        // The clock of the settings: thirty-five minutes later, the film.
--        offset.set(-35);
--        expect(epg.onAir(tile(101))).toBe('Le Film');
--        enabled.set(false);
--        expect(onAir()).toEqual(Array(6).fill(null));
--        expect(queue.enqueue).not.toHaveBeenCalled();
--        expect(epg.programs()).toBeNull();
--    });
--
-     it('leaves the minute tick with the grid', () => {
-         const { fixture } = create();
-         expect(leave).not.toHaveBeenCalled();
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts
-index 9742ff71a..5dbfa8207 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts
-@@ -72,12 +72,6 @@ export interface LiveTileEpg {
-      * first image (5-DIRECT-OUVRIR-UNE-CHAINE-DES-TUILES-F4).
-      */
-     readonly onAboutToOpen: (item: Record<string, unknown>) => void;
--    /**
--     * What is on now on this channel, from what was already heard, its tile
--     * on screen or not; null when that is not known. The provider is never
--     * asked (4.25: a finger slides past channels faster than it answers).
--     */
--    readonly onAir: (channel: Record<string, unknown>) => string | null;
- }
- 
- /** The tiles the queue can ask for: a provider stream id, a positive integer. */
-@@ -384,17 +378,5 @@ export function injectLiveTileEpg(): LiveTileEpg {
-                 .get(XtreamFullEpgService)
-                 .readAhead(account.id, streamId, epgChannelId);
-         },
--        onAir(channel) {
--            const id = Number(channel['xtream_id']);
--            const heard = isOn()
--                ? (queue.getCached(id) ?? queue.recall(id))
--                : null;
--            const item = heard && pick(heard);
--            const program = item && toSharedEpgProgram(item);
--            // The next one, not begun yet, is not what is on.
--            return program && entryFor(program).progress !== null
--                ? program.title
--                : null;
--        },
-     };
- }
-diff --git a/libs/ui/playback/src/lib/player-controls/controls-channel-buttons.ts b/libs/ui/playback/src/lib/player-controls/controls-channel-buttons.ts
-index c8098ad7d..84670d0ba 100644
---- a/libs/ui/playback/src/lib/player-controls/controls-channel-buttons.ts
-+++ b/libs/ui/playback/src/lib/player-controls/controls-channel-buttons.ts
-@@ -2,7 +2,6 @@ import { Signal, computed, linkedSignal } from '@angular/core';
- import type {
-     PlayerChannelZapDirection,
-     PlayerChannelZapHost,
--    PlayerChannelZapTarget,
- } from './player-channel-zap';
- import type {
-     PlayerControlsState,
-@@ -56,16 +55,4 @@ export class ControlsChannelButtons {
-             this.alone.set(true);
-         }
-     }
--
--    /** Where a finger that slides would go, before it lifts (C720 A). */
--    target(
--        direction: PlayerChannelZapDirection
--    ): PlayerChannelZapTarget | null {
--        return this.controls.channelZap?.zapTarget?.(direction) ?? null;
--    }
--
--    /** A finger slides towards another channel; false: it changed nothing. */
--    aims(aims: boolean): void {
--        this.controls.channelZap?.zapAims?.(aims);
--    }
- }
-diff --git a/libs/ui/playback/src/lib/player-controls/controls-feedback.ts b/libs/ui/playback/src/lib/player-controls/controls-feedback.ts
-index 49e43f719..0373e270f 100644
---- a/libs/ui/playback/src/lib/player-controls/controls-feedback.ts
-+++ b/libs/ui/playback/src/lib/player-controls/controls-feedback.ts
-@@ -3,10 +3,7 @@ import { signal, untracked } from '@angular/core';
- export interface ControlsFeedbackView {
-     readonly icon?: string;
-     readonly label: string;
--    /**
--     * Smaller, beside the label: how far a slide goes. With an icon, what is
--     * on the channel it aims at; empty when that is not known.
--     */
-+    /** Smaller, beside the label: how far a slide goes. */
-     readonly detail?: string;
-     readonly key: number;
-     /** It takes the place of one still on screen: it does not fade in. */
-diff --git a/libs/ui/playback/src/lib/player-controls/controls-picture-slide.ts b/libs/ui/playback/src/lib/player-controls/controls-picture-slide.ts
-index 0f134dabe..60e2391b2 100644
---- a/libs/ui/playback/src/lib/player-controls/controls-picture-slide.ts
-+++ b/libs/ui/playback/src/lib/player-controls/controls-picture-slide.ts
-@@ -167,10 +167,7 @@ export class ControlsFingerSlide implements PictureSlide {
- 
-     start(): boolean {
-         const { channelButtons, jumps, timeline } = this.controls;
--        if (channelButtons.shown()) {
--            channelButtons.aims(true);
--            return true;
--        }
-+        if (channelButtons.shown()) return true;
-         if (jumps.refuse() || !jumps.canSeek()) return false;
-         this.from = timeline.value();
-         return true;
-@@ -186,21 +183,12 @@ export class ControlsFingerSlide implements PictureSlide {
-         const { from, target, zap } = this;
-         const seeks = target !== null && target !== from;
-         if (zap || seeks) feedback.letGo();
--        this.forget();
--        if (zap) {
--            channelButtons.zap(zap);
--            return;
--        }
--        channelButtons.aims(false);
--        if (seeks) this.seekTo(target);
-+        this.cancel();
-+        if (zap) channelButtons.zap(zap);
-+        else if (seeks) this.seekTo(target);
-     }
- 
-     cancel(): void {
--        this.forget();
--        this.controls.channelButtons.aims(false);
--    }
--
--    private forget(): void {
-         this.target = null;
-         this.zap = null;
-         this.controls.timeline.scrubPosition.set(null);
-@@ -227,7 +215,7 @@ export class ControlsFingerSlide implements PictureSlide {
-     }
- 
-     private aimAtChannel(share: number): void {
--        const { channelButtons, feedback, translate } = this.controls;
-+        const { feedback, translate } = this.controls;
-         const far = Math.abs(share) >= ZAP_SHARE;
-         const zap = far ? (share < 0 ? 'next' : 'previous') : null;
-         if (zap === this.zap) return;
-@@ -237,16 +225,11 @@ export class ControlsFingerSlide implements PictureSlide {
-             return;
-         }
-         const next = zap === 'next';
--        // Its name and what is on there, before he lets go (C720 A).
--        const aimed = channelButtons.target(zap);
-         feedback.hold({
-             icon: next ? 'skip_next' : 'skip_previous',
--            label:
--                aimed?.name ||
--                translate.instant(
--                    `EMBEDDED_MPV.PLAYER.CHANNEL_${next ? 'AFTER' : 'BEFORE'}`
--                ),
--            detail: aimed?.name ? (aimed.programme ?? '') : undefined,
-+            label: translate.instant(
-+                `EMBEDDED_MPV.PLAYER.CHANNEL_${next ? 'AFTER' : 'BEFORE'}`
-+            ),
-         });
-     }
- }
-diff --git a/libs/ui/playback/src/lib/player-controls/player-channel-zap.ts b/libs/ui/playback/src/lib/player-controls/player-channel-zap.ts
-index 2ef75080c..1bb6069e1 100644
---- a/libs/ui/playback/src/lib/player-controls/player-channel-zap.ts
-+++ b/libs/ui/playback/src/lib/player-controls/player-channel-zap.ts
-@@ -3,14 +3,6 @@ import { InjectionToken } from '@angular/core';
- /** Along the list: the channel after the one playing, or the one before. */
- export type PlayerChannelZapDirection = 'next' | 'previous';
- 
--/** The channel a sliding finger aims at, told before it lifts (C720 A). */
--export interface PlayerChannelZapTarget {
--    /** As the page writes it on its tiles. */
--    readonly name: string;
--    /** What is on there now, when the page has it already. */
--    readonly programme?: string | null;
--}
--
++export interface BackupKeyVerdict {
++    /** `false`: the check is no longer this key's (changed on another PC). */
++    readonly right: boolean;
++    /** The session, renewed or not by the request. */
++    readonly session: FirebaseSession;
++}
++
  /**
-  * C151 (Hugo, 27 Nov 2026 at 02:12: « les flèches que tu as indiquées mettre
-  * sur pause ou passer à la prochaine chaîne » ; 02:21: « Quand j'appuie sur
-@@ -41,20 +33,6 @@ export interface PlayerChannelZapHost {
-      * each of its frames; without it, no button.
-      */
-     canZap?(): boolean;
--    /**
--     * 4.25 (C720 A): the channel `zapChannel(direction)` would tune, for the
--     * finger still sliding towards it (« France 2 · Journal de 20 h »). Never
--     * asks the provider anything. Null, or without it: the player says « la
--     * chaîne d'après ».
--     */
--    zapTarget?(
--        direction: PlayerChannelZapDirection
--    ): PlayerChannelZapTarget | null;
--    /**
--     * A finger starts to slide towards another channel; false: it changed
--     * nothing. For `WebPlayerZapBurst`: a page has nothing to do of it.
--     */
--    zapAims?(aims: boolean): void;
+  * 3R-FIREBASE-ANCIENNE-CLE-ECRIT (Hugo, 6 Dec 2026 at 23:21): before a PC
+  * writes, its key is tested against the check in Firebase. After the backup
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/backup-schedule.ts b/apps/electron-backend/src/app/services/firebase-backup/backup-schedule.ts
+index a33221e10..9f925bd4b 100644
+--- a/apps/electron-backend/src/app/services/firebase-backup/backup-schedule.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/backup-schedule.ts
+@@ -1,9 +1,224 @@
+-// Moved to the library the app of the phone sends the backup with too (5.1);
+-// importers keep this path.
+-export {
+-    BACKUP_RETRY_FIRST_MS,
+-    BACKUP_RETRY_MAX_MS,
+-    BACKUP_SEND_INTERVAL_MS,
+-    BackupSchedule,
+-} from '@iptvnator/shared/firebase-backup';
+-export type { BackupScheduleOptions } from '@iptvnator/shared/firebase-backup';
++/**
++ * 3R-FIREBASE: when the backup is sent (`sendBackupMarks`), with an injected
++ * clock so every case is proven without waiting.
++ *
++ * - While marks arrive (a position saved every few seconds during a film),
++ *   at most one send per 30 s: `changed()`. The first change after a quiet
++ *   time leaves at once.
++ * - On a stop — the player left, another episode, the app closing — at
++ *   once: `flushNow()` (Hugo, 30 Nov 2026 at 20:04: « au moment où je quitte
++ *   la série ou le film, ça doit bien enregistrer la dernière position »).
++ * - Never two sends at the same time: a change or a stop during a send asks
++ *   for one more send after it, never one per call.
++ * - After a failure that can pass (no network, a timeout, a full quota, a
++ *   server error, this PC), tried again later: 30 s, 1 min, 2 min… at most
++ *   10 min apart; the first success starts again from 30 s. A change does
++ *   not hasten a planned retry; a stop still tries at once.
++ * - After a refusal that only signing in again can end (`needsSignIn`),
++ *   nothing is tried any more: once signed in, the service starts a new
++ *   engine. Nothing is lost meanwhile: the marks wait in the base.
++ */
++import { needsSignIn, type BackupSendResult } from './backup-sender';
++
++export const BACKUP_SEND_INTERVAL_MS = 30_000;
++export const BACKUP_RETRY_FIRST_MS = 30_000;
++export const BACKUP_RETRY_MAX_MS = 600_000;
++
++export interface BackupScheduleOptions {
++    /** One send: `sendBackupMarks` with the app's current session. */
++    readonly send: () => Promise<BackupSendResult>;
++    /** Each send's result: a `needsSignIn` code asks Hugo to sign in. */
++    readonly onResult?: (result: BackupSendResult) => void;
++    readonly now?: () => number;
++    readonly setTimer?: (run: () => void, ms: number) => unknown;
++    readonly clearTimer?: (timer: unknown) => void;
++    readonly intervalMs?: number;
++    readonly retryFirstMs?: number;
++    readonly retryMaxMs?: number;
++}
++
++/** A send that threw instead of answering: this PC failed, retried later. */
++const THREW: BackupSendResult = {
++    sent: 0,
++    skipped: 0,
++    left: true,
++    error: 'local',
++};
++
++type Waiter = (result: BackupSendResult | null) => void;
++
++export class BackupSchedule {
++    private readonly send: () => Promise<BackupSendResult>;
++    private readonly onResult?: (result: BackupSendResult) => void;
++    private readonly now: () => number;
++    private readonly setTimer: (run: () => void, ms: number) => unknown;
++    private readonly clearTimer: (timer: unknown) => void;
++    private readonly intervalMs: number;
++    private readonly retryFirstMs: number;
++    private readonly retryMaxMs: number;
++
++    private timer: unknown = null;
++    private planned = false;
++    private running = false;
++    /** Asked during a send: one more after it, soon or at once. */
++    private again: 'no' | 'soon' | 'now' = 'no';
++    private lastStart: number | null = null;
++    private failures = 0;
++    private signInNeeded = false;
++    private stopped = false;
++    /** `flushNow` callers whose send has not started yet. */
++    private waiting: Waiter[] = [];
++
++    constructor(options: BackupScheduleOptions) {
++        this.send = options.send;
++        this.onResult = options.onResult;
++        this.now = options.now ?? Date.now;
++        this.setTimer = options.setTimer ?? ((run, ms) => setTimeout(run, ms));
++        this.clearTimer =
++            options.clearTimer ??
++            ((timer) => clearTimeout(timer as ReturnType<typeof setTimeout>));
++        this.intervalMs = options.intervalMs ?? BACKUP_SEND_INTERVAL_MS;
++        this.retryFirstMs = options.retryFirstMs ?? BACKUP_RETRY_FIRST_MS;
++        this.retryMaxMs = options.retryMaxMs ?? BACKUP_RETRY_MAX_MS;
++    }
++
++    /** Failed sends in a row (0 after a success). */
++    get failuresInRow(): number {
++        return this.failures;
++    }
++
++    get waitingForSignIn(): boolean {
++        return this.signInNeeded;
++    }
++
++    get sending(): boolean {
++        return this.running;
++    }
++
++    /** A mark arrived: sent at most one interval after the last send. */
++    changed(): void {
++        if (this.stopped || this.signInNeeded) return;
++        if (this.running) {
++            if (this.again === 'no') this.again = 'soon';
++            return;
++        }
++        // A send or a retry is already planned: it takes this change too.
++        if (this.planned) return;
++        this.plan(this.throttleDelay());
++    }
++
++    /**
++     * A stop: sent at once (after the send under way, if any). Resolves with
++     * the result of that send; `null` when nothing may be sent (stopped, or
++     * waiting for a sign-in).
++     */
++    flushNow(): Promise<BackupSendResult | null> {
++        if (this.stopped || this.signInNeeded) return Promise.resolve(null);
++        return new Promise((resolve) => {
++            this.waiting.push(resolve);
++            if (this.running) this.again = 'now';
++            else void this.run();
++        });
++    }
++
++    /**
++     * 3R-FIREBASE-HORS-LIGNE-ETAT: the network came back — a retry planned
++     * after a failure leaves now, once (failing again, the next step of the
++     * retries is planned, never a tight loop). Nothing else is hastened: no
++     * failure (the 30 s cadence kept), a send under way, a sign-in awaited,
++     * stopped.
++     */
++    retryNow(): void {
++        if (this.stopped || this.signInNeeded || this.running) return;
++        if (this.failures === 0 || !this.planned) return;
++        void this.run();
++    }
++
++    /** Nothing more starts; a send under way ends normally. */
++    stop(): void {
++        this.stopped = true;
++        this.cancel();
++        this.release(null);
++    }
++
++    private async run(): Promise<void> {
++        this.cancel();
++        this.running = true;
++        this.again = 'no';
++        const waiters = this.waiting;
++        this.waiting = [];
++        this.lastStart = this.now();
++        let result: BackupSendResult;
++        try {
++            result = await this.send();
++        } catch {
++            result = THREW;
++        }
++        this.running = false;
++        this.settle(result);
++        for (const resolve of waiters) resolve(result);
++        try {
++            this.onResult?.(result);
++        } catch {
++            // The app's listener never stops the schedule.
++        }
++    }
++
++    private settle(result: BackupSendResult): void {
++        const again = this.again;
++        this.again = 'no';
++        if (this.stopped) return;
++        if (result.error === null) {
++            this.failures = 0;
++            if (again === 'now') void this.run();
++            else if (again === 'soon' || result.left)
++                this.plan(this.throttleDelay());
++            return;
++        }
++        // A stop asked meanwhile learns why its marks still wait.
++        this.release(result);
++        if (needsSignIn(result.error)) {
++            this.signInNeeded = true;
++            return;
++        }
++        this.failures++;
++        this.plan(this.retryDelay());
++    }
++
++    private throttleDelay(): number {
++        if (this.lastStart === null) return 0;
++        return Math.max(0, this.lastStart + this.intervalMs - this.now());
++    }
++
++    private retryDelay(): number {
++        const delay = this.retryFirstMs * 2 ** (this.failures - 1);
++        return Math.min(delay, this.retryMaxMs);
++    }
++
++    private plan(delayMs: number): void {
++        this.cancel();
++        this.planned = true;
++        this.timer = this.setTimer(() => {
++            this.planned = false;
++            this.timer = null;
++            if (this.stopped || this.signInNeeded) return;
++            if (this.running) {
++                if (this.again === 'no') this.again = 'soon';
++                return;
++            }
++            void this.run();
++        }, delayMs);
++    }
++
++    private cancel(): void {
++        if (this.planned) this.clearTimer(this.timer);
++        this.planned = false;
++        this.timer = null;
++    }
++
++    private release(result: BackupSendResult | null): void {
++        const waiters = this.waiting;
++        this.waiting = [];
++        for (const resolve of waiters) resolve(result);
++    }
++}
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/backup-sender.ts b/apps/electron-backend/src/app/services/firebase-backup/backup-sender.ts
+index c4579526d..05a92deb9 100644
+--- a/apps/electron-backend/src/app/services/firebase-backup/backup-sender.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/backup-sender.ts
+@@ -5,10 +5,6 @@
+  * Hugo, 30 Nov 2026 at 19:39: « s'il n'y a pas de connexion, tout se fait,
+  * tout se garde sur l'ordinateur, puis après ils sont envoyés à Firebase ».
+  *
+- * The send itself is `sendMarks` (`@iptvnator/shared/firebase-backup`), the
+- * phone's too (the mobile app, 5.1); here, what is this PC's: a mark's place
+- * and its value.
+- *
+  * - Nothing is lost: an error (no network, a timeout, a refusal) removes
+  *   nothing and stops the send; the next one starts again from there. The
+  *   app closed during a send can at worst send an item twice, never lose one.
+@@ -38,34 +34,24 @@
+  * `<branch>/<hash of its key>`, its value sealed with its key inside; an
+  * `account` one as a favorite.
+  */
+-import {
+-    BACKUP_HASH_PREFIX,
+-    sendMarks,
+-} from '@iptvnator/shared/firebase-backup';
+-import type {
+-    BackupSendResult,
+-    SendMarksDeps,
+-} from '@iptvnator/shared/firebase-backup';
++import { BACKUP_HASH_PREFIX } from '@iptvnator/shared/firebase-backup';
+ import { createHash } from 'node:crypto';
+ import { backupKindModule } from '@iptvnator/shared/database';
+ import type { BackupCoreKind, BackupMark } from '@iptvnator/shared/database';
+ import { sealAsync } from './backup-crypto';
+-import { firebaseKey } from './firebase-rest-client';
+-
+-// Importers of the send's own names keep this path.
+-export {
+-    BACKUP_MAX_BYTES,
+-    BACKUP_MAX_PATHS,
+-    needsSignIn,
+-} from '@iptvnator/shared/firebase-backup';
+-export type {
+-    BackupHeardDates,
+-    BackupPlace,
+-    BackupSendErrorCode,
+-    BackupSendResult,
+-    BackupStamp,
+-} from '@iptvnator/shared/firebase-backup';
++import type { BackupKeyVerdict } from './backup-key';
++import {
++    FirebaseBackupError,
++    firebaseKey,
++    type FirebaseErrorCode,
++    type FirebaseRestClient,
++    type FirebaseSession,
++} from './firebase-rest-client';
+ 
++/** Paths in one PATCH, at most. */
++export const BACKUP_MAX_PATHS = 500;
++/** About this much JSON in one PATCH (one bigger item still goes alone). */
++export const BACKUP_MAX_BYTES = 256 * 1024;
+ /**
+  * The Realtime Database refuses a path past 768 UTF-8 bytes — the whole path,
+  * `users/<uid>` and the keys inside the value included, not each key alone:
+@@ -118,28 +104,141 @@ export function readsKeyFirst(kind: string): boolean {
+     return kind !== 'position' && kind !== 'recent';
  }
  
- export const PLAYER_CHANNEL_ZAP = new InjectionToken<PlayerChannelZapHost>(
-diff --git a/libs/ui/playback/src/lib/player-controls/player-controls-phone.scss b/libs/ui/playback/src/lib/player-controls/player-controls-phone.scss
-index d860711e8..572f4e057 100644
---- a/libs/ui/playback/src/lib/player-controls/player-controls-phone.scss
-+++ b/libs/ui/playback/src/lib/player-controls/player-controls-phone.scss
-@@ -17,34 +17,6 @@
- $phone-upright: '(hover: none) and (pointer: coarse) and (max-width: 699px)';
- $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
- 
--// 4.25 (C720 A): the channel a sliding finger aims at, and what is on there,
--// on one line as wide as the picture allows; too long, the programme gives
--// way first. In no query: only a finger on a phone draws it.
--.player-controls__feedback--channel {
--    box-sizing: border-box;
--    width: max-content;
--    max-width: calc(100% - 32px);
--    white-space: nowrap;
--
--    mat-icon {
--        flex: none;
--    }
--
--    span,
--    small {
--        overflow: hidden;
--        text-overflow: ellipsis;
--    }
--
--    small {
--        flex-shrink: 4;
--
--        &::before {
--            content: '· ';
--        }
--    }
--}
--
- @media #{$phone-upright}, #{$phone-turned} {
-     // The host's top row (‹, the title, the lock) stands on the controls'
-     // scrim, whatever their corner holds (lecteur.html:88-89).
-diff --git a/libs/ui/playback/src/lib/player-controls/player-controls.component.html b/libs/ui/playback/src/lib/player-controls/player-controls.component.html
-index 7031ede3c..4eec6bb24 100644
---- a/libs/ui/playback/src/lib/player-controls/player-controls.component.html
-+++ b/libs/ui/playback/src/lib/player-controls/player-controls.component.html
-@@ -21,10 +21,7 @@
-         <div
-             class="player-controls__feedback"
-             [attr.data-feedback-key]="fb.key"
--            [class.player-controls__feedback--aim]="fb.detail && !fb.icon"
--            [class.player-controls__feedback--channel]="
--                fb.icon && fb.detail !== undefined
--            "
-+            [class.player-controls__feedback--aim]="fb.detail"
-             [style.animation-delay.ms]="fb.again ? -126 : null"
-             [style.animation-name]="fb.held ? 'none' : null"
-             aria-hidden="true"
-diff --git a/libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts b/libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts
-index 1321fce83..164f36322 100644
---- a/libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts
-+++ b/libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts
-@@ -8,9 +8,7 @@ import {
- } from './player-channel-recall';
- import {
-     PLAYER_CHANNEL_ZAP,
--    type PlayerChannelZapDirection,
-     type PlayerChannelZapHost,
--    type PlayerChannelZapTarget,
- } from './player-channel-zap';
- import {
-     DEFAULT_PLAYER_CAPABILITIES,
-@@ -215,14 +213,9 @@ describe('PlayerControlsComponent — the keyboard media keys (idea 38)', () =>
-         it('a finger that slides over the picture changes channel too, once, as it lifts', async () => {
-             onPhone(true);
-             const zapChannel = jest.fn(() => true);
--            const zapTarget = jest.fn<
--                PlayerChannelZapTarget | null,
--                [PlayerChannelZapDirection]
--            >();
--            const zapAims = jest.fn();
-             await render(
-                 { isLive: true, canSeek: true, durationSeconds: 60 },
--                { zap: { zapChannel, zapTarget, zapAims } }
-+                { zap: { zapChannel } }
-             );
-             surface.getBoundingClientRect = () =>
-                 ({ left: 0, width: 300 }) as DOMRect;
-@@ -240,67 +233,28 @@ describe('PlayerControlsComponent — the keyboard media keys (idea 38)', () =>
-                 surface.dispatchEvent(event);
-             };
- 
--            const said = () => {
--                fixture.detectChanges();
--                const bubble = (
--                    fixture.nativeElement as HTMLElement
--                ).querySelector('.player-controls__feedback');
--                return [
--                    bubble?.querySelector('span')?.textContent,
--                    bubble?.querySelector('small')?.textContent,
--                    [...(bubble?.classList ?? [])]
--                        .map((name) => name.split('--')[1])
--                        .filter(Boolean)
--                        .join(),
--                ];
--            };
--
--            // To the left, the next page of the list; then to the right. The
--            // channel's name and what is on there (4.25, C720 A), its name
--            // alone, or the words of a page that names none.
--            const words = 'EMBEDDED_MPV.PLAYER.CHANNEL_';
--            const targets: [
--                PlayerChannelZapDirection,
--                PlayerChannelZapTarget | null,
--            ][] = [
--                ['next', { name: 'France 2', programme: 'Journal de 20 h' }],
--                ['previous', { name: 'TF1', programme: null }],
--                ['next', null],
--                ['previous', null],
--            ];
--            for (const [direction, target] of targets) {
--                const next = direction === 'next';
--                const x = next ? 105 : 195;
--                const label =
--                    target?.name ?? `${words}${next ? 'AFTER' : 'BEFORE'}`;
-+            // To the left, the next page of the list; then to the right.
-+            for (const [x, icon, label] of [
-+                [105, 'skip_next', 'EMBEDDED_MPV.PLAYER.CHANNEL_AFTER'],
-+                [195, 'skip_previous', 'EMBEDDED_MPV.PLAYER.CHANNEL_BEFORE'],
-+            ] as const) {
-                 zapChannel.mockClear();
--                zapAims.mockClear();
--                zapTarget.mockReset().mockReturnValue(target);
-                 finger('pointerdown', 150);
-                 finger('pointermove', x);
-                 expect(feedback.current()).toMatchObject({
--                    icon: next ? 'skip_next' : 'skip_previous',
-+                    icon,
-                     label,
-                     held: true,
-                 });
--                expect(said()).toEqual([
--                    label,
--                    target?.programme ?? undefined,
--                    target ? 'channel' : '',
--                ]);
--                expect(zapTarget.mock.calls).toEqual([[direction]]);
-                 expect(zapChannel).not.toHaveBeenCalled();
-                 finger('pointerup', x);
--                expect(zapChannel.mock.calls).toEqual([[direction]]);
-+                expect(zapChannel.mock.calls).toEqual([
-+                    [icon === 'skip_next' ? 'next' : 'previous'],
-+                ]);
-                 expect(feedback.current()?.held).toBe(false);
--                // It stays the same as it fades.
--                expect(said()[2]).toBe(target ? 'channel' : '');
--                // Its end is the change itself, never told before it.
--                expect(zapAims.mock.calls).toEqual([[true]]);
-             }
- 
-             // Too short, or brought back: the channel stays.
--            zapAims.mockClear();
-             zapChannel.mockClear();
-             for (const way of [[110], [105, 140]]) {
-                 finger('pointerdown', 150);
-@@ -309,12 +263,6 @@ describe('PlayerControlsComponent — the keyboard media keys (idea 38)', () =>
-                 finger('pointerup', way[way.length - 1]);
-             }
-             expect(zapChannel).not.toHaveBeenCalled();
--            expect(zapAims.mock.calls).toEqual([
--                [true],
--                [false],
--                [true],
--                [false],
--            ]);
-             expect(fake.commands.seekTo).not.toHaveBeenCalled();
-         });
- 
-diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut.spec-helpers.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut.spec-helpers.ts
-index 8711ca731..3a6e988bc 100644
---- a/libs/ui/playback/src/lib/web-player-view/web-player-cut.spec-helpers.ts
-+++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut.spec-helpers.ts
-@@ -107,12 +107,7 @@ export function cutFilmView({ phone = false } = {}) {
-                 { provide: ASK_PLACE_AFTER_CUT, useValue: ask },
-                 {
-                     provide: PLAYER_CHANNEL_ZAP,
--                    useValue: {
--                        zapChannel: zaps,
--                        zapTarget: (direction: PlayerChannelZapDirection) => ({
--                            name: direction,
--                        }),
--                    },
-+                    useValue: { zapChannel: zaps },
-                 },
-                 {
-                     provide: NOTE_PLAYBACK_CUT,
-diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts
-index cc7246eb2..7818594ed 100644
---- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts
-+++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts
-@@ -98,50 +98,6 @@ describe('WebPlayerViewComponent: a channel cut while it plays', () => {
-             expect(await press()).toBe(address(10));
-         });
- 
--        // 4.25: the finger comes back to its side before it slides again.
--        it('two slides in a row open the last channel alone, however long the finger takes', async () => {
--            const zap = fixture.debugElement.injector.get(PLAYER_CHANNEL_ZAP);
--            expect(zap.zapTarget?.('next')).toEqual({ name: 'next' });
--
--            // A slide alone waits for nothing, slow or not.
--            zap.zapAims?.(true);
--            await after(500);
--            expect(await press()).toBe(address(8));
--
--            await after(200);
--            zap.zapAims?.(true);
--            await after(500);
--            expect(await press()).toBe('');
--            // The channel walked past stays closed while a finger slides.
--            await after(200);
--            zap.zapAims?.(true);
--            await after(2000);
--            expect(given()).toBe('');
--            // Brought back: the channel he is on opens.
--            zap.zapAims?.(false);
--            await after(349);
--            expect(given()).toBe('');
--            await after(1);
--            expect(given()).toBe(address(9));
--
--            zap.zapAims?.(true);
--            expect(await press()).toBe(address(10));
--
--            // Nor does a button, once the last one has opened.
--            zap.zapAims?.(true);
--            expect(await press()).toBe('');
--            await after(350);
--            expect(given()).toBe(address(11));
--            expect(await press()).toBe(address(12));
--            expect(view.zaps.mock.calls.map(([, quick]) => quick)).toEqual([
--                false,
--                true,
--                false,
--                true,
--                false,
--            ]);
--        });
--
-         it('counts no press the page did not take: the keys do something else then', async () => {
-             const zap = fixture.debugElement.injector.get(PLAYER_CHANNEL_ZAP);
-             view.zaps.mockReturnValueOnce(false);
-diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-zap-burst.ts b/libs/ui/playback/src/lib/web-player-view/web-player-zap-burst.ts
-index 3a8f0f18d..252043b10 100644
---- a/libs/ui/playback/src/lib/web-player-view/web-player-zap-burst.ts
-+++ b/libs/ui/playback/src/lib/web-player-view/web-player-zap-burst.ts
-@@ -5,7 +5,6 @@ import {
-     Injectable,
-     linkedSignal,
-     signal,
--    untracked,
-     type Provider,
-     type Signal,
- } from '@angular/core';
-@@ -41,15 +40,11 @@ export class WebPlayerZapBurst {
-     private pressedAt = Number.NEGATIVE_INFINITY;
-     private stopped: ReturnType<typeof setTimeout> | undefined;
-     private readonly walks = signal(false);
--    /** The finger now sliding started right after the channel before. */
--    private slidQuick = false;
- 
-     /** What the controls are given; null as without a list. */
-     readonly zap: PlayerChannelZapHost | null = this.host && {
-         zapChannel: (direction) => this.press(this.host, direction),
-         canZap: () => this.host?.canZap?.() ?? false,
--        zapTarget: (direction) => this.host?.zapTarget?.(direction) ?? null,
--        zapAims: (aims) => this.aim(aims),
-     };
- 
-     constructor() {
-@@ -76,45 +71,23 @@ export class WebPlayerZapBurst {
-         });
-     }
- 
--    /**
--     * 4.25: a finger comes back to its side before it slides again, so two
--     * slides in a row lift further apart than two presses. The second one is
--     * counted from where it starts, and the channel walked past is not opened
--     * while it slides.
--     */
--    private aim(aims: boolean): void {
--        this.slidQuick = aims && this.isQuick();
--        clearTimeout(this.stopped);
--        if (!aims) this.openSoon();
--    }
--
-     private press(
-         host: PlayerChannelZapHost | null,
-         direction: PlayerChannelZapDirection
-     ): boolean {
--        const quick = this.slidQuick || this.isQuick();
--        this.slidQuick = false;
--        const zapped = host?.zapChannel(direction, quick) ?? false;
--        if (zapped) {
--            this.pressedAt = Date.now();
--            if (quick) this.walks.set(true);
-+        const now = Date.now();
-+        const quick = now - this.pressedAt < ZAP_BURST_MS;
-+        if (!host?.zapChannel(direction, quick)) return false;
-+        this.pressedAt = now;
-+        if (quick) {
-+            this.walks.set(true);
-+            clearTimeout(this.stopped);
-+            this.stopped = setTimeout(
-+                () => this.walks.set(false),
-+                ZAP_BURST_MS
-+            );
-         }
--        this.openSoon();
--        return zapped;
--    }
--
--    /** Right after another one, or on a channel not opened yet. */
--    private isQuick(): boolean {
--        return (
--            untracked(this.walks) || Date.now() - this.pressedAt < ZAP_BURST_MS
--        );
--    }
--
--    /** The channel he stops on, if it is still to be opened. */
--    private openSoon(): void {
--        clearTimeout(this.stopped);
--        if (!untracked(this.walks)) return;
--        this.stopped = setTimeout(() => this.walks.set(false), ZAP_BURST_MS);
-+        return true;
-     }
+-/**
+- * What a send of this PC is given: `sendMarks`' own (`SendMarksDeps` says
+- * each), less what is always the same here.
+- *
+- * - `readMarks`, `clearMarks`: `readBackupMarks`, `clearBackupMarks`.
+- * - `heard`: the listening (`BackupListening`). What another PC changed while
+- *   this one was away is heard, and applied (its older marks go), first.
+- * - `checkKey`: `BackupKeyGuard.check`.
+- */
+-export interface BackupSenderDeps extends Omit<
+-    SendMarksDeps<BackupMark>,
+-    'pathOf' | 'readsKeyFirst' | 'valueOf'
+-> {
++/** `'unreadable'`: the key is no longer the backup's (`checkKey`). */
++export type BackupSendErrorCode = FirebaseErrorCode | 'local' | 'unreadable';
++
++export interface BackupSendResult {
++    /** Marks whose value (or deletion) reached the backup. */
++    readonly sent: number;
++    /**
++     * Puts whose row is gone (a cascade), and marks older than what Firebase
++     * holds (`heard`): removed, nothing sent.
++     */
++    readonly skipped: number;
++    /** Marks still waiting: an error, or changes made during the send. */
++    readonly left: boolean;
++    /** `'local'`: this PC failed (the base, the sealing); nothing removed. */
++    readonly error: BackupSendErrorCode | null;
++    /**
++     * 3R-FIREBASE-ANNULER-ENVOI-F5: stopped by « Annuler » (or the engine
++     * stopped) before its end — never a success; what was written stays
++     * written, the rest waits in the base (`left`).
++     */
++    readonly cancelled?: true;
++}
++
++type Awaitable<T> = T | Promise<T>;
++
++/** What the listening heard of Firebase (3R-FIREBASE-ENVOI-SANS-ECRASER). */
++export interface BackupHeardDates {
++    /** Every stream caught up, a few seconds at most; at once if none. */
++    caughtUp(): Promise<void>;
++    /** The newest date heard at `<branch>/<path>` (`backupPath`). */
++    newestAt(path: string): number | undefined;
++}
++
++export interface BackupSenderDeps {
++    readonly client: Pick<FirebaseRestClient, 'update'>;
++    readonly session: FirebaseSession;
++    /** Each renewed session, to keep: else every send renews the token. */
++    readonly onSession?: (session: FirebaseSession) => void;
+     /** The backup key (32 bytes) that seals the accounts. */
+     readonly key: Buffer;
++    /** This PC, written as `by` beside each value. */
++    readonly deviceId: string;
++    /**
++     * 3R-FIREBASE-HORLOGE (C409 B): the gap of this PC's clock to
++     * Firebase's (`backup-clock.ts`), added to each mark's date — the `at`
++     * written, and the one compared with a date heard. Absent: 0.
++     */
++    readonly clockOffsetMs?: number;
++    /** `readBackupMarks`: the oldest first, `limit` at most. */
++    readonly readMarks: (limit: number) => Awaitable<readonly BackupMark[]>;
+     /** `readBackupItem`: the item's current value; `null` when gone. */
+     readonly readItem: (
+         mark: BackupMark
+-    ) =>
+-        | Record<string, unknown>
+-        | null
+-        | Promise<Record<string, unknown> | null>;
++    ) => Awaitable<Record<string, unknown> | null>;
++    /** `clearBackupMarks`: each removed only if its `seq` did not grow. */
++    readonly clearMarks: (marks: readonly BackupMark[]) => Awaitable<unknown>;
++    /** Any error that is not Firebase's, for the app's log. */
++    readonly onLocalError?: (error: unknown) => void;
++    /**
++     * 3R-FIREBASE-ENVOI-SANS-ECRASER: the listening (`BackupListening`).
++     * Waited for first: what another PC changed while this one was away is
++     * heard, and applied (its older marks go). Then a mark older than the
++     * date heard at its place — another PC changed the item after this one —
++     * is removed, never sent: the newer value stays in Firebase. Absent:
++     * sent as before.
++     */
++    readonly heard?: BackupHeardDates;
++    /**
++     * 3R-FIREBASE-ANCIENNE-CLE-ECRIT: asked before each round that writes
++     * or removes anything, `sealed` when it holds a sealed item
++     * (`BackupKeyGuard.check`). Not `right` (the password changed on
++     * another PC): the send stops with `'unreadable'`, nothing written nor
++     * removed. Absent: never asked.
++     */
++    readonly checkKey?: (
++        session: FirebaseSession,
++        sealed: boolean
++    ) => Promise<BackupKeyVerdict>;
++    /**
++     * 3R-FIREBASE-MDP-CHANGE-ENVOYE-F5: « Envoyer maintenant » — the key read
++     * in Firebase first (`checkKey(session, true)`), even with nothing to
++     * send: a password changed on another PC is said, never « Envoyé ».
++     */
++    readonly checkFirst?: boolean;
++    /**
++     * 3R-FIREBASE-ANNULER-ENVOI-F5: asked before each step that reaches
++     * Firebase; `true`: nothing more is written (a request already sent
++     * ends on its own), the result is `cancelled`.
++     */
++    readonly stopped?: () => boolean;
++    /** 1 to `BACKUP_MAX_PATHS`. */
++    readonly maxPaths?: number;
++    /** 1 to `BACKUP_MAX_BYTES`. */
++    readonly maxBytes?: number;
++}
++
++export interface BackupStamp {
++    /**
++     * When it changed, ms since 1970: by the base's clock, read as
++     * Firebase's (`clockOffsetMs`, 3R-FIREBASE-HORLOGE).
++     */
++    readonly at: number;
++    /** The PC that changed it. */
++    readonly by: string;
++}
++
++export type BackupPlace =
++    | (BackupStamp & { readonly v: unknown })
++    | (BackupStamp & { readonly deleted: true });
++
++interface Entry {
++    readonly mark: BackupMark;
++    readonly path: string;
++    readonly value: BackupPlace;
++    readonly bytes: number;
++}
++
++/**
++ * These ask Hugo to sign in again; any other error is tried again later. A
++ * key no longer the backup's (`'unreadable'`) too: only his new password,
++ * at a new sign-in, ends it — never a loop of retries.
++ */
++const SIGN_IN_CODES: readonly BackupSendErrorCode[] = [
++    'unreadable',
++    'denied',
++    'signed-out',
++    'not-configured',
++    'sign-in-disabled',
++    'wrong-credentials',
++    'email-exists',
++    'weak-password',
++];
++
++export function needsSignIn(code: BackupSendErrorCode): boolean {
++    return SIGN_IN_CODES.includes(code);
  }
  
+ /**
+@@ -211,22 +310,176 @@ export function backupPath(
+     return [...head, ...tail].join('/');
+ }
+ 
+-/** Sends every mark there is (`sendMarks`), each value read and sealed first. */
+-export function sendBackupMarks(
++/**
++ * Sends every mark there is, by rounds of `maxPaths` marks: their values
++ * read and sealed first (an error there removes nothing), the key checked
++ * (`checkKey`), the puts whose row is gone removed, then one PATCH per
++ * batch, each mark removed once its batch is written. Stops at the first
++ * error, or once a round reads the end of the queue.
++ */
++export async function sendBackupMarks(
+     deps: BackupSenderDeps
+ ): Promise<BackupSendResult> {
+-    const { key, readItem, ...send } = deps;
+-    return sendMarks<BackupMark>({
+-        ...send,
+-        pathOf: backupPath,
+-        readsKeyFirst,
+-        valueOf: async (mark, path) => {
+-            const item = await readItem(mark);
+-            if (item === null || !isSealedKind(mark.kind)) return item;
+-            // The id last: the mark's key is the account's id (a sealed
+-            // module's own key), whatever the row says. A big M3U list
+-            // deflates off the main thread (3R-FIREBASE-M3U-TROP-GROSSE-F4).
+-            return sealAsync({ ...item, id: mark.key }, key, path);
+-        },
++    const maxPaths = bounded(deps.maxPaths, BACKUP_MAX_PATHS);
++    const maxBytes = bounded(deps.maxBytes, BACKUP_MAX_BYTES);
++    let session = deps.session;
++    const keep = (next: FirebaseSession): void => {
++        if (next === session) return;
++        session = next;
++        deps.onSession?.(next);
++    };
++    let sent = 0;
++    let skipped = 0;
++    // Marks whose key cannot be read, the oldest: read again each round.
++    let stuck = 0;
++    // « Envoyer maintenant »: the key read once first, even for nothing.
++    let checkFirst = deps.checkFirst === true;
++    // 3R-FIREBASE-ANNULER-ENVOI-F5: « Annuler », or the engine stopped.
++    const stopped = (): boolean => deps.stopped?.() === true;
++    const halted = (): BackupSendResult => ({
++        sent,
++        skipped,
++        left: true,
++        error: null,
++        cancelled: true,
+     });
++    try {
++        if (stopped()) return halted();
++        await deps.heard?.caughtUp();
++        for (;;) {
++            if (stopped()) return halted();
++            const limit = maxPaths + stuck;
++            const marks = await deps.readMarks(limit);
++            const { entries, gone, unreadable } = await prepare(marks, deps);
++            if (
++                deps.checkKey !== undefined &&
++                (checkFirst || entries.length + gone.length > 0)
++            ) {
++                const readNow =
++                    checkFirst ||
++                    entries.some((entry) => readsKeyFirst(entry.mark.kind));
++                checkFirst = false;
++                const verdict = await deps.checkKey(session, readNow);
++                keep(verdict.session);
++                // Said even once « Annuler » was asked: the password to retype.
++                if (verdict.right !== true)
++                    return { sent, skipped, left: true, error: 'unreadable' };
++            }
++            if (stopped()) return halted();
++            if (gone.length > 0) {
++                await deps.clearMarks(gone);
++                skipped += gone.length;
++            }
++            for (const batch of batches(entries, maxPaths, maxBytes)) {
++                if (stopped()) return halted();
++                const changes: Record<string, BackupPlace> = {};
++                for (const entry of batch) changes[entry.path] = entry.value;
++                keep(
++                    await deps.client.update(
++                        session,
++                        ['users', session.uid],
++                        changes
++                    )
++                );
++                // Written: its marks go, even if « Annuler » came meanwhile.
++                await deps.clearMarks(batch.map((entry) => entry.mark));
++                sent += batch.length;
++            }
++            stuck = unreadable;
++            if (marks.length < limit) break;
++        }
++        const after = await deps.readMarks(maxPaths + stuck);
++        const left = after.some((mark) => backupPath(mark) !== null);
++        return { sent, skipped, left, error: null };
++    } catch (error) {
++        if (error instanceof FirebaseBackupError)
++            return { sent, skipped, left: true, error: error.code };
++        deps.onLocalError?.(error);
++        return { sent, skipped, left: true, error: 'local' };
++    }
++}
++
++async function prepare(
++    marks: readonly BackupMark[],
++    deps: BackupSenderDeps
++): Promise<{ entries: Entry[]; gone: BackupMark[]; unreadable: number }> {
++    const entries: Entry[] = [];
++    const gone: BackupMark[] = [];
++    let unreadable = 0;
++    for (const mark of marks) {
++        const path = backupPath(mark);
++        if (path === null) {
++            unreadable++;
++            continue;
++        }
++        const there = deps.heard?.newestAt(path);
++        if (there !== undefined && there > stampedAt(mark, deps)) {
++            // Newer in Firebase: removed like a gone row, nothing written.
++            gone.push(mark);
++            continue;
++        }
++        const value = await placeValue(mark, path, deps);
++        if (value === null) {
++            gone.push(mark);
++            continue;
++        }
++        const bytes = Buffer.byteLength(
++            JSON.stringify({ [path]: value }),
++            'utf8'
++        );
++        entries.push({ mark, path, value, bytes });
++    }
++    return { entries, gone, unreadable };
++}
++
++/** The mark's date by Firebase's clock (`clockOffsetMs`). */
++function stampedAt(mark: BackupMark, deps: BackupSenderDeps): number {
++    return mark.changedAt + (deps.clockOffsetMs ?? 0);
++}
++
++/** What the mark's place receives; `null` for a put whose row is gone. */
++async function placeValue(
++    mark: BackupMark,
++    path: string,
++    deps: BackupSenderDeps
++): Promise<BackupPlace | null> {
++    const stamp: BackupStamp = { at: stampedAt(mark, deps), by: deps.deviceId };
++    if (mark.op === 'delete') return { deleted: true, ...stamp };
++    const item = await deps.readItem(mark);
++    if (item === null) return null;
++    if (!isSealedKind(mark.kind)) return { v: item, ...stamp };
++    // The id last: the mark's key is the account's id (a sealed module's own
++    // key), whatever the row says. A big M3U list deflates off the main
++    // thread (3R-FIREBASE-M3U-TROP-GROSSE-F4).
++    const v = await sealAsync({ ...item, id: mark.key }, deps.key, path);
++    return { v, ...stamp };
++}
++
++/** In order, at most `maxPaths` and about `maxBytes` each. */
++function batches(
++    entries: readonly Entry[],
++    maxPaths: number,
++    maxBytes: number
++): Entry[][] {
++    const all: Entry[][] = [];
++    let batch: Entry[] = [];
++    let bytes = 0;
++    for (const entry of entries) {
++        const full = batch.length >= maxPaths || bytes + entry.bytes > maxBytes;
++        if (batch.length > 0 && full) {
++            all.push(batch);
++            batch = [];
++            bytes = 0;
++        }
++        batch.push(entry);
++        bytes += entry.bytes;
++    }
++    if (batch.length > 0) all.push(batch);
++    return all;
++}
++
++function bounded(value: number | undefined, max: number): number {
++    return value !== undefined && Number.isInteger(value) && value >= 1
++        ? Math.min(value, max)
++        : max;
+ }
+diff --git a/libs/shared/firebase-backup/src/index.ts b/libs/shared/firebase-backup/src/index.ts
+index dbb2df6cc..d8816e35b 100644
+--- a/libs/shared/firebase-backup/src/index.ts
++++ b/libs/shared/firebase-backup/src/index.ts
+@@ -1,6 +1,3 @@
+-export * from './lib/backup-clock';
+-export * from './lib/backup-schedule';
+-export * from './lib/backup-send';
+ export * from './lib/backup-tree';
+ export * from './lib/bounded-exchange';
+ export * from './lib/firebase-key';

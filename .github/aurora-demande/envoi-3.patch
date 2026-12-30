@@ -1,0 +1,13 @@
+diff --git a/libs/shared/firebase-backup/src/lib/backup-send.ts b/libs/shared/firebase-backup/src/lib/backup-send.ts
+index 6752e95ca..5e6f3355c 100644
+--- a/libs/shared/firebase-backup/src/lib/backup-send.ts
++++ b/libs/shared/firebase-backup/src/lib/backup-send.ts
+@@ -277,7 +277,7 @@ async function prepare<M extends SendableMark>(
+         }
+         const stamp: BackupStamp = {
+             // The mark's date by Firebase's clock.
+-            at: mark.changedAt + (deps.clockOffsetMs ?? 0),
++            at: mark.changedAt,
+             by: deps.deviceId,
+         };
+         const there = deps.heard?.newestAt(path);

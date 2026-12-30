@@ -1,317 +1,132 @@
 {
- "source": "a599837ba5387cceee42c491a7d6743145d8dc4d",
+ "source": "4a0d66b80e676f1b353cf168e90d5cb44f2c49e4",
  "lots": [
   "commit",
-  "glissement-fausses.cjs",
-  "glissement-e2e.json"
+  "pas1-fausses.cjs"
  ],
- "base": "6257d4c100d1c90f911cfcd5cc20d5667fbd9c75",
+ "base": "23be83c92f5dae4ed312a2e3254e6a1febfcdfbb",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": [
-    "glisser-chaine-telephone-apres.png"
-   ],
-   "captures": "apres"
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  }
- ],
- "fausses": [
-  {
-   "id": "glissement-avant",
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "la chaîne n'est pas nommée (l'image d'avant)",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-    "de": 386,
-    "a": 387
-   },
-   "images": [
-    "glisser-chaine-telephone-avant.png"
-   ],
-   "captures": "avant"
-  }
- ],
+ "verts": [],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.fullscreen-panel.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.fullscreen-panel.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.remote-playback.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-media-keys.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-surface.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.surface.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-desktop.float.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
+   "apps/electron-backend/src/app/services/firebase-backup/backup-big-account.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-clock.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-crypto.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-heard-apart.sqlite.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-key.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-listen-newest.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-listen-runner.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-listen-start.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-listen.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-manual-send.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-network.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-old-key.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-password-change.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-password-change.two-pcs.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-restore-heard-link.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-restore-retry.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-restore.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-runner.clock.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-runner.key-heard.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-runner.network.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-runner.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-schedule.retry-now.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-schedule.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-send-catchup.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-sender.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-sender.stop-key.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-service.cancel-send.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-service.key-changed.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-service.network.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-service.password.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-service.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs-category-show-again.sqlite.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs-clock.sqlite.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs-hidden-categories.sqlite.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs-listen.sqlite.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs-race.sqlite.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-two-pcs.sqlite.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-verify.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/firebase-key.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/firebase-rest-client.spec.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
   ],
   "fausses": [
    {
-    "id": "glissement-1",
+    "id": "envoi-1",
     "specs": [
-     "libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts"
+     "apps/electron-backend/src/app/services/firebase-backup/backup-sender.spec.ts"
     ],
-    "tombe": "a finger that slides over the picture changes channel too, once, as it lifts",
-    "dit": "le nom de la chaîne n’est pas dit"
+    "tombe": "a mark older than what Firebase was heard to hold: removed, never sent",
+    "dit": "un geste plus vieux écrase le plus neuf"
    },
    {
-    "id": "glissement-2",
+    "id": "envoi-2",
     "specs": [
-     "libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts"
+     "apps/electron-backend/src/app/services/firebase-backup/backup-sender.spec.ts"
     ],
-    "tombe": "a finger that slides over the picture changes channel too, once, as it lifts",
-    "dit": "l’émission n’est pas dite"
+    "tombe": "removes nothing without a network, and the next send finishes",
+    "dit": "la file vidée avant que Firebase ait répondu"
    },
    {
-    "id": "glissement-3",
+    "id": "envoi-3",
     "specs": [
-     "libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts"
+     "apps/electron-backend/src/app/services/firebase-backup/backup-sender.spec.ts"
     ],
-    "tombe": "a finger that slides over the picture changes channel too, once, as it lifts",
-    "dit": "la chaîne de l’autre côté est nommée"
+    "tombe": "stamps each place with its date plus the gap",
+    "dit": "l’écart de l’horloge oublié"
    },
    {
-    "id": "glissement-4",
+    "id": "envoi-4",
     "specs": [
-     "libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts"
+     "apps/electron-backend/src/app/services/firebase-backup/backup-old-key.spec.ts"
     ],
-    "tombe": "a finger that slides over the picture changes channel too, once, as it lifts",
-    "dit": "un nom prend la grande taille de l’heure"
+    "tombe": "the sender, told the key changed, removes nothing, not even a put whose row is gone",
+    "dit": "le mot de passe changé ailleurs n’arrête rien"
    },
    {
-    "id": "glissement-5",
+    "id": "envoi-5",
     "specs": [
-     "libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts"
+     "apps/electron-backend/src/app/services/firebase-backup/backup-sender.stop-key.spec.ts"
     ],
-    "tombe": "a finger that slides over the picture changes channel too, once, as it lifts",
-    "dit": "un nom sans émission n’est pas tenu sur sa ligne"
+    "tombe": "positions alone trust the last read; one favorite beside them reads the key now",
+    "dit": "un favori fait confiance à une vieille preuve de la clé"
    },
    {
-    "id": "glissement-6",
+    "id": "envoi-6",
     "specs": [
-     "libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts"
+     "apps/electron-backend/src/app/services/firebase-backup/backup-sender.spec.ts"
     ],
-    "tombe": "a finger that slides over the picture changes channel too, once, as it lifts",
-    "dit": "le glissement commencé ne se dit pas"
+    "tombe": "never lets an account be read in clear, and opens it at its place only",
+    "dit": "un compte part en clair"
    },
    {
-    "id": "glissement-7",
+    "id": "envoi-7",
     "specs": [
-     "libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts"
+     "apps/electron-backend/src/app/services/firebase-backup/backup-schedule.spec.ts"
     ],
-    "tombe": "a finger that slides over the picture changes channel too, once, as it lifts",
-    "dit": "le doigt ramené ne se dit pas"
+    "tombe": "sends at most once per 30 s while marks keep arriving",
+    "dit": "plus de 30 s entre deux envois"
    },
    {
-    "id": "glissement-8",
+    "id": "envoi-8",
     "specs": [
-     "libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts"
+     "apps/electron-backend/src/app/services/firebase-backup/backup-clock.spec.ts"
     ],
-    "tombe": "a finger that slides over the picture changes channel too, once, as it lifts",
-    "dit": "sa fin se dit avant le changement"
-   },
-   {
-    "id": "glissement-9",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
-    ],
-    "tombe": "two slides in a row open the last channel alone, however long the finger takes",
-    "dit": "le nom s’arrête avant le lecteur"
-   },
-   {
-    "id": "glissement-10",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
-    ],
-    "tombe": "two slides in a row open the last channel alone, however long the finger takes",
-    "dit": "la rafale se compte d’un doigt levé à l’autre"
-   },
-   {
-    "id": "glissement-11",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
-    ],
-    "tombe": "two slides in a row open the last channel alone, however long the finger takes",
-    "dit": "la chaîne du milieu s’ouvre pendant le glissement"
-   },
-   {
-    "id": "glissement-12",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
-    ],
-    "tombe": "two slides in a row open the last channel alone, however long the finger takes",
-    "dit": "ramené, la chaîne ne s’ouvre jamais"
-   },
-   {
-    "id": "glissement-13",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
-    ],
-    "tombe": "two slides in a row open the last channel alone, however long the finger takes",
-    "dit": "un bouton, plus tard, attend encore"
-   },
-   {
-    "id": "glissement-14",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.remote-playback.spec.ts"
-    ],
-    "tombe": "tunes the next channel of the list and the one before, round at its ends",
-    "dit": "Direct nomme celle d’avant pour celle d’après"
-   },
-   {
-    "id": "glissement-15",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.remote-playback.spec.ts"
-    ],
-    "tombe": "tunes nothing, and retries nothing, with a single channel",
-    "dit": "une seule chaîne se nomme elle-même"
-   },
-   {
-    "id": "glissement-16",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.remote-playback.spec.ts"
-    ],
-    "tombe": "tunes the next channel of the list and the one before, round at its ends",
-    "dit": "Direct ne dit pas l’émission"
-   },
-   {
-    "id": "glissement-17",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts"
-    ],
-    "tombe": "tells what is on a channel its tiles do not show, from what was heard, the provider never asked",
-    "dit": "une émission pas commencée est dite"
-   },
-   {
-    "id": "glissement-18",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts"
-    ],
-    "tombe": "tells what is on a channel its tiles do not show, from what was heard, the provider never asked",
-    "dit": "le guide coupé est lu quand même"
-   },
-   {
-    "id": "glissement-19",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts"
-    ],
-    "tombe": "tells what is on a channel its tiles do not show, from what was heard, the provider never asked",
-    "dit": "ce qui a été entendu avant est oublié"
-   },
-   {
-    "id": "glissement-20",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts"
-    ],
-    "tombe": "tells what is on a channel its tiles do not show, from what was heard, the provider never asked",
-    "dit": "le fournisseur est demandé"
-   },
-   {
-    "id": "glissement-21",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.fullscreen-panel.spec.ts"
-    ],
-    "tombe": "walks the list as it is shown, round at both ends, past a channel gone from its source",
-    "dit": "une émission finie est dite"
-   },
-   {
-    "id": "glissement-22",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.fullscreen-panel.spec.ts"
-    ],
-    "tombe": "walks the list as it is shown, round at both ends, past a channel gone from its source",
-    "dit": "nommer la chaîne la change"
-   },
-   {
-    "id": "glissement-23",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.fullscreen-panel.spec.ts"
-    ],
-    "tombe": "goes through the whole History, whose played channel moves to the top",
-    "dit": "nommer la chaîne perd le fil de l’Historique"
-   },
-   {
-    "id": "glissement-24",
-    "specs": [
-     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.spec.ts"
-    ],
-    "tombe": "plays the next channel in the app from the player",
-    "dit": "Stalker : une chaîne sans nom"
-   },
-   {
-    "id": "glissement-25",
-    "specs": [
-     "libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.fullscreen-panel.spec.ts"
-    ],
-    "tombe": "plays the channel after or before the playing one, looping at both ends",
-    "dit": "M3U : toujours celle d’après"
-   },
-   {
-    "id": "glissement-26",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families.component.spec.ts"
-    ],
-    "tombe": "asks for the tiles on screen alone, each once, then as its programme ends",
-    "dit": "4.60 : une émission gardée est redemandée"
-   },
-   {
-    "id": "glissement-27",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families.component.spec.ts"
-    ],
-    "tombe": "asks for the tiles on screen alone, each once, then as its programme ends",
-    "dit": "4.60 : un trou se redemande à chaque battement"
+    "tombe": "keeps the last gap while the measure's error covers it; else takes the new one",
+    "dit": "l’heure bouge à chaque mesure"
    }
   ],
   "formes": [
-   "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-   "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-   "apps/web-e2e/src/phone-firebase.fixture.ts",
-   "apps/web/src/app/app.config.ts",
-   "apps/web/src/app/phone-firebase/phone-firebase.service.ts",
-   "apps/web/src/app/phone-firebase/phone-firebase.spec.ts",
-   "apps/web/src/app/phone-firebase/phone-firebase.ts",
-   "apps/web/src/app/phone-firebase/phone-heard-start.ts",
-   "apps/web/src/app/services/phone-other-player.lazy.ts",
-   "apps/web/src/app/settings/backup-file-import.spec.ts",
-   "apps/web/src/app/settings/backup-file-import.ts",
-   "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts",
-   "apps/web/src/main.ts",
-   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.fullscreen-panel.spec.ts",
-   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-channel-zap.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.fullscreen-panel.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.remote-playback.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-channel-buttons.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-feedback.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-picture-slide.ts",
-   "libs/ui/playback/src/lib/player-controls/player-channel-zap.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls-phone.scss",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.html",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-cut.spec-helpers.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-zap-burst.ts"
+   "apps/electron-backend/src/app/services/firebase-backup/backup-clock.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-key.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-schedule.ts",
+   "apps/electron-backend/src/app/services/firebase-backup/backup-sender.ts",
+   "libs/shared/firebase-backup/src/index.ts",
+   "libs/shared/firebase-backup/src/lib/backup-clock.ts",
+   "libs/shared/firebase-backup/src/lib/backup-schedule.ts",
+   "libs/shared/firebase-backup/src/lib/backup-send.ts"
   ]
  }
 }

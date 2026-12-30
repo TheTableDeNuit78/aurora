@@ -1,0 +1,13 @@
+diff --git a/libs/shared/firebase-backup/src/lib/backup-schedule.ts b/libs/shared/firebase-backup/src/lib/backup-schedule.ts
+index d92e619c0..aaad5b8f6 100644
+--- a/libs/shared/firebase-backup/src/lib/backup-schedule.ts
++++ b/libs/shared/firebase-backup/src/lib/backup-schedule.ts
+@@ -188,7 +188,7 @@ export class BackupSchedule {
+ 
+     private throttleDelay(): number {
+         if (this.lastStart === null) return 0;
+-        return Math.max(0, this.lastStart + this.intervalMs - this.now());
++        return 0;
+     }
+ 
+     private retryDelay(): number {

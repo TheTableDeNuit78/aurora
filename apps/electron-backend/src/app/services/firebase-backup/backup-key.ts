@@ -15,6 +15,7 @@ import {
     BACKUP_KEY_BRANCH,
     storedKeyOf,
 } from '@iptvnator/shared/firebase-backup';
+import type { BackupKeyVerdict } from '@iptvnator/shared/firebase-backup';
 import {
     BackupCryptoError,
     deriveBackupKey,
@@ -33,6 +34,7 @@ export {
     BACKUP_KEY_BRANCH,
     storedKeyOf,
 } from '@iptvnator/shared/firebase-backup';
+export type { BackupKeyVerdict } from '@iptvnator/shared/firebase-backup';
 
 export interface BackupKeyDeps {
     readonly client: Pick<FirebaseRestClient, 'read' | 'update'>;
@@ -107,13 +109,6 @@ export async function obtainBackupKey(
  * the only write that would lock the other PCs out — always asks.
  */
 export const BACKUP_KEY_FRESH_MS = 5 * 60_000;
-
-export interface BackupKeyVerdict {
-    /** `false`: the check is no longer this key's (changed on another PC). */
-    readonly right: boolean;
-    /** The session, renewed or not by the request. */
-    readonly session: FirebaseSession;
-}
 
 /**
  * 3R-FIREBASE-ANCIENNE-CLE-ECRIT (Hugo, 6 Dec 2026 at 23:21): before a PC

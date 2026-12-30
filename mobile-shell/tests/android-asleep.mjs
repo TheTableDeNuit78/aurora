@@ -1,7 +1,8 @@
 /** Hidden, screen off, a film paused: the app costs nothing (APK-MOBILE.md, 3.24). On a test emulator
  * with the app installed:
  * ANDROID_HOME=/path/to/sdk node mobile-shell/tests/android-asleep.mjs emulator-5554
- * ASLEEP_SECONDS=660 (60 when not given) also sees the paused film's buttons go, after ten minutes.
+ * ASLEEP_SECONDS=660 (60 when not given) leaves the film paused in the small window: after ten minutes its
+ * buttons must be gone, and be back with the screen.
  *
  * What is counted, never timed: Android's own counters for the app (batterystats), and what a site it
  * keeps asking receives. The paused film matters: its buttons keep Android from freezing the app, so a
@@ -25,6 +26,7 @@ const seconds = Number(process.env.ASLEEP_SECONDS ?? 60);
 assert.ok(seconds >= 30, 'ASLEEP_SECONDS: 30 at least.');
 /** MediaButtons.LONGEST_PAUSE_MS, and a minute for Android to take the service away. */
 const BUTTONS_GONE_SECONDS = 660;
+const buttonsGo = seconds >= BUTTONS_GONE_SECONDS;
 /** MainActivity.QUIET_LIMIT_MS, and what the last request takes. */
 const QUIET_SECONDS = 22;
 /** No request for this long: the page's timer, once a second, has stopped. */
@@ -48,8 +50,12 @@ const localNetwork = (verb) =>
         'aurora.app',
         'android.permission.ACCESS_LOCAL_NETWORK'
     );
+const HOME = 3;
 const SLEEP = 223;
 const WAKE = 224;
+/** One of the film's buttons, outside the app. */
+const press = (button) =>
+    adb('shell', 'cmd', 'media_session', 'dispatch', button);
 
 /** Polls until `right(value)`, and says the last value otherwise. */
 async function until(read, right, message, tries = 40) {
@@ -211,6 +217,19 @@ try {
     );
 
     // ----------------------------------------------- screen off: it falls asleep
+    if (buttonsGo) {
+        press('pause');
+        key(HOME);
+        await until(
+            () =>
+                page.evaluate(() => {
+                    const film = document.getElementById('synthetic-video');
+                    return film.paused && film.matches(':popover-open');
+                }),
+            Boolean,
+            'The paused film must be in the small window.'
+        );
+    }
     await device.close();
     device = undefined;
     const hiddenAt = Date.now();
@@ -246,7 +265,7 @@ try {
     console.log(
         `PASS ${seconds} s hidden, a film paused: nothing awake, no alarm, no job, no byte (${worked} ms of processor)`
     );
-    if (seconds >= BUTTONS_GONE_SECONDS) {
+    if (buttonsGo) {
         assert.ok(!service(), 'After ten minutes, its buttons must be gone.');
         console.log(
             'PASS after ten minutes, nothing keeps the app from being frozen'
@@ -256,7 +275,25 @@ try {
     // ------------------------------------------------------- back: all goes on
     key(WAKE);
     adb('shell', 'wm', 'dismiss-keyguard');
+    if (buttonsGo) {
+        // The app is not opened: the small window alone is on the screen.
+        await until(service, Boolean, 'Its buttons must be back with it.');
+        press('play');
+    }
     const again = await openPage();
+    if (buttonsGo) {
+        await until(
+            () =>
+                again.evaluate(
+                    () => !document.getElementById('synthetic-video').paused
+                ),
+            Boolean,
+            'The small window’s button must play the film again.'
+        );
+        console.log(
+            'PASS the screen back, the small window plays its film again'
+        );
+    }
     const turn = () => again.evaluate(() => window.syntheticTurn ?? null);
     const first = await turn();
     assert.notEqual(first, null, 'It must be the same page, not a new one.');

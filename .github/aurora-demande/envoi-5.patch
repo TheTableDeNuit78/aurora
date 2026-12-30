@@ -1,0 +1,13 @@
+diff --git a/libs/shared/firebase-backup/src/lib/backup-send.ts b/libs/shared/firebase-backup/src/lib/backup-send.ts
+index 6752e95ca..6998292f5 100644
+--- a/libs/shared/firebase-backup/src/lib/backup-send.ts
++++ b/libs/shared/firebase-backup/src/lib/backup-send.ts
+@@ -219,7 +219,7 @@ export async function sendMarks<M extends SendableMark>(
+                 const readNow =
+                     checkFirst ||
+                     entries.some((entry) =>
+-                        deps.readsKeyFirst(entry.mark.kind)
++                        entry.mark.kind === entry.path
+                     );
+                 checkFirst = false;
+                 const verdict = await deps.checkKey(session, readNow);

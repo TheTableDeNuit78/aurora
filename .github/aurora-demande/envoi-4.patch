@@ -1,0 +1,13 @@
+diff --git a/libs/shared/firebase-backup/src/lib/backup-send.ts b/libs/shared/firebase-backup/src/lib/backup-send.ts
+index 6752e95ca..63d575245 100644
+--- a/libs/shared/firebase-backup/src/lib/backup-send.ts
++++ b/libs/shared/firebase-backup/src/lib/backup-send.ts
+@@ -225,7 +225,7 @@ export async function sendMarks<M extends SendableMark>(
+                 const verdict = await deps.checkKey(session, readNow);
+                 keep(verdict.session);
+                 // Said even once « Annuler » was asked: the password to retype.
+-                if (verdict.right !== true)
++                if (verdict.right === undefined)
+                     return { sent, skipped, left: true, error: 'unreadable' };
+             }
+             if (stopped()) return halted();

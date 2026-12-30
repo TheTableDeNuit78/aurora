@@ -166,13 +166,15 @@ pas changé de forme : le jour où `libs/shared/interfaces/src/lib/indexed-db.co
 `phone.js` lui en donne une, que le lecteur remplit comme dans un navigateur (`controls-media-keys.ts`). La page redit « media »
 (le titre, la place, ce qui suit) et « video » (où est l'image, sans ses bandes noires) quand ils changent, jamais à chaque
 seconde. L'app en fait la carte d'Android : `PagePlayer` y tient la place de la vidéo, sans jamais demander le son à Android ; la
-page le tient déjà, et le film s'arrêterait et repartirait sans fin. En pause, la carte reste 10 minutes au plus. Cachée, l'app ne
-peut pas s'ouvrir d'elle-même (Android l'interdit) : la carte n'a plus de bouton, la toucher ouvre l'app et relance le film.
+page le tient déjà, et le film s'arrêterait et repartirait sans fin. App cachée, la carte reste 10 minutes au plus, puis revient avec
+elle ; app ou petite fenêtre à l'écran, elle reste. Cachée, l'app ne peut pas s'ouvrir d'elle-même (Android l'interdit) : la carte
+n'a plus de bouton, la toucher ouvre l'app et relance le film.
 Des écouteurs débranchés, le téléphone qui sonne ou un appel qui commence : « pause ». L'appel fini, Android rend le son et le
 moteur de la page relancerait le film seul ; `phone.js` n'accepte alors que les départs demandés par la page (C643). Une alarme, ou
 une autre app qui prend le son, fait de même sans que l'app le sache : une pause que la page n'a pas demandée compte comme un appel.
 La petite fenêtre rétrécit l'app entière ; la page y montre sa vidéo seule, sans la déplacer (elle se rechargerait) : un `popover`
-la dessine par-dessus. « smallWindow » l'ouvre ; « smallWindowAuto » dit si elle s'ouvre seule quand on quitte l'app.
+la dessine par-dessus. « smallWindow » l'ouvre ; « smallWindowAuto » dit si elle s'ouvre seule quand on quitte l'app, film en pause
+compris ; jamais pour un film fini, ni pendant un appel, ni quand l'app ouvre elle-même un choix de fichier sur un film en pause.
 
 **Un film que la page ne sait pas lire est joué par Android** (`FilmPlayer`, `PhoneFilm` ; dans la page, `phone-player/`) : un son
 DTS ou TrueHD, une image qu'elle refuse. L'image d'Android est une fenêtre à part, SOUS la page, à la place du `<video>` ; la page

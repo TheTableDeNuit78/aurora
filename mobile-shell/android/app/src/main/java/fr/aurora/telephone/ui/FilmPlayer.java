@@ -30,8 +30,14 @@ final class FilmPlayer extends PhonePart {
     /**
      * { x, y, w, h } of the picture in the page, in its own points; null: nowhere. With its edges cut to fill the
      * player, `whole` is where all of it goes: the screen cuts it, and around a small player the page hides it.
+     * `mini`: the page has a hole there, that a finger drags.
      */
     private Map<?, ?> place;
+    /** What the page said last: {@link #place} once it is on the screen. */
+    private Map<?, ?> next;
+    /** The places said, counted; `done`: the one the picture is at. */
+    private int turn;
+    private int done;
     private boolean small;
     private boolean hidden;
     private boolean calm;
@@ -45,8 +51,7 @@ final class FilmPlayer extends PhonePart {
     boolean onOrder(String order, List<?> args) {
         Object first = args.isEmpty() ? null : args.get(0);
         if (order.equals("video")) {
-            place = first instanceof Map ? (Map<?, ?>) first : null;
-            follow();
+            go(first instanceof Map ? (Map<?, ?>) first : null);
             return false;
         }
         if (order.equals("photo")) {
@@ -90,6 +95,44 @@ final class FilmPlayer extends PhonePart {
         if (page != null) page.setBackgroundColor(on ? Color.TRANSPARENT : Color.BLACK);
     }
 
+    /**
+     * The page says a place before it is drawn there. To a hole in the page, from one, or as one is dragged, the
+     * picture leaves with that drawing, each place with its own: sooner, black shows at the edge it comes from.
+     */
+    private void go(Map<?, ?> said) {
+        next = said;
+        int one = ++turn;
+        WebView page = app.page();
+        boolean apart = small || hidden || page == null || app.fullscreen() || said == null || place == null;
+        if (apart || !(mini(said) || mini(place))) {
+            arrive(one, said);
+            return;
+        }
+        page.postVisualStateCallback(one, new WebView.VisualStateCallback() {
+            @Override
+            public void onComplete(long request) {
+                arrive(one, said);
+            }
+        });
+    }
+
+    private void arrive(int one, Map<?, ?> said) {
+        if (one < done) return; // a later one went at once
+        done = one;
+        place = said;
+        follow();
+    }
+
+    /** Another page, or none: the drawings still awaited are of the one before. */
+    private void nowhere() {
+        next = null;
+        arrive(++turn, null);
+    }
+
+    private static boolean mini(Map<?, ?> place) {
+        return place != null && Boolean.TRUE.equals(place.get("mini"));
+    }
+
     /** The picture goes where the page has its video; alone in the small window, it fills it. */
     private void follow() {
         if (picture == null) return;
@@ -104,10 +147,20 @@ final class FilmPlayer extends PhonePart {
         if (!small) {
             double scale = app.getResources().getDisplayMetrics().density;
             int[] page = pageCorner();
-            left = page[0] + (int) Math.round(said("x") * scale);
-            top = page[1] + (int) Math.round(said("y") * scale);
-            width = (int) Math.round(said("w") * scale);
-            height = (int) Math.round(said("h") * scale);
+            double x = said("x") * scale;
+            double y = said("y") * scale;
+            double wide = said("w") * scale;
+            double high = said("h") * scale;
+            if (mini(place)) { // every pixel the hole touches: no line of black at its edge
+                wide = Math.ceil(x + wide) - Math.floor(x);
+                high = Math.ceil(y + high) - Math.floor(y);
+                x = Math.floor(x);
+                y = Math.floor(y);
+            }
+            left = page[0] + (int) Math.round(x);
+            top = page[1] + (int) Math.round(y);
+            width = (int) Math.round(wide);
+            height = (int) Math.round(high);
         }
         if (box.leftMargin == left && box.topMargin == top && box.width == width && box.height == height) return;
         box.leftMargin = left;
@@ -190,19 +243,20 @@ final class FilmPlayer extends PhonePart {
     @Override
     void onStop() {
         hidden = true;
+        arrive(turn, next); // a page out of sight may draw nothing more
         if (film != null) film.hide();
     }
 
     /** Another page numbers its films from 1 again. */
     @Override
     void onPage(WebView page) {
-        place = null;
+        nowhere();
         close();
     }
 
     @Override
     void onRendererGone(boolean crashed, boolean visible) {
-        place = null;
+        nowhere();
         close();
     }
 
