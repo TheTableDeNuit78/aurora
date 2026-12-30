@@ -562,7 +562,10 @@ export const ECRIRE_ET_LIRE = String(async (e) => {
 
 /** La mise à jour par-dessus garde tout ; la marche arrière est refusée ; l'ancien code sous un numéro plus haut passe (1.14). */
 async function misesAJour(serie) {
-    const { adb, id, codes, lancer, poser, numero, avecLaPage, photo, essai } = await telephone(serie);
+    const { adb, id, codes, lancer, fermer, poser, numero, avecLaPage, photo, essai } = await telephone(serie);
+    // Fermée comme par l'utilisateur : les essais d'avant la tuent devant lui, et l'app compte ces arrêts (Reopen.java). Avec les deux que laisse
+    // android-reopen.mjs, la mise à jour faisait le troisième : l'écran d'erreur, sans aucune page (la 2, 30 déc. 2026, run 52749026469, sa photo).
+    fermer();
     let port;
     const ouvrirPort = () => {
         if (port) adb('forward', '--remove', `tcp:${port}`);

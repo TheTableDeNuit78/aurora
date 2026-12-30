@@ -34,27 +34,32 @@ import {
 } from './xtream-import-wait';
 
 // ---------------------------------------------------------------------------
-// The part « lecteur » of the speed locks on GitHub's machines (window 4, 28
-// Dec 2026, C731), after « cadre » of window 2 and the race of window 1: the
-// PC's own probe, tools/aurora-speed/measure-lecteur.cjs, untouched, on the
-// real app opened in turn with each side. A measure played once, never
+// The part « lecture » of the speed locks on GitHub's machines (window 4, 29
+// Dec 2026, C731), born of the player's: a film or a series taken up again, the
+// episodes, the showcase, an account that loads, the launch. The PC's own
+// probe, tools/aurora-speed/gestures-f4/gestes-lecture/sonde.cjs, untouched, on
+// the real app opened in turn with each side. A measure played once, never
 // committed.
 //
 // One build, three copies: C, the app; D, the same files; L, the app with 40 ms
-// of work added to every click, key, input, change and move of the pointer. The
-// judge (juger.cjs) reads the locks of lecteur-ceilings-f5.json over the six
-// machines together. The file's name says the machine and what it plays:
-// « normal », with animations; « reduit », without; « voir », one pass of C and
-// one of L, to see what a machine lacks. With f4-lecteur-avant.json beside it,
-// A, the app before a change the PC has already judged, takes the place of L.
+// of work added to every click and key, to a pointer that comes over something
+// (the edge opens the episodes without a click), and at the very top of
+// index.html: the launch ends at the first picture painted, the waiting screen
+// written there. The judge (juger.cjs) reads the locks of
+// lecture-ceilings-f4.json over the six machines together. The file's name says
+// the machine and what it plays: « reduit », without animations; « normal »,
+// with; « voir », one pass of C and one of L without animations, to see what a
+// machine lacks. With f4-lecture-avant.json beside it, A, the app before a
+// change the PC has already judged, takes the place of L.
 //
-// Nothing leaves the machine: a made-up catalog, then the films that
-// lecteur-serveur.cjs makes there, as on the PC (lecteur-brancher.cjs).
+// Nothing leaves the machine: a made-up catalog, then the film and the
+// episodes that gestes-lecture/serveur.cjs plays there, as on the PC
+// (lecteur-brancher.cjs).
 // ---------------------------------------------------------------------------
 
 type Side = 'A' | 'C' | 'D' | 'L';
 /** The files as the app before had them; null: it did not have the file. */
-const BEFORE_FILE = join(__dirname, 'f4-lecteur-avant.json');
+const BEFORE_FILE = join(__dirname, 'f4-lecture-avant.json');
 const BEFORE = existsSync(BEFORE_FILE)
     ? (JSON.parse(readFileSync(BEFORE_FILE, 'utf8')) as {
           backend: boolean;
@@ -66,7 +71,7 @@ const THIRD: Side = BEFORE ? 'A' : 'L';
 const ORDERS = ['CDL', 'LDC', 'DLC', 'CLD', 'LCD', 'DCL'];
 const [, KIND = 'normal', NUMBER = '1'] =
     /-(voir|reduit|normal)-(\d)\.e2e\./.exec(basename(__filename)) ?? [];
-const MODE = KIND === 'reduit' ? 'reduit' : 'normal';
+const MODE = KIND === 'normal' ? 'normal' : 'reduit';
 const MACHINE = Number(NUMBER);
 const ORDER = ORDERS[(MACHINE - 1) % ORDERS.length]
     .replace('L', THIRD)
@@ -75,9 +80,9 @@ const PASSES: Side[] =
     KIND === 'voir' ? ['C', THIRD] : [...ORDER, ...[...ORDER].reverse()];
 const LAST_START_MS = 33 * 60_000;
 const SLOWER_MS = 40;
-const SLOWED = ['click', 'keydown', 'input', 'change', 'pointermove'];
+const SLOWED = ['click', 'keydown', 'pointerenter'];
 const WEB = join(workspaceRoot, 'dist/apps/web');
-const HOME = join(workspaceRoot, 'dist/course-lecteur');
+const HOME = join(workspaceRoot, 'dist/course-lecture');
 const SIDES = join(HOME, 'cotes');
 /** Where the probes look for the profile (AURORA_MAIN, SPEED_WINDOW), under a name lecteur-brancher.cjs takes. */
 const PROFILE = join(HOME, '.aurora/profil-mesure-speed-course');
@@ -95,7 +100,7 @@ const ELECTRON = join(
 );
 const TOOLS = join(workspaceRoot, 'tools/aurora-speed');
 const SCREENS = join(TOOLS, 'measure.cjs');
-const SUITE = join(TOOLS, 'measure-lecteur.cjs');
+const SUITE = join(TOOLS, 'gestures-f4/gestes-lecture/sonde.cjs');
 const FILMS = join(TOOLS, 'lecteur-serveur.cjs');
 /** TMDB's names lead nowhere: nothing may leave the machine. */
 const NOWHERE =
@@ -112,6 +117,12 @@ interface Step {
     tour: number;
     contenu?: number | null;
     complet?: number | null;
+    /** The effect drawn, not only written: what the season's lock reads. */
+    apresImage?: number | null;
+    /** What the new video went through, each at its first time. */
+    moments?: Record<string, number>;
+    /** Every time the page stood still for 50 ms or more, in ms. */
+    longues?: number[];
     erreur?: string;
     /** The gesture was not there to be played, and may be missing. */
     passe?: string;
@@ -273,6 +284,32 @@ function buildApp(): void {
             [],
             { cwd: workspaceRoot, shell: true, stdio: 'inherit' }
         );
+    quietMouse();
+}
+
+/**
+ * The machine's own mouse rests over the window, which fills the screen in
+ * full screen: the scrim of the episodes' panel comes under it, the browser
+ * says so, and the panel closes a second later. The suite makes its own events
+ * in the page, and the PC's hidden desktop has no mouse: the real one is
+ * silenced, the same in every copy.
+ */
+function quietMouse(): void {
+    const index = join(WEB, 'index.html');
+    const html = readFileSync(index, 'utf8');
+    expect(html.match(/<head>/g), 'the page has one head').toHaveLength(1);
+    const events = ['over', 'enter', 'move', 'out', 'leave'].flatMap((what) => [
+        `pointer${what}`,
+        `mouse${what}`,
+    ]);
+    writeFileSync(
+        join(WEB, 'souris.js'),
+        `for(const e of ${JSON.stringify(events)})addEventListener(e,(x)=>{if(x.isTrusted)x.stopImmediatePropagation();},true);\n`
+    );
+    writeFileSync(
+        index,
+        html.replace('<head>', '<head><script src="souris.js"></script>')
+    );
 }
 
 /** The files of the app before in place; gives back what undoes it. */
@@ -312,6 +349,30 @@ function digest(side: Side): string {
     return hash.digest('hex');
 }
 
+/**
+ * The suite asks Windows when the program « Aurora » started. Here the app is
+ * Electron's own program, one among others: a file loaded before the suite
+ * tells it which. Nothing else of the suite changes.
+ */
+function ownStart(pid?: number): string {
+    const file = join(SIDES, 'depart.cjs');
+    writeFileSync(
+        file,
+        `const child = require('node:child_process');
+const { spawnSync } = child;
+child.spawnSync = (file, args, options) =>
+    spawnSync(
+        file,
+        Array.isArray(args)
+            ? args.map((arg) => arg.replace('Get-Process Aurora', 'Get-Process -Id ${pid}'))
+            : args,
+        options
+    );
+`
+    );
+    return file;
+}
+
 /** One launch of the app with a probe of the PC on it; the probe closes the app itself. */
 async function probe(
     script: string,
@@ -340,6 +401,7 @@ async function probe(
         const measure = spawn(
             process.execPath,
             [
+                ...(script === SUITE ? ['-r', ownStart(app.pid)] : []),
                 script,
                 String(port),
                 result,
@@ -397,7 +459,14 @@ function report(
                 cote,
                 temps: names.map((name) => {
                     const step = byName.get(name);
-                    return [round(step?.contenu), round(step?.complet)];
+                    return [
+                        step?.contenu,
+                        step?.complet,
+                        step?.apresImage,
+                        step?.moments?.['seeking'],
+                        step?.moments?.['loadstart'],
+                        step?.longues?.reduce((sum, ms) => sum + ms, 0),
+                    ].map(round);
                 }),
                 tour,
             })}`;
@@ -440,7 +509,7 @@ async function drawSheet(
     images: string,
     failed: string[]
 ): Promise<void> {
-    const [columns, rows, width, height] = [3, 4, 424, 228];
+    const [columns, rows, width, height] = [4, 5, 318, 182];
     const folder = join(images, '..');
     const start = basename(images);
     const names = (existsSync(folder) ? readdirSync(folder) : [])
@@ -483,12 +552,12 @@ async function drawSheet(
         .toFile(path);
 }
 
-test(`@electron @aurora « lecteur », la même app deux fois et ${BEFORE ? "celle d'avant" : 'une ralentie'}, ${KIND} (la 4, une mesure)`, async () => {
+test(`@electron @aurora « lecture », la même app deux fois et ${BEFORE ? "celle d'avant" : 'une ralentie'}, ${KIND} (la 4, une mesure)`, async () => {
     test.setTimeout(40 * 60_000);
     const started = Date.now();
     const seconds = () => Math.round((Date.now() - started) / 1000);
     const lines = [
-        `COURSE ${JSON.stringify({ machine: MACHINE, mode: MODE, paire: !!BEFORE, partie: `lecteur-${MODE}`, PASSES })}`,
+        `COURSE ${JSON.stringify({ machine: MACHINE, mode: MODE, paire: !!BEFORE, partie: `lecture-${MODE}`, PASSES })}`,
     ];
     const played: { cote: Side; etapes: Step[]; tour: number }[] = [];
     const missed: string[] = [];
@@ -541,6 +610,19 @@ test(`@electron @aurora « lecteur », la même app deux fois et ${BEFORE ? "cel
             join(web, mains[0]),
             `\n;for(const e of ${JSON.stringify(SLOWED)})addEventListener(e,()=>{const t=performance.now();while(performance.now()-t<${SLOWER_MS});},true);\n`
         );
+        // The same work before the page's first picture, in a script of its
+        // own: the page's own rule on scripts lets no other one run.
+        const index = join(web, 'index.html');
+        const html = readFileSync(index, 'utf8');
+        expect(html.match(/<head>/g), 'the page has one head').toHaveLength(1);
+        writeFileSync(
+            join(web, 'ralenti.js'),
+            `{const t=performance.now();while(performance.now()-t<${SLOWER_MS});}\n`
+        );
+        writeFileSync(
+            index,
+            html.replace('<head>', '<head><script src="ralenti.js"></script>')
+        );
         note('bâtie, trois copies');
     };
     try {
@@ -566,7 +648,10 @@ test(`@electron @aurora « lecteur », la même app deux fois et ${BEFORE ? "cel
             const counts = await page.evaluate(async (id) => {
                 const films = await window.electron.dbGetContent(id, 'movie');
                 const shows = await window.electron.dbGetContent(id, 'series');
-                for (const title of [...films.slice(0, 3), ...shows.slice(0, 2)])
+                for (const title of [
+                    ...films.slice(0, 3),
+                    ...shows.slice(0, 2),
+                ])
                     await window.electron.dbAddFavorite(title.id, id);
                 return {
                     favoris: (await window.electron.dbGetAllGlobalFavorites())
@@ -578,9 +663,9 @@ test(`@electron @aurora « lecteur », la même app deux fois et ${BEFORE ? "cel
             note(`importé ${JSON.stringify(counts)}`);
             expect(counts.favoris).toBe(5);
             await goToDashboard(page);
-            await expect(
-                page.locator('.rails-page img').first()
-            ).toBeVisible({ timeout: 60_000 });
+            await expect(page.locator('.rails-page img').first()).toBeVisible({
+                timeout: 60_000,
+            });
         } finally {
             await closeElectronApp(app);
         }
@@ -597,7 +682,7 @@ test(`@electron @aurora « lecteur », la même app deux fois et ${BEFORE ? "cel
             servir: (
                 port: number
             ) => Promise<{ fermer: () => void; port: number }>;
-        }>('lecteur-serveur.cjs').servir(0);
+        }>('gestures-f4/gestes-lecture/serveur.cjs').servir(0);
 
         if (BEFORE) await place('A', false);
         else await makeSides();
@@ -653,7 +738,8 @@ test(`@electron @aurora « lecteur », la même app deux fois et ${BEFORE ? "cel
                 );
                 played.push({ cote: side, etapes, tour: n < 3 ? 1 : 2 });
                 note(`${side} en ${Math.round((Date.now() - from) / 1000)} s`);
-                if (n === 0) lines.push(`VUE ${JSON.stringify({ serveur, vue })}`);
+                if (n === 0)
+                    lines.push(`VUE ${JSON.stringify({ serveur, vue })}`);
                 const wrong = etapes.filter((step) => step.erreur);
                 for (const step of etapes)
                     if (step.erreur ?? step.passe)
@@ -672,9 +758,7 @@ test(`@electron @aurora « lecteur », la même app deux fois et ${BEFORE ? "cel
                     ];
                 }
             } catch (error) {
-                missed.push(
-                    `${side}${n + 1} : ${String(error).slice(0, 300)}`
-                );
+                missed.push(`${side}${n + 1} : ${String(error).slice(0, 300)}`);
             }
         }
         note('fini');
@@ -704,7 +788,7 @@ test(`@electron @aurora « lecteur », la même app deux fois et ${BEFORE ? "cel
             }
         }
         await drawSheet(
-            test.info().outputPath('lecteur-planche.png'),
+            test.info().outputPath('lecture-planche.png'),
             sheet.images,
             sheet.failed
         );
