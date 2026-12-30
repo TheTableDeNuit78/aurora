@@ -39,6 +39,8 @@ SA classe, sans toucher `MainActivity` ni `TvShellBridge` :
 - `PosterCache` : la place des affiches gardées (100 Mo, dès la version 151 de la page d'Android) ;
 - `TextSize` : la taille des caractères du téléphone, suivie jusqu'à 130 % (le texte seul, jamais les cadres ni les icônes) ;
 - `SaveFile` : un fichier de la page, écrit où on veut par la fenêtre « Enregistrer » d'Android (la sauvegarde, `phone-save-file.ts`) ;
+- `SharedList` : « Partager » d'une autre app : un texte, un lien ou le fichier d'une liste ouvre « Ajouter une source », déjà
+  rempli (`phone-shared-list.ts`) ; rien ne s'ajoute seul ;
 - `WebLinks` : une adresse hors de l'app (un lien touché, ou « openLink ») ; « openTrailer », une bande-annonce que YouTube
   refuse à la page : elle s'ouvre chez lui, ou la recherche des autres quand il ne la lit pas non plus (`YouTubeVideo`).
 
@@ -172,13 +174,15 @@ pas changé de forme : le jour où `libs/shared/interfaces/src/lib/indexed-db.co
 `phone.js` lui en donne une, que le lecteur remplit comme dans un navigateur (`controls-media-keys.ts`). La page redit « media »
 (le titre, la place, ce qui suit) et « video » (où est l'image, sans ses bandes noires) quand ils changent, jamais à chaque
 seconde. L'app en fait la carte d'Android : `PagePlayer` y tient la place de la vidéo, sans jamais demander le son à Android ; la
-page le tient déjà, et le film s'arrêterait et repartirait sans fin. En pause, la carte reste 10 minutes au plus. Cachée, l'app ne
-peut pas s'ouvrir d'elle-même (Android l'interdit) : la carte n'a plus de bouton, la toucher ouvre l'app et relance le film.
+page le tient déjà, et le film s'arrêterait et repartirait sans fin. App cachée, la carte reste 10 minutes au plus, puis revient avec
+elle ; app ou petite fenêtre à l'écran, elle reste. Cachée, l'app ne peut pas s'ouvrir d'elle-même (Android l'interdit) : la carte
+n'a plus de bouton, la toucher ouvre l'app et relance le film.
 Des écouteurs débranchés, le téléphone qui sonne ou un appel qui commence : « pause ». L'appel fini, Android rend le son et le
 moteur de la page relancerait le film seul ; `phone.js` n'accepte alors que les départs demandés par la page (C643). Une alarme, ou
 une autre app qui prend le son, fait de même sans que l'app le sache : une pause que la page n'a pas demandée compte comme un appel.
 La petite fenêtre rétrécit l'app entière ; la page y montre sa vidéo seule, sans la déplacer (elle se rechargerait) : un `popover`
-la dessine par-dessus. « smallWindow » l'ouvre ; « smallWindowAuto » dit si elle s'ouvre seule quand on quitte l'app.
+la dessine par-dessus. « smallWindow » l'ouvre ; « smallWindowAuto » dit si elle s'ouvre seule quand on quitte l'app, film en pause
+compris ; jamais pour un film fini, ni pendant un appel, ni quand l'app ouvre elle-même un choix de fichier sur un film en pause.
 
 **Un film que la page ne sait pas lire est joué par Android** (`FilmPlayer`, `PhoneFilm` ; dans la page, `phone-player/`) : un son
 DTS ou TrueHD, une image qu'elle refuse. L'image d'Android est une fenêtre à part, SOUS la page, à la place du `<video>` ; la page
@@ -190,6 +194,8 @@ du moment, ou `pictures`, l'image d'un Blu-ray et sa place ; « delay » les dé
 les bords sont coupés pour remplir, « video » dit aussi où va l'image entière (`whole`), et Android la dessine là. « Agrandie »
 coupe juste les barres noires du film, comme au PC : la page demande « photo », une petite image du film seul (`FilmPhoto`), ou d'une
 place de la page pour un film qu'elle joue elle-même mais n'a pas le droit de lire, et elle y mesure les barres (`picture-bars.ts`).
+Le petit lecteur se voit par un trou de la page (« video » dit `mini`) ; glissé, ce trou a un peu d'avance sur l'image, et
+derrière elle ses propres bords étirés (`FilmEdges`) s'y voient à la place du noir.
 
 **Une chaîne rend sa connexion dès que l'app est cachée** (`phone-live-connection.ts`) : en pause, son moteur téléchargerait
 encore, et un compte n'a souvent qu'une connexion. Au retour, celle qui jouait repart au direct ; celle en pause attend

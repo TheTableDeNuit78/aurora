@@ -1,4 +1,27 @@
 @if (state(); as app) {
+    @if (app.heldBack) {
+        <section>
+            <h3 class="sync-block__title">
+                {{ 'SETTINGS.PHONE_APP.BATTERY' | translate }}
+            </h3>
+            <div class="sync-block__box">
+                <button
+                    type="button"
+                    class="sync-block__line sync-block__action"
+                    (click)="tell('openBattery')"
+                    data-test-id="phone-battery"
+                >
+                    <span class="sync-block__body">
+                        {{ 'SETTINGS.PHONE_APP.BATTERY_HELD' | translate }}
+                        <span class="sync-block__sub">{{
+                            'SETTINGS.PHONE_APP.BATTERY_HELD_HINT' | translate
+                        }}</span>
+                    </span>
+                </button>
+            </div>
+        </section>
+    }
+
     <section>
         <h3 class="sync-block__title">
             {{ 'SETTINGS.PHONE_APP.WATCHING' | translate }}

@@ -18,6 +18,9 @@ import java.util.List;
  * the way out when it closes again and again, on the error screen, where nothing needs the page.
  */
 final class CrashScreen extends PhonePart {
+    /** The report is being made: a second touch would open a second sheet. */
+    private boolean sharing;
+
     CrashScreen(MainActivity app) {
         super(app);
     }
@@ -32,7 +35,8 @@ final class CrashScreen extends PhonePart {
     /** It closes again and again: the error screen offers what may stop that. */
     void onLoop() {
         app.findViewById(R.id.error_images).setVisibility(View.VISIBLE);
-        offerPageBefore();
+        // Looking for it starts the server, which may be what closes the app.
+        if (!ShellApp.diesAtStart()) offerPageBefore();
     }
 
     /** If there is one: known once the server was looked for, beside the screen ({@link ShellApp#pages}). */
@@ -53,18 +57,31 @@ final class CrashScreen extends PhonePart {
 
     /** Android's own sheet: the report goes where the user sends it, and nowhere else. */
     private void share() {
+        if (sharing) return;
+        sharing = true;
+        // Android counts files and bytes: up to a second, never on the screen's thread.
+        new Thread(() -> {
+            String figures = AppPage.figures(app);
+            app.runOnUiThread(() -> {
+                sharing = false;
+                if (!app.isDestroyed()) share(figures);
+            });
+        }, "report").start();
+    }
+
+    private void share(String figures) {
         Intent report = new Intent(Intent.ACTION_SEND)
             .setType("text/plain")
             .putExtra(Intent.EXTRA_SUBJECT, app.getString(R.string.report_title))
-            .putExtra(Intent.EXTRA_TEXT, report());
+            .putExtra(Intent.EXTRA_TEXT, report(figures));
         app.startActivity(Intent.createChooser(report, null));
     }
 
     /** No address, no account: what a crash or the page said went through DiagnosticRedactor. */
-    private String report() {
+    private String report(String figures) {
         String page = app.lastPageError();
         String crash = Crashes.last(app);
-        return Crashes.version(app) + ", " + Crashes.when(System.currentTimeMillis()) + "\n" + app.diagnostics()
+        return Crashes.version(app) + ", " + Crashes.when(System.currentTimeMillis()) + "\n" + app.diagnostics() + "\n" + figures
             + (page == null ? "" : "\n\n" + app.getString(R.string.report_page_error) + "\n" + page)
             + (crash == null ? "" : "\n\n" + app.getString(R.string.report_crash) + "\n" + crash);
     }

@@ -196,6 +196,13 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
 // Upright: ‹ and the corner on the first line, the title under them
 // (lecteur.html:238).
 @media #{$phone-upright} {
+    // Up to the top of the screen, black where the phone keeps its time and
+    // its camera's hole, as its foot (the mobile app, 6.7); turned,
+    // `_phone-notch.scss` clears them.
+    .player-shell--phone {
+        border-top: env(safe-area-inset-top, 0px) solid #000;
+    }
+
     .player-shell__phone-top {
         padding: 8px 14px 0;
         grid-template-columns: auto minmax(0, 1fr);

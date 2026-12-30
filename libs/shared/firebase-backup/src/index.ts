@@ -21,5 +21,6 @@ export type {
     FirebaseSession,
 } from './lib/firebase-rest-client';
 export * from './lib/firebase-stream-client';
+export * from './lib/live-places';
 export * from './lib/sealed-value';
 export * from './lib/stream-places';
