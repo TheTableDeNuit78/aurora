@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.ts b/libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.ts
+index 14d07af66..4ef2c60e7 100644
+--- a/libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.ts
++++ b/libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.ts
+@@ -183,7 +183,6 @@ export class PlayingAnywhereService {
+         } catch {
+             // No answer in time, or a failure: what was read before stays;
+             // the PC's reading, never guessed, goes.
+-            this.pcReading.set([]);
+         }
+     }
+ }

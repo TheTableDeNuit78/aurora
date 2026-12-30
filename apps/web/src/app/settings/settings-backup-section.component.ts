@@ -22,6 +22,7 @@ import { SettingsPlaylistDeleteSummary } from './settings.models';
 import { SettingChangedDirective } from './setting-changed.directive';
 import { SettingsFirebaseBackupComponent } from './settings-firebase-backup.component';
 import { SettingsFirebasePhoneComponent } from './settings-firebase-phone.component';
+import { SettingsLostPhoneComponent } from './settings-lost-phone.component';
 
 /**
  * Backup & data: import/export plus the one destructive reset action, which
@@ -37,6 +38,7 @@ import { SettingsFirebasePhoneComponent } from './settings-firebase-phone.compon
         TranslateModule,
         SettingsFirebaseBackupComponent,
         SettingsFirebasePhoneComponent,
+        SettingsLostPhoneComponent,
     ],
     templateUrl: './settings-backup-section.component.html',
     encapsulation: ViewEncapsulation.None,

@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-playing.service.ts b/apps/web/src/app/phone-firebase/phone-playing.service.ts
+index 2a42af7da..90bf1b5ad 100644
+--- a/apps/web/src/app/phone-firebase/phone-playing.service.ts
++++ b/apps/web/src/app/phone-firebase/phone-playing.service.ts
+@@ -78,7 +78,7 @@ export class PhonePlayingService {
+                     streams.othersSeen.seenHere,
+                 ])
+                     said();
+-                untracked(() => this.current()?.changed());
++                untracked(() => void this.current());
+             },
+             { injector: this.injector }
+         );

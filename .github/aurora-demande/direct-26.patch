@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.ts b/libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.ts
+index 14d07af66..42f0309a1 100644
+--- a/libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.ts
++++ b/libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.ts
+@@ -173,7 +173,7 @@ export class PlayingAnywhereService {
+         if (!asked) return;
+         try {
+             const said = await firstValueFrom(
+-                asked.pipe(timeout(PC_STOPS_READ_TIMEOUT_MS))
++                asked.pipe(timeout(10 * PC_STOPS_READ_TIMEOUT_MS))
+             );
+             this.elsewhereStops.set(said?.stopped ?? []);
+             this.pcReading.set(said?.pcPlaying ?? []);

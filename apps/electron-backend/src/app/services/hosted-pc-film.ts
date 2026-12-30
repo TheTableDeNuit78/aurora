@@ -48,13 +48,20 @@ export function withFilmAccount(film: PhoneAppFilm, id: string): PhoneAppFilm {
 export function createHostedPcFilm() {
     let film: AuroraPlayingFilm | null = null;
     let worker: PcFilmWorker | undefined;
+    let changed: () => void = () => undefined;
     const set = (value: unknown): void => {
         film = parseAuroraPlayingFilm(value);
         worker?.postMessage({ pcFilm: film });
+        changed();
     };
     return {
         /** From the PC's page: the film it plays now, null once closed. */
         set,
+        /** The same for his other devices, by his backup (`pc-live.ts`). */
+        now: () => film,
+        onChange(listener: () => void): void {
+            changed = listener;
+        },
         /**
          * The phone takes it: the page closes its player and says where it
          * was, on the account's id the phone knows. Null: nothing plays

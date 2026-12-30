@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/hosted-server.service.ts b/apps/electron-backend/src/app/services/hosted-server.service.ts
+index 16e3608a3..1d6a899f3 100644
+--- a/apps/electron-backend/src/app/services/hosted-server.service.ts
++++ b/apps/electron-backend/src/app/services/hosted-server.service.ts
+@@ -193,7 +193,7 @@ const mirror = createMirrorRunner({
+ const playingRelay = createPlayingRelay({
+     session: ownSession,
+     page: mainPage,
+-    beside: hostedPcLive.elsewhere,
++    beside: () => ({ urls: [], lost: [], stops: [], seen: [], film: null }),
+     log: (message) => console.warn(message),
+ });
+ hostedPcLive.link(() => playingRelay.refresh());

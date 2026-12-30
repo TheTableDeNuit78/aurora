@@ -10,6 +10,7 @@ import type {
 } from '@iptvnator/shared/database';
 import type { BackupConfig } from './backup-config';
 import type { HeardReadBackReply } from './backup-heard-apart';
+import type { BackupLivePort } from './backup-live';
 import type { BackupRestoreErrorCode } from './backup-restore';
 import type { BackupTies } from './backup-restore-children';
 import type { BackupSendErrorCode } from './backup-sender';
@@ -118,6 +119,12 @@ export interface BackupRunnerDeps {
     readonly createListenClient?: (
         project: FirebaseProjectConfig
     ) => BackupListenClient;
+    /**
+     * The mobile app, 5.1: what this PC plays, said to his other devices, and
+     * theirs heard, by one stream more (`backup-live.ts`). Absent, or without
+     * `createListenClient`: neither.
+     */
+    readonly live?: BackupLivePort;
     readonly now?: () => number;
     readonly setTimer?: (run: () => void, ms: number) => unknown;
     readonly clearTimer?: (timer: unknown) => void;
@@ -151,5 +158,6 @@ export type BackupRunnerTunables = Partial<
         | 'retryMaxMs'
         | 'flushLimitMs'
         | 'createListenClient'
+        | 'live'
     >
 >;

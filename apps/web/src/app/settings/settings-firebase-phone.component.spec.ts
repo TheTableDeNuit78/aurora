@@ -4,10 +4,13 @@ import { MatIconTestingModule } from '@angular/material/icon/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import {
     listenToXtreamUserDataEdits,
+    LIVE_ELSEWHERE,
     writeXtreamUserDataMap,
     XTREAM_USER_DATA_KEYS,
     type XtreamUserDataEdit,
 } from '@iptvnator/services';
+import type { LiveHeard } from '@iptvnator/shared/firebase-backup';
+import type { PhoneLiveDeps } from '@iptvnator/shared/firebase-backup/phone';
 import {
     AURORA_HOME_HIDDEN_EVENT,
     AURORA_OWN_LISTS_EVENT,
@@ -75,8 +78,22 @@ jest.unstable_mockModule(
     fileURLToPath(
         new URL('../phone-firebase/phone-outgoing.ts', import.meta.url)
     ),
-    () => ({ PhoneSender: FakeSender })
+    () => ({ PhoneSender: FakeSender, phoneDeviceId: () => 'this phone' })
 );
+/** What his devices say as they play (5.1): tested as `FakeSender` is. */
+class FakeLive {
+    readonly changed = jest.fn();
+    readonly flush = jest.fn(async () => undefined);
+    readonly stop = jest.fn();
+    readonly read = jest.fn(async (): Promise<readonly LiveHeard[]> => []);
+    constructor(readonly deps: PhoneLiveDeps) {
+        lives.push(this);
+    }
+}
+const lives: FakeLive[] = [];
+jest.unstable_mockModule('@iptvnator/shared/firebase-backup/phone', () => ({
+    PhoneLive: FakeLive,
+}));
 /** What hears his PCs (5.1): when it takes, `phone-firebase.spec.ts`. */
 class FakeListening {
     hasNews = false;
@@ -110,6 +127,10 @@ const { PhoneFirebaseService } =
 const { providePhoneHeardTitles } =
     await import('../phone-firebase/phone-heard-start');
 const { waitingGestures } = await import('../phone-firebase/phone-gestures');
+// Loaded by the start of the app, or the first question: quick, below.
+await import('../phone-firebase/phone-playing.service');
+const { PlayingStreamsService } =
+    await import('@iptvnator/ui/playback/playing-streams');
 
 const KEY = 'AIzaSyFakeFakeFakeFakeFakeFakeFakeFake0';
 const ADDRESS = 'https://fake-default-rtdb.europe-west1.firebasedatabase.app';
@@ -632,12 +653,16 @@ describe('SettingsFirebasePhoneComponent', () => {
                     .spyOn(service(), 'followLists')
                     .mockImplementation(() => undefined);
                 ears.length = 0;
+                lives.length = 0;
                 await settle();
                 expect(looked).not.toHaveBeenCalled();
                 (timers.mock.calls[start][0] as () => void)();
                 await settle();
                 await settle();
                 expect(reread).toHaveBeenCalledTimes(1);
+                // From then on, his PCs know what plays here.
+                expect(lives).toHaveLength(1);
+                expect(lives[0].changed).toHaveBeenCalled();
                 // What he did here first: the backup read then has it (5.1).
                 expect(sent.mock.invocationCallOrder[0]).toBeLessThan(
                     looked.mock.invocationCallOrder[0]
@@ -684,6 +709,7 @@ describe('SettingsFirebasePhoneComponent', () => {
 
             beforeEach(() => {
                 senders.length = 0;
+                lives.length = 0;
             });
 
             afterEach(() => {
@@ -739,7 +765,14 @@ describe('SettingsFirebasePhoneComponent', () => {
 
                 // 5.2: he leaves in the middle of a film. The same word pauses
                 // it and its place is written just after: the page stays awake
-                // until that place has left.
+                // until that place has left, and his PCs know what he let go.
+                await TestBed.inject(LIVE_ELSEWHERE)?.();
+                let told: () => void = () => undefined;
+                lives[0].flush.mockReturnValueOnce(
+                    new Promise<undefined>((resolve) => {
+                        told = () => resolve(undefined);
+                    })
+                );
                 const timers = jest.spyOn(globalThis, 'setTimeout');
                 const work: Promise<unknown>[] = [];
                 /** The wait it began, by its call; -1: none. */
@@ -776,6 +809,9 @@ describe('SettingsFirebasePhoneComponent', () => {
                 expect(asleep).not.toHaveBeenCalled();
                 left();
                 await settle();
+                expect(asleep).not.toHaveBeenCalled();
+                told();
+                await settle();
                 expect(asleep).toHaveBeenCalled();
 
                 // Signed out, nothing is to leave: it sleeps at once.
@@ -783,6 +819,80 @@ describe('SettingsFirebasePhoneComponent', () => {
                 timers.mockClear();
                 expect(await leave()).toBe(-1);
                 await work[work.length - 1];
+            });
+
+            it('is what he plays too, and « Compte plein » asks what his other devices play', async () => {
+                openApp([providePhoneHeardTitles()]);
+                const streams = TestBed.inject(PlayingStreamsService);
+                const asked = async () => TestBed.inject(LIVE_ELSEWHERE)?.();
+                const at = (id: number) => `http://srv.example/movie/u/p/${id}`;
+                const letGo = streams.begin(at(1));
+                streams.filmNow.set({ title: 'Dune' });
+                expect(await asked()).toEqual({
+                    pcPlaying: [],
+                    pcLost: [],
+                    stopped: [],
+                    seen: [],
+                });
+                const [{ deps, changed, read, stop }] = lives;
+                expect(deps.connection()).toEqual(HELD);
+                expect(deps.deviceId()).toBe('this phone');
+                expect(deps.said()).toEqual({
+                    pc: false,
+                    playing: [at(1)],
+                    without: [],
+                    stopped: [],
+                    losses: [],
+                    seen: [],
+                    film: { title: 'Dune' },
+                });
+                await settle();
+                changed.mockClear();
+                letGo();
+                await settle();
+                expect(changed).toHaveBeenCalled();
+                expect(deps.said()).toMatchObject({
+                    playing: [],
+                    stopped: [{ url: at(1) }],
+                });
+
+                // His PC, then his tablet: what it plays is not « ton PC ».
+                const pc: LiveHeard = {
+                    device: 'pc-1',
+                    pc: true,
+                    playing: [at(2)],
+                    without: [],
+                    stopped: [{ url: at(3), at: 3 }],
+                    losses: [{ url: at(4), at: 4 }],
+                    seen: [{ username: 'u', at: 5 }],
+                    film: null,
+                    playsUntil: 6,
+                };
+                const tablet: LiveHeard = {
+                    ...pc,
+                    device: 'tablet',
+                    pc: false,
+                    playing: [at(7)],
+                    stopped: [{ url: at(8), at: 8 }],
+                    losses: [],
+                    seen: [{ username: 'v', at: 9 }],
+                };
+                read.mockResolvedValueOnce([pc, tablet]);
+                expect(await asked()).toEqual({
+                    pcPlaying: pc.playing,
+                    pcLost: pc.losses,
+                    stopped: [...pc.stopped, ...tablet.stopped],
+                    seen: [...pc.seen, ...tablet.seen],
+                });
+
+                deps.onSession({ ...HELD.session, idToken: 'renewed' });
+                await settle();
+                expect(vault).toContain('renewed');
+                await press('sign-out');
+                expect(await asked()).toBeNull();
+                expect(stop).toHaveBeenCalled();
+                expect(deps.connection()).toBeNull();
+                expect(lives).toHaveLength(1);
             });
 
             it('is each of his lists too, by the app’s own word that it changed', async () => {

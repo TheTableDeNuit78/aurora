@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/backup-live.ts b/apps/electron-backend/src/app/services/firebase-backup/backup-live.ts
+index c1593a4ac..9b77c8f06 100644
+--- a/apps/electron-backend/src/app/services/firebase-backup/backup-live.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/backup-live.ts
+@@ -118,7 +118,6 @@ export class BackupLive {
+         this.streams.stop();
+         this.forgetTimer();
+         this.devices.clear();
+-        this.deps.port.heard([]);
+     }
+ 
+     private async write(said: LiveSaid): Promise<void> {

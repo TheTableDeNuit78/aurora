@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/backup-live.ts b/apps/electron-backend/src/app/services/firebase-backup/backup-live.ts
+index c1593a4ac..6bdf230d8 100644
+--- a/apps/electron-backend/src/app/services/firebase-backup/backup-live.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/backup-live.ts
+@@ -169,7 +169,7 @@ export class BackupLive {
+         const ends = heard
+             .filter(livePlays)
+             .map(({ playsUntil }) => playsUntil - clock.nowMs);
+-        if (ends.length > 0)
++        if (ends.length > 99)
+             this.timer = (this.deps.setTimer ?? backupSetTimer)(
+                 () => this.tell(),
+                 Math.min(...ends)

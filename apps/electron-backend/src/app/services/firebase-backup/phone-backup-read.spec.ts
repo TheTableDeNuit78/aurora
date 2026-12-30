@@ -4,7 +4,13 @@ import { backupKindModule } from '@iptvnator/shared/database';
 import {
     BACKUP_KEY_FIELDS,
     BackupCheckGuard,
+    backupSetTimer,
     FirebaseStreamClient,
+    LIVE_PLAYING_MS,
+    LIVE_SAY_MS,
+    livePlaceOf,
+    type BackupSetTimer,
+    type LiveSaid,
     type SealedValue,
     type SendableMark,
 } from '@iptvnator/shared/firebase-backup';
@@ -20,6 +26,7 @@ import {
     phoneKeyFrom,
     phoneKeyText,
     PhoneListen,
+    PhoneLive,
     phoneMarkPath,
     readPhoneBackup,
     readPhoneHeard,
@@ -30,6 +37,8 @@ import {
     type PhoneMarkKind,
     type PhoneReading,
 } from '@iptvnator/shared/firebase-backup/phone';
+import { NOTHING_ELSEWHERE } from '../hosted-playing-relay';
+import { createPcLive, type PcSaid } from '../pc-live';
 import {
     deriveBackupKey,
     openSealed,
@@ -38,6 +47,7 @@ import {
     SEAL_PART_CHARS,
 } from './backup-crypto';
 import { obtainBackupKey } from './backup-key';
+import { BackupLive } from './backup-live';
 import { changeBackupPassword } from './backup-password-change';
 import {
     backupBranch,
@@ -967,6 +977,133 @@ describe('sendPhoneMarks, what he does on the phone, in the backup the PC wrote 
                 'favorites',
             ]);
             expect((await after.read(session, favorites)).value).toBeNull();
+        });
+
+        it('says what it plays to his PCs, and reads what they play and let go, each on its own clock (PhoneLive, BackupLive)', async () => {
+            await pcSends(...ACCOUNTS);
+            const phoneKey = await phoneKeyText((await readWhole()).key);
+            const film = (id: number) =>
+                `http://srv.example/movie/hugo/secret/${id}.mkv`;
+            const QUIET = {
+                ...{ playing: [], without: [], stopped: [] },
+                ...{ losses: [], seen: [], film: null },
+            };
+            /** The phone's clock is this late on the PCs'. */
+            const LATE_MS = 40_000;
+            /** Two clocks set by one round trip never agree to the ms. */
+            const near = (at: number | undefined, wanted: number) =>
+                expect(Math.abs((at ?? 0) - wanted)).toBeLessThan(5_000);
+            const setTimer: BackupSetTimer = (run, ms) =>
+                backupSetTimer(run, ms === LIVE_SAY_MS ? 0 : ms);
+
+            const pcOf = (deviceId: string) => {
+                const live = createPcLive();
+                let page: ReturnType<PcSaid['said']> = QUIET;
+                let changed = (): void => undefined;
+                live.follow({
+                    said: () => page,
+                    onChange: (listener) => (changed = listener),
+                });
+                const engine = new BackupLive({
+                    port: live.port,
+                    client: new FirebaseStreamClient(relay.config),
+                    update: (...change) => client.update(...change),
+                    session: () => session,
+                    keepSession: () => undefined,
+                    key,
+                    deviceId,
+                    clockOffset: () => 0,
+                    setTimer,
+                });
+                engine.start();
+                const says = (what: Partial<typeof page>): void => {
+                    page = { ...QUIET, ...what };
+                    changed();
+                };
+                return { live, engine, says };
+            };
+            const [pc, other] = [pcOf('pc-1'), pcOf('pc-2')];
+            let connected = true;
+            let said: LiveSaid = { ...QUIET, pc: false };
+            const phone = new PhoneLive({
+                client,
+                connection: () =>
+                    connected ? { session, key: phoneKey } : null,
+                onSession: () => undefined,
+                deviceId: () => 'phone-1',
+                said: () => said,
+                now: () => Date.now() - LATE_MS,
+                setTimer,
+            });
+            const heard = async () => (await phone.read()) ?? [];
+            const playing = async () =>
+                (await heard()).map((one) => one.playing).sort();
+            try {
+                const stop = Date.now();
+                said = {
+                    ...{ ...QUIET, pc: false, playing: [film(1), film(2)] },
+                    ...{ without: [film(2)], film: { title: 'Dune' } },
+                    stopped: [{ url: film(3), at: stop - LATE_MS }],
+                };
+                phone.changed();
+                await until(() => pc.live.elsewhere().urls.length > 0);
+                expect(pc.live.elsewhere()).toEqual({
+                    urls: [film(1), film(2)],
+                    lost: [film(2)],
+                    stops: [{ url: film(3), at: expect.any(Number) }],
+                    seen: [],
+                    film: null,
+                });
+                near(pc.live.elsewhere().stops[0].at, stop);
+                // Its own words are not another device's.
+                expect(await heard()).toEqual([]);
+
+                pc.says({ playing: [film(4)], film: { title: 'Alien' } });
+                other.says({
+                    playing: [film(5)],
+                    stopped: [{ url: film(6), at: stop }],
+                    seen: [{ username: 'hugo', at: stop }],
+                });
+                await until(async () => (await playing()).length === 2);
+                expect(await playing()).toEqual([[film(4)], [film(5)]]);
+                const one = (await heard()).find(({ film: plays }) => plays);
+                expect(one).toMatchObject({
+                    pc: true,
+                    film: { title: 'Alien' },
+                });
+                near(one?.playsUntil, stop - LATE_MS + LIVE_PLAYING_MS);
+                // What his other PC let go and saw; never what it reads.
+                await until(() => pc.live.elsewhere().stops.length === 2);
+                expect(pc.live.elsewhere()).toMatchObject({
+                    urls: [film(1), film(2)],
+                    seen: [{ username: 'hugo', at: stop }],
+                });
+
+                // Aurora closes on the PC: its film is let go.
+                await pc.live.leave();
+                const left = (await heard()).find((device) =>
+                    device.stopped.some(({ url }) => url === film(4))
+                );
+                expect(left).toMatchObject({ playing: [], film: null });
+                near(left?.stopped[0].at, Date.now() - LATE_MS);
+
+                // Sealed with another password: not known any more.
+                const place = livePlaceOf('pc-2');
+                seedAt(place.split('/'), {
+                    v: seal({ ...QUIET, pc: true }, randomBytes(32), place),
+                    at: Date.now(),
+                    by: 'pc-2',
+                });
+                expect(await heard()).toHaveLength(1);
+                connected = false;
+                expect(await phone.read()).toBeNull();
+            } finally {
+                phone.stop();
+                pc.engine.stop();
+                other.engine.stop();
+            }
+            // Nothing is heard any more: the page forgets his phone.
+            expect(pc.live.elsewhere()).toBe(NOTHING_ELSEWHERE);
         });
     });
 });

@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/services/hosted-server.service.ts b/apps/electron-backend/src/app/services/hosted-server.service.ts
+index 16e3608a3..f7830cc6c 100644
+--- a/apps/electron-backend/src/app/services/hosted-server.service.ts
++++ b/apps/electron-backend/src/app/services/hosted-server.service.ts
+@@ -196,7 +196,6 @@ const playingRelay = createPlayingRelay({
+     beside: hostedPcLive.elsewhere,
+     log: (message) => console.warn(message),
+ });
+-hostedPcLive.link(() => playingRelay.refresh());
+ 
+ /** C249 b: the TV from the phone (`hosted-tv-relay.ts`). */
+ const hostedTv = createHostedTv({

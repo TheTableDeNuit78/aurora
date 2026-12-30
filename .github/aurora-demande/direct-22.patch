@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/hosted-playing-relay.ts b/apps/electron-backend/src/app/services/hosted-playing-relay.ts
+index 6ca0ace06..324734129 100644
+--- a/apps/electron-backend/src/app/services/hosted-playing-relay.ts
++++ b/apps/electron-backend/src/app/services/hosted-playing-relay.ts
+@@ -145,7 +145,7 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
+     const show = async (gen: number) => {
+         if (gen !== generation) return;
+         beside = besideNow();
+-        const next = together(own, beside);
++        const next = own;
+         // Cut there for somebody else, a film holds no place.
+         noteReading(
+             'phone',

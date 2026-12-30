@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/pc-live.ts b/apps/electron-backend/src/app/services/pc-live.ts
+index d6a350f67..1493bb8ff 100644
+--- a/apps/electron-backend/src/app/services/pc-live.ts
++++ b/apps/electron-backend/src/app/services/pc-live.ts
+@@ -62,7 +62,7 @@ export function createPcLive() {
+         },
+         heard: (devices) => {
+             if (devices.length === 0 && elsewhere === NOTHING_ELSEWHERE) return;
+-            const phones = devices.filter(({ pc }) => !pc);
++            const phones = devices.filter(() => true);
+             elsewhere =
+                 devices.length === 0
+                     ? NOTHING_ELSEWHERE

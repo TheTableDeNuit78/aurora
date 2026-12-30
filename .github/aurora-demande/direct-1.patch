@@ -1,0 +1,12 @@
+diff --git a/libs/shared/firebase-backup/src/lib/live-places.ts b/libs/shared/firebase-backup/src/lib/live-places.ts
+index 36edf6b2a..e629e9540 100644
+--- a/libs/shared/firebase-backup/src/lib/live-places.ts
++++ b/libs/shared/firebase-backup/src/lib/live-places.ts
+@@ -220,6 +220,7 @@ export class LiveSpeaker {
+                     ? saysNothing(said)
+                     : this.told === text && !again;
+             let failed = false;
++            this.forget('minute');
+             if (!known) {
+                 this.forget('minute');
+                 try {

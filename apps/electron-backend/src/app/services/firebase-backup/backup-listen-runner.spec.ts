@@ -8,9 +8,18 @@ import type {
     BackupRestoreResult,
     RemoteBackupItem,
 } from '@iptvnator/shared/database';
+import {
+    BACKUP_LISTEN_IDLE_MS,
+    LIVE_PLAYING_MS,
+    LIVE_RENEW_MS,
+    LIVE_SAY_MS,
+    livePlaceOf,
+    type LiveHeard,
+    type LiveSaid,
+} from '@iptvnator/shared/firebase-backup';
 import { NOT_READ } from './backup-account-reread';
 import type { ReadBackDeps } from './backup-account-reread';
-import { seal } from './backup-crypto';
+import { openSealed, seal } from './backup-crypto';
 import { BACKUP_LISTENED_KINDS, BACKUP_NOT_LISTENED } from './backup-listen';
 import type { BackupListen } from './backup-listen';
 import { BackupListening, guardedClient } from './backup-listen-runner';
@@ -62,7 +71,11 @@ const applied = (items: readonly RemoteBackupItem[]): BackupRestoreResult => ({
     failed: 0,
 });
 
-function setup(withClient = true, clockOffset?: () => number) {
+function setup(
+    withClient = true,
+    clockOffset?: () => number,
+    more: Partial<BackupRunnerDeps> = {}
+) {
     const streams: {
         path: readonly string[];
         handlers: FirebaseStreamHandlers;
@@ -103,6 +116,7 @@ function setup(withClient = true, clockOffset?: () => number) {
             return run;
         },
         clearTimer: () => undefined,
+        ...more,
     } as unknown as BackupRunnerDeps;
     let online = true;
     let stopped = false;
@@ -629,6 +643,219 @@ describe('BackupListening: nothing applied twice at start (3R-FIREBASE-ECOUTE-SA
             keyOf(1),
             keyOf(2),
         ]);
+    });
+});
+
+describe('BackupListening: what his devices play now, said and heard (the mobile app, 5.1)', () => {
+    const FILM = 'http://srv.example/movie/hugo/secret/101.mkv';
+    const BEFORE = 'http://srv.example/movie/hugo/secret/100.mkv';
+    const PHONE = firebaseKey('phone-1');
+    /** This PC's clock is late on Firebase's. */
+    const GAP = 4_000;
+    const QUIET: LiveSaid = {
+        ...{ pc: true, playing: [], without: [], stopped: [] },
+        ...{ losses: [], seen: [], film: null },
+    };
+    let clock: number;
+    let timers: { run: () => void; at: number }[];
+    let said: LiveSaid;
+    let tellsIt: (now: boolean) => Promise<void> | void;
+    let heard: jest.Mock<void, [readonly LiveHeard[]]>;
+    let t: ReturnType<typeof setup>;
+
+    beforeEach(async () => {
+        clock = 1_000_000;
+        timers = [];
+        said = QUIET;
+        heard = jest.fn();
+        t = setup(true, () => GAP, {
+            live: {
+                said: () => said,
+                onSaid: (listener) => {
+                    tellsIt = listener;
+                    return () => (tellsIt = () => undefined);
+                },
+                heard,
+            },
+            now: () => clock,
+            setTimer: (run, ms) => {
+                const timer = { run, at: clock + ms };
+                timers.push(timer);
+                return timer;
+            },
+            clearTimer: (timer) => {
+                timers = timers.filter((one) => one !== timer);
+            },
+        });
+        t.listening.state('ready');
+        await settle();
+        await t.send('live', 'put', { path: '/', data: null });
+    });
+    afterEach(() => t.listening.state('off'));
+
+    const passes = async (ms: number): Promise<void> => {
+        const end = clock + ms;
+        const next = () =>
+            timers
+                .filter(({ at }) => at <= end)
+                .sort((a, b) => a.at - b.at)
+                .shift();
+        for (let due = next(); due !== undefined; due = next()) {
+            timers.splice(timers.indexOf(due), 1);
+            clock = due.at;
+            due.run();
+            await settle();
+        }
+        clock = end;
+    };
+    /** Each place this PC wrote, opened. */
+    const written = () =>
+        t.update.mock.calls.map(([, , change]) => {
+            const [place] = Object.keys(change);
+            const { v, at, by } = change[place] as Record<string, unknown>;
+            return { place, at, by, said: openSealed<LiveSaid>(v, KEY, place) };
+        });
+    /** Another device of his writes it now, by Firebase's clock. */
+    const says = (what: Partial<LiveSaid>, device = PHONE, key = KEY) =>
+        t.send('live', 'patch', {
+            path: '/',
+            data: {
+                [`${device}/said`]: {
+                    v: seal({ ...QUIET, ...what }, key, livePlaceOf(device)),
+                    at: clock + GAP,
+                    by: 'phone-1',
+                },
+            },
+        });
+
+    it('writes at its own place, a second after a change, and by Firebase’s clock; « nothing », never first', async () => {
+        await passes(LIVE_SAY_MS);
+        expect(t.update).not.toHaveBeenCalled();
+
+        said = {
+            ...{ ...QUIET, playing: [FILM], film: { title: 'Alien' } },
+            stopped: [{ url: BEFORE, at: 900_000 }],
+        };
+        tellsIt(false);
+        await passes(LIVE_SAY_MS - 1);
+        tellsIt(false);
+        expect(t.update).not.toHaveBeenCalled();
+        await passes(1);
+        expect(written()).toEqual([
+            {
+                place: `live/${firebaseKey(SETTINGS.deviceId)}/said`,
+                at: clock + GAP,
+                by: SETTINGS.deviceId,
+                said: {
+                    ...said,
+                    stopped: [{ url: BEFORE, at: 900_000 + GAP }],
+                },
+            },
+        ]);
+        // What Firebase gives back of it is not somebody else's.
+        await says({}, firebaseKey(SETTINGS.deviceId));
+        expect(heard).not.toHaveBeenCalled();
+    });
+
+    it('says it again each minute while it plays, whatever else is told; never twice what ended', async () => {
+        said = { ...QUIET, playing: [FILM] };
+        tellsIt(false);
+        await passes(LIVE_SAY_MS);
+        expect(t.update).toHaveBeenCalledTimes(1);
+        // The same thing told again and again does not put the minute off.
+        for (let i = 0; i < 5; i += 1) {
+            await passes(LIVE_RENEW_MS / 6);
+            tellsIt(false);
+        }
+        expect(t.update).toHaveBeenCalledTimes(1);
+        await passes(LIVE_RENEW_MS / 6);
+        expect(t.update).toHaveBeenCalledTimes(2);
+
+        // He closes Aurora: said at once, and waited for.
+        said = { ...QUIET, stopped: [{ url: FILM, at: clock }] };
+        await tellsIt(true);
+        expect(written().at(-1)?.said.playing).toEqual([]);
+        await passes(2 * LIVE_RENEW_MS);
+        expect(t.update).toHaveBeenCalledTimes(3);
+    });
+
+    it('tries again in a minute what could not be written, the last word alone', async () => {
+        t.update.mockRejectedValueOnce(new FirebaseBackupError('offline'));
+        said = { ...QUIET, stopped: [{ url: FILM, at: clock }] };
+        tellsIt(false);
+        await passes(LIVE_SAY_MS);
+        expect(t.update).toHaveBeenCalledTimes(1);
+        await passes(LIVE_RENEW_MS);
+        expect(t.update).toHaveBeenCalledTimes(2);
+        await passes(2 * LIVE_RENEW_MS);
+        expect(t.update).toHaveBeenCalledTimes(2);
+    });
+
+    it('hears a phone on this PC’s clock; silent for two minutes and a half, what it read is let go', async () => {
+        const from = clock;
+        await says({
+            ...{ pc: false, playing: [FILM, BEFORE], without: [BEFORE] },
+            stopped: [{ url: BEFORE, at: from + GAP - 1_000 }],
+        });
+        const phone = {
+            ...{ ...QUIET, pc: false, device: PHONE },
+            playsUntil: from + LIVE_PLAYING_MS,
+        };
+        const before = { url: BEFORE, at: from - 1_000 };
+        expect(heard.mock.calls).toEqual([
+            [
+                [
+                    {
+                        ...{ ...phone, stopped: [before] },
+                        ...{ playing: [FILM, BEFORE], without: [BEFORE] },
+                    },
+                ],
+            ],
+        ]);
+
+        // Its stream went silent meanwhile, and opened again.
+        expect(BACKUP_LISTEN_IDLE_MS).toBeLessThan(LIVE_PLAYING_MS);
+        await passes(LIVE_PLAYING_MS - 1);
+        expect(heard).toHaveBeenCalledTimes(1);
+        await passes(1);
+        expect(heard).toHaveBeenCalledTimes(2);
+        // What held no place is not one let go.
+        expect(heard).toHaveBeenLastCalledWith([
+            { ...phone, stopped: [before, { url: FILM, at: from }] },
+        ]);
+    });
+
+    it('forgets what it cannot open, and all of it once the engine stops', async () => {
+        await says({ playing: [FILM] });
+        // Another password, on that phone.
+        await says({ playing: [FILM] }, PHONE, OTHER_KEY);
+        expect(heard).toHaveBeenLastCalledWith([]);
+        expect(t.keyUnreadable).not.toHaveBeenCalled();
+
+        await says({ playing: [FILM] });
+        t.listening.state('off');
+        expect(heard).toHaveBeenLastCalledWith([]);
+        expect(t.open()).toBe(0);
+        const count = t.update.mock.calls.length;
+        said = { ...QUIET, playing: [FILM] };
+        await tellsIt(true);
+        expect(t.update).toHaveBeenCalledTimes(count);
+    });
+
+    it('refused, it ends alone: the backup listens on', async () => {
+        expect(t.open()).toBe(BACKUP_LISTENED_KINDS.length + 1);
+        await says({ playing: [FILM] });
+        const live = t.streams.find((one) => one.path[2] === 'live');
+        if (live) live.closed = true;
+        live?.handlers.onEnd('denied');
+        await settle();
+
+        expect(heard).toHaveBeenLastCalledWith([]);
+        expect(t.host.refused).not.toHaveBeenCalled();
+        t.listening.network(false);
+        t.listening.network(true);
+        await settle();
+        expect(t.open()).toBe(BACKUP_LISTENED_KINDS.length);
     });
 });
 

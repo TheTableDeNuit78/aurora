@@ -61,7 +61,8 @@ const LIST_EVENTS: readonly (readonly [string, readonly string[]])[] = [
 @Injectable({ providedIn: 'root' })
 export class PhoneFirebaseService {
     private readonly injector = inject(Injector);
-    private connection: PhoneFirebaseConnection | null = null;
+    /** Read, with {@link keepSession}, by `phone-playing.service.ts` too. */
+    connection: PhoneFirebaseConnection | null = null;
     /** `takeQuietly` is at work, its wait included. */
     private looking = false;
     /** `null`: nothing left this phone since it is connected. */
@@ -78,7 +79,7 @@ export class PhoneFirebaseService {
     readonly error = signal<string | null>(null);
 
     /** The connection of the last start, asked of the vault at once. */
-    private readonly woken = this.wake();
+    readonly woken = this.wake();
 
     connect(signIn: PhoneFirebaseSignIn): Promise<void> {
         const { apiKey, databaseUrl, email, password } = signIn;
@@ -404,7 +405,7 @@ export class PhoneFirebaseService {
     }
 
     /** Renewed aside. Kept, or each start would renew it again. */
-    private keepSession(session: FirebaseSession): void {
+    keepSession(session: FirebaseSession): void {
         if (this.connection?.session.uid === session.uid)
             this.stay({ ...this.connection, session });
     }

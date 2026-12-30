@@ -98,6 +98,10 @@ export class PlayingStreamsService {
     private downloadEnds: DownloadsJustEndedService | null = null;
     /** One more at each stop counted (C407 D: the PC tells its server). */
     private readonly stopCount = signal(0);
+    /** Changes with {@link stopsWithin}: a phone tells them by his backup. */
+    readonly stopsSoFar = computed(
+        () => this.stopCount() + this.probes.streamsOpened()
+    );
     private nextId = 0;
     /** On the PC alone: gives its server its stops ({@link tellStopsNow}). */
     private sendStops: (() => Promise<void>) | null = null;
@@ -220,9 +224,10 @@ export class PlayingStreamsService {
             const send = async () => {
                 if (sending !== null) clearTimeout(sending);
                 sending = null;
+                const nowMs = Date.now();
                 const stops = this.stopsWithin(
                     AURORA_PLAYING_STOPPED_MS,
-                    Date.now()
+                    nowMs
                 ).slice(-AURORA_PLAYING_MAX_STOPPED);
                 const players = this.placesHeld();
                 const running = pulling();
@@ -230,10 +235,7 @@ export class PlayingStreamsService {
                     stops,
                     // The film playing may be the one downloading: one address.
                     playing: [...new Set([...players, ...running])],
-                    lost: this.losses.within(
-                        AURORA_PLAYING_STOPPED_MS,
-                        Date.now()
-                    ),
+                    lost: this.losses.within(AURORA_PLAYING_STOPPED_MS, nowMs),
                     players: running.length ? players : undefined,
                     seen: this.othersSeen.seenHere(),
                 });
@@ -250,8 +252,7 @@ export class PlayingStreamsService {
             });
             const pullingKey = computed(() => pulling().join('\n'));
             effect(() => {
-                this.stopCount();
-                this.probes.streamsOpened();
+                this.stopsSoFar();
                 heldKey();
                 pullingKey();
                 this.othersSeen.seenHere();

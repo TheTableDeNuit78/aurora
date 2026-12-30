@@ -1,0 +1,13 @@
+diff --git a/libs/shared/firebase-backup/src/lib/live-places.ts b/libs/shared/firebase-backup/src/lib/live-places.ts
+index 36edf6b2a..151cb1d26 100644
+--- a/libs/shared/firebase-backup/src/lib/live-places.ts
++++ b/libs/shared/firebase-backup/src/lib/live-places.ts
+@@ -139,7 +139,7 @@ export function heardLive(
+             seen: parseAuroraOthersSeen(raw.seen),
+             film: parseAuroraPlayingFilm(raw.film),
+         },
+-        -clock.offsetMs
++        0
+     );
+     const playsUntil = saidAt + LIVE_PLAYING_MS;
+     return {

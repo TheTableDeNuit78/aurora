@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/backup-live.ts b/apps/electron-backend/src/app/services/firebase-backup/backup-live.ts
+index c1593a4ac..02713b95a 100644
+--- a/apps/electron-backend/src/app/services/firebase-backup/backup-live.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/backup-live.ts
+@@ -129,7 +129,7 @@ export class BackupLive {
+         const kept = await this.deps.update(session, ['users', session.uid], {
+             [place]: {
+                 v: seal(liveToWrite(said, offsetMs), key, place),
+-                at: this.now() + offsetMs,
++                at: this.now(),
+                 by: deviceId,
+             },
+         });

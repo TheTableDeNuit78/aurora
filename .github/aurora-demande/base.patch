@@ -1,67 +1,1609 @@
-diff --git a/apps/web/src/app/phone-firebase/phone-listening.spec.ts b/apps/web/src/app/phone-firebase/phone-listening.spec.ts
-index e35d6c11f..24a59daa9 100644
---- a/apps/web/src/app/phone-firebase/phone-listening.spec.ts
-+++ b/apps/web/src/app/phone-firebase/phone-listening.spec.ts
-@@ -35,14 +35,11 @@ const ADDRESS = {
+diff --git a/apps/electron-backend/src/app/events/firebase-backup.events.spec.ts b/apps/electron-backend/src/app/events/firebase-backup.events.spec.ts
+index c97b2df7e..598706e1e 100644
+--- a/apps/electron-backend/src/app/events/firebase-backup.events.spec.ts
++++ b/apps/electron-backend/src/app/events/firebase-backup.events.spec.ts
+@@ -286,19 +286,15 @@ let mockBase = new MemoryQueue();
  
- describe('What he does on his PCs, as the phone hears it', () => {
-     const onNews = jest.fn();
--    // This bench has none, and what opens the streams takes it at its birth.
--    const realFetch = globalThis.fetch;
-     let listening: InstanceType<typeof PhoneListening>;
-     let listen: FakeListen;
+ type EventsModule = typeof import('./firebase-backup.events');
+ type SignalsModule = typeof import('../services/catalog-imported-signal');
+-type PcLiveModule = typeof import('../services/pc-live');
  
-     beforeEach(() => {
-         jest.useFakeTimers();
--        globalThis.fetch = jest.fn();
-         onNews.mockReset();
-         listens.length = 0;
-         listening = new PhoneListening('his backup', ADDRESS, {
-@@ -57,7 +54,6 @@ describe('What he does on his PCs, as the phone hears it', () => {
+ /** The signals the events loaded last listen to (the same modules). */
+ let signals: SignalsModule | undefined;
+-/** What the PC's page says, for the same events. */
+-let pcLive: PcLiveModule['pcLive'] | undefined;
  
-     afterEach(() => {
-         jest.useRealTimers();
--        globalThis.fetch = realFetch;
+ function load(): EventsModule {
+     let loaded: EventsModule | undefined;
+     jest.isolateModules(() => {
+         loaded = jest.requireActual('./firebase-backup.events');
+         signals = jest.requireActual('../services/catalog-imported-signal');
+-        ({ pcLive } = jest.requireActual<PcLiveModule>('../services/pc-live'));
+     });
+     return loaded as EventsModule;
+ }
+@@ -842,20 +838,6 @@ describe('firebase-backup.events', () => {
+ 
+         await signIn(true);
+         await waitForState('ready');
+-        // A film plays: his phone hears it closed with Aurora (the mobile
+-        // app, 5.1), well before the second a change waits for.
+-        const film = 'http://provider.test/movie/u/p/1.mkv';
+-        pcLive?.follow({
+-            said: () => ({
+-                playing: [film],
+-                without: [],
+-                stopped: [],
+-                losses: [],
+-                seen: [],
+-                film: { title: 'Le film' },
+-            }),
+-            onChange: () => undefined,
+-        });
+         let localDone = false;
+         const slowLocal = new Promise<void>((resolve) =>
+             setTimeout(() => {
+@@ -870,11 +852,7 @@ describe('firebase-backup.events', () => {
+         expect(waiting).not.toBe(slowLocal);
+         await waiting;
+         expect(localDone).toBe(true);
+-        const written = JSON.stringify(fake.snapshot());
+-        expect(written).toContain('9876');
+-        expect(written).toContain('"live":');
+-        // Sealed: a stream's address holds its account's password.
+-        expect(written).not.toContain(film);
++        expect(JSON.stringify(fake.snapshot())).toContain('9876');
+         const status = await invoke<FirebaseBackupStatus>(
+             FIREBASE_BACKUP_STATUS
+         );
+diff --git a/apps/electron-backend/src/app/events/firebase-backup.events.ts b/apps/electron-backend/src/app/events/firebase-backup.events.ts
+index c7e2c912d..587392c7b 100644
+--- a/apps/electron-backend/src/app/events/firebase-backup.events.ts
++++ b/apps/electron-backend/src/app/events/firebase-backup.events.ts
+@@ -54,7 +54,6 @@ import {
+ } from '../services/firebase-backup/backup-settings-mirror';
+ import { FirebaseRestClient } from '../services/firebase-backup/firebase-rest-client';
+ import { FirebaseStreamClient } from '../services/firebase-backup/firebase-stream-client';
+-import { pcLive } from '../services/pc-live';
+ 
+ /** The backup's settings, in the app's own data folder. */
+ export const FIREBASE_BACKUP_FILE = 'firebase-backup.json';
+@@ -169,8 +168,6 @@ function backupService(): FirebaseBackupServiceWithFile | null {
+         // start only.
+         runner: {
+             createListenClient: (project) => new FirebaseStreamClient(project),
+-            // The mobile app, 5.1: and what each of his devices plays now.
+-            live: pcLive.port,
+         },
+     });
+     // 3R-FIREBASE-RELIRE-COMPTE-NEUF: an account added has its branches read
+@@ -311,8 +308,8 @@ export function withFirebaseBackupBeforeQuit(
+     }
+     quitSend = backup;
+     if (backup === null) return local;
+-    // The mobile app, 5.1: his phone knows the film closed with Aurora.
+-    return Promise.all([local, backup, pcLive.leave()]).then(() => undefined);
++    if (local === null) return backup;
++    return Promise.all([local, backup]).then(() => undefined);
+ }
+ 
+ /** The service stopped for good (the queue stays on the disk). */
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/backup-listen-runner.spec.ts b/apps/electron-backend/src/app/services/firebase-backup/backup-listen-runner.spec.ts
+index cdb941bf1..72d12666b 100644
+--- a/apps/electron-backend/src/app/services/firebase-backup/backup-listen-runner.spec.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/backup-listen-runner.spec.ts
+@@ -8,18 +8,9 @@ import type {
+     BackupRestoreResult,
+     RemoteBackupItem,
+ } from '@iptvnator/shared/database';
+-import {
+-    BACKUP_LISTEN_IDLE_MS,
+-    LIVE_PLAYING_MS,
+-    LIVE_RENEW_MS,
+-    LIVE_SAY_MS,
+-    livePlaceOf,
+-    type LiveHeard,
+-    type LiveSaid,
+-} from '@iptvnator/shared/firebase-backup';
+ import { NOT_READ } from './backup-account-reread';
+ import type { ReadBackDeps } from './backup-account-reread';
+-import { openSealed, seal } from './backup-crypto';
++import { seal } from './backup-crypto';
+ import { BACKUP_LISTENED_KINDS, BACKUP_NOT_LISTENED } from './backup-listen';
+ import type { BackupListen } from './backup-listen';
+ import { BackupListening, guardedClient } from './backup-listen-runner';
+@@ -71,11 +62,7 @@ const applied = (items: readonly RemoteBackupItem[]): BackupRestoreResult => ({
+     failed: 0,
+ });
+ 
+-function setup(
+-    withClient = true,
+-    clockOffset?: () => number,
+-    more: Partial<BackupRunnerDeps> = {}
+-) {
++function setup(withClient = true, clockOffset?: () => number) {
+     const streams: {
+         path: readonly string[];
+         handlers: FirebaseStreamHandlers;
+@@ -116,7 +103,6 @@ function setup(
+             return run;
+         },
+         clearTimer: () => undefined,
+-        ...more,
+     } as unknown as BackupRunnerDeps;
+     let online = true;
+     let stopped = false;
+@@ -646,219 +632,6 @@ describe('BackupListening: nothing applied twice at start (3R-FIREBASE-ECOUTE-SA
+     });
+ });
+ 
+-describe('BackupListening: what his devices play now, said and heard (the mobile app, 5.1)', () => {
+-    const FILM = 'http://srv.example/movie/hugo/secret/101.mkv';
+-    const BEFORE = 'http://srv.example/movie/hugo/secret/100.mkv';
+-    const PHONE = firebaseKey('phone-1');
+-    /** This PC's clock is late on Firebase's. */
+-    const GAP = 4_000;
+-    const QUIET: LiveSaid = {
+-        ...{ pc: true, playing: [], without: [], stopped: [] },
+-        ...{ losses: [], seen: [], film: null },
+-    };
+-    let clock: number;
+-    let timers: { run: () => void; at: number }[];
+-    let said: LiveSaid;
+-    let tellsIt: (now: boolean) => Promise<void> | void;
+-    let heard: jest.Mock<void, [readonly LiveHeard[]]>;
+-    let t: ReturnType<typeof setup>;
+-
+-    beforeEach(async () => {
+-        clock = 1_000_000;
+-        timers = [];
+-        said = QUIET;
+-        heard = jest.fn();
+-        t = setup(true, () => GAP, {
+-            live: {
+-                said: () => said,
+-                onSaid: (listener) => {
+-                    tellsIt = listener;
+-                    return () => (tellsIt = () => undefined);
+-                },
+-                heard,
+-            },
+-            now: () => clock,
+-            setTimer: (run, ms) => {
+-                const timer = { run, at: clock + ms };
+-                timers.push(timer);
+-                return timer;
+-            },
+-            clearTimer: (timer) => {
+-                timers = timers.filter((one) => one !== timer);
+-            },
+-        });
+-        t.listening.state('ready');
+-        await settle();
+-        await t.send('live', 'put', { path: '/', data: null });
+-    });
+-    afterEach(() => t.listening.state('off'));
+-
+-    const passes = async (ms: number): Promise<void> => {
+-        const end = clock + ms;
+-        const next = () =>
+-            timers
+-                .filter(({ at }) => at <= end)
+-                .sort((a, b) => a.at - b.at)
+-                .shift();
+-        for (let due = next(); due !== undefined; due = next()) {
+-            timers.splice(timers.indexOf(due), 1);
+-            clock = due.at;
+-            due.run();
+-            await settle();
+-        }
+-        clock = end;
+-    };
+-    /** Each place this PC wrote, opened. */
+-    const written = () =>
+-        t.update.mock.calls.map(([, , change]) => {
+-            const [place] = Object.keys(change);
+-            const { v, at, by } = change[place] as Record<string, unknown>;
+-            return { place, at, by, said: openSealed<LiveSaid>(v, KEY, place) };
+-        });
+-    /** Another device of his writes it now, by Firebase's clock. */
+-    const says = (what: Partial<LiveSaid>, device = PHONE, key = KEY) =>
+-        t.send('live', 'patch', {
+-            path: '/',
+-            data: {
+-                [`${device}/said`]: {
+-                    v: seal({ ...QUIET, ...what }, key, livePlaceOf(device)),
+-                    at: clock + GAP,
+-                    by: 'phone-1',
+-                },
+-            },
+-        });
+-
+-    it('writes at its own place, a second after a change, and by Firebase’s clock; « nothing », never first', async () => {
+-        await passes(LIVE_SAY_MS);
+-        expect(t.update).not.toHaveBeenCalled();
+-
+-        said = {
+-            ...{ ...QUIET, playing: [FILM], film: { title: 'Alien' } },
+-            stopped: [{ url: BEFORE, at: 900_000 }],
+-        };
+-        tellsIt(false);
+-        await passes(LIVE_SAY_MS - 1);
+-        tellsIt(false);
+-        expect(t.update).not.toHaveBeenCalled();
+-        await passes(1);
+-        expect(written()).toEqual([
+-            {
+-                place: `live/${firebaseKey(SETTINGS.deviceId)}/said`,
+-                at: clock + GAP,
+-                by: SETTINGS.deviceId,
+-                said: {
+-                    ...said,
+-                    stopped: [{ url: BEFORE, at: 900_000 + GAP }],
+-                },
+-            },
+-        ]);
+-        // What Firebase gives back of it is not somebody else's.
+-        await says({}, firebaseKey(SETTINGS.deviceId));
+-        expect(heard).not.toHaveBeenCalled();
+-    });
+-
+-    it('says it again each minute while it plays, whatever else is told; never twice what ended', async () => {
+-        said = { ...QUIET, playing: [FILM] };
+-        tellsIt(false);
+-        await passes(LIVE_SAY_MS);
+-        expect(t.update).toHaveBeenCalledTimes(1);
+-        // The same thing told again and again does not put the minute off.
+-        for (let i = 0; i < 5; i += 1) {
+-            await passes(LIVE_RENEW_MS / 6);
+-            tellsIt(false);
+-        }
+-        expect(t.update).toHaveBeenCalledTimes(1);
+-        await passes(LIVE_RENEW_MS / 6);
+-        expect(t.update).toHaveBeenCalledTimes(2);
+-
+-        // He closes Aurora: said at once, and waited for.
+-        said = { ...QUIET, stopped: [{ url: FILM, at: clock }] };
+-        await tellsIt(true);
+-        expect(written().at(-1)?.said.playing).toEqual([]);
+-        await passes(2 * LIVE_RENEW_MS);
+-        expect(t.update).toHaveBeenCalledTimes(3);
+-    });
+-
+-    it('tries again in a minute what could not be written, the last word alone', async () => {
+-        t.update.mockRejectedValueOnce(new FirebaseBackupError('offline'));
+-        said = { ...QUIET, stopped: [{ url: FILM, at: clock }] };
+-        tellsIt(false);
+-        await passes(LIVE_SAY_MS);
+-        expect(t.update).toHaveBeenCalledTimes(1);
+-        await passes(LIVE_RENEW_MS);
+-        expect(t.update).toHaveBeenCalledTimes(2);
+-        await passes(2 * LIVE_RENEW_MS);
+-        expect(t.update).toHaveBeenCalledTimes(2);
+-    });
+-
+-    it('hears a phone on this PC’s clock; silent for two minutes and a half, what it read is let go', async () => {
+-        const from = clock;
+-        await says({
+-            ...{ pc: false, playing: [FILM, BEFORE], without: [BEFORE] },
+-            stopped: [{ url: BEFORE, at: from + GAP - 1_000 }],
+-        });
+-        const phone = {
+-            ...{ ...QUIET, pc: false, device: PHONE },
+-            playsUntil: from + LIVE_PLAYING_MS,
+-        };
+-        const before = { url: BEFORE, at: from - 1_000 };
+-        expect(heard.mock.calls).toEqual([
+-            [
+-                [
+-                    {
+-                        ...{ ...phone, stopped: [before] },
+-                        ...{ playing: [FILM, BEFORE], without: [BEFORE] },
+-                    },
+-                ],
+-            ],
+-        ]);
+-
+-        // Its stream went silent meanwhile, and opened again.
+-        expect(BACKUP_LISTEN_IDLE_MS).toBeLessThan(LIVE_PLAYING_MS);
+-        await passes(LIVE_PLAYING_MS - 1);
+-        expect(heard).toHaveBeenCalledTimes(1);
+-        await passes(1);
+-        expect(heard).toHaveBeenCalledTimes(2);
+-        // What held no place is not one let go.
+-        expect(heard).toHaveBeenLastCalledWith([
+-            { ...phone, stopped: [before, { url: FILM, at: from }] },
+-        ]);
+-    });
+-
+-    it('forgets what it cannot open, and all of it once the engine stops', async () => {
+-        await says({ playing: [FILM] });
+-        // Another password, on that phone.
+-        await says({ playing: [FILM] }, PHONE, OTHER_KEY);
+-        expect(heard).toHaveBeenLastCalledWith([]);
+-        expect(t.keyUnreadable).not.toHaveBeenCalled();
+-
+-        await says({ playing: [FILM] });
+-        t.listening.state('off');
+-        expect(heard).toHaveBeenLastCalledWith([]);
+-        expect(t.open()).toBe(0);
+-        const count = t.update.mock.calls.length;
+-        said = { ...QUIET, playing: [FILM] };
+-        await tellsIt(true);
+-        expect(t.update).toHaveBeenCalledTimes(count);
+-    });
+-
+-    it('refused, it ends alone: the backup listens on', async () => {
+-        expect(t.open()).toBe(BACKUP_LISTENED_KINDS.length + 1);
+-        await says({ playing: [FILM] });
+-        const live = t.streams.find((one) => one.path[2] === 'live');
+-        if (live) live.closed = true;
+-        live?.handlers.onEnd('denied');
+-        await settle();
+-
+-        expect(heard).toHaveBeenLastCalledWith([]);
+-        expect(t.host.refused).not.toHaveBeenCalled();
+-        t.listening.network(false);
+-        t.listening.network(true);
+-        await settle();
+-        expect(t.open()).toBe(BACKUP_LISTENED_KINDS.length);
+-    });
+-});
+-
+ describe('BackupListening: the holes Stryker showed (3R-STRYKER-ECOUTE-ANCIENS)', () => {
+     let current: ReturnType<typeof setup> | null = null;
+     const make = (withClient = true) => (current = setup(withClient));
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/backup-listen-runner.ts b/apps/electron-backend/src/app/services/firebase-backup/backup-listen-runner.ts
+index fdb6a1f4e..425233936 100644
+--- a/apps/electron-backend/src/app/services/firebase-backup/backup-listen-runner.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/backup-listen-runner.ts
+@@ -12,9 +12,6 @@
+  * 3R-FIREBASE-ECOUTE-SANS-DOUBLE: the trees each read-back applied (the
+  * start's, an account added's) go to the listening, so its streams' first
+  * `put` (the same trees) applies none of them a second time.
+- *
+- * The mobile app, 5.1: and what his devices play now (`backup-live.ts`), said
+- * and heard for as long as the listening lives.
+  */
+ import { readBackOnce } from './backup-account-reread';
+ import type {
+@@ -24,7 +21,6 @@ import type {
+ } from './backup-account-reread';
+ import type { BackupSettings } from './backup-config';
+ import { BACKUP_LISTENED_KINDS, BackupListen } from './backup-listen';
+-import { BackupLive } from './backup-live';
+ import type {
+     BackupClient,
+     BackupRunnerDeps,
+@@ -70,7 +66,6 @@ export interface BackupListeningHost {
+ export class BackupListening {
+     private readonly host: BackupListeningHost;
+     private listen: BackupListen | null = null;
+-    private live: BackupLive | null = null;
+     private settings: BackupSettings | null = null;
+     private key: Buffer | null = null;
+     /** The trees a read-back applied while no listening ran, by branch. */
+@@ -98,21 +93,18 @@ export class BackupListening {
+         if (state !== 'ready') {
+             this.listen?.stop();
+             this.listen = null;
+-            this.live?.stop();
+-            this.live = null;
+             // Never kept past a start that did not end `ready`.
+             this.known.clear();
+             return;
+         }
+         if (this.listen === null) this.listen = this.make();
+-        if (this.host.online()) this.network(true);
++        if (this.host.online()) this.listen?.start();
+     }
+ 
+     /** Offline: every stream closed; back: opened again (their read-back). */
+     network(online: boolean): void {
+-        for (const heard of [this.listen, this.live])
+-            if (online) heard?.start();
+-            else heard?.pause();
++        if (online) this.listen?.start();
++        else this.listen?.pause();
+     }
+ 
+     /** 3R-FIREBASE-ENVOI-SANS-ECRASER: the newest date heard at a place. */
+@@ -204,26 +196,12 @@ export class BackupListening {
+                 });
+             return writer.update(...args);
+         };
+-        const both = {
++        const listen = new BackupListen({
+             client,
+             session: this.host.session,
+             keepSession: this.host.keepSession,
+             deviceId: settings.deviceId,
+             key,
+-            update,
+-            now: deps.now,
+-            setTimer: deps.setTimer,
+-            clearTimer: deps.clearTimer,
+-            log,
+-        };
+-        if (deps.live !== undefined && this.live === null)
+-            this.live = new BackupLive({
+-                ...both,
+-                port: deps.live,
+-                clockOffset: () => this.host.clockOffset?.() ?? 0,
+-            });
+-        const listen = new BackupListen({
+-            ...both,
+             localAccountIds: deps.localAccountIds,
+             localKeys: deps.localKeys,
+             apply: (items) => deps.apply(items, this.host.clockOffset?.() ?? 0),
+@@ -236,7 +214,12 @@ export class BackupListening {
+                 this.host.refused(code);
+             },
+             unreadable: () => this.checkKey(log),
++            update,
++            now: deps.now,
++            setTimer: deps.setTimer,
++            clearTimer: deps.clearTimer,
+             catchUpMs: deps.catchUpMs,
++            log,
+         });
+         // Before its first stream: what the start's read-back applied.
+         for (const [name, tree] of known) listen.known(name, tree);
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/backup-runner-types.ts b/apps/electron-backend/src/app/services/firebase-backup/backup-runner-types.ts
+index 84e0eda2c..3dbd30416 100644
+--- a/apps/electron-backend/src/app/services/firebase-backup/backup-runner-types.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/backup-runner-types.ts
+@@ -10,7 +10,6 @@ import type {
+ } from '@iptvnator/shared/database';
+ import type { BackupConfig } from './backup-config';
+ import type { HeardReadBackReply } from './backup-heard-apart';
+-import type { BackupLivePort } from './backup-live';
+ import type { BackupRestoreErrorCode } from './backup-restore';
+ import type { BackupTies } from './backup-restore-children';
+ import type { BackupSendErrorCode } from './backup-sender';
+@@ -119,12 +118,6 @@ export interface BackupRunnerDeps {
+     readonly createListenClient?: (
+         project: FirebaseProjectConfig
+     ) => BackupListenClient;
+-    /**
+-     * The mobile app, 5.1: what this PC plays, said to his other devices, and
+-     * theirs heard, by one stream more (`backup-live.ts`). Absent, or without
+-     * `createListenClient`: neither.
+-     */
+-    readonly live?: BackupLivePort;
+     readonly now?: () => number;
+     readonly setTimer?: (run: () => void, ms: number) => unknown;
+     readonly clearTimer?: (timer: unknown) => void;
+@@ -158,6 +151,5 @@ export type BackupRunnerTunables = Partial<
+         | 'retryMaxMs'
+         | 'flushLimitMs'
+         | 'createListenClient'
+-        | 'live'
+     >
+ >;
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts b/apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts
+index 8f89fd01f..9beaba7e0 100644
+--- a/apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts
+@@ -4,13 +4,7 @@ import { backupKindModule } from '@iptvnator/shared/database';
+ import {
+     BACKUP_KEY_FIELDS,
+     BackupCheckGuard,
+-    backupSetTimer,
+     FirebaseStreamClient,
+-    LIVE_PLAYING_MS,
+-    LIVE_SAY_MS,
+-    livePlaceOf,
+-    type BackupSetTimer,
+-    type LiveSaid,
+     type SealedValue,
+     type SendableMark,
+ } from '@iptvnator/shared/firebase-backup';
+@@ -26,7 +20,6 @@ import {
+     phoneKeyFrom,
+     phoneKeyText,
+     PhoneListen,
+-    PhoneLive,
+     phoneMarkPath,
+     readPhoneBackup,
+     readPhoneHeard,
+@@ -37,8 +30,6 @@ import {
+     type PhoneMarkKind,
+     type PhoneReading,
+ } from '@iptvnator/shared/firebase-backup/phone';
+-import { NOTHING_ELSEWHERE } from '../hosted-playing-relay';
+-import { createPcLive, type PcSaid } from '../pc-live';
+ import {
+     deriveBackupKey,
+     openSealed,
+@@ -47,7 +38,6 @@ import {
+     SEAL_PART_CHARS,
+ } from './backup-crypto';
+ import { obtainBackupKey } from './backup-key';
+-import { BackupLive } from './backup-live';
+ import { changeBackupPassword } from './backup-password-change';
+ import {
+     backupBranch,
+@@ -978,133 +968,6 @@ describe('sendPhoneMarks, what he does on the phone, in the backup the PC wrote
+             ]);
+             expect((await after.read(session, favorites)).value).toBeNull();
+         });
+-
+-        it('says what it plays to his PCs, and reads what they play and let go, each on its own clock (PhoneLive, BackupLive)', async () => {
+-            await pcSends(...ACCOUNTS);
+-            const phoneKey = await phoneKeyText((await readWhole()).key);
+-            const film = (id: number) =>
+-                `http://srv.example/movie/hugo/secret/${id}.mkv`;
+-            const QUIET = {
+-                ...{ playing: [], without: [], stopped: [] },
+-                ...{ losses: [], seen: [], film: null },
+-            };
+-            /** The phone's clock is this late on the PCs'. */
+-            const LATE_MS = 40_000;
+-            /** Two clocks set by one round trip never agree to the ms. */
+-            const near = (at: number | undefined, wanted: number) =>
+-                expect(Math.abs((at ?? 0) - wanted)).toBeLessThan(5_000);
+-            const setTimer: BackupSetTimer = (run, ms) =>
+-                backupSetTimer(run, ms === LIVE_SAY_MS ? 0 : ms);
+-
+-            const pcOf = (deviceId: string) => {
+-                const live = createPcLive();
+-                let page: ReturnType<PcSaid['said']> = QUIET;
+-                let changed = (): void => undefined;
+-                live.follow({
+-                    said: () => page,
+-                    onChange: (listener) => (changed = listener),
+-                });
+-                const engine = new BackupLive({
+-                    port: live.port,
+-                    client: new FirebaseStreamClient(relay.config),
+-                    update: (...change) => client.update(...change),
+-                    session: () => session,
+-                    keepSession: () => undefined,
+-                    key,
+-                    deviceId,
+-                    clockOffset: () => 0,
+-                    setTimer,
+-                });
+-                engine.start();
+-                const says = (what: Partial<typeof page>): void => {
+-                    page = { ...QUIET, ...what };
+-                    changed();
+-                };
+-                return { live, engine, says };
+-            };
+-            const [pc, other] = [pcOf('pc-1'), pcOf('pc-2')];
+-            let connected = true;
+-            let said: LiveSaid = { ...QUIET, pc: false };
+-            const phone = new PhoneLive({
+-                client,
+-                connection: () =>
+-                    connected ? { session, key: phoneKey } : null,
+-                onSession: () => undefined,
+-                deviceId: () => 'phone-1',
+-                said: () => said,
+-                now: () => Date.now() - LATE_MS,
+-                setTimer,
+-            });
+-            const heard = async () => (await phone.read()) ?? [];
+-            const playing = async () =>
+-                (await heard()).map((one) => one.playing).sort();
+-            try {
+-                const stop = Date.now();
+-                said = {
+-                    ...{ ...QUIET, pc: false, playing: [film(1), film(2)] },
+-                    ...{ without: [film(2)], film: { title: 'Dune' } },
+-                    stopped: [{ url: film(3), at: stop - LATE_MS }],
+-                };
+-                phone.changed();
+-                await until(() => pc.live.elsewhere().urls.length > 0);
+-                expect(pc.live.elsewhere()).toEqual({
+-                    urls: [film(1), film(2)],
+-                    lost: [film(2)],
+-                    stops: [{ url: film(3), at: expect.any(Number) }],
+-                    seen: [],
+-                    film: null,
+-                });
+-                near(pc.live.elsewhere().stops[0].at, stop);
+-                // Its own words are not another device's.
+-                expect(await heard()).toEqual([]);
+-
+-                pc.says({ playing: [film(4)], film: { title: 'Alien' } });
+-                other.says({
+-                    playing: [film(5)],
+-                    stopped: [{ url: film(6), at: stop }],
+-                    seen: [{ username: 'hugo', at: stop }],
+-                });
+-                await until(async () => (await playing()).length === 2);
+-                expect(await playing()).toEqual([[film(4)], [film(5)]]);
+-                const one = (await heard()).find(({ film: plays }) => plays);
+-                expect(one).toMatchObject({
+-                    pc: true,
+-                    film: { title: 'Alien' },
+-                });
+-                near(one?.playsUntil, stop - LATE_MS + LIVE_PLAYING_MS);
+-                // What his other PC let go and saw; never what it reads.
+-                await until(() => pc.live.elsewhere().stops.length === 2);
+-                expect(pc.live.elsewhere()).toMatchObject({
+-                    urls: [film(1), film(2)],
+-                    seen: [{ username: 'hugo', at: stop }],
+-                });
+-
+-                // Aurora closes on the PC: its film is let go.
+-                await pc.live.leave();
+-                const left = (await heard()).find((device) =>
+-                    device.stopped.some(({ url }) => url === film(4))
+-                );
+-                expect(left).toMatchObject({ playing: [], film: null });
+-                near(left?.stopped[0].at, Date.now() - LATE_MS);
+-
+-                // Sealed with another password: not known any more.
+-                const place = livePlaceOf('pc-2');
+-                seedAt(place.split('/'), {
+-                    v: seal({ ...QUIET, pc: true }, randomBytes(32), place),
+-                    at: Date.now(),
+-                    by: 'pc-2',
+-                });
+-                expect(await heard()).toHaveLength(1);
+-                connected = false;
+-                expect(await phone.read()).toBeNull();
+-            } finally {
+-                phone.stop();
+-                pc.engine.stop();
+-                other.engine.stop();
+-            }
+-            // Nothing is heard any more: the page forgets his phone.
+-            expect(pc.live.elsewhere()).toBe(NOTHING_ELSEWHERE);
+-        });
+     });
+ });
+ 
+diff --git a/apps/electron-backend/src/app/services/hosted-pc-film.ts b/apps/electron-backend/src/app/services/hosted-pc-film.ts
+index 164038cda..4756f75ea 100644
+--- a/apps/electron-backend/src/app/services/hosted-pc-film.ts
++++ b/apps/electron-backend/src/app/services/hosted-pc-film.ts
+@@ -48,20 +48,13 @@ export function withFilmAccount(film: PhoneAppFilm, id: string): PhoneAppFilm {
+ export function createHostedPcFilm() {
+     let film: AuroraPlayingFilm | null = null;
+     let worker: PcFilmWorker | undefined;
+-    let changed: () => void = () => undefined;
+     const set = (value: unknown): void => {
+         film = parseAuroraPlayingFilm(value);
+         worker?.postMessage({ pcFilm: film });
+-        changed();
+     };
+     return {
+         /** From the PC's page: the film it plays now, null once closed. */
+         set,
+-        /** The same for his other devices, by his backup (`pc-live.ts`). */
+-        now: () => film,
+-        onChange(listener: () => void): void {
+-            changed = listener;
+-        },
+         /**
+          * The phone takes it: the page closes its player and says where it
+          * was, on the account's id the phone knows. Null: nothing plays
+diff --git a/apps/electron-backend/src/app/services/hosted-pc-stops.ts b/apps/electron-backend/src/app/services/hosted-pc-stops.ts
+index 317802a55..18ed63a2c 100644
+--- a/apps/electron-backend/src/app/services/hosted-pc-stops.ts
++++ b/apps/electron-backend/src/app/services/hosted-pc-stops.ts
+@@ -44,7 +44,6 @@ export function createHostedPcStops() {
+     let lost: AuroraElsewhereStop[] = [];
+     let seen: AuroraOthersSeen[] = [];
+     let worker: PcStopsWorker | undefined;
+-    let changed: () => void = () => undefined;
+     const message = () =>
+         ({
+             pcStops: [...stops, ...downloadsEnded()]
+@@ -81,12 +80,6 @@ export function createHostedPcStops() {
+                     : parseAuroraPlayingUrls(players)
+             );
+             worker?.postMessage(message());
+-            changed();
+-        },
+-        /** The same for his other devices, by his backup (`pc-live.ts`). */
+-        now: message,
+-        onChange(listener: () => void): void {
+-            changed = listener;
+         },
+         /** The server is ready: it takes them at once. */
+         attach(process: PcStopsWorker): void {
+diff --git a/apps/electron-backend/src/app/services/hosted-playing-relay.spec.ts b/apps/electron-backend/src/app/services/hosted-playing-relay.spec.ts
+index 513410bd3..4734ca73a 100644
+--- a/apps/electron-backend/src/app/services/hosted-playing-relay.spec.ts
++++ b/apps/electron-backend/src/app/services/hosted-playing-relay.spec.ts
+@@ -17,9 +17,7 @@ import {
+ import {
+     createPlayingRelay,
+     elsewherePlayingScript,
+-    NOTHING_ELSEWHERE,
+     PLAYING_RELAY_RETRY_MS,
+-    type Elsewhere,
+     type PlayingRelayDeps,
+ } from './hosted-playing-relay';
+ import { streamsReading } from './streams-let-go';
+@@ -85,12 +83,10 @@ function setup(answers: (() => Response | Promise<Response>)[]) {
+         instanceId: 'pc-1',
+     };
+     let hasPage = true;
+-    let beside = NOTHING_ELSEWHERE;
+     const log = jest.fn();
+     const relay = createPlayingRelay({
+         session: () => session,
+         page: () => (hasPage ? page : null),
+-        beside: () => beside,
+         log,
+         fetch: fetch as unknown as typeof globalThis.fetch,
+         now: () => clock,
+@@ -129,11 +125,6 @@ function setup(answers: (() => Response | Promise<Response>)[]) {
+         endSession: () => (session = undefined),
+         losePage: () => (hasPage = false),
+         findPage: () => (hasPage = true),
+-        /** His backup says something else, and the relay is told. */
+-        hears: (next: Partial<Elsewhere>) => {
+-            beside = { ...NOTHING_ELSEWHERE, ...next };
+-            return relay.refresh();
+-        },
+     };
+ }
+ 
+@@ -437,54 +428,6 @@ describe('createPlayingRelay (T3, step 5: « le téléphone lit »)', () => {
+         });
      });
  
-     const hears = (...branches: readonly string[]) => {
-diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
-index 4ad5c14f6..f11b8cc89 100644
---- a/apps/web/src/assets/i18n/en.json
-+++ b/apps/web/src/assets/i18n/en.json
-@@ -462,7 +462,7 @@
-         "GENERAL_SUBTITLE": "Language, startup and channel preferences.",
-         "SERVER_PHONE_SUBTITLE": "This phone goes through Aurora’s server on your PC.",
-         "PHONE_FIREBASE": {
--            "DESCRIPTION": "Your phone reads your backup itself, without the PC: your accounts, your settings and your TMDB key, your favorites, your history and your resume points. What you change on it goes back to your backup, and your PC gets it: your favorites, your history, your resume points, your lists and your categories. Your password is never kept: only the connection stays, in the phone's vault and, if you export one, in your backup file.",
-+            "DESCRIPTION": "Your phone reads your backup itself, without the PC: your accounts, your settings and your TMDB key, your favorites, your history and your resume points. It writes nothing there. Your password is never kept: only the connection stays, in the phone's vault and, if you export one, in your backup file.",
-             "PASTE_HELP": "In the Firebase console, copy the “firebaseConfig” block of your project and paste it whole in the first field: the key and the address fill themselves in.",
-             "READING": "Reading your backup",
-             "CONNECTED": "Connected to your backup",
-diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
-index b716af386..40ca238e6 100644
---- a/apps/web/src/assets/i18n/fr.json
-+++ b/apps/web/src/assets/i18n/fr.json
-@@ -462,7 +462,7 @@
-         "GENERAL_SUBTITLE": "Langue, démarrage et préférences des chaînes.",
-         "SERVER_PHONE_SUBTITLE": "Ce téléphone passe par le serveur d’Aurora sur ton PC.",
-         "PHONE_FIREBASE": {
--            "DESCRIPTION": "Ton téléphone lit ta sauvegarde lui-même, sans le PC : tes comptes, tes réglages et ta clé TMDB, tes favoris, ton historique et tes reprises. Ce que tu y changes repart dans ta sauvegarde, et ton PC le reçoit : tes favoris, ton historique, tes reprises, tes listes et tes catégories. Ton mot de passe n'est jamais gardé : seule la connexion reste, dans le coffre du téléphone et, si tu l'exportes, dans ton fichier de sauvegarde.",
-+            "DESCRIPTION": "Ton téléphone lit ta sauvegarde lui-même, sans le PC : tes comptes, tes réglages et ta clé TMDB, tes favoris, ton historique et tes reprises. Il n'y écrit rien. Ton mot de passe n'est jamais gardé : seule la connexion reste, dans le coffre du téléphone et, si tu l'exportes, dans ton fichier de sauvegarde.",
-             "PASTE_HELP": "Dans la console Firebase, copie le bloc « firebaseConfig » de ton projet et colle-le en entier dans le premier champ : la clé et l'adresse se remplissent toutes seules.",
-             "READING": "Lecture de ta sauvegarde en cours",
-             "CONNECTED": "Connecté à ta sauvegarde",
-diff --git a/libs/shared/firebase-backup/src/lib/phone/phone-send-lists.ts b/libs/shared/firebase-backup/src/lib/phone/phone-send-lists.ts
-index 0323cb6ca..457507f9f 100644
---- a/libs/shared/firebase-backup/src/lib/phone/phone-send-lists.ts
-+++ b/libs/shared/firebase-backup/src/lib/phone/phone-send-lists.ts
-@@ -111,8 +111,7 @@ export function sendPhoneLists<M extends SendableMark>(
-         readsKeyFirst: () => true,
-         heard: {
-             caughtUp: async () => {
--                // As they are now: what comes during the readings waits.
--                for (const mark of [...marks()])
-+                for (const mark of marks())
-                     ready.set(mark.seq, await look(mark));
-             },
-             newestAt: () => undefined,
+-    describe('and what his devices say by his backup (the mobile app, 5.1)', () => {
+-        const STOP: AuroraElsewhereStop = { url: FILM, at: START - 1_000 };
+-
+-        it('sets it in the page with no server running, and takes it back', async () => {
+-            const pc = setup([]);
+-            pc.endSession();
+-            const seen = [{ username: 'u', at: START }];
+-            await pc.hears({
+-                urls: [TV, FILM],
+-                lost: [FILM],
+-                stops: [STOP],
+-                seen,
+-            });
+-            expect(pc.calls).toHaveLength(0);
+-            expect(pc.shown).toEqual([[TV, FILM]]);
+-            expect(pc.lost).toEqual([[FILM]]);
+-            expect(pc.stops).toEqual([[STOP]]);
+-            expect(pc.seen).toEqual([seen]);
+-            // One of the two holds no place there: a download may take it.
+-            expect(streamsReading(ACCOUNT)).toBe(1);
+-
+-            await pc.hears({});
+-            expect(pc.shown).toEqual([[TV, FILM], []]);
+-            expect(streamsReading(ACCOUNT)).toBe(0);
+-        });
+-
+-        it('joins it to what the server says, and keeps it when the server does not answer, then stops', async () => {
+-            const down = () => new Response('', { status: 503 });
+-            const pc = setup([state([TV], 45_000), down, down]);
+-            await pc.hears({ urls: [FILM] });
+-            expect(pc.shown).toEqual([[TV, FILM]]);
+-            expect(streamsReading(ACCOUNT)).toBe(2);
+-            // Nothing new from either: nothing set again.
+-            await pc.relay.refresh();
+-            expect(pc.shown).toHaveLength(1);
+-
+-            // The film ends on the phone while the server does not answer.
+-            await pc.hears({ stops: [STOP] });
+-            expect(pc.shown.at(-1)).toEqual([TV]);
+-            expect(pc.stops.at(-1)).toEqual([STOP]);
+-
+-            await pc.relay.stop();
+-            expect(pc.shown.at(-1)).toEqual([]);
+-            expect(pc.stops.at(-1)).toEqual([STOP]);
+-            expect(streamsReading(ACCOUNT)).toBe(0);
+-        });
+-    });
+-
+     it('takes a body that is not the state for « nothing », without an error', async () => {
+         const pc = setup([
+             () =>
+diff --git a/apps/electron-backend/src/app/services/hosted-playing-relay.ts b/apps/electron-backend/src/app/services/hosted-playing-relay.ts
+index 6ca0ace06..1ce159c05 100644
+--- a/apps/electron-backend/src/app/services/hosted-playing-relay.ts
++++ b/apps/electron-backend/src/app/services/hosted-playing-relay.ts
+@@ -31,9 +31,6 @@ import { noteReading } from './streams-let-go';
+  * 3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1: and which of its streams hold no place.
+  * And who it saw on an account this evening (`aurora-others-seen.ts`).
+  * Idea 174, the other way: and the film it plays, for « Sur ton téléphone ».
+- * The mobile app, 5.1: and what his devices say by his backup (`beside`). The
+- * phone's app goes by no server, a phone on the PC's page by no backup: the
+- * same thing never comes by both.
+  */
+ 
+ /** After a failed read: try again in 5 s. */
+@@ -55,8 +52,6 @@ export interface PlayingRelayDeps {
+     session(): PlayingRelaySession | undefined;
+     /** The page told what the phone reads; none: nothing to set yet. */
+     page(): PlayingRelayPage | null;
+-    /** Said by his backup (`pc-live.ts`): another object at each change. */
+-    beside?(): Elsewhere;
+     log(message: string): void;
+     fetch?: typeof fetch;
+     now?: () => number;
+@@ -72,7 +67,7 @@ export interface PlayingRelay {
+ }
+ 
+ /** What the phone reads, said it stopped, and plays, as the page has it. */
+-export interface Elsewhere {
++interface Elsewhere {
+     readonly urls: readonly string[];
+     readonly stops: readonly AuroraElsewhereStop[];
+     readonly lost: readonly string[];
+@@ -80,20 +75,13 @@ export interface Elsewhere {
+     readonly seen: readonly AuroraOthersSeen[];
+ }
+ 
+-export const NOTHING_ELSEWHERE: Elsewhere = {
++const NOTHING: Elsewhere = {
+     urls: [],
+     stops: [],
+     lost: [],
+     film: null,
+     seen: [],
+ };
+-const together = (a: Elsewhere, b: Elsewhere): Elsewhere => ({
+-    urls: [...a.urls, ...b.urls],
+-    stops: [...a.stops, ...b.stops],
+-    lost: [...a.lost, ...b.lost],
+-    film: a.film ?? b.film,
+-    seen: [...a.seen, ...b.seen],
+-});
+ const isNothing = ({ urls, stops, film, seen }: Elsewhere) =>
+     !urls.length && !stops.length && !film && !seen.length;
+ 
+@@ -121,11 +109,7 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
+         deps.clearTimer ??
+         ((timer: unknown) =>
+             clearTimeout(timer as ReturnType<typeof setTimeout>));
+-    const besideNow = () => deps.beside?.() ?? NOTHING_ELSEWHERE;
+-    /** What the server said last. */
+-    let own = NOTHING_ELSEWHERE;
+-    let beside = NOTHING_ELSEWHERE;
+-    let shown = NOTHING_ELSEWHERE;
++    let shown = NOTHING;
+     let knownUntil = 0;
+     let timer: unknown;
+     let generation = 0;
+@@ -142,15 +126,8 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
+         }, ms);
+     };
+ 
+-    const show = async (gen: number) => {
++    const show = async (next: Elsewhere, gen: number) => {
+         if (gen !== generation) return;
+-        beside = besideNow();
+-        const next = together(own, beside);
+-        // Cut there for somebody else, a film holds no place.
+-        noteReading(
+-            'phone',
+-            next.urls.filter((url) => !next.lost.includes(url))
+-        );
+         // Empty twice: nothing to say. Not empty: said again each time, so a
+         // page loaded since (a reload, the window made again) has it too.
+         if (isNothing(next) && isNothing(shown)) return;
+@@ -221,8 +198,8 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
+         if (!session?.instanceId) {
+             schedule(null);
+             knownUntil = 0;
+-            own = NOTHING_ELSEWHERE;
+-            await show(gen);
++            noteReading('phone', []);
++            await show(NOTHING, gen);
+             return;
+         }
+         try {
+@@ -231,10 +208,14 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
+                 instanceId: session.instanceId,
+             });
+             if (gen !== generation) return;
+-            own = state;
++            // Cut there for somebody else, a film holds no place.
++            noteReading(
++                'phone',
++                state.urls.filter((url) => !state.lost.includes(url))
++            );
+             knownUntil =
+                 state.expiresInMs === null ? 0 : now() + state.expiresInMs;
+-            await show(gen);
++            await show(state, gen);
+             schedule(
+                 state.expiresInMs === null
+                     ? null
+@@ -247,11 +228,14 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
+             );
+             // What was read stays until it would have expired anyway; the
+             // stops and who it saw too, the page judging their age (C407 D).
+-            const { urls, film, stops, seen } = own;
+-            const ran = now() >= knownUntil && (urls.length > 0 || !!film);
+-            if (ran) own = { ...NOTHING_ELSEWHERE, stops, seen };
+-            if (ran || beside !== besideNow())
+-                await show(gen).catch(() => undefined);
++            if (now() >= knownUntil) {
++                noteReading('phone', []);
++                const { stops, seen } = shown;
++                if (shown.urls.length || shown.film)
++                    await show({ ...NOTHING, stops, seen }, gen).catch(
++                        () => undefined
++                    );
++            }
+             schedule(PLAYING_RELAY_RETRY_MS);
+         }
+     };
+@@ -279,8 +263,9 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
+             again = false;
+             schedule(null);
+             knownUntil = 0;
+-            own = NOTHING_ELSEWHERE;
+-            await show(generation).catch(() => undefined);
++            noteReading('phone', []);
++            const gen = generation;
++            await show(NOTHING, gen).catch(() => undefined);
+         },
+     };
+     return relay;
+diff --git a/apps/electron-backend/src/app/services/hosted-server.service.ts b/apps/electron-backend/src/app/services/hosted-server.service.ts
+index 16e3608a3..3f45f2a03 100644
+--- a/apps/electron-backend/src/app/services/hosted-server.service.ts
++++ b/apps/electron-backend/src/app/services/hosted-server.service.ts
+@@ -56,7 +56,6 @@ import {
+ import { hostedServerBuilt, hostedServerStatus } from './hosted-server-status';
+ import { hostedTmdbKey, registerHostedTmdbKey } from './hosted-tmdb-key';
+ import { hostedPcFilm, registerHostedPcFilm } from './hosted-pc-film';
+-import { hostedPcLive } from './hosted-pc-said';
+ import { hostedPcStops, registerHostedPcStops } from './hosted-pc-stops';
+ import { createMirrorRunner } from './hosted-server-mirror-runner';
+ import {
+@@ -193,10 +192,8 @@ const mirror = createMirrorRunner({
+ const playingRelay = createPlayingRelay({
+     session: ownSession,
+     page: mainPage,
+-    beside: hostedPcLive.elsewhere,
+     log: (message) => console.warn(message),
+ });
+-hostedPcLive.link(() => playingRelay.refresh());
+ 
+ /** C249 b: the TV from the phone (`hosted-tv-relay.ts`). */
+ const hostedTv = createHostedTv({
+diff --git a/apps/web/src/app/phone-firebase/phone-firebase.service.ts b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+index 01df42601..af7c59ed5 100644
+--- a/apps/web/src/app/phone-firebase/phone-firebase.service.ts
++++ b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+@@ -61,8 +61,7 @@ const LIST_EVENTS: readonly (readonly [string, readonly string[]])[] = [
+ @Injectable({ providedIn: 'root' })
+ export class PhoneFirebaseService {
+     private readonly injector = inject(Injector);
+-    /** Read, with {@link keepSession}, by `phone-playing.service.ts` too. */
+-    connection: PhoneFirebaseConnection | null = null;
++    private connection: PhoneFirebaseConnection | null = null;
+     /** `takeQuietly` is at work, its wait included. */
+     private looking = false;
+     /** `null`: nothing left this phone since it is connected. */
+@@ -79,7 +78,7 @@ export class PhoneFirebaseService {
+     readonly error = signal<string | null>(null);
+ 
+     /** The connection of the last start, asked of the vault at once. */
+-    readonly woken = this.wake();
++    private readonly woken = this.wake();
+ 
+     connect(signIn: PhoneFirebaseSignIn): Promise<void> {
+         const { apiKey, databaseUrl, email, password } = signIn;
+@@ -405,7 +404,7 @@ export class PhoneFirebaseService {
+     }
+ 
+     /** Renewed aside. Kept, or each start would renew it again. */
+-    keepSession(session: FirebaseSession): void {
++    private keepSession(session: FirebaseSession): void {
+         if (this.connection?.session.uid === session.uid)
+             this.stay({ ...this.connection, session });
+     }
+diff --git a/apps/web/src/app/phone-firebase/phone-heard-start.ts b/apps/web/src/app/phone-firebase/phone-heard-start.ts
+index 73260b1cc..ebd7d806a 100644
+--- a/apps/web/src/app/phone-firebase/phone-heard-start.ts
++++ b/apps/web/src/app/phone-firebase/phone-heard-start.ts
+@@ -1,14 +1,10 @@
+ import {
+     EnvironmentInjector,
+     inject,
+-    makeEnvironmentProviders,
+     provideAppInitializer,
+     type EnvironmentProviders,
+ } from '@angular/core';
+-import {
+-    listenToXtreamUserDataEdits,
+-    LIVE_ELSEWHERE,
+-} from '@iptvnator/services';
++import { listenToXtreamUserDataEdits } from '@iptvnator/services';
+ import { phoneApp } from '@iptvnator/shared/interfaces';
+ import type { PhoneFirebaseService } from './phone-firebase.service';
+ 
+@@ -25,80 +21,55 @@ const LAST_PLACE_MS = 500;
+  * heard in French (4.7). A favourite, a title watched, a place in a film, a
+  * category, one of his lists leave as he changes them, and before the app goes
+  * behind: the page stays awake until they have (5.2); his PCs' come as he makes
+- * them there, while the app is on screen (5.1). What he plays here is told to
+- * his PCs, and theirs asked before « Compte plein » would show (5.1).
+- * Everything else loads with the first of them (`phone-firebase`,
+- * `phone-heard`, `phone-outgoing`, `phone-listening`, `phone-playing`).
++ * them there, while the app is on screen (5.1). Everything else loads with the
++ * first of them (`phone-firebase`,
++ * `phone-heard`, `phone-outgoing`, `phone-listening`).
+  */
+ export function providePhoneHeardTitles(): EnvironmentProviders {
+-    return makeEnvironmentProviders([
+-        {
+-            provide: LIVE_ELSEWHERE,
+-            useFactory: () => {
+-                const injector = inject(EnvironmentInjector);
+-                return phoneApp()
+-                    ? async () => (await playing(injector)).ask()
+-                    : null;
+-            },
+-        },
+-        provideAppInitializer(start),
+-    ]);
+-}
+-
+-const playing = async (injector: EnvironmentInjector) =>
+-    (await import('./phone-playing.service')).phonePlaying(injector);
+-
+-function start(): void {
+-    if (!phoneApp()) return;
+-    const injector = inject(EnvironmentInjector);
+-    const ask = (run: (firebase: PhoneFirebaseService) => unknown) =>
+-        import('./phone-firebase.service').then(
+-            ({ PhoneFirebaseService }) =>
+-                run(injector.get(PhoneFirebaseService)),
+-            () => undefined
+-        );
+-    const look = () =>
+-        void ask(async (firebase) => {
+-            // First: Android may stop the app before the send ends.
+-            if (document.hidden) firebase.deafen();
+-            else await firebase.listen();
+-            await firebase.send();
+-            if (document.hidden) return;
+-            await firebase.rereadQuietly();
+-            await firebase.hear();
++    return provideAppInitializer(() => {
++        if (!phoneApp()) return;
++        const injector = inject(EnvironmentInjector);
++        const ask = (run: (firebase: PhoneFirebaseService) => unknown) =>
++            import('./phone-firebase.service').then(
++                ({ PhoneFirebaseService }) =>
++                    run(injector.get(PhoneFirebaseService)),
++                () => undefined
++            );
++        const look = () =>
++            void ask(async (firebase) => {
++                // First: Android may stop the app before the send ends.
++                if (document.hidden) firebase.deafen();
++                else await firebase.listen();
++                await firebase.send();
++                if (document.hidden) return;
++                await firebase.rereadQuietly();
++                await firebase.hear();
++            });
++        listenToXtreamUserDataEdits((edit) => {
++            const at = Date.now();
++            void ask((firebase) => firebase.gesture(edit, at));
+         });
+-    listenToXtreamUserDataEdits((edit) => {
+-        const at = Date.now();
+-        void ask((firebase) => firebase.gesture(edit, at));
++        const lastPlace = async (firebase: PhoneFirebaseService) => {
++            if (!firebase.connected()) return;
++            await new Promise((resolve) => setTimeout(resolve, LAST_PLACE_MS));
++            await firebase.send();
++        };
++        // Its timers stop once this is over, or after 20 s (`phone.js`).
++        window.addEventListener('aurora:leave', (event) =>
++            (event as CustomEvent).detail.waitUntil(ask(lastPlace))
++        );
++        setTimeout(() => {
++            void ask((firebase) => firebase.followLists());
++            look();
++        }, START_MS);
++        document.addEventListener('visibilitychange', look);
++        window.addEventListener(
++            'online',
++            () =>
++                void ask((firebase) => {
++                    void firebase.retrySend();
++                    void firebase.listen(true);
++                })
++        );
+     });
+-    const lastPlace = async (firebase: PhoneFirebaseService) => {
+-        if (!firebase.connected()) return;
+-        await new Promise((resolve) => setTimeout(resolve, LAST_PLACE_MS));
+-        await Promise.all([
+-            firebase.send(),
+-            playing(injector).then(
+-                (told) => told.leave(),
+-                () => undefined
+-            ),
+-        ]);
+-    };
+-    // Its timers stop once this is over, or after 20 s (`phone.js`).
+-    window.addEventListener('aurora:leave', (event) =>
+-        (event as CustomEvent).detail.waitUntil(ask(lastPlace))
+-    );
+-    setTimeout(() => {
+-        void ask((firebase) => firebase.followLists());
+-        // From its birth, it follows what plays.
+-        void playing(injector).catch(() => undefined);
+-        look();
+-    }, START_MS);
+-    document.addEventListener('visibilitychange', look);
+-    window.addEventListener(
+-        'online',
+-        () =>
+-            void ask((firebase) => {
+-                void firebase.retrySend();
+-                void firebase.listen(true);
+-            })
+-    );
+ }
+diff --git a/apps/web/src/app/settings/settings-firebase-phone.component.spec.ts b/apps/web/src/app/settings/settings-firebase-phone.component.spec.ts
+index 581eb25e7..e97c52e47 100644
+--- a/apps/web/src/app/settings/settings-firebase-phone.component.spec.ts
++++ b/apps/web/src/app/settings/settings-firebase-phone.component.spec.ts
+@@ -4,13 +4,10 @@ import { MatIconTestingModule } from '@angular/material/icon/testing';
+ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+ import {
+     listenToXtreamUserDataEdits,
+-    LIVE_ELSEWHERE,
+     writeXtreamUserDataMap,
+     XTREAM_USER_DATA_KEYS,
+     type XtreamUserDataEdit,
+ } from '@iptvnator/services';
+-import type { LiveHeard } from '@iptvnator/shared/firebase-backup';
+-import type { PhoneLiveDeps } from '@iptvnator/shared/firebase-backup/phone';
+ import {
+     AURORA_HOME_HIDDEN_EVENT,
+     AURORA_OWN_LISTS_EVENT,
+@@ -78,22 +75,8 @@ jest.unstable_mockModule(
+     fileURLToPath(
+         new URL('../phone-firebase/phone-outgoing.ts', import.meta.url)
+     ),
+-    () => ({ PhoneSender: FakeSender, phoneDeviceId: () => 'this phone' })
++    () => ({ PhoneSender: FakeSender })
+ );
+-/** What his devices say as they play (5.1): tested as `FakeSender` is. */
+-class FakeLive {
+-    readonly changed = jest.fn();
+-    readonly flush = jest.fn(async () => undefined);
+-    readonly stop = jest.fn();
+-    readonly read = jest.fn(async (): Promise<readonly LiveHeard[]> => []);
+-    constructor(readonly deps: PhoneLiveDeps) {
+-        lives.push(this);
+-    }
+-}
+-const lives: FakeLive[] = [];
+-jest.unstable_mockModule('@iptvnator/shared/firebase-backup/phone', () => ({
+-    PhoneLive: FakeLive,
+-}));
+ /** What hears his PCs (5.1): when it takes, `phone-firebase.spec.ts`. */
+ class FakeListening {
+     hasNews = false;
+@@ -127,10 +110,6 @@ const { PhoneFirebaseService } =
+ const { providePhoneHeardTitles } =
+     await import('../phone-firebase/phone-heard-start');
+ const { waitingGestures } = await import('../phone-firebase/phone-gestures');
+-// Loaded by the start of the app, or the first question: quick, below.
+-await import('../phone-firebase/phone-playing.service');
+-const { PlayingStreamsService } =
+-    await import('@iptvnator/ui/playback/playing-streams');
+ 
+ const KEY = 'AIzaSyFakeFakeFakeFakeFakeFakeFakeFake0';
+ const ADDRESS = 'https://fake-default-rtdb.europe-west1.firebasedatabase.app';
+@@ -653,16 +632,12 @@ describe('SettingsFirebasePhoneComponent', () => {
+                     .spyOn(service(), 'followLists')
+                     .mockImplementation(() => undefined);
+                 ears.length = 0;
+-                lives.length = 0;
+                 await settle();
+                 expect(looked).not.toHaveBeenCalled();
+                 (timers.mock.calls[start][0] as () => void)();
+                 await settle();
+                 await settle();
+                 expect(reread).toHaveBeenCalledTimes(1);
+-                // From then on, his PCs know what plays here.
+-                expect(lives).toHaveLength(1);
+-                expect(lives[0].changed).toHaveBeenCalled();
+                 // What he did here first: the backup read then has it (5.1).
+                 expect(sent.mock.invocationCallOrder[0]).toBeLessThan(
+                     looked.mock.invocationCallOrder[0]
+@@ -709,7 +684,6 @@ describe('SettingsFirebasePhoneComponent', () => {
+ 
+             beforeEach(() => {
+                 senders.length = 0;
+-                lives.length = 0;
+             });
+ 
+             afterEach(() => {
+@@ -765,14 +739,7 @@ describe('SettingsFirebasePhoneComponent', () => {
+ 
+                 // 5.2: he leaves in the middle of a film. The same word pauses
+                 // it and its place is written just after: the page stays awake
+-                // until that place has left, and his PCs know what he let go.
+-                await TestBed.inject(LIVE_ELSEWHERE)?.();
+-                let told: () => void = () => undefined;
+-                lives[0].flush.mockReturnValueOnce(
+-                    new Promise<undefined>((resolve) => {
+-                        told = () => resolve(undefined);
+-                    })
+-                );
++                // until that place has left.
+                 const timers = jest.spyOn(globalThis, 'setTimeout');
+                 const work: Promise<unknown>[] = [];
+                 /** The wait it began, by its call; -1: none. */
+@@ -809,9 +776,6 @@ describe('SettingsFirebasePhoneComponent', () => {
+                 expect(asleep).not.toHaveBeenCalled();
+                 left();
+                 await settle();
+-                expect(asleep).not.toHaveBeenCalled();
+-                told();
+-                await settle();
+                 expect(asleep).toHaveBeenCalled();
+ 
+                 // Signed out, nothing is to leave: it sleeps at once.
+@@ -821,80 +785,6 @@ describe('SettingsFirebasePhoneComponent', () => {
+                 await work[work.length - 1];
+             });
+ 
+-            it('is what he plays too, and « Compte plein » asks what his other devices play', async () => {
+-                openApp([providePhoneHeardTitles()]);
+-                const streams = TestBed.inject(PlayingStreamsService);
+-                const asked = async () => TestBed.inject(LIVE_ELSEWHERE)?.();
+-                const at = (id: number) => `http://srv.example/movie/u/p/${id}`;
+-                const letGo = streams.begin(at(1));
+-                streams.filmNow.set({ title: 'Dune' });
+-                expect(await asked()).toEqual({
+-                    pcPlaying: [],
+-                    pcLost: [],
+-                    stopped: [],
+-                    seen: [],
+-                });
+-                const [{ deps, changed, read, stop }] = lives;
+-                expect(deps.connection()).toEqual(HELD);
+-                expect(deps.deviceId()).toBe('this phone');
+-                expect(deps.said()).toEqual({
+-                    pc: false,
+-                    playing: [at(1)],
+-                    without: [],
+-                    stopped: [],
+-                    losses: [],
+-                    seen: [],
+-                    film: { title: 'Dune' },
+-                });
+-                await settle();
+-                changed.mockClear();
+-                letGo();
+-                await settle();
+-                expect(changed).toHaveBeenCalled();
+-                expect(deps.said()).toMatchObject({
+-                    playing: [],
+-                    stopped: [{ url: at(1) }],
+-                });
+-
+-                // His PC, then his tablet: what it plays is not « ton PC ».
+-                const pc: LiveHeard = {
+-                    device: 'pc-1',
+-                    pc: true,
+-                    playing: [at(2)],
+-                    without: [],
+-                    stopped: [{ url: at(3), at: 3 }],
+-                    losses: [{ url: at(4), at: 4 }],
+-                    seen: [{ username: 'u', at: 5 }],
+-                    film: null,
+-                    playsUntil: 6,
+-                };
+-                const tablet: LiveHeard = {
+-                    ...pc,
+-                    device: 'tablet',
+-                    pc: false,
+-                    playing: [at(7)],
+-                    stopped: [{ url: at(8), at: 8 }],
+-                    losses: [],
+-                    seen: [{ username: 'v', at: 9 }],
+-                };
+-                read.mockResolvedValueOnce([pc, tablet]);
+-                expect(await asked()).toEqual({
+-                    pcPlaying: pc.playing,
+-                    pcLost: pc.losses,
+-                    stopped: [...pc.stopped, ...tablet.stopped],
+-                    seen: [...pc.seen, ...tablet.seen],
+-                });
+-
+-                deps.onSession({ ...HELD.session, idToken: 'renewed' });
+-                await settle();
+-                expect(vault).toContain('renewed');
+-                await press('sign-out');
+-                expect(await asked()).toBeNull();
+-                expect(stop).toHaveBeenCalled();
+-                expect(deps.connection()).toBeNull();
+-                expect(lives).toHaveLength(1);
+-            });
+-
+             it('is each of his lists too, by the app’s own word that it changed', async () => {
+                 service().followLists();
+                 const changes = [
+diff --git a/libs/services/src/index.ts b/libs/services/src/index.ts
+index a94b98557..5b2f28c57 100644
+--- a/libs/services/src/index.ts
++++ b/libs/services/src/index.ts
+@@ -51,7 +51,6 @@ export * from './lib/xtream-pending-restore.service';
+ export * from './lib/xtream-open-catalogs';
+ export * from './lib/place-after-cut.token';
+ export * from './lib/note-playback-cut.token';
+-export * from './lib/live-elsewhere.token';
+ // The new films and series an update brought, counted and said the same way
+ // after the update alone and after « Préparer » (C322 A).
+ export * from './lib/xtream-new-titles';
+diff --git a/libs/shared/firebase-backup/src/index.ts b/libs/shared/firebase-backup/src/index.ts
+index afa38f3de..aab23e830 100644
+--- a/libs/shared/firebase-backup/src/index.ts
++++ b/libs/shared/firebase-backup/src/index.ts
+@@ -21,6 +21,5 @@ export type {
+     FirebaseSession,
+ } from './lib/firebase-rest-client';
+ export * from './lib/firebase-stream-client';
+-export * from './lib/live-places';
+ export * from './lib/sealed-value';
+ export * from './lib/stream-places';
+diff --git a/libs/shared/firebase-backup/src/phone.ts b/libs/shared/firebase-backup/src/phone.ts
+index 0f3f6b51b..e13a75c3c 100644
+--- a/libs/shared/firebase-backup/src/phone.ts
++++ b/libs/shared/firebase-backup/src/phone.ts
+@@ -6,7 +6,6 @@
+ export * from './lib/phone/phone-crypto';
+ export * from './lib/phone/phone-heard';
+ export * from './lib/phone/phone-listen';
+-export * from './lib/phone/phone-live';
+ export * from './lib/phone/phone-read';
+ export * from './lib/phone/phone-send';
+ export * from './lib/phone/phone-send-lists';
+diff --git a/libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.spec.ts b/libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.spec.ts
+index d5bc0f44e..b84cd2d83 100644
+--- a/libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.spec.ts
++++ b/libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.spec.ts
+@@ -5,7 +5,6 @@ import {
+ } from '@angular/common/http/testing';
+ import { effect } from '@angular/core';
+ import { TestBed } from '@angular/core/testing';
+-import { LIVE_ELSEWHERE, type LiveElsewhere } from '@iptvnator/services';
+ import {
+     CONNECTION_KEY,
+     prepareSourceConnection,
+@@ -467,71 +466,5 @@ describe('PlayingAnywhereService (T3, step 5: « le téléphone lit »)', () =>
+             await failed;
+             expect(anywhere.pcReadingNow()).toEqual([]);
+         });
+-
+-        it('asks his backup in the phone’s app, which goes by no PC’s server (the mobile app, 5.1)', async () => {
+-            const ask = jest.fn<Promise<LiveElsewhere | null>, []>();
+-            TestBed.configureTestingModule({
+-                providers: [
+-                    provideHttpClient(),
+-                    provideHttpClientTesting(),
+-                    { provide: LIVE_ELSEWHERE, useValue: ask },
+-                ],
+-            });
+-            http = TestBed.inject(HttpTestingController);
+-            const anywhere = TestBed.inject(PlayingAnywhereService);
+-            const streams = TestBed.inject(PlayingStreamsService);
+-            const seen = TestBed.inject(SeenThisEveningService);
+-            const lost = 'http://x/movie/a/b/3.mp4';
+-            streams.begin(lost, () => 40_000)();
+-            const said: LiveElsewhere = {
+-                pcPlaying: [FILM],
+-                pcLost: [{ url: 'http://x/movie/a/b/9.mkv', at: 50_000 }],
+-                stopped: [{ url: FILM, at: 90_000 }],
+-                seen: [{ username: 'u', at: 95_000 }],
+-            };
+-            const now = () => 100_000;
+-            const stopped = () =>
+-                anywhere.elsewhereStoppedWithin(60_000, now());
+-            ask.mockResolvedValueOnce(said);
+-            await anywhere.refreshElsewhereStops(now);
+-            // Its times are this phone's already: never aged again.
+-            expect(stopped()).toEqual([FILM]);
+-            expect(anywhere.elsewhereStoppedWithin(10_000, now())).toEqual([]);
+-            expect(anywhere.pcReadingNow()).toEqual([FILM]);
+-            expect(streams.stoppedWithin(600_000, now())).toEqual([]);
+-            expect(seen.lately({ username: 'u' }, now())).toBe(true);
+-            expect(seen.seenHere()).toEqual([]);
+-
+-            // Unheard: what it said stays, its PC is not guessed.
+-            ask.mockRejectedValueOnce(new Error('offline'));
+-            await anywhere.refreshElsewhereStops(now);
+-            expect(stopped()).toEqual([FILM]);
+-            expect(anywhere.pcReadingNow()).toEqual([]);
+-
+-            // Too late is unheard too.
+-            jest.useFakeTimers();
+-            try {
+-                ask.mockReturnValueOnce(new Promise(() => undefined));
+-                let done = false;
+-                void anywhere
+-                    .refreshElsewhereStops(now)
+-                    .then(() => (done = true));
+-                await jest.advanceTimersByTimeAsync(
+-                    PC_STOPS_READ_TIMEOUT_MS - 1
+-                );
+-                expect(done).toBe(false);
+-                await jest.advanceTimersByTimeAsync(1);
+-                expect(done).toBe(true);
+-            } finally {
+-                jest.useRealTimers();
+-            }
+-            expect(stopped()).toEqual([FILM]);
+-
+-            // He left his backup: nothing of it is believed any more.
+-            ask.mockResolvedValueOnce(null);
+-            await anywhere.refreshElsewhereStops(now);
+-            expect(stopped()).toEqual([]);
+-            expect(ask).toHaveBeenCalledTimes(4);
+-        });
+     });
+ });
+diff --git a/libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.ts b/libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.ts
+index 14d07af66..fe9bda5a4 100644
+--- a/libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.ts
++++ b/libs/ui/playback/src/lib/web-player-view/playing-anywhere.service.ts
+@@ -8,7 +8,6 @@ import {
+     untracked,
+     type Signal,
+ } from '@angular/core';
+-import { LIVE_ELSEWHERE, type LiveElsewhere } from '@iptvnator/services';
+ import {
+     AURORA_ELSEWHERE_LOST_GLOBAL,
+     AURORA_ELSEWHERE_PLAYING_EVENT,
+@@ -18,7 +17,7 @@ import {
+     parseAuroraPlayingUrls,
+     type AuroraElsewhereStop,
+ } from '@iptvnator/shared/interfaces';
+-import { firstValueFrom, from, map, timeout } from 'rxjs';
++import { firstValueFrom, timeout } from 'rxjs';
+ import {
+     readElsewhereSeen,
+     readElsewhereStops,
+@@ -60,7 +59,6 @@ export class PlayingAnywhereService {
+     private readonly othersSeen = inject(SeenThisEveningService);
+     /** The phone's read of its PC's stops, signed by the source interceptor. */
+     private readonly http = inject(HttpClient);
+-    private readonly liveElsewhere = inject(LIVE_ELSEWHERE);
+     private readonly elsewhere = signal<readonly string[]>(
+         readElsewhereUrls(AURORA_ELSEWHERE_PLAYING_GLOBAL)
+     );
+@@ -159,27 +157,35 @@ export class PlayingAnywhereService {
+      * answer, nothing — a PC not heard is never named. And the places the PC
+      * lost (3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1): this phone's stops from
+      * before go, so it is asked too when they alone would let a start go.
+-     * The mobile app, 5.1: the phone's app asks his backup instead
+-     * ({@link LIVE_ELSEWHERE}), and hears each of his devices.
+      */
+     async refreshElsewhereStops(nowMs: () => number = Date.now): Promise<void> {
+         if (typeof window === 'undefined' || window.electron) return;
+         const url = pcStopsUrl();
+-        const asked = url
+-            ? this.http
+-                  .get<unknown>(url)
+-                  .pipe(map((body) => saidByPc(body, nowMs())))
+-            : this.liveElsewhere && from(this.liveElsewhere());
+-        if (!asked) return;
++        if (!url) return;
+         try {
+-            const said = await firstValueFrom(
+-                asked.pipe(timeout(PC_STOPS_READ_TIMEOUT_MS))
++            const body = await firstValueFrom(
++                this.http
++                    .get<unknown>(url)
++                    .pipe(timeout(PC_STOPS_READ_TIMEOUT_MS))
+             );
+-            this.elsewhereStops.set(said?.stopped ?? []);
+-            this.pcReading.set(said?.pcPlaying ?? []);
+-            for (const { url, at } of said?.pcLost ?? [])
+-                this.streams.noteLoss(url, at);
+-            this.othersSeen.learn(said?.seen ?? [], nowMs());
++            const at = nowMs();
++            const answer = body as {
++                stopped?: unknown;
++                pc?: unknown;
++                pcLost?: unknown;
++                othersSeen?: unknown;
++            } | null;
++            this.elsewhereStops.set(
++                parseAuroraPlayingStopped(answer?.stopped).map(
++                    ({ url, agoMs }) => ({ url, at: at - agoMs })
++                )
++            );
++            this.pcReading.set(parseAuroraPlayingUrls(answer?.pc));
++            for (const { url, agoMs } of parseAuroraPlayingStopped(
++                answer?.pcLost
++            ))
++                this.streams.noteLoss(url, at - agoMs);
++            this.othersSeen.learn(hearOthersSeen(answer?.othersSeen, at), at);
+         } catch {
+             // No answer in time, or a failure: what was read before stays;
+             // the PC's reading, never guessed, goes.
+@@ -187,24 +193,3 @@ export class PlayingAnywhereService {
+         }
+     }
+ }
+-
+-/** Its server's answer, « how long ago » on its clock, on this one's. */
+-function saidByPc(body: unknown, at: number): LiveElsewhere {
+-    const answer = body as {
+-        stopped?: unknown;
+-        pc?: unknown;
+-        pcLost?: unknown;
+-        othersSeen?: unknown;
+-    } | null;
+-    const stops = (said: unknown) =>
+-        parseAuroraPlayingStopped(said).map(({ url, agoMs }) => ({
+-            url,
+-            at: at - agoMs,
+-        }));
+-    return {
+-        stopped: stops(answer?.stopped),
+-        pcPlaying: parseAuroraPlayingUrls(answer?.pc),
+-        pcLost: stops(answer?.pcLost),
+-        seen: hearOthersSeen(answer?.othersSeen, at),
+-    };
+-}
+diff --git a/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts b/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
+index 8a7c596de..f960eb05e 100644
+--- a/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
++++ b/libs/ui/playback/src/lib/web-player-view/playing-streams.service.ts
+@@ -98,10 +98,6 @@ export class PlayingStreamsService {
+     private downloadEnds: DownloadsJustEndedService | null = null;
+     /** One more at each stop counted (C407 D: the PC tells its server). */
+     private readonly stopCount = signal(0);
+-    /** Changes with {@link stopsWithin}: a phone tells them by his backup. */
+-    readonly stopsSoFar = computed(
+-        () => this.stopCount() + this.probes.streamsOpened()
+-    );
+     private nextId = 0;
+     /** On the PC alone: gives its server its stops ({@link tellStopsNow}). */
+     private sendStops: (() => Promise<void>) | null = null;
+@@ -224,10 +220,9 @@ export class PlayingStreamsService {
+             const send = async () => {
+                 if (sending !== null) clearTimeout(sending);
+                 sending = null;
+-                const nowMs = Date.now();
+                 const stops = this.stopsWithin(
+                     AURORA_PLAYING_STOPPED_MS,
+-                    nowMs
++                    Date.now()
+                 ).slice(-AURORA_PLAYING_MAX_STOPPED);
+                 const players = this.placesHeld();
+                 const running = pulling();
+@@ -235,7 +230,10 @@ export class PlayingStreamsService {
+                     stops,
+                     // The film playing may be the one downloading: one address.
+                     playing: [...new Set([...players, ...running])],
+-                    lost: this.losses.within(AURORA_PLAYING_STOPPED_MS, nowMs),
++                    lost: this.losses.within(
++                        AURORA_PLAYING_STOPPED_MS,
++                        Date.now()
++                    ),
+                     players: running.length ? players : undefined,
+                     seen: this.othersSeen.seenHere(),
+                 });
+@@ -252,7 +250,8 @@ export class PlayingStreamsService {
+             });
+             const pullingKey = computed(() => pulling().join('\n'));
+             effect(() => {
+-                this.stopsSoFar();
++                this.stopCount();
++                this.probes.streamsOpened();
+                 heldKey();
+                 pullingKey();
+                 this.othersSeen.seenHere();
