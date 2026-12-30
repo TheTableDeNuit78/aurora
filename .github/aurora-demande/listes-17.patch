@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-firebase.ts b/apps/web/src/app/phone-firebase/phone-firebase.ts
+index c4c7d2608..4deec69b6 100644
+--- a/apps/web/src/app/phone-firebase/phone-firebase.ts
++++ b/apps/web/src/app/phone-firebase/phone-firebase.ts
+@@ -250,7 +250,7 @@ async function takeBackup(
+     }
+     // Against lists read before his last change left, it would leave again at
+     // each news of a PC.
+-    const more = kept ? [] : listsSayingMore(settings.lists);
++    const more = listsSayingMore(settings.lists);
+     takeBackupLists({ storage: localStorage, window }, settings.lists);
+     noteLists(owner, more, Date.now());
+     // One account refused: the next reading starts again from the memory of

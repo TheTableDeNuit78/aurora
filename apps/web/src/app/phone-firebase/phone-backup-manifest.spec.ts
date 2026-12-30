@@ -14,6 +14,7 @@ import {
     XTREAM_USER_DATA_KEYS,
     type XtreamUserDataEdit,
 } from '@iptvnator/services';
+import { PHONE_CATEGORIES_KEY } from '@iptvnator/services/xtream-phone-categories';
 import { comparePhoneTitles, phoneTwins } from './phone-backup-gestures';
 import {
     accountSeenKey,
@@ -23,6 +24,7 @@ import {
 import {
     clearGestures,
     noteGestures,
+    noteLists,
     notesOf,
     waitingGestures,
     type PhoneGesture,
@@ -65,6 +67,9 @@ const category = (id: number, at: number, hidden: 0 | 1) =>
     child('category', 'live', id, at, { hidden });
 const takenOff = (kind: BackupChild['kind'], id: number, at: number) =>
     child(kind, kind === 'position' ? 'vod' : 'movie', id, at, null);
+/** Categories hidden on the phone, as it keeps them. */
+const live = (...hidden: readonly number[]) =>
+    hidden.map((xtreamId) => ({ categoryType: 'live' as const, xtreamId }));
 
 function xtream(
     children: readonly BackupChild[] = [],
@@ -379,11 +384,6 @@ describe('An Xtream account of the backup', () => {
     });
 
     it('never undoes a category chosen on the phone with what the PC said already (4.5)', () => {
-        const live = (...hidden: number[]) =>
-            hidden.map((xtreamId) => ({
-                categoryType: 'live' as const,
-                xtreamId,
-            }));
         const { here, seen } = firstReading(
             xtream([category(7, DAY, 1), category(8, DAY, 1)])
         );
@@ -583,6 +583,10 @@ describe('What he does on the phone, to send to the backup (5.1)', () => {
             noted(edit(playbackPositions, resume(DAY), resume(DAY + HOUR)))
         ).toEqual([`put position vod 3 ${DAY + HOUR}`]);
         expect(noted(edit(collectionItems, [], ['movie:1']))).toEqual([]);
+        // A category shown again is said so, as on the PC: never deleted.
+        expect(
+            noted(edit(PHONE_CATEGORIES_KEY, live(7, 8), live(8, 9)))
+        ).toEqual([`put category live 9 ${NOW}`, `put category live 7 ${NOW}`]);
     });
 
     it('takes no title off for the 51st watched, nor for an account that leaves the phone', () => {
@@ -633,6 +637,16 @@ describe('What he does on the phone, to send to the backup (5.1)', () => {
         noteGestures('other', edit(favorites, [], ['movie:2']), NOW);
         expect(waiting('other')).toEqual(['put 2']);
         expect(waiting('his')).toEqual([]);
+
+        // A list of his is one gesture too, whatever moved in it.
+        expect(noteLists('other', [], NOW)).toBe(false);
+        expect(noteLists('other', ['homeHidden'], NOW)).toBe(true);
+        noteLists('other', ['homeHidden', 'titleLists'], NOW + 1);
+        expect(waiting('other')).toEqual([
+            'put 2',
+            'put homeHidden',
+            'put titleLists',
+        ]);
     });
 
     it('is, after a reading, what is newer here to the second, or nowhere there', () => {
@@ -675,6 +689,7 @@ describe('What he does on the phone, to send to the backup (5.1)', () => {
         const compared = (...accounts: readonly PhoneBackupAccount[]) => {
             const { later, dated } = comparePhoneTitles(
                 phoneTwins(accounts, own),
+                {},
                 NOW
             );
             const said = (titles: typeof later) =>
@@ -696,6 +711,33 @@ describe('What he does on the phone, to send to the backup (5.1)', () => {
         // Two accounts of the PC are one here: the last word of both.
         const second = xtream([recent(5, DAY + HOUR)], { id: 'other-id' });
         expect(compared(account, second).later).toEqual([...others, ninth]);
+    });
+
+    it('is a category he hides here too, unless a PC showed it since', () => {
+        const account = xtream([category(7, DAY, 0), category(8, DAY, 1)]);
+        const { here, seen } = firstReading(account);
+        const own = changed<XtreamPlaylistBackupEntry>(here, {
+            hiddenCategories: live(7, 8, 9),
+        });
+        const later = (there: PhoneBackupAccount, before: SeenAccounts) =>
+            comparePhoneTitles(phoneTwins([there], own), before, NOW).later.map(
+                ({ kind, type, id, at }) => [kind, type, id, at].join(' ')
+            );
+        const [seventh, ninth] = [7, 9].map(
+            (id) => `category live ${id} ${NOW}`
+        );
+        expect(later(account, seen)).toEqual([seventh, ninth]);
+        const anew = xtream([category(7, DAY + HOUR, 0), category(8, DAY, 1)]);
+        expect(later(anew, seen)).toEqual([ninth]);
+        // Never read here: nothing says who spoke last.
+        expect(later(account, {})).toEqual([ninth]);
+        // Shown here, hidden there: this phone may never have taken it.
+        const none = changed<XtreamPlaylistBackupEntry>(here, {
+            hiddenCategories: [],
+        });
+        expect(
+            comparePhoneTitles(phoneTwins([account], none), seen, NOW).later
+        ).toEqual([]);
     });
 
     it('leaves by the names and in the values of the PC’s own rows', () => {
@@ -741,6 +783,9 @@ describe('What he does on the phone, to send to the backup (5.1)', () => {
                     },
                 },
             },
+            [PHONE_CATEGORIES_KEY]: {
+                [PHONE]: { live: { hidden: [7], shownByHand: [8] } },
+            },
         };
         const valueOf = phoneValues({
             getItem: (key) => JSON.stringify(lists[key]) ?? null,
@@ -783,6 +828,16 @@ describe('What he does on the phone, to send to the backup (5.1)', () => {
             updated_at: sqlite(DAY),
         });
         expect(valueOf(gesture('position', 'vod', '5'))).toBeNull();
+        // Shown again, it is written as such.
+        for (const [id, hidden] of [
+            [7, 1],
+            [8, 0],
+        ])
+            expect(valueOf(gesture('category', 'live', String(id)))).toEqual({
+                type: 'live',
+                xtream_id: id,
+                hidden,
+            });
     });
 });
 

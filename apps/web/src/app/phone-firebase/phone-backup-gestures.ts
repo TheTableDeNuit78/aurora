@@ -1,10 +1,11 @@
 /**
  * This phone's titles set against the ones just read in Hugo's backup (the
  * mobile app, 5.1). Before the two are joined: a title taken off here, whose
- * deletion did not leave yet, stays off. Once they are: what the backup lacks,
- * or holds older, is to leave too: what he did before this phone knew the
- * backup, or while its storage was full. The PC does the same with its own
- * base (`backup-verify.ts`).
+ * deletion did not leave yet, stays off, and a category hidden or shown again
+ * here stays as he chose it. Once they are: what the backup lacks, or holds
+ * older, is to leave too: what he did before this phone knew the backup, or
+ * while its storage was full. The PC does the same with its own base
+ * (`backup-verify.ts`).
  */
 import {
     backupEntryFingerprint,
@@ -25,9 +26,12 @@ import {
     accountSeenKey,
     type SeenAccounts,
 } from './phone-backup-manifest';
-import { seenKey } from './phone-backup-union';
+import { isHiddenThere, seenKey } from './phone-backup-union';
 import { isNewer, timeOf } from './phone-dates';
 import type { PhoneGesture, PhoneTitle, PhoneTitleAt } from './phone-gestures';
+
+/** Those the phone's lists date. */
+type DatedKind = Exclude<PhoneMarkKind, 'category'>;
 
 /** An account of this phone, and the same one as each PC made it. */
 export interface PhoneTwins {
@@ -55,16 +59,24 @@ export function phoneTwins(
     return twins;
 }
 
+/** A title taken off here; a category, hidden or shown again. */
+const isLastWord = (
+    gesture: PhoneGesture
+): gesture is PhoneGesture & { readonly kind: PhoneMarkKind } =>
+    gesture.kind === 'category' ||
+    (gesture.op === 'delete' && gesture.kind !== 'list');
+
 /**
  * What the last reading said, and what he took off here since: the joining
- * (`phone-backup-union`) leaves both off. One a PC put back later comes back.
+ * (`phone-backup-union`) leaves both off, and a category as he chose it here.
+ * A PC's later word wins.
  */
 export function withTakenOff(
     seen: SeenAccounts,
     twins: readonly PhoneTwins[],
     gestures: readonly PhoneGesture[]
 ): SeenAccounts {
-    const off = gestures.filter(({ op }) => op === 'delete');
+    const off = gestures.filter(isLastWord);
     if (off.length === 0) return seen;
     const all: Record<string, SeenAccounts[string]> = { ...seen };
     for (const { own, accounts } of twins) {
@@ -94,20 +106,34 @@ export interface PhoneComparison {
 }
 
 /** The PC's own column of each kind's date. */
-const DATED_BY: Readonly<Record<PhoneMarkKind, string>> = {
+const DATED_BY: Readonly<Record<DatedKind, string>> = {
     favorite: 'added_at',
     recent: 'viewed_at',
     position: 'updated_at',
 };
 
+/** @param seen what the reading before this one said. */
 export function comparePhoneTitles(
     twins: readonly PhoneTwins[],
+    seen: SeenAccounts,
     now: number
 ): PhoneComparison {
     const later: PhoneTitleAt[] = [];
     const dated: PhoneTitleAt[] = [];
     for (const { own, accounts } of twins) {
         const there = newestPlaces(accounts);
+        for (const title of hiddenOf(own)) {
+            const key = seenKey(title);
+            const child = there.get(key);
+            // No date here: what a PC said of it since then wins
+            // (`phone-backup-union`). One shown here is never told from one
+            // this phone never took: only his gesture says that.
+            const known = accounts.some(
+                ({ id }) => seen[accountSeenKey(id)]?.[key] === child?.at
+            );
+            if (child === undefined || (known && !isHiddenThere(child)))
+                later.push({ ...title, at: now });
+        }
         for (const { at, ...title } of titlesOf(own)) {
             const child = there.get(seenKey(title));
             if (child === undefined) {
@@ -146,11 +172,24 @@ function newestPlaces(
     return places;
 }
 
-type Held = PhoneTitle & { readonly at: number | null };
+/** The categories he hides here. */
+function hiddenOf({ exportedId, userState }: PhoneTwins['own']) {
+    return userState.hiddenCategories.map(({ categoryType, xtreamId }) => ({
+        kind: 'category' as const,
+        playlistId: exportedId,
+        type: categoryType,
+        id: String(xtreamId),
+    }));
+}
+
+type Held = PhoneTitle & {
+    readonly kind: DatedKind;
+    readonly at: number | null;
+};
 
 function titlesOf({ exportedId, userState }: PhoneTwins['own']): Held[] {
     const held = (
-        kind: PhoneMarkKind,
+        kind: DatedKind,
         type: string,
         id: number,
         date: unknown

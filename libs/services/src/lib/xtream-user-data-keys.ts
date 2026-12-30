@@ -34,6 +34,11 @@ export function listenToXtreamUserDataEdits(
     edited = listener;
 }
 
+/** What he keeps elsewhere than in these maps (`xtream-phone-categories`). */
+export function tellXtreamUserDataEdit(edit: XtreamUserDataEdit): void {
+    edited?.(edit);
+}
+
 /**
  * Preserve atomic restore receipts when normalizers project only playlist lists.
  * `accountLeaves`: the account itself is taken off this device, no title was.
@@ -123,7 +128,7 @@ export function writeXtreamUserDataMap(
     );
     // Once it is really kept: a full storage throws above.
     if (options?.userEdit !== false && !options?.accountLeaves)
-        edited?.({ key, before: stored, after: map });
+        tellXtreamUserDataEdit({ key, before: stored, after: map });
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

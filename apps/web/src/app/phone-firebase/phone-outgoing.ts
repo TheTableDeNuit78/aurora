@@ -1,11 +1,12 @@
 /**
  * What Hugo did on the phone leaves for his Firebase backup (the mobile app,
- * 5.1): a favourite, a title watched, a place in a film, his PCs and his
- * tablet have it at once. The PC's own pieces do it, on the phone's gestures
- * (`phone-gestures`): the first leaves at once, then one send every 30 s at
- * most while a film plays (`BackupSchedule`); dated by Firebase's clock
- * (`BackupClock`); nothing written once his password changed elsewhere
- * (`BackupCheckGuard`), nor over what is newer there (`sendPhoneMarks`).
+ * 5.1): a favourite, a title watched, a place in a film, a category, one of
+ * his lists (`phone-lists`), his PCs and his tablet have it at once. The PC's
+ * own pieces do it, on the phone's gestures (`phone-gestures`): the first
+ * leaves at once, then one send every 30 s at most while a film plays
+ * (`BackupSchedule`); dated by Firebase's clock (`BackupClock`); nothing
+ * written once his password changed elsewhere (`BackupCheckGuard`), nor over
+ * what is newer there (`sendPhoneMarks`, `sendPhoneLists`).
  *
  * Loaded with the first thing to send: the launch never waits for it.
  */
@@ -24,6 +25,7 @@ import {
 import {
     isRightPhoneKey,
     phoneKeyFrom,
+    sendPhoneLists,
     sendPhoneMarks,
     type PhoneMark,
 } from '@iptvnator/shared/firebase-backup/phone';
@@ -39,12 +41,15 @@ import {
     type PhoneGesture,
 } from './phone-gestures';
 import { accountMark, readHeardPlaces } from './phone-heard-places';
+import { joinedList } from './phone-lists';
 import { phoneValues } from './phone-values';
 
 const DEVICE_KEY = 'aurora:phone-firebase-device';
 
-/** A gesture, and its account's place in the backup. */
+/** A title's gesture, and its account's place in the backup. */
 type Outgoing = PhoneGesture & PhoneMark;
+
+const isList = ({ kind }: PhoneGesture): boolean => kind === 'list';
 
 export interface PhoneSenderHost {
     /** As it is now; `null`: he left this backup, nothing leaves any more. */
@@ -131,18 +136,22 @@ export class PhoneSender {
             values = phoneValues(this.storage);
             const ready: Outgoing[] = [];
             for (const gesture of waitingGestures(this.owner)) {
+                const { kind } = gesture;
                 const account = places.get(gesture.playlistId);
-                if (account === undefined) continue;
+                if (kind === 'list' || account === undefined) continue;
                 if (gesture.op === 'put' && values(gesture) === 'waits')
                     continue;
-                ready.push({ ...gesture, account });
+                ready.push({ ...gesture, kind, account });
             }
             return ready;
         };
-        if (marks().length === 0) return NOTHING;
+        const lists = () => waitingGestures(this.owner).filter(isList);
+        if (marks().length === 0 && lists().length === 0) return NOTHING;
 
+        let key: CryptoKey;
         try {
             this.session = connection.session;
+            key = await phoneKeyFrom(connection.key);
             const session = await this.client.fresh(connection.session);
             if (session !== connection.session) this.renewed(session);
             if (this.clock.stale()) await this.clock.measure();
@@ -156,7 +165,18 @@ export class PhoneSender {
         }
         const guard = this.guardOf(connection.key);
         const { client } = this;
-        return sendPhoneMarks({
+        const shared = {
+            onSession: (session: FirebaseSession) => this.renewed(session),
+            deviceId: phoneDeviceId(),
+            clockOffsetMs: this.clock.offsetMs,
+            clearMarks: (sent: readonly PhoneGesture[]) =>
+                clearGestures(this.owner, sent),
+            checkKey: (session: FirebaseSession, readNow: boolean) =>
+                guard.check(session, readNow),
+            stopped: () => this.host.connection()?.key !== connection.key,
+        };
+        const titles = await sendPhoneMarks({
+            ...shared,
             client: {
                 // The dates of the places it writes, known already while the
                 // app hears his PCs: not one request more.
@@ -164,18 +184,29 @@ export class PhoneSender {
                 update: client.update.bind(client),
             },
             session: this.session,
-            onSession: (session) => this.renewed(session),
-            deviceId: phoneDeviceId(),
-            clockOffsetMs: this.clock.offsetMs,
             marks,
             valueOf: (mark) => {
                 const value = values(mark);
                 return value === 'waits' ? null : value;
             },
-            clearMarks: (sent) => clearGestures(this.owner, sent),
-            checkKey: (session, readNow) => guard.check(session, readNow),
-            stopped: () => this.host.connection()?.key !== connection.key,
         });
+        if (titles.error !== null || titles.cancelled || lists().length === 0)
+            return titles;
+        const listed = await sendPhoneLists({
+            ...shared,
+            client,
+            session: this.session,
+            key,
+            marks: lists,
+            nameOf: ({ id }) => `lists.${id}`,
+            joined: ({ id }, theirs) => joinedList(id, theirs),
+        });
+        return {
+            ...listed,
+            sent: titles.sent + listed.sent,
+            skipped: titles.skipped + listed.skipped,
+            left: titles.left || listed.left,
+        };
     }
 
     private get storage() {
@@ -212,7 +243,8 @@ export class PhoneSender {
             clearGestures(
                 this.owner,
                 waitingGestures(this.owner).filter(
-                    ({ playlistId }) => !here.has(playlistId)
+                    (gesture) =>
+                        !isList(gesture) && !here.has(gesture.playlistId)
                 )
             );
         return places;

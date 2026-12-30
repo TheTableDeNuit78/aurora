@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-backup-gestures.ts b/apps/web/src/app/phone-firebase/phone-backup-gestures.ts
+index 49faed4e7..9ec4c6455 100644
+--- a/apps/web/src/app/phone-firebase/phone-backup-gestures.ts
++++ b/apps/web/src/app/phone-firebase/phone-backup-gestures.ts
+@@ -63,7 +63,6 @@ export function phoneTwins(
+ const isLastWord = (
+     gesture: PhoneGesture
+ ): gesture is PhoneGesture & { readonly kind: PhoneMarkKind } =>
+-    gesture.kind === 'category' ||
+     (gesture.op === 'delete' && gesture.kind !== 'list');
+ 
+ /**

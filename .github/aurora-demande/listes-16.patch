@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-firebase.ts b/apps/web/src/app/phone-firebase/phone-firebase.ts
+index c4c7d2608..cf886b322 100644
+--- a/apps/web/src/app/phone-firebase/phone-firebase.ts
++++ b/apps/web/src/app/phone-firebase/phone-firebase.ts
+@@ -263,7 +263,7 @@ async function takeBackup(
+         await rememberHeardPlaces(uid, backup.accounts);
+         const { later, dated } = comparePhoneTitles(
+             twins,
+-            before.accounts,
++            {},
+             Date.now()
+         );
+         dateFavorites(owner, dated);

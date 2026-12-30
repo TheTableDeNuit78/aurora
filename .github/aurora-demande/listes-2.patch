@@ -1,0 +1,13 @@
+diff --git a/libs/shared/firebase-backup/src/lib/phone/phone-send-lists.ts b/libs/shared/firebase-backup/src/lib/phone/phone-send-lists.ts
+index 457507f9f..55a8af042 100644
+--- a/libs/shared/firebase-backup/src/lib/phone/phone-send-lists.ts
++++ b/libs/shared/firebase-backup/src/lib/phone/phone-send-lists.ts
+@@ -84,7 +84,7 @@ export function sendPhoneLists<M extends SendableMark>(
+         const none = value === null || place?.deleted === true;
+         const theirs = none ? null : await listText(place?.v, key, path);
+         // Damaged, or sealed with a newer key (`checkKey` says it): it stays.
+-        const text = theirs === undefined ? null : joined(mark, theirs);
++        const text = joined(mark, theirs ?? null);
+         return { path, text, changedAt };
+     };
+ 

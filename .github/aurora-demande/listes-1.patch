@@ -1,0 +1,13 @@
+diff --git a/libs/shared/firebase-backup/src/lib/phone/phone-send-lists.ts b/libs/shared/firebase-backup/src/lib/phone/phone-send-lists.ts
+index 457507f9f..9b4d5cc6b 100644
+--- a/libs/shared/firebase-backup/src/lib/phone/phone-send-lists.ts
++++ b/libs/shared/firebase-backup/src/lib/phone/phone-send-lists.ts
+@@ -79,7 +79,7 @@ export function sendPhoneLists<M extends SendableMark>(
+         // Never under the date there, or a PC would take this for older.
+         const changedAt = Math.max(
+             now(),
+-            (place?.at ?? 0) + 1 - (deps.clockOffsetMs ?? 0)
++            0
+         );
+         const none = value === null || place?.deleted === true;
+         const theirs = none ? null : await listText(place?.v, key, path);

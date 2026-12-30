@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-backup-gestures.ts b/apps/web/src/app/phone-firebase/phone-backup-gestures.ts
+index 49faed4e7..28e212ed1 100644
+--- a/apps/web/src/app/phone-firebase/phone-backup-gestures.ts
++++ b/apps/web/src/app/phone-firebase/phone-backup-gestures.ts
+@@ -131,7 +131,7 @@ export function comparePhoneTitles(
+             const known = accounts.some(
+                 ({ id }) => seen[accountSeenKey(id)]?.[key] === child?.at
+             );
+-            if (child === undefined || (known && !isHiddenThere(child)))
++            if (child === undefined || known)
+                 later.push({ ...title, at: now });
+         }
+         for (const { at, ...title } of titlesOf(own)) {

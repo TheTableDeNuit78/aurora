@@ -1,0 +1,12 @@
+diff --git a/libs/shared/interfaces/src/lib/aurora-backup-lists-merge.ts b/libs/shared/interfaces/src/lib/aurora-backup-lists-merge.ts
+index 4186597a2..87aa6af72 100644
+--- a/libs/shared/interfaces/src/lib/aurora-backup-lists-merge.ts
++++ b/libs/shared/interfaces/src/lib/aurora-backup-lists-merge.ts
+@@ -70,7 +70,6 @@ function mergeHomeHidden(mine: string, theirs: string): AuroraOwnListMerge {
+         // Never at the cap: each side drops its own oldest marks, and the two
+         // could send for ever.
+         more:
+-            store.length < AURORA_HOME_HIDDEN_CAP &&
+             holdsMore(auroraHomeHiddenMarksOf(store), their),
+     };
+ }

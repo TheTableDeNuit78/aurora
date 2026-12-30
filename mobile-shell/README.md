@@ -186,6 +186,8 @@ du moment, ou `pictures`, l'image d'un Blu-ray et sa place ; « delay » les dé
 les bords sont coupés pour remplir, « video » dit aussi où va l'image entière (`whole`), et Android la dessine là. « Agrandie »
 coupe juste les barres noires du film, comme au PC : la page demande « photo », une petite image du film seul (`FilmPhoto`), ou d'une
 place de la page pour un film qu'elle joue elle-même mais n'a pas le droit de lire, et elle y mesure les barres (`picture-bars.ts`).
+Le petit lecteur se voit par un trou de la page (« video » dit `mini`) ; glissé, ce trou a un peu d'avance sur l'image, et
+derrière elle ses propres bords étirés (`FilmEdges`) s'y voient à la place du noir.
 
 **Une chaîne rend sa connexion dès que l'app est cachée** (`phone-live-connection.ts`) : en pause, son moteur téléchargerait
 encore, et un compte n'a souvent qu'une connexion. Au retour, celle qui jouait repart au direct ; celle en pause attend

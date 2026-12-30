@@ -1,9 +1,10 @@
 /**
  * What Hugo did on the phone, sent to his backup (the mobile app, 5.1; Hugo,
  * 23 Dec 2026 at 03:22: « Je ne veux plus du tout que l'application mobile
- * passe par le PC. »): his favourites, what he watched, where he stopped, at
- * the same places as the PC's and by the same send (`sendMarks`). None of
- * them is sealed on the PC either (`backup-sender.ts`).
+ * passe par le PC. »): his favourites, what he watched, where he stopped, the
+ * categories he hides, at the same places as the PC's and by the same send
+ * (`sendMarks`). None of them is sealed on the PC either (`backup-sender.ts`);
+ * his lists are (`phone-send-lists`).
  *
  * The phone does not listen to Firebase all day as the PC does: before a send,
  * it reads the date of each place it is about to write, and what is newer
@@ -24,7 +25,7 @@ import type {
 } from '../firebase-rest-client';
 import { PHONE_BACKUP_BRANCHES } from './phone-read';
 
-export type PhoneMarkKind = 'favorite' | 'recent' | 'position';
+export type PhoneMarkKind = 'favorite' | 'recent' | 'position' | 'category';
 
 export interface PhoneMark extends SendableMark {
     readonly kind: PhoneMarkKind;
@@ -81,7 +82,7 @@ export function sendPhoneMarks<M extends PhoneMark>(
                 .slice(0, limit),
         pathOf: phoneMarkPath,
         // As the PC's: what playback writes by itself trusts a recent check.
-        readsKeyFirst: (kind) => kind === 'favorite',
+        readsKeyFirst: (kind) => kind === 'favorite' || kind === 'category',
         heard: {
             caughtUp: async () => {
                 const waiting = marks();

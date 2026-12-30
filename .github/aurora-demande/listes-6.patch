@@ -1,0 +1,12 @@
+diff --git a/libs/shared/firebase-backup/src/lib/phone/phone-listen.ts b/libs/shared/firebase-backup/src/lib/phone/phone-listen.ts
+index 0922d34cf..dd0a9b422 100644
+--- a/libs/shared/firebase-backup/src/lib/phone/phone-listen.ts
++++ b/libs/shared/firebase-backup/src/lib/phone/phone-listen.ts
+@@ -148,7 +148,6 @@ export class PhoneListen {
+         };
+         return {
+             client: { read },
+-            kept,
+             taken: () => {
+                 this.taken = Math.max(this.taken, upTo);
+             },

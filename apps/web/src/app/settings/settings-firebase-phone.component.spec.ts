@@ -8,6 +8,11 @@ import {
     XTREAM_USER_DATA_KEYS,
     type XtreamUserDataEdit,
 } from '@iptvnator/services';
+import {
+    AURORA_HOME_HIDDEN_EVENT,
+    AURORA_OWN_LISTS_EVENT,
+    AURORA_TITLE_LISTS_EVENT,
+} from '@iptvnator/shared/interfaces';
 import { TranslateModule } from '@ngx-translate/core';
 import { fileURLToPath } from 'node:url';
 import type {
@@ -104,6 +109,7 @@ const { PhoneFirebaseService } =
     await import('../phone-firebase/phone-firebase.service');
 const { providePhoneHeardTitles } =
     await import('../phone-firebase/phone-heard-start');
+const { waitingGestures } = await import('../phone-firebase/phone-gestures');
 
 const KEY = 'AIzaSyFakeFakeFakeFakeFakeFakeFakeFake0';
 const ADDRESS = 'https://fake-default-rtdb.europe-west1.firebasedatabase.app';
@@ -622,6 +628,9 @@ describe('SettingsFirebasePhoneComponent', () => {
                 clearTimeout(timers.mock.results[start].value);
                 const looked = jest.spyOn(service(), 'rereadQuietly');
                 const sent = jest.spyOn(service(), 'send');
+                const lists = jest
+                    .spyOn(service(), 'followLists')
+                    .mockImplementation(() => undefined);
                 ears.length = 0;
                 await settle();
                 expect(looked).not.toHaveBeenCalled();
@@ -659,6 +668,8 @@ describe('SettingsFirebasePhoneComponent', () => {
                 await settle();
                 expect(ear.start.mock.calls).toEqual([[true]]);
                 expect(ears).toHaveLength(1);
+                // Not once more at each return: a change would be told twice.
+                expect(lists).toHaveBeenCalledTimes(1);
             });
         });
 
@@ -725,6 +736,31 @@ describe('SettingsFirebasePhoneComponent', () => {
                 window.dispatchEvent(new Event('online'));
                 await settle();
                 expect(senders[0].retry).toHaveBeenCalledTimes(1);
+            });
+
+            it('is each of his lists too, by the app’s own word that it changed', async () => {
+                service().followLists();
+                const changes = [
+                    [AURORA_HOME_HIDDEN_EVENT, ['homeHidden']],
+                    [AURORA_TITLE_LISTS_EVENT, ['titleLists']],
+                    [
+                        AURORA_OWN_LISTS_EVENT,
+                        ['hiddenTitles', 'liveVersions', 'waitedSearches'],
+                    ],
+                ] as const;
+                const waiting: string[] = [];
+                for (const [event, names] of changes) {
+                    window.dispatchEvent(new Event(event));
+                    await settle();
+                    waiting.push(...names);
+                    expect(senders).toHaveLength(1);
+                    expect(
+                        waitingGestures(senders[0].owner).map(({ kind, id }) =>
+                            [kind, id].join(' ')
+                        )
+                    ).toEqual(waiting.map((name) => `list ${name}`));
+                }
+                expect(senders[0].changed).toHaveBeenCalledTimes(3);
             });
 
             it('is this phone’s alone once he signed out', async () => {

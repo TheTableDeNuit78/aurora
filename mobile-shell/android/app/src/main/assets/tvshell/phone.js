@@ -310,7 +310,12 @@
             ended: current.ended,
         };
         if (whole.w > seen.w || whole.h > seen.h) now.whole = whole;
-        if (mini) now.mini = true;
+        if (mini) {
+            now.mini = true;
+            // To the edges of the hole, or to its own black bars: what shows beside it until it comes (FilmEdges.java).
+            now.across = whole.w > frame.width - 1;
+            now.down = whole.h > frame.height - 1;
+        }
         return now;
     }
 
@@ -355,7 +360,8 @@
         if (small) {
             // The next video gives the window its shape; the place stays the one to go back to.
             if (!now || !saidPicture) return;
-            ['x', 'y', 'w', 'h', 'whole', 'mini'].forEach(function (name) {
+            var place = ['x', 'y', 'w', 'h', 'whole', 'mini', 'across', 'down'];
+            place.forEach(function (name) {
                 now[name] = saidPicture[name];
             });
         }

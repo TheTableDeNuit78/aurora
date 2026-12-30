@@ -536,7 +536,11 @@ test('the small window grows out of the picture, without its black bars', async 
     });
     page.window.dispatchEvent(new page.window.Event('aurora:place'));
     const hole = { x: 30.13, y: 65.11, w: 200.4, h: 83.5, mini: true };
-    assert.deepEqual(await page.heard('video'), [{ ...picture, ...hole }]);
+    // From side to side, its own bars above and below.
+    const reaches = { across: true, down: false };
+    assert.deepEqual(await page.heard('video'), [
+        { ...picture, ...hole, ...reaches },
+    ]);
     root.removeAttribute('data-phone-film');
     // « Pause » pressed outside, and it plays on: said again, the app took it for stopped.
     page.app('media', 'pause', 0);
@@ -653,9 +657,11 @@ test('in the small window, the video alone, over everything', async () => {
     second.play();
     assert.equal(alone(first), null);
     assert.equal(alone(second), 'contain');
-    const back = { x: 0, y: 50, w: 160, h: 90, mini: true };
+    const back = { x: 0, y: 50, w: 160, h: 90 };
+    const seen = { mini: true, across: true, down: true };
+    const shape = { width: 800, height: 800, playing: true, ended: false };
     assert.deepEqual(await page.heard('video'), [
-        { width: 800, height: 800, ...back, playing: true, ended: false },
+        { ...shape, ...back, ...seen },
     ]);
 
     // Android's own picture fills the window: nothing of the page over it.

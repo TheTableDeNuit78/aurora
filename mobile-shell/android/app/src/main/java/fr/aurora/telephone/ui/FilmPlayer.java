@@ -26,11 +26,12 @@ import fr.aurora.telephone.decodertest.PhoneFilm;
 final class FilmPlayer extends PhonePart {
     /** Made with the first film: the app starts without it. */
     private SurfaceView picture;
+    private FilmEdges edges;
     private PhoneFilm film;
     /**
      * { x, y, w, h } of the picture in the page, in its own points; null: nowhere. With its edges cut to fill the
      * player, `whole` is where all of it goes: the screen cuts it, and around a small player the page hides it.
-     * `mini`: the page has a hole there, that a finger drags.
+     * `mini`: the page has a hole there, that a finger drags; `across`, `down`: it goes to the edges of that hole.
      */
     private Map<?, ?> place;
     /** What the page said last: {@link #place} once it is on the screen. */
@@ -73,8 +74,11 @@ final class FilmPlayer extends PhonePart {
             picture = new SurfaceView(app);
             spareLight();
             picture.setVisibility(View.GONE);
+            edges = new FilmEdges(app, picture);
             // Under the page and a full-screen video alike.
-            ((FrameLayout) app.findViewById(R.id.root)).addView(picture, 0, new FrameLayout.LayoutParams(0, 0));
+            FrameLayout root = app.findViewById(R.id.root);
+            root.addView(edges, 0);
+            root.addView(picture, 1, new FrameLayout.LayoutParams(0, 0));
             film = new PhoneFilm(app, picture, report -> app.tell("engine", report));
             if (hidden) film.hide();
         }
@@ -130,7 +134,11 @@ final class FilmPlayer extends PhonePart {
     }
 
     private static boolean mini(Map<?, ?> place) {
-        return place != null && Boolean.TRUE.equals(place.get("mini"));
+        return place != null && is(place, "mini");
+    }
+
+    private static boolean is(Map<?, ?> place, String name) {
+        return Boolean.TRUE.equals(place.get(name));
     }
 
     /** The picture goes where the page has its video; alone in the small window, it fills it. */
@@ -138,6 +146,8 @@ final class FilmPlayer extends PhonePart {
         if (picture == null) return;
         boolean there = film.isOpen() && (small || place != null);
         picture.setVisibility(there ? View.VISIBLE : View.GONE);
+        boolean hole = there && !small && mini(place);
+        if (!hole) edges.leave();
         if (!there) return;
         FrameLayout.LayoutParams box = (FrameLayout.LayoutParams) picture.getLayoutParams();
         int left = 0;
@@ -161,6 +171,10 @@ final class FilmPlayer extends PhonePart {
             top = page[1] + (int) Math.round(y);
             width = (int) Math.round(wide);
             height = (int) Math.round(high);
+        }
+        if (hole) {
+            Rect at = new Rect(left, top, left + width, top + height);
+            edges.behind(at, is(place, "across"), is(place, "down"));
         }
         if (box.leftMargin == left && box.topMargin == top && box.width == width && box.height == height) return;
         box.leftMargin = left;

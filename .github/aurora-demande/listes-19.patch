@@ -1,0 +1,11 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-lists.ts b/apps/web/src/app/phone-firebase/phone-lists.ts
+index d7f03daca..d80f3c30d 100644
+--- a/apps/web/src/app/phone-firebase/phone-lists.ts
++++ b/apps/web/src/app/phone-firebase/phone-lists.ts
+@@ -45,5 +45,5 @@ export function joinedList(id: string, theirs: string | null): string | null {
+     const own = name && readWindowLists(localStorage)[name];
+     if (name === undefined || own === undefined) return null;
+     const { text, more } = mergeAuroraBackupList(name, own, theirs ?? NONE);
+-    return more ? (text ?? own) : null;
++    return text ?? own;
+ }

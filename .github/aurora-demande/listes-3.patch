@@ -1,0 +1,13 @@
+diff --git a/libs/shared/firebase-backup/src/lib/phone/phone-send-lists.ts b/libs/shared/firebase-backup/src/lib/phone/phone-send-lists.ts
+index 457507f9f..bb718fb74 100644
+--- a/libs/shared/firebase-backup/src/lib/phone/phone-send-lists.ts
++++ b/libs/shared/firebase-backup/src/lib/phone/phone-send-lists.ts
+@@ -104,7 +104,7 @@ export function sendPhoneLists<M extends SendableMark>(
+             const text = ready.get(mark.seq)?.text ?? null;
+             if (text === null) return null;
+             // As the PC's base keeps it: the page's text, in JSON once more.
+-            const item = { json: JSON.stringify(text), id: nameOf(mark) };
++            const item = { json: text, id: nameOf(mark) };
+             return sealOnPhone(item, key, path);
+         },
+         // Sealed: with a key of before, no PC would open it any more.

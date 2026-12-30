@@ -1,9 +1,12 @@
 import { inject, Injectable, Injector, signal } from '@angular/core';
 import type { XtreamUserDataEdit } from '@iptvnator/services';
 import type { FirebaseSession } from '@iptvnator/shared/firebase-backup';
-import type {
-    FirebaseBackupFileConnection,
-    FirebaseBackupFileRestore,
+import {
+    AURORA_HOME_HIDDEN_EVENT,
+    AURORA_OWN_LISTS_EVENT,
+    AURORA_TITLE_LISTS_EVENT,
+    type FirebaseBackupFileConnection,
+    type FirebaseBackupFileRestore,
 } from '@iptvnator/shared/interfaces';
 import { connectionOfFile } from './phone-file-connection';
 import type {
@@ -18,6 +21,7 @@ import {
     forgetGestures,
     gesturesOwner,
     noteGestures,
+    noteLists,
     waitingGestures,
 } from './phone-gestures';
 import type { PhoneListening } from './phone-listening';
@@ -35,6 +39,16 @@ const ASKS_PASSWORD = ['signed-out', 'unreadable', 'denied', 'vault-lost'];
 
 /** He goes from one app to another: not read again at each return. */
 const REREAD_MS = 60_000;
+
+/** What the app sends when his lists change, and which (`phone-lists`). */
+const LIST_EVENTS: readonly (readonly [string, readonly string[]])[] = [
+    [AURORA_HOME_HIDDEN_EVENT, ['homeHidden']],
+    [AURORA_TITLE_LISTS_EVENT, ['titleLists']],
+    [
+        AURORA_OWN_LISTS_EVENT,
+        ['hiddenTitles', 'liveVersions', 'waitedSearches'],
+    ],
+];
 
 /**
  * The phone app's own Firebase backup (the mobile app, 4.2 and 4.3): connected
@@ -203,10 +217,29 @@ export class PhoneFirebaseService {
      * What he just did here, at `at` (5.1). Noted while his password is asked
      * again too: it leaves once he typed it.
      */
-    async gesture(edit: XtreamUserDataEdit, at: number): Promise<void> {
+    gesture(edit: XtreamUserDataEdit, at: number): Promise<void> {
+        return this.noted((owner) => noteGestures(owner, edit, at));
+    }
+
+    /**
+     * His lists leave as they change too (5.1). Called once, a few seconds
+     * after the start: what he changed before that, the first reading finds
+     * (`listsSayingMore`).
+     */
+    followLists(): void {
+        for (const [event, names] of LIST_EVENTS)
+            window.addEventListener(
+                event,
+                () =>
+                    void this.noted((owner) =>
+                        noteLists(owner, names, Date.now())
+                    )
+            );
+    }
+
+    private async noted(note: (owner: string) => boolean): Promise<void> {
         const project = this.project();
-        if (project.email === '') return;
-        if (!noteGestures(gesturesOwner(project), edit, at)) return;
+        if (project.email === '' || !note(gesturesOwner(project))) return;
         const sender = await this.outgoing();
         // Behind, Android may stop the app before the 30 s are over: the last
         // place in a film would wait for the next opening.

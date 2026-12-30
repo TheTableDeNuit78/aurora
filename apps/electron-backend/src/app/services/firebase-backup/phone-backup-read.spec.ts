@@ -6,6 +6,7 @@ import {
     BackupCheckGuard,
     FirebaseStreamClient,
     type SealedValue,
+    type SendableMark,
 } from '@iptvnator/shared/firebase-backup';
 import {
     derivePhoneKey,
@@ -22,6 +23,8 @@ import {
     phoneMarkPath,
     readPhoneBackup,
     readPhoneHeard,
+    sealOnPhone,
+    sendPhoneLists,
     sendPhoneMarks,
     type PhoneMark,
     type PhoneMarkKind,
@@ -29,6 +32,7 @@ import {
 } from '@iptvnator/shared/firebase-backup/phone';
 import {
     deriveBackupKey,
+    openSealed,
     seal,
     SEAL_DEFLATE_FROM_BYTES,
     SEAL_PART_CHARS,
@@ -547,14 +551,22 @@ describe('sendPhoneMarks, what he does on the phone, in the backup the PC wrote 
                 key: k(XTREAM, 'vod', '101'),
                 at: 1000,
                 value: POSITION,
+            },
+            {
+                kind: 'category',
+                key: k(XTREAM, 'live', '7'),
+                at: 1001,
+                value: CATEGORY,
             }
         );
         const second = { ...FAVORITE, xtream_id: 102 };
         const further = { ...POSITION, position_seconds: 3600 };
+        const shown = { type: 'live', xtream_id: 7, hidden: 0 };
         does('favorite', 'movie', 101, 3000, null);
         does('favorite', 'movie', 102, 3001, second);
         does('recent', 'series', 202, 4000, { ...RECENT, title: 'Older' });
         does('position', 'vod', 101, 3002, further);
+        does('category', 'live', 7, 3003, shown);
         for (const mark of left)
             expect(phoneMarkPath(mark)).toBe(
                 backupPath({
@@ -564,14 +576,14 @@ describe('sendPhoneMarks, what he does on the phone, in the backup the PC wrote 
             );
 
         expect(await sends()).toEqual({
-            sent: 3,
+            sent: 4,
             skipped: 1,
             left: false,
             error: null,
         });
         expect(left).toEqual([]);
         const now = await held();
-        expect(now).toHaveLength(4);
+        expect(now).toHaveLength(5);
         expect(now).toEqual(
             expect.arrayContaining([
                 {
@@ -589,6 +601,10 @@ describe('sendPhoneMarks, what he does on the phone, in the backup the PC wrote 
                 {
                     ...{ kind: 'position', type: 'vod', id: '101' },
                     ...{ at: 3002, value: further },
+                },
+                {
+                    ...{ kind: 'category', type: 'live', id: '7' },
+                    ...{ at: 3003, value: shown },
                 },
             ])
         );
@@ -639,6 +655,102 @@ describe('sendPhoneMarks, what he does on the phone, in the backup the PC wrote 
         expect(await placeAt('recent', PLACE, 'series', '202', 'at')).toBe(
             8000
         );
+    });
+
+    it('joins a list of his with the one a PC left, sealed as the PC does, and writes it only to say more (sendPhoneLists)', async () => {
+        const NAME = 'lists.homeHidden';
+        const PATH = ['settings', hashedSegment(NAME)] as const;
+        const textOf = (...titles: readonly string[]) => JSON.stringify(titles);
+        await pcSends(...ACCOUNTS, {
+            kind: 'setting',
+            key: NAME,
+            // His PC's clock is ahead of this phone's.
+            at: 9000,
+            value: { json: JSON.stringify(textOf('pc')) },
+        });
+        const { key: phoneKey } = await readWhole();
+        let waiting: SendableMark[] = [];
+        const moves = () => {
+            seq += 1;
+            waiting.push({
+                ...{ kind: 'list', key: `list ${seq}`, op: 'put' },
+                ...{ changedAt: 1000, seq },
+            });
+        };
+        const sendsLists = (
+            mine: readonly string[],
+            name = NAME,
+            read: Pick<FirebaseRestClient, 'read'>['read'] = (...asked) =>
+                client.read(...asked)
+        ) =>
+            sendPhoneLists({
+                client: { read, update: (...asked) => client.update(...asked) },
+                ...{ session, key: phoneKey, deviceId: 'phone-1' },
+                marks: () => waiting,
+                clearMarks: (marks) => {
+                    const gone = marks.map((mark) => mark.seq);
+                    waiting = waiting.filter((one) => !gone.includes(one.seq));
+                },
+                nameOf: () => name,
+                joined: (_mark, theirs) => {
+                    const there = JSON.parse(theirs ?? '[]') as string[];
+                    const more = mine.filter((one) => !there.includes(one));
+                    return more.length > 0 ? textOf(...there, ...more) : null;
+                },
+                now: () => 5000,
+            });
+        const place = async (...path: readonly string[]) =>
+            (await placeAt(...path)) as Record<string, unknown>;
+        const opened = async () =>
+            openSealed<Value>((await place(...PATH))['v'], key, PATH.join('/'));
+        const pcs = await opened();
+
+        moves();
+        expect(await sendsLists(['phone'])).toMatchObject({ sent: 1 });
+        expect(await place(...PATH)).toMatchObject({ at: 9001, by: 'phone-1' });
+        expect(await opened()).toEqual({
+            ...pcs,
+            json: JSON.stringify(textOf('pc', 'phone')),
+        });
+        expect((await readWhole()).settings).toEqual([
+            {
+                name: NAME,
+                at: 9001,
+                json: JSON.stringify(textOf('pc', 'phone')),
+            },
+        ]);
+
+        // All said there already: nothing written, nothing left waiting.
+        const from = fake.requests.length;
+        moves();
+        expect(await sendsLists(['pc'])).toMatchObject({ sent: 0, skipped: 1 });
+        // A place that cannot be read stays as it is.
+        const damaged = { ...(await place(...PATH)), v: { v: 1 } };
+        seedAt(PATH, damaged);
+        moves();
+        expect(await sendsLists(['new'])).toMatchObject({ sent: 0 });
+        expect(await placeAt(...PATH)).toEqual(damaged);
+        expect(waiting).toEqual([]);
+        expect(
+            fake.requests.slice(from).filter(({ method }) => method !== 'GET')
+        ).toEqual([]);
+
+        // None there yet; changed again while it was read: the next send's.
+        moves();
+        const late = await sendsLists(
+            ['first'],
+            'lists.titleLists',
+            async (...asked) => {
+                const answer = await client.read(...asked);
+                moves();
+                return answer as never;
+            }
+        );
+        expect(late).toMatchObject({ sent: 1 });
+        expect(waiting).toHaveLength(1);
+        expect(
+            await place('settings', hashedSegment('lists.titleLists'))
+        ).toMatchObject({ at: 5000 });
     });
 
     it('writes nothing more once his password changed on a PC', async () => {
@@ -776,6 +888,8 @@ describe('sendPhoneMarks, what he does on the phone, in the backup the PC wrote 
             await until(() => listen.hasNews);
             expect(news).toEqual(['favorites']);
             const second = listen.reading(client, true);
+            // Its lists are of the reading before, and it says so.
+            expect([first.kept, second.kept]).toEqual([false, true]);
             let now: unknown;
             expect(
                 await asked(async () => {
@@ -900,6 +1014,18 @@ describe('the seal of the PC, opened on the phone', () => {
         expect(
             (await openOnPhone({ ...sealed, data }, phoneKey, PLACE)) === huge
         ).toBe(true);
+    });
+
+    it('seals what the PC opens, at its own place alone, never twice the same', async () => {
+        const value = { json: 'é ü, déjà vu\n'.repeat(20_000), id: 'a list' };
+        const sealed = await sealOnPhone(value, phoneKey, PLACE);
+        const opened = openSealed<typeof value>(sealed, pcKey, PLACE);
+        expect(opened.id).toBe('a list');
+        // Never toBe(value.json): a miss would print it all.
+        expect(opened.json === value.json).toBe(true);
+        expect(() => openSealed(sealed, pcKey, 'accounts/%h01')).toThrow();
+        const again = await sealOnPhone(value, phoneKey, PLACE);
+        expect(again.iv).not.toBe(sealed.iv);
     });
 
     const other = (text: string): string =>

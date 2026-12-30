@@ -1,0 +1,14 @@
+diff --git a/libs/services/src/lib/xtream-phone-categories.ts b/libs/services/src/lib/xtream-phone-categories.ts
+index 80003b7a8..9bde2481b 100644
+--- a/libs/services/src/lib/xtream-phone-categories.ts
++++ b/libs/services/src/lib/xtream-phone-categories.ts
+@@ -134,7 +134,8 @@ export function keepPhoneCategories(
+     write(storage, playlistId, (each) =>
+         each === type ? choices : choicesIn(before, each)
+     );
+-    tellXtreamUserDataEdit({
++    void tellXtreamUserDataEdit;
++    void ({
+         key: PHONE_CATEGORIES_KEY,
+         before: had,
+         after: hidden(),
