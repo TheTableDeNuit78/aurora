@@ -159,6 +159,13 @@ async function buildWorker() {
                         __dirname,
                         '../../libs/shared/interfaces/src/lib/title-search.util.ts'
                     ),
+                    // The film handed over to his phone (live-places.ts, among
+                    // the backup's places below).
+                    '@iptvnator/shared/interfaces/aurora-playing-film':
+                        path.join(
+                            __dirname,
+                            '../../libs/shared/interfaces/src/lib/aurora-playing-film.ts'
+                        ),
                     '@iptvnator/shared/interfaces': path.join(
                         __dirname,
                         '../../libs/shared/interfaces/src/index.ts'

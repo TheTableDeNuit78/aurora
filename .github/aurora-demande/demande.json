@@ -1,12 +1,12 @@
 {
- "source": "0ef67dc8140f091fa1deb5963365a53b3bd42d2c",
+ "source": "64589d4008df9e420e0d63db5fca91f303b92835",
  "lots": [
   "commit",
-  "pas10-fausses.cjs",
-  "pas9-rejouees.cjs",
+  "fausses.cjs",
+  "french-tu.spec.ts",
   "perdu-e2e.json"
  ],
- "base": "3fdf71d86b8d9065dde34953bec6085ee32bb7a2",
+ "base": "1b2ffd65dbdd549ed931574dbc3a12918a39ba4a",
  "copie": null,
  "verts": [
   {
@@ -39,244 +39,33 @@
  ],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/events/firebase-backup.events.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-listen-runner.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-listen-start.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/backup-listen.spec.ts",
-   "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts",
-   "apps/electron-backend/src/app/services/hosted-pc-film.spec.ts",
-   "apps/electron-backend/src/app/services/hosted-pc-said.spec.ts",
-   "apps/electron-backend/src/app/services/hosted-playing-relay.spec.ts",
-   "apps/electron-backend/src/app/services/hosted-server.service.spec.ts",
-   "apps/web/src/app/phone-firebase/phone-backup-manifest.spec.ts",
-   "apps/web/src/app/phone-firebase/phone-firebase.spec.ts",
-   "apps/web/src/app/phone-firebase/phone-listening.spec.ts",
-   "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts",
-   "libs/services/src/lib/tv-cast.service.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.spec.ts"
+   "apps/web/src/app/french-tu.spec.ts",
+   "apps/web/src/app/settings/settings-phone-app-section.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "continuer-1",
+    "id": "batterie-1",
     "specs": [
-     "apps/electron-backend/src/app/services/firebase-backup/backup-listen-runner.spec.ts"
+     "apps/web/src/app/settings/settings-phone-app-section.component.spec.ts"
     ],
-    "tombe": "« Continuer ici » on his phone: closes its film, says so, then gives it; never for an old ask, one heard already, or another PC’s (idea 174)",
-    "dit": "une vieille demande ferme son film"
+    "tombe": "has no line for what Android did not tell",
+    "dit": "la ligne se montre toujours"
    },
    {
-    "id": "continuer-2",
+    "id": "batterie-2",
     "specs": [
-     "apps/electron-backend/src/app/services/firebase-backup/backup-listen-runner.spec.ts"
+     "apps/web/src/app/settings/settings-phone-app-section.component.spec.ts"
     ],
-    "tombe": "« Continuer ici » on his phone: closes its film, says so, then gives it; never for an old ask, one heard already, or another PC’s (idea 174)",
-    "dit": "la même demande, redite par un flux rouvert, ferme son film"
-   },
-   {
-    "id": "continuer-3",
-    "specs": [
-     "apps/electron-backend/src/app/services/firebase-backup/backup-listen-runner.spec.ts"
-    ],
-    "tombe": "« Continuer ici » on his phone: closes its film, says so, then gives it; never for an old ask, one heard already, or another PC’s (idea 174)",
-    "dit": "la demande faite à son autre PC ferme le film d’ici"
-   },
-   {
-    "id": "continuer-4",
-    "specs": [
-     "apps/electron-backend/src/app/services/firebase-backup/backup-listen-runner.spec.ts"
-    ],
-    "tombe": "« Continuer ici » on his phone: closes its film, says so, then gives it; never for an old ask, one heard already, or another PC’s (idea 174)",
-    "dit": "le film est donné avant que sa place soit dite rendue"
-   },
-   {
-    "id": "continuer-5",
-    "specs": [
-     "apps/electron-backend/src/app/services/firebase-backup/backup-listen-runner.spec.ts"
-    ],
-    "tombe": "« Continuer ici » on his phone: closes its film, says so, then gives it; never for an old ask, one heard already, or another PC’s (idea 174)",
-    "dit": "l’heure du film donné reste celle du PC"
-   },
-   {
-    "id": "continuer-6",
-    "specs": [
-     "apps/electron-backend/src/app/services/hosted-pc-said.spec.ts"
-    ],
-    "tombe": "says the same for his backup, the server off, and sets in the page what his phone says there (the mobile app, 5.1)",
-    "dit": "le téléphone reçoit le compte par le nom du serveur"
-   },
-   {
-    "id": "continuer-7",
-    "specs": [
-     "apps/electron-backend/src/app/services/hosted-pc-said.spec.ts"
-    ],
-    "tombe": "says the same for his backup, the server off, and sets in the page what his phone says there (the mobile app, 5.1)",
-    "dit": "le film fermé reste annoncé"
-   },
-   {
-    "id": "continuer-8",
-    "specs": [
-     "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
-    ],
-    "tombe": "says what it plays to his PCs, and reads what they play and let go, each on its own clock (PhoneLive, BackupLive)",
-    "dit": "l’heure du film reçu reste celle de Firebase"
-   },
-   {
-    "id": "continuer-9",
-    "specs": [
-     "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
-    ],
-    "tombe": "says what it plays to his PCs, and reads what they play and let go, each on its own clock (PhoneLive, BackupLive)",
-    "dit": "le film donné à un autre appareil est pris"
-   },
-   {
-    "id": "continuer-10",
-    "specs": [
-     "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
-    ],
-    "tombe": "says what it plays to his PCs, and reads what they play and let go, each on its own clock (PhoneLive, BackupLive)",
-    "dit": "le nom d’un PC est écrit deux fois en code"
-   },
-   {
-    "id": "continuer-11",
-    "specs": [
-     "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
-    ],
-    "tombe": "says what it plays to his PCs, and reads what they play and let go, each on its own clock (PhoneLive, BackupLive)",
-    "dit": "le téléphone attend un PC endormi pour toujours"
-   },
-   {
-    "id": "continuer-12",
-    "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
-    ],
-    "tombe": "goes on here with the film his PC plays, its account by its id on this phone (idea 174)",
-    "dit": "le compte garde son nom du PC"
-   },
-   {
-    "id": "continuer-13",
-    "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
-    ],
-    "tombe": "goes on here with the film his PC plays, its account by its id on this phone (idea 174)",
-    "dit": "sa tablette passe pour son PC"
-   },
-   {
-    "id": "continuer-14",
-    "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
-    ],
-    "tombe": "goes on here with the film his PC plays, its account by its id on this phone (idea 174)",
-    "dit": "de deux PC, le plus ancien est montré"
-   },
-   {
-    "id": "continuer-15",
-    "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
-    ],
-    "tombe": "goes on here with the film his PC plays, its account by its id on this phone (idea 174)",
-    "dit": "un PC coupé sans un mot reste annoncé"
-   },
-   {
-    "id": "continuer-16",
-    "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
-    ],
-    "tombe": "goes on here with the film his PC plays, its account by its id on this phone (idea 174)",
-    "dit": "le film du PC se lit pendant que l’Accueil s’ouvre"
-   },
-   {
-    "id": "continuer-17",
-    "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
-    ],
-    "tombe": "goes on here with the film his PC plays, its account by its id on this phone (idea 174)",
-    "dit": "la carte n’est jamais là dans l’app du téléphone"
-   },
-   {
-    "id": "continuer-18",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-listening.spec.ts"
-    ],
-    "tombe": "takes a favourite a second later, and a place in a film once a minute",
-    "dit": "un film qui commence ou finit au PC ne prévient pas l’Accueil"
-   },
-   {
-    "id": "continuer-19",
-    "specs": [
-     "apps/web/src/app/phone-firebase/phone-listening.spec.ts"
-    ],
-    "tombe": "takes a favourite a second later, and a place in a film once a minute",
-    "dit": "chaque favori relit le film du PC"
-   },
-   {
-    "id": "continuer-20",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film.component.spec.ts"
-    ],
-    "tombe": "told of each change by his backup: read then and on its return, never every 15 s but unheard (the phone’s app)",
-    "dit": "prévenue, la carte demande encore toutes les 15 s"
-   },
-   {
-    "id": "continuer-21",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film.component.spec.ts"
-    ],
-    "tombe": "told of each change by his backup: read then and on its return, never every 15 s but unheard (the phone’s app)",
-    "dit": "prévenue, la carte ne relit rien"
-   },
-   {
-    "id": "continuer-22",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film.component.spec.ts"
-    ],
-    "tombe": "told of each change by his backup: read then and on its return, never every 15 s but unheard (the phone’s app)",
-    "dit": "la carte ne dit pas qu’elle est prévenue"
-   },
-   {
-    "id": "direct-rejoue-1",
-    "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
-    ],
-    "tombe": "is what he plays too, and « Compte plein » asks what his other devices play",
-    "dit": "sa tablette passe pour son PC"
-   },
-   {
-    "id": "direct-rejoue-2",
-    "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
-    ],
-    "tombe": "is what he plays too, and « Compte plein » asks what his other devices play",
-    "dit": "déconnecté, il parle encore"
-   },
-   {
-    "id": "direct-rejoue-3",
-    "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
-    ],
-    "tombe": "is what he plays too, and « Compte plein » asks what his other devices play",
-    "dit": "ce qui joue ne se dit pas"
-   },
-   {
-    "id": "direct-rejoue-4",
-    "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
-    ],
-    "tombe": "is noted from the start of the app, by its lists alone",
-    "dit": "l’app s’endort avant de l’avoir dit"
-   },
-   {
-    "id": "direct-rejoue-5",
-    "specs": [
-     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
-    ],
-    "tombe": "starts with the app, then at each of its returns",
-    "dit": "rien n’est suivi au départ"
+    "tombe": "hands the report and the erasing over",
+    "dit": "la ligne ne mène nulle part"
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/firebase-import-offer.e2e.ts"
+   "apps/web/src/app/settings/settings-phone-app-section.component.html",
+   "apps/web/src/app/settings/settings-phone-app-section.component.spec.ts",
+   "apps/web/src/app/settings/settings-phone-app-section.component.ts",
+   "apps/web/src/assets/i18n/en.json",
+   "apps/web/src/assets/i18n/fr.json"
   ]
  }
 }

@@ -1,26 +1,117 @@
-diff --git a/apps/electron-backend-e2e/src/firebase-import-offer.e2e.ts b/apps/electron-backend-e2e/src/firebase-import-offer.e2e.ts
-index a2941cbd5..bd329181f 100644
---- a/apps/electron-backend-e2e/src/firebase-import-offer.e2e.ts
-+++ b/apps/electron-backend-e2e/src/firebase-import-offer.e2e.ts
-@@ -252,17 +252,10 @@ test('@settings @electron a PC not connected to Firebase yet: the card offers th
-             exact: true,
-         });
-         const offered = (await show.count()) === 1;
--        if (offered) {
--            await show.click();
--            // The whole card: its title and its four steps.
--            await page
--                .locator('#lost-phone')
--                .evaluate((card) => card.scrollIntoView({ block: 'end' }));
--        } else {
--            await page
--                .locator('[data-setting-id="remove-all-playlists"]')
--                .scrollIntoViewIfNeeded();
--        }
-+        if (offered) await show.click();
-+        await page
-+            .locator('[data-setting-id="remove-all-playlists"]')
-+            .scrollIntoViewIfNeeded();
-         if (pictures) {
-             const tag = process.env['CAPTURE_TAG'] ?? 'apres';
-             await page.screenshot({
+diff --git a/apps/web/src/app/settings/settings-phone-app-section.component.html b/apps/web/src/app/settings/settings-phone-app-section.component.html
+index 5ffa69313..3a6a778b6 100644
+--- a/apps/web/src/app/settings/settings-phone-app-section.component.html
++++ b/apps/web/src/app/settings/settings-phone-app-section.component.html
+@@ -1,27 +1,4 @@
+ @if (state(); as app) {
+-    @if (app.heldBack) {
+-        <section>
+-            <h3 class="sync-block__title">
+-                {{ 'SETTINGS.PHONE_APP.BATTERY' | translate }}
+-            </h3>
+-            <div class="sync-block__box">
+-                <button
+-                    type="button"
+-                    class="sync-block__line sync-block__action"
+-                    (click)="tell('openBattery')"
+-                    data-test-id="phone-battery"
+-                >
+-                    <span class="sync-block__body">
+-                        {{ 'SETTINGS.PHONE_APP.BATTERY_HELD' | translate }}
+-                        <span class="sync-block__sub">{{
+-                            'SETTINGS.PHONE_APP.BATTERY_HELD_HINT' | translate
+-                        }}</span>
+-                    </span>
+-                </button>
+-            </div>
+-        </section>
+-    }
+-
+     <section>
+         <h3 class="sync-block__title">
+             {{ 'SETTINGS.PHONE_APP.WATCHING' | translate }}
+diff --git a/apps/web/src/app/settings/settings-phone-app-section.component.spec.ts b/apps/web/src/app/settings/settings-phone-app-section.component.spec.ts
+index 33afb04a8..b8e0106c0 100644
+--- a/apps/web/src/app/settings/settings-phone-app-section.component.spec.ts
++++ b/apps/web/src/app/settings/settings-phone-app-section.component.spec.ts
+@@ -111,7 +111,6 @@ describe('SettingsPhoneAppSectionComponent (APK-MOBILE.md, 3.16)', () => {
+         expect(find('phone-clear-images')).not.toBeNull();
+         expect(lines('phone-log')).toHaveLength(3);
+         expect(find('phone-page-before')).toBeNull();
+-        expect(find('phone-battery')).toBeNull();
+         expect(find('phone-players')).toBeNull();
+         expect(words(host)).toContain('Aucun autre lecteur installé.');
+     });
+@@ -146,18 +145,9 @@ describe('SettingsPhoneAppSectionComponent (APK-MOBILE.md, 3.16)', () => {
+ 
+     it('hands the report and the erasing over, and counts again once the images are gone', () => {
+         jest.useFakeTimers();
+-        say('appState', { ...STATE, pageBefore: true, heldBack: true });
++        say('appState', { ...STATE, pageBefore: true });
+         told.length = 0;
+ 
+-        // 6.8: only while the phone holds the app back.
+-        expect(words(find('phone-battery'))).toMatch(
+-            /^Ton téléphone empêche Aurora .* jamais en veille/
+-        );
+-        find('phone-battery')?.click();
+-        expect(told.splice(0)).toEqual([['openBattery']]);
+-        say('appState', { ...STATE, pageBefore: true, heldBack: false });
+-        expect(find('phone-battery')).toBeNull();
+-
+         expect(words(find('phone-page-before'))).toMatch(
+             /^Revenir à la version d’avant .*la prochaine mise à jour/
+         );
+diff --git a/apps/web/src/app/settings/settings-phone-app-section.component.ts b/apps/web/src/app/settings/settings-phone-app-section.component.ts
+index d874bd33d..c2fdc89ad 100644
+--- a/apps/web/src/app/settings/settings-phone-app-section.component.ts
++++ b/apps/web/src/app/settings/settings-phone-app-section.component.ts
+@@ -21,8 +21,6 @@ interface PhoneAppState {
+     readonly diagnostics: string;
+     /** These screens came after the app's own: the ones before can come back. */
+     readonly pageBefore?: boolean;
+-    /** The phone keeps the app from working once it is closed (6.8). */
+-    readonly heldBack?: boolean;
+     readonly appBytes?: number;
+     readonly dataBytes?: number;
+     readonly imageBytes?: number;
+@@ -133,9 +131,8 @@ export class SettingsPhoneAppSectionComponent {
+     }
+ 
+     /**
+-     * `shareReport`; `openBattery`, the phone's own page; `pageBefore`, which
+-     * opens this page again as it was; and `clearData`, which Android's own
+-     * window confirms.
++     * `shareReport`; `pageBefore`, which opens this page again as it was; and
++     * `clearData`, which Android's own window confirms.
+      */
+     tell(order: string, ...args: unknown[]): void {
+         phoneApp()?.tell(order, ...args);
+diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
+index 0b0c9d0f9..f5d0a0785 100644
+--- a/apps/web/src/assets/i18n/en.json
++++ b/apps/web/src/assets/i18n/en.json
+@@ -496,9 +496,6 @@
+         },
+         "PHONE_APP": {
+             "SUBTITLE": "The space it takes, its spare player, its log.",
+-            "BATTERY": "Battery",
+-            "BATTERY_HELD": "Your phone keeps Aurora from working once it is closed",
+-            "BATTERY_HELD_HINT": "The nightly update and the downloads stop. Tap here, then add Aurora to the apps that never sleep, or set its battery to “Unrestricted”.",
+             "WATCHING": "While you watch",
+             "SMALL_WINDOW": "Keep playing in a small window",
+             "SMALL_WINDOW_HINT": "You leave Aurora during a video: it stays over your other apps.",
+diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
+index 7e8390099..af0936f71 100644
+--- a/apps/web/src/assets/i18n/fr.json
++++ b/apps/web/src/assets/i18n/fr.json
+@@ -496,9 +496,6 @@
+         },
+         "PHONE_APP": {
+             "SUBTITLE": "La place qu’elle prend, son lecteur de secours, son carnet.",
+-            "BATTERY": "La batterie",
+-            "BATTERY_HELD": "Ton téléphone empêche Aurora de travailler quand elle est fermée",
+-            "BATTERY_HELD_HINT": "La mise à jour de la nuit et les téléchargements s’arrêtent. Touche ici, puis mets Aurora dans les applications jamais en veille, ou sa batterie sur « Sans restriction ».",
+             "WATCHING": "Quand tu regardes",
+             "SMALL_WINDOW": "Continuer dans une petite fenêtre",
+             "SMALL_WINDOW_HINT": "Tu quittes Aurora pendant une vidéo : elle reste par-dessus tes autres apps.",

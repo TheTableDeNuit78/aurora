@@ -496,6 +496,9 @@
         },
         "PHONE_APP": {
             "SUBTITLE": "La place qu’elle prend, son lecteur de secours, son carnet.",
+            "BATTERY": "La batterie",
+            "BATTERY_HELD": "Ton téléphone empêche Aurora de travailler quand elle est fermée",
+            "BATTERY_HELD_HINT": "La mise à jour de la nuit et les téléchargements s’arrêtent. Touche ici, puis mets Aurora dans les applications jamais en veille, ou sa batterie sur « Sans restriction ».",
             "WATCHING": "Quand tu regardes",
             "SMALL_WINDOW": "Continuer dans une petite fenêtre",
             "SMALL_WINDOW_HINT": "Tu quittes Aurora pendant une vidéo : elle reste par-dessus tes autres apps.",

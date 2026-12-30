@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/settings/settings-phone-app-section.component.html b/apps/web/src/app/settings/settings-phone-app-section.component.html
+index 5ffa69313..59327a7d4 100644
+--- a/apps/web/src/app/settings/settings-phone-app-section.component.html
++++ b/apps/web/src/app/settings/settings-phone-app-section.component.html
+@@ -8,7 +8,7 @@
+                 <button
+                     type="button"
+                     class="sync-block__line sync-block__action"
+-                    (click)="tell('openBattery')"
++                    
+                     data-test-id="phone-battery"
+                 >
+                     <span class="sync-block__body">
