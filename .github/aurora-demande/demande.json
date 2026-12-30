@@ -1,18 +1,13 @@
 {
- "source": "6379d92abfe13b5fbc273f1f0e54f16ba545ee13",
+ "source": "d9e401ff1d6baa63572d8ae57ffc7fc7cd8f52a8",
  "lots": [
   "commit",
-  "tmdb-match.service.spec.ts",
+  "phone-firebase.spec.ts",
   "e2e.json"
  ],
- "base": "2e3590ac9e978651d408fcf574f2d475ec96c462",
+ "base": "6379d92abfe13b5fbc273f1f0e54f16ba545ee13",
  "copie": null,
  "verts": [
-  {
-   "e2e": "apps/web-e2e/src/tmdb-match.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
   {
    "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
    "sorte": "web",
@@ -21,25 +16,38 @@
  ],
  "fausses": [
   {
-   "id": "sans-trace",
-   "e2e": "apps/web-e2e/src/tmdb-match.e2e.ts",
+   "id": "relecture-depart",
+   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "« Automatique » ôte le choix sans laisser sa trace",
+   "nom": "rien n'est relu à l'ouverture",
    "lieu": {
-    "fichier": "apps/web-e2e/src/tmdb-match.e2e.ts",
-    "de": 267,
-    "a": 274
+    "fichier": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+    "de": 923,
+    "a": 924
+   }
+  },
+  {
+   "id": "geste-reste",
+   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "une catégorie changée au téléphone ne part plus vers la sauvegarde",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+    "de": 898,
+    "a": 903
    }
   }
  ],
  "petits": {
   "verts": [
-   "libs/services/src/lib/tmdb/tmdb-match.service.spec.ts"
+   "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
   ],
   "fausses": [],
   "formes": [
-   "apps/web-e2e/src/tmdb-match.e2e.ts"
+   "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+   "apps/web-e2e/src/phone-firebase.fixture.ts"
   ]
  }
 }
