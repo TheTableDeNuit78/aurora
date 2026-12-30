@@ -1774,6 +1774,8 @@
             },
             "TRAILER": "Trailer",
             "TRAILER_SEARCH": "Look for the trailer on YouTube",
+            "OTHER_PLAYER": "Another player",
+            "OTHER_PLAYER_OPEN": "Play in another player",
             "BAR_FAVORITES": "Favorites",
             "BAR_WATCHED": "Watched",
             "BAR_SEASON_WATCHED": "Season watched",
