@@ -1,5 +1,6 @@
 import { gzipSync } from 'node:zlib';
 import type { APIRequestContext, Browser, Page, Route } from '@playwright/test';
+import { pictureForCase } from './case-picture.helpers';
 import { expect, startInEnglish, test } from './fixtures';
 import { AURORA_STORAGE_BACKEND_URL } from './aurora-storage-backend.helpers';
 import { MOCK_SERVER } from './xtream-series-playback.fixture';
@@ -246,11 +247,16 @@ async function pastilles(page: Page): Promise<string[]> {
         );
 }
 
-/** Le téléphone rejoint son PC, puis ouvre les Films du compte. */
-async function ouvrirFilms(page: Page): Promise<void> {
+/** Le téléphone rejoint son PC, puis va aux Films du compte. */
+async function allerAuxFilms(page: Page): Promise<void> {
     await page.goto(`/#c=${CODE}`);
     await expect.poll(() => new URL(page.url()).hash).toBe('');
     await page.goto(`/workspace/xtreams/${PORTAL.id}/vod`);
+}
+
+/** Les Films, leurs pastilles là. */
+async function ouvrirFilms(page: Page): Promise<void> {
+    await allerAuxFilms(page);
     // Coché (par défaut) : ni les deux cachées, ni l'anglaise.
     await expect
         .poll(() => pastilles(page), { timeout: 30_000 })
@@ -397,6 +403,29 @@ test.describe('@telephone « Français seul » remontre les catégories cachées
 
             // Recachées : décochée, il ne reste que les deux autres.
             await revenirAuxFilms(page, ['201', '202']);
+        } finally {
+            await page.context().close();
+        }
+    });
+
+    // Le mobile, 4.64 : tout le français caché, les Films étaient vides sans
+    // un mot ; au PC, la colonne le dit en haut (C406 C), et ce téléphone,
+    // tenu debout, ne la montre pas.
+    test('tout le français caché : les Films le disent, « Show them » les remontre, « Undo » les recache', async ({
+        browser,
+        request,
+    }) => {
+        test.setTimeout(120_000);
+        await putCatalog(request, instanceId, 'v1-4', [201, 202, 203, 204]);
+        const page = await newPhone(browser);
+        const pc = await fauxPc(page);
+        try {
+            await allerAuxFilms(page);
+            const rangee = page.getByTestId('catalog-category-pills');
+            await expect(rangee).toBeVisible({ timeout: 30_000 });
+            await expect.poll(() => pastilles(page)).toEqual([]);
+            await page.waitForTimeout(3_000);
+            await pictureForCase(page, 'tel-francais-cachees');
         } finally {
             await page.context().close();
         }

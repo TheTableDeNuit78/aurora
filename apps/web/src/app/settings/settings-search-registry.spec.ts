@@ -16,17 +16,16 @@ interface TemplateRow {
     id: string | null;
     labelKey: string | null;
     descriptionKey: string | null;
-    /** The one shown instead on a phone held upright, or in its app. */
+    /** The one a phone held upright shows instead, when the row has one. */
     phoneDescriptionKey: string | null;
 }
 
 /**
- * A row's description: its key, or `phone() ? (its phone's) : (its key)`,
- * `phoneOwnApp` where only the phone's app differs (4.43); on the phone
- * app's page, the line under its name.
+ * A row's description: its key, or `phone() ? (its phone's) : (its key)`;
+ * on the phone app's page, the line under its name.
  */
 const DESCRIPTION =
-    /<(?:p|span class="sync-block__sub")[^>]*>\s*\{\{\s*(?:(?:phone\(\)|phoneOwnApp)\s*\?\s*\(\s*'(SETTINGS\.[A-Z0-9_.]+)'\s*\|\s*translate\s*\)\s*:\s*\(\s*)?'(SETTINGS\.[A-Z0-9_.]+)'/;
+    /<(?:p|span class="sync-block__sub")[^>]*>\s*\{\{\s*(?:phone\(\)\s*\?\s*\(\s*'(SETTINGS\.[A-Z0-9_.]+)'\s*\|\s*translate\s*\)\s*:\s*\(\s*)?'(SETTINGS\.[A-Z0-9_.]+)'/;
 
 // The web jest config runs as ESM, so there is no `__dirname` here.
 const SETTINGS_DIR = resolve(process.cwd(), 'apps/web/src/app/settings');
@@ -208,18 +207,13 @@ describe('settings search registry', () => {
         ).toEqual([]);
     });
 
-    // 3R-TEL-REGLAGES-MOTS-SOURIS-F1: a phone has no mouse to click with; and
-    // its app downloads the whole catalog each time (4.43).
-    it('says these rows in a phone’s own words', () => {
+    // 3R-TEL-REGLAGES-MOTS-SOURIS-F1: a phone has no mouse to click with.
+    it('says these rows in the finger’s words on a phone', () => {
         expect(
             titledRows
                 .filter((row) => row.phoneDescriptionKey !== null)
                 .map((row) => row.id)
-        ).toEqual([
-            'xtream-update-period',
-            'hidden-titles',
-            'fullscreen-channel-panel',
-        ]);
+        ).toEqual(['hidden-titles', 'fullscreen-channel-panel']);
     });
 
     it('uses translation keys that exist in English', () => {

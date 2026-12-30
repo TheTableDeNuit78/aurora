@@ -20,12 +20,9 @@ import {
     normalizeDashboardRailOrder,
     normalizeDashboardRailsSettings,
     normalizeEpgOffsetMinutes,
-    normalizePhoneUpdatePeriod,
     normalizePreferredTrackLanguage,
     normalizeStartPictureFormat,
     normalizeStartupWindowMode,
-    normalizeXtreamUpdatePeriod,
-    phoneApp,
     Settings,
     type StartPictureFormat,
     StartupBehavior,
@@ -154,14 +151,6 @@ export function createSettingsForm(
 export type SettingsForm = ReturnType<typeof createSettingsForm>;
 
 /**
- * The setting « Nouveautés » edits here: the phone app has its own (4.43). The
- * other one is not in the form: a PC's choice, brought by the Firebase backup,
- * neither shows nor counts as changed on the phone, and stays as it is.
- */
-export const updatePeriodSetting = () =>
-    phoneApp() ? 'phoneUpdatePeriod' : 'xtreamUpdatePeriod';
-
-/**
  * « Nouveautés » (3R-NOUVEAUTES-REGLAGE, C369 1 d) beside
  * `createSettingsForm`'s controls: staged, discarded, counted and saved like
  * them (`save`). Outside that form's type, which the page and its sections
@@ -169,23 +158,11 @@ export const updatePeriodSetting = () =>
  */
 export function withXtreamUpdatePeriod(form: SettingsForm): SettingsForm {
     (form as FormGroup).addControl(
-        updatePeriodSetting(),
-        new FormControl<XtreamUpdatePeriod>(phoneApp() ? '24h' : '1h', {
-            nonNullable: true,
-        }),
+        'xtreamUpdatePeriod',
+        new FormControl<XtreamUpdatePeriod>('1h', { nonNullable: true }),
         { emitEvent: false }
     );
     return form;
-}
-
-/** What `withXtreamUpdatePeriod`'s control says, to save. */
-export function chosenUpdatePeriod(
-    form: SettingsForm
-): Pick<Settings, ReturnType<typeof updatePeriodSetting>> {
-    const chosen: unknown = form.get(updatePeriodSetting())?.value;
-    return phoneApp()
-        ? { phoneUpdatePeriod: normalizePhoneUpdatePeriod(chosen) }
-        : { xtreamUpdatePeriod: normalizeXtreamUpdatePeriod(chosen) };
 }
 
 export function applyEpgUrlsToFormArray(

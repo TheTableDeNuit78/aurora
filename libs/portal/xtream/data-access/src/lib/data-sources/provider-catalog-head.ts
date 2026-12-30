@@ -67,18 +67,11 @@ export function asHead(value: unknown): KeptHead | null {
 
 /** The categories of the lists kept on this phone, without their rows (4.35). */
 export async function readProviderCategories(
-    ...lists: Parameters<typeof readProviderHead>
-): Promise<readonly XtreamCategory[] | null> {
-    return (await readProviderHead(...lists))?.categories ?? null;
-}
-
-/** What says when they came. `null`: none, or another provider's. */
-export async function readProviderHead(
     owner: Pick<PwaXtreamDataSource, 'getPlaylist'>,
     store: PwaCatalogStore,
     playlistId: string,
     type: AuroraCatalogType
-): Promise<KeptHead | null> {
+): Promise<readonly XtreamCategory[] | null> {
     const [database, playlist] = await Promise.all([
         store.open?.(),
         owner.getPlaylist(playlistId),
@@ -92,7 +85,9 @@ export async function readProviderHead(
         request.onerror = () => resolve(null);
         request.onsuccess = () => {
             const head = asHead(request.result);
-            resolve(head?.source === sourceOf(playlist) ? head : null);
+            resolve(
+                head?.source === sourceOf(playlist) ? head.categories : null
+            );
         };
     });
 }

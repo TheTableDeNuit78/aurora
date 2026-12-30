@@ -708,7 +708,6 @@
         "XTREAM_UPDATE_PERIOD": "Nouveautés",
         "XTREAM_UPDATE_PERIOD_LABEL": "Recherche des nouveautés",
         "XTREAM_UPDATE_PERIOD_DESCRIPTION": "Combien de fois l'app regarde s'il y a de nouveaux films et séries",
-        "XTREAM_UPDATE_PERIOD_DESCRIPTION_PHONE": "Combien de fois l'app regarde s'il y a de nouveaux films et séries. Elle relit tout ton catalogue à chaque fois : plus souvent, c'est plus de forfait et de batterie.",
         "XTREAM_UPDATE_PERIOD_1H": "Toutes les heures",
         "XTREAM_UPDATE_PERIOD_6H": "Toutes les 6 h",
         "XTREAM_UPDATE_PERIOD_12H": "Toutes les 12 h",
