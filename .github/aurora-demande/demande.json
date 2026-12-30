@@ -1,71 +1,71 @@
 {
- "source": "24121c48964a905c30df4cd6b913c8049173aa42",
+ "source": "abd858b0d1cc839b67ea64de377f53024f9db51f",
  "lots": [
   "commit",
   "petits.json",
   "mesure-e2e.json"
  ],
- "base": "8b0ca59d07e38ef562c5b306a160f6d472e58789",
+ "base": "f3ca571143e327b5744c690d65f5dde268a1e6ee",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-defile-molette-normal-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-lecture-normal-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
     "sonde-mesures.png",
-    "defile-planche.png"
+    "lecture-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-defile-molette-normal-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-lecture-normal-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
    "images": [
     "sonde-mesures.png",
-    "defile-planche.png"
+    "lecture-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-defile-molette-normal-3.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-lecture-normal-3.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 3,
    "images": [
     "sonde-mesures.png",
-    "defile-planche.png"
+    "lecture-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-defile-molette-normal-4.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-lecture-normal-4.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 4,
    "images": [
     "sonde-mesures.png",
-    "defile-planche.png"
+    "lecture-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-defile-molette-normal-5.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-lecture-normal-5.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 5,
    "images": [
     "sonde-mesures.png",
-    "defile-planche.png"
+    "lecture-planche.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-defile-molette-normal-6.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f4-lecture-normal-6.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 6,
    "images": [
     "sonde-mesures.png",
-    "defile-planche.png"
+    "lecture-planche.png"
    ]
   }
  ],

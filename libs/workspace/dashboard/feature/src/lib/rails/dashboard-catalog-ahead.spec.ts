@@ -153,6 +153,25 @@ describe('Films, Séries and Direct read ahead from the home page', () => {
         expect(readAhead).not.toHaveBeenCalled();
     });
 
+    it('reads nothing ahead in the phone app, though its database could (4.73)', async () => {
+        const phone = globalThis as { AuroraPhone?: unknown };
+        phone.AuroraPhone = { tell: jest.fn() };
+        try {
+            home.destroy();
+            home = createEnvironmentInjector(
+                [],
+                TestBed.inject(EnvironmentInjector)
+            );
+            runInInjectionContext(home, () => injectCatalogReadAhead(ready));
+            ready.set(true);
+            await rest();
+            expect(readAhead).not.toHaveBeenCalled();
+            expect(prepare).not.toHaveBeenCalled();
+        } finally {
+            delete phone.AuroraPhone;
+        }
+    });
+
     it('stops at the click: the page left asks for no other list', async () => {
         ready.set(true);
         TestBed.tick();

@@ -172,7 +172,7 @@ function run(args, codes = {}, ceilings = CEILINGS, given = {}) {
         fs.writeFileSync(
             path.join(speed, 'check-speed-locks.mjs'),
             `import fs from 'node:fs';\nconst p = process.argv[4] ?? '';\n` +
-                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('fiches-rouvertes-ceilings-f2.json') ? 'juge-rouvertes' : p.endsWith('m3u-ceilings-f8.json') ? 'juge-m3u' : p.endsWith('telephone-ceilings-f8.json') ? 'juge-telephone' : p.endsWith('direct-guide-ceilings-f5.json') ? 'juge-direct' : p.endsWith('lecteur-ceilings-f5.json') ? 'juge-lecteur' : p.endsWith('cadre-ceilings-f6.json') ? 'juge-cadre' : p.endsWith('colonne-ceilings-f6.json') ? 'juge-colonne' : p.endsWith('chaine-ceilings-f5.json') ? 'juge-chaine' : p.endsWith('defile-ceilings-f3.json') ? 'juge-defile' : p.endsWith('/ts-ceilings-f3.json') ? 'juge-ts' : p.endsWith('premier-clic-ceilings-f3.json') ? 'juge-premier-clic' : p.endsWith('programmes-ceilings-f2.json') ? 'juge-programmes' : p.endsWith('chargement-ceilings-f1.json') ? 'juge-chargement' : /(gestes-[^-]+|direct-abord|hors-accueil|lancement-serveur|pages|vitrine|fiches|vu|lecture|telechargement|places|listes|molette)-ceilings/.test(p) ? 'juge-' + /(listes|molette|gestes-[^-]+|direct-abord|hors-accueil|lancement-serveur|pages|vitrine|fiches|vu|lecture|telechargement|places)-ceilings/.exec(p)[1] : p.endsWith('cachee-ceilings-f3.json') ? 'juge-cachee' : p ? 'juge-series' : 'juge-ecrans';\n` +
+                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('fiches-rouvertes-ceilings-f2.json') ? 'juge-rouvertes' : p.endsWith('m3u-ceilings-f8.json') ? 'juge-m3u' : p.endsWith('telephone-ceilings-f8.json') ? 'juge-telephone' : p.endsWith('direct-guide-ceilings-f5.json') ? 'juge-direct' : p.endsWith('lecteur-ceilings-f5.json') ? 'juge-lecteur' : p.endsWith('cadre-ceilings-f6.json') ? 'juge-cadre' : p.endsWith('colonne-ceilings-f6.json') ? 'juge-colonne' : p.endsWith('chaine-ceilings-f5.json') ? 'juge-chaine' : p.endsWith('defile-ceilings-f3.json') ? 'juge-defile' : p.endsWith('/ts-ceilings-f3.json') ? 'juge-ts' : p.endsWith('premier-clic-ceilings-f3.json') ? 'juge-premier-clic' : p.endsWith('programmes-ceilings-f2.json') ? 'juge-programmes' : p.endsWith('chargement-ceilings-f1.json') ? 'juge-chargement' : /(gestes-[^-]+|direct-abord|hors-accueil|lancement-serveur|lancement|pages|vitrine|fiches|vu|lecture|telechargement|places|listes|molette)-ceilings/.test(p) ? 'juge-' + /(listes|molette|gestes-[^-]+|direct-abord|hors-accueil|lancement-serveur|lancement|pages|vitrine|fiches|vu|lecture|telechargement|places)-ceilings/.exec(p)[1] : p.endsWith('cachee-ceilings-f3.json') ? 'juge-cachee' : p ? 'juge-series' : 'juge-ecrans';\n` +
                 `fs.appendFileSync(process.env.TRACE, nom + '\\n');\n` +
                 `fs.appendFileSync(process.env.TRACE + '.ceilings', 'juge ' + (process.argv.slice(4).map((f) => f.split(/[\\\\/]/).pop()).join(',') || 'all') + '\\n');\n` +
                 `process.exit((${JSON.stringify(codes)})[nom] || 0);\n`
@@ -250,6 +250,17 @@ test('with --parties, only the parts asked for run', () => {
     assert.deepEqual(programmes.ran, PROGRAMMES, programmes.out);
     const chargement = run(['--parties=chargement']);
     assert.deepEqual(chargement.ran, LOADED, chargement.out);
+    // The launch alone: Live first, so that its witness is there, and no pass with the animations
+    const launch = (codes) =>
+        run(['--parties=lancement'], codes, ['lancement-ceilings-f1.json']);
+    const lancement = launch();
+    assert.deepEqual(
+        lancement.ran,
+        [...Array(3).fill('passage-abord-1-lancement'), 'juge-lancement'],
+        lancement.out
+    );
+    assert.equal(launch({ 'juge-lancement': 1 }).code, 1);
+    assert.equal(launch({ passage: 1 }).code, 4);
 });
 
 // Window 2, 28 Dec 2026: « the app before », asked for by its exe from the new code's copy, was the new code once more, and nothing said so.
@@ -468,6 +479,7 @@ test('a part without its ceilings says so, measures nothing and holds no other p
         'programmes',
         'chargement',
         'ouverture',
+        'lancement',
     ]) {
         const r = run([`--parties=import,${part}`], { import: 1 }, []);
         assert.deepEqual(r.ran, ['import'], r.out);

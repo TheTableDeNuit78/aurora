@@ -2,6 +2,7 @@ import { Signal, computed, linkedSignal } from '@angular/core';
 import type {
     PlayerChannelZapDirection,
     PlayerChannelZapHost,
+    PlayerChannelZapTarget,
 } from './player-channel-zap';
 import type {
     PlayerControlsState,
@@ -9,10 +10,13 @@ import type {
 } from './player-controls.model';
 import { isTouchPhone } from './touch-phone';
 
-/** What the buttons read of the player controls, each time they need it. */
+/**
+ * What the buttons read of the player controls, or of the error card that
+ * stands in for them, each time they need it.
+ */
 export interface ChannelButtonsControls {
     readonly channelZap: PlayerChannelZapHost | null;
-    readonly state: Signal<PlayerControlsState>;
+    readonly state: Signal<Pick<PlayerControlsState, 'isLive'>>;
     readonly mediaTitle: Signal<PlayerMediaTitle | null>;
     readonly controlsAreVisible: Signal<boolean>;
     reveal(): void;
@@ -54,5 +58,17 @@ export class ControlsChannelButtons {
         if (!this.controls.channelZap?.zapChannel(direction)) {
             this.alone.set(true);
         }
+    }
+
+    /** Where a finger that slides would go, before it lifts (C720 A). */
+    target(
+        direction: PlayerChannelZapDirection
+    ): PlayerChannelZapTarget | null {
+        return this.controls.channelZap?.zapTarget?.(direction) ?? null;
+    }
+
+    /** A finger slides towards another channel; false: it changed nothing. */
+    aims(aims: boolean): void {
+        this.controls.channelZap?.zapAims?.(aims);
     }
 }

@@ -1,8 +1,24 @@
 // The column's short word on its French categories, all hidden (C406 C).
+@use '../../../../../../../ui/styles/touch-zone';
+
 :host {
     display: block;
     // The column is a flex column whose list scrolls: the word keeps its height.
     flex-shrink: 0;
+}
+
+// Under the pills of Films' page, on a phone held upright (4.64): a line of
+// its own, gone when it says nothing — an empty one would cost the row's gap.
+:host(.is-on-page) {
+    flex: 1 0 100%;
+
+    .french-hidden-notice {
+        margin: 0;
+    }
+}
+
+:host(.is-on-page.is-silent) {
+    display: none;
 }
 
 .french-hidden-notice {
@@ -39,5 +55,10 @@
     &:disabled {
         cursor: progress;
         opacity: 0.6;
+    }
+
+    @media (pointer: coarse) {
+        position: relative;
+        @include touch-zone.zone;
     }
 }

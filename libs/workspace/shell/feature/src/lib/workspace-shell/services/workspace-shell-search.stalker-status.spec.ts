@@ -6,7 +6,7 @@ import { StalkerStore } from '@iptvnator/portal/stalker/data-access';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { parseWorkspaceShellRoute } from '@iptvnator/workspace/shell/util';
-import { SettingsSearchService } from '@iptvnator/workspace/shell/util/settings-search';
+import { SettingsRevealService } from '@iptvnator/workspace/shell/util/settings-reveal';
 import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
 import { WorkspaceShellSearchSyncService } from './workspace-shell-search-sync.service';
 import { WorkspaceShellSearchService } from './workspace-shell-search.service';
@@ -46,7 +46,7 @@ describe('WorkspaceShellSearchService Stalker search status', () => {
                         appliedSearchQuery: signal('news'),
                     },
                 },
-                { provide: SettingsSearchService, useValue: {} },
+                { provide: SettingsRevealService, useValue: {} },
             ],
         });
         translate = TestBed.inject(TranslateService);

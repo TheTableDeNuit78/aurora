@@ -117,7 +117,7 @@ export class AccountPosterComponent {
     readonly others = input<readonly PlaylistMeta[]>([]);
     /** Préparer re-imports the catalogue; IPTVnator offers it for Xtream accounts. */
     readonly canPrepare = input(false);
-    /** Idea 159: his things are on this PC, where one account can take them from another. */
+    /** Idea 159: his things are on this PC, or this phone, where one account can take them from another. */
     readonly canTakeOver = input(false);
     /** A refresh, an import or a delete holds the account: Préparer and the bin wait. */
     readonly busy = input(false);

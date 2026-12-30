@@ -84,6 +84,7 @@ import { VodDetailsSelectionService } from './vod-details-selection.service';
 import { VodDetailsSimilarService } from './vod-details-similar.service';
 import { VodMultiSourceHostService } from './vod-multi-source-host.service';
 import { createSheetTitleLists } from '../xtream-title-lists';
+import { OtherPlayerService } from '../other-player/other-player.service';
 
 @Component({
     templateUrl: './vod-details-route.component.html',
@@ -296,6 +297,8 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     /** C228 d: « Sur la télé », in the desktop app only. */
     private readonly tv = inject(VodDetailsTvCastService);
     readonly tvCast = this.tv.tvCast;
+    /** « Lire dans un autre lecteur » (Hugo, 29 Dec 2026 at 16:27). */
+    readonly otherPlayer = inject(OtherPlayerService);
 
     readonly hasPlaybackPosition = this.msUi.hasPlaybackPosition;
 
@@ -540,7 +543,13 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     }
 
     openTrailer(): void {
-        this.hero.openTrailer();
+        const date = this.shownVodInfo()?.releasedate;
+        const fallback = this.fallbackView();
+        this.hero.openTrailer(
+            this.sheetHeading()?.title ??
+                (fallback && this.hero.heading(fallback.title).title),
+            detailYearLabel(date) ?? fallback?.year
+        );
     }
 
     openActor(member: TmdbEnrichedCastMember): void {
@@ -630,6 +639,10 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     /** C228 d: Hugo's click on « Sur la télé » — nothing leaves without it. */
     async sendToTv(vodItem: XtreamVodDetails | null): Promise<void> {
         await this.tv.sendToTv(vodItem);
+    }
+
+    openInOtherPlayer(vodItem: XtreamVodDetails | null): Promise<boolean> {
+        return this.playback.openInOtherPlayer(vodItem);
     }
 
     /** C141 a: « Lire » before the detail — it starts once the detail is in. */

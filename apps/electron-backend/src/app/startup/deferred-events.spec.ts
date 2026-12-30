@@ -96,6 +96,9 @@ jest.mock('../events/connectivity-guard.events', () => ({
 jest.mock('../events/error-report.events', () => ({
     registerErrorReportHandlers: jest.fn(),
 }));
+jest.mock('../events/other-player.events', () => ({
+    registerOtherPlayerHandlers: jest.fn(),
+}));
 jest.mock('../events/pc-library.events', () => ({
     registerPcLibraryEvents: jest.fn(),
     setPcLibraryWindow: jest.fn(),
@@ -217,6 +220,11 @@ describe('deferred startup without automatic updates', () => {
             // eslint-disable-next-line @typescript-eslint/no-require-imports
         } = require('../events/error-report.events');
         expect(registerErrorReportHandlers).toHaveBeenCalledTimes(1);
+        const {
+            registerOtherPlayerHandlers,
+            // eslint-disable-next-line @typescript-eslint/no-require-imports
+        } = require('../events/other-player.events');
+        expect(registerOtherPlayerHandlers).toHaveBeenCalledTimes(1);
         const {
             registerPcLibraryEvents,
             // eslint-disable-next-line @typescript-eslint/no-require-imports

@@ -5,6 +5,7 @@ import {
     type EnvironmentProviders,
 } from '@angular/core';
 import type { WaitedSearchesAfterUpdate } from '@iptvnator/portal/shared/util/tokens';
+import type { PhoneArrivalsCheck } from '@iptvnator/portal/xtream/data-access';
 
 /**
  * 3R-TEL-CATALOGUE: the gate of `PWA_CATALOG_RELOAD_GATE` (given in
@@ -36,6 +37,21 @@ export function waitedSearchesAfterUpdate(): WaitedSearchesAfterUpdate {
                 arrivals.sayUpdateArrivals(injector, playlistId, outcome, shown)
             )
             .catch(() => undefined);
+}
+
+/**
+ * The mobile app, 4.47: what it calls once the lists it updates itself came
+ * (`PHONE_ARRIVALS`, given in `app.config.ts`), from the same arrivals, loaded
+ * then (never at the launch). Made in an injection context.
+ */
+export function phoneArrivals(): PhoneArrivalsCheck {
+    const injector = inject(EnvironmentInjector);
+    return async (news, kept, byNight) => {
+        const arrivals = await import('./xtream-phone-arrivals');
+        await injector
+            .get(arrivals.PhoneArrivalsService)
+            .check(news, kept, byNight);
+    };
 }
 
 /**

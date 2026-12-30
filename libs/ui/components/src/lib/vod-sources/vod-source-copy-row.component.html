@@ -32,15 +32,19 @@
     </div>
 
     <div class="copy-row__actions">
-        <button
-            type="button"
-            class="copy-row__action copy-row__action--quiet"
-            (click)="onCheck($event)"
-            [matTooltip]="'PORTALS.MULTI_SOURCE.CHECK_TOOLTIP' | translate"
-            [attr.aria-label]="'PORTALS.MULTI_SOURCE.CHECK_TOOLTIP' | translate"
-        >
-            {{ 'PORTALS.MULTI_SOURCE.CHECK' | translate }}
-        </button>
+        @if (ahead?.canCheck !== false) {
+            <button
+                type="button"
+                class="copy-row__action copy-row__action--quiet"
+                (click)="onCheck($event)"
+                [matTooltip]="'PORTALS.MULTI_SOURCE.CHECK_TOOLTIP' | translate"
+                [attr.aria-label]="
+                    'PORTALS.MULTI_SOURCE.CHECK_TOOLTIP' | translate
+                "
+            >
+                {{ 'PORTALS.MULTI_SOURCE.CHECK' | translate }}
+            </button>
+        }
         <button
             type="button"
             class="copy-row__action copy-row__action--play"

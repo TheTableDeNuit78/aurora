@@ -1,0 +1,634 @@
+package fr.aurora.telephone.backend;
+
+import static fr.aurora.telephone.backend.TestMain.assertEquals;
+import static fr.aurora.telephone.backend.TestMain.assertTrue;
+
+import com.sun.net.httpserver.Headers;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.URL;
+import java.net.URLConnection;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+
+/** The films asked for on the phone: one at a time, in his order, and none is lost whatever happens to the app. */
+public class FilmDownloadsTest {
+    private static final int SIZE = 1_000_000;
+    /** Where the provider holds each film until the test lets it finish. */
+    private static final int HALF = 600_000;
+    private static final String AGAIN = " bytes=" + (HALF - FilmDownload.COMPARED) + "-";
+    private static final String WAITS = "DOWNLOAD_WAITS_FOR_PLACE";
+
+    public void testTenFilmsComeOneAtATimeInTheirOrder() throws Exception {
+        try (Bench bench = new Bench()) {
+            bench.refused = 3;
+            bench.films.watches(Arrays.asList("one"));
+            long[] ids = new long[11];
+            for (int film = 1; film <= 10; film++) ids[film] = bench.ask(film);
+            assertEquals("each needs a thread", 10, bench.films.missing());
+            bench.carryAll();
+            assertEquals("each has one", 0, bench.films.missing());
+            bench.until("they wait for their turn", () -> bench.threads(Thread.State.WAITING) == 10);
+            assertEquals("none comes while he watches", 0, bench.asked.size());
+            assertEquals("and it is said", WAITS, bench.film(ids[1]).get("errorMessage"));
+
+            bench.films.watches(Collections.emptyList());
+            List<String> order = new ArrayList<>();
+            for (int film = 1; film <= 10; film++) {
+                bench.finish(film);
+                order.add("" + film);
+            }
+            bench.until("all are over", () -> bench.count("queued") + bench.count("downloading") == 0);
+            assertEquals("in their order", order, bench.asked);
+            assertEquals("never two at once", 1, bench.most);
+            assertEquals("the third is refused", "failed", bench.status(ids[3]));
+            assertEquals("and says it", "DOWNLOAD_REFUSED (403)", bench.film(ids[3]).get("errorMessage"));
+            for (int film = 1; film <= 10; film++) if (film != 3) bench.isWhole(film, ids[film]);
+            bench.until("no thread is kept", () -> bench.threads(Thread.State.TERMINATED) == 10);
+        }
+    }
+
+    public void testPausedCanceledOrRemovedItMakesWay() throws Exception {
+        try (Bench bench = new Bench()) {
+            long one = bench.ask(1);
+            long two = bench.ask(2);
+            long three = bench.ask(3);
+            long four = bench.ask(4);
+            bench.carryAll();
+            bench.isHalfway(one);
+            bench.films.pause(one);
+            bench.isHalfway(two);
+            assertEquals("paused", "paused", bench.status(one));
+            assertEquals("what came is here", (long) HALF, bench.film(one).get("bytesDownloaded"));
+            assertEquals("of its whole size", (long) SIZE, bench.film(one).get("totalBytes"));
+
+            bench.films.cancel(two);
+            bench.isHalfway(three);
+            assertEquals("canceled", "canceled", bench.status(two));
+            assertEquals("nothing of it is left", Arrays.asList("card.json"), names(bench.folder(two)));
+
+            bench.films.resume(one);
+            bench.carryAll();
+            bench.films.remove(three);
+            assertEquals("out of the list at once", null, bench.film(three));
+            bench.until("its film goes with it", () -> names(bench.root).equals(Arrays.asList("" + one, "" + two, "" + four)));
+            for (int film = 1; film <= 4; film++) bench.finish(film);
+            bench.until("the last one is here", () -> bench.status(four).equals("completed"));
+            assertEquals("each in its turn, from where it was", Arrays.asList("1", "2", "3", "1" + AGAIN, "4"), bench.asked);
+            bench.isWhole(1, one);
+
+            bench.films.remove(one);
+            assertEquals("a whole film goes too", Arrays.asList("" + two, "" + four), names(bench.root));
+            assertEquals("out of the list", null, bench.film(one));
+            assertEquals("asked again, the same line", two, bench.ask(2));
+            bench.carryAll();
+            bench.until("it is here", () -> bench.status(two).equals("completed"));
+            bench.isWhole(2, two);
+        }
+    }
+
+    public void testTheAppKilledTheyGoOnFromWhereTheyWere() throws Exception {
+        try (Bench bench = new Bench()) {
+            bench.refused = 5;
+            long four = bench.ask(4);
+            long five = bench.ask(5);
+            bench.finish(4);
+            bench.carryAll();
+            bench.until("one is refused", () -> bench.status(five).equals("failed"));
+            long one = bench.ask(1);
+            long two = bench.ask(2);
+            long three = bench.ask(3);
+            bench.films.pause(three);
+            bench.carryAll();
+            bench.isHalfway(one);
+
+            bench.isKilled();
+            assertEquals("the one that came", "queued", bench.status(one));
+            assertEquals("what came is here", (long) HALF, bench.film(one).get("bytesDownloaded"));
+            assertEquals("of its whole size", (long) SIZE, bench.film(one).get("totalBytes"));
+            assertEquals("paused", "paused", bench.status(three));
+            assertEquals("whole", "available", bench.film(four).get("fileAvailability"));
+            assertEquals("refused", "DOWNLOAD_REFUSED (403)", bench.film(five).get("errorMessage"));
+            assertEquals("as it was asked", "Film 5", bench.film(five).get("title"));
+            assertEquals("in the same order", Arrays.asList(one, two, three), bench.order());
+            assertEquals("those that are not paused need a thread", 2, bench.films.missing());
+
+            bench.finish(1);
+            bench.finish(2);
+            bench.carryAll();
+            bench.until("both are here", () -> bench.status(two).equals("completed"));
+            assertEquals("from where it was", Arrays.asList("1" + AGAIN, "2"), bench.asked);
+            bench.isWhole(1, one);
+
+            // Whole, and killed before its card said it; another one was being erased.
+            File card = new File(bench.folder(one), "card.json");
+            write(card, new String(Files.readAllBytes(card.toPath()), StandardCharsets.UTF_8).replace("\"completed\"", "\"downloading\""));
+            assertTrue("a film half erased", new File(bench.root, "12.gone").mkdir());
+            write(new File(bench.root, "12.gone/Film.mkv.part"), "?");
+            bench.isKilled();
+            assertEquals("told by its file", "completed", bench.status(one));
+            assertTrue("erased for good", !names(bench.root).contains("12.gone"));
+        }
+    }
+
+    public void testACardLostLosesNoFilm() throws Exception {
+        try (Bench bench = new Bench()) {
+            long one = bench.ask(1);
+            long two = bench.ask(2);
+            bench.finish(1);
+            bench.carryAll();
+            bench.isHalfway(two);
+            bench.isKilled();
+            assertTrue("a card lost", new File(bench.folder(one), "card.json").delete());
+            write(new File(bench.folder(two), "card.json"), "{\"name\":");
+            assertTrue("a film of which nothing is left", new File(bench.root, "77").mkdir());
+
+            bench.isKilled();
+            assertEquals("its title", "Film 1", bench.film(one).get("title"));
+            assertEquals("to be watched", "available", bench.film(one).get("fileAvailability"));
+            assertEquals("the title of the other", "Film 2", bench.film(two).get("title"));
+            assertEquals("not whole", "failed", bench.status(two));
+            assertEquals("what came is here", (long) HALF, bench.film(two).get("bytesDownloaded"));
+            assertEquals("nobody knows its address", false, bench.films.retry(two).get("success"));
+            bench.films.remove(two);
+            assertEquals("the whole one only", Arrays.asList("" + one), names(bench.root));
+        }
+    }
+
+    public void testAFilmAskedAgainIsNotThereTwice() throws Exception {
+        try (Bench bench = new Bench()) {
+            long one = bench.ask(1);
+            assertEquals("it waits already", "already-in-progress", bench.start(1, "one", "one").get("reason"));
+            assertTrue("the same number in another account", !bench.start(1, "two", "two").get("id").equals(one));
+            bench.finish(1);
+            bench.carryAll();
+            bench.until("both are here", () -> bench.count("completed") == 2);
+            Map<String, Object> known = bench.start(1, "one", "one");
+            assertEquals("it is here already", "already-downloaded", known.get("reason"));
+            assertEquals("that one", one, known.get("id"));
+
+            assertTrue("its file gone", new File(bench.folder(one), "Film 1.mkv").delete());
+            assertEquals("it is said", "missing", bench.film(one).get("fileAvailability"));
+            assertEquals("the same line", one, bench.ask(1));
+            bench.carryAll();
+            bench.until("here again", () -> bench.status(one).equals("completed"));
+            bench.isWhole(1, one);
+        }
+    }
+
+    public void testRefusedItGoesOnAtItsNewAddress() throws Exception {
+        try (Bench bench = new Bench()) {
+            long one = bench.ask(1);
+            bench.carryAll();
+            bench.isHalfway(one);
+            bench.films.pause(one);
+            bench.refused = 1;
+            bench.films.resume(one);
+            bench.until("refused", () -> {
+                bench.carryAll();
+                return bench.status(one).equals("failed");
+            });
+            assertEquals("what came is here", (long) HALF, bench.film(one).get("bytesDownloaded"));
+            bench.refused = 0;
+            bench.asked.clear();
+            assertEquals("the same line", one, bench.start(1, "one", "elsewhere").get("id"));
+            bench.finish(1);
+            bench.carryAll();
+            bench.until("it is here", () -> bench.status(one).equals("completed"));
+            assertEquals("from where it was", Arrays.asList("1" + AGAIN), bench.asked);
+            assertEquals("at its new address", "/elsewhere/1.mkv", bench.lastPath);
+            assertEquals("no reason left", null, bench.film(one).get("errorMessage"));
+            bench.isWhole(1, one);
+        }
+    }
+
+    public void testWhatHeWatchesComesFirst() throws Exception {
+        try (Bench bench = new Bench()) {
+            long one = bench.ask(1);
+            long other = (Long) bench.start(2, "two", "two").get("id");
+            bench.carryAll();
+            bench.isHalfway(one);
+            bench.films.watches(Arrays.asList("one"));
+            bench.isHalfway(other);
+            assertEquals("it gave its place", "queued", bench.status(one));
+            assertEquals("and says why", WAITS, bench.film(one).get("errorMessage"));
+            bench.films.watches(Collections.emptyList());
+            assertEquals("its turn will come", null, bench.film(one).get("errorMessage"));
+            assertEquals("the other one is not cut for it", "downloading", bench.status(other));
+            bench.finish(1);
+            bench.finish(2);
+            bench.until("both are here", () -> bench.count("completed") == 2);
+            assertEquals("from where it was", Arrays.asList("1", "2", "1" + AGAIN), bench.asked);
+            bench.isWhole(1, one);
+        }
+    }
+
+    public void testHisOrderIsKept() throws Exception {
+        try (Bench bench = new Bench()) {
+            long one = bench.ask(1);
+            long two = bench.ask(2);
+            long three = bench.ask(3);
+            long four = bench.ask(4);
+            // A single thread for all of them: the phone gives no more than it likes, his order holds all the same.
+            bench.carry();
+            bench.isHalfway(one);
+            assertEquals("at once", null, bench.films.move(three, "first", 0).get("startsAfterActive"));
+            bench.isHalfway(three);
+            assertEquals("the one it cut is next", Arrays.asList(three, one, two, four), bench.order());
+            bench.films.move(four, "before", two);
+            assertEquals("before", Arrays.asList(three, one, four, two), bench.order());
+            bench.films.move(one, "after", two);
+            assertEquals("after", Arrays.asList(three, four, two, one), bench.order());
+            assertEquals("not before the one that comes", false, bench.films.move(two, "before", three).get("success"));
+            assertEquals("nor next to nothing", false, bench.films.move(two, "after", 12).get("success"));
+            assertEquals("the app killed, the same", Arrays.asList(three, four, two, one), order(bench.copy()));
+
+            // From now on, a film cut comes from its start again.
+            bench.resumes = false;
+            bench.finish(3);
+            bench.isHalfway(four);
+            assertEquals("it lets it finish", true, bench.films.move(one, "first", 0).get("startsAfterActive"));
+            assertEquals("right behind", Arrays.asList(four, one, two), bench.order());
+            bench.films.pause(two);
+            bench.films.move(two, "first", 0);
+            assertEquals("a paused one goes on", "queued", bench.status(two));
+            assertEquals("in front", Arrays.asList(four, two, one), bench.order());
+            bench.finish(1);
+            bench.finish(2);
+            bench.finish(4);
+            bench.until("all are here", () -> bench.count("completed") == 4);
+            assertEquals("as he said", Arrays.asList("1", "3", "4", "2", "1" + AGAIN), bench.asked);
+            bench.isWhole(1, one);
+        }
+    }
+
+    public void testAThreadTakenBackTheFilmsStayInTheQueue() throws Exception {
+        try (Bench bench = new Bench()) {
+            long one = bench.ask(1);
+            long two = bench.ask(2);
+            Object first = bench.carry();
+            bench.isHalfway(one);
+            Object second = bench.carry();
+            bench.films.dismiss(first);
+            bench.until("the other thread takes it", () -> bench.asked.size() == 2);
+            bench.films.dismiss(second);
+            bench.until("nobody brings it", () -> bench.status(one).equals("queued"));
+            assertEquals("both need a thread again", 2, bench.films.missing());
+
+            bench.carry();
+            bench.until("a new thread takes it", () -> bench.asked.size() == 3);
+            bench.films.pauseAll();
+            assertEquals("the one that waited too", Arrays.asList("paused", "paused"), Arrays.asList(bench.status(one), bench.status(two)));
+            assertEquals("a paused film needs no thread", 0, bench.films.missing());
+            // Taken up before the thread that brought it has left, or after.
+            bench.films.resume(one);
+            bench.films.resume(two);
+            bench.finish(1);
+            bench.until("the first is here", () -> {
+                bench.carryAll();
+                return bench.status(one).equals("completed");
+            });
+            bench.finish(2);
+            bench.until("both are here", () -> bench.count("completed") == 2);
+            assertEquals("each time from where it was", Arrays.asList("1", "1" + AGAIN, "1" + AGAIN, "1" + AGAIN, "2"), bench.asked);
+            bench.isWhole(1, one);
+            bench.isWhole(2, two);
+        }
+    }
+
+    public void testAFullPhoneSaysHowMuchItNeeds() throws Exception {
+        try (Bench bench = new Bench()) {
+            bench.free = 1000;
+            long one = bench.ask(1);
+            bench.carryAll();
+            bench.until("no room", () -> bench.status(one).equals("failed"));
+            assertEquals("what it needs", "DOWNLOAD_DISK_FULL (" + (SIZE + FilmDownload.LEFT_FREE) + ")", bench.film(one).get("errorMessage"));
+            bench.free = Long.MAX_VALUE;
+            bench.films.retry(one);
+            bench.finish(1);
+            bench.carryAll();
+            bench.until("it is here", () -> bench.status(one).equals("completed"));
+            bench.isWhole(1, one);
+        }
+    }
+
+    public void testThePageAsksInItsOwnWords() throws Exception {
+        try (Bench bench = new Bench()) {
+            FilmOrders orders = new FilmOrders(() -> bench.films);
+            long[] ids = new long[3];
+            for (int film = 1; film <= 2; film++) {
+                Map<?, ?> said = said(orders, "\"start\",\"film\":" + Json.write(bench.request(film, "one", "one")));
+                assertEquals("film " + film + " is taken: " + said, true, said.get("success"));
+                ids[film] = ((Number) said.get("id")).longValue();
+            }
+            List<?> films = (List<?>) said(orders, "\"list\"").get("films");
+            assertEquals("both are in the list", 2, films.size());
+            assertEquals("as they were asked", "Film 1", ((Map<?, ?>) films.get(0)).get("title"));
+
+            String second = "\"id\":" + ids[2];
+            assertEquals("moved", true, said(orders, "\"move\"," + second + ",\"position\":\"before\",\"target\":" + ids[1]).get("success"));
+            assertEquals("before the first", Arrays.asList(ids[2], ids[1]), bench.order());
+            said(orders, "\"pause\"," + second);
+            assertEquals("paused", "paused", bench.status(ids[2]));
+            said(orders, "\"resume\"," + second);
+            assertEquals("taken up", "queued", bench.status(ids[2]));
+            said(orders, "\"cancel\"," + second);
+            assertEquals("canceled", "canceled", bench.status(ids[2]));
+            said(orders, "\"retry\"," + second);
+            assertEquals("asked again", "queued", bench.status(ids[2]));
+            said(orders, "\"remove\"," + second);
+            assertEquals("out of the list", null, bench.film(ids[2]));
+            assertEquals("no film has this number", false, said(orders, "\"pause\"," + second).get("success"));
+            said(orders, "\"watches\",\"accounts\":[\"one\"]");
+            assertEquals("he watches", WAITS, bench.film(ids[1]).get("errorMessage"));
+            said(orders, "\"watches\",\"accounts\":[]");
+            assertEquals("he has stopped", null, bench.film(ids[1]).get("errorMessage"));
+
+            for (String wrong : new String[] {null, "", "null", "[]", "{", "{}", "{\"do\":\"dance\"}", "{\"do\":\"start\"}", "{\"do\":\"start\",\"film\":1}",
+                "{\"do\":\"move\",\"id\":1,\"position\":\"last\"}", "{\"do\":\"watches\",\"accounts\":\"one\"}"}) {
+                assertEquals("not an order: " + wrong, 400, orders.answer(wrong).status);
+            }
+
+            bench.finish(1);
+            bench.carryAll();
+            bench.until("it is here", () -> bench.status(ids[1]).equals("completed"));
+            assertEquals("by the network the phone gave", 1, bench.opened);
+        }
+    }
+
+    /** What the page is answered: {@code {"do":} is before, a brace after. */
+    private static Map<?, ?> said(FilmOrders orders, String order) throws IOException {
+        WebBackend.Response said = orders.answer("{\"do\":" + order + "}");
+        assertEquals(order, 200, said.status);
+        return (Map<?, ?>) Json.parse(new String(said.openBody().readAllBytes(), StandardCharsets.UTF_8));
+    }
+
+    public void testItsNameIsOneThePhoneTakes() {
+        assertEquals("no folder in it", "A_B_ _C__.mkv", FilmDownloads.nameOf(" A/B: \"C\"? ", "http://a.b/movie/u/p/1.MKV?token=1.php"));
+        assertEquals("no film says .php", "A.mp4", FilmDownloads.nameOf("A", "http://a.b/movie.php?id=1"));
+        assertEquals("nothing", "_.ts", FilmDownloads.nameOf(" ", "http://a.b/1.ts"));
+        String accents = new String(new char[300]).replace((char) 0, (char) 233);
+        assertEquals("two bytes each", 100 + 4, FilmDownloads.nameOf(accents, "http://a.b/1.mkv").length());
+    }
+
+    private static byte[] bytes(int film) {
+        byte[] bytes = new byte[SIZE];
+        new Random(film).nextBytes(bytes);
+        return bytes;
+    }
+
+    private static List<String> names(File folder) {
+        String[] names = folder.list();
+        Arrays.sort(names);
+        return Arrays.asList(names);
+    }
+
+    private static void write(File file, String text) throws IOException {
+        Files.write(file.toPath(), text.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** Those in the queue, as the list places them. */
+    private static List<Long> order(FilmDownloads films) {
+        TreeMap<Integer, Long> order = new TreeMap<>();
+        for (Map<String, Object> film : films.list()) {
+            if (film.get("queuePosition") != null) order.put((Integer) film.get("queuePosition"), (Long) film.get("id"));
+        }
+        return new ArrayList<>(order.values());
+    }
+
+    private interface Check {
+        boolean holds() throws Exception;
+    }
+
+    /** A phone, and a provider that holds each film at its half. */
+    private static final class Bench implements AutoCloseable, FilmDownloads.Phone {
+        File root = Files.createTempDirectory("film-downloads").toFile();
+        volatile FilmDownloads films = open(root);
+        private final List<File> roots = new ArrayList<>(Arrays.asList(root));
+        private final List<Thread> threads = new ArrayList<>();
+        /** What each request asked: the film, then its place when it was not from its start. */
+        final List<String> asked = Collections.synchronizedList(new ArrayList<>());
+        volatile String lastPath;
+        /** How many came at once, as the list said it at each request. */
+        volatile int most;
+        volatile int refused;
+        volatile boolean resumes = true;
+        volatile long free = Long.MAX_VALUE;
+        /** How many connections went by the network of the phone. */
+        volatile int opened;
+        private final Map<Integer, CountDownLatch> held = new ConcurrentHashMap<>();
+        private final HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+
+        Bench() throws IOException {
+            server.setExecutor(Executors.newCachedThreadPool(task -> {
+                Thread thread = new Thread(task);
+                thread.setDaemon(true);
+                return thread;
+            }));
+            server.createContext("/", this::answer);
+            server.start();
+        }
+
+        private void answer(HttpExchange exchange) throws IOException {
+            lastPath = exchange.getRequestURI().getPath();
+            int film = Integer.parseInt(lastPath.replaceAll(".*/|\\..*", ""));
+            String range = exchange.getRequestHeaders().getFirst("Range");
+            asked.add(film + (range == null ? "" : " " + range));
+            most = Math.max(most, count("downloading"));
+            Headers says = exchange.getResponseHeaders();
+            says.set("Connection", "close");
+            says.set("Content-Type", "video/x-matroska");
+            if (film == refused) {
+                exchange.sendResponseHeaders(403, -1);
+                exchange.close();
+                return;
+            }
+            boolean piece = resumes && range != null;
+            int from = piece ? Integer.parseInt(range.substring(6, range.length() - 1)) : 0;
+            if (resumes) says.set("Accept-Ranges", "bytes");
+            if (piece) says.set("Content-Range", "bytes " + from + "-" + (SIZE - 1) + "/" + SIZE);
+            exchange.sendResponseHeaders(piece ? 206 : 200, SIZE - from);
+            OutputStream out = exchange.getResponseBody();
+            byte[] bytes = bytes(film);
+            int half = Math.max(from, HALF);
+            out.write(bytes, from, half - from);
+            out.flush();
+            try {
+                holder(film).await();
+            } catch (InterruptedException e) {
+                throw new IOException(e);
+            }
+            out.write(bytes, half, SIZE - half);
+            exchange.close();
+        }
+
+        private CountDownLatch holder(int film) {
+            return held.computeIfAbsent(film, any -> new CountDownLatch(1));
+        }
+
+        /** This film is held no more. */
+        void finish(int film) {
+            holder(film).countDown();
+        }
+
+        // ------------------------------------------------------------ the page
+        long ask(int film) {
+            Map<String, Object> said = start(film, "one", "one");
+            assertEquals("film " + film + " is taken: " + said, true, said.get("success"));
+            return (Long) said.get("id");
+        }
+
+        Map<String, Object> start(int film, String playlist, String place) {
+            return films.start(request(film, playlist, place));
+        }
+
+        Map<String, Object> request(int film, String playlist, String place) {
+            Map<String, Object> request = Json.object();
+            request.put("playlistId", playlist);
+            request.put("contentType", "vod");
+            request.put("xtreamId", film);
+            request.put("title", "Film " + film);
+            request.put("url", "http://127.0.0.1:" + server.getAddress().getPort() + "/" + place + "/" + film + ".mkv");
+            return request;
+        }
+
+        Map<String, Object> film(long id) {
+            for (Map<String, Object> film : films.list()) if (film.get("id").equals(id)) return film;
+            return null;
+        }
+
+        String status(long id) {
+            return (String) film(id).get("status");
+        }
+
+        int count(String status) {
+            int count = 0;
+            for (Map<String, Object> film : films.list()) if (film.get("status").equals(status)) count++;
+            return count;
+        }
+
+        List<Long> order() {
+            return FilmDownloadsTest.order(films);
+        }
+
+        // ----------------------------------------------------------- the phone
+        /** One more thread, as the phone gives it. */
+        Object carry() {
+            FilmDownloads list = films;
+            Object hand = list.hand();
+            Thread thread = new Thread(() -> list.bring(hand));
+            thread.setDaemon(true);
+            thread.start();
+            threads.add(thread);
+            return hand;
+        }
+
+        /** As many as they need. */
+        void carryAll() {
+            for (int more = films.missing(); more > 0; more--) carry();
+        }
+
+        /** How many of its threads are there now. */
+        int threads(Thread.State state) {
+            int count = 0;
+            for (Thread thread : threads) if (thread.getState() == state) count++;
+            return count;
+        }
+
+        @Override
+        public long freeBytes() {
+            return free;
+        }
+
+        @Override
+        public URLConnection open(URL place) throws IOException {
+            opened++;
+            return place.openConnection();
+        }
+
+        @Override
+        public void changed() {}
+
+        private FilmDownloads open(File folder) {
+            return new FilmDownloads(folder, this, (url, agent, part, film, total, phone) ->
+                new FilmDownload(url, agent, part, film, total, phone, false, 200_000, new FilmPace()));
+        }
+
+        /** The list of an app that starts on the folder as it is now. */
+        FilmDownloads copy() throws IOException {
+            File copy = Files.createTempDirectory("film-downloads").toFile();
+            roots.add(copy);
+            for (File folder : root.listFiles()) {
+                File into = new File(copy, folder.getName());
+                into.mkdir();
+                for (File file : folder.listFiles()) Files.copy(file.toPath(), new File(into, file.getName()).toPath());
+            }
+            return open(copy);
+        }
+
+        /** The app is killed now, and starts again. */
+        void isKilled() throws Exception {
+            FilmDownloads after = copy();
+            // The one before asks nothing any more, and its threads leave.
+            films.pauseAll();
+            until("its threads are gone", () -> threads(Thread.State.TERMINATED) == threads.size());
+            root = roots.get(roots.size() - 1);
+            films = after;
+            asked.clear();
+        }
+
+        // ---------------------------------------------------------- the checks
+        void until(String what, Check check) throws Exception {
+            long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
+            while (!check.holds()) {
+                assertTrue(what + " (" + films.list() + ")", System.nanoTime() < limit);
+                Thread.sleep(5);
+            }
+        }
+
+        void isHalfway(long id) throws Exception {
+            until("halfway " + id, () -> status(id).equals("downloading") && ((Number) film(id).get("bytesDownloaded")).longValue() >= HALF);
+        }
+
+        File folder(long id) {
+            return new File(root, "" + id);
+        }
+
+        void isWhole(int film, long id) throws IOException {
+            assertEquals("film " + film, "completed", status(id));
+            assertEquals("its file, under its name", Arrays.asList("Film " + film + ".mkv", "card.json"), names(folder(id)));
+            assertTrue("byte for byte", Arrays.equals(bytes(film), Files.readAllBytes(new File(folder(id), "Film " + film + ".mkv").toPath())));
+        }
+
+        @Override
+        public void close() {
+            for (int film = 1; film <= 10; film++) finish(film);
+            server.stop(0);
+            for (File one : roots) {
+                for (File folder : one.listFiles()) {
+                    File[] files = folder.listFiles();
+                    if (files != null) for (File file : files) file.delete();
+                    folder.delete();
+                }
+                one.delete();
+            }
+        }
+    }
+}

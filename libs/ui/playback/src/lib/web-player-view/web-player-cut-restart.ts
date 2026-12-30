@@ -351,6 +351,8 @@ export class WebPlayerCutRestart {
         this.lose();
         if (!this.blind) this.tries = 0;
         this.attempts = 0;
+        // Kept by {@link appPaused} the time before: `go` moves it now, once.
+        this.held = null;
         this.go = go;
         this.awaited = issue;
         this.phaseState.set('waiting');
@@ -487,7 +489,9 @@ export class WebPlayerCutRestart {
                     ? 'unreachable'
                     : await this.askPlace();
             if (ticket !== this.ticket) return;
-            if (place !== 'free') return this.watchPlace(issue, left - 1);
+            // Answered once the phone app is hidden: asked again in sight.
+            if (place !== 'free' || this.hushed())
+                return this.watchPlace(issue, left - 1);
             this.place = place;
             this.start(issue);
         });

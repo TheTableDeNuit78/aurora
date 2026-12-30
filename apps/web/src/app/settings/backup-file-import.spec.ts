@@ -17,8 +17,10 @@ import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { MockProvider } from 'ng-mocks';
 import { of } from 'rxjs';
 import { AppDateLocaleService } from '../app-date-locales';
+import { PhoneFirebaseService } from '../phone-firebase/phone-firebase.service';
 import {
     importBackupText,
+    restoreBackupText,
     restoreDroppedBackup,
     RESTORED_SOURCES_WAIT_MS,
 } from './backup-file-import';
@@ -134,7 +136,12 @@ describe('restoreDroppedBackup', () => {
         const result = await restoreDroppedBackup(injector, fileOf(BACKUP));
 
         expect(result).toEqual({ ok: true, restored: 2, failed: 0 });
-        expect(importBackup).toHaveBeenCalledWith(BACKUP, expect.any(Function));
+        // No word of the phone's connection here: Electron takes the file's.
+        expect(importBackup).toHaveBeenCalledWith(
+            BACKUP,
+            expect.any(Function),
+            undefined
+        );
         expect(reconcile).toHaveBeenCalledTimes(1);
         expect(store.dispatch).toHaveBeenCalledWith(
             PlaylistActions.removeAllPlaylists()
@@ -150,6 +157,34 @@ describe('restoreDroppedBackup', () => {
             'restored-xtream',
             'vod',
         ]);
+    });
+
+    it('reads the list again without emptying it under an open page (4.65)', async () => {
+        const injector = configure([xtream], [xtream]);
+        importBackup.mockResolvedValue(summaryOf({ merged: 1 }));
+        await restoreBackupText(injector, BACKUP, { inPlace: true });
+        expect(jest.mocked(store.dispatch).mock.calls).toEqual([
+            [PlaylistActions.loadSharedPlaylists()],
+        ]);
+    });
+
+    it("gives the file's Firebase connection to the phone app itself (4.2)", async () => {
+        const injector = configure([], [xtream]);
+        importBackup.mockImplementation(async (_json, _favorites, take) =>
+            summaryOf({ firebase: await take?.('the connection') })
+        );
+        const taken = jest
+            .spyOn(TestBed.inject(PhoneFirebaseService), 'takeFromFile')
+            .mockResolvedValue('restored');
+        const scope = globalThis as { AuroraPhone?: unknown };
+        scope.AuroraPhone = { tell: jest.fn() };
+        try {
+            const summary = await importBackupText(injector, BACKUP);
+            expect(taken).toHaveBeenCalledWith('the connection');
+            expect(summary.firebase).toBe('restored');
+        } finally {
+            delete scope.AuroraPhone;
+        }
     });
 
     // C536 A (Hugo, 12 Dec 2026 at 22:17: « 536A, pardon. C'est mieux le A,
