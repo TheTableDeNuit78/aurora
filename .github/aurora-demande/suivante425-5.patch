@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-channel-buttons.ts b/libs/ui/playback/src/lib/player-controls/controls-channel-buttons.ts
+index 466683463..383e685d0 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-channel-buttons.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-channel-buttons.ts
+@@ -55,7 +55,7 @@ export class ControlsChannelButtons {
+     zap(direction: PlayerChannelZapDirection): void {
+         this.controls.reveal();
+         if (!this.controls.channelZap?.zapChannel(direction)) {
+-            this.alone.set(true);
++            this.alone.set(false);
+         }
+     }
+ }

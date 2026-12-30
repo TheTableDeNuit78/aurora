@@ -165,6 +165,11 @@ async function buildWorker() {
                             __dirname,
                             '../../libs/shared/interfaces/src/lib/moved-picture-sites.ts'
                         ),
+                    // A title under another number (xtream-replaced-titles.ts).
+                    '@iptvnator/shared/interfaces/replaced-titles': path.join(
+                        __dirname,
+                        '../../libs/shared/interfaces/src/lib/replaced-titles.ts'
+                    ),
                     '@iptvnator/shared/interfaces': path.join(
                         __dirname,
                         '../../libs/shared/interfaces/src/index.ts'

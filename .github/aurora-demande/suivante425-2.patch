@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
+index f65866672..085d1615e 100644
+--- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
++++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
+@@ -207,7 +207,7 @@
+                     class="web-player-diagnostic__channel"
+                     data-test-id="playback-channel-after"
+                     [disabled]="channels.alone()"
+-                    (click)="channels.zap('next')"
++                    (click)="channels.zap('previous')"
+                     [attr.aria-label]="
+                         'EMBEDDED_MPV.PLAYER.CHANNEL_AFTER' | translate
+                     "

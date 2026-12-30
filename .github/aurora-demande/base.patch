@@ -1,8 +1,8 @@
 diff --git a/apps/electron-backend/build-worker.js b/apps/electron-backend/build-worker.js
-index 3785e0175..73dc4e45f 100644
+index 14caaab41..73dc4e45f 100644
 --- a/apps/electron-backend/build-worker.js
 +++ b/apps/electron-backend/build-worker.js
-@@ -159,12 +159,6 @@ async function buildWorker() {
+@@ -159,17 +159,6 @@ async function buildWorker() {
                          __dirname,
                          '../../libs/shared/interfaces/src/lib/title-search.util.ts'
                      ),
@@ -12,9 +12,30 @@ index 3785e0175..73dc4e45f 100644
 -                            __dirname,
 -                            '../../libs/shared/interfaces/src/lib/moved-picture-sites.ts'
 -                        ),
+-                    // A title under another number (xtream-replaced-titles.ts).
+-                    '@iptvnator/shared/interfaces/replaced-titles': path.join(
+-                        __dirname,
+-                        '../../libs/shared/interfaces/src/lib/replaced-titles.ts'
+-                    ),
                      '@iptvnator/shared/interfaces': path.join(
                          __dirname,
                          '../../libs/shared/interfaces/src/index.ts'
+diff --git a/apps/electron-backend/src/app/database/operations/account-takeover-match.ts b/apps/electron-backend/src/app/database/operations/account-takeover-match.ts
+index 55ccf54fa..3c323b2db 100644
+--- a/apps/electron-backend/src/app/database/operations/account-takeover-match.ts
++++ b/apps/electron-backend/src/app/database/operations/account-takeover-match.ts
+@@ -7,10 +7,7 @@ import {
+     type AccountTakeoverCandidate,
+     type AccountTakeoverType,
+ } from '@iptvnator/shared/interfaces';
+-import {
+-    namesItsYear,
+-    wholeTitleKey,
+-} from '@iptvnator/shared/interfaces/replaced-titles';
++import { namesItsYear, wholeTitleKey } from './xtream-title-names';
+ 
+ /** One row of the new catalog; a title listed in two categories comes twice. */
+ export interface TakeoverRow extends AccountTakeoverCandidate {
 diff --git a/apps/electron-backend/src/app/database/operations/picture-sites.operations.ts b/apps/electron-backend/src/app/database/operations/picture-sites.operations.ts
 index 4ea465070..8a28eae2b 100644
 --- a/apps/electron-backend/src/app/database/operations/picture-sites.operations.ts
@@ -97,6 +118,175 @@ index 4ea465070..8a28eae2b 100644
 +            .map(([site, seen]) => ({ site: new URL(site).origin, ...seen }))
 +    );
  }
+diff --git a/apps/electron-backend/src/app/database/operations/xtream-catalog-difference.ts b/apps/electron-backend/src/app/database/operations/xtream-catalog-difference.ts
+index a3585296b..fc3a971ab 100644
+--- a/apps/electron-backend/src/app/database/operations/xtream-catalog-difference.ts
++++ b/apps/electron-backend/src/app/database/operations/xtream-catalog-difference.ts
+@@ -1,6 +1,5 @@
+ import { and, eq } from 'drizzle-orm';
+ import * as schema from '@iptvnator/shared/database/schema';
+-import type { NamedTitle } from '@iptvnator/shared/interfaces/replaced-titles';
+ import type { AppDatabase } from '../database.types';
+ import { CONTENT_ROWS_PER_TRANSACTION } from './catalog-deletion';
+ import { contentPatchWriter, type ContentPatch } from './content-patch-writer';
+@@ -17,7 +16,7 @@ import {
+     writeXtreamContentValues,
+     type XtreamContentValue,
+ } from './xtream-content-operation-steps';
+-import type { NamedTitles } from './xtream-replaced-titles';
++import type { NamedTitle, NamedTitles } from './xtream-replaced-titles';
+ 
+ export type SyncType = 'live' | 'movie' | 'series';
+ 
+diff --git a/apps/electron-backend/src/app/database/operations/xtream-replaced-titles.ts b/apps/electron-backend/src/app/database/operations/xtream-replaced-titles.ts
+index 133aea066..ad815adc6 100644
+--- a/apps/electron-backend/src/app/database/operations/xtream-replaced-titles.ts
++++ b/apps/electron-backend/src/app/database/operations/xtream-replaced-titles.ts
+@@ -1,10 +1,5 @@
+ import { and, eq, inArray, sql } from 'drizzle-orm';
+ import * as schema from '@iptvnator/shared/database/schema';
+-import {
+-    LostTitles,
+-    type NamedTitle,
+-    type ReplacedTitle,
+-} from '@iptvnator/shared/interfaces/replaced-titles';
+ import type { AppDatabase } from '../database.types';
+ import { chunkValues } from './operation-control';
+ import {
+@@ -17,20 +12,44 @@ import {
+     recordRecoveredHistory,
+     takeRecoveredHistory,
+ } from './xtream-history-recovery';
++import {
++    namesItsYear,
++    onlyRelabelled,
++    wholeTitleKey,
++} from './xtream-title-names';
+ 
+ /**
+- * Idea 126: his favourite, where he stopped and his history follow a title
+- * the provider puts back under another number. Its rule, the phone's too:
+- * `replaced-titles`; here, what the base holds of his.
+- *
+- * A list of titles, in memory or in the base: only what is asked is read.
++ * Idea 126 (Hugo, 22 Dec 2026): a title the provider takes out and puts back
++ * under another number is found again by itself — his favourite, where he
++ * stopped and his history follow it — instead of « Absent du catalogue
++ * actuel ». Everything of his is kept under the provider's number, so the
++ * daily update looks, for each title of his whose number is gone or now names
++ * another one, for its whole name in the new list:
++ * - borne by one number only: the title goes on under that one;
++ * - borne by two (13.3 % of his films, counted on 23 Dec 2026) or by none:
++ *   nothing moves, as before. Never a guess;
++ * - borne by another copy that was there already, his own only labelled anew
++ *   (« Heat (1995) » is now « Heat (1995) 4K »): it stays on the one he chose.
++ * A film's name must hold its year (94.9 % do): « Heat » alone may be another
++ * film. A series or a channel needs none (0.7 % of his series share a name).
+  */
++export interface NamedTitle {
++    readonly xtreamId: number;
++    readonly title: string;
++}
++
++/** A list of titles, in memory or in the base: only what is asked is read. */
+ export interface NamedTitles {
+     all(): Iterable<NamedTitle>;
+     /** The rows that bear one of these numbers. */
+     numbered(xtreamIds: ReadonlySet<number>): Iterable<NamedTitle>;
+ }
+ 
++export interface ReplacedTitle {
++    readonly from: number;
++    readonly to: number;
++}
++
+ interface HisTitle {
+     readonly title: string;
+     /** When he last watched it. */
+@@ -146,7 +165,7 @@ export function planReplacedTitles(
+     type: CatalogType,
+     kept: Pick<NamedTitles, 'numbered'>,
+     incoming: NamedTitles
+-): readonly ReplacedTitle[] {
++): ReplacedTitle[] {
+     const remembered = readGoneTitles(db, playlistId);
+     const others = remembered.filter((title) => title.type !== type);
+     const his = hisTitles(
+@@ -158,25 +177,60 @@ export function planReplacedTitles(
+     );
+     if (his.size === 0) return [];
+ 
+-    const lost = new LostTitles(
+-        type,
+-        his,
+-        incoming.numbered(new Set(his.keys()))
+-    );
+-    if (lost.searched) lost.look(incoming.all());
+-    const alone = lost.alone();
+-    const { replaced, found, missing } = lost.settle(
+-        alone.size > 0 ? kept.numbered(alone) : []
++    const listed = new Map<number, string>();
++    const sameName = new Set<number>();
++    for (const { xtreamId, title } of incoming.numbered(new Set(his.keys()))) {
++        const mine = his.get(xtreamId);
++        if (!mine) continue;
++        listed.set(xtreamId, title);
++        if (wholeTitleKey(mine.title) === wholeTitleKey(title))
++            sameName.add(xtreamId);
++    }
++    const lost = [...his].filter(([xtreamId]) => !sameName.has(xtreamId));
++
++    const bearers = new Map<string, Set<number>>();
++    for (const [, { title }] of lost)
++        if (type !== 'movie' || namesItsYear(title))
++            bearers.set(wholeTitleKey(title), new Set());
++    if (bearers.size > 0)
++        for (const { xtreamId, title } of incoming.all())
++            bearers.get(wholeTitleKey(title))?.add(xtreamId);
++    // The name each of those numbers had until now, if it was there already.
++    const alone = new Set(
++        [...bearers.values()].flatMap((numbers) =>
++            numbers.size === 1 ? [...numbers] : []
++        )
+     );
+-    // Past what is kept, the found ones go first: they are about to follow.
+-    const leaving = [...found, ...missing].map(
+-        ([xtreamId, { title, viewedAt }]): GoneTitle => ({
++    const before = new Map<number, string>();
++    if (alone.size > 0)
++        for (const { xtreamId, title } of kept.numbered(alone))
++            before.set(xtreamId, wholeTitleKey(title));
++
++    const replaced: ReplacedTitle[] = [];
++    const found: GoneTitle[] = [];
++    const missing: GoneTitle[] = [];
++    for (const [xtreamId, { title, viewedAt }] of lost) {
++        const name = wholeTitleKey(title);
++        const numbers = bearers.get(name);
++        const to = numbers?.size === 1 ? [...numbers][0] : undefined;
++        if (
++            to !== undefined &&
++            before.get(to) === name &&
++            onlyRelabelled(title, listed.get(xtreamId))
++        )
++            continue;
++        if (to !== undefined) replaced.push({ from: xtreamId, to });
++        // Its number still listed, and its name nowhere else: only relabelled.
++        else if (listed.has(xtreamId)) continue;
++        (to === undefined ? missing : found).push({
+             type,
+             xtreamId,
+             title,
+             viewedAt,
+-        })
+-    );
++        });
++    }
++    // Past what is kept, the found ones go first: they are about to follow.
++    const leaving = [...found, ...missing];
+     if (leaving.length > 0 || remembered.length > others.length)
+         db.transaction((tx) =>
+             writeGoneTitles(tx, playlistId, [...others, ...leaving])
 diff --git a/apps/electron-backend/src/app/services/moved-pictures.instance.ts b/apps/electron-backend/src/app/services/moved-pictures.instance.ts
 index 690dac63e..c5a97c19f 100644
 --- a/apps/electron-backend/src/app/services/moved-pictures.instance.ts
@@ -269,6 +459,24 @@ index 6bc64431b..3f8aee776 100644
  
  /** The pictures alone: none is looked at while no site moved. */
  export function redirectMovedPictures(moved: MovedSites): void {
+diff --git a/apps/electron-backend/src/app/workers/phone/phone-waiting-list.ts b/apps/electron-backend/src/app/workers/phone/phone-waiting-list.ts
+index 42bb8052e..e31d33d89 100644
+--- a/apps/electron-backend/src/app/workers/phone/phone-waiting-list.ts
++++ b/apps/electron-backend/src/app/workers/phone/phone-waiting-list.ts
+@@ -1,5 +1,4 @@
+ import { sql } from 'drizzle-orm';
+-import type { NamedTitle } from '@iptvnator/shared/interfaces/replaced-titles';
+ import type { AppDatabase } from '../../database/database.types';
+ import { CONTENT_ROWS_PER_TRANSACTION } from '../../database/operations/catalog-deletion';
+ import {
+@@ -19,6 +18,7 @@ import type {
+     XtreamIncomingTitles,
+ } from '../../database/operations/xtream-catalog-difference';
+ import { normalizeXtreamContentValues } from '../../database/operations/xtream-content-operation-steps';
++import type { NamedTitle } from '../../database/operations/xtream-replaced-titles';
+ 
+ /** Far below what the app takes at once (`PhoneBase.MAX_BODY_BYTES`). */
+ const ROWS_PER_QUESTION = 500;
 diff --git a/apps/web-e2e/src/aurora-telephone-chaines.e2e.ts b/apps/web-e2e/src/aurora-telephone-chaines.e2e.ts
 index a84205bd0..2f99c5a79 100644
 --- a/apps/web-e2e/src/aurora-telephone-chaines.e2e.ts
@@ -375,6 +583,108 @@ index a84205bd0..2f99c5a79 100644
 -        expect(demandesALAncien).toEqual([]);
 -    });
  });
+diff --git a/apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts b/apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts
+index 7c2b60a2f..79e6616ce 100644
+--- a/apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts
+@@ -1,5 +1,4 @@
+ import type { Locator, Page } from '@playwright/test';
+-import { pictureForCase } from './case-picture.helpers';
+ import { expect, test } from './fixtures';
+ import { chainesQuiJouent } from './live-channels-playing.fixture';
+ import { configureMockProviderBackend } from './provider-target-route';
+@@ -17,8 +16,7 @@ import {
+  * lecteur) ; ‹ la met en petit sur les chaînes, avec la pastille « Direct »
+  * et sans −10 s ni +10 s (`mini-lecteur.html:151`) ; ✕ l'arrête. Le PC ne
+  * change pas. Une chaîne tombée (3R-TEL-MINI-ERREUR-DEBORDE-F5) : le mini le
+- * dit en une ligne, sa carte entière revient « en grand » ; la chaîne d'avant
+- * et celle d'après y restent, de chaque côté de « Réessayer » (4.25).
++ * dit en une ligne, sa carte entière revient « en grand ».
+  *
+  * Lancer : `pnpm nx run web-e2e:e2e -- --project=chromium aurora-telephone-direct-lecteur`
+  * (avec `PLAYWRIGHT_BROWSERS_PATH=.outils/ms-playwright` sur ce PC).
+@@ -115,37 +113,6 @@ async function changerDeChaine(
+     }).toPass({ timeout: 15_000 });
+ }
+ 
+-/**
+- * Sur la carte d'une chaîne tombée : la chaîne d'avant, « Réessayer », celle
+- * d'après, sur une ligne, tout entières dans l'écran, à la taille d'un doigt.
+- */
+-async function deChaqueCote(
+-    carte: Locator,
+-    ecran: { width: number; height: number }
+-) {
+-    const avant = await boite(carte.getByTestId('playback-channel-before'));
+-    const apres = await boite(carte.getByTestId('playback-channel-after'));
+-    const offre = await boite(
+-        carte
+-            .getByTestId('playback-retry')
+-            .locator('.web-player-diagnostic__player-pill')
+-    );
+-    for (const bouton of [avant, apres]) {
+-        expect(Math.round(bouton.width)).toBe(48);
+-        expect(Math.round(bouton.height)).toBe(48);
+-        expect(
+-            Math.abs(
+-                bouton.y + bouton.height / 2 - (offre.y + offre.height / 2)
+-            )
+-        ).toBeLessThan(2);
+-    }
+-    expect(avant.x).toBeGreaterThanOrEqual(0);
+-    expect(avant.x + avant.width).toBeLessThanOrEqual(offre.x);
+-    expect(offre.x + offre.width).toBeLessThanOrEqual(apres.x);
+-    expect(apres.x + apres.width).toBeLessThanOrEqual(ecran.width);
+-    expect(apres.y + apres.height).toBeLessThanOrEqual(ecran.height);
+-}
+-
+ /** Les boutons du mini : montrés d'un toucher s'ils ne le sont pas. */
+ async function boutonDuMini(page: Page, testId: string): Promise<Locator> {
+     const bouton = page.locator(`[data-testid="${testId}"]`);
+@@ -499,43 +466,12 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
+         test('une chaîne tombée : le mini le dit en une ligne, sans pause, jusqu’au plus petit ; en grand, la carte entière', async ({
+             page,
+         }, testInfo) => {
+-            test.setTimeout(150_000);
+             await leDirect(page);
+             await jouer(page, 0);
+             // Le faux serveur renvoie la chaîne vers une adresse que l'essai
+             // coupe : la carte d'erreur, en grand.
+             const carte = page.getByTestId('playback-diagnostic-banner');
+             await expect(carte).toBeVisible({ timeout: 30_000 });
+-
+-            // La chaîne d'avant et celle d'après restent sous le doigt, sans
+-            // repasser par les chaînes (4.25). Les deux images d'abord : le
+-            // code d'avant y arrive aussi, puis tombe.
+-            const tenues = [
+-                [COUCHE, 'tel-chaine-tombee-couche'],
+-                [DEBOUT, 'tel-chaine-tombee'],
+-            ] as const;
+-            for (const [ecran, image] of tenues) {
+-                await page.setViewportSize(ecran);
+-                await toutLEcran(page, ecran);
+-                await pictureForCase(page, image);
+-            }
+-            const dAvant = carte.getByTestId('playback-channel-before');
+-            await expect(dAvant).toBeVisible();
+-            for (const [ecran] of tenues) {
+-                await page.setViewportSize(ecran);
+-                await toutLEcran(page, ecran);
+-                await deChaqueCote(carte, ecran);
+-            }
+-            const nom = page.locator('.live-player-phone__title');
+-            const tombee = await nom.innerText();
+-            await carte.getByTestId('playback-channel-after').tap();
+-            await expect(nom).not.toHaveText(tombee);
+-            // Tombée elle aussi : il continue depuis sa carte.
+-            await expect(carte).toBeVisible({ timeout: 30_000 });
+-            await dAvant.tap();
+-            await expect(nom).toHaveText(tombee);
+-            await expect(carte).toBeVisible({ timeout: 30_000 });
+-
+             await retour(page).click();
+             await expect(mini(page)).toBeVisible();
+ 
 diff --git a/apps/web/src/app/phone-copy.ts b/apps/web/src/app/phone-copy.ts
 index 37b4f8832..e769a98a1 100644
 --- a/apps/web/src/app/phone-copy.ts
@@ -412,10 +722,18 @@ index e2e68af93..ca39ccc53 100644
          : undefined;
  
 diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts
-index a17681206..6f06b9c3b 100644
+index 73ac6429c..6f06b9c3b 100644
 --- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts
 +++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts
-@@ -21,11 +21,6 @@ import {
+@@ -2,7 +2,6 @@ import { HttpTestingController } from '@angular/common/http/testing';
+ import { signal, type WritableSignal } from '@angular/core';
+ import { TestBed } from '@angular/core/testing';
+ import { XTREAM_OPEN_CATALOGS } from '@iptvnator/services';
+-import { observeActivityChanges } from '@iptvnator/services/activity-changes';
+ import {
+     keepPhoneSourcePin,
+     phoneSourcePinsOf,
+@@ -22,11 +21,6 @@ import {
      type KeptHead,
      type Playlist,
  } from '@iptvnator/shared/interfaces';
@@ -427,7 +745,7 @@ index a17681206..6f06b9c3b 100644
  import { BehaviorSubject, first, firstValueFrom } from 'rxjs';
  import {
      IndexedDbPwaCatalogStore,
-@@ -142,11 +137,6 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
+@@ -143,11 +137,6 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
  
      beforeEach(async () => {
          localStorage.clear();
@@ -439,7 +757,7 @@ index a17681206..6f06b9c3b 100644
          await prepareSourceConnection();
          apiService = { getStreams: jest.fn(), getCategories: jest.fn() };
          fake = fakeIndexedDb();
-@@ -165,7 +155,6 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
+@@ -166,7 +155,6 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
          jest.useRealTimers();
          delete phone.AuroraPhone;
          delete (navigator as { connection?: unknown }).connection;
@@ -447,7 +765,7 @@ index a17681206..6f06b9c3b 100644
          await settle();
          http.verify();
          localStorage.clear();
-@@ -776,7 +765,6 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
+@@ -777,7 +765,6 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
              heardIn(id).map((name) => localStorage.getItem(name));
          for (const id of [ACCOUNT, 'another-account']) {
              for (const name of heardIn(id)) localStorage.setItem(name, '{}');
@@ -455,7 +773,7 @@ index a17681206..6f06b9c3b 100644
              keepPhoneCategories(localStorage, id, 'movies', choices);
              const matchKey = `title:${id}`;
              keepPhoneSourcePin(
-@@ -805,105 +793,6 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
+@@ -806,105 +793,6 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
          );
          expect(heardLeft(ACCOUNT)).toEqual([null, null]);
          expect(heardLeft('another-account')).toEqual(['{}', '{}']);
@@ -561,8 +879,221 @@ index a17681206..6f06b9c3b 100644
      });
  
      it('the app’s database takes them behind: nothing plays nor touches, a film stops it, new ones follow, an account that leaves goes with them (4.12)', async () => {
+@@ -988,212 +876,6 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
+         ]);
+     });
+ 
+-    // 4.25 — idea 126 (Hugo, 22 Dec 2026) without a PC. The rule's own cases:
+-    // `xtream-catalog-sync-replaced-scenario`, played by the PC.
+-    it('a title under another number keeps his favourite, his history and where he stopped, once the new lists are written; never a guess (4.25)', async () => {
+-        const named = (id: number, name: string) => ({
+-            stream_id: id,
+-            series_id: id,
+-            name,
+-            category_id: '201',
+-        });
+-        const before = {
+-            movie: [
+-                named(50, 'Heat (1995)'),
+-                named(51, 'Ran (1985)'),
+-                named(52, 'Dune (2021)'),
+-                named(53, 'Fargo'),
+-                named(54, 'Jaws (1975)'),
+-                named(55, 'Jaws (1975)'),
+-                named(56, 'Alien (1979)'),
+-                named(57, 'Solaris (1972)'),
+-                named(58, 'Solaris (1972)'),
+-                named(59, 'Tenet (2020)'),
+-            ],
+-            live: [named(7, 'Arte HD'), named(8, 'Mezzo')],
+-            series: [named(9, 'Dark')],
+-        };
+-        const after: typeof before = {
+-            movie: [
+-                // Each has the other's number.
+-                named(51, 'Heat (1995)'),
+-                named(50, 'Ran (1985)'),
+-                // Two bear its name; it names no year.
+-                named(60, 'Dune (2021)'),
+-                named(61, 'Dune (2021)'),
+-                named(63, 'Fargo'),
+-                // The one he chose is only labelled anew.
+-                named(54, 'Jaws (1975) 4K'),
+-                named(55, 'Jaws (1975)'),
+-                named(66, 'Alien (1979)'),
+-                named(58, 'Solaris (1972)'),
+-                named(69, 'Tenet (2020)'),
+-            ],
+-            live: [named(17, 'Arte HD'), named(7, 'Mezzo')],
+-            series: [named(19, 'Dark')],
+-        };
+-        const gives = (lists: typeof before) => {
+-            providerGives([]);
+-            apiService.getStreams.mockImplementation(
+-                async (_: unknown, type: keyof typeof before) => lists[type]
+-            );
+-        };
+-        const everyList = async () => {
+-            for (const type of ['movie', 'live', 'series'] as const)
+-                await timed(dataSource.getContent(ACCOUNT, credentials, type));
+-        };
+-        const stored = (key: string) =>
+-            JSON.parse(localStorage.getItem(key) ?? '{}');
+-        const favorites = (): string[] => stored('xtream-favorites')[ACCOUNT];
+-        const stopped = (
+-            contentXtreamId: number,
+-            positionSeconds: number,
+-            seriesXtreamId?: number
+-        ) =>
+-            timed(
+-                dataSource.savePlaybackPosition(ACCOUNT, {
+-                    contentXtreamId,
+-                    contentType: seriesXtreamId ? 'episode' : 'vod',
+-                    seriesXtreamId,
+-                    positionSeconds,
+-                })
+-            );
+-
+-        jest.useFakeTimers();
+-        const phoneIs = { failWrites: false };
+-        fake = fakeIndexedDb(phoneIs);
+-        gives(before);
+-        await everyList();
+-        for (const id of [50, 51, 52, 53, 54, 56, 59])
+-            await timed(dataSource.addFavorite({ id, type: 'movie' }, ACCOUNT));
+-        await timed(dataSource.addFavorite({ id: 7, type: 'live' }, ACCOUNT));
+-        await timed(dataSource.addFavorite({ id: 9, type: 'series' }, ACCOUNT));
+-        await timed(
+-            dataSource.addRecentItem({ id: 50, type: 'movie' }, ACCOUNT)
+-        );
+-        await timed(dataSource.addRecentItem({ id: 7, type: 'live' }, ACCOUNT));
+-        await stopped(50, 100);
+-        // Both copies begun; no photo names them.
+-        await stopped(57, 10);
+-        await stopped(58, 20);
+-        await stopped(900, 30, 9);
+-        // A photo older than the list.
+-        const photos = stored('xtream-collection-items');
+-        photos[ACCOUNT]['movie:56'].title = 'Alien (1979) SD';
+-        // His was another film already: it never follows what took its number.
+-        Object.assign(photos[ACCOUNT]['movie:59'], {
+-            title: 'Old (2020)',
+-            catalog_status: 'missing',
+-            catalog_missing_reason: 'identity_conflict',
+-        });
+-        localStorage.setItem('xtream-collection-items', JSON.stringify(photos));
+-        localStorage.setItem(
+-            'xtream-favorites',
+-            JSON.stringify({
+-                ...stored('xtream-favorites'),
+-                'another-account': ['movie:50'],
+-            })
+-        );
+-        const his = favorites();
+-        expect(his).toHaveLength(9);
+-
+-        // No room for the new lists: the old ones stay, and so do his numbers.
+-        jest.setSystemTime(Date.now() + PROVIDER_LISTS_DAY_MS);
+-        phoneIs.failWrites = true;
+-        newPage();
+-        const told: unknown[] = [];
+-        const tell = () =>
+-            told.push(
+-                dataSource.contentCache
+-                    .get(`${ACCOUNT}-movie-content`)
+-                    ?.find((row) => row.xtream_id === 51)?.title
+-            );
+-        window.addEventListener('iptvnator-favorites-changed', tell);
+-        const seen = jest.fn();
+-        const unheard = observeActivityChanges(seen);
+-        gives(after);
+-        await everyList();
+-        await pass(UNTOUCHED_MS * 6);
+-        expect(apiService.getStreams).toHaveBeenCalledTimes(3);
+-        expect(favorites()).toEqual(his);
+-
+-        // A film begun while they come: its place is still told to its old
+-        // number, so nothing moves before its end.
+-        phoneIs.failWrites = false;
+-        const film = new BehaviorSubject(false);
+-        newPage(
+-            async () =>
+-                void (await firstValueFrom(film.pipe(first((on) => !on))))
+-        );
+-        gives(after);
+-        apiService.getStreams.mockImplementationOnce(async () => {
+-            film.next(true);
+-            return after.movie;
+-        });
+-        await everyList();
+-        await pass(UNTOUCHED_MS * 6);
+-        expect(apiService.getStreams).toHaveBeenCalledTimes(1);
+-        expect(favorites()).toEqual(his);
+-        await stopped(50, 140);
+-        expect(told).toEqual([]);
+-
+-        film.next(false);
+-        await pass(UNTOUCHED_MS * 6);
+-        const now: Record<string, string> = {
+-            'movie:50': 'movie:51',
+-            'movie:51': 'movie:50',
+-            'movie:56': 'movie:66',
+-            'live:7': 'live:17',
+-            'series:9': 'series:19',
+-        };
+-        // Each keeps its place in his list.
+-        expect(favorites()).toEqual(his.map((key) => now[key] ?? key));
+-        expect(stored('xtream-favorites')['another-account']).toEqual([
+-            'movie:50',
+-        ]);
+-        // Once a list, when the session already holds the new one.
+-        expect(told).toEqual(Array(3).fill('Heat (1995)'));
+-        expect(seen).toHaveBeenCalledTimes(3);
+-        window.removeEventListener('iptvnator-favorites-changed', tell);
+-        unheard();
+-
+-        const starred = await timed(dataSource.getFavorites(ACCOUNT));
+-        expect(
+-            starred
+-                .map((row) =>
+-                    [row.xtream_id, row.title, row.catalog_status].join(' ')
+-                )
+-                .sort()
+-        ).toEqual([
+-            '17 Arte HD present',
+-            '19 Dark present',
+-            '50 Ran (1985) present',
+-            '51 Heat (1995) present',
+-            '52 Dune (2021) missing',
+-            '53 Fargo missing',
+-            '54 Jaws (1975) 4K present',
+-            '59 Old (2020) missing',
+-            '66 Alien (1979) present',
+-        ]);
+-        const watched = await timed(dataSource.getRecentItems(ACCOUNT));
+-        expect(
+-            watched.map((row) => `${row.xtream_id} ${row.title}`).sort()
+-        ).toEqual(['17 Arte HD', '51 Heat (1995)']);
+-        const places = await timed(dataSource.getAllPlaybackPositions(ACCOUNT));
+-        expect(
+-            places
+-                .map((place) =>
+-                    [
+-                        place.contentType,
+-                        place.contentXtreamId,
+-                        place.seriesXtreamId ?? 'film',
+-                        place.positionSeconds,
+-                    ].join(' ')
+-                )
+-                .sort()
+-        ).toEqual(['episode 900 19 30', 'vod 51 film 140', 'vod 58 film 20']);
+-    });
+-
+     it('counts the account for « Comptes »: the three lists whole, once each is kept (3.54)', async () => {
+         const rows = { movie: 2_500, live: 1_000, series: 3 };
+         for (const type of ['movie', 'live', 'series'] as const) {
 diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
-index bd0903e43..45919efca 100644
+index 52645f9b6..45919efca 100644
 --- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
 +++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
 @@ -7,7 +7,6 @@ import {
@@ -573,15 +1104,20 @@ index bd0903e43..45919efca 100644
  import type { XtreamCredentials } from '../services/xtream-api.service';
  import { forgetInTheBase, keepInTheBase } from './provider-catalog-base';
  import {
-@@ -33,7 +32,6 @@ import {
+@@ -33,12 +32,6 @@ import {
  import { sameAsKept } from './provider-catalog-same';
  import { refuseShorter } from './provider-catalog-shorter';
  import { forgetHeardTitles } from './provider-heard-rows';
 -import { searchMovedPictures } from './provider-moved-pictures';
+-import {
+-    announceReplacedTitles,
+-    followReplacedTitles,
+-    planReplacedTitles,
+-} from './provider-replaced-titles';
  import type { XtreamCachedContentItem } from './pwa-cached-content';
  import {
      PWA_CATALOG_OBJECT_STORE,
-@@ -140,18 +138,6 @@ function follow(
+@@ -145,18 +138,6 @@ function follow(
      following.lists.set(keyOf(lists.playlistId, lists.type), lists);
      void askDueAgain(owner, store, following);
      void keepInTheBase(owner, lists.playlistId, lists.type);
@@ -600,7 +1136,7 @@ index bd0903e43..45919efca 100644
  }
  
  /** One list after the other, each tried once: a failure waits for the next time. */
-@@ -256,7 +242,6 @@ export function askProviderLists(
+@@ -261,7 +242,6 @@ export function askProviderLists(
              return null;
          if (followed) followed.savedAt = Date.now();
          void keepInTheBase(owner, playlistId, type);
@@ -608,7 +1144,51 @@ index bd0903e43..45919efca 100644
          const items = normalizePwaCatalogContent(rows, type);
          // Left by the session meanwhile: its next opening reads them.
          if (owner.contentCache.has(`${playlistId}-${type}-content`))
-@@ -383,8 +368,8 @@ export async function keepProviderLists(
+@@ -286,32 +266,17 @@ async function keep(
+ ): Promise<boolean> {
+     if (categories.length === 0 || rows.length === 0) return false;
+     const source = sourceOf(asked);
+-    const database = await store.open?.();
+-    // 4.25: whatever fails, the lists are kept.
+-    const replaced = database
+-        ? await planReplacedTitles(
+-              database,
+-              playlistId,
+-              type,
+-              source,
+-              rows
+-          ).catch(() => [])
+-        : [];
+-    // The film that plays may be one: its place is still told to its old number.
+-    if (replaced.length > 0) await owner.catalogReloadGate();
+     const playlist = await owner.getPlaylist(playlistId);
+     if (!playlist || sourceOf(playlist) !== source) return false;
++    const database = await store.open?.();
+     if (database) {
+-        const written = await writeKept(
++        await writeKept(
+             database,
+             playlistId,
+             type,
+             { savedAt: Date.now(), source, categories },
+             rows
+         );
+-        // At once: closed in between, the app would name his by the new lists.
+-        const moved =
+-            written && followReplacedTitles(playlistId, type, replaced);
+         // The Home's newest titles, a few rows of them (3.42).
+         await keepProviderRecent(
+             database,
+@@ -321,8 +286,6 @@ async function keep(
+             categories,
+             rows
+         );
+-        // Once this session holds the new lists too, which it does next.
+-        if (moved) setTimeout(announceReplacedTitles);
+     }
+     return true;
+ }
+@@ -405,8 +368,8 @@ export async function keepProviderLists(
  
  /**
   * An account that leaves takes its lists with it, his categories (4.5) and the
@@ -619,7 +1199,7 @@ index bd0903e43..45919efca 100644
   */
  export async function forgetProviderLists(
      owner: ProviderListsOwner,
-@@ -395,7 +380,6 @@ export async function forgetProviderLists(
+@@ -417,7 +380,6 @@ export async function forgetProviderLists(
      forgetPhoneCategories(storage, playlistId);
      forgetPhoneSourcePins(storage, playlistId);
      forgetHeardTitles(playlistId);
@@ -627,3 +1207,551 @@ index bd0903e43..45919efca 100644
      // Behind: its titles leave the app's database one lot after the other.
      void forgetInTheBase(playlistId);
      const following = followings.get(owner);
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts
+index b995b2397..6ad58cf05 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts
+@@ -57,10 +57,6 @@ export function findPwaCachedContent(
+     return null;
+ }
+ 
+-/** The name a provider's row gives its title. */
+-export const providerTitle = (item: XtreamCachedContentItem): string =>
+-    item.title ?? item.name ?? item.stream_display_name ?? '';
+-
+ /** Provider rows are normalized only when a catalog is fetched or saved. */
+ export function normalizePwaCatalogContent(
+     items: readonly XtreamCachedContentItem[],
+@@ -68,7 +64,7 @@ export function normalizePwaCatalogContent(
+ ): XtreamContentItem[] {
+     return items.map((item) => {
+         const xtreamId = cachedContentIdentity(item, type);
+-        const title = providerTitle(item);
++        const title = item.title ?? item.name ?? item.stream_display_name ?? '';
+         const posterUrl =
+             item.poster_url ??
+             item.stream_icon ??
+diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
+index f65866672..891f85ed5 100644
+--- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
++++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html
+@@ -38,181 +38,140 @@
+         }
+ 
+         <div
+-            class="web-player-diagnostic__offers"
+-            [class.web-player-diagnostic__offers--channels]="channels.shown()"
++            class="web-player-diagnostic__recommendations"
++            role="group"
++            [attr.aria-label]="
++                'PLAYBACK_DIAGNOSTICS.RECOMMENDATIONS_LABEL' | translate
++            "
+         >
+-            @if (channels.shown()) {
+-                <button
+-                    type="button"
+-                    class="web-player-diagnostic__channel"
+-                    data-test-id="playback-channel-before"
+-                    [disabled]="channels.alone()"
+-                    (click)="channels.zap('previous')"
+-                    [attr.aria-label]="
+-                        'EMBEDDED_MPV.PLAYER.CHANNEL_BEFORE' | translate
+-                    "
+-                >
+-                    <mat-icon aria-hidden="true" svgIcon="skip_previous" />
+-                </button>
+-            }
+-            <div
+-                class="web-player-diagnostic__recommendations"
+-                role="group"
+-                [attr.aria-label]="
+-                    'PLAYBACK_DIAGNOSTICS.RECOMMENDATIONS_LABEL' | translate
+-                "
+-            >
+-                @for (
+-                    recommendation of shownRecommendations();
+-                    track recommendation.action
+-                ) {
+-                    @if (recommendation.action === 'alternative-source') {
+-                        <fieldset
+-                            class="web-player-diagnostic__alternatives dark-theme"
+-                            [class.web-player-diagnostic__alternatives--primary]="
+-                                recommendation.priority === 'primary'
+-                            "
+-                            [disabled]="pending()"
+-                            data-test-id="playback-alternative-sources"
+-                        >
+-                            <legend
+-                                class="web-player-diagnostic__alternatives-title"
+-                            >
+-                                {{
+-                                    'PORTALS.MULTI_SOURCE.TRY_ANOTHER_SOURCE'
+-                                        | translate
+-                                }}
+-                            </legend>
+-                            @for (
+-                                source of visibleAlternatives();
+-                                track source.id
+-                            ) {
+-                                <app-vod-source-row
+-                                    [source]="source"
+-                                    [showPin]="false"
+-                                    (playRequested)="
+-                                        alternativeSourceRequested.emit($event)
+-                                    "
+-                                    (checkRequested)="
+-                                        sourceCheckRequested.emit($event)
+-                                    "
+-                                />
+-                            }
+-                            @if (hiddenAlternativeCount() > 0) {
+-                                <p
+-                                    class="web-player-diagnostic__alternatives-more"
+-                                >
+-                                    {{
+-                                        'PORTALS.MULTI_SOURCE.MORE_SOURCES'
+-                                            | translate
+-                                                : {
+-                                                      count: hiddenAlternativeCount(),
+-                                                  }
+-                                    }}
+-                                </p>
+-                            }
+-                        </fieldset>
+-                    } @else {
+-                        <button
+-                            type="button"
+-                            class="web-player-diagnostic__player-card"
+-                            [class.web-player-diagnostic__player-card--primary]="
+-                                recommendation.priority === 'primary'
+-                            "
+-                            [attr.data-test-id]="
+-                                getRecommendationTestId(recommendation)
+-                            "
+-                            [class.web-player-diagnostic__player-card--disabled]="
+-                                pending()
+-                            "
+-                            [disabled]="pending()"
+-                            [attr.aria-disabled]="pending() ? 'true' : null"
+-                            (click)="activate(recommendation)"
++            @for (
++                recommendation of shownRecommendations();
++                track recommendation.action
++            ) {
++                @if (recommendation.action === 'alternative-source') {
++                    <fieldset
++                        class="web-player-diagnostic__alternatives dark-theme"
++                        [class.web-player-diagnostic__alternatives--primary]="
++                            recommendation.priority === 'primary'
++                        "
++                        [disabled]="pending()"
++                        data-test-id="playback-alternative-sources"
++                    >
++                        <legend
++                            class="web-player-diagnostic__alternatives-title"
+                         >
+-                            <span class="web-player-diagnostic__player-pill">
+-                                <mat-icon
+-                                    aria-hidden="true"
+-                                    [svgIcon]="
+-                                        getRecommendationIcon(recommendation)
+-                                    "
+-                                />
+-                                <span
+-                                    class="web-player-diagnostic__player-label"
+-                                >
+-                                    {{
+-                                        getRecommendationLabelKey(
+-                                            recommendation
+-                                        ) | translate
+-                                    }}
+-                                </span>
+-                            </span>
+-                            <span class="web-player-diagnostic__player-hint">
++                            {{
++                                'PORTALS.MULTI_SOURCE.TRY_ANOTHER_SOURCE'
++                                    | translate
++                            }}
++                        </legend>
++                        @for (
++                            source of visibleAlternatives();
++                            track source.id
++                        ) {
++                            <app-vod-source-row
++                                [source]="source"
++                                [showPin]="false"
++                                (playRequested)="
++                                    alternativeSourceRequested.emit($event)
++                                "
++                                (checkRequested)="
++                                    sourceCheckRequested.emit($event)
++                                "
++                            />
++                        }
++                        @if (hiddenAlternativeCount() > 0) {
++                            <p class="web-player-diagnostic__alternatives-more">
+                                 {{
+-                                    wordsFor(reasonKeyFor(recommendation))
++                                    'PORTALS.MULTI_SOURCE.MORE_SOURCES'
+                                         | translate
++                                            : {
++                                                  count: hiddenAlternativeCount(),
++                                              }
+                                 }}
+-                            </span>
+-                        </button>
+-                    }
+-                }
+-                @if (localFile(); as filePath) {
++                            </p>
++                        }
++                    </fieldset>
++                } @else {
+                     <button
+                         type="button"
+                         class="web-player-diagnostic__player-card"
+-                        data-test-id="playback-open-outside"
+-                        (click)="openOutside(filePath)"
++                        [class.web-player-diagnostic__player-card--primary]="
++                            recommendation.priority === 'primary'
++                        "
++                        [attr.data-test-id]="
++                            getRecommendationTestId(recommendation)
++                        "
++                        [class.web-player-diagnostic__player-card--disabled]="
++                            pending()
++                        "
++                        [disabled]="pending()"
++                        [attr.aria-disabled]="pending() ? 'true' : null"
++                        (click)="activate(recommendation)"
+                     >
+                         <span class="web-player-diagnostic__player-pill">
+                             <mat-icon
+                                 aria-hidden="true"
+-                                svgIcon="open_in_new"
++                                [svgIcon]="
++                                    getRecommendationIcon(recommendation)
++                                "
+                             />
+-                            <span class="web-player-diagnostic__player-label">
+-                                {{ 'DOWNLOADS.OPEN_IN_SYSTEM' | translate }}
+-                            </span>
+-                        </span>
+-                        <span class="web-player-diagnostic__player-hint">
+-                            {{ 'DOWNLOADS.OPEN_IN_SYSTEM_HINT' | translate }}
+-                        </span>
+-                    </button>
+-                }
+-                @if (offersDownloads()) {
+-                    <button
+-                        type="button"
+-                        class="web-player-diagnostic__player-card"
+-                        data-test-id="playback-offline-downloads"
+-                        (click)="openDownloads()"
+-                    >
+-                        <span class="web-player-diagnostic__player-pill">
+-                            <mat-icon aria-hidden="true" svgIcon="download" />
+                             <span class="web-player-diagnostic__player-label">
+                                 {{
+-                                    'PLAYBACK_DIAGNOSTICS.OFFLINE.DOWNLOADS'
++                                    getRecommendationLabelKey(recommendation)
+                                         | translate
+                                 }}
+                             </span>
+                         </span>
+                         <span class="web-player-diagnostic__player-hint">
+                             {{
+-                                'PLAYBACK_DIAGNOSTICS.OFFLINE.DOWNLOADS_HINT'
++                                wordsFor(reasonKeyFor(recommendation))
+                                     | translate
+                             }}
+                         </span>
+                     </button>
+                 }
+-            </div>
+-            @if (channels.shown()) {
++            }
++            @if (localFile(); as filePath) {
+                 <button
+                     type="button"
+-                    class="web-player-diagnostic__channel"
+-                    data-test-id="playback-channel-after"
+-                    [disabled]="channels.alone()"
+-                    (click)="channels.zap('next')"
+-                    [attr.aria-label]="
+-                        'EMBEDDED_MPV.PLAYER.CHANNEL_AFTER' | translate
+-                    "
++                    class="web-player-diagnostic__player-card"
++                    data-test-id="playback-open-outside"
++                    (click)="openOutside(filePath)"
++                >
++                    <span class="web-player-diagnostic__player-pill">
++                        <mat-icon aria-hidden="true" svgIcon="open_in_new" />
++                        <span class="web-player-diagnostic__player-label">
++                            {{ 'DOWNLOADS.OPEN_IN_SYSTEM' | translate }}
++                        </span>
++                    </span>
++                    <span class="web-player-diagnostic__player-hint">
++                        {{ 'DOWNLOADS.OPEN_IN_SYSTEM_HINT' | translate }}
++                    </span>
++                </button>
++            }
++            @if (offersDownloads()) {
++                <button
++                    type="button"
++                    class="web-player-diagnostic__player-card"
++                    data-test-id="playback-offline-downloads"
++                    (click)="openDownloads()"
+                 >
+-                    <mat-icon aria-hidden="true" svgIcon="skip_next" />
++                    <span class="web-player-diagnostic__player-pill">
++                        <mat-icon aria-hidden="true" svgIcon="download" />
++                        <span class="web-player-diagnostic__player-label">
++                            {{
++                                'PLAYBACK_DIAGNOSTICS.OFFLINE.DOWNLOADS'
++                                    | translate
++                            }}
++                        </span>
++                    </span>
++                    <span class="web-player-diagnostic__player-hint">
++                        {{
++                            'PLAYBACK_DIAGNOSTICS.OFFLINE.DOWNLOADS_HINT'
++                                | translate
++                        }}
++                    </span>
+                 </button>
+             }
+         </div>
+diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.scss b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.scss
+index 88e21ef0b..5eb5c77f9 100644
+--- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.scss
++++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.scss
+@@ -121,61 +121,6 @@
+     display: none;
+ }
+ 
+-/* 4.25: a phone's dead channel, the one before and the one after each side of
+- * the offer, as each side of Play. As close to it as its words allow: at the
+- * card's edges, a phone on its side would hold them 300px away. */
+-.web-player-diagnostic__offers--channels {
+-    display: grid;
+-    grid-template-columns: 48px minmax(0, max-content) 48px;
+-    align-items: start;
+-    justify-content: center;
+-    gap: 8px;
+-    margin-top: 20px;
+-}
+-
+-.web-player-diagnostic__offers--channels
+-    .web-player-diagnostic__recommendations {
+-    grid-column: 2;
+-    margin-top: 0;
+-}
+-
+-/* 48px for a finger, centred on the 44px of the pill beside it. */
+-.web-player-diagnostic__channel {
+-    display: inline-flex;
+-    width: 48px;
+-    height: 48px;
+-    grid-row: 1;
+-    align-items: center;
+-    justify-content: center;
+-    margin: -2px 0 0;
+-    padding: 0;
+-    border: 0;
+-    border-radius: 50%;
+-    background: transparent;
+-    color: var(--diagnostic-ink);
+-    cursor: pointer;
+-}
+-
+-/* Its own column, even with no offer between the two. */
+-.web-player-diagnostic__channel:last-child {
+-    grid-column: 3;
+-}
+-
+-.web-player-diagnostic__channel:enabled:active {
+-    background: rgb(238 238 242 / 8%);
+-}
+-
+-.web-player-diagnostic__channel:disabled {
+-    cursor: default;
+-    opacity: 0.38;
+-}
+-
+-.web-player-diagnostic__channel mat-icon {
+-    width: 30px;
+-    height: 30px;
+-    font-size: 30px;
+-}
+-
+ .web-player-diagnostic__alternatives {
+     /* The diagnostic surface is always dark, independent of the application
+      * theme. Map every source-row surface and foreground locally so light-theme
+@@ -350,7 +295,6 @@
+ 
+ .web-player-diagnostic__player-card:focus-visible
+     .web-player-diagnostic__player-pill,
+-.web-player-diagnostic__channel:focus-visible,
+ .web-player-diagnostic__utility-button:focus-visible,
+ .web-player-diagnostic__details summary:focus-visible {
+     outline: 2px solid var(--app-focus-ring);
+diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
+index 800f5ed46..65dc21d33 100644
+--- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
++++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
+@@ -52,8 +52,6 @@ import {
+     type VodSourceDescriptor,
+ } from '@iptvnator/shared/interfaces';
+ import { VodSourceRowComponent } from '@iptvnator/ui/components';
+-import { ControlsChannelButtons } from '../player-controls/controls-channel-buttons';
+-import { PLAYER_CHANNEL_ZAP } from '../player-controls/player-channel-zap';
+ import { wordsFor } from './playback-diagnostic-app-words.util';
+ import {
+     getDiagnosticCodecHint,
+@@ -140,21 +138,6 @@ export class PlaybackDiagnosticPanelComponent {
+      * 3R-LECTEURS-HTML5-SEUL-F5 no offer names them.)
+      */
+     readonly providerSilent = input(false);
+-    /** A channel, never a replay nor a film. */
+-    readonly live = input(false);
+-    /**
+-     * 4.25: on a phone, the channel before and the one after stay under the
+-     * finger in front of a dead channel. The controls that hold them leave
+-     * with the picture, and this card covers the whole player: he had to make
+-     * it small, then find the list again. Same rule, same list, same keys.
+-     */
+-    readonly channels = new ControlsChannelButtons({
+-        channelZap: inject(PLAYER_CHANNEL_ZAP, { optional: true }),
+-        state: computed(() => ({ isLive: this.live() })),
+-        mediaTitle: computed(() => ({ primary: this.playback().title ?? '' })),
+-        controlsAreVisible: signal(true),
+-        reveal: () => undefined,
+-    });
+ 
+     /**
+      * Idea 137: on the phone, a film read from its PC no longer comes: the PC
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-channel-buttons.ts b/libs/ui/playback/src/lib/player-controls/controls-channel-buttons.ts
+index 466683463..84670d0ba 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-channel-buttons.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-channel-buttons.ts
+@@ -9,13 +9,10 @@ import type {
+ } from './player-controls.model';
+ import { isTouchPhone } from './touch-phone';
+ 
+-/**
+- * What the buttons read of the player controls, or of the error card that
+- * stands in for them, each time they need it.
+- */
++/** What the buttons read of the player controls, each time they need it. */
+ export interface ChannelButtonsControls {
+     readonly channelZap: PlayerChannelZapHost | null;
+-    readonly state: Signal<Pick<PlayerControlsState, 'isLive'>>;
++    readonly state: Signal<PlayerControlsState>;
+     readonly mediaTitle: Signal<PlayerMediaTitle | null>;
+     readonly controlsAreVisible: Signal<boolean>;
+     reveal(): void;
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html
+index 63e23e61b..9a70c4155 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html
+@@ -61,7 +61,6 @@
+         [diagnostic]="issue"
+         [recommendations]="recommendations()"
+         [playback]="resolvedPlayback()"
+-        [live]="resolvedIsLive()"
+         [startTime]="effectiveStartTime()"
+         [isDesktop]="runtime.isElectron"
+         [playbackExternallyTransferable]="playbackExternallyTransferable()"
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts
+index 54d4b5b0c..7818594ed 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts
+@@ -807,87 +807,3 @@ describe('WebPlayerViewComponent: a channel awaited, the phone app hidden', () =
+         expect(component.reloadToken()).toBe(0);
+     });
+ });
+-
+-// APK-MOBILE.md, 4.25: the card covers the player, whose controls are gone.
+-describe('WebPlayerViewComponent: the card of a dead channel', () => {
+-    const view = cutFilmView({ phone: true });
+-    const { after, cut, show, shown, zaps } = view;
+-    const BESIDE = 'https://example.com/live/u/p/8.ts';
+-    const matchMedia = window.matchMedia;
+-    const onPhone = (phone: boolean) => {
+-        window.matchMedia = ((query: string) => ({
+-            matches: phone,
+-            media: query,
+-            addEventListener: jest.fn(),
+-            removeEventListener: jest.fn(),
+-        })) as unknown as typeof window.matchMedia;
+-    };
+-    /** Its buttons on the line of the offer, from left to right. */
+-    const line = () => [
+-        ...(
+-            view.fixture.nativeElement as HTMLElement
+-        ).querySelectorAll<HTMLButtonElement>(
+-            '.web-player-diagnostic__offers button'
+-        ),
+-    ];
+-    const last = () => line()[line().length - 1];
+-
+-    afterEach(() => {
+-        window.matchMedia = matchMedia;
+-    });
+-
+-    /** It never played: nothing to bring back, the card at once. */
+-    async function dies(streamUrl: string, isLive = true): Promise<void> {
+-        show(streamUrl, isLive);
+-        await after(0);
+-        cut({ sourceUrl: streamUrl });
+-        expect(shown()).toEqual({ round: false, panel: true });
+-    }
+-
+-    it('on a phone, has the channel before and the one after each side of « Réessayer »', async () => {
+-        onPhone(true);
+-        zaps.mockImplementation(() => {
+-            show(BESIDE, true);
+-            return true;
+-        });
+-        await dies(CHANNEL);
+-        expect(line().length).toBeGreaterThan(2);
+-        expect(
+-            [line()[0], last()].map((one) => one.getAttribute('aria-label'))
+-        ).toEqual([
+-            'EMBEDDED_MPV.PLAYER.CHANNEL_BEFORE',
+-            'EMBEDDED_MPV.PLAYER.CHANNEL_AFTER',
+-        ]);
+-
+-        line()[0].click();
+-        await after(1_000);
+-        expect(zaps.mock.calls).toEqual([['previous', false]]);
+-        expect(shown()).toEqual({ round: false, panel: false });
+-
+-        // That one is dead too: he goes on from its card.
+-        cut({ sourceUrl: BESIDE });
+-        last().click();
+-        expect(zaps.mock.calls.slice(1)).toEqual([['next', false]]);
+-    });
+-
+-    it('greys both when the list holds no other channel', async () => {
+-        onPhone(true);
+-        await dies(CHANNEL);
+-        expect(last().disabled).toBe(false);
+-        last().click();
+-        view.fixture.detectChanges();
+-        expect([line()[0].disabled, last().disabled]).toEqual([true, true]);
+-    });
+-
+-    it.each([
+-        ['a film on a phone', true, false],
+-        ['a channel on the PC', false, true],
+-    ])('%s: nothing beside « Réessayer »', async (_, phone, isLive) => {
+-        onPhone(phone);
+-        await dies(CHANNEL, isLive);
+-        expect(line().length).toBeGreaterThan(0);
+-        expect(
+-            line().filter((one) => one.getAttribute('aria-label') !== null)
+-        ).toEqual([]);
+-    });
+-});

@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
+index 800f5ed46..ed4335ed7 100644
+--- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
++++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
+@@ -150,7 +150,7 @@ export class PlaybackDiagnosticPanelComponent {
+      */
+     readonly channels = new ControlsChannelButtons({
+         channelZap: inject(PLAYER_CHANNEL_ZAP, { optional: true }),
+-        state: computed(() => ({ isLive: this.live() })),
++        state: computed(() => ({ isLive: this.live() || true })),
+         mediaTitle: computed(() => ({ primary: this.playback().title ?? '' })),
+         controlsAreVisible: signal(true),
+         reveal: () => undefined,

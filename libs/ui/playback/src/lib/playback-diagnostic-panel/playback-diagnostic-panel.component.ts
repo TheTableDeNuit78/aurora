@@ -52,6 +52,8 @@ import {
     type VodSourceDescriptor,
 } from '@iptvnator/shared/interfaces';
 import { VodSourceRowComponent } from '@iptvnator/ui/components';
+import { ControlsChannelButtons } from '../player-controls/controls-channel-buttons';
+import { PLAYER_CHANNEL_ZAP } from '../player-controls/player-channel-zap';
 import { wordsFor } from './playback-diagnostic-app-words.util';
 import {
     getDiagnosticCodecHint,
@@ -138,6 +140,21 @@ export class PlaybackDiagnosticPanelComponent {
      * 3R-LECTEURS-HTML5-SEUL-F5 no offer names them.)
      */
     readonly providerSilent = input(false);
+    /** A channel, never a replay nor a film. */
+    readonly live = input(false);
+    /**
+     * 4.25: on a phone, the channel before and the one after stay under the
+     * finger in front of a dead channel. The controls that hold them leave
+     * with the picture, and this card covers the whole player: he had to make
+     * it small, then find the list again. Same rule, same list, same keys.
+     */
+    readonly channels = new ControlsChannelButtons({
+        channelZap: inject(PLAYER_CHANNEL_ZAP, { optional: true }),
+        state: computed(() => ({ isLive: this.live() })),
+        mediaTitle: computed(() => ({ primary: this.playback().title ?? '' })),
+        controlsAreVisible: signal(true),
+        reveal: () => undefined,
+    });
 
     /**
      * Idea 137: on the phone, a film read from its PC no longer comes: the PC

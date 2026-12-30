@@ -34,6 +34,11 @@ import { sameAsKept } from './provider-catalog-same';
 import { refuseShorter } from './provider-catalog-shorter';
 import { forgetHeardTitles } from './provider-heard-rows';
 import { searchMovedPictures } from './provider-moved-pictures';
+import {
+    announceReplacedTitles,
+    followReplacedTitles,
+    planReplacedTitles,
+} from './provider-replaced-titles';
 import type { XtreamCachedContentItem } from './pwa-cached-content';
 import {
     PWA_CATALOG_OBJECT_STORE,
@@ -281,17 +286,32 @@ async function keep(
 ): Promise<boolean> {
     if (categories.length === 0 || rows.length === 0) return false;
     const source = sourceOf(asked);
+    const database = await store.open?.();
+    // 4.25: whatever fails, the lists are kept.
+    const replaced = database
+        ? await planReplacedTitles(
+              database,
+              playlistId,
+              type,
+              source,
+              rows
+          ).catch(() => [])
+        : [];
+    // The film that plays may be one: its place is still told to its old number.
+    if (replaced.length > 0) await owner.catalogReloadGate();
     const playlist = await owner.getPlaylist(playlistId);
     if (!playlist || sourceOf(playlist) !== source) return false;
-    const database = await store.open?.();
     if (database) {
-        await writeKept(
+        const written = await writeKept(
             database,
             playlistId,
             type,
             { savedAt: Date.now(), source, categories },
             rows
         );
+        // At once: closed in between, the app would name his by the new lists.
+        const moved =
+            written && followReplacedTitles(playlistId, type, replaced);
         // The Home's newest titles, a few rows of them (3.42).
         await keepProviderRecent(
             database,
@@ -301,6 +321,8 @@ async function keep(
             categories,
             rows
         );
+        // Once this session holds the new lists too, which it does next.
+        if (moved) setTimeout(announceReplacedTitles);
     }
     return true;
 }

@@ -1,5 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import * as schema from '@iptvnator/shared/database/schema';
+import type { NamedTitle } from '@iptvnator/shared/interfaces/replaced-titles';
 import type { AppDatabase } from '../database.types';
 import { CONTENT_ROWS_PER_TRANSACTION } from './catalog-deletion';
 import { contentPatchWriter, type ContentPatch } from './content-patch-writer';
@@ -16,7 +17,7 @@ import {
     writeXtreamContentValues,
     type XtreamContentValue,
 } from './xtream-content-operation-steps';
-import type { NamedTitle, NamedTitles } from './xtream-replaced-titles';
+import type { NamedTitles } from './xtream-replaced-titles';
 
 export type SyncType = 'live' | 'movie' | 'series';
 

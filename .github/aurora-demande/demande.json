@@ -1,16 +1,20 @@
 {
- "source": "eddfe42c95abc80b154eaeafe660d27a4cac9a03",
+ "source": "f26176903b276b07af3f321234908a933ccdc70a",
  "lots": [
   "commit",
-  "moved-pictures.spec.ts",
-  "media-redemand-gate.spec.ts",
-  "cast.service.spec.ts",
-  "cast.events.spec.ts",
-  "download-kept-artwork.spec.ts",
-  "deferred-events.spec.ts",
-  "provider-catalog-kept.spec.ts",
-  "phone-moved-pictures.spec.ts",
-  "phone-copy.spec.ts",
+  "web-player-view.component.live-return.spec.ts",
+  "web-player-view.component.spec.ts",
+  "web-player-view.component.cut-restart.spec.ts",
+  "web-player-view.component.external-recovery.spec.ts",
+  "web-player-view.component.network-return.spec.ts",
+  "web-player-view.component.recovery.spec.ts",
+  "playback-diagnostic-panel.component.spec.ts",
+  "playback-diagnostic-panel.browser-support.spec.ts",
+  "playback-diagnostic-panel.offline.spec.ts",
+  "playback-diagnostic-panel.phone-probe.spec.ts",
+  "playback-diagnostic-server-busy.spec.ts",
+  "playback-diagnostic-source-stopped.spec.ts",
+  "player-controls.component.media-keys.spec.ts",
   "fausses.cjs",
   "e2e.json"
  ],
@@ -18,124 +22,121 @@
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-chaines.e2e.ts",
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "machine": 1,
    "captures": "apres",
    "images": [
-    "tel-logos-demenages-apres.png"
+    "tel-chaine-tombee-apres.png",
+    "tel-chaine-tombee-couche-apres.png"
    ]
   },
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-accueil.e2e.ts",
+   "e2e": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-hors-ligne-lecteur.e2e.ts",
    "sorte": "web",
    "telephone": false
   }
  ],
  "fausses": [
   {
-   "id": "avant-logos",
-   "e2e": "apps/web-e2e/src/aurora-telephone-chaines.e2e.ts",
+   "id": "avant-chaine-tombee",
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "machine": 1,
-   "nom": "l'écran d'avant, pour son image : l'essai y tombe exprès",
+   "nom": "la carte d'avant, pour ses images : l'essai y tombe exprès",
    "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-chaines.e2e.ts",
-    "de": 259,
-    "a": 262
+    "fichier": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+    "de": 522,
+    "a": 525
    },
    "captures": "avant",
    "images": [
-    "tel-logos-demenages-avant.png"
+    "tel-chaine-tombee-avant.png",
+    "tel-chaine-tombee-couche-avant.png"
    ]
   }
  ],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/events/cast.events.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-kept-artwork.spec.ts",
-   "apps/electron-backend/src/app/services/cast/cast.service.spec.ts",
-   "apps/electron-backend/src/app/services/media-redemand-gate.spec.ts",
-   "apps/electron-backend/src/app/services/moved-pictures.spec.ts",
-   "apps/electron-backend/src/app/startup/deferred-events.spec.ts",
-   "apps/web/src/app/phone-copy.spec.ts",
-   "apps/web/src/app/phone-moved-pictures.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.browser-support.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.offline.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.phone-probe.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-server-busy.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-source-stopped.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.external-recovery.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.network-return.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.recovery.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "logos466-1",
+    "id": "suivante425-1",
     "specs": [
-     "apps/web/src/app/phone-moved-pictures.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
     ],
-    "tombe": "leaves the page as it is while no site moved",
-    "dit": "l image reste demandee a l ancien site"
+    "tombe": "on a phone, has the channel before and the one after each side",
+    "dit": "la carte ne sait pas que c est une chaine"
    },
    {
-    "id": "logos466-2",
+    "id": "suivante425-2",
     "specs": [
-     "apps/web/src/app/phone-moved-pictures.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
     ],
-    "tombe": "leaves the page as it is while no site moved",
-    "dit": "la page relit la nouvelle adresse"
+    "tombe": "on a phone, has the channel before and the one after each side",
+    "dit": "celle d apres ouvre celle d avant"
    },
    {
-    "id": "logos466-3",
+    "id": "suivante425-3",
     "specs": [
-     "apps/web/src/app/phone-moved-pictures.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
     ],
-    "tombe": "leaves the page as it is while no site moved",
-    "dit": "le fond flou reste demande a l ancien site"
+    "tombe": "a film on a phone: nothing beside",
+    "dit": "un film les a aussi"
    },
    {
-    "id": "logos466-4",
+    "id": "suivante425-4",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
     ],
-    "tombe": "the picture sites that moved are looked for behind them",
-    "dit": "la question passe par la nouvelle adresse"
+    "tombe": "a channel on the PC: nothing beside",
+    "dit": "le PC les a aussi"
    },
    {
-    "id": "logos466-5",
+    "id": "suivante425-5",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
     ],
-    "tombe": "the picture sites that moved are looked for behind them",
-    "dit": "cherches aussi sur les donnees du telephone"
-   },
-   {
-    "id": "logos466-6",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
-    ],
-    "tombe": "the picture sites that moved are looked for behind them",
-    "dit": "une recherche sans toutes les listes compte pour le jour"
-   },
-   {
-    "id": "logos466-7",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
-    ],
-    "tombe": "the picture sites that moved are looked for behind them",
-    "dit": "rien ne repond, et tout est a refaire demain"
-   },
-   {
-    "id": "logos466-8",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
-    ],
-    "tombe": "a deleted account takes its lists",
-    "dit": "un compte qui part laisse ses sites"
+    "tombe": "greys both when the list holds no other channel",
+    "dit": "jamais grises"
    }
   ],
   "formes": [
    "apps/electron-backend/build-worker.js",
+   "apps/electron-backend/src/app/database/operations/account-takeover-match.ts",
    "apps/electron-backend/src/app/database/operations/picture-sites.operations.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-catalog-difference.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-replaced-titles.ts",
    "apps/electron-backend/src/app/services/moved-pictures.instance.ts",
    "apps/electron-backend/src/app/services/moved-pictures.ts",
+   "apps/electron-backend/src/app/workers/phone/phone-waiting-list.ts",
    "apps/web-e2e/src/aurora-telephone-chaines.e2e.ts",
+   "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
    "apps/web/src/app/phone-copy.ts",
    "apps/web/src/app/phone-moved-pictures.spec.ts",
    "apps/web/src/app/phone-moved-pictures.ts",
@@ -143,7 +144,16 @@
    "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts",
    "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts",
    "libs/portal/xtream/data-access/src/lib/data-sources/provider-moved-pictures.ts",
-   "libs/shared/interfaces/src/lib/moved-picture-sites.ts"
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-replaced-titles.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts",
+   "libs/shared/interfaces/src/lib/moved-picture-sites.ts",
+   "libs/shared/interfaces/src/lib/replaced-titles.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.html",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.scss",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-channel-buttons.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.html",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
   ]
  }
 }
