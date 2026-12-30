@@ -370,6 +370,8 @@ export class PlaybackDownloadPauseService {
         );
         hold.paused = hold.paused.filter((id) => !back.includes(id));
         for (const id of back) void this.downloads.resumeDownload(id);
+        // On the phone nothing else moves then: its queue was only told.
+        this.sayAwaited(this.anywhere.playingNow(), this.downloads.downloads());
     }
 
     private armTimer(hold: Hold): void {

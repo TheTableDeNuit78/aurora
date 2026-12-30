@@ -50,6 +50,7 @@ const TEST_TRANSLATIONS = {
         REMOVE_FROM_MANAGER: 'Remove from manager',
         ARCHIVE_RESTART_NOTE: 'An archive restarts from its beginning',
         SPACE: { WAITS: 'Needs {{size}} free' },
+        WAITS_FOR: { WIFI: 'Waits for the Wi-Fi', INTERNET: 'No connection' },
         RETRY_ALL: 'Retry all',
         AUTO_RETRY: {
             AT: '{{reason}}, again at {{time}}',
@@ -504,6 +505,87 @@ describe('DownloadQueueComponent', () => {
             expect(opened).not.toHaveBeenCalled();
         }
     );
+
+    it('shows no folder on the phone, which has none (6.3)', () => {
+        const done = createRow(5, 'completed');
+        render([], [done]);
+        expect(visibleActions(row(5))).toContain('reveal');
+        const app = globalThis as { AuroraPhone?: unknown };
+        app.AuroraPhone = { tell: jest.fn(), downloads: {} };
+        try {
+            fixture = TestBed.createComponent(DownloadQueueComponent);
+            render([], [done]);
+            expect(visibleActions(row(5))).not.toContain('reveal');
+        } finally {
+            delete app.AuroraPhone;
+        }
+    });
+
+    it('says on the phone what its network keeps waiting, and follows it (6.3)', () => {
+        const app = globalThis as { AuroraPhone?: object };
+        const said = () =>
+            [1, 2, 3, 4].map((id) =>
+                row(id)
+                    .querySelector(
+                        '[data-test-id="download-waits-for-network"]'
+                    )
+                    ?.textContent?.trim()
+            );
+        /** The page opens in the app, on a network he keeps for the rest. */
+        const opened = (downloads?: object) => {
+            app.AuroraPhone = {
+                tell: jest.fn(),
+                downloads,
+                network: { state: 'internet', waits: true },
+            };
+            TestBed.resetTestingModule();
+            TestBed.configureTestingModule({
+                imports: [DownloadQueueComponent, TranslateModule.forRoot()],
+            });
+            const translate = TestBed.inject(TranslateService);
+            translate.setTranslation('en', TEST_TRANSLATIONS);
+            translate.use('en');
+            fixture = TestBed.createComponent(DownloadQueueComponent);
+            render(rows);
+            return said();
+        };
+        /** As `phone.js`: the state first, then the word. */
+        const says = (state: string, waits: boolean) => {
+            app.AuroraPhone = { ...app.AuroraPhone, network: { state, waits } };
+            window.dispatchEvent(
+                new CustomEvent('aurora:app', { detail: { order: 'network' } })
+            );
+            fixture.detectChanges();
+            return said();
+        };
+        const rows = [
+            createRow(1, 'queued'),
+            createRow(2, 'downloading'),
+            createRow(3, 'paused'),
+            // It has a reason of its own.
+            createRow(4, 'queued', {
+                item: createItem(4, 'queued', {
+                    errorMessage: 'DOWNLOAD_WAITS_FOR_PLACE: In use',
+                }),
+            }),
+        ];
+        const none = [undefined, undefined, undefined, undefined];
+        try {
+            // An app that downloads nothing: the queue is not the phone's.
+            expect(opened()).toEqual(none);
+            expect(opened({})).toEqual([
+                'Waits for the Wi-Fi',
+                ...none.slice(1),
+            ]);
+            expect(says('internet', false)).toEqual(none);
+            expect(says('none', false)).toEqual([
+                'No connection',
+                ...none.slice(1),
+            ]);
+        } finally {
+            delete app.AuroraPhone;
+        }
+    });
 
     it('writes the buttons in words, like the old Aurora', () => {
         render(

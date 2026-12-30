@@ -159,6 +159,21 @@
                                 }
                             </div>
                         }
+                        @if (
+                            row.item.status === 'queued' &&
+                                !row.item.errorMessage?.trim() &&
+                                networkWait();
+                            as reason
+                        ) {
+                            <div class="download-queue__alert">
+                                <span
+                                    class="download-queue__note"
+                                    data-test-id="download-waits-for-network"
+                                >
+                                    {{ reason | translate }}
+                                </span>
+                            </div>
+                        }
                         <!-- 4-22 (C553 A, question 2): put first, it waits for a server that cannot resume. -->
                         @if (waitsBehindTitle(row); as runningTitle) {
                             <div class="download-queue__alert">
@@ -387,26 +402,32 @@
                                             svgIcon="refresh"
                                         />
                                     </button>
-                                    <button
-                                        type="button"
-                                        class="download-queue__btn download-queue__btn--icon"
-                                        data-test-action="reveal"
-                                        [disabled]="isPending(row.item.id)"
-                                        [attr.aria-label]="
-                                            ('DOWNLOADS.REVEAL' | translate) +
-                                            ': ' +
-                                            row.item.title
-                                        "
-                                        [matTooltip]="
-                                            'DOWNLOADS.OPEN_FOLDER' | translate
-                                        "
-                                        (click)="emitAction('reveal', row.item)"
-                                    >
-                                        <mat-icon
-                                            aria-hidden="true"
-                                            svgIcon="folder_open"
-                                        />
-                                    </button>
+                                    @if (!onPhone) {
+                                        <button
+                                            type="button"
+                                            class="download-queue__btn download-queue__btn--icon"
+                                            data-test-action="reveal"
+                                            [disabled]="isPending(row.item.id)"
+                                            [attr.aria-label]="
+                                                ('DOWNLOADS.REVEAL'
+                                                    | translate) +
+                                                ': ' +
+                                                row.item.title
+                                            "
+                                            [matTooltip]="
+                                                'DOWNLOADS.OPEN_FOLDER'
+                                                    | translate
+                                            "
+                                            (click)="
+                                                emitAction('reveal', row.item)
+                                            "
+                                        >
+                                            <mat-icon
+                                                aria-hidden="true"
+                                                svgIcon="folder_open"
+                                            />
+                                        </button>
+                                    }
                                 }
                             }
                             @if (canCancel(row)) {

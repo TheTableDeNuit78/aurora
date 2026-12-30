@@ -8,7 +8,7 @@
  *   AuroraPhone.film(url, sound, track) where the player asks for a film (TvShellServer.java, /film)
  *   AuroraPhone.filmTracks(url)        the sounds of a film the app reads, said before it loads
  *   AuroraPhone.filmSubtitles(url, after) its subtitles, read as it goes by; their pictures: /film/subtitle/<number>.png
- *   AuroraPhone.films                  what downloads films to the phone (Films.java); the page does not use it yet
+ *   AuroraPhone.downloads              what downloads films to the phone (Films.java), as the PC does (downloader.ts)
  *   AuroraPhone.player                 the app plays films itself, under the page (FilmPlayer.java)
  *   AuroraPhone.small                  the page is in Android's small window
  *   AuroraPhone.photograph(place)      a photo of that place of the page; without one, of the film the
@@ -932,8 +932,8 @@
     window.AuroraPhone.film = film;
     window.AuroraPhone.filmTracks = filmTracks;
     window.AuroraPhone.filmSubtitles = filmSubtitles;
-    // « downloads » once its screen is ready: the page looks for that name (downloader.ts).
-    window.AuroraPhone.films = films;
+    // The page looks for that name (downloader.ts).
+    window.AuroraPhone.downloads = films;
     if (document.body) init();
     else document.addEventListener('DOMContentLoaded', init);
 })();

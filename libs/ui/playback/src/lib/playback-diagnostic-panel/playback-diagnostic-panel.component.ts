@@ -38,6 +38,7 @@ import {
 } from '@iptvnator/playback/util';
 import {
     DownloadsService,
+    downloadsOnPhone,
     NetworkStatusService,
     StreamProbeService,
     StreamRefusalService,
@@ -241,11 +242,12 @@ export class PlaybackDiagnosticPanelComponent {
     /**
      * Idea 130: the file this player could not read, for the system's — once
      * the whole of it is there (idea 131). Idea 137: a file of its PC, the
-     * phone cannot open outside.
+     * phone cannot open outside; nor one it keeps itself (6.3).
      */
     readonly localFile = computed(() => {
         const file = this.playback().localFile;
-        if (!file || !this.downloads.isAvailable()) return undefined;
+        if (!file || !this.downloads.isAvailable() || downloadsOnPhone())
+            return undefined;
         const coming = this.downloads
             .downloads()
             .some((row) => row.filePath === file && !!comingFilmRest(row));

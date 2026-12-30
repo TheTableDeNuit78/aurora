@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
+index 5b4ea5dac..1283bb60e 100644
+--- a/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
++++ b/libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts
+@@ -246,7 +246,7 @@ export class PlaybackDiagnosticPanelComponent {
+      */
+     readonly localFile = computed(() => {
+         const file = this.playback().localFile;
+-        if (!file || !this.downloads.isAvailable() || downloadsOnPhone())
++        if (!file || !this.downloads.isAvailable())
+             return undefined;
+         const coming = this.downloads
+             .downloads()

@@ -30,7 +30,6 @@ import { provideEffects } from '@ngrx/effects';
 import { provideRouterStore, routerReducer } from '@ngrx/router-store';
 import { provideStore } from '@ngrx/store';
 import { TranslateLoader, TranslateModule } from '@ngx-translate/core';
-import { TranslateHttpLoader } from '@ngx-translate/http-loader';
 import { PlaylistEffects, playlistReducer } from '@iptvnator/m3u-state';
 import { NgxIndexedDBModule } from 'ngx-indexed-db';
 import { NgxSkeletonLoaderModule } from 'ngx-skeleton-loader';
@@ -78,6 +77,7 @@ import {
     waitedSearchesAfterUpdate,
 } from './xtream-daily-update';
 import { providePhoneDownloadPause } from './phone-download-pause';
+import { wordsLoader } from './phone-words';
 import {
     notePlaybackCutFactory,
     placeAfterCutFactory,
@@ -91,8 +91,8 @@ import { MiniPlayerRouteReuseStrategy } from './mini-player-route-reuse';
 import { EscapePastTooltipsDispatcher } from './escape-past-tooltips';
 
 // AoT requires an exported function for factories
-export function HttpLoaderFactory(http: HttpClient): TranslateHttpLoader {
-    return new TranslateHttpLoader(http, './assets/i18n/', '.json');
+export function HttpLoaderFactory(http: HttpClient): TranslateLoader {
+    return wordsLoader(http);
 }
 
 /**

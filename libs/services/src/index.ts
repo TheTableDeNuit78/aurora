@@ -36,6 +36,7 @@ export * from './lib/network-status.service';
 export * from './lib/next-frame';
 export * from './lib/open-player.service';
 export * from './lib/phone-calm';
+export * from './lib/phone-download-wait';
 export * from './lib/portal-status.service';
 export * from './lib/runtime-capabilities.service';
 export * from './lib/settings-store.service';

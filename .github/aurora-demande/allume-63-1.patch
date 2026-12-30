@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.ts
+index 23811b148..ae570d09f 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.ts
+@@ -277,7 +277,7 @@ export class VodDetailsDownloadsService {
+     async revealDownloaded(): Promise<void> {
+         const filePath = this.localFile();
+         if (!filePath) return;
+-        if (downloadsOnPhone()) {
++        if (downloadsOnPhone() && !filePath) {
+             await this.router.navigate(['/workspace', 'downloads'], {
+                 queryParams: { view: 'disk' },
+             });

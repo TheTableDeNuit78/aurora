@@ -260,7 +260,7 @@ test('the films kept on the phone answer under the names of the PC', async () =>
         };
     };
     const last = () => asked.splice(0).filter(([what]) => what !== 'list');
-    const { films } = page.window.AuroraPhone;
+    const { downloads: films } = page.window.AuroraPhone;
     let looked = 0;
     const leave = films.onDownloadsUpdate(() => {
         looked++;

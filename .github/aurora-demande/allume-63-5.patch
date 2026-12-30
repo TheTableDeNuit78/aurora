@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/server-speed.service.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/server-speed.service.ts
+index 7c05eace3..387f3d882 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-sources/server-speed.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-sources/server-speed.service.ts
+@@ -41,7 +41,7 @@ export class ServerSpeedService {
+ 
+     /** Electron reads the file: a browser page or a phone cannot. */
+     readonly available = computed(
+-        () => this.downloads.isAvailable() && !downloadsOnPhone()
++        () => this.downloads.isAvailable()
+     );
+ 
+     /** One measure at a time, whatever the account. */

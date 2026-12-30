@@ -55,7 +55,7 @@ export interface PhoneApp {
     readonly small?: boolean;
     /** The app keeps a database for its page (4.12); not said yet by any. */
     readonly base?: boolean;
-    /** The app downloads films itself (6.3); not said yet by any. */
+    /** The app downloads films itself (6.3). */
     readonly downloads?: PhoneDownloads;
 }
 

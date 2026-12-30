@@ -1,108 +1,308 @@
 {
- "source": "7322d4695f1f8eef2ef5e4b1d26605813117964a",
+ "source": "e431f4b9bc789445b3b1ce0e51d75fb3bd554ff0",
  "lots": [
   "commit",
-  "backend-java.test.mjs",
-  "fausses-onze.cjs"
+  "french-no-break-spaces.spec.ts",
+  "french-tu.spec.ts",
+  "phone-words.spec.ts",
+  "live-channel-refusal.spec.ts",
+  "live-seen-quality.spec.ts",
+  "live-session-failures.spec.ts",
+  "live-start-slow-notice.spec.ts",
+  "live-stream-auto-open-queue.component.spec.ts",
+  "live-stream-auto-open-state.service.spec.ts",
+  "live-stream-layout-entrance.spec.ts",
+  "live-stream-layout-scrollbar.spec.ts",
+  "live-stream-layout-sheet.spec.ts",
+  "live-stream-layout.account-full.spec.ts",
+  "live-stream-layout.back-step.spec.ts",
+  "live-stream-layout.backup-servers.spec.ts",
+  "live-stream-layout.catchup-timeline.spec.ts",
+  "live-stream-layout.channel-recall.spec.ts",
+  "live-stream-layout.component.spec.ts",
+  "live-stream-layout.external-ownership.spec.ts",
+  "live-stream-layout.failed-channels.spec.ts",
+  "live-stream-layout.live-twins.spec.ts",
+  "live-stream-layout.live-versions.spec.ts",
+  "live-stream-layout.phone.spec.ts",
+  "live-stream-layout.player-starting.spec.ts",
+  "live-stream-layout.remote-playback.spec.ts",
+  "live-stream-layout.sidebar-levels.spec.ts",
+  "live-stream-layout.slow-start.spec.ts",
+  "live-stream-layout.tile-epg.spec.ts",
+  "live-stream-layout.tile-reclick.spec.ts",
+  "live-tile-epg.spec.ts",
+  "xtream-epg-guide-source.service.spec.ts",
+  "xtream-guide-channel-names.spec.ts",
+  "xtream-guide-favorites.spec.ts",
+  "xtream-guide-programme-search.spec.ts",
+  "xtream-guide-schedule-cache.spec.ts",
+  "xtream-guide-scopes.spec.ts",
+  "xtream-live-archive-actions.start-over.spec.ts",
+  "xtream-live-channel-navigation.service.spec.ts",
+  "xtream-live-channel-recall.spec.ts",
+  "xtream-live-guide.service.spec.ts",
+  "xtream-live-start-over.spec.ts",
+  "xtream-seen-quality.service.spec.ts",
+  "xtream-stream-failover.service.spec.ts",
+  "xtream-tune-requests.service.spec.ts",
+  "vod-details-downloads.service.spec.ts",
+  "vod-details-route-auto-failover.spec.ts",
+  "vod-details-route-caption.spec.ts",
+  "vod-details-route-playback.spec.ts",
+  "vod-details-route.actions.spec.ts",
+  "vod-details-route.component.spec.ts",
+  "vod-details-route.fallback-name.spec.ts",
+  "vod-details-route.preview.spec.ts",
+  "vod-details-route.row-extras.spec.ts",
+  "vod-details-route.subtitles-note.spec.ts",
+  "vod-details-route.waiting-name.spec.ts",
+  "download-file-deletion.service.spec.ts",
+  "download-queue-order.service.spec.ts",
+  "download-speed-test.service.spec.ts",
+  "download-speed-verdict.spec.ts",
+  "download-throughput-tracker.spec.ts",
+  "download-throughput.spec.ts",
+  "downloads.service.spec.ts",
+  "phone-app.spec.ts",
+  "epg-archive-copy.service.spec.ts",
+  "epg-archive-download.service.spec.ts",
+  "epg-archive.util.spec.ts",
+  "playback-diagnostic-browser-support.util.spec.ts",
+  "playback-diagnostic-panel.browser-support.spec.ts",
+  "playback-diagnostic-panel.component.spec.ts",
+  "playback-diagnostic-panel.offline.spec.ts",
+  "playback-diagnostic-panel.phone-probe.spec.ts",
+  "playback-diagnostic-report.util.spec.ts",
+  "playback-diagnostic-server-busy.spec.ts",
+  "playback-diagnostic-source-stopped.spec.ts",
+  "playback-diagnostic-summary.util.spec.ts",
+  "playback-diagnostic-view.util.spec.ts",
+  "playback-offline.util.spec.ts",
+  "playback-recommendation-view.util.spec.ts",
+  "account-facts.service.spec.ts",
+  "account-poster-phone.spec.ts",
+  "account-poster.component.spec.ts",
+  "account-poster.spec.ts",
+  "account-takeover-dialog.component.spec.ts",
+  "pc-catalogue-counts.spec.ts",
+  "server-health.component.spec.ts",
+  "server-health.service.spec.ts",
+  "server-health.spec.ts",
+  "server-speed.service.spec.ts",
+  "workspace-sources.component.spec.ts",
+  "phone-page.test.mjs",
+  "fausses.cjs",
+  "e2e.json"
  ],
- "base": "e67986068e9c2ecdc6db10989ee62de49cd0b39d",
+ "base": "254bf2407f6634d5b2e404202e3dcde0b3b27511",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/downloads-availability.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 1,
+   "captures": "apres",
+   "images": [
+    "tel-telechargements-en-cours-apres.png",
+    "tel-telechargements-attend-le-wifi-apres.png",
+    "tel-telechargements-gardes-apres.png",
+    "tel-telechargements-menu-apres.png"
+   ]
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 2,
+   "captures": "apres",
+   "images": [
+    "tel-fiche-sans-telecharger-apres.png",
+    "tel-fiche-telecharger-apres.png",
+    "tel-fiche-en-cours-apres.png",
+    "tel-fiche-telecharge-apres.png"
+   ]
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "mobile-shell/tests/backend-java.test.mjs"
+   "apps/web/src/app/french-no-break-spaces.spec.ts",
+   "apps/web/src/app/french-tu.spec.ts",
+   "apps/web/src/app/phone-words.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-channel-refusal.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-seen-quality.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-session-failures.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-start-slow-notice.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-queue.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-state.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-entrance.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-scrollbar.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-sheet.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.back-step.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.backup-servers.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.catchup-timeline.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.channel-recall.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.external-ownership.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.failed-channels.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-twins.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.phone.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.player-starting.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.remote-playback.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.slow-start.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-reclick.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-channel-names.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-favorites.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-scopes.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-archive-actions.start-over.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-recall.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-seen-quality.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-stream-failover.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-tune-requests.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-auto-failover.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-caption.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-playback.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.fallback-name.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.row-extras.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.subtitles-note.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.waiting-name.spec.ts",
+   "libs/services/src/lib/download-file-deletion.service.spec.ts",
+   "libs/services/src/lib/download-queue-order.service.spec.ts",
+   "libs/services/src/lib/download-speed-test.service.spec.ts",
+   "libs/services/src/lib/download-speed-verdict.spec.ts",
+   "libs/services/src/lib/download-throughput-tracker.spec.ts",
+   "libs/services/src/lib/download-throughput.spec.ts",
+   "libs/services/src/lib/downloads.service.spec.ts",
+   "libs/shared/interfaces/src/lib/phone-app.spec.ts",
+   "libs/ui/epg/src/lib/epg-archive-copy.service.spec.ts",
+   "libs/ui/epg/src/lib/epg-archive-download.service.spec.ts",
+   "libs/ui/epg/src/lib/epg-timeline/epg-archive.util.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-browser-support.util.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.browser-support.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.offline.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.phone-probe.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-report.util.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-server-busy.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-source-stopped.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-summary.util.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-view.util.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-offline.util.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-recommendation-view.util.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/account-facts.service.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster-phone.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/account-takeover-dialog.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/pc-catalogue-counts.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/server-health.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/server-health.service.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/server-health.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/server-speed.service.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts",
+   "mobile-shell/tests/phone-page.test.mjs"
   ],
   "fausses": [
    {
-    "id": "onze-63-1",
+    "id": "allume-63-1",
     "specs": [
-     "mobile-shell/tests/backend-java.test.mjs"
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts"
     ],
-    "tombe": "testTheAppKilledTheyGoOnFromWhereTheyWere",
-    "dit": "entier, sa carte en retard : il redescend"
+    "tombe": "reveals the finished file from the downloaded state button",
+    "dit": "le rond « Telecharge » cherche un dossier au telephone"
    },
    {
-    "id": "onze-63-2",
+    "id": "allume-63-2",
     "specs": [
-     "mobile-shell/tests/backend-java.test.mjs"
+     "mobile-shell/tests/phone-page.test.mjs"
     ],
-    "tombe": "testTheAppKilledTheyGoOnFromWhereTheyWere",
-    "dit": "sa taille ne se garde pas"
+    "tombe": "the films kept on the phone answer under the names of the PC",
+    "dit": "le telephone reste eteint"
    },
    {
-    "id": "onze-63-3",
+    "id": "allume-63-3",
     "specs": [
-     "mobile-shell/tests/backend-java.test.mjs"
+     "libs/services/src/lib/downloads.service.spec.ts"
     ],
-    "tombe": "testACardLostLosesNoFilm",
-    "dit": "une carte perdue efface son film"
+    "tombe": "forwards a metadata snapshot unchanged when starting a download",
+    "dit": "l’accord des cartes jamais demande"
    },
    {
-    "id": "onze-63-4",
+    "id": "allume-63-4",
     "specs": [
-     "mobile-shell/tests/backend-java.test.mjs"
+     "libs/services/src/lib/downloads.service.spec.ts"
     ],
-    "tombe": "testAFilmAskedAgainIsNotThereTwice",
-    "dit": "un film deja la se telecharge encore"
+    "tombe": "forwards a metadata snapshot unchanged when starting a download",
+    "dit": "l’accord demande pour un film qui ne part pas"
    },
    {
-    "id": "onze-63-5",
+    "id": "allume-63-5",
     "specs": [
-     "mobile-shell/tests/backend-java.test.mjs"
+     "libs/workspace/shell/feature/src/lib/workspace-sources/server-speed.service.spec.ts"
     ],
-    "tombe": "testAFilmAskedAgainIsNotThereTwice",
-    "dit": "un autre compte, le meme numero : pris pour le meme film"
+    "tombe": "measures nothing while the phone downloads by itself (6.3)",
+    "dit": "« Mesurer » au telephone, ou rien ne mesure"
    },
    {
-    "id": "onze-63-6",
+    "id": "allume-63-6",
     "specs": [
-     "mobile-shell/tests/backend-java.test.mjs"
+     "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.offline.spec.ts"
     ],
-    "tombe": "testRefusedItGoesOnAtItsNewAddress",
-    "dit": "redemande ailleurs, il garde son ancienne adresse"
+    "tombe": "offers Windows for a downloaded file it cannot read, never its address (idea 130)",
+    "dit": "un autre lecteur offert pour un film du telephone"
    },
    {
-    "id": "onze-63-7",
+    "id": "allume-63-7",
     "specs": [
-     "mobile-shell/tests/backend-java.test.mjs"
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.catchup-timeline.spec.ts"
     ],
-    "tombe": "testWhatHeWatchesComesFirst",
-    "dit": "il regarde, le film qui vient garde la place"
+    "tombe": "offers archive playback where provider catch-up can play",
+    "dit": "une emission passee offerte au telephone"
    },
    {
-    "id": "onze-63-8",
+    "id": "allume-63-8",
     "specs": [
-     "mobile-shell/tests/backend-java.test.mjs"
+     "libs/ui/epg/src/lib/epg-archive-download.service.spec.ts"
     ],
-    "tombe": "testWhatHeWatchesComesFirst",
-    "dit": "un autre compte attend aussi"
-   },
-   {
-    "id": "onze-63-9",
-    "specs": [
-     "mobile-shell/tests/backend-java.test.mjs"
-    ],
-    "tombe": "testHisOrderIsKept",
-    "dit": "l’ordre dit ne compte pas"
-   },
-   {
-    "id": "onze-63-10",
-    "specs": [
-     "mobile-shell/tests/backend-java.test.mjs"
-    ],
-    "tombe": "testAFullPhoneSaysHowMuchItNeeds",
-    "dit": "le telephone plein, sans dire combien il faut"
-   },
-   {
-    "id": "onze-63-11",
-    "specs": [
-     "mobile-shell/tests/backend-java.test.mjs"
-    ],
-    "tombe": "testANewPageOpensAtTheNextOpeningAndNeverUnderTheOneOpen",
-    "dit": "un petit fichier jamais ecrit"
+    "tombe": "does not offer browser downloads or enqueue HLS",
+    "dit": "une emission passee part au telephone"
    }
   ],
-  "formes": []
+  "formes": [
+   "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
+   "apps/web-e2e/src/downloads-availability.e2e.ts",
+   "apps/web/src/assets/phone-words/en.json",
+   "apps/web/src/assets/phone-words/fr.json",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.catchup-timeline.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
+   "libs/services/src/lib/downloads.service.spec.ts",
+   "libs/services/src/lib/downloads.service.ts",
+   "libs/shared/interfaces/src/lib/phone-app.ts",
+   "libs/ui/epg/src/lib/epg-archive-download.service.spec.ts",
+   "libs/ui/epg/src/lib/epg-archive-download.service.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.offline.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/server-speed.service.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/server-speed.service.ts"
+  ]
  }
 }

@@ -130,21 +130,25 @@
             }
 
             @if (offlineDetail.kind === 'movie') {
-                <app-vod-more-menu
-                    testId="movie-overflow"
-                    [label]="
-                        ('DOWNLOADS.MORE_ACTIONS' | translate) + ': ' + title()
-                    "
-                    [sections]="movieMenu()"
-                    (selected)="
-                        runFileAction(
-                            $event === 'play-outside'
-                                ? 'play-outside'
-                                : 'reveal',
-                            offlineDetail.item
-                        )
-                    "
-                />
+                @if (movieMenu().length) {
+                    <app-vod-more-menu
+                        testId="movie-overflow"
+                        [label]="
+                            ('DOWNLOADS.MORE_ACTIONS' | translate) +
+                            ': ' +
+                            title()
+                        "
+                        [sections]="movieMenu()"
+                        (selected)="
+                            runFileAction(
+                                $event === 'play-outside'
+                                    ? 'play-outside'
+                                    : 'reveal',
+                                offlineDetail.item
+                            )
+                        "
+                    />
+                }
                 <!-- Last: it comes later, and moves no button. -->
                 <app-pc-library-better-button
                     [film]="offlineDetail.item.id"
@@ -385,93 +389,100 @@
                                     >
                                         <mat-icon svgIcon="play_arrow" />
                                     </span>
-                                    <button
-                                        type="button"
-                                        class="offline-detail__action"
-                                        [matMenuTriggerFor]="episodeMenu"
-                                        [disabled]="isPending(episode.item)"
-                                        [attr.data-testid]="
-                                            'episode-overflow-' +
-                                            episode.item.id
-                                        "
-                                        [attr.aria-label]="
-                                            ('DOWNLOADS.MORE_ACTIONS'
-                                                | translate) +
-                                            ': ' +
-                                            name
-                                        "
-                                    >
-                                        <mat-icon
-                                            aria-hidden="true"
-                                            svgIcon="more_horiz"
-                                        />
-                                    </button>
-                                    <mat-menu
-                                        #episodeMenu="matMenu"
-                                        xPosition="before"
-                                    >
-                                        @if (
-                                            playsInApp(episode.item.filePath)
-                                        ) {
+                                    @if (!onPhone) {
+                                        <button
+                                            type="button"
+                                            class="offline-detail__action"
+                                            [matMenuTriggerFor]="episodeMenu"
+                                            [disabled]="isPending(episode.item)"
+                                            [attr.data-testid]="
+                                                'episode-overflow-' +
+                                                episode.item.id
+                                            "
+                                            [attr.aria-label]="
+                                                ('DOWNLOADS.MORE_ACTIONS'
+                                                    | translate) +
+                                                ': ' +
+                                                name
+                                            "
+                                        >
+                                            <mat-icon
+                                                aria-hidden="true"
+                                                svgIcon="more_horiz"
+                                            />
+                                        </button>
+                                        <mat-menu
+                                            #episodeMenu="matMenu"
+                                            xPosition="before"
+                                        >
+                                            @if (
+                                                playsInApp(
+                                                    episode.item.filePath
+                                                )
+                                            ) {
+                                                <button
+                                                    mat-menu-item
+                                                    type="button"
+                                                    [attr.data-testid]="
+                                                        'episode-play-outside-' +
+                                                        episode.item.id
+                                                    "
+                                                    [disabled]="
+                                                        isPending(episode.item)
+                                                    "
+                                                    (click)="
+                                                        runFileAction(
+                                                            'play-outside',
+                                                            episode.item
+                                                        )
+                                                    "
+                                                >
+                                                    <mat-icon
+                                                        aria-hidden="true"
+                                                        svgIcon="open_in_new"
+                                                    />
+                                                    <span>{{
+                                                        'DOWNLOADS.OPEN_IN_SYSTEM'
+                                                            | translate
+                                                    }}</span>
+                                                </button>
+                                            }
                                             <button
                                                 mat-menu-item
                                                 type="button"
                                                 [attr.data-testid]="
-                                                    'episode-play-outside-' +
+                                                    'episode-reveal-' +
                                                     episode.item.id
                                                 "
                                                 [disabled]="
                                                     isPending(episode.item)
                                                 "
+                                                [attr.aria-label]="
+                                                    ('DOWNLOADS.REVEAL'
+                                                        | translate) +
+                                                    ': ' +
+                                                    coordinate +
+                                                    ' ' +
+                                                    name
+                                                "
                                                 (click)="
                                                     runFileAction(
-                                                        'play-outside',
+                                                        'reveal',
                                                         episode.item
                                                     )
                                                 "
                                             >
                                                 <mat-icon
                                                     aria-hidden="true"
-                                                    svgIcon="open_in_new"
+                                                    svgIcon="folder_open"
                                                 />
                                                 <span>{{
-                                                    'DOWNLOADS.OPEN_IN_SYSTEM'
+                                                    'DOWNLOADS.REVEAL'
                                                         | translate
                                                 }}</span>
                                             </button>
-                                        }
-                                        <button
-                                            mat-menu-item
-                                            type="button"
-                                            [attr.data-testid]="
-                                                'episode-reveal-' +
-                                                episode.item.id
-                                            "
-                                            [disabled]="isPending(episode.item)"
-                                            [attr.aria-label]="
-                                                ('DOWNLOADS.REVEAL'
-                                                    | translate) +
-                                                ': ' +
-                                                coordinate +
-                                                ' ' +
-                                                name
-                                            "
-                                            (click)="
-                                                runFileAction(
-                                                    'reveal',
-                                                    episode.item
-                                                )
-                                            "
-                                        >
-                                            <mat-icon
-                                                aria-hidden="true"
-                                                svgIcon="folder_open"
-                                            />
-                                            <span>{{
-                                                'DOWNLOADS.REVEAL' | translate
-                                            }}</span>
-                                        </button>
-                                    </mat-menu>
+                                        </mat-menu>
+                                    }
                                 </div>
                             </article>
                         }

@@ -13,6 +13,8 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
+    downloadsOnPhone,
+    DOWNLOADS_NETWORK_WAIT,
     formatByteAmount,
     formatByteAmountLike,
     injectByteSizeText,
@@ -134,6 +136,10 @@ export class DownloadQueueComponent {
      */
     readonly offlineRequested = output<DownloadItem>();
 
+    /** No folder, no other player, no recycle bin there. */
+    protected readonly onPhone = downloadsOnPhone();
+    /** On the phone: « Il attend le Wi-Fi », under each film that waits. */
+    protected readonly networkWait = inject(DOWNLOADS_NETWORK_WAIT);
     private readonly sizeText = injectByteSizeText();
     private readonly translate = inject(TranslateService);
     private readonly languageChange = injectTranslationTick();

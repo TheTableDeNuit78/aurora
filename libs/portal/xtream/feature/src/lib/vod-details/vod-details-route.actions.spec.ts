@@ -1187,6 +1187,26 @@ describe('VodDetailsRouteComponent fallback actions', () => {
         expect(revealFile).toHaveBeenCalledWith('/downloads/catalog-movie.mp4');
         expect(playDownload).not.toHaveBeenCalled();
         expect(constructVodStreamUrl).not.toHaveBeenCalled();
+
+        // The phone has no folder: the films it keeps, instead (6.3).
+        revealFile.mockClear();
+        const app = globalThis as { AuroraPhone?: unknown };
+        app.AuroraPhone = { tell: jest.fn(), downloads: {} };
+        try {
+            (fixture.nativeElement as HTMLElement)
+                .querySelector<HTMLButtonElement>(
+                    '[data-testid="vod-download-done"]'
+                )
+                ?.click();
+            await fixture.whenStable();
+            expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(
+                ['/workspace', 'downloads'],
+                { queryParams: { view: 'disk' } }
+            );
+            expect(revealFile).not.toHaveBeenCalled();
+        } finally {
+            delete app.AuroraPhone;
+        }
     });
 
     // An MPV session of this film (one left running before the update) no

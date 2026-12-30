@@ -22,6 +22,7 @@ import {
     injectByteSizeText,
     keptImage,
     SettingsStore,
+    downloadsOnPhone,
 } from '@iptvnator/services';
 import { provideWorkspaceSheetPrefetch } from '@iptvnator/portal/xtream/data-access';
 import {
@@ -292,6 +293,8 @@ export class DownloadOfflineDetailComponent {
         offlineRatingLabel(this.metadata()?.rating)
     );
     readonly playsInApp = playsInApp;
+    /** No folder, no other player, no recycle bin there. */
+    protected readonly onPhone = downloadsOnPhone();
     readonly seasonTestId = offlineSeasonTestId;
     readonly episodeCoordinate = offlineEpisodeCoordinate;
     readonly episodeName = offlineEpisodeName;

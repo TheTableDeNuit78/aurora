@@ -2,7 +2,7 @@ import type { DownloadRecoveryResult } from '@iptvnator/shared/interfaces';
 import { computed, inject, Injectable, OnDestroy, signal } from '@angular/core';
 import type { DownloadMetadataSnapshot } from '@iptvnator/shared/interfaces';
 import type { ElectronBridgeDownloadStartResult } from '@iptvnator/shared/interfaces';
-import { playsInApp } from '@iptvnator/shared/interfaces';
+import { phoneApp, playsInApp } from '@iptvnator/shared/interfaces';
 import { DownloadListLoadState } from './download-list-load-state';
 import { downloader } from './downloader';
 import { DownloadThroughputTracker } from './download-throughput-tracker';
@@ -188,6 +188,8 @@ export class DownloadsService implements OnDestroy {
                 ...data,
                 downloadFolder: folder,
             });
+            // The phone shows how far it is on a card, if he agrees to cards.
+            if (result.success) phoneApp()?.tell('askNotices');
             return result;
         } catch (error) {
             console.error('[DownloadsService] Error starting download:', error);

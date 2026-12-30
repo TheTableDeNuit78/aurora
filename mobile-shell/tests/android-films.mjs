@@ -2,7 +2,8 @@
  * the app installed:
  * ANDROID_HOME=/path/to/sdk node mobile-shell/tests/android-films.mjs emulator-5554
  * What only Android can show: ten films come one at a time, the app hidden, killed, off the Wi-Fi, and paused
- * from its card. The rest is in FilmDownloadsTest.java. Needs 2 GB free on the phone, which the app leaves alone.
+ * from its card, there as soon as he agrees to cards; one is read without internet. The rest is in
+ * FilmDownloadsTest.java. Needs 2 GB free on the phone, which the app leaves alone.
  * Takes up to 420 s.
  */
 import assert from 'node:assert/strict';
@@ -27,14 +28,17 @@ const shell = (...args) =>
 const HOME = '3';
 const wifi = (on) => shell('svc', 'wifi', on ? 'enable' : 'disable');
 const statusBar = (what) => shell('cmd', 'statusbar', what);
-const rights = (verb) => {
-    shell('pm', verb, 'aurora.app', 'android.permission.POST_NOTIFICATIONS');
-    // From Android 17, this computer is on the phone's local network: the trial app alone may ask for it.
+const right = (verb, name) =>
+    shell('pm', verb, 'aurora.app', `android.permission.${name}`);
+const cards = (verb) => right(verb, 'POST_NOTIFICATIONS');
+// From Android 17, this computer is on the phone's local network: the trial app alone may ask for it.
+const localNetwork = (verb) => {
     if (Number(shell('getprop', 'ro.build.version.sdk')) >= 37)
-        shell(
-            ...['pm', verb, 'aurora.app'],
-            'android.permission.ACCESS_LOCAL_NETWORK'
-        );
+        right(verb, 'ACCESS_LOCAL_NETWORK');
+};
+const internet = (on) => {
+    wifi(on);
+    shell('svc', 'data', on ? 'enable' : 'disable');
 };
 
 async function until(read, right, message, seconds = 30) {
@@ -202,7 +206,8 @@ try {
     // Android's own « Aurora keeps stopping » would come over the card.
     shell('settings', 'put', 'global', 'hide_error_dialogs', '1');
     shell('am', 'force-stop', 'aurora.app');
-    rights('grant');
+    cards('revoke');
+    localNetwork('grant');
     wifi(true);
     await openApp();
     assert.deepEqual(await list(), [], 'No film is asked yet.');
@@ -214,21 +219,30 @@ try {
     );
 
     for (let number = 1; number <= FILMS; number++) {
-        const answer = await order({
-            do: 'start',
-            film: {
+        // As the page asks for it (downloads.service.ts).
+        const answer = await page.evaluate(
+            (film) => window.AuroraPhone.downloads.downloadsStart(film),
+            {
                 playlistId: 'synthetic',
                 contentType: 'vod',
                 xtreamId: number,
                 title: `Film ${number}`,
                 url: `http://10.0.2.2:${provider.address().port}/movie/${number}.mkv`,
-            },
-        });
+            }
+        );
         assert.ok(answer.success, JSON.stringify(answer));
         ids[number] = answer.id;
     }
     await halfway(1);
-    await until(card, Boolean, 'The films must have their card.');
+    // Without his word, it comes all the same, and Android throws its card away.
+    await delay(3000);
+    assert.ok(!card(), 'No card before he agrees to them.');
+    cards('grant');
+    await until(
+        card,
+        Boolean,
+        'He agreed: the film that comes must have its card.'
+    );
     assert.equal((await list()).length, FILMS);
     console.log(
         `SEEN after a restart too: ${/PERSISTED/.test(shell('dumpsys', 'jobscheduler', 'aurora.app'))}`
@@ -372,6 +386,22 @@ try {
     await until(card, (there) => !there, 'Their card must go with the last.');
     await until(jobs, (count) => count === 0, 'Nothing asked of Android.');
     said('nine films are whole on the phone, and there never were two at once');
+
+    // ------------------------------------------------------- without internet
+    internet(false);
+    const [size, whole] = await page.evaluate(
+        async (path) => {
+            const { downloads } = window.AuroraPhone;
+            const { url } = await downloads.downloadsOpenFileHere(path);
+            const film = await (await fetch(url)).arrayBuffer();
+            const bytes = new Uint8Array(film);
+            return [bytes.length, bytes.every((byte) => byte === 1)];
+        },
+        (await film(1)).filePath
+    );
+    assert.equal(size, SIZE, 'A film kept is read without internet.');
+    assert.ok(whole, 'It is the one he asked for.');
+    said('without internet, a film kept is read whole');
 } catch (error) {
     console.log(`SEEN asked: ${JSON.stringify(asked)}`);
     try {
@@ -400,7 +430,7 @@ try {
     }
     try {
         // Hidden or closed, its page would never answer.
-        wifi(true);
+        internet(true);
         await openApp();
         console.log(`SEEN list: ${JSON.stringify(await list())}`);
     } catch {
@@ -408,7 +438,7 @@ try {
     }
     throw error;
 } finally {
-    wifi(true);
+    internet(true);
     try {
         await wifiOnly(false);
         for (const { id } of await list()) await order({ do: 'remove', id });
@@ -419,5 +449,6 @@ try {
     provider.close();
     provider.closeAllConnections();
     shell('settings', 'delete', 'global', 'hide_error_dialogs');
-    rights('revoke');
+    cards('revoke');
+    localNetwork('revoke');
 }
