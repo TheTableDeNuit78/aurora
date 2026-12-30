@@ -403,6 +403,14 @@
         }
     }
 
+    // The ring of an account at work comes and goes by itself: first of the
+    // rounds on the right (order 0), so that none of them moves under the
+    // finger. After the search page's open field, for the same reason.
+    .context-drawer-toggle,
+    .search-field--screen ~ .header-work-ring {
+        order: 1;
+    }
+
     // Every round, and that screen's own button below: 48px under the finger.
     // Two rounds, 8px apart, share the room between them.
     .bar-round,
@@ -461,9 +469,10 @@
     // That screen's own button at the bar's right end (« Tout vider »,
     // `historique.html:51`): `.bouton.petit` — 36px, 0 14px, 14px bold,
     // corners of 14px — and `.danger`'s ink and frame (`appareils.css:412-432`).
+    // After the ring of an account at work, as the rounds.
     .header-phone-action {
         position: relative;
-        order: -1;
+        order: 1;
         display: inline-flex;
         flex: none;
         align-items: center;
@@ -534,7 +543,7 @@
     .search-field:focus-within .search-box,
     .search-field.is-open .search-box {
         position: absolute;
-        top: calc(8px + env(safe-area-inset-top, 0px));
+        top: 8px;
         right: 16px;
         left: 16px;
         z-index: 3;

@@ -62,20 +62,13 @@
 
     // The bar takes its veil once the portrait's top reaches its foot: the
     // mark sits 34 px under it, the bar service's 90 px band less the
-    // phone's 56 px bar (`SHEET_BAR_BAND`), as the sheets' mark; the time's
-    // room, which that band does not know, taken back (the mobile app, 6.7).
+    // phone's 56 px bar (`SHEET_BAR_BAND`), as the sheets' mark.
     .actor-view__bar-mark {
-        top: calc(
-            var(--workspace-sheet-top, 0px) + 16px + 90px -
-                56px - env(safe-area-inset-top, 0px)
-        );
+        top: calc(var(--workspace-sheet-top, 0px) + 16px + 90px - 56px);
     }
 
     .actor-view:has(> .actor-view__origin-art) > .actor-view__bar-mark {
-        top: calc(
-            var(--workspace-sheet-top, 0px) + 98px + 90px -
-                56px - env(safe-area-inset-top, 0px)
-        );
+        top: calc(var(--workspace-sheet-top, 0px) + 98px + 90px - 56px);
     }
 
     // `.acteur-fond`: the sheet the viewer came from across the width, 230 px
@@ -97,8 +90,7 @@
         );
     }
 
-    // `.acteur-fond-legende`: 2 px under the bar, on the right; its shadow
-    // keeps it readable over a light picture.
+    // `.acteur-fond-legende`: 2 px under the bar, on the right.
     .actor-view__origin-note {
         top: calc(var(--workspace-sheet-top, 0px) + 2px);
         right: 16px;
@@ -107,9 +99,6 @@
         font-size: 11px;
         line-height: 1.35;
         text-align: right;
-        text-shadow:
-            0 0 2px rgba(0, 0, 0, 0.9),
-            0 1px 8px rgba(0, 0, 0, 0.9);
     }
 
     // `.acteur-portrait`: 4/5, radius 14, ringed with the page. It spans the

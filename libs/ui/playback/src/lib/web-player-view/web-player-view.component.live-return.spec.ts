@@ -98,6 +98,50 @@ describe('WebPlayerViewComponent: a channel cut while it plays', () => {
             expect(await press()).toBe(address(10));
         });
 
+        // 4.25: the finger comes back to its side before it slides again.
+        it('two slides in a row open the last channel alone, however long the finger takes', async () => {
+            const zap = fixture.debugElement.injector.get(PLAYER_CHANNEL_ZAP);
+            expect(zap.zapTarget?.('next')).toEqual({ name: 'next' });
+
+            // A slide alone waits for nothing, slow or not.
+            zap.zapAims?.(true);
+            await after(500);
+            expect(await press()).toBe(address(8));
+
+            await after(200);
+            zap.zapAims?.(true);
+            await after(500);
+            expect(await press()).toBe('');
+            // The channel walked past stays closed while a finger slides.
+            await after(200);
+            zap.zapAims?.(true);
+            await after(2000);
+            expect(given()).toBe('');
+            // Brought back: the channel he is on opens.
+            zap.zapAims?.(false);
+            await after(349);
+            expect(given()).toBe('');
+            await after(1);
+            expect(given()).toBe(address(9));
+
+            zap.zapAims?.(true);
+            expect(await press()).toBe(address(10));
+
+            // Nor does a button, once the last one has opened.
+            zap.zapAims?.(true);
+            expect(await press()).toBe('');
+            await after(350);
+            expect(given()).toBe(address(11));
+            expect(await press()).toBe(address(12));
+            expect(view.zaps.mock.calls.map(([, quick]) => quick)).toEqual([
+                false,
+                true,
+                false,
+                true,
+                false,
+            ]);
+        });
+
         it('counts no press the page did not take: the keys do something else then', async () => {
             const zap = fixture.debugElement.injector.get(PLAYER_CHANNEL_ZAP);
             view.zaps.mockReturnValueOnce(false);

@@ -262,10 +262,14 @@ describe('VodDetailsPlaybackService — the start handoff', () => {
         });
         afterEach(() => delete app.AuroraPhone);
 
-        it('hands the film over under its sheet name, from where it was left, once what plays here let its place go', async () => {
+        it('hands the film over under its sheet name, from where it was left, with what it takes to come back, once what plays here let its place go', async () => {
             service.bind({
                 vodId: routeVodId,
-                vodInfo: signal(null),
+                vodInfo: signal({
+                    name: 'Film',
+                    backdrop_path: ['http://img/back.jpg'],
+                    movie_image: 'http://img/poster.jpg',
+                } as never),
                 activeSource,
                 sheetTitle: signal('Le Film'),
             });
@@ -275,8 +279,9 @@ describe('VodDetailsPlaybackService — the start handoff', () => {
             await expect(service.openInOtherPlayer(routeMovie)).resolves.toBe(
                 true
             );
+            const film = expect.any(String);
             expect(tell.mock.calls).toEqual([
-                ['openExternal', ROUTE_STREAM, 'Le Film', 0],
+                ['openExternal', ROUTE_STREAM, 'Le Film', 0, film],
             ]);
 
             service.routePlaybackPosition.set({
@@ -288,9 +293,27 @@ describe('VodDetailsPlaybackService — the start handoff', () => {
             tell.mockReset();
             await service.openInOtherPlayer(routeMovie);
             expect(tell.mock.calls).toEqual([
-                ['openExternal', ROUTE_STREAM, 'Le Film', 1980],
+                ['openExternal', ROUTE_STREAM, 'Le Film', 1980, film],
             ]);
-            // Nothing plays here, and it is no view of this app's.
+            // What VLC's closing brings back (`phone-other-player-return.ts`).
+            expect(JSON.parse(tell.mock.calls[0][4])).toEqual({
+                url: ROUTE_STREAM,
+                content: {
+                    playlistId: ROUTE_PLAYLIST,
+                    contentXtreamId: ROUTE_VOD_ID,
+                    contentType: 'vod',
+                },
+                startSeconds: 1980,
+                durationSeconds: 7200,
+                seen: {
+                    backdropUrl: 'http://img/back.jpg',
+                    playedContent: expect.objectContaining({
+                        title: 'Film',
+                        posterUrl: 'http://img/poster.jpg',
+                    }),
+                },
+            });
+            // Nothing plays here, and no view of this app's before it is back.
             expect(service.inlinePlayback()).toBeNull();
             expect(startFilm).not.toHaveBeenCalled();
             expect(addRecentItem).not.toHaveBeenCalled();
@@ -347,6 +370,7 @@ describe('VodDetailsPlaybackService — the start handoff', () => {
             const mpv = { id: 'mpv', name: 'mpv' };
             const listOtherPlayers = jest.fn();
             const openInOtherPlayer = jest.fn();
+            const onOtherPlayerPlace = jest.fn();
             let said: jest.SpyInstance;
             let offered: jest.SpyInstance;
 
@@ -360,6 +384,7 @@ describe('VodDetailsPlaybackService — the start handoff', () => {
                     openInOtherPlayer: openInOtherPlayer
                         .mockReset()
                         .mockResolvedValue({ success: true }),
+                    onOtherPlayerPlace: onOtherPlayerPlace.mockReset(),
                 };
                 said = jest
                     .spyOn(TestBed.inject(MatSnackBar), 'open')
@@ -391,12 +416,26 @@ describe('VodDetailsPlaybackService — the start handoff', () => {
                             playerId: 'vlc',
                             url: ROUTE_STREAM,
                             startTime: 1980,
+                            film: expect.any(String),
                         }),
                     ],
                 ]);
                 expect(beforeStart).toHaveBeenCalledTimes(1);
                 expect(offered).not.toHaveBeenCalled();
                 expect(said).not.toHaveBeenCalled();
+
+                // What VLC says comes back once for each film, never twice.
+                const [[{ film }]] = openInOtherPlayer.mock.calls;
+                expect(JSON.parse(film)).toMatchObject({
+                    url: ROUTE_STREAM,
+                    content: { contentXtreamId: ROUTE_VOD_ID },
+                    startSeconds: 1980,
+                    durationSeconds: 7200,
+                });
+                openInOtherPlayer.mockResolvedValue({ success: true });
+                await service.openInOtherPlayer(routeMovie);
+                expect(openInOtherPlayer).toHaveBeenCalledTimes(2);
+                expect(onOtherPlayerPlace).toHaveBeenCalledTimes(1);
             });
 
             it('lets him choose between several, and opens nothing when he does not', async () => {

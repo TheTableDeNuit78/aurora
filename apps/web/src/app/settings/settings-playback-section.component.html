@@ -169,32 +169,35 @@
                 </div>
             </div>
 
-            <div
-                class="setting-item"
-                data-setting-id="player-up-next-rail"
-                data-test-id="player-up-next-rail-setting"
-            >
-                <div class="setting-item__meta">
-                    <h4>
-                        {{ 'SETTINGS.PLAYER_UP_NEXT_RAIL' | translate }}
-                    </h4>
-                    <p>
-                        {{
-                            'SETTINGS.PLAYER_UP_NEXT_RAIL_DESCRIPTION'
-                                | translate
-                        }}
-                    </p>
+            <!-- 4.54. Beside its picture, a phone never has the rail's width. -->
+            @if (!phone()) {
+                <div
+                    class="setting-item"
+                    data-setting-id="player-up-next-rail"
+                    data-test-id="player-up-next-rail-setting"
+                >
+                    <div class="setting-item__meta">
+                        <h4>
+                            {{ 'SETTINGS.PLAYER_UP_NEXT_RAIL' | translate }}
+                        </h4>
+                        <p>
+                            {{
+                                'SETTINGS.PLAYER_UP_NEXT_RAIL_DESCRIPTION'
+                                    | translate
+                            }}
+                        </p>
+                    </div>
+                    <div class="setting-item__control setting-item__toggle">
+                        <mat-slide-toggle
+                            [aria-label]="
+                                'SETTINGS.PLAYER_UP_NEXT_RAIL' | translate
+                            "
+                            formControlName="playerUpNextRail"
+                            data-test-id="player-up-next-rail-toggle"
+                        ></mat-slide-toggle>
+                    </div>
                 </div>
-                <div class="setting-item__control setting-item__toggle">
-                    <mat-slide-toggle
-                        [aria-label]="
-                            'SETTINGS.PLAYER_UP_NEXT_RAIL' | translate
-                        "
-                        formControlName="playerUpNextRail"
-                        data-test-id="player-up-next-rail-toggle"
-                    ></mat-slide-toggle>
-                </div>
-            </div>
+            }
 
             @if (supportsUpNextCard()) {
                 <div

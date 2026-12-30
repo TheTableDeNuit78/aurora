@@ -63,6 +63,11 @@ export class SettingsSearchFacade {
         return this.settingsSearch.search(this.query());
     });
 
+    /** The rows this device draws (`data-setting-id`). */
+    readonly shownRows = computed<ReadonlySet<string>>(
+        () => new Set(this.settingsSearch.visibleEntries().map(({ id }) => id))
+    );
+
     constructor() {
         effect(() => {
             if (!this.isSearching()) {

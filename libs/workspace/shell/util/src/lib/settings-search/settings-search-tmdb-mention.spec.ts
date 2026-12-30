@@ -188,6 +188,8 @@ describe('Settings search by the words people type', () => {
                     démarrage: 'startup-behavior',
                     'vider le cache': 'tmdb-cache',
                     bug: 'error-report',
+                    'téléphone volé': 'lost-phone',
+                    verrouiller: 'lost-phone',
                     'tout supprimer': 'remove-all-playlists',
                 },
                 true

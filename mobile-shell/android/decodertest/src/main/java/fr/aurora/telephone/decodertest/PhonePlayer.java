@@ -8,6 +8,7 @@ import android.net.http.HttpEngine;
 import android.net.http.NetworkException;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.util.Base64;
 import android.util.SparseArray;
 import android.webkit.WebSettings;
 
@@ -28,6 +29,10 @@ import androidx.media3.datasource.TransferListener;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.Renderer;
+import androidx.media3.exoplayer.drm.DefaultDrmSessionManager;
+import androidx.media3.exoplayer.drm.DrmSessionManager;
+import androidx.media3.exoplayer.drm.FrameworkMediaDrm;
+import androidx.media3.exoplayer.drm.LocalMediaDrmCallback;
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.text.TextOutput;
@@ -45,7 +50,10 @@ import androidx.media3.extractor.ts.PesReader;
 import androidx.media3.extractor.ts.TsExtractor;
 import androidx.media3.extractor.ts.TsPayloadReader;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -65,30 +73,38 @@ final class PhonePlayer {
     /** For the trial: Media3 asks again for what was cut, as it does by itself. */
     static ExoPlayer create(Context context) {
         return create(
-            context, new DefaultLoadErrorHandlingPolicy(), HttpEngineDataSource.DEFAULT_READ_TIMEOUT_MILLIS,
-            PhonePlayer::byItsRange, null, MediaCodecSelector.DEFAULT);
+            context, new DefaultLoadErrorHandlingPolicy(), HttpEngineDataSource.DEFAULT_READ_TIMEOUT_MILLIS, Map.of(),
+            Map.of(), PhonePlayer::byItsRange, null, MediaCodecSelector.DEFAULT);
     }
 
     /**
      * For the page: it is the one to say that an answer takes too long, and to ask for a film again (4.19). `keptMs`: how
-     * long the provider counts a place that was given back. `weight` hears what it sends.
+     * long the provider counts a place that was given back. `headers`: what it wants with each request (4.22). `keys`: what
+     * opens a protected channel (4.23). `weight` hears what it sends.
      */
-    static ExoPlayer film(Context context, long keptMs, boolean channel, MediaCodecSelector decoders, FilmWeight weight) {
+    static ExoPlayer film(
+        Context context, long keptMs, boolean channel, Map<String, String> headers, Map<String, String> keys,
+        MediaCodecSelector decoders, FilmWeight weight) {
         OneAsking asking = new OneAsking(context, keptMs, channel, weight);
-        ExoPlayer player = create(context, asking, PATIENCE_MS, asking, asking, decoders);
+        ExoPlayer player = create(context, asking, PATIENCE_MS, headers, keys, asking, asking, decoders);
         player.addListener(asking);
         return player;
     }
 
     private static ExoPlayer create(
-        Context context, LoadErrorHandlingPolicy onCut, int patienceMs, ResolvingDataSource.Resolver asking, TransferListener heard,
-        MediaCodecSelector decoders) {
+        Context context, LoadErrorHandlingPolicy onCut, int patienceMs, Map<String, String> headers, Map<String, String> keys,
+        ResolvingDataSource.Resolver asking, TransferListener heard, MediaCodecSelector decoders) {
         // The page's own identity, and its own network: a provider that sends from https to http is followed, and a film
         // that is left gives its connection back at once. DefaultHttpDataSource keeps it until its provider speaks again
         // or its patience ends, and the account may allow a single one.
-        String page = WebSettings.getDefaultUserAgent(context);
+        // Said by its provider, another identity takes its place, never sent beside it. All go with each request: a film's
+        // pieces and its subtitles, and wherever it is sent on to.
+        Map<String, String> others = new HashMap<>(headers);
+        String said = others.remove("User-Agent");
+        String agent = said == null ? WebSettings.getDefaultUserAgent(context) : said;
         DataSource.Factory http = () -> new RefusedWhenRead(new HttpEngineDataSource.Factory(engine(context), Runnable::run)
-            .setUserAgent(page)
+            .setUserAgent(agent)
+            .setDefaultRequestProperties(others)
             .setConnectionTimeoutMs(patienceMs)
             .setResetTimeoutOnRedirects(true)
             .setReadTimeoutMs(patienceMs)
@@ -103,13 +119,41 @@ final class PhonePlayer {
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
             .build();
+        DefaultMediaSourceFactory sources = new DefaultMediaSourceFactory(new DefaultDataSource.Factory(
+            context, new ResolvingDataSource.Factory(http, asking)), new Containers())
+            .setLoadErrorHandlingPolicy(onCut);
+        if (!keys.isEmpty()) {
+            DrmSessionManager opened = openedBy(keys);
+            sources.setDrmSessionManagerProvider(item -> opened);
+        }
         return new ExoPlayer.Builder(context, renderers)
-            .setMediaSourceFactory(new DefaultMediaSourceFactory(new DefaultDataSource.Factory(
-                context, new ResolvingDataSource.Factory(http, asking)), new Containers())
-                .setLoadErrorHandlingPolicy(onCut))
+            .setMediaSourceFactory(sources)
             .setAudioAttributes(film, /* handleAudioFocus= */ true)
             .setHandleAudioBecomingNoisy(true)
             .build();
+    }
+
+    /**
+     * Android's own ClearKey, which every phone has: it is given its keys as a server would say them (a « JSON Web Key
+     * Set », W3C's Encrypted Media Extensions). Never written in a journal, nor in what the page is told.
+     */
+    private static DrmSessionManager openedBy(Map<String, String> keys) {
+        List<String> each = new ArrayList<>();
+        for (Map.Entry<String, String> key : keys.entrySet()) {
+            String id = base64(key.getKey());
+            String value = base64(key.getValue());
+            if (id != null && value != null) each.add("{\"kty\":\"oct\",\"kid\":\"" + id + "\",\"k\":\"" + value + "\"}");
+        }
+        String said = "{\"keys\":[" + String.join(",", each) + "],\"type\":\"temporary\"}";
+        return new DefaultDrmSessionManager.Builder()
+            .setUuidAndExoMediaDrmProvider(C.CLEARKEY_UUID, FrameworkMediaDrm.DEFAULT_PROVIDER)
+            .build(new LocalMediaDrmCallback(said.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    /** From the page's hexadecimal; null: it is no key. */
+    private static String base64(String key) {
+        if (!key.matches("[0-9a-fA-F]{32}")) return null;
+        return Base64.encodeToString(HexFormat.of().parseHex(key), Base64.URL_SAFE | Base64.NO_PADDING | Base64.NO_WRAP);
     }
 
     /**

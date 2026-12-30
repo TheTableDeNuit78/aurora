@@ -24,15 +24,31 @@ export const PHONE_BACKUP = {
 const UID = 'phone-uid';
 const ID_TOKEN = 'phone-id-token';
 
-/** Serves it to `page`; the answer lists what the page tried to write there. */
-export async function servePhoneFirebase(page: Page): Promise<string[]> {
+export interface ServedPhoneFirebase {
+    /** What the page tried to write there. */
+    readonly writes: string[];
+    /** Each branch read, in order, with its weight. */
+    readonly reads: { readonly branch: string; readonly bytes: number }[];
+    /** What no PC has sent yet: empty, until it is taken out of here. */
+    readonly notYet: Set<string>;
+}
+
+/** Serves it to `page`, all but the branches `notYet`. */
+export async function servePhoneFirebase(
+    page: Page,
+    ...notYet: string[]
+): Promise<ServedPhoneFirebase> {
     const backup = JSON.parse(
         readFileSync(
             join(__dirname, 'fixtures/phone-firebase-backup.json'),
             'utf8'
         )
     ) as Record<string, unknown>;
-    const writes: string[] = [];
+    const served: ServedPhoneFirebase = {
+        writes: [],
+        reads: [],
+        notYet: new Set(notYet),
+    };
     const reply = async (
         route: Route,
         answer: (request: Request) => { status: number; json: unknown }
@@ -79,7 +95,7 @@ export async function servePhoneFirebase(page: Page): Promise<string[]> {
         reply(route, (request) => {
             const { pathname, searchParams } = new URL(request.url());
             if (request.method() !== 'GET') {
-                writes.push(`${request.method()} ${pathname}`);
+                served.writes.push(`${request.method()} ${pathname}`);
                 return { status: 401, json: { error: 'Permission denied' } };
             }
             const branch = new RegExp(`^/users/${UID}/([^/]+)[.]json$`).exec(
@@ -87,8 +103,13 @@ export async function servePhoneFirebase(page: Page): Promise<string[]> {
             )?.[1];
             if (branch === undefined || searchParams.get('auth') !== ID_TOKEN)
                 return { status: 401, json: { error: 'Permission denied' } };
-            return { status: 200, json: backup[branch] ?? null };
+            const json = served.notYet.has(branch)
+                ? null
+                : (backup[branch] ?? null);
+            const bytes = Buffer.byteLength(JSON.stringify(json));
+            served.reads.push({ branch, bytes });
+            return { status: 200, json };
         })
     );
-    return writes;
+    return served;
 }

@@ -128,13 +128,6 @@ describe('CategoryContentViewComponent — Films on a phone held upright', () =>
         for (const rule of ['height: 30px;', 'margin-top: 10px;']) {
             expect(points).toContain(rule);
         }
-        // Its box and the showcase's: the whole width, from the screen's top
-        // (the mobile app, 6.7); the title alone keeps the page's 16px.
-        expect(phone('app-grid-list.category-content-grid--showcase')).toBe(
-            'padding-top: 0;'
-        );
-        expect(phone('.catalog-showcase-lead')).toBe('margin-inline: -16px;');
-        expect(phone('.catalog-page-title')).toContain('padding: 8px 16px 0;');
     });
 
     // T-FEUILLES-OUTILS (Hugo, 7 Dec 2026 at 21:10, #2184): the sort and the

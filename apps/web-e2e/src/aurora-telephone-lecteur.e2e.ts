@@ -105,6 +105,18 @@ async function reduire(page: Page): Promise<void> {
     }).toPass({ timeout: 15_000 });
 }
 
+/** ✕ du mini le ferme ; caché, un toucher sur le mini le montre d'abord. */
+async function fermerLeMini(page: Page): Promise<void> {
+    const mini = page.locator('[data-testid="mini-player"]');
+    const fermer = page.locator('[data-testid="mini-close"]');
+    await expect(mini).toBeVisible();
+    if (!(await fermer.isVisible())) {
+        await mini.click();
+    }
+    await fermer.click();
+    await expect(lecteur(page)).toHaveCount(0);
+}
+
 /**
  * 4.49 : les boutons partis, le film avance de 3 s sans que la page change ni
  * refasse un style ou une mise en page ; avant, la barre cachée la redessinait
@@ -612,12 +624,7 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
         await expect(mini).toBeVisible();
 
         // ✕ du mini le ferme ; « Lire » le rouvre en plein écran.
-        const fermer = page.locator('[data-testid="mini-close"]');
-        if (!(await fermer.isVisible())) {
-            await mini.click();
-        }
-        await fermer.click();
-        await expect(lecteur(page)).toHaveCount(0);
+        await fermerLeMini(page);
         const lire = page.locator('[data-testid="vod-primary-action"]');
         await expect(lire).toBeVisible();
         await lire.click();
@@ -789,19 +796,40 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
         await expect(erreur).not.toContainText(/navigateur|CORS|URL/);
         await expect(page.getByTestId('playback-copy-url')).toHaveCount(0);
         await page.getByTestId('playback-other-player').tap();
-        const partis = await page.evaluate(() =>
-            (window as unknown as { dits: unknown[][] }).dits.filter(
-                ([ordre]) => ordre === 'openExternal'
-            )
+        const dits = await page.evaluate(
+            () => (window as unknown as { dits: unknown[][] }).dits
         );
+        const partis = dits.filter(([ordre]) => ordre === 'openExternal');
         expect(partis).toEqual([
             [
                 'openExternal',
                 expect.stringContaining('/movie/'),
                 expect.any(String),
                 expect.any(Number),
+                expect.any(String),
             ],
         ]);
+
+        // C745 B (Hugo, 29 déc. 2026 à 19:31) : VLC fermé, Aurora reprend sa
+        // place. L'app la dit à la page qui l'écoute ; notre lecteur fermé (le
+        // ‹ le met en mini, ✕ le ferme), la fiche la montre : 50 min vues sur
+        // 2 h.
+        expect(dits.map(([ordre]) => ordre)).toContain('hearsOtherPlayer');
+        await page.evaluate(
+            ([film, at]) =>
+                window.dispatchEvent(
+                    new CustomEvent('aurora:app', {
+                        detail: {
+                            order: 'otherPlayerClosed',
+                            args: [film, 3000, 7200, at, at],
+                        },
+                    })
+                ),
+            [partis[0][4], Date.now()] as const
+        );
+        await retour(page).tap();
+        await fermerLeMini(page);
+        await expect(lire).toContainText('il reste 1 h 10 min');
     });
 
     // La 5, 8 déc. 2026 à 06:36 : la liste des épisodes de la fiche passait

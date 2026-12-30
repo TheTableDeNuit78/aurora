@@ -4,6 +4,7 @@ import androidx.sqlite.SQLiteConnection;
 import androidx.sqlite.SQLiteStatement;
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver;
 
+import java.io.File;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -16,9 +17,11 @@ import java.util.Set;
  * <pre>
  *   {"w": the worker, "t": it is inside a transaction, "s": one statement, "p": [its values]}
  *   {"c": [the columns], "r": [[the rows]], "n": rows changed, "i": the last row id}
+ *   {"w": the worker, "anew": true}: the file is taken away, the next statement starts an empty one
  * </pre>
  * The page keeps the tables, their versions and every query: it is updated without the app. Here is
- * only what a page cannot do: keep the file, and undo the transaction of a page that died in it.
+ * only what a page cannot do: keep the file, and undo the transaction of a page that died in it. A
+ * damaged file is said, never erased by the app itself: the page knows if it has all it held.
  */
 public final class PhoneBase {
 
@@ -62,17 +65,20 @@ public final class PhoneBase {
         final String sql;
         final List<?> values;
         final boolean inside;
+        final boolean anew;
         try {
             Map<?, ?> asked = (Map<?, ?>) Json.parse(body == null ? "" : body);
             worker = (String) asked.get("w");
             sql = (String) asked.get("s");
             values = (List<?>) asked.get("p");
             inside = Boolean.TRUE.equals(asked.get("t"));
+            anew = Boolean.TRUE.equals(asked.get("anew"));
         } catch (Json.JsonException | ClassCastException e) {
             return refused(400, "Not a question for the database");
         }
-        if (worker == null || sql == null || values == null) return refused(400, "Not a question for the database");
+        if (worker == null || !anew && (sql == null || values == null)) return refused(400, "Not a question for the database");
         try {
+            if (anew) return takenAway();
             open();
             // Undone while its page slept: its writes would land one by one, or in another's transaction.
             boolean its = db.inTransaction() && worker.equals(lastWorker);
@@ -92,6 +98,16 @@ public final class PhoneBase {
         ready.clear();
         if (db != null) db.close(); // undoes what was not finished
         db = null;
+    }
+
+    /** The file itself last: an app killed before it still has a damaged one to say, never a new one beside old writes. */
+    private WebBackend.Response takenAway() {
+        close();
+        for (String beside : new String[] {"-wal", "-shm", "-journal", ""}) {
+            File file = new File(path + beside);
+            if (!file.delete() && file.exists()) return refused(500, "The database cannot be taken away");
+        }
+        return WebBackend.json(200, Json.object());
     }
 
     /**

@@ -8,7 +8,6 @@ import {
     ElementRef,
     inject,
     input,
-    linkedSignal,
     output,
     viewChild,
 } from '@angular/core';
@@ -18,11 +17,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import type { SheetOpening } from '@iptvnator/portal/shared/util';
 import { SheetPrefetchDirective } from '@iptvnator/ui/components';
 import { playsTitle } from './dashboard-hero-actions';
-import {
-    heroPhoneIndexAt,
-    heroPhonePill,
-    heroPhoneWash,
-} from './dashboard-hero-phone.utils';
+import { heroPhoneIndexAt, heroPhonePill } from './dashboard-hero-phone.utils';
 import { HERO_THUMBNAILS_ALL_SHOWN } from './dashboard-hero-places';
 import type { DashboardHeroSlide } from './dashboard-hero.utils';
 
@@ -83,14 +78,6 @@ export class DashboardHeroPhoneComponent {
 
     readonly pillOf = heroPhonePill;
     readonly playsTitle = playsTitle;
-    readonly washOf = heroPhoneWash;
-
-    /** The titles shown so far: their pictures stay for the next fade. */
-    readonly shownIds = linkedSignal<string | null, ReadonlySet<string>>({
-        source: () => this.slides()[this.activeIndex()]?.id ?? null,
-        computation: (id, previous) =>
-            new Set([...(previous?.value ?? []), ...(id === null ? [] : [id])]),
-    });
 
     /**
      * The shown title's bar is filled, running or standing still. About to

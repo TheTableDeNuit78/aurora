@@ -9,7 +9,7 @@
  * image : la 1re image de la vidéo chargée depuis le geste, à cette seconde du film au moins (une reprise peut montrer le début avant de sauter).
  * vu / parti : ce sélecteur se voit, ou plus ; change : le texte de ce repère n'est plus celui d'avant.
  */
-function gesteDansLaPage({
+async function gesteDansLaPage({
     geste,
     sur,
     par,
@@ -70,6 +70,7 @@ function gesteDansLaPage({
     const enImage = image !== undefined;
     let suivie = null;
     let montree = false;
+    let suivante = null;
     let fini = false;
     const fait = () =>
         (!enImage || (montree && vis(suivie))) &&
@@ -82,18 +83,69 @@ function gesteDansLaPage({
             erreur: 'l’effet attendu est déjà là avant le geste',
         });
 
+    // Comme une vraie main (5-SONDE-LECTURE-CLIQUE-SANS-SOURIS-F4) : la souris se pose, appuie, puis clique. L'app demande d'avance au survol et à
+    // l'appui (le détail du film, la place du compte) ; cliqué sans eux, un film attendait deux allers-retours que Hugo n'attend pas. Le temps part du clic.
+    if (element && !touche && par !== 'bord') {
+        // Une main n'entre jamais deux fois au même point. Sans coordonnées, toutes les entrées étaient en (0, 0) : au 2e tour, l'app prenait la vitrine
+        // pour une page qui tourne sous une souris immobile (SheetPrefetchWait.entered) et ne demandait rien d'avance.
+        const cadre = element.getBoundingClientRect();
+        const entree = (window.__entreesDeSouris =
+            (window.__entreesDeSouris ?? 0) + 1);
+        const clientX = Math.round(
+            cadre.left + 1 + (entree % Math.max(1, Math.floor(cadre.width) - 2))
+        );
+        const clientY = Math.round(cadre.top + cadre.height / 2);
+        const souris = (type, bubbles, button) =>
+            element.dispatchEvent(
+                new PointerEvent(type, {
+                    bubbles,
+                    cancelable: bubbles,
+                    button,
+                    isPrimary: true,
+                    pointerType: 'mouse',
+                    clientX,
+                    clientY,
+                    screenX: window.screenX + clientX,
+                    screenY: window.screenY + clientY,
+                })
+            );
+        const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
+        souris('pointerover', true, -1);
+        souris('pointerenter', false, -1);
+        await attendre(300);
+        souris('pointerdown', true, 0);
+        await attendre(80);
+        if (!place(element))
+            return { ecran: geste, erreur: `parti pendant le survol : ${sur}` };
+        if (fait())
+            return {
+                ecran: geste,
+                erreur: 'l’effet attendu est venu avant le clic',
+            };
+    }
+
     // « loadstart » dit qu'une source neuve se charge, que l'app garde sa balise ou en crée une. Pas « emptied » : une balise qu'on vide le dit aussi.
     const charge = (e) => {
         const v = e.target;
         if (v?.tagName !== 'VIDEO') return;
         suivie = v;
         montree = false;
+        suivante = null;
         const une = (_, m) => {
-            if (fini || v !== suivie || montree) return;
-            if (m.mediaTime >= image) montree = true;
-            else v.requestVideoFrameCallback(une);
+            if (fini || v !== suivie || suivante !== null) return;
+            if (m.mediaTime < image) return v.requestVideoFrameCallback(une);
+            suivante = performance.now();
+            montree = true;
         };
         v.requestVideoFrameCallback(une);
+        // Prêt avant que le lecteur le prenne (demandé à l'appui) : son image se voit au dessin suivant. requestVideoFrameCallback ne dit alors que celle
+        // d'APRÈS, un 24e de seconde plus tard au moins. Deux tours : le dessin qui la montre est fait. L'autre temps reste écrit (« suivante »).
+        if (v.readyState >= 2 && !v.seeking && v.currentTime >= image)
+            requestAnimationFrame(() =>
+                requestAnimationFrame(() => {
+                    if (!fini && v === suivie) montree = true;
+                })
+            );
     };
     const ZONES =
         'app-web-player-view, app-player-controls, app-portal-inline-player, .fullscreen-channel-panel, [data-test-id="aurora-loading-screen"]';
@@ -149,6 +201,7 @@ function gesteDansLaPage({
             for (const nom of ETAPES)
                 document.removeEventListener(nom, etape, true);
             if (erreur) r.erreur = erreur;
+            if (suivante !== null) r.suivante = Math.round(suivante - t0);
             fin(r);
         };
         const tour = () => {

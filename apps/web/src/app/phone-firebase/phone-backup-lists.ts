@@ -7,7 +7,8 @@
  * first reading, both sides are kept whole.
  */
 import { textHash } from '@iptvnator/services/playlist-backup';
-import { timeOf, type SeenPlaces } from './phone-backup-union';
+import type { SeenPlaces } from './phone-backup-union';
+import { timeOf } from './phone-dates';
 
 export type PhoneListName = 'favorites' | 'recently_viewed' | 'hidden_groups';
 

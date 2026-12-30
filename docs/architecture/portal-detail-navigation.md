@@ -27,8 +27,10 @@ On a PC, a series' sheet that opens with its episodes builds the rows its
 window can show, keeps the place of the others so the shell already scrolls
 over the whole season, and builds them after the first image, a few an image
 (`season-container/season-first-rows.ts`). While TMDB has not answered yet, it
-builds the waiting rows of that window alone, the others only once the reader
-scrolls or the window changes; the rows that replace them come the same way.
+builds the waiting rows of that window alone, and those a scroll or a change of
+the window comes to show, never every one: 300 of them at once held the picture
+of an episode resumed from a card's menu back by 130 ms. The rows that replace
+them come as at an opening.
 A season chosen later starts with as many rows as the one before it had. The
 grid and a phone held upright come all at once.
 
