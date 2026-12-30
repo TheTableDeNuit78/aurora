@@ -390,12 +390,13 @@ test.describe('Aurora: the catalog updates in place (R5)', () => {
             const before = await filmRow(page, playlistId, kept);
             const last = films.at(-1)!.stream_id;
 
-            // An empty list: the catalog is kept, and nothing is offered.
+            // An empty film list: the films are kept, the other lists updated
+            // (said so since #3070), and nothing is offered.
             portal.set('empty');
             await button.click();
             await watchUntilIdle(page, button);
             await expect(toast(page)).toContainText(
-                `${PORTAL}: a list could not be read. Your catalog is kept as it is; try again later.`
+                `${PORTAL}: some lists could not be read and stay as they were; the others are updated. Try again later.`
             );
             expect(await filmRow(page, playlistId, last)).not.toBeNull();
             await expect(applyAnyway(page)).toHaveCount(0);
@@ -618,7 +619,12 @@ test.describe('Aurora: the catalog updates in place (R5)', () => {
             await expect(line).toContainText(ADDED_NAME);
             await row.getByTestId('search-waited-remove').click();
             await expect(row).toHaveCount(0);
-            expect(await waited()).toEqual([]);
+            // Only its trace stays, which tells his other devices.
+            await expect
+                .poll(waited)
+                .toEqual([
+                    { gone: ADDED_NAME, playlistId, at: expect.any(Number) },
+                ]);
         } finally {
             await closeElectronApp(app);
         }

@@ -1,80 +1,100 @@
 {
- "source": "ca48e3ab97972644dff44ac8df84c53572a51169",
+ "source": "e7b64e82e33fca29450c2083960e654832e356db",
  "lots": [
   "commit",
-  "petits.json",
-  "mesure-e2e.json"
+  "provider-catalog-now.spec.ts",
+  "phone-night.spec.ts",
+  "app.routes.spec.ts",
+  "provider-catalog-kept.spec.ts",
+  "provider-replaced-titles.spec.ts",
+  "pwa-kept-title-match.spec.ts",
+  "pwa-pc-recent.spec.ts",
+  "pwa-playback-positions.spec.ts",
+  "pwa-title-search.spec.ts",
+  "pwa-xtream-catalog-cache.spec.ts",
+  "pwa-xtream-cold-vod-favorite.spec.ts",
+  "pwa-xtream-collection-availability.spec.ts",
+  "pwa-xtream-collection-identity.spec.ts",
+  "pwa-xtream-data-source.spec.ts",
+  "pwa-xtream-data-source.storage.spec.ts",
+  "pwa-xtream-favorite-actions.spec.ts",
+  "pwa-xtream-pc-categories.spec.ts",
+  "pwa-xtream-saved-catalog.spec.ts",
+  "fausses.cjs"
  ],
- "base": "e5d5e6ea6d99dfeb0987211c436db90245006495",
+ "base": "891d0193a77f4ea0dbe7bdfd91c4d6c33a4267bd",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecteur-reduit-1.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": [
-    "sonde-mesures.png",
-    "lecteur-planche.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecteur-reduit-2.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": [
-    "sonde-mesures.png",
-    "lecteur-planche.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecteur-reduit-3.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": [
-    "sonde-mesures.png",
-    "lecteur-planche.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecteur-reduit-4.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4,
-   "images": [
-    "sonde-mesures.png",
-    "lecteur-planche.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecteur-reduit-5.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 5,
-   "images": [
-    "sonde-mesures.png",
-    "lecteur-planche.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecteur-reduit-6.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 6,
-   "images": [
-    "sonde-mesures.png",
-    "lecteur-planche.png"
-   ]
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.bar-mark.spec.ts"
+   "apps/web/src/app/app.routes.spec.ts",
+   "apps/web/src/app/phone-night.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-replaced-titles.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-playback-positions.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-catalog-cache.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-cold-vod-favorite.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-collection-availability.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-collection-identity.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.storage.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-favorite-actions.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-pc-categories.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-saved-catalog.spec.ts"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "octets64-1",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
+    ],
+    "tombe": "from half his period on, the oldest first",
+    "dit": "la nuit ne commence pas par la plus vieille"
+   },
+   {
+    "id": "octets64-2",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
+    ],
+    "tombe": "a provider that gives nothing is left at once",
+    "dit": "debranche, la nuit continue"
+   },
+   {
+    "id": "octets64-3",
+    "specs": [
+     "apps/web/src/app/phone-night.spec.ts"
+    ],
+    "tombe": "asked, reads how often he wants the lists",
+    "dit": "la page donne autre chose que la source des listes"
+   },
+   {
+    "id": "octets64-4",
+    "specs": [
+     "apps/web/src/app/phone-night.spec.ts"
+    ],
+    "tombe": "asked, reads how often he wants the lists",
+    "dit": "ses reglages pas lus"
+   },
+   {
+    "id": "octets64-5",
+    "specs": [
+     "apps/web/src/app/phone-night.spec.ts"
+    ],
+    "tombe": "asked, reads how often he wants the lists",
+    "dit": "une nuit ratee ne dit pas sa fin"
+   }
+  ],
+  "formes": [
+   "apps/web/src/app/phone-night.spec.ts",
+   "apps/web/src/app/phone-night.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-night.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts"
+  ]
  }
 }

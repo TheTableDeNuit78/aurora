@@ -1,7 +1,8 @@
 import {
+    dataCosts,
     internetWorks,
     lacksInternet,
-    onCountedNetwork,
+    heavyWaits,
     savesData,
 } from './phone-network';
 
@@ -28,7 +29,9 @@ const HOME = {
     counted: false,
     abroad: false,
     saving: false,
+    waits: false,
 };
+const OUTSIDE = { ...HOME, counted: true, waits: true };
 
 describe('phone-network', () => {
     afterEach(() => {
@@ -38,15 +41,33 @@ describe('phone-network', () => {
     });
 
     it.each([
-        ['the Wi-Fi at home', HOME, false, false],
-        ['a mobile network', { ...HOME, counted: true }, true, false],
-        ['data saved', { ...HOME, counted: true, saving: true }, true, true],
-        ['abroad, even free', { ...HOME, abroad: true }, true, false],
-    ])('in the app, %s: Android’s word', (_, network, counted, saves) => {
-        // The browser's own guess says the opposite each time.
-        browserSays({ type: counted ? 'wifi' : 'cellular', saveData: !saves });
+        ['the Wi-Fi at home', HOME, false, false, false],
+        ['a mobile network', OUTSIDE, true, false, true],
+        ['data saved', { ...OUTSIDE, saving: true }, true, true, true],
+        // 4.62: his lists come over it (C729), a trailer by itself never.
+        [
+            'his mobile data allowed',
+            { ...OUTSIDE, waits: false },
+            false,
+            false,
+            true,
+        ],
+        [
+            'a network abroad',
+            { ...HOME, abroad: true, waits: true },
+            true,
+            false,
+            true,
+        ],
+    ])('in the app, %s: the app’s word', (_, network, waits, saves, costs) => {
+        // Of the first two, the browser's own guess says the opposite.
+        browserSays({ type: waits ? 'wifi' : 'cellular', saveData: !saves });
         inTheApp(network);
-        expect([onCountedNetwork(), savesData()]).toEqual([counted, saves]);
+        expect([heavyWaits(), savesData(), dataCosts()]).toEqual([
+            waits,
+            saves,
+            costs,
+        ]);
     });
 
     // 4.37: a hotel's Wi-Fi is « online » for the browser, and only Android
@@ -81,10 +102,11 @@ describe('phone-network', () => {
         ['mobile data', { type: 'cellular' }, true, false],
         ['data saved', { type: 'wifi', saveData: true }, true, true],
     ])('a browser that says %s', (_, connection, counted, saves) => {
+        const says = () => [heavyWaits(), savesData(), dataCosts()];
         browserSays(connection);
-        expect([onCountedNetwork(), savesData()]).toEqual([counted, saves]);
+        expect(says()).toEqual([counted, saves, counted]);
         // The app, before Android's first word: the same.
         inTheApp();
-        expect([onCountedNetwork(), savesData()]).toEqual([counted, saves]);
+        expect(says()).toEqual([counted, saves, counted]);
     });
 });

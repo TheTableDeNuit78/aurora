@@ -1,0 +1,15 @@
+diff --git a/apps/web/src/app/phone-night.ts b/apps/web/src/app/phone-night.ts
+index 240066df0..70153561d 100644
+--- a/apps/web/src/app/phone-night.ts
++++ b/apps/web/src/app/phone-night.ts
+@@ -25,10 +25,6 @@ export function hearNight(
+         stopped = false;
+         // Whatever failed, the night ends now, not at its limit.
+         void update()
+-            .catch((error) => {
+-                createLogger('PhoneNight').warn('The night failed', { error });
+-                return null;
+-            })
+             .then((did) => phoneApp()?.tell('nightDone', did));
+     });
+     phoneApp()?.tell('nightReady');

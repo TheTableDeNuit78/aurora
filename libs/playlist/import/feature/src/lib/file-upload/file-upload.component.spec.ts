@@ -71,6 +71,34 @@ describe('FileUploadComponent', () => {
         expect(importService.importFromNativeDialog).not.toHaveBeenCalled();
     });
 
+    // APK-MOBILE.md, 4.53: no other window to drag a file from on a phone.
+    it('says to drop a file, never in the phone app, which only browses', () => {
+        const texts = (shown: ComponentFixture<FileUploadComponent>) => {
+            shown.detectChanges();
+            return Array.from(
+                (shown.nativeElement as HTMLElement).querySelectorAll(
+                    '.file-drop span'
+                ),
+                (text) => text.textContent?.trim()
+            );
+        };
+        expect(texts(fixture)).toEqual([
+            'HOME.FILE_UPLOAD.DRAG_DROP',
+            'HOME.FILE_UPLOAD.OR',
+            'HOME.FILE_UPLOAD.BROWSE',
+        ]);
+
+        const app = globalThis as { AuroraPhone?: unknown };
+        app.AuroraPhone = { tell: jest.fn() };
+        try {
+            expect(texts(TestBed.createComponent(FileUploadComponent))).toEqual(
+                ['HOME.FILE_UPLOAD.BROWSE']
+            );
+        } finally {
+            delete app.AuroraPhone;
+        }
+    });
+
     // 3R-POIDS-FICHIER-EN-FRANCAIS-F5: it wrote « 1.4 MB » on a French screen.
     it('writes the weight of the chosen file in the language shown', () => {
         const translate = TestBed.inject(TranslateService);

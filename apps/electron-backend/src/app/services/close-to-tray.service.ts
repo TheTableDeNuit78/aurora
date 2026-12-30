@@ -63,6 +63,7 @@ export interface CloseToTrayIcon {
     setToolTip(toolTip: string): void;
     setContextMenu(menu: unknown): void;
     on(event: 'double-click', listener: () => void): unknown;
+    destroy(): void;
 }
 
 /** The slice of `Electron.PowerMonitor` this needs. */
@@ -94,6 +95,8 @@ export class CloseToTray {
     private window: CloseToTrayWindow | null = null;
     private tray: CloseToTrayIcon | null = null;
     private labels: TrayLabels | null = null;
+    /** What the icon says of the downloads, for one made anew. */
+    private downloads: IconProgress | null = null;
 
     constructor(
         private readonly electronApp: CloseToTrayApp,
@@ -119,6 +122,7 @@ export class CloseToTray {
         win.on('closed', () => {
             if (this.window === win) {
                 this.window = null;
+                this.removeTray();
             }
         });
         // Windows shuts down, restarts or logs off: the window closes for
@@ -143,6 +147,7 @@ export class CloseToTray {
 
     /** How far the downloads are; null puts the plain icon back. */
     showDownloads(downloads: IconProgress | null): void {
+        this.downloads = downloads;
         if (!this.tray || !this.labels) return;
         this.tray.setToolTip(trayToolTip(this.labels, downloads));
         this.tray.setImage(this.deps.picture(downloads));
@@ -183,6 +188,20 @@ export class CloseToTray {
         );
         tray.on('double-click', () => this.showWindow());
         this.tray = tray;
+        if (this.downloads) this.showDownloads(this.downloads);
+    }
+
+    /**
+     * The window closed for real, so Aurora is quitting — and may live a few
+     * seconds more to write what is left (`quit-hold.ts`). Its icon goes with
+     * the window: left there, « Quit » seemed to have closed the window alone,
+     * and it was clicked again, which cut that last write short (Hugo, 29 Dec
+     * 2026: « il ferme la page mais pas completement l'app »). Aurora opened
+     * again meanwhile gets a new icon with its new window.
+     */
+    private removeTray(): void {
+        this.tray?.destroy();
+        this.tray = null;
     }
 
     private handleClose(

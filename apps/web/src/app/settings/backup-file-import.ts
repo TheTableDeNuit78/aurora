@@ -16,11 +16,13 @@ import {
 import {
     Language,
     normalizeAppLanguage,
+    phoneApp,
     PLAYLIST_BACKUP_KIND,
 } from '@iptvnator/shared/interfaces';
 import { getPlaylistLink } from '@iptvnator/workspace/dashboard/data-access';
 import type { WorkspaceBackupRestoreResult } from '@iptvnator/workspace/shell/util';
 import { AppDateLocaleService } from '../app-date-locales';
+import { PhoneFirebaseService } from '../phone-firebase/phone-firebase.service';
 import { favoritesProfileUsed } from '../services/favorites-consent';
 import { loadFavoritesRuntime } from '../services/favorites-sync.providers';
 import { historyProfileUsed } from '../services/history-consent';
@@ -71,14 +73,18 @@ export interface BackupTextRestore {
  * importBackupText, the fresh install read in the same turn: a restore
  * crossing another one on an empty app sees the sources the first one
  * brought back, so only the first opens its source.
+ *
+ * `inPlace` (the phone's Firebase backup, 4.65): under an open page, the
+ * account it shows is never taken out of the list, not even for a moment.
  */
 export function restoreBackupText(
     injector: Injector,
-    json: string
+    json: string,
+    options: { readonly inPlace?: boolean } = {}
 ): Promise<BackupTextRestore> {
     return inTurn(async () => {
         const freshInstall = await hasNoSource(injector);
-        const summary = await runBackupImport(injector, json);
+        const summary = await runBackupImport(injector, json, options.inPlace);
         return { freshInstall, summary };
     });
 }
@@ -94,7 +100,8 @@ function inTurn<T>(run: () => Promise<T>): Promise<T> {
 
 async function runBackupImport(
     injector: Injector,
-    json: string
+    json: string,
+    inPlace = false
 ): Promise<PlaylistBackupImportSummary> {
     const environment = injector.get(EnvironmentInjector);
     const restoreFavorites = favoritesProfileUsed()
@@ -104,18 +111,25 @@ async function runBackupImport(
         ? (await loadHistoryRuntime(environment)).backupRestorer()
         : undefined;
     const languageBefore = storedLanguage(injector);
-    const summary = await injector
-        .get(PlaylistBackupService)
-        .importBackup(json, async (sourceId, entry) => {
+    const summary = await injector.get(PlaylistBackupService).importBackup(
+        json,
+        async (sourceId, entry) => {
             await restoreFavorites?.(sourceId, entry);
             await restoreHistory?.(sourceId, entry);
-        });
+        },
+        phoneApp()
+            ? (value) => injector.get(PhoneFirebaseService).takeFromFile(value)
+            : undefined
+    );
     injector.get(XtreamStore, null)?.reconcilePendingRestoreBlock();
 
     if (summary.imported > 0 || summary.merged > 0 || summary.failed > 0) {
         const store = injector.get(Store);
-        store.dispatch(PlaylistActions.removeAllPlaylists());
-        store.dispatch(PlaylistActions.loadPlaylists());
+        if (inPlace) store.dispatch(PlaylistActions.loadSharedPlaylists());
+        else {
+            store.dispatch(PlaylistActions.removeAllPlaylists());
+            store.dispatch(PlaylistActions.loadPlaylists());
+        }
     }
     await showRestoredLanguage(injector, languageBefore);
     return summary;

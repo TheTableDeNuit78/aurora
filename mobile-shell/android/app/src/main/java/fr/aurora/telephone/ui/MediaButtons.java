@@ -21,8 +21,8 @@ import fr.aurora.telephone.ShellApp;
 /**
  * A headset's buttons, the small window's and the locked screen's (APK-MOBILE.md, 3.11). A WebView gives
  * none of them: the page says what it plays (`media`, phone.js), {@link PagePlayer} shows it to Android,
- * {@link MediaButtonsService} holds it. Only while something plays, or is paused for ten minutes at most:
- * for as long as they are there, Android cannot put the app to sleep.
+ * {@link MediaButtonsService} holds it. Hidden, for ten minutes at most: for as long as they are there, Android
+ * cannot put the app to sleep. Seen, for as long as the page has its film: the small window has no other button.
  */
 @UnstableApi
 final class MediaButtons extends PhonePart {
@@ -31,14 +31,18 @@ final class MediaButtons extends PhonePart {
     static final long LONGEST_PAUSE_MS = 10 * 60_000;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private final Runnable end = this::end;
+    private final Runnable rest = this::rest;
     /** The headphones just went: nothing goes on out loud. Plugged in again, nothing plays by itself. */
     private final BroadcastReceiver unplugged = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
-            app.onPausePressed();
-            app.tell("pause");
+            pause();
         }
+    };
+    /** The phone rings, or a call begins: after it, nothing plays by itself either (C643). */
+    private final AudioManager.OnModeChangedListener calls = mode -> {
+        if (isCall(mode)) pause();
+        app.onCall(isCall(mode));
     };
     private PagePlayer player;
     private boolean visible;
@@ -67,18 +71,28 @@ final class MediaButtons extends PhonePart {
     }
 
     private void press(String button, double seconds) {
-        if (button.equals("pause")) app.onPausePressed();
         app.tell("media", button, seconds);
+    }
+
+    /** Until the page itself plays again: phone.js sees to it. */
+    private void pause() {
+        app.tell("pause");
+    }
+
+    private static boolean isCall(int mode) {
+        return mode == AudioManager.MODE_RINGTONE || mode == AudioManager.MODE_IN_CALL
+            || mode == AudioManager.MODE_IN_COMMUNICATION;
     }
 
     private void follow() {
         if (player == null) return;
-        if (!player.playing()) {
-            if (!handler.hasCallbacks(end)) handler.postDelayed(end, LONGEST_PAUSE_MS);
-            return;
-        }
-        handler.removeCallbacks(end);
-        if (MediaButtonsService.running()) return;
+        if (visible) handler.removeCallbacks(rest);
+        else if (!handler.hasCallbacks(rest)) handler.postDelayed(rest, LONGEST_PAUSE_MS);
+        if (player.playing()) start();
+    }
+
+    private void start() {
+        if (player == null || MediaButtonsService.running()) return;
         MediaButtonsService.player = player;
         try {
             app.startService(service());
@@ -92,15 +106,19 @@ final class MediaButtons extends PhonePart {
         return new Intent(app, MediaButtonsService.class);
     }
 
-    /** Only its own: made again, the activity leaves after the new one may have begun. */
-    private void end() {
-        handler.removeCallbacks(end);
-        if (player == null) return;
+    /** The card goes, and its service; what it showed is kept, for the app to come back to. */
+    private void rest() {
+        handler.removeCallbacks(rest);
         player.end();
-        if (MediaButtonsService.player == player) {
-            MediaButtonsService.player = null;
-            app.stopService(service());
-        }
+        // Only its own: made again, the activity leaves after the new one may have begun.
+        if (MediaButtonsService.player != player) return;
+        MediaButtonsService.player = null;
+        app.stopService(service());
+    }
+
+    private void end() {
+        if (player == null) return;
+        rest();
         player = null;
     }
 
@@ -124,14 +142,26 @@ final class MediaButtons extends PhonePart {
         visible = true;
         app.registerReceiver(unplugged, new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY),
             Context.RECEIVER_NOT_EXPORTED);
+        AudioManager audio = app.getSystemService(AudioManager.class);
+        audio.addOnModeChangedListener(app.getMainExecutor(), calls);
+        app.onCall(isCall(audio.getMode())); // begun or over while nothing was heard
         if (player != null) player.hide(false);
+        follow();
+        if (app.isInPictureInPictureMode()) start(); // the screen was off for long over a paused film
         resume();
+    }
+
+    /** Opened in pause, after its card went or before it ever played. */
+    @Override
+    void onSmallWindow(boolean on) {
+        if (on) start();
     }
 
     @Override
     void onStop() {
         visible = false;
         app.unregisterReceiver(unplugged);
+        app.getSystemService(AudioManager.class).removeOnModeChangedListener(calls);
         if (player != null) player.hide(true);
         follow();
     }

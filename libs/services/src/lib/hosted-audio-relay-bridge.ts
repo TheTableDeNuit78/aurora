@@ -14,7 +14,9 @@ import { sourceConnection } from './source-sync/source-connection';
 
 /** The same shape as the PC's `window.electron` relay. */
 export interface HostedAudioRelayBridge {
-    openAudioRelay(payload: AudioRelayOpenPayload): Promise<AudioRelayOpenResult>;
+    openAudioRelay(
+        payload: AudioRelayOpenPayload
+    ): Promise<AudioRelayOpenResult>;
     /** C416 A: the film's sound tracks, read by the PC; null when unread. */
     listAudioRelayTracks(
         payload: AudioRelayOpenPayload
@@ -44,6 +46,7 @@ const answers = () => import('./hosted-audio-relay-answers');
  *
  * The film's address carries the provider's credentials: it goes only to the
  * server this device verified (`assertSourceRequestAllowed`), as the sync does.
+ * The phone app left its PC (4.51): null too, its own player has the sound.
  */
 export function hostedAudioRelayBridge(): HostedAudioRelayBridge | null {
     if (

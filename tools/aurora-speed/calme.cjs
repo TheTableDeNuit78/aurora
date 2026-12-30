@@ -6,7 +6,7 @@
 //   fin ne tourne, et chaque image à l'écran est chargée. JAMAIS plus long que l'attente fixe qu'il remplace (`max`).
 // Dans le geste même (gesteDansLaPage), « complet » demande 800 ms sans rien de neuf : raccourci, il ne se lit plus. Il est alors écrit à part
 // (« completCourt »), et « complet » vaut null : un plafond qui le lit dit « rien mesuré », jamais un temps faux. Une série dont un plafond lit
-// « complet » garde donc ses 800 ms (GARDE_COMPLET).
+// « complet » garde donc ses 800 ms (GARDE_COMPLET), ou le seul geste que ce plafond juge (`jusquAuBout`, dans sa suite).
 'use strict';
 
 const SILENCE = Number(process.env.SPEED_CALME_MS) || 250;
@@ -78,9 +78,14 @@ async function souffler(page, max) {
     return r;
 }
 
-/** Ce que le geste reçoit en plus : son silence à lui, plus court, ou rien (800 ms). */
-const silenceDuGeste = () =>
-    allume() && process.env.GARDE_COMPLET !== '1' ? { silence: SILENCE } : {};
+/**
+ * Ce que le geste reçoit en plus : son silence à lui, plus court, ou rien (800 ms). Un geste dont un plafond lit « complet » le dit
+ * (`jusquAuBout`) et garde ses 800 ms, lui seul (la 2, 29 déc. 2026, 5-AUTRES-ECRANS-F1).
+ */
+const silenceDuGeste = (geste) =>
+    allume() && process.env.GARDE_COMPLET !== '1' && !geste?.jusquAuBout
+        ? { silence: SILENCE }
+        : {};
 
 /**
  * Un message d'en bas ou une fenêtre du geste d'avant peut être encore là, puisqu'on va plus vite : « l'effet attendu est déjà là avant le

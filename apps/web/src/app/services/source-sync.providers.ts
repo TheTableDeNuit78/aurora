@@ -11,6 +11,7 @@ import { from, switchMap } from 'rxjs';
 import { CONFIG_TOKEN } from 'ngx-indexed-db';
 import {
     isSourceBackendRequest,
+    sourceProfileId,
     sourceProfileName,
     sourceConnection,
     sourceConnectionReadFailed,
@@ -40,7 +41,7 @@ export function provideSourceSync() {
             useFactory: (): UserDataStorage =>
                 createSourceProfileUserDataStorage(
                     sourceProfileName(),
-                    sourceConnection()?.instanceId
+                    sourceProfileId()
                 ),
         },
         provideAppInitializer(() => {

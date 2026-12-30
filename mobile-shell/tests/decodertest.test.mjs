@@ -74,7 +74,7 @@ test('the app carries the licences of what it plays with', () => {
         ...gradle.matchAll(/'(androidx\.media3:[\w-]+)'.*strictly '([\d.]+)'/g),
         ...gradle.matchAll(/'(io\.github\.[\w.]+:[\w-]+):([\d.-]+)@aar'/g),
     ];
-    assert.equal(asked.length, 3);
+    assert.equal(asked.length, 4);
     for (const [, library, version] of asked) {
         assert.ok(notices.includes(`${version} (${library})`), library);
     }
@@ -90,9 +90,15 @@ test('it says « tu », and every text it asks for exists', () => {
         [...texts.matchAll(/<string name="(\w+)"/g)].map((match) => match[1])
     );
     const java = 'decodertest/src/main/java/fr/aurora/telephone/decodertest/';
-    const asked = ['DecoderTestActivity', 'PhoneDecoders', 'Trial'].flatMap(
-        (name) => [...read(`${java}${name}.java`).matchAll(/R\.string\.(\w+)/g)]
-    );
+    const classes = [
+        'DecoderTestActivity',
+        'PhoneDecoders',
+        'SkipLines',
+        'Trial',
+    ];
+    const asked = classes.flatMap((name) => [
+        ...read(`${java}${name}.java`).matchAll(/R\.string\.(\w+)/g),
+    ]);
     const layout = read('decodertest/src/main/res/layout/decodertest.xml');
     asked.push(
         ...layout.matchAll(/@string\/(\w+)/g),

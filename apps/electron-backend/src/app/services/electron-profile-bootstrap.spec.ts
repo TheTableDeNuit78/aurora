@@ -119,11 +119,16 @@ describe('Electron profile bootstrap (Aurora)', () => {
 
     // 5-CODE-JETE-APRES-3-MIN-F7: V8 threw away the code of any screen left
     // for three minutes, and compiled it again under the next click.
+    // 5-ACTEUR-1RE-FOIS-55MS-F3: and collected the page's small memory under
+    // the first clicks; the pages alone get more of it.
     it.each([
-        ['', '--no-flush-bytecode'],
-        ['--expose-gc', '--no-flush-bytecode --expose-gc'],
+        ['', '--no-flush-bytecode --initial-old-space-size=256'],
+        [
+            '--expose-gc',
+            '--no-flush-bytecode --initial-old-space-size=256 --expose-gc',
+        ],
     ])(
-        'keeps the compiled code, the pages\' and its own (asked: "%s")',
+        'keeps the compiled code, the pages\' and its own, and gives the pages room (asked: "%s")',
         async (asked, flags) => {
             mockGetSwitchValue.mockImplementation((name: string) =>
                 name === 'js-flags' ? asked : ''

@@ -13,8 +13,10 @@ import {
     viewChild,
 } from '@angular/core';
 import { DomSanitizer, type SafeResourceUrl } from '@angular/platform-browser';
-import { savesData } from '@iptvnator/shared/interfaces';
+import { PHONE_CALM } from '@iptvnator/services';
+import { dataCosts, phoneApp } from '@iptvnator/shared/interfaces';
 import { TrailerDialogState } from './trailer-dialog-state';
+import { answeringEmbedUrl, onTrailerOver } from './trailer-refusal';
 
 /** Idle time on the page before the trailer takes over the backdrop. */
 export const TRAILER_BACKDROP_IDLE_MS = 3000;
@@ -28,6 +30,11 @@ export const TRAILER_BACKDROP_IDLE_MS = 3000;
  * on a metered connection. `toggleMute()`
  * drives the sound through the YouTube IFrame API (`enablejsapi`); the hero
  * renders that control itself, above its content layer.
+ *
+ * In the phone app (4.62) it plays once, then gives the picture back: started
+ * on a sheet, it never starts there again, since each return would load the
+ * same video. It also stops as soon as the phone is on a network paid by the
+ * gigabyte, hot or short of battery.
  */
 @Component({
     selector: 'app-hero-trailer-backdrop',
@@ -52,11 +59,18 @@ export class HeroTrailerBackdropComponent {
     private readonly inView = signal(true);
     private readonly windowFocused = signal(true);
     private readonly documentVisible = signal(true);
+    private readonly calm = inject(PHONE_CALM);
+    private readonly costs = signal(dataCosts());
+    private readonly once = phoneApp() !== null;
+    /** The trailer that already had its one time (`once`). */
+    private played: string | null = null;
     private idleTimer: ReturnType<typeof setTimeout> | null = null;
 
     readonly frameUrl = computed<SafeResourceUrl>(() =>
         this.sanitizer.bypassSecurityTrustResourceUrl(
-            buildLoopingEmbedUrl(this.embedUrl())
+            this.once
+                ? buildOnceEmbedUrl(this.embedUrl(), window.location.origin)
+                : buildLoopingEmbedUrl(this.embedUrl())
         )
     );
 
@@ -65,17 +79,22 @@ export class HeroTrailerBackdropComponent {
             // A new trailer, a hero off screen or a hidden window: the frame
             // goes away and the idle wait starts over (a mounted frame would
             // autoplay the next URL at once).
-            this.embedUrl();
+            const embedUrl = this.embedUrl();
             const visible =
                 this.inView() &&
                 this.windowFocused() &&
                 this.documentVisible() &&
                 !this.trailerDialog.dialogOpen();
+            const quiet = this.calm();
+            // Read for its change: `canAutoplayTrailer` asks the network itself.
+            this.costs();
             untracked(() => {
                 this.clearIdleTimer();
                 this.playing.set(false);
-                if (visible && canAutoplayTrailer()) {
+                const had = this.once && this.played === embedUrl;
+                if (visible && !quiet && !had && canAutoplayTrailer()) {
                     this.idleTimer = setTimeout(() => {
+                        this.played = embedUrl;
                         // Every frame mounts with `mute=1`.
                         this.muted.set(true);
                         this.playing.set(true);
@@ -84,6 +103,17 @@ export class HeroTrailerBackdropComponent {
                 }
             });
         });
+        if (this.once) {
+            effect((onCleanup) => {
+                const frame = this.frame()?.nativeElement;
+                if (!frame) return;
+                onCleanup(
+                    onTrailerOver(frame, untracked(this.embedUrl), () =>
+                        this.playing.set(false)
+                    )
+                );
+            });
+        }
         afterNextRender(() => this.observe());
         this.destroyRef.onDestroy(() => this.clearIdleTimer());
     }
@@ -118,15 +148,22 @@ export class HeroTrailerBackdropComponent {
         const onBlur = () => this.windowFocused.set(false);
         const onVisibility = () =>
             this.documentVisible.set(document.visibilityState !== 'hidden');
+        const onNetwork = () => this.costs.set(dataCosts());
+        const onApp = (event: Event) => {
+            if ((event as CustomEvent).detail?.order === 'network') onNetwork();
+        };
         this.windowFocused.set(document.hasFocus());
         onVisibility();
+        onNetwork();
         window.addEventListener('focus', onFocus);
         window.addEventListener('blur', onBlur);
         document.addEventListener('visibilitychange', onVisibility);
+        window.addEventListener('aurora:app', onApp);
         this.destroyRef.onDestroy(() => {
             window.removeEventListener('focus', onFocus);
             window.removeEventListener('blur', onBlur);
             document.removeEventListener('visibilitychange', onVisibility);
+            window.removeEventListener('aurora:app', onApp);
         });
     }
 
@@ -138,7 +175,7 @@ export class HeroTrailerBackdropComponent {
     }
 }
 
-/** Reduced motion and data saved on purpose keep the backdrop still. */
+/** Reduced motion and data he pays for keep the backdrop still. */
 export function canAutoplayTrailer(): boolean {
     if (typeof window === 'undefined') {
         return false;
@@ -146,7 +183,21 @@ export function canAutoplayTrailer(): boolean {
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
         return false;
     }
-    return !savesData();
+    return !dataCosts();
+}
+
+/** The phone app's (4.62): no loop, and a frame that tells the page its end. */
+export function buildOnceEmbedUrl(embedUrl: string, origin: string): string {
+    try {
+        const url = new URL(
+            answeringEmbedUrl(buildLoopingEmbedUrl(embedUrl), origin)
+        );
+        url.searchParams.delete('loop');
+        url.searchParams.delete('playlist');
+        return url.toString();
+    } catch {
+        return embedUrl;
+    }
 }
 
 /** Autoplay muted, loop the single video, no controls, JS API for the mute toggle. */

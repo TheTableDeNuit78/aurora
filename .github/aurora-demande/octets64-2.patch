@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-night.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-night.ts
+index 7db2300d2..84eea9776 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-night.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-night.ts
+@@ -64,7 +64,6 @@ export async function updateListsByNight(
+     const changed = new Set<string>();
+     let came = 0;
+     for (const { playlistId, type } of aged) {
+-        if (stopped()) break;
+         if (silent.has(playlistId)) continue;
+         let filmOpen = false;
+         const filmOver = async () => {

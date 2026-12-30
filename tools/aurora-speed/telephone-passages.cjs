@@ -13,10 +13,8 @@ const MODES = ['normal', 'reduit'];
 const WITNESS = 'frein-compte';
 // The essay's own gestures (its test compares the two): one that dies before its first gesture writes nothing, and nothing else would say it.
 const TWO_ROUNDS = [
-    'films-categories-ouvrir',
-    'films-categories-fermer',
-    'films-categorie-choisir',
-    'films-categorie-tout',
+    'films-boite-ouvrir',
+    'films-boite-fermer',
     'films-pastille-choisir',
     'films-pastille-tout',
     'films-defiler',
@@ -30,8 +28,7 @@ const TWO_ROUNDS = [
     'accueil-defiler',
     'accueil-remonter',
     'tiroir-ouvrir',
-    'tiroir-fermer-croix',
-    'tiroir-fermer-voile',
+    'tiroir-fermer',
     'copie-activite-allumer',
     'copie-activite-voir',
     'copie-activite-eteindre',
@@ -55,7 +52,7 @@ const ONE_ROUND = [
 /** What each kind of gesture must have measured, besides `contenu`. */
 const ALSO = [
     [/-(defiler|remonter)$/, ['pireImage']],
-    [/-categories-(ouvrir|fermer)$|^tiroir-|-categorie-/, ['pose']],
+    [/-categories-(ouvrir|fermer)$|^tiroir-/, ['pose']],
     [/^pc-relie$/, ['demande']],
 ];
 const alsoOf = (gesture) =>

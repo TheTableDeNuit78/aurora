@@ -8,9 +8,9 @@ import {
 } from '@iptvnator/portal/shared/util/tokens';
 import {
     sheetAheadCredentials,
-    XtreamSheetPrefetch,
     type SheetAheadSource,
-} from './xtream-sheet-prefetch';
+} from './xtream-sheet-ahead-source';
+import { XtreamSheetPrefetch } from './xtream-sheet-prefetch';
 import { XtreamStore } from './xtream.store';
 
 /**

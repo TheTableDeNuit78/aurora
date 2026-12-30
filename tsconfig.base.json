@@ -135,6 +135,9 @@
             "@iptvnator/workspace/shell/util/settings-context": [
                 "libs/workspace/shell/util/src/lib/settings-context.service.ts"
             ],
+            "@iptvnator/workspace/shell/util/settings-reveal": [
+                "libs/workspace/shell/util/src/lib/settings-reveal.service.ts"
+            ],
             "@iptvnator/workspace/shell/util/settings-search": [
                 "libs/workspace/shell/util/src/lib/settings-search/index.ts"
             ],
@@ -187,6 +190,12 @@
             "@iptvnator/shared/host-health/network-family-autoselection": [
                 "libs/shared/host-health/src/lib/network-family-autoselection.ts"
             ],
+            "@iptvnator/shared/firebase-backup": [
+                "libs/shared/firebase-backup/src/index.ts"
+            ],
+            "@iptvnator/shared/firebase-backup/phone": [
+                "libs/shared/firebase-backup/src/phone.ts"
+            ],
             "@iptvnator/services": ["libs/services/src/index.ts"],
             "@iptvnator/services/clipboard-copy": [
                 "libs/services/src/lib/clipboard-copy.util.ts"
@@ -227,6 +236,15 @@
             ],
             "@iptvnator/services/pwa-xtream-backup-storage": [
                 "libs/services/src/lib/pwa-xtream-backup-storage.ts"
+            ],
+            "@iptvnator/services/xtream-phone-categories": [
+                "libs/services/src/lib/xtream-phone-categories.ts"
+            ],
+            "@iptvnator/services/phone-database": [
+                "libs/services/src/lib/phone-database.ts"
+            ],
+            "@iptvnator/services/phone-source-pins": [
+                "libs/services/src/lib/phone-source-pins.ts"
             ],
             "@iptvnator/shared/interfaces": [
                 "libs/shared/interfaces/src/index.ts"
@@ -321,6 +339,12 @@
             "@iptvnator/portal/xtream/client": [
                 "libs/portal/xtream/data-access/src/client.ts"
             ],
+            "@iptvnator/portal/xtream/phone-other-player-return": [
+                "libs/portal/xtream/data-access/src/lib/phone-other-player-return.ts"
+            ],
+            "@iptvnator/portal/xtream/provider-night": [
+                "libs/portal/xtream/data-access/src/lib/data-sources/provider-night.ts"
+            ],
             "@iptvnator/portal/stalker/client": [
                 "libs/portal/stalker/data-access/src/client.ts"
             ],
@@ -372,11 +396,26 @@
             "@iptvnator/shared/interfaces/age-rating": [
                 "libs/shared/interfaces/src/age-rating.ts"
             ],
+            "@iptvnator/shared/interfaces/moved-picture-sites": [
+                "libs/shared/interfaces/src/lib/moved-picture-sites.ts"
+            ],
+            "@iptvnator/shared/interfaces/replaced-titles": [
+                "libs/shared/interfaces/src/lib/replaced-titles.ts"
+            ],
+            "@iptvnator/shared/interfaces/account-takeover-match": [
+                "libs/shared/interfaces/src/lib/account-takeover-match.ts"
+            ],
+            "@iptvnator/shared/interfaces/phone-list-reader": [
+                "libs/shared/interfaces/src/lib/phone-list-reader.ts"
+            ],
             "@iptvnator/shared/interfaces/title-search": [
                 "libs/shared/interfaces/src/lib/title-search.util.ts"
             ],
             "@iptvnator/shared/tmdb/certifications": [
                 "libs/shared/tmdb/src/lib/tmdb-certifications.ts"
+            ],
+            "@iptvnator/shared/tmdb/trailer": [
+                "libs/shared/tmdb/src/lib/tmdb-trailer.ts"
             ]
         },
         "strict": false,

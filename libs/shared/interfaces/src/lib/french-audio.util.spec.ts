@@ -1,21 +1,23 @@
 import {
-    frenchAudioVerdict,
     heardAsFrench,
     heardFrenchKey,
     isAfricaOrMaghrebCategory,
-    isFrenchAudioLanguage,
-    isFrenchAudioTrack,
     nameSaysFrenchAudio,
     needsListening,
     parseHeardFrench,
     readBeforeSpokenLanguages,
-    sheetAudio,
-    sheetSaysFrenchSpoken,
-    sheetTmdbIdWithoutCountry,
     shownAsFrench,
     titleTwinKey,
     type HeardFrenchEntry,
 } from './french-audio.util';
+import {
+    frenchAudioVerdict,
+    isFrenchAudioLanguage,
+    isFrenchAudioTrack,
+    sheetAudio,
+    sheetSaysFrenchSpoken,
+    sheetTmdbIdWithoutCountry,
+} from './sheet-audio.util';
 
 // C142 a (Hugo, 25 Nov 2026 at 16:22): the names and sheets of the 200-sheet
 // trial on his provider (`notes/fenetre-1-25nov/langue/essai-200-fiches.txt`).

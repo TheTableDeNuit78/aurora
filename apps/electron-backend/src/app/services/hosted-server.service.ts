@@ -56,6 +56,7 @@ import {
 import { hostedServerBuilt, hostedServerStatus } from './hosted-server-status';
 import { hostedTmdbKey, registerHostedTmdbKey } from './hosted-tmdb-key';
 import { hostedPcFilm, registerHostedPcFilm } from './hosted-pc-film';
+import { hostedPcLive } from './hosted-pc-said';
 import { hostedPcStops, registerHostedPcStops } from './hosted-pc-stops';
 import { createMirrorRunner } from './hosted-server-mirror-runner';
 import {
@@ -192,8 +193,10 @@ const mirror = createMirrorRunner({
 const playingRelay = createPlayingRelay({
     session: ownSession,
     page: mainPage,
+    beside: hostedPcLive.elsewhere,
     log: (message) => console.warn(message),
 });
+hostedPcLive.link(() => playingRelay.refresh(), mainPage);
 
 /** C249 b: the TV from the phone (`hosted-tv-relay.ts`). */
 const hostedTv = createHostedTv({

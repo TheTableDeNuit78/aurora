@@ -61,10 +61,11 @@ interface FrenchName {
  */
 let frenchNames: Promise<readonly FrenchName[]> = Promise.resolve([]);
 let frenchNamesRead = false;
-let namesDue: {
-    readonly db: AppDatabase;
+interface NamesDue {
+    db: AppDatabase;
     readonly timer: NodeJS.Timeout;
-} | null = null;
+}
+let namesDue: NamesDue | null = null;
 
 /**
  * 5-LANCEMENT-NOMS-RECHERCHE-TOUTE-LA-TABLE-F6: the worker answers one request
@@ -75,21 +76,29 @@ export const NAMES_REST_MS = 1_000;
 /** The names folded in one go: a request that comes waits behind these alone. */
 const NAMES_AT_ONCE = 2_000;
 
-/** At each request: the first makes the read due, the next ones put it off. */
+/**
+ * At each request: the first makes the read due, the next ones put it off —
+ * of the base they ask: the phone's may be made anew meanwhile (4.17).
+ */
 export function readFrenchNamesOnce(db: AppDatabase): void {
-    if (namesDue) namesDue.timer.refresh();
-    else if (!frenchNamesRead) readFrenchNamesAtRest(db);
+    if (namesDue) {
+        namesDue.db = db;
+        namesDue.timer.refresh();
+    } else if (!frenchNamesRead) readFrenchNamesAtRest(db);
 }
 
 function readFrenchNamesAtRest(db: AppDatabase): void {
     frenchNamesRead = true;
-    const timer = setTimeout(
-        () => void readFrenchNamesAgain(db),
-        NAMES_REST_MS
-    );
+    const due: NamesDue = {
+        db,
+        timer: setTimeout(
+            () => void readFrenchNamesAgain(due.db),
+            NAMES_REST_MS
+        ),
+    };
     // A worker that closes never waits for it.
-    timer.unref();
-    namesDue = { db, timer };
+    due.timer.unref();
+    namesDue = due;
 }
 
 /** All of them, now; a failed read is due again at the next request. */

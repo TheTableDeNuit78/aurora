@@ -61,7 +61,10 @@ const KEYS = 'WORKSPACE.NEW_TITLES';
     imports: [GridListComponent, MatIcon, TranslatePipe],
     providers: [provideWorkspaceSheetPrefetch()],
     templateUrl: './xtream-new-titles-page.component.html',
-    styleUrl: './xtream-new-titles-page.component.scss',
+    styleUrls: [
+        './xtream-new-titles-page.component.scss',
+        './xtream-new-titles-page-phone.scss',
+    ],
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class XtreamNewTitlesPageComponent {
@@ -87,6 +90,9 @@ export class XtreamNewTitlesPageComponent {
     protected readonly series = computed(() => this.shown()?.series ?? []);
     protected readonly categoryNames = computed(
         () => this.shown()?.categoryNames ?? null
+    );
+    protected readonly seriesCategoryNames = computed(
+        () => this.shown()?.seriesCategoryNames ?? this.categoryNames()
     );
     protected readonly empty = computed(
         () =>

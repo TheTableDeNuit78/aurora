@@ -1,7 +1,7 @@
-import { sourceConnection } from '@iptvnator/services/source-sync/connection';
+import { sourceProfileId } from '@iptvnator/services/source-sync/connection';
 
 export function activityConsentKey(): string | null {
-    const instance = sourceConnection()?.instanceId;
+    const instance = sourceProfileId();
     return instance ? `iptvnator-server:${instance}:activity-consent-v1` : null;
 }
 /** The delivery client separately validates the consent generation and device identity. */

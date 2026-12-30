@@ -18,6 +18,16 @@ describe('tokenizeSearchQuery', () => {
         // « i », never « i » + U+0307.
         expect(tokenizeSearchQuery('İnşaat')).toEqual(['insaat']);
     });
+
+    // Hugo, 29 Dec 2026 (#3214): a setting is found by the words he types.
+    it('drops the small words while another is left', () => {
+        expect(tokenizeSearchQuery('Couper le son')).toEqual(['couper', 'son']);
+        expect(tokenizeSearchQuery('taille de l’image')).toEqual([
+            'taille',
+            'image',
+        ]);
+        expect(tokenizeSearchQuery('le')).toEqual(['le']);
+    });
 });
 
 describe('rankSearchMatch', () => {
@@ -96,5 +106,38 @@ describe('rankSearchMatch', () => {
         expect(rank('épisode', label)).toBe(rank('episode', label));
         // « épisode » starts a word after « l’ »: it beats a hit inside one.
         expect(rank('episode', label)).toBeGreaterThan(rank('pisode', label));
+    });
+
+    it('finds the singular by its plural', () => {
+        const label = { label: 'Téléchargement' };
+
+        expect(rank('téléchargements', label)).toBe(
+            rank('téléchargement', label)
+        );
+        expect(rank('jeux', { label: 'Jeu' })).toBeGreaterThan(0);
+    });
+
+    it('finds no short word inside another of a description', () => {
+        expect(rank('son', { label: 'x', context: ['personne'] })).toBe(0);
+        expect(
+            rank('son', { label: 'x', context: ['le son'] })
+        ).toBeGreaterThan(0);
+    });
+
+    it('forgives a letter or two only when asked, never the first one', () => {
+        const typed = (query: string, typos: boolean) =>
+            rankSearchMatch(
+                tokenizeSearchQuery(query),
+                { label: 'Sauvegarde' },
+                typos
+            );
+
+        for (const query of ['sauvgarde', 'suavegarde', 'sauvegrade']) {
+            expect(typed(query, true)).toBeGreaterThan(0);
+            expect(typed(query, false)).toBe(0);
+        }
+        expect(typed('mauvegarde', true)).toBe(0);
+        expect(typed('sauv', true)).toBeGreaterThan(0);
+        expect(typed('soir', true)).toBe(0);
     });
 });

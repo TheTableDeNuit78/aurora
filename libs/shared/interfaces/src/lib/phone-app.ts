@@ -1,3 +1,12 @@
+import type {
+    ElectronBridgePicturePlace,
+    ElectronBridgePictureStill,
+} from './electron-api.interface';
+import type {
+    AudioRelayFilmTracks,
+    AudioRelaySubtitlesUpdate,
+} from './vod-source.interface';
+
 /**
  * The phone app around the page (`mobile-shell/`). Its own server adds
  * `phone.js` before the bundle, which sets `window.AuroraPhone`; nothing else
@@ -12,6 +21,54 @@ export interface PhoneApp {
     readonly network?: PhoneNetwork;
     /** The phone's Android, by the number of its API (33: Android 13). */
     readonly android?: number;
+    /**
+     * Where the player asks for a film, by its sound as the provider names it;
+     * `track`: the place, among its sounds, of the one to play.
+     */
+    film?(url: string, sound: string | null, track?: number): string;
+    /**
+     * The sounds of a film the app reads for the page (`film`), said before it
+     * loads, on the connection it plays with; null: the app could read none.
+     */
+    filmTracks?(url: string): Promise<AudioRelayFilmTracks | null>;
+    /**
+     * How many sounds and subtitles a film the page could play has: the page
+     * lists neither, Android's player both. Null: the app could not tell.
+     */
+    filmLanguages?(url: string): Promise<PhoneFilmLanguages | null>;
+    /**
+     * What went by of that film's subtitles since `after`, as the PC's relay
+     * says them, their pictures at `/film/subtitle/<id>.png`; null: the app
+     * reads another film now, or none of this one's.
+     */
+    filmSubtitles?(
+        url: string,
+        after: number
+    ): Promise<AudioRelaySubtitlesUpdate | null>;
+    /** The app plays films itself, under the page's `<video>` (4.19). */
+    readonly player?: boolean;
+    /**
+     * A photo of the page at that place, as the PC's (`photographPicture`);
+     * without a place, of the film the app plays, alone and whole. Null when
+     * there is none.
+     */
+    photograph?(
+        place?: ElectronBridgePicturePlace
+    ): Promise<ElectronBridgePictureStill | null>;
+    /** The page is in Android's small window. */
+    readonly small?: boolean;
+    /** The app keeps a database for its page (4.12); not said yet by any. */
+    readonly base?: boolean;
+}
+
+export interface PhoneFilmLanguages {
+    readonly sounds: number;
+    readonly subtitles: number;
+    /**
+     * Where the page goes on with the film, on the very connection they were
+     * read on: it has nothing to choose from. None: that one was given back.
+     */
+    readonly address?: string;
 }
 
 /** The phone's network (`PhoneNetwork.java`; the mobile app, 4.38). */
@@ -28,12 +85,34 @@ export interface PhoneNetwork {
     readonly abroad: boolean;
     /** « Économiseur de données » is on, and this network is counted. */
     readonly saving: boolean;
+    /** What is heavy and can wait does (`heavyWaits`). */
+    readonly waits: boolean;
 }
+
+/**
+ * The page's database of the TMDB sheets the app keeps (`phone-tmdb-sheets.ts`).
+ * TMDB gives them again: the copy of the page leaves it out (`phone-copy.ts`).
+ */
+export const PHONE_TMDB_BASE = 'aurora-tmdb';
 
 /** The app around the page, or null in any browser. */
 export function phoneApp(): PhoneApp | null {
     const app = (globalThis as { AuroraPhone?: Partial<PhoneApp> }).AuroraPhone;
     return typeof app?.tell === 'function' ? (app as PhoneApp) : null;
+}
+
+/** A film's address for the player: the app reads some for the page (`phone.js`). */
+export function phoneFilmAddress(
+    url: string,
+    sound: string | null,
+    track = 0
+): string {
+    return phoneApp()?.film?.(url, sound, track) ?? url;
+}
+
+/** The app reads this film for the page, and says its sounds before it loads. */
+export function phoneListsSounds(url: string, sound: string | null): boolean {
+    return !!phoneApp()?.filmTracks && phoneFilmAddress(url, sound) !== url;
 }
 
 /**

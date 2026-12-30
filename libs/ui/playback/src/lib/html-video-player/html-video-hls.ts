@@ -9,6 +9,7 @@ import {
     HLS_LIVE_FIRST_PIECE,
     showFirstPieceAsItComes,
 } from '../web-video-support/hls-live-first-piece';
+import { HlsListAgain } from '../web-video-support/hls-list-again';
 import type { HlsListAhead } from '../web-video-support/hls-list-ahead';
 import {
     HLS_LIVE_HELD,
@@ -81,12 +82,13 @@ export class HtmlVideoHls {
         // What played before by a relay is over first: its ffmpeg holds the
         // account's one place. A list takes none: its pieces alone wait.
         const closing = relayClosing();
+        const list = isLive ? new HlsListAgain(url) : undefined;
         const hls: Hls = this.handover.start({
-            ...(isLive
+            ...(list
                 ? {
                       ...HLS_LIVE_HELD,
                       ...HLS_LIVE_FIRST_PIECE,
-                      pLoader: this.ahead.loader(),
+                      pLoader: list.loader(this.ahead.loader()),
                       fLoader: firstPieceTold((sound) => {
                           if (this.player === hls)
                               this.unheard(hls, url, sound);
@@ -103,6 +105,7 @@ export class HtmlVideoHls {
             onReconnecting: () => this.config.onReconnecting?.(),
             askPlace: this.config.askPlace?.(),
             pausedCut: new PausedCut(this.config),
+            list,
         });
         this.longPause = new LongPause(this.config.video(), () =>
             this.recovery?.rest(LEFT_IN_PAUSE, () =>
@@ -161,10 +164,14 @@ export class HtmlVideoHls {
         this.handover.release();
     }
 
-    /** Its `.ts` may need the relay to be heard; black, it shows more anyway. */
+    /**
+     * Its `.ts` may need the relay to be heard, or Android's player in the
+     * phone app (4.24); black, it shows more anyway.
+     */
     private unheard(hls: Hls, url: string, sound: ListedSound): void {
         const { mute, relayed, black, oldPicture } = sound;
-        const heard = !relayed || this.config.liveSound?.available;
+        const { liveSound, phone } = this.config;
+        const heard = !relayed || liveSound?.available || phone?.().isThere();
         if (!black && !(mute && heard)) return;
         if (this.config.playTs?.(sound) || !oldPicture) return;
         // DEFAUT-CHAINE-ENTRELACEE-MUETTE-F6: no `.ts` for the relay to
