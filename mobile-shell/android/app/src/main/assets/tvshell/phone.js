@@ -7,6 +7,7 @@
  *   AuroraPhone.tell(order, ...args)   page → app (TvShellBridge.java, then each PhonePart.onOrder)
  *   AuroraPhone.film(url, sound, track) where the player asks for a film (TvShellServer.java, /film)
  *   AuroraPhone.filmTracks(url)        the sounds of a film the app reads, said before it loads
+ *   AuroraPhone.filmLanguages(url)     how many sounds and subtitles a film has, that the page could play
  *   AuroraPhone.filmSubtitles(url, after) its subtitles, read as it goes by; their pictures: /film/subtitle/<number>.png
  *   AuroraPhone.player                 the app plays films itself, under the page (FilmPlayer.java)
  *   AuroraPhone.small                  the page is in Android's small window
@@ -601,7 +602,8 @@
                 'onPlaybackError',
                 issue.url,
                 issue.title || '',
-                issue.startTime || 0
+                issue.startTime || 0,
+                issue.film || null
             );
     });
 
@@ -660,6 +662,20 @@
      */
     function filmTracks(url) {
         return fetch(readAt('/film/tracks', url)).then(read);
+    }
+
+    /**
+     * How many sounds and subtitles a film has that the page could play by itself (FilmRelay.java): it
+     * lists neither, Android's player both. `address`: nothing to choose from, the page goes on there,
+     * on the very connection they were read on. Null: refused, and the film asked for says why.
+     */
+    function filmLanguages(url) {
+        return fetch(readAt('/film/languages', url))
+            .then(read)
+            .then(function (found) {
+                if (found && found.kept) found.address = readAt('/film', url);
+                return found;
+            });
     }
 
     /**
@@ -726,6 +742,7 @@
     tell('engine', 'reset');
     window.AuroraPhone.film = film;
     window.AuroraPhone.filmTracks = filmTracks;
+    window.AuroraPhone.filmLanguages = filmLanguages;
     window.AuroraPhone.filmSubtitles = filmSubtitles;
     if (document.body) init();
     else document.addEventListener('DOMContentLoaded', init);

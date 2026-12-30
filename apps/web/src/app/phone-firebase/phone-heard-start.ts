@@ -4,29 +4,72 @@ import {
     provideAppInitializer,
     type EnvironmentProviders,
 } from '@angular/core';
+import { listenToXtreamUserDataEdits } from '@iptvnator/services';
 import { phoneApp } from '@iptvnator/shared/interfaces';
+import type { PhoneFirebaseService } from './phone-firebase.service';
 
-/** The first screen and its pictures first. */
-const START_MS = 20_000;
+/** The first screen first; what is read waits for a quiet moment besides. */
+const START_MS = 5_000;
+
+/** Leaving pauses the film: its place is written a moment after that word. */
+const LAST_PLACE_MS = 500;
 
 /**
- * The phone app takes, once a day, the titles his PCs heard in French (4.7):
- * looked at after the start, and each time the app comes back — it may stay
- * open for days. Everything else loads with the first look (`phone-heard`).
+ * The phone app looks at his Firebase backup after the start, and each time it
+ * comes back — it may stay open for days: what he did here leaves (5.1), then
+ * what his PC changed since comes (4.65), then, once a day, the titles his PCs
+ * heard in French (4.7). A favourite, a title watched, a place in a film, a
+ * category, one of his lists leave as he changes them, and before the app goes
+ * behind: the page stays awake until they have (5.2); his PCs' come as he makes
+ * them there, while the app is on screen (5.1). Everything else loads with the
+ * first of them (`phone-firebase`,
+ * `phone-heard`, `phone-outgoing`, `phone-listening`).
  */
 export function providePhoneHeardTitles(): EnvironmentProviders {
     return provideAppInitializer(() => {
         if (!phoneApp()) return;
         const injector = inject(EnvironmentInjector);
-        const look = () => {
-            if (document.hidden) return;
-            void import('./phone-firebase.service').then(
+        const ask = (run: (firebase: PhoneFirebaseService) => unknown) =>
+            import('./phone-firebase.service').then(
                 ({ PhoneFirebaseService }) =>
-                    injector.get(PhoneFirebaseService).hear(),
+                    run(injector.get(PhoneFirebaseService)),
                 () => undefined
             );
+        const look = () =>
+            void ask(async (firebase) => {
+                // First: Android may stop the app before the send ends.
+                if (document.hidden) firebase.deafen();
+                else await firebase.listen();
+                await firebase.send();
+                if (document.hidden) return;
+                await firebase.rereadQuietly();
+                await firebase.hear();
+            });
+        listenToXtreamUserDataEdits((edit) => {
+            const at = Date.now();
+            void ask((firebase) => firebase.gesture(edit, at));
+        });
+        const lastPlace = async (firebase: PhoneFirebaseService) => {
+            if (!firebase.connected()) return;
+            await new Promise((resolve) => setTimeout(resolve, LAST_PLACE_MS));
+            await firebase.send();
         };
-        setTimeout(look, START_MS);
+        // Its timers stop once this is over, or after 20 s (`phone.js`).
+        window.addEventListener('aurora:leave', (event) =>
+            (event as CustomEvent).detail.waitUntil(ask(lastPlace))
+        );
+        setTimeout(() => {
+            void ask((firebase) => firebase.followLists());
+            look();
+        }, START_MS);
         document.addEventListener('visibilitychange', look);
+        window.addEventListener(
+            'online',
+            () =>
+                void ask((firebase) => {
+                    void firebase.retrySend();
+                    void firebase.listen(true);
+                })
+        );
     });
 }

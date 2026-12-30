@@ -54,12 +54,14 @@ import {
     XtreamOperationOptions,
     XtreamCategoryFromDb,
     XtreamContentItem,
+    XtreamNewTitlesHeld,
     XtreamPcCategoryLists,
     XtreamPlayedContent,
     XtreamPlaylistData,
 } from './xtream-data-source.interface';
 
 import type { PreparedLists } from './provider-catalog-now';
+import type { NightUpdate } from './provider-night';
 import {
     CollectionKey,
     type CollectionIdentity,
@@ -250,9 +252,10 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         this.savePlaylistsToStorage(filtered);
 
         // Also clear favorites and recent items for this playlist
+        const gone = { accountLeaves: true };
         this.collectionStorage.clearCollectionItemsForPlaylist(playlistId);
-        this.collectionStorage.clearFavoritesForPlaylist(playlistId);
-        this.collectionStorage.clearRecentItemsForPlaylist(playlistId);
+        this.collectionStorage.clearFavoritesForPlaylist(playlistId, gone);
+        this.collectionStorage.clearRecentItemsForPlaylist(playlistId, gone);
         this.clearPlaybackPositionsForPlaylist(playlistId);
 
         // Clear cache
@@ -1146,19 +1149,24 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
     }
 
     private savePlaybackPositionsToStorage(
-        positions: Record<string, PlaybackPositionData[]>
+        positions: Record<string, PlaybackPositionData[]>,
+        options?: { accountLeaves?: boolean }
     ): void {
         writeXtreamUserDataMap(
             this.userDataStorage,
             STORAGE_KEYS.PLAYBACK_POSITIONS,
-            positions
+            positions,
+            options
         );
     }
 
+    /** The account leaves this device: no resume of it was taken off. */
     private clearPlaybackPositionsForPlaylist(playlistId: string): void {
         const allPositions = this.getPlaybackPositionsFromStorage();
         delete allPositions[playlistId];
-        this.savePlaybackPositionsToStorage(allPositions);
+        this.savePlaybackPositionsToStorage(allPositions, {
+            accountLeaves: true,
+        });
     }
 
     // =========================================================================
@@ -1652,6 +1660,31 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         // « None kept », found before they came, is no longer true.
         this.forgetMissingLists(playlistId, types);
         return prepared ?? null;
+    }
+
+    /**
+     * The mobile app, 6.4: every account's lists kept on this phone, asked
+     * again while it charges (`provider-night`). `null`: they could not be.
+     */
+    async updateByNight(stopped: () => boolean): Promise<NightUpdate | null> {
+        const did = await this.withKeptLists(async (_, store) => {
+            const { updateListsByNight } = await import('./provider-night');
+            return updateListsByNight(this, store, stopped);
+        });
+        return did ?? null;
+    }
+
+    /** 4.68: what the last update brought (`provider-new-titles`). */
+    async getNewTitles(
+        playlistId: string,
+        type: 'movie' | 'series'
+    ): Promise<XtreamNewTitlesHeld | null> {
+        if (!phoneApp()) return null;
+        const held = await this.withKeptLists(async (_, store) => {
+            const { readNewTitles } = await import('./provider-new-titles');
+            return readNewTitles(this, store, playlistId, type);
+        });
+        return held ?? { rows: [], categories: [] };
     }
 
     forgetMissingLists(

@@ -5,9 +5,11 @@ import {
 } from '@iptvnator/shared/interfaces';
 import {
     applyEpgUrlsToFormArray,
+    chosenUpdatePeriod,
     createEpgUrlControl,
     createSettingsForm,
     createSettingsFromFormValue,
+    withXtreamUpdatePeriod,
 } from './settings-form.utils';
 
 describe('settings form utils — strip country prefix', () => {
@@ -31,6 +33,34 @@ describe('settings form utils — strip country prefix', () => {
         expect(saved()).toBe(true);
         form.patchValue({ waitDuringGames: false });
         expect(saved()).toBe(false);
+    });
+
+    // 4.43: the phone's own choice, once a day until he makes one; the PC's
+    // stays the hour. Each device writes its own alone.
+    it('holds the choice of « Nouveautés » of this device, and saves no other', () => {
+        const app = globalThis as { AuroraPhone?: unknown };
+        const both = { xtreamUpdatePeriod: '6h', phoneUpdatePeriod: '12h' };
+        const opened = () => {
+            const form = withXtreamUpdatePeriod(
+                createSettingsForm(new FormBuilder(), true)
+            );
+            const origin = chosenUpdatePeriod(form);
+            form.patchValue(both as never);
+            return { origin, saved: chosenUpdatePeriod(form) };
+        };
+        expect(opened()).toEqual({
+            origin: { xtreamUpdatePeriod: '1h' },
+            saved: { xtreamUpdatePeriod: '6h' },
+        });
+        app.AuroraPhone = { tell: jest.fn() };
+        try {
+            expect(opened()).toEqual({
+                origin: { phoneUpdatePeriod: '24h' },
+                saved: { phoneUpdatePeriod: '12h' },
+            });
+        } finally {
+            delete app.AuroraPhone;
+        }
     });
 
     // 4-20 (idea 4): the top bar in its order of origin, then as chosen; a

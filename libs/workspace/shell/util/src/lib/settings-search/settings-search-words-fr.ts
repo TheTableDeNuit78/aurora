@@ -130,6 +130,8 @@ const WORDS: Readonly<Record<string, string>> = {
         'sauvegarde, sauvegarder, restaurer, récupérer, synchroniser, en ligne, nuage, serveur, PC, ordinateur, connexion au PC, relier, connecter, se connecter, déconnecter, se déconnecter, mot de passe, mot de passe oublié, MDP, e-mail, mail, adresse, identifiants, comptes, favoris, historique, relire',
     'firebase-backup-pc':
         'sauvegarde, sauvegarder, restaurer, récupérer, synchroniser, en ligne, nuage, téléphone, autre PC, connecter, se connecter, déconnecter, se déconnecter, mot de passe, mot de passe oublié, changer le mot de passe, MDP, e-mail, mail, identifiants, clé web, comptes, favoris, historique, envoyer',
+    'lost-phone':
+        'téléphone perdu, téléphone volé, tablette perdue, perdre, voler, égaré, verrouiller, verrouillage à distance, bloquer, effacer à distance, localiser, retrouver',
     'import-export-data':
         'sauvegarde, fichier, exporter, importer, restaurer, copier, transférer, changer de PC, récupérer, comptes',
     'remove-all-playlists':

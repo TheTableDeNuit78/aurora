@@ -45,6 +45,14 @@
     <string name="end_user">par toi</string>
     <string name="end_update">une mise à jour</string>
     <string name="end_other">raison %1$d, %2$s</string>
+    <string name="night_last">Mise à jour de la nuit\u00a0: %1$s, %2$s</string>
+    <string name="night_lists">listes reçues\u00a0: %1$d sur %2$d</string>
+    <string name="night_silent">listes reçues\u00a0: %1$d sur %2$d, un fournisseur n’a pas répondu</string>
+    <string name="night_fresh">rien à redemander</string>
+    <string name="night_opened">arrêtée, Aurora a été ouverte</string>
+    <string name="night_android">arrêtée par Android, raison %1$d</string>
+    <string name="night_long">arrêtée au bout de 9\u00a0minutes</string>
+    <string name="night_page">les écrans d’Aurora ne se sont pas ouverts</string>
     <string name="share_report">Partager le rapport</string>
     <string name="report_title">Rapport d’Aurora</string>
     <string name="report_page_error">Dernière erreur de la page\u00a0:</string>

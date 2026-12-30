@@ -1,43 +1,146 @@
 {
- "source": "8086c82212c3d79e2d6ab042cbc2dcfb9c23869e",
+ "source": "a890abe5be7fa92db0bb5b4fb497e1c76d0a8db0",
  "lots": [
   "commit",
-  "portal-detail-shell.bar-mark.spec.ts",
-  "e2e-avant.json"
+  "provider-catalog-now.spec.ts",
+  "phone-night.spec.ts",
+  "phone-copy.spec.ts",
+  "app.routes.spec.ts",
+  "french-tu.spec.ts",
+  "provider-catalog-kept.spec.ts",
+  "provider-replaced-titles.spec.ts",
+  "pwa-kept-title-match.spec.ts",
+  "pwa-pc-recent.spec.ts",
+  "pwa-playback-positions.spec.ts",
+  "pwa-title-search.spec.ts",
+  "pwa-xtream-catalog-cache.spec.ts",
+  "pwa-xtream-cold-vod-favorite.spec.ts",
+  "pwa-xtream-collection-availability.spec.ts",
+  "pwa-xtream-collection-identity.spec.ts",
+  "pwa-xtream-data-source.spec.ts",
+  "pwa-xtream-data-source.storage.spec.ts",
+  "pwa-xtream-favorite-actions.spec.ts",
+  "pwa-xtream-pc-categories.spec.ts",
+  "pwa-xtream-saved-catalog.spec.ts",
+  "workspace-bar.service.phone-title.spec.ts",
+  "fausses.cjs"
  ],
- "base": "bb70f11af04ad4719de1bed5b83fa4feda5d9d8a",
+ "base": "7c585da6a2a8c2a5b6c7444b06bf69298e0d755a",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-voile.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": [
-    "tel-heure-accueil-avant.png",
-    "tel-heure-films-avant.png",
-    "tel-heure-direct-avant.png"
-   ]
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": [
-    "tel-heure-film-avant.png",
-    "tel-heure-serie-avant.png"
-   ]
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.bar-mark.spec.ts"
+   "apps/web/src/app/app.routes.spec.ts",
+   "apps/web/src/app/french-tu.spec.ts",
+   "apps/web/src/app/phone-copy.spec.ts",
+   "apps/web/src/app/phone-night.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-replaced-titles.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-playback-positions.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-catalog-cache.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-cold-vod-favorite.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-collection-availability.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-collection-identity.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.storage.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-favorite-actions.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-pc-categories.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-saved-catalog.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.phone-title.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "nuit64-1",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
+    ],
+    "tombe": "from half his period on, the oldest first",
+    "dit": "la nuit attend un jour entier"
+   },
+   {
+    "id": "nuit64-2",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
+    ],
+    "tombe": "from half his period on, the oldest first",
+    "dit": "la nuit ne commence pas par la plus vieille"
+   },
+   {
+    "id": "nuit64-3",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
+    ],
+    "tombe": "a provider that gives nothing is left at once",
+    "dit": "le fournisseur muet est redemande"
+   },
+   {
+    "id": "nuit64-4",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
+    ],
+    "tombe": "a provider that gives nothing is left at once",
+    "dit": "debranche, la nuit continue"
+   },
+   {
+    "id": "nuit64-5",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
+    ],
+    "tombe": "the app asleep: its own lists change",
+    "dit": "l app endormie garde ses anciens ecrans"
+   },
+   {
+    "id": "nuit64-6",
+    "specs": [
+     "apps/web/src/app/phone-night.spec.ts"
+    ],
+    "tombe": "asked, reads how often he wants the lists",
+    "dit": "ses reglages pas lus"
+   },
+   {
+    "id": "nuit64-7",
+    "specs": [
+     "apps/web/src/app/phone-night.spec.ts"
+    ],
+    "tombe": "asked, reads how often he wants the lists",
+    "dit": "une nuit ratee ne dit pas sa fin"
+   },
+   {
+    "id": "nuit64-8",
+    "specs": [
+     "apps/web/src/app/phone-copy.spec.ts"
+    ],
+    "tombe": "emptied, the page of the night makes nothing",
+    "dit": "la nuit refait des bases vides"
+   },
+   {
+    "id": "nuit64-9",
+    "specs": [
+     "apps/web/src/app/app.routes.spec.ts"
+    ],
+    "tombe": "opens an empty page for the night",
+    "dit": "la page de la nuit hors de l app du telephone"
+   }
+  ],
   "formes": [
-   "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-   "apps/web-e2e/src/aurora-telephone-voile.e2e.ts",
-   "apps/web-e2e/src/telephone-heure.fixture.ts"
+   "apps/web/src/app/app.routes.spec.ts",
+   "apps/web/src/app/app.routes.ts",
+   "apps/web/src/app/phone-copy.spec.ts",
+   "apps/web/src/app/phone-copy.ts",
+   "apps/web/src/app/phone-night.spec.ts",
+   "apps/web/src/app/phone-night.ts",
+   "apps/web/src/main.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-due.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-night.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog.spec-helpers.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts"
   ]
  }
 }

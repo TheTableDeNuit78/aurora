@@ -127,11 +127,13 @@ const BODY = `
 
     // The window's lists: a row each, only the one that moved rewritten.
     const three = open();
-    const given = { homeHidden: '["a"]', hiddenTitles: '[{"type":"vod","name":"x"}]', waitedSearches: '[{"term":"dune"}]', sheetChoices: '[["k","v"]]', liveVersions: '[["c","n"]]' };
+    const given = { homeHidden: '["a"]', hiddenTitles: '[{"type":"vod","name":"x"}]', waitedSearches: '[{"term":"dune","playlistId":"a","since":5}]', sheetChoices: '[["k","v"]]', liveVersions: '[["c","n"]]' };
     out.threeChanged = [
         lists.keepBackupLists(three, given),
         lists.keepBackupLists(three, given),
-        lists.keepBackupLists(three, { ...given, waitedSearches: '[]' }),
+        lists.keepBackupLists(three, { ...given, waitedSearches: '[{"gone":"dune","playlistId":"a","at":9}]' }),
+        // A window behind: what it missed stays.
+        lists.keepBackupLists(three, { ...given, hiddenTitles: '[]' }),
         lists.keepBackupLists(three, { hiddenTitles: 3 }),
     ];
     out.threeRows = rows(three);
@@ -225,11 +227,11 @@ describe('backup-lists (3R-FIREBASE-TOUT-PETIT)', () => {
         const kept = {
             homeHidden: '["a"]',
             hiddenTitles: '[{"type":"vod","name":"x"}]',
-            waitedSearches: '[]',
+            waitedSearches: '[{"gone":"dune","playlistId":"a","at":9}]',
             sheetChoices: '[["k","v"]]',
             liveVersions: '[["c","n"]]',
         };
-        expect(out.threeChanged).toEqual([5, 0, 1, 0]);
+        expect(out.threeChanged).toEqual([5, 0, 1, 0, 0]);
         expect(out.threeRows).toEqual({
             'aurora:settings:lists.homeHidden': JSON.stringify(kept.homeHidden),
             'aurora:settings:lists.hiddenTitles': JSON.stringify(

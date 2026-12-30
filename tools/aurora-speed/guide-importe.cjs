@@ -3,7 +3,7 @@
 //   node guide-importe.cjs --preparer   once: the channels of the copy HIS guide covers and their programmes since the day before the
 //                                       import (his base read only, the address of his guide not kept) → .aurora/guide-de-mesure.db
 //   node guide-importe.cjs <profil>     before each pass (SPEED_BEFORE_EXE of pass.sh): these programmes put in <profil>, moved by a
-//                                       whole number of days (the age of the import), so that they are today's
+//                                       whole number of days (the age of the import), so that they are today's (`joursDe`)
 // NO SOURCE ADDRESS, on purpose: at start the app deletes every guide whose address is not in its settings
 // (epg-source-settings.service.ts), and an address in the settings would be downloaded during the measure.
 // `allumerGuideImporte` turns on « guide importé avant le fournisseur » in the Settings screen, before the first gesture.
@@ -16,6 +16,9 @@ const { DatabaseSync } = require('node:sqlite');
 const { mainFolder } = require('./main-folder.cjs');
 
 const JOUR = 86400000;
+// His guide stops at 15:01 and was imported at 15:10: moved by its age alone, a pass played at 14:44 found 5 films left to search and few
+// lines to draw (318 ms instead of 14, a false alarm; 29 Dec 2026). Five hours ahead is the least ever seen right (26 Dec, 09:58).
+const RESTE = 5 * 3600000;
 const aurora = () =>
     path.join(mainFolder(path.resolve(__dirname, '../..')), '.aurora');
 const gardeDe = () => path.join(aurora(), 'guide-de-mesure.db');
@@ -90,6 +93,12 @@ function preparer(
     return { importe: new Date(importeMs).toISOString(), chaines, programmes };
 }
 
+/** The whole days to move the programmes by: the age of the import, and one more when too little would be left ahead. */
+function joursDe(importe, dernier, maintenant) {
+    const jours = Math.max(0, Math.floor((maintenant - importe) / JOUR));
+    return dernier + jours * JOUR - maintenant < RESTE ? jours + 1 : jours;
+}
+
 /** The programmes written in the base of the pass, then what is there. */
 function ecrire(base, garde, jours, maintenant) {
     const decale = (d) => new Date(Date.parse(d) + jours * JOUR).toISOString();
@@ -157,9 +166,12 @@ function semer(profil, garde = gardeDe(), maintenant = Date.now()) {
         );
     const debut = Date.now();
     const g = new DatabaseSync(garde, { readOnly: true });
-    const importe = Date.parse(un(g, 'SELECT importe FROM info'));
+    const jours = joursDe(
+        Date.parse(un(g, 'SELECT importe FROM info')),
+        Date.parse(un(g, 'SELECT max(fin) FROM programmes')),
+        maintenant
+    );
     g.close();
-    const jours = Math.max(0, Math.floor((maintenant - importe) / JOUR));
     // Written in 40 s (22 Dec 2026): the written base is kept, the next pass only copies it. Another base to start from, another day or
     // other programmes: written again.
     const gardee = garde.replace(/\.db$/, '-semee.db');
@@ -211,7 +223,7 @@ async function allumerGuideImporte(page) {
         .waitFor({ state: 'hidden', timeout: 20000 });
 }
 
-module.exports = { preparer, semer, allumerGuideImporte };
+module.exports = { preparer, joursDe, semer, allumerGuideImporte };
 
 if (require.main === module) {
     const ou = process.argv[2];

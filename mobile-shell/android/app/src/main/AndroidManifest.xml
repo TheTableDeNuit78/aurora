@@ -75,9 +75,23 @@
             android:exported="false"
             android:targetActivity=".ui.MainActivity" />
 
+        <!-- Hears the other player (VLC) in a task of its own; draws nothing. -->
+        <activity
+            android:name=".ui.OtherPlayerActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode|fontScale|layoutDirection|locale|keyboard|keyboardHidden|navigation"
+            android:exported="false"
+            android:taskAffinity="${applicationId}.otherPlayer"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <service
             android:name=".ui.MediaButtonsService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+
+        <!-- The catalog, at night: Android alone may start it. -->
+        <service
+            android:name=".ui.NightUpdate"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 </manifest>

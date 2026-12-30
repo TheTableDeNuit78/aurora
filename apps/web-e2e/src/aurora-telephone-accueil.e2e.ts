@@ -3,9 +3,12 @@
 // Hugo, 7 déc. 2026 à 19:53 : « fait les ecrans de telephone » ; 9 déc. à 03:02 :
 // « tu termines les maquettes du telephone ». Les affiches gardent le titre
 // dessous et la langue en bas à droite, comme le PC (C265 a, 1 déc. 2026).
-import type { Page } from '@playwright/test';
+import type { Page, Route } from '@playwright/test';
+import { pictureForCase } from './case-picture.helpers';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
+import { importFini } from './telephone-import.fixture';
+import { tropPetits } from './touch-target.fixture';
 import {
     addXtreamPortal,
     interceptXtreamRequests,
@@ -215,7 +218,7 @@ test.describe('@telephone l’Accueil, téléphone tenu debout', () => {
     test('dans l’app, sans PC : cinq titres dans la vitrine, « Nouveaux films » et « Nouvelles séries »', async ({
         page,
     }) => {
-        test.setTimeout(120_000);
+        test.setTimeout(240_000);
         await preparer(page, NOUVEAUTES);
         await page.addInitScript(() => {
             Object.assign(window, { AuroraPhone: { tell: () => undefined } });
@@ -249,6 +252,121 @@ test.describe('@telephone l’Accueil, téléphone tenu debout', () => {
             await expect(rangee).toBeVisible({ timeout: 20_000 });
         await expect(vitrine).toHaveCount(5);
         expect(demandes).toEqual([]);
+
+        // 4.68 — il n'a ni PC ni base : les titres neufs d'une mise à jour, eux
+        // seuls, dans « Nouveautés », par « Voir » et par le lien des rangées.
+        await test.step('une mise à jour : « Voir » et « Nouveautés › » ouvrent ses titres neufs', async () => {
+            const ADRESSE = /\/workspace\/new-titles$/;
+            const FILMS = [
+                'Le Phare des brumes',
+                'Minuit à Valdor',
+                'Les Eaux dormantes',
+                'Retour aux Aravis',
+            ];
+            const SERIES = ['Les Veilleurs du canal'];
+            const neufs = async (route: Route) => {
+                const demande = new URL(route.request().url());
+                const action = demande.searchParams.get('action');
+                const films = action === 'get_vod_streams';
+                if (!films && action !== 'get_series') return route.fallback();
+                const adresse = new URL(`${MOCK_SERVER}/xtream`);
+                adresse.search = demande.search;
+                adresse.searchParams.delete('targetId');
+                const response = await route.fetch({ url: adresse.toString() });
+                const json = (await response.json()) as {
+                    payload: Array<Record<string, unknown>>;
+                };
+                const numero = films ? 'stream_id' : 'series_id';
+                const date = films ? 'added' : 'last_modified';
+                const dernier = Math.max(
+                    ...json.payload.map((titre) => Number(titre[date] ?? 0))
+                );
+                (films ? FILMS : SERIES).forEach((name, rang) =>
+                    json.payload.push({
+                        ...json.payload[rang],
+                        name,
+                        [numero]: 9_000_001 + rang,
+                        [date]: String(dernier + 600 - rang * 60),
+                    })
+                );
+                return route.fulfill({ response, json });
+            };
+            await page.route('**/localhost:3000/xtream**', neufs);
+            await page.setViewportSize(TELEPHONE);
+            await page.getByTestId('bottom-tab-movies').tap();
+            await importFini(page);
+            await page.getByTestId('catalog-refresh').tap();
+            const message = page.locator('mat-snack-bar-container', {
+                hasText: 'est à jour : 4 nouveaux films, 1 nouvelle série',
+            });
+            await expect(message).toBeVisible({ timeout: 30_000 });
+            await message.getByRole('button', { name: 'Voir' }).tap();
+            await expect(message).toHaveCount(0);
+
+            // L'image d'abord : l'ancien code ouvrait Films ici, trié par date.
+            await page
+                .waitForURL(ADRESSE, { timeout: 10_000 })
+                .catch(() => undefined);
+            await expect(
+                page.locator('app-grid-list mat-card').first()
+            ).toBeVisible({ timeout: 20_000 });
+            await pictureForCase(page, 'tel-nouveautes');
+            await expect(page).toHaveURL(ADRESSE);
+
+            const laPage = page.getByTestId('new-titles-page');
+            const grilles = laPage.locator('app-grid-list');
+            const films = grilles.nth(0).locator('mat-card .title');
+            await expect(films).toHaveText(FILMS);
+            await expect(grilles.nth(1).locator('mat-card .title')).toHaveText(
+                SERIES
+            );
+            // Trois affiches par rangée, comme Films ; rien ne glisse de côté.
+            await expect
+                .poll(() =>
+                    grilles
+                        .nth(0)
+                        .locator('mat-card')
+                        .evaluateAll((cartes) => {
+                            const [a, b, c, d] = cartes.map((e) =>
+                                Math.round(e.getBoundingClientRect().top)
+                            );
+                            return a === b && b === c && d > a;
+                        })
+                )
+                .toBe(true);
+            await expect
+                .poll(() =>
+                    laPage.evaluate(({ parentElement: hote }) =>
+                        hote ? hote.scrollWidth - hote.clientWidth : null
+                    )
+                )
+                .toBe(0);
+            await expect.poll(() => tropPetits(page)).toEqual([]);
+
+            await page.getByTestId('new-titles-chip-series').tap();
+            await expect(grilles.nth(0)).toBeHidden();
+            await expect(grilles.nth(1)).toBeVisible();
+
+            // Le lien de l'Accueil, puis l'app rouverte sur la page par Android :
+            // les mêmes titres, sans rien redemander.
+            await page.getByTestId('bottom-tab-home').tap();
+            await page
+                .getByTestId('dashboard-xtream-recently-added-rail-new-titles')
+                .tap();
+            await expect(page).toHaveURL(ADRESSE);
+            await expect(films).toHaveText(FILMS);
+            demandes.length = 0;
+            await page.reload();
+            await expect(films).toHaveText(FILMS, { timeout: 20_000 });
+            expect(demandes).toEqual([]);
+
+            await page.unroute('**/localhost:3000/xtream**', neufs);
+            await page.setViewportSize({
+                width: TELEPHONE.width,
+                height: 2000,
+            });
+            await page.goto('/workspace/dashboard');
+        });
 
         // 4.41 — l'app rouverte en mode avion : l'Accueil est le même. (Au PC,
         // sans réseau, la vitrine laisse la place aux téléchargements : 4-26.)

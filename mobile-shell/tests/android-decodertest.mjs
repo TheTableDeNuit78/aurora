@@ -96,6 +96,7 @@ const CASES = [
     { name: 'nal3.mkv', silent: true },
     { name: 'live.ts', live: true, by: ['PHONE'] },
     { name: 'live-unmarked.ts', live: true, unmarked: true, by: ['PHONE'] },
+    { name: 'live-joined.ts', live: true, joined: true, by: ['PHONE'] },
 ];
 
 const folder = mkdtempSync(join(tmpdir(), 'decodertest-'));
@@ -170,10 +171,17 @@ function withoutMarks() {
     });
 }
 
-function serveChannel(res, { unmarked }) {
+/** Joined on its way: the one picture made to start from (an IDR) has gone by, and some channels never send another. */
+const onItsWay = [
+    ...['-bf', '2', '-x264-params', 'open-gop=1'],
+    ...['-bsf:v', 'filter_units=remove_types=5'],
+];
+
+function serveChannel(res, { unmarked, joined }) {
     const channel = spawn(ffmpeg, [
         ...['-hide_banner', '-loglevel', 'error'],
         ...['-re', ...picture, '-re', ...sound, ...h264],
+        ...(joined ? onItsWay : []),
         ...['-c:a', 'aac', '-f', 'mpegts', 'pipe:1'],
     ]);
     open.add(res);

@@ -163,7 +163,8 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
         background: rgba(20, 20, 28, 0.96);
     }
 
-    .live-player-phone__back:focus-visible {
+    .live-player-phone__back:focus-visible,
+    .live-player-phone__programme:focus-visible {
         outline: 2px solid #eeeef2;
         outline-offset: 2px;
     }
@@ -204,8 +205,34 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
         text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
     }
 
+    // 4.58: each opens its sheet, touched over a fingertip; drawn as the text
+    // it was. The « … » is the text's own: cut here, the box would be too.
+    .live-player-phone__programme {
+        @include touch-zone.zone;
+        position: relative;
+        flex: 0 1 auto;
+        min-width: 0;
+        max-width: 100%;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        color: inherit;
+        background: none;
+        font: inherit;
+        letter-spacing: inherit;
+        text-align: start;
+        text-shadow: inherit;
+        cursor: pointer;
+        pointer-events: auto;
+    }
+
+    .live-player-phone__top--hidden .live-player-phone__programme {
+        pointer-events: none;
+    }
+
     .live-player-phone__now,
     .live-player-phone__next {
+        display: block;
         min-width: 0;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -301,6 +328,20 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
 
     .live-player-phone__guide {
         flex-direction: column;
+        align-items: flex-start;
+    }
+
+    // Two lines nearer than a fingertip (4.58): the first one's box goes up,
+    // over the channel's name, the second one's down, and they never meet.
+    .live-player-phone__programme:not(:last-child)::after {
+        top: auto;
+        bottom: 0;
+        transform: translateX(-50%);
+    }
+
+    .live-player-phone__programme:not(:first-child)::after {
+        top: -1px;
+        transform: translateX(-50%);
     }
 }
 

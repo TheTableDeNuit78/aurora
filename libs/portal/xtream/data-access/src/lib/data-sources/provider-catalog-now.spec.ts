@@ -1,18 +1,24 @@
 import { signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
+    readXtreamNewTitlesList,
+    XTREAM_NEW_TITLES_LIST_KEY,
     XTREAM_OPEN_CATALOGS,
     XTREAM_USER_DATA_KEYS,
 } from '@iptvnator/services';
 import { prepareSourceConnection } from '@iptvnator/services/source-sync/connection';
+import { keepPhoneCategories } from '@iptvnator/services/xtream-phone-categories';
 import {
     keptListsKey,
     writtenAt,
     type KeptHead,
     type Playlist,
 } from '@iptvnator/shared/interfaces';
+import { keepPhoneMovedPictures } from '@iptvnator/shared/interfaces/moved-picture-sites';
 import { xtreamDetailsAnswerKey } from '../stores/xtream-details-request-guard';
 import { XtreamKeptSheets } from '../stores/xtream-kept-sheets';
+import type { PhoneArrivalsCheck } from './phone-arrivals.token';
+import { PHONE_ARRIVALS_DUE_KEY } from './provider-arrivals';
 import { PROVIDER_LISTS_DAY_MS, UNTOUCHED_MS } from './provider-catalog-kept';
 import { IndexedDbPwaCatalogStore } from './pwa-catalog-cache';
 import {
@@ -62,7 +68,10 @@ describe('« Préparer » in the phone app (provider-catalog-now)', () => {
     let dataSource: PwaXtreamDataSource;
 
     /** The app opened again on the same phone. */
-    function newPage(gate?: () => Promise<void>): void {
+    function newPage(
+        gate?: () => Promise<void>,
+        arrivals?: PhoneArrivalsCheck
+    ): void {
         apiService.getStreams.mockClear();
         ({ dataSource } = loadCatalogPage({
             apiService,
@@ -70,6 +79,7 @@ describe('« Préparer » in the phone app (provider-catalog-now)', () => {
             store: new IndexedDbPwaCatalogStore(() => fake.factory),
             gate,
             frenchOnly,
+            arrivals,
         }));
     }
 
@@ -83,6 +93,11 @@ describe('« Préparer » in the phone app (provider-catalog-now)', () => {
 
     beforeEach(async () => {
         localStorage.clear();
+        // Searched today: `provider-catalog-kept.spec` looks for these (4.66).
+        keepPhoneMovedPictures(localStorage, ACCOUNT, {
+            at: Date.now(),
+            sites: {},
+        });
         await prepareSourceConnection();
         phone.AuroraPhone = { tell: jest.fn() };
         account = {
@@ -157,6 +172,68 @@ describe('« Préparer » in the phone app (provider-catalog-now)', () => {
         expect(await list('series')).toHaveLength(3);
         expect(await list('movie')).toHaveLength(6);
         expect(asked()).toEqual([]);
+    });
+
+    it('what is new is kept for « Nouveautés »: the newest first, as his box is now, until the next one that brings some; a title gone since leaves (4.68)', async () => {
+        const newTitles = async () => {
+            const held = async (type: 'movie' | 'series') =>
+                (await dataSource.getNewTitles(ACCOUNT, type))?.rows.map(
+                    ({ xtream_id }) => xtream_id
+                );
+            return {
+                listed: readXtreamNewTitlesList(localStorage)?.accounts,
+                films: await held('movie'),
+                series: await held('series'),
+            };
+        };
+        await keepAll();
+        // A first catalog is not « new films ».
+        expect(await newTitles()).toEqual({
+            listed: undefined,
+            films: [],
+            series: [],
+        });
+
+        const older = row('movie', 3, { added: '1700000000' });
+        const others = [
+            ...rows('movie', 1, 2),
+            row('movie', 4, { added: '1710000000' }),
+            row('movie', 5, { added: '1720000000', category_id: '2' }),
+        ];
+        given.movie = [older, ...others];
+        given.series = rows('series', 1, 2);
+        await prepare();
+        const both = {
+            listed: [{ playlistId: ACCOUNT, movies: [4, 3], series: [2] }],
+            films: [4, 3],
+            series: [2],
+        };
+        expect(await newTitles()).toEqual(both);
+        // From the phone too, for the next page.
+        newPage();
+        expect(await newTitles()).toEqual(both);
+        frenchOnly.set(false);
+        expect((await newTitles()).films).toEqual([5, 4, 3]);
+        frenchOnly.set(true);
+
+        given.movie = others;
+        await prepare();
+        expect(await newTitles()).toEqual({ ...both, films: [4] });
+
+        given.movie = [...others, row('movie', 6)];
+        await prepare();
+        expect(await newTitles()).toMatchObject({
+            listed: [{ playlistId: ACCOUNT, movies: [6], series: [] }],
+            films: [6],
+        });
+
+        // Asked again a moment later, it is another update: nothing joins.
+        await new Promise((done) => setTimeout(done, 5));
+        given.series = rows('series', 1, 2, 3);
+        await prepare();
+        expect((await newTitles()).listed).toEqual([
+            { playlistId: ACCOUNT, movies: [], series: [3] },
+        ]);
     });
 
     it('the open screens read them again once, at once: a film in the small player does not keep his old list under « à jour »', async () => {
@@ -356,6 +433,349 @@ describe('« Préparer » in the phone app (provider-catalog-now)', () => {
         await pass(100);
         expect(await third).toEqual({ whole: true, movies: 0, series: 0 });
         expect(asked()).toEqual(['movie', 'movie']);
+    });
+
+    // 4.47 — « Me prévenir quand il arrive » and « Nouvel épisode », looked at
+    // after each update the app makes itself (`provider-arrivals`); what is
+    // done of them is the app's (`xtream-waited-arrivals.spec`).
+    describe('what the lists that came bring (4.47)', () => {
+        let arrivals: jest.MockedFunction<PhoneArrivalsCheck>;
+        const pass = (ms: number) => jest.advanceTimersByTimeAsync(ms);
+        /** No finger, then the lists are looked at. */
+        const LOOKED_MS = UNTOUCHED_MS + 1_000;
+        const FILMS_KEPT = `provider:${ACCOUNT}:movie:0`;
+
+        /** Closed, whatever it was doing, and opened again. */
+        function reopen(gate?: () => Promise<void>): void {
+            const now = Date.now();
+            jest.clearAllTimers();
+            // Jest sets the clock back with them: here, time goes on.
+            jest.setSystemTime(now);
+            arrivals = jest.fn<Promise<void>, Parameters<PhoneArrivalsCheck>>(
+                async () => undefined
+            );
+            newPage(gate, arrivals);
+        }
+        async function read(...types: readonly Type[]): Promise<void> {
+            for (const type of types) {
+                const reading = list(type);
+                await pass(200);
+                await reading;
+            }
+        }
+        async function prepared(...types: readonly Type[]): Promise<void> {
+            const preparing = prepare(types);
+            await pass(300);
+            await preparing;
+        }
+        /** The lists looked at since the app opened, one row a time. */
+        const looked = () =>
+            arrivals.mock.calls.map(([news]) =>
+                news.flatMap(({ types }) => types)
+            );
+
+        beforeEach(async () => {
+            jest.useFakeTimers();
+            localStorage.removeItem(PHONE_ARRIVALS_DUE_KEY);
+            reopen();
+            await read(...TYPES);
+            await pass(LOOKED_MS);
+        });
+        afterEach(() => {
+            jest.clearAllTimers();
+            keepPhoneCategories(localStorage, ACCOUNT, 'movies', {
+                hidden: [],
+                shownByHand: [],
+            });
+        });
+
+        it('the day’s update: once for all the lists that came, his first ones too, never for one that is the same', async () => {
+            expect(looked()).toEqual([['movie', 'live', 'series']]);
+
+            jest.setSystemTime(Date.now() + PROVIDER_LISTS_DAY_MS);
+            given.movie = rows('movie', 1, 2, 3);
+            given.series = rows('series', 1, 2);
+            reopen();
+            await read(...TYPES);
+            await pass(UNTOUCHED_MS * 6);
+            expect(asked()).toHaveLength(3);
+            expect(looked()).toEqual([['movie', 'series']]);
+
+            // Nothing new: only what he has not seen yet, once an opening.
+            reopen();
+            await read(...TYPES);
+            await pass(LOOKED_MS);
+            document.dispatchEvent(new Event('visibilitychange'));
+            await pass(LOOKED_MS);
+            expect(looked()).toEqual([[]]);
+        });
+
+        it('« Préparer » too; never under a film: once it is over, and his finger gone', async () => {
+            let over: () => void = () => undefined;
+            const film = new Promise<void>((resolve) => (over = resolve));
+            reopen(() => film);
+            given.movie = rows('movie', 1, 2, 3);
+            await prepared('movie');
+            await pass(UNTOUCHED_MS * 3);
+            expect(looked()).toEqual([]);
+            over();
+            await pass(UNTOUCHED_MS - 1_000);
+            expect(looked()).toEqual([]);
+            await pass(2_000);
+            expect(looked()).toEqual([['movie']]);
+        });
+
+        it('closed before it looked, or while it did, the app looks at its next opening', async () => {
+            given.movie = rows('movie', 1, 2, 3);
+            reopen();
+            await prepared('movie');
+            expect(looked()).toEqual([]);
+
+            // They are now, to the letter, the ones he has.
+            reopen();
+            arrivals.mockReturnValue(new Promise<void>(() => undefined));
+            await read('movie');
+            await pass(LOOKED_MS);
+            expect(looked()).toEqual([['movie']]);
+            reopen();
+            await read('movie');
+            await pass(LOOKED_MS);
+            expect(looked()).toEqual([['movie']]);
+            reopen();
+            await read('movie');
+            await pass(LOOKED_MS);
+            expect(looked()).toEqual([[]]);
+        });
+
+        it.each([
+            ['hot, or short of battery', { calm: true }],
+            ['on a network he or Android spares', { network: { waits: true } }],
+        ])(
+            'a phone %s: as soon as it no longer is, unless he asks',
+            async (_, spared) => {
+                const tell = jest.fn();
+                given.movie = rows('movie', 1, 2, 3);
+                reopen();
+                await prepared('movie');
+                phone.AuroraPhone = { tell, ...spared };
+                reopen();
+                await read('movie');
+                await pass(LOOKED_MS);
+                expect(looked()).toEqual([[]]);
+
+                phone.AuroraPhone = { tell };
+                document.dispatchEvent(new Event('visibilitychange'));
+                await pass(LOOKED_MS);
+                expect(looked()).toEqual([[], ['movie']]);
+
+                phone.AuroraPhone = { tell, ...spared };
+                given.movie = rows('movie', 1, 2, 3, 4);
+                await prepared('movie');
+                await pass(LOOKED_MS);
+                expect(looked()).toEqual([[], ['movie'], ['movie']]);
+            }
+        );
+
+        it('his waited searches are looked for in the lists kept, read once for all, as the page searches: his languages, his categories, the best first', async () => {
+            apiService.getCategories.mockResolvedValue([
+                FILMS,
+                ENGLISH,
+                { ...FILMS, category_id: '203', category_name: 'Horreur' },
+            ]);
+            keepPhoneCategories(localStorage, ACCOUNT, 'movies', {
+                hidden: [203],
+                shownByHand: [],
+            });
+            given.movie = [
+                row('movie', 1, { name: 'Le making-of de Dune' }),
+                row('movie', 2, { name: 'Dune' }),
+                row('movie', 3, { name: 'Dune Drifter', category_id: '2' }),
+                row('movie', 4, { name: 'Alien', category_id: '203' }),
+            ];
+            given.series = [
+                row('series', 1),
+                row('series', 2, { last_modified: '200' }),
+            ];
+            reopen();
+            await prepared('movie', 'series');
+
+            const wanted = [
+                { term: 'dune', types: ['movie'], excludeHidden: true },
+                {
+                    term: 'alien',
+                    types: ['live', 'movie'],
+                    excludeHidden: true,
+                },
+                { term: 'ALIEN', types: ['movie'], excludeHidden: false },
+            ];
+            const found = new Map<string, unknown[]>();
+            let started: readonly object[] = [];
+            const look: PhoneArrivalsCheck = async ([news], kept) => {
+                if (!news) return;
+                for (const [term, hits] of await kept.search(news, wanted))
+                    found.set(term, titles(hits));
+                const series = await kept.series(ACCOUNT, new Set([2, 9]));
+                started = [...series.values()];
+            };
+            // On the Home alone: none of them in this session.
+            reopen();
+            arrivals.mockImplementation(look);
+            const reads = jest.spyOn(fake.records, 'get');
+            await read('live');
+            await pass(LOOKED_MS);
+            expect([...found]).toEqual([
+                ['dune', ['Dune', 'Le making-of de Dune']],
+                ['alien', []],
+                ['ALIEN', ['Alien']],
+            ]);
+            expect(started).toEqual([
+                expect.objectContaining({ title: 'series 2', added: '200' }),
+            ]);
+            expect(
+                reads.mock.calls.filter(([key]) => key === FILMS_KEPT)
+            ).toHaveLength(1);
+
+            // No room on the phone: in this session's.
+            found.clear();
+            fake = fakeIndexedDb({ failWrites: true });
+            reopen();
+            arrivals.mockImplementation(look);
+            await read('movie');
+            await pass(LOOKED_MS);
+            expect(found.get('dune')).toEqual(['Dune', 'Le making-of de Dune']);
+        });
+
+        it('a list that cannot be read waits for the next opening, never in a loop', async () => {
+            given.movie = rows('movie', 1, 2, 3);
+            reopen();
+            await prepared('movie');
+            const part = fake.records.get(FILMS_KEPT);
+            fake.records.delete(FILMS_KEPT);
+            const look: PhoneArrivalsCheck = async ([news], kept) => {
+                const dune = {
+                    term: 'dune',
+                    types: ['movie'],
+                    excludeHidden: false,
+                };
+                if (news)
+                    await kept.search(news, [dune]).catch(() => undefined);
+            };
+            reopen();
+            arrivals.mockImplementation(look);
+            await read('live');
+            await pass(LOOKED_MS);
+            document.dispatchEvent(new Event('visibilitychange'));
+            await pass(LOOKED_MS);
+            expect(looked()).toEqual([['movie']]);
+
+            fake.records.set(FILMS_KEPT, part);
+            for (const expected of [['movie'], []]) {
+                reopen();
+                arrivals.mockImplementation(look);
+                await read('live');
+                await pass(LOOKED_MS);
+                expect(looked()).toEqual([expected]);
+            }
+        });
+
+        // 6.4 (C633) — asked again while the phone charges, nobody looking
+        // (`provider-night`): the app closed, or asleep.
+        describe('at night (6.4)', () => {
+            const HOUR_MS = 60 * 60 * 1000;
+            const later = (hours: number) =>
+                jest.setSystemTime(Date.now() + hours * HOUR_MS);
+            async function night(stopped: () => boolean = () => false) {
+                const updating = dataSource.updateByNight(stopped);
+                await pass(1_000);
+                return updating;
+            }
+
+            it('from half his period on, the oldest first, whatever the page last knew of the phone; what came is said in the morning', async () => {
+                later(1);
+                await prepared('movie');
+                later(2);
+                await prepared('live');
+                // 14 hours, 13 hours, and 11: the morning would ask the first two.
+                later(11);
+                phone.AuroraPhone = {
+                    tell: jest.fn(),
+                    calm: true,
+                    network: { waits: true },
+                };
+                given.movie = rows('movie', 1, 2, 3);
+                reopen();
+                expect(await night()).toEqual({ due: 2, came: 2, silent: 0 });
+                expect(asked()).toEqual(['series', 'movie']);
+                await pass(LOOKED_MS);
+                expect(looked()).toEqual([]);
+
+                // The same night again: they are of the day.
+                reopen();
+                expect(await night()).toEqual({ due: 0, came: 0, silent: 0 });
+                expect(asked()).toEqual([]);
+
+                phone.AuroraPhone = { tell: jest.fn() };
+                reopen();
+                await read('movie');
+                expect(await list('movie')).toHaveLength(3);
+                await pass(LOOKED_MS);
+                expect(asked()).toEqual([]);
+                expect(looked()).toEqual([['movie']]);
+            });
+
+            it('a provider that gives nothing is left at once, his lists kept; stopped, the next night goes on from there', async () => {
+                later(24);
+                reopen();
+                given.live = new Error('No provider');
+                expect(await night()).toEqual({ due: 3, came: 0, silent: 1 });
+                expect(asked()).toEqual(['live']);
+
+                // Unplugged while the channels were on their way.
+                given.live = rows('live', 1, 2);
+                let unplugged = false;
+                reopen();
+                apiService.getStreams.mockImplementationOnce(async () => {
+                    unplugged = true;
+                    return given.live;
+                });
+                expect(await night(() => unplugged)).toEqual({
+                    due: 3,
+                    came: 1,
+                    silent: 0,
+                });
+                expect(asked()).toEqual(['live']);
+
+                reopen();
+                expect(await night()).toEqual({ due: 2, came: 2, silent: 0 });
+                expect(asked()).toEqual(['movie', 'series']);
+                const live = list('live');
+                await pass(200);
+                expect(await live).toHaveLength(2);
+            });
+
+            it('the app asleep: its own lists change, its screens read them again once, after the film left open; the way back asks nothing', async () => {
+                let over: () => void = () => undefined;
+                const film = new Promise<void>((resolve) => (over = resolve));
+                reopen(() => film);
+                const mine = openCatalog(ACCOUNT);
+                TestBed.inject(XTREAM_OPEN_CATALOGS).add(mine);
+                await read(...TYPES);
+                later(24);
+                given.movie = rows('movie', 1, 2, 3);
+                given.series = rows('series', 1, 2);
+                expect(await night()).toEqual({ due: 3, came: 3, silent: 0 });
+                expect(mine.reloadCategories).not.toHaveBeenCalled();
+
+                over();
+                await pass(LOOKED_MS);
+                expect(mine.reloadCategories).toHaveBeenCalledTimes(1);
+                document.dispatchEvent(new Event('visibilitychange'));
+                await pass(LOOKED_MS);
+                expect(asked()).toHaveLength(3);
+                expect(looked().at(-1)).toEqual(['movie', 'series']);
+                expect(await list('movie')).toHaveLength(3);
+            });
+        });
     });
 
     // 4.69 — idea 159 (Hugo, 22 Dec 2026) without a PC. The rule's own cases:

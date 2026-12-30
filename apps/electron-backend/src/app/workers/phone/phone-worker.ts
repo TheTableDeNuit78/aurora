@@ -16,7 +16,11 @@ import '../../events/database/recently-viewed.events';
 import '../../events/database/xtream.events';
 import { keepListsInBase, stopKeepingLists } from './phone-kept-lists';
 import { handlers, ipcMain } from './phone-main-process';
-import { getWorkerDatabase } from './phone-worker-connection';
+import {
+    getWorkerDatabase,
+    getWorkerSqlite,
+    isBaseGone,
+} from './phone-worker-connection';
 
 /**
  * The worker of the phone's page (4.12, build-phone-worker.js): the PC's
@@ -32,9 +36,18 @@ declare const self: {
 };
 
 // The phone's own, beside the PC's: the lists its page already keeps.
-ipcMain.handle(PHONE_KEEP_LISTS, async (_event, asked) =>
-    keepListsInBase(await getWorkerDatabase(), asked as PhoneListsToKeep)
-);
+ipcMain.handle(PHONE_KEEP_LISTS, async (_event, asked) => {
+    const keep = async () =>
+        keepListsInBase(await getWorkerDatabase(), asked as PhoneListsToKeep);
+    const base = getWorkerSqlite();
+    try {
+        return await keep();
+    } catch (error) {
+        if (!isBaseGone(base)) throw error;
+        // Damaged under them (4.17): whole, in the new one.
+        return keep();
+    }
+});
 ipcMain.handle(PHONE_STOP_LISTS, () => stopKeepingLists());
 
 /** What the handlers ask of the page that sent the request. */

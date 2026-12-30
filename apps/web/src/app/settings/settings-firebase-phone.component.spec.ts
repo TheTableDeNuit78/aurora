@@ -1,6 +1,18 @@
+import type { EnvironmentProviders } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import {
+    listenToXtreamUserDataEdits,
+    writeXtreamUserDataMap,
+    XTREAM_USER_DATA_KEYS,
+    type XtreamUserDataEdit,
+} from '@iptvnator/services';
+import {
+    AURORA_HOME_HIDDEN_EVENT,
+    AURORA_OWN_LISTS_EVENT,
+    AURORA_TITLE_LISTS_EVENT,
+} from '@iptvnator/shared/interfaces';
 import { TranslateModule } from '@ngx-translate/core';
 import { fileURLToPath } from 'node:url';
 import type {
@@ -8,8 +20,11 @@ import type {
     forgetPhoneFirebase,
     PhoneFirebaseAnswer,
     PhoneFirebaseConnection,
+    quietMoment,
     rereadPhoneFirebase,
 } from '../phone-firebase/phone-firebase';
+import type { PhoneListeningHost } from '../phone-firebase/phone-listening';
+import type { PhoneSenderHost } from '../phone-firebase/phone-outgoing';
 
 /**
  * Settings → Backup in the phone app (the mobile app, 4.2): Hugo connects to
@@ -27,6 +42,7 @@ const reread = jest.fn<
     Parameters<typeof rereadPhoneFirebase>
 >();
 const forget = jest.fn<void, Parameters<typeof forgetPhoneFirebase>>();
+const quiet = jest.fn<Promise<void>, Parameters<typeof quietMoment>>();
 jest.unstable_mockModule(
     fileURLToPath(
         new URL('../phone-firebase/phone-firebase.ts', import.meta.url)
@@ -35,12 +51,65 @@ jest.unstable_mockModule(
         connectPhoneFirebase: connect,
         rereadPhoneFirebase: reread,
         forgetPhoneFirebase: forget,
+        quietMoment: quiet,
     })
+);
+/** What sends to Firebase (5.1): tested against the PC's own code
+ *  (electron-backend, `phone-backup-read.spec.ts`). */
+class FakeSender {
+    readonly changed = jest.fn();
+    readonly flush = jest.fn(async () => undefined);
+    readonly retry = jest.fn();
+    readonly stop = jest.fn();
+    constructor(
+        readonly owner: string,
+        _injector: unknown,
+        readonly address: object,
+        readonly host: PhoneSenderHost
+    ) {
+        senders.push(this);
+    }
+}
+const senders: FakeSender[] = [];
+jest.unstable_mockModule(
+    fileURLToPath(
+        new URL('../phone-firebase/phone-outgoing.ts', import.meta.url)
+    ),
+    () => ({ PhoneSender: FakeSender })
+);
+/** What hears his PCs (5.1): when it takes, `phone-firebase.spec.ts`. */
+class FakeListening {
+    hasNews = false;
+    readonly start = jest.fn();
+    readonly pause = jest.fn();
+    readonly stop = jest.fn();
+    readonly readingEnded = jest.fn();
+    readonly reading = jest.fn((client: unknown, _kept?: boolean) => ({
+        client: { heardBy: client },
+        taken: jest.fn(),
+    }));
+    constructor(
+        readonly owner: string,
+        readonly address: object,
+        readonly host: PhoneListeningHost
+    ) {
+        ears.push(this);
+    }
+}
+const ears: FakeListening[] = [];
+jest.unstable_mockModule(
+    fileURLToPath(
+        new URL('../phone-firebase/phone-listening.ts', import.meta.url)
+    ),
+    () => ({ PhoneListening: FakeListening })
 );
 const { SettingsFirebasePhoneComponent } =
     await import('./settings-firebase-phone.component');
 const { PhoneFirebaseService } =
     await import('../phone-firebase/phone-firebase.service');
+const { providePhoneHeardTitles } =
+    await import('../phone-firebase/phone-heard-start');
+const { waitingGestures } = await import('../phone-firebase/phone-gestures');
 
 const KEY = 'AIzaSyFakeFakeFakeFakeFakeFakeFakeFake0';
 const ADDRESS = 'https://fake-default-rtdb.europe-west1.firebasedatabase.app';
@@ -68,11 +137,12 @@ describe('SettingsFirebasePhoneComponent', () => {
         connect.mockReset().mockResolvedValue(answer('taken'));
         reread.mockReset().mockResolvedValue(answer('same'));
         forget.mockReset();
+        quiet.mockReset().mockResolvedValue(undefined);
         openApp();
     });
 
     /** The app as it starts: nothing held but what the phone kept. */
-    function openApp(): void {
+    function openApp(providers: EnvironmentProviders[] = []): void {
         TestBed.resetTestingModule();
         TestBed.configureTestingModule({
             imports: [
@@ -81,6 +151,7 @@ describe('SettingsFirebasePhoneComponent', () => {
                 MatIconTestingModule,
                 NoopAnimationsModule,
             ],
+            providers,
         });
         openSettings();
     }
@@ -406,6 +477,516 @@ describe('SettingsFirebasePhoneComponent', () => {
             openApp();
             expect(textOf('state')).toBe('SETTINGS.FIREBASE_BACKUP.STATE_OFF');
             expect(find('error')).toBeNull();
+        });
+
+        // 4.65: what a PC changed since is here, with nothing to press.
+        describe('and at each opening', () => {
+            const MINUTE = 60_000;
+            const service = () => TestBed.inject(PhoneFirebaseService);
+            const readAt = () => service().project().readAt;
+            let now: number;
+            /** « Lecture… », as the backup is taken. */
+            let shown: boolean;
+
+            beforeEach(() => {
+                now = Date.now() + MINUTE;
+                jest.spyOn(Date, 'now').mockImplementation(() => now);
+                shown = false;
+                // It comes, then is taken only if it still may.
+                reread.mockImplementation(async (...asked) => {
+                    const mayTake = asked[3];
+                    if (mayTake && !(await mayTake()))
+                        return refusal('not-taken');
+                    shown = service().reading();
+                    return { ok: true, outcome: 'taken', connection: HELD };
+                });
+                openApp();
+            });
+
+            afterEach(() => {
+                jest.restoreAllMocks();
+            });
+
+            async function opened(): Promise<void> {
+                await service().rereadQuietly();
+                await settle();
+            }
+
+            it('takes it once he is quiet, a minute apart, and says nothing', async () => {
+                const before = readAt();
+                let calm: () => void = () => undefined;
+                quiet.mockReturnValueOnce(
+                    new Promise((resolve) => {
+                        calm = resolve;
+                    })
+                );
+                const opening = opened();
+                await settle();
+                expect(reread.mock.calls[0][2]).toEqual(HELD);
+                // Under his finger, nothing moves, and « Relire » stays his.
+                expect(textOf('state')).toBe(
+                    'SETTINGS.PHONE_FIREBASE.CONNECTED'
+                );
+                expect(readAt()).toBe(before);
+                // Seen again meanwhile: it is asked for already.
+                await opened();
+                expect(reread).toHaveBeenCalledTimes(1);
+
+                calm();
+                await opening;
+                expect(shown).toBe(true);
+                expect(service().reading()).toBe(false);
+                expect(readAt()).toBe(now);
+                for (const word of ['done', 'error'])
+                    expect(find(word)).toBeNull();
+
+                now += MINUTE - 1;
+                await opened();
+                expect(reread).toHaveBeenCalledTimes(1);
+                now += 1;
+                await opened();
+                expect(reread).toHaveBeenCalledTimes(2);
+            });
+
+            it('reads anew what waited for a whole film', async () => {
+                quiet.mockImplementationOnce(async () => {
+                    now += 120 * MINUTE;
+                });
+                await opened();
+                expect(reread).toHaveBeenCalledTimes(2);
+                expect(quiet).toHaveBeenCalledTimes(2);
+                expect(readAt()).toBe(now);
+            });
+
+            it('takes nothing once the app is left, and reads at its return', async () => {
+                const before = readAt();
+                const hidden = jest.spyOn(document, 'hidden', 'get');
+                quiet.mockImplementationOnce(async () => {
+                    hidden.mockReturnValue(true);
+                });
+                await opened();
+                expect(readAt()).toBe(before);
+                hidden.mockReturnValue(false);
+                await opened();
+                expect(readAt()).toBe(now);
+            });
+
+            it('gives way to « Relire » and « Se déconnecter »', async () => {
+                quiet.mockImplementationOnce(() => press('read-again'));
+                await opened();
+                expect(reread).toHaveBeenCalledTimes(2);
+                expect(textOf('done')).toContain(
+                    'SETTINGS.PHONE_FIREBASE.TAKEN'
+                );
+
+                now += MINUTE;
+                quiet.mockImplementationOnce(() => press('sign-out'));
+                await opened();
+                expect(reread).toHaveBeenCalledTimes(3);
+                expect(vault).toBeNull();
+                expect(localStorage.length).toBe(0);
+                await opened();
+                expect(reread).toHaveBeenCalledTimes(3);
+            });
+
+            it('says only what asks for the password again', async () => {
+                reread.mockResolvedValueOnce(refusal('offline'));
+                await opened();
+                reread.mockRejectedValueOnce(new Error('no code'));
+                await opened();
+                expect(find('error')).toBeNull();
+                expect(textOf('state')).toBe(
+                    'SETTINGS.PHONE_FIREBASE.CONNECTED'
+                );
+                // Said at his press; no longer true once an opening read it.
+                reread.mockResolvedValueOnce(refusal('offline'));
+                await press('read-again');
+                expect(find('error')).not.toBeNull();
+                await opened();
+                expect(readAt()).toBe(now);
+                expect(find('error')).toBeNull();
+
+                now += MINUTE;
+                reread.mockResolvedValueOnce(refusal('unreadable'));
+                await opened();
+                expect(textOf('state')).toBe(
+                    'SETTINGS.FIREBASE_BACKUP.STATE_OFF'
+                );
+                expect(textOf('error')).toBe(
+                    'SETTINGS.FIREBASE_BACKUP.ERROR_NEEDS_BACKUP_KEY'
+                );
+                expect(vault).toBeNull();
+            });
+
+            it('starts with the app, then at each of its returns', async () => {
+                const timers = jest.spyOn(globalThis, 'setTimeout');
+                openApp([providePhoneHeardTitles()]);
+                const start = timers.mock.calls.findIndex(
+                    ([, ms]) => ms === 5_000
+                );
+                // Not waited for: run at once, below.
+                clearTimeout(timers.mock.results[start].value);
+                const looked = jest.spyOn(service(), 'rereadQuietly');
+                const sent = jest.spyOn(service(), 'send');
+                const lists = jest
+                    .spyOn(service(), 'followLists')
+                    .mockImplementation(() => undefined);
+                ears.length = 0;
+                await settle();
+                expect(looked).not.toHaveBeenCalled();
+                (timers.mock.calls[start][0] as () => void)();
+                await settle();
+                await settle();
+                expect(reread).toHaveBeenCalledTimes(1);
+                // What he did here first: the backup read then has it (5.1).
+                expect(sent.mock.invocationCallOrder[0]).toBeLessThan(
+                    looked.mock.invocationCallOrder[0]
+                );
+                sent.mockClear();
+                // Then it hears his PCs, and reads what it heard.
+                const [ear] = ears;
+                expect(ear.start).toHaveBeenCalled();
+                expect(ear.pause).not.toHaveBeenCalled();
+                ear.start.mockClear();
+
+                now += MINUTE;
+                const hidden = jest.spyOn(document, 'hidden', 'get');
+                for (const left of [true, false]) {
+                    hidden.mockReturnValue(left);
+                    document.dispatchEvent(new Event('visibilitychange'));
+                    await settle();
+                    await settle();
+                    // Behind too: his PC has it before Android stops the app.
+                    expect(sent).toHaveBeenCalled();
+                    expect(ear.pause).toHaveBeenCalledTimes(1);
+                    expect(ear.start.mock.calls.length > 0).toBe(!left);
+                }
+                expect(looked).toHaveBeenCalledTimes(2);
+                expect(reread).toHaveBeenCalledTimes(2);
+                ear.start.mockClear();
+                window.dispatchEvent(new Event('online'));
+                await settle();
+                expect(ear.start.mock.calls).toEqual([[true]]);
+                expect(ears).toHaveLength(1);
+                // Not once more at each return: a change would be told twice.
+                expect(lists).toHaveBeenCalledTimes(1);
+            });
+        });
+
+        // 5.1: a favourite, a title watched, a place in a film.
+        describe('and what he does on this phone', () => {
+            const service = () => TestBed.inject(PhoneFirebaseService);
+            const added = (id: number): XtreamUserDataEdit => ({
+                key: XTREAM_USER_DATA_KEYS.favorites,
+                before: { 'phone-1': [] },
+                after: { 'phone-1': [`movie:${id}`] },
+            });
+
+            beforeEach(() => {
+                senders.length = 0;
+            });
+
+            afterEach(() => {
+                listenToXtreamUserDataEdits(null);
+                jest.restoreAllMocks();
+            });
+
+            it('leaves as he does it, at once behind, and once the internet is back', async () => {
+                // Nothing waits: not even its code is loaded.
+                await service().send();
+                expect(senders).toHaveLength(0);
+
+                await service().gesture(added(1), 5);
+                expect(senders).toHaveLength(1);
+                const [sender] = senders;
+                expect(sender.address).toMatchObject({
+                    apiKey: KEY,
+                    databaseUrl: ADDRESS,
+                });
+                expect(sender.host.connection()).toEqual(HELD);
+                expect(sender.changed).toHaveBeenCalledTimes(1);
+                expect(sender.flush).not.toHaveBeenCalled();
+                // The same list again: nothing he did.
+                const { after } = added(1);
+                await service().gesture({ ...added(1), before: after }, 6);
+                expect(sender.changed).toHaveBeenCalledTimes(1);
+
+                const hidden = jest
+                    .spyOn(document, 'hidden', 'get')
+                    .mockReturnValue(true);
+                await service().gesture(added(2), 7);
+                hidden.mockReturnValue(false);
+                expect(sender.changed).toHaveBeenCalledTimes(1);
+                expect(sender.flush).toHaveBeenCalledTimes(1);
+                await service().send();
+                expect(sender.flush).toHaveBeenCalledTimes(2);
+                await service().retrySend();
+                expect(sender.retry).toHaveBeenCalledTimes(1);
+                expect(senders).toHaveLength(1);
+            });
+
+            it('is noted from the start of the app, by its lists alone', async () => {
+                openApp([providePhoneHeardTitles()]);
+                writeXtreamUserDataMap(localStorage, added(1).key, {
+                    'phone-1': ['movie:1'],
+                });
+                await settle();
+                await settle();
+                expect(senders).toHaveLength(1);
+                window.dispatchEvent(new Event('online'));
+                await settle();
+                expect(senders[0].retry).toHaveBeenCalledTimes(1);
+
+                // 5.2: he leaves in the middle of a film. The same word pauses
+                // it and its place is written just after: the page stays awake
+                // until that place has left.
+                const timers = jest.spyOn(globalThis, 'setTimeout');
+                const work: Promise<unknown>[] = [];
+                /** The wait it began, by its call; -1: none. */
+                const leave = async (): Promise<number> => {
+                    const waitUntil = (one: Promise<unknown>) =>
+                        // As `phone.js`: an app of a test before answers no more.
+                        work.push(one.catch(() => undefined));
+                    window.dispatchEvent(
+                        new CustomEvent('aurora:leave', {
+                            detail: { playing: [], waitUntil },
+                        })
+                    );
+                    await settle();
+                    return timers.mock.calls
+                        .map(([, ms]) => ms)
+                        .lastIndexOf(500);
+                };
+                const { flush } = senders[0];
+                const wait = await leave();
+                // Not waited for: run at once, below.
+                clearTimeout(timers.mock.results[wait].value);
+                expect(flush).not.toHaveBeenCalled();
+                let left: () => void = () => undefined;
+                flush.mockReturnValueOnce(
+                    new Promise<undefined>((resolve) => {
+                        left = () => resolve(undefined);
+                    })
+                );
+                const asleep = jest.fn();
+                void work[work.length - 1].then(asleep);
+                (timers.mock.calls[wait][0] as () => void)();
+                await settle();
+                expect(flush).toHaveBeenCalledTimes(1);
+                expect(asleep).not.toHaveBeenCalled();
+                left();
+                await settle();
+                expect(asleep).toHaveBeenCalled();
+
+                // Signed out, nothing is to leave: it sleeps at once.
+                await press('sign-out');
+                timers.mockClear();
+                expect(await leave()).toBe(-1);
+                await work[work.length - 1];
+            });
+
+            it('is each of his lists too, by the app’s own word that it changed', async () => {
+                service().followLists();
+                const changes = [
+                    [AURORA_HOME_HIDDEN_EVENT, ['homeHidden']],
+                    [AURORA_TITLE_LISTS_EVENT, ['titleLists']],
+                    [
+                        AURORA_OWN_LISTS_EVENT,
+                        ['hiddenTitles', 'liveVersions', 'waitedSearches'],
+                    ],
+                ] as const;
+                const waiting: string[] = [];
+                for (const [event, names] of changes) {
+                    window.dispatchEvent(new Event(event));
+                    await settle();
+                    waiting.push(...names);
+                    expect(senders).toHaveLength(1);
+                    expect(
+                        waitingGestures(senders[0].owner).map(({ kind, id }) =>
+                            [kind, id].join(' ')
+                        )
+                    ).toEqual(waiting.map((name) => `list ${name}`));
+                }
+                expect(senders[0].changed).toHaveBeenCalledTimes(3);
+            });
+
+            it('is this phone’s alone once he signed out', async () => {
+                await service().gesture(added(1), 5);
+                await press('sign-out');
+                expect(senders[0].stop).toHaveBeenCalled();
+                expect(senders[0].host.connection()).toBeNull();
+                await service().gesture(added(2), 6);
+                await settle();
+                expect(senders).toHaveLength(1);
+                expect(localStorage.length).toBe(0);
+            });
+
+            it('waits while his password is asked again, and leaves once it is typed', async () => {
+                await service().gesture(added(1), 5);
+                senders[0].host.onRefused('unreadable');
+                await settle();
+                expect(textOf('state')).toBe(
+                    'SETTINGS.FIREBASE_BACKUP.STATE_OFF'
+                );
+                expect(textOf('error')).toBe(
+                    'SETTINGS.FIREBASE_BACKUP.ERROR_NEEDS_BACKUP_KEY'
+                );
+                expect(vault).toBeNull();
+                expect(senders[0].stop).toHaveBeenCalled();
+                await service().gesture(added(2), 6);
+                expect(senders).toHaveLength(1);
+                expect(kept()).toContain('movie');
+
+                type('password', PASSWORD);
+                await press('sign-in');
+                await settle();
+                expect(senders).toHaveLength(2);
+                expect(senders[1].flush).toHaveBeenCalledTimes(1);
+                // The one of before says nothing more.
+                senders[0].host.onRefused('signed-out');
+                expect(service().connected()).toBe(true);
+            });
+
+            it('keeps a session it renewed, and stops no quiet reading', async () => {
+                await service().gesture(added(1), 5);
+                const project = service().project();
+                const [{ host }] = senders;
+                host.onSession({ ...HELD.session, idToken: 'renewed' });
+                await settle();
+                expect(vault).toContain('renewed');
+                expect(host.connection()?.session.idToken).toBe('renewed');
+                expect(service().project()).toBe(project);
+                // Of another account: signed out, then in, meanwhile.
+                host.onSession({ ...HELD.session, uid: 'uid-2' });
+                expect(host.connection()?.session.uid).toBe('uid-1');
+            });
+        });
+
+        // 5.1: and what he does on his PCs comes, the app open.
+        describe('and what he does on his PCs', () => {
+            const service = () => TestBed.inject(PhoneFirebaseService);
+            let ear: FakeListening;
+
+            beforeEach(async () => {
+                reread.mockImplementation(async (...asked) => {
+                    const mayTake = asked[3];
+                    return mayTake && !(await mayTake())
+                        ? refusal('not-taken')
+                        : { ok: true, outcome: 'taken', connection: HELD };
+                });
+                openApp();
+                ears.length = 0;
+                await service().listen();
+                [ear] = ears;
+            });
+
+            afterEach(() => {
+                jest.restoreAllMocks();
+            });
+
+            /** What the reading before asked Firebase through. */
+            const through = (call: number) =>
+                reread.mock.calls[call][4]?.('network' as never).client;
+
+            it('comes as he does it, whatever the hour of the last reading', async () => {
+                expect(ears).toHaveLength(1);
+                expect(ear.start.mock.calls).toEqual([[false]]);
+                expect(ear.address).toMatchObject({ databaseUrl: ADDRESS });
+                expect(ear.host.connection()).toEqual(HELD);
+
+                // Read a moment ago, and nothing heard since: nothing to do.
+                await service().rereadQuietly();
+                expect(reread).not.toHaveBeenCalled();
+                ear.host.onNews();
+                await settle();
+                expect(reread).toHaveBeenCalledTimes(1);
+                expect(ear.readingEnded.mock.calls).toEqual([[true]]);
+                // The rest as it was: only what he just did is wanted.
+                expect(through(0)).toEqual({ heardBy: 'network' });
+                expect(ear.reading).toHaveBeenLastCalledWith('network', true);
+
+                // Heard behind: taken at the app's return, with all the rest.
+                ear.hasNews = true;
+                await service().rereadQuietly();
+                expect(reread).toHaveBeenCalledTimes(2);
+                through(1);
+                expect(ear.reading).toHaveBeenLastCalledWith('network', false);
+
+                // « Relire » asks Firebase for it all.
+                await press('read-again');
+                expect(through(2)).toBeUndefined();
+            });
+
+            it('leaves on the card what « Relire » said, until something new comes', async () => {
+                await press('read-again');
+                const said = 'SETTINGS.PHONE_FIREBASE.TAKEN';
+                expect(textOf('done')).toContain(said);
+                reread.mockResolvedValueOnce({
+                    ok: true,
+                    outcome: 'same',
+                    connection: HELD,
+                });
+                ear.host.onNews();
+                await settle();
+                expect(textOf('done')).toContain(said);
+                ear.host.onNews();
+                await settle();
+                expect(find('done')).toBeNull();
+
+                reread.mockResolvedValueOnce(refusal('offline'));
+                ear.readingEnded.mockClear();
+                ear.host.onNews();
+                await settle();
+                expect(ear.readingEnded.mock.calls).toEqual([[false]]);
+                expect(find('error')).toBeNull();
+            });
+
+            it('gives his own gestures the dates it heard', async () => {
+                senders.length = 0;
+                await service().gesture(
+                    {
+                        key: XTREAM_USER_DATA_KEYS.favorites,
+                        before: {},
+                        after: { 'phone-1': ['movie:1'] },
+                    },
+                    5
+                );
+                expect(senders[0].host.heard?.('network' as never)).toEqual({
+                    heardBy: 'network',
+                });
+            });
+
+            it('stops once he signs out, or his password changed on a PC', async () => {
+                const hidden = jest.spyOn(document, 'hidden', 'get');
+                hidden.mockReturnValue(true);
+                openApp();
+                await service().listen();
+                expect(ears).toHaveLength(1);
+                hidden.mockReturnValue(false);
+                await service().listen();
+                expect(ears).toHaveLength(2);
+
+                const [, second] = ears;
+                second.host.onRefused('signed-out');
+                await settle();
+                expect(second.stop).toHaveBeenCalled();
+                expect(second.host.connection()).toBeNull();
+                expect(textOf('state')).toBe(
+                    'SETTINGS.FIREBASE_BACKUP.STATE_OFF'
+                );
+                await service().listen();
+                expect(ears).toHaveLength(2);
+
+                type('password', PASSWORD);
+                await press('sign-in');
+                await settle();
+                expect(ears).toHaveLength(3);
+                // The one of before says nothing more.
+                second.host.onRefused('signed-out');
+                expect(service().connected()).toBe(true);
+                await press('sign-out');
+                expect(ears[2].stop).toHaveBeenCalled();
+            });
         });
 
         // 4.36: the phone's own backup file carries it, as the PC's does.

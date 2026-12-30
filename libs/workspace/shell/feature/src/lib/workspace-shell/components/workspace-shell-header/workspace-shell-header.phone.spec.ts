@@ -140,6 +140,27 @@ describe('the top bar on a phone held upright', () => {
         );
     });
 
+    // 4.63: the ring of an account at work comes and goes by itself. Without
+    // an order of its own it stands before every round on the right, which
+    // then stays where it was under the finger; on the search page, after
+    // the open field.
+    it('lets the ring come and go without moving a round', () => {
+        const order = (selector: string) =>
+            /(?:^| )order: (-?\d+);/.exec(
+                declarations(header.phone, selector)
+            )?.[1];
+        expect(order('.header-work-ring')).toBeUndefined();
+        for (const later of [
+            '.header-phone-action',
+            '.context-drawer-toggle',
+            '.search-field',
+            '.search-loupe--page',
+            '.search-field--screen ~ .header-work-ring',
+        ]) {
+            expect([later, order(later)]).toEqual([later, '1']);
+        }
+    });
+
     // The search page takes its query from the bar's field (it has none of
     // its own): there the field is open across the bar — its palette
     // button gone with the command palette (3R-PALETTE-CTRL-K-SUPPRIMER-F1).
@@ -292,10 +313,28 @@ describe('the magnifier on a phone held upright', () => {
             showContextDrawerToggle: true,
             workRing: { percent: 37, label: 'Enregistrement…' },
         });
-        // A phone has no loading screen for the PC's ring to open.
-        expect(
-            host.querySelector('[data-test-id="workspace-work-ring"]')
-        ).toBeNull();
+        // 4.63: after « Continuer sans attendre », the phone's only sign of
+        // the 83 MB still coming, and its only way to stop them.
+        const ring = () =>
+            host.querySelector<HTMLElement>(
+                '[data-test-id="workspace-work-ring"]'
+            );
+        const asked = jest.fn();
+        fixture.componentInstance.workRingOpened.subscribe(asked);
+        expect(ring()?.tagName).toBe('BUTTON');
+        expect(ring()?.getAttribute('aria-label')).toBe(
+            'Enregistrement… 37\u00a0%'
+        );
+        ring()?.click();
+        expect(asked).toHaveBeenCalledTimes(1);
+        // An update in place: it only turns, nothing to open.
+        fixture.componentRef.setInput('workRing', {
+            percent: null,
+            label: 'Mise à jour…',
+        });
+        fixture.detectChanges();
+        expect(ring()?.tagName).toBe('SPAN');
+        expect(ring()?.getAttribute('aria-label')).toBe('Mise à jour…');
 
         const loupe = host.querySelector<HTMLButtonElement>(
             'button.search-loupe'

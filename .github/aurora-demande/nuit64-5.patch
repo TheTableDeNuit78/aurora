@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-night.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-night.ts
+index f6db23c3f..1ec5bcc70 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-night.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-night.ts
+@@ -72,7 +72,6 @@ export async function updateListsByNight(
+         if (typeof lists !== 'string') changed.add(playlistId);
+     }
+     // Behind: a film left open would hold the night until the morning.
+-    for (const playlistId of changed) void showNewLists(owner, playlistId);
+     return { due: aged.length, came, silent: silent.size };
+ }
+ 

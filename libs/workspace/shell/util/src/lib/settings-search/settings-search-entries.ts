@@ -194,6 +194,15 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         requires: ['desktop'],
         keywords: ['firebase', 'backup', 'cloud', 'sync', 'password'],
     },
+    // On the PC alone: the phone is the one that is gone.
+    {
+        id: 'lost-phone',
+        section: 'backup',
+        labelKey: 'SETTINGS.LOST_PHONE.TITLE',
+        descriptionKey: 'SETTINGS.LOST_PHONE.DESCRIPTION',
+        requires: ['desktop'],
+        keywords: ['lost', 'stolen', 'phone', 'tablet', 'lock', 'erase'],
+    },
     ...PHONE_SETTINGS_SEARCH_ENTRIES,
     // The PC shares its library and never joins another server (C572 A): its
     // row is its own server; the phone’s is the address and the code.

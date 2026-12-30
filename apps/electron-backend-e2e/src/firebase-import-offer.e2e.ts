@@ -243,6 +243,28 @@ test('@settings @electron a PC not connected to Firebase yet: the card offers th
         await expect(card).toBeVisible();
         await expect(toast).toHaveCount(0);
         await expect(dot).toBeVisible();
+
+        // 5. « Téléphone perdu ? » (the mobile app, 5.3), under that card,
+        //    opened. The picture first, at the page's end: the code before it
+        //    goes from the card straight to « Réinitialiser ».
+        const show = page.getByRole('button', {
+            name: 'Voir quoi faire',
+            exact: true,
+        });
+        const offered = (await show.count()) === 1;
+        if (offered) await show.click();
+        await page
+            .locator('[data-setting-id="remove-all-playlists"]')
+            .scrollIntoViewIfNeeded();
+        if (pictures) {
+            const tag = process.env['CAPTURE_TAG'] ?? 'apres';
+            await page.screenshot({
+                path: join(pictures, `5-3-telephone-perdu-${tag}.png`),
+            });
+        }
+        expect(offered, 'what to do once the phone is lost').toBe(true);
+        await page.getByRole('link', { name: 'Ouvrir Comptes' }).click();
+        await page.waitForURL(/\/workspace\/sources/);
     } finally {
         await closeElectronApp(app);
     }

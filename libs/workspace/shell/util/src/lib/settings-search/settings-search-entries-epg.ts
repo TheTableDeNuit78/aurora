@@ -17,7 +17,7 @@ export const EPG_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         labelKey: 'SETTINGS.EPG_VIEW_MODE',
         descriptionKey: 'SETTINGS.EPG_VIEW_MODE_DESCRIPTION',
         keywords: ['epg', 'tv guide', 'timeline', 'grid', 'programme'],
-        requires: ['epg-display'],
+        requires: ['epg-display', 'pc-layout'],
     },
     {
         id: 'epg-offset',

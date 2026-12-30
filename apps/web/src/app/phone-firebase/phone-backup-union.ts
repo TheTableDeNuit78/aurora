@@ -8,8 +8,8 @@
  * Title by title, the latest wins. A title taken off on the PC goes away here
  * only when the phone's own is older; without a date, the phone's stays. A
  * title the phone took off since the last reading stays off: Firebase still
- * says of it exactly what it said then (`seen`), and the phone writes
- * nothing there yet.
+ * says of it exactly what it said then (`seen`), until its deletion gets there
+ * (`phone-outgoing`, 5.1).
  */
 import type {
     BackupChild,
@@ -24,6 +24,7 @@ import type {
     XtreamBackupUserState,
 } from '@iptvnator/shared/interfaces';
 import { toXtreamBackupFavorite } from '@iptvnator/services/playlist-backup';
+import { timeOf } from './phone-dates';
 
 /** What the last reading said of each place: its key, its `at`. */
 export type SeenPlaces = Readonly<Record<string, number>>;
@@ -36,19 +37,6 @@ export function seenPlaces(children: readonly BackupChild[]): SeenPlaces {
     const seen: Record<string, number> = {};
     for (const child of children) seen[seenKey(child)] = child.at;
     return seen;
-}
-
-/**
- * A date in ms. SQLite's « 2026-12-23 05:43:00 » is UTC, and says it nowhere;
- * a number is in seconds or in milliseconds.
- */
-export function timeOf(value: unknown): number | null {
-    if (typeof value === 'number' && value > 0)
-        return value < 1e11 ? value * 1000 : value;
-    if (typeof value !== 'string' || value === '') return null;
-    const sqlite = /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(\.\d+)?$/.test(value);
-    const time = Date.parse(sqlite ? `${value.replace(' ', 'T')}Z` : value);
-    return Number.isNaN(time) ? null : time;
 }
 
 const iso = (value: unknown): string | undefined => {
@@ -220,6 +208,10 @@ function readPosition(child: BackupChild): PlaybackPositionData | null {
     };
 }
 
+/** What the backup says of a category; taken off there, it shows. */
+export const isHiddenThere = ({ value }: Pick<BackupChild, 'value'>): boolean =>
+    value?.['hidden'] === 1 || value?.['hidden'] === true;
+
 /**
  * No date on the phone's side: what a PC says anew of a category wins; what
  * it said already (`seen`) never undoes a choice made here since (4.5).
@@ -242,7 +234,7 @@ function unitedCategories(
         )
             continue;
         const key = `${child.type}/${xtreamId}`;
-        if (child.value?.['hidden'] === 1 || child.value?.['hidden'] === true)
+        if (isHiddenThere(child))
             hidden.set(key, {
                 categoryType:
                     child.type as XtreamBackupHiddenCategory['categoryType'],

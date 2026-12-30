@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-due.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-due.ts
+index eaaf3c1ab..51ba208d3 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-due.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-due.ts
+@@ -37,7 +37,7 @@ export const isAged = (settings: PeriodSettings, since: number): boolean =>
+ export const isAgedByNight = (
+     settings: PeriodSettings,
+     since: number
+-): boolean => Math.abs(Date.now() - since) >= periodOf(settings) / 2;
++): boolean => Math.abs(Date.now() - since) >= periodOf(settings);
+ 
+ /** Due, but his network or his phone makes them wait: looked at again then. */
+ export const HELD_BACK_MS = 30 * 60 * 1000;
