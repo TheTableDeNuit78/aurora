@@ -6,13 +6,14 @@ import {
 } from '@angular/core';
 import { phoneApp } from '@iptvnator/shared/interfaces';
 
-/** The first screen and its pictures first. */
-const START_MS = 20_000;
+/** The first screen first; what is read waits for a quiet moment besides. */
+const START_MS = 5_000;
 
 /**
- * The phone app takes, once a day, the titles his PCs heard in French (4.7):
- * looked at after the start, and each time the app comes back — it may stay
- * open for days. Everything else loads with the first look (`phone-heard`).
+ * The phone app looks at his Firebase backup after the start, and each time it
+ * comes back — it may stay open for days: what his PC changed since (4.65),
+ * then, once a day, the titles his PCs heard in French (4.7). Everything else
+ * loads with the first look (`phone-firebase`, `phone-heard`).
  */
 export function providePhoneHeardTitles(): EnvironmentProviders {
     return provideAppInitializer(() => {
@@ -21,8 +22,11 @@ export function providePhoneHeardTitles(): EnvironmentProviders {
         const look = () => {
             if (document.hidden) return;
             void import('./phone-firebase.service').then(
-                ({ PhoneFirebaseService }) =>
-                    injector.get(PhoneFirebaseService).hear(),
+                async ({ PhoneFirebaseService }) => {
+                    const firebase = injector.get(PhoneFirebaseService);
+                    await firebase.rereadQuietly();
+                    await firebase.hear();
+                },
                 () => undefined
             );
         };

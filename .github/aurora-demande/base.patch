@@ -1,23 +1,854 @@
-diff --git a/apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts b/apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts
-index 6ca7fb641..e3422a24d 100644
---- a/apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts
-@@ -812,8 +812,7 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
+diff --git a/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts b/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts
+index d914eaf2f..a65c7668c 100644
+--- a/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts
+@@ -26,8 +26,6 @@ import {
  
-         // C745 B (Hugo, 29 déc. 2026 à 19:31) : VLC fermé, Aurora reprend sa
-         // place. L'app la dit à la page qui l'écoute ; notre lecteur fermé (le
--        // ‹ le met en mini, ✕ le ferme), la fiche la montre : 50 min vues sur
--        // 2 h.
-+        // ‹ le met en mini, ✕ le ferme), la fiche la montre.
-         expect(dits.map(([ordre]) => ordre)).toContain('hearsOtherPlayer');
-         await page.evaluate(
-             ([film, at]) =>
-@@ -829,7 +828,7 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
-         );
-         await retour(page).tap();
-         await fermerLeMini(page);
--        await expect(lire).toContainText('il reste 1 h 10 min');
-+        await expect(lire).toContainText('50:00');
+ const LANGUE = 'iptvnator:preferred-language';
+ const COFFRE = 'faux-coffre';
+-/** Sa sauvegarde Firebase, dernière lecture comprise (`phone-firebase.service.ts`). */
+-const SAUVEGARDE = 'aurora:phone-firebase';
+ /** Ses catégories cachées, gardées dans l'app (`xtream-phone-categories.ts`). */
+ const CATEGORIES = 'xtream-phone-categories';
+ const COMPTE = { username: 'marketing', password: 'marketing' };
+@@ -569,8 +567,7 @@ test.describe('au téléphone tenu debout', () => {
+     }) => {
+         // La Bienvenue, la lecture, puis dix écrans rechargés.
+         test.setTimeout(240_000);
+-        // Le film en favori : mis sur le PC plus tard (4.65, plus bas).
+-        const firebase = await servePhoneFirebase(page, 'favorites');
++        const ecritures = await servePhoneFirebase(page);
+         const tmdb = await servirTitres(page);
+         await page.addInitScript((tiroir) => {
+             // L'app et son coffre (Vault.java) : ici, un tiroir de la page.
+@@ -820,40 +817,6 @@ test.describe('au téléphone tenu debout', () => {
+             await expect.poll(nombre, { timeout: 20_000 }).toBe(entier);
+         }
+ 
+-        await test.step('un film mis en favori sur le PC : l’app rouverte le prend toute seule, ses Favoris ouverts (4.65)', async () => {
+-            firebase.notYet.clear();
+-            firebase.reads.length = 0;
+-            // Sa dernière lecture, il y a deux minutes.
+-            await page.evaluate((cle) => {
+-                const lue = JSON.parse(localStorage.getItem(cle) ?? '{}');
+-                lue.readAt -= 120_000;
+-                localStorage.setItem(cle, JSON.stringify(lue));
+-            }, SAUVEGARDE);
+-            await page.goto('/workspace/global-favorites');
+-            await expect(
+-                page.locator('.fav-pills:visible, .fav-empty:visible').first()
+-            ).toBeVisible({ timeout: 30_000 });
+-            const films = page.locator('.fav-pills [data-pill="movie"]');
+-            const unSeul = films
+-                .locator('.fav-pill__count')
+-                .filter({ hasText: /^\s*1\s*$/ });
+-            await expect(unSeul).toHaveCount(0);
+-            await expect(unSeul).toHaveCount(1, { timeout: 40_000 });
+-            await films.tap();
+-            await expect(
+-                page.locator('app-unified-grid-tab app-content-card')
+-            ).toHaveCount(1);
+-            // Une ouverture : chaque branche une fois, et rien de lourd.
+-            const lues = firebase.reads.map(({ branch }) => branch);
+-            expect(lues).toContain('favorites');
+-            expect(new Set(lues).size).toBe(lues.length);
+-            const octets = firebase.reads.reduce(
+-                (n, { bytes }) => n + bytes,
+-                0
+-            );
+-            expect(octets).toBeLessThan(30_000);
+-        });
+-
+         // L'app rouverte, par le sommaire : toujours connectée (4.3), rien à
+         // retaper pour relire ; relue, la catégorie montrée ici le reste.
+         await page.goto('/workspace/settings/overview');
+@@ -911,6 +874,6 @@ test.describe('au téléphone tenu debout', () => {
+             await expect(bouton).toBeChecked({ checked: false });
+             await expect(barre).toHaveCount(0);
+         });
+-        expect(firebase.writes).toEqual([]);
++        expect(ecritures).toEqual([]);
+     });
+ });
+diff --git a/apps/web-e2e/src/phone-firebase.fixture.ts b/apps/web-e2e/src/phone-firebase.fixture.ts
+index 79e921293..d21becc3d 100644
+--- a/apps/web-e2e/src/phone-firebase.fixture.ts
++++ b/apps/web-e2e/src/phone-firebase.fixture.ts
+@@ -24,31 +24,15 @@ export const PHONE_BACKUP = {
+ const UID = 'phone-uid';
+ const ID_TOKEN = 'phone-id-token';
+ 
+-export interface ServedPhoneFirebase {
+-    /** What the page tried to write there. */
+-    readonly writes: string[];
+-    /** Each branch read, in order, with its weight. */
+-    readonly reads: { readonly branch: string; readonly bytes: number }[];
+-    /** What no PC has sent yet: empty, until it is taken out of here. */
+-    readonly notYet: Set<string>;
+-}
+-
+-/** Serves it to `page`, all but the branches `notYet`. */
+-export async function servePhoneFirebase(
+-    page: Page,
+-    ...notYet: string[]
+-): Promise<ServedPhoneFirebase> {
++/** Serves it to `page`; the answer lists what the page tried to write there. */
++export async function servePhoneFirebase(page: Page): Promise<string[]> {
+     const backup = JSON.parse(
+         readFileSync(
+             join(__dirname, 'fixtures/phone-firebase-backup.json'),
+             'utf8'
+         )
+     ) as Record<string, unknown>;
+-    const served: ServedPhoneFirebase = {
+-        writes: [],
+-        reads: [],
+-        notYet: new Set(notYet),
+-    };
++    const writes: string[] = [];
+     const reply = async (
+         route: Route,
+         answer: (request: Request) => { status: number; json: unknown }
+@@ -95,7 +79,7 @@ export async function servePhoneFirebase(
+         reply(route, (request) => {
+             const { pathname, searchParams } = new URL(request.url());
+             if (request.method() !== 'GET') {
+-                served.writes.push(`${request.method()} ${pathname}`);
++                writes.push(`${request.method()} ${pathname}`);
+                 return { status: 401, json: { error: 'Permission denied' } };
+             }
+             const branch = new RegExp(`^/users/${UID}/([^/]+)[.]json$`).exec(
+@@ -103,13 +87,8 @@ export async function servePhoneFirebase(
+             )?.[1];
+             if (branch === undefined || searchParams.get('auth') !== ID_TOKEN)
+                 return { status: 401, json: { error: 'Permission denied' } };
+-            const json = served.notYet.has(branch)
+-                ? null
+-                : (backup[branch] ?? null);
+-            const bytes = Buffer.byteLength(JSON.stringify(json));
+-            served.reads.push({ branch, bytes });
+-            return { status: 200, json };
++            return { status: 200, json: backup[branch] ?? null };
+         })
+     );
+-    return served;
++    return writes;
+ }
+diff --git a/apps/web/src/app/app.config.ts b/apps/web/src/app/app.config.ts
+index 0096da100..bcb80d88b 100644
+--- a/apps/web/src/app/app.config.ts
++++ b/apps/web/src/app/app.config.ts
+@@ -228,8 +228,7 @@ export const appConfig: ApplicationConfig = {
+         // 3R-TEL-CATALOGUE: the phone's lists take the PC's new catalog
+         // once nothing plays (phone only: the desktop has its base)
+         { provide: PWA_CATALOG_RELOAD_GATE, useFactory: catalogReloadGate },
+-        // 4.65: his Firebase backup read again at each opening; 4.7: the titles
+-        // his PCs heard in French, once a day (phone app only)
++        // 4.7: the titles his PCs heard in French, once a day (phone app only)
+         providePhoneHeardTitles(),
+         // 4-15 (idea 15): after « Préparer », the searches he waits for run
+         // again, from their chunk (never on the startup path)
+diff --git a/apps/web/src/app/phone-firebase/phone-firebase.service.ts b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+index ef088fdb7..4ea3bcfb9 100644
+--- a/apps/web/src/app/phone-firebase/phone-firebase.service.ts
++++ b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+@@ -5,7 +5,6 @@ import type {
+ } from '@iptvnator/shared/interfaces';
+ import { connectionOfFile } from './phone-file-connection';
+ import type {
+-    MayTake,
+     PhoneFirebaseAnswer,
+     PhoneFirebaseConnection,
+     PhoneFirebaseOutcome,
+@@ -37,21 +36,16 @@ const NO_PROJECT: PhoneFirebaseProject = {
+ /** After these, only the password opens the backup again. */
+ const ASKS_PASSWORD = ['signed-out', 'unreadable', 'denied', 'vault-lost'];
+ 
+-/** He goes from one app to another: not read again at each return. */
+-const REREAD_MS = 60_000;
+-
+ /**
+  * The phone app's own Firebase backup (the mobile app, 4.2 and 4.3): connected
+  * once, it stays so from one start to the next, through the phone's vault.
+  * Settings can be left during a reading. The reading itself loads at the
+- * first press, or a few seconds after the start (4.65).
++ * first press.
+  */
+ @Injectable({ providedIn: 'root' })
+ export class PhoneFirebaseService {
+     private readonly injector = inject(Injector);
+     private connection: PhoneFirebaseConnection | null = null;
+-    /** `rereadQuietly` is at work, its wait included. */
+-    private looking = false;
+ 
+     readonly project = signal(readProject());
+     readonly connected = signal(this.project().held);
+@@ -86,61 +80,16 @@ export class PhoneFirebaseService {
+         await this.woken;
+         if (!this.connected()) return;
+         const project = this.project();
+-        await this.read(() => this.askAgain(project), project);
+-    }
+-
+-    /**
+-     * At each opening (4.65), with nothing to press: what a PC changed since is
+-     * here. As « Relire », but the app takes it once nothing plays and no
+-     * finger is on the page, and only what asks for the password again is said:
+-     * without the internet, the next opening tries again.
+-     */
+-    async rereadQuietly(): Promise<void> {
+-        await this.woken;
+-        const project = this.project();
+-        if (
+-            this.looking ||
+-            !this.connected() ||
+-            Math.abs(Date.now() - project.readAt) < REREAD_MS
+-        )
+-            return;
+-        this.looking = true;
+-        // « Relire » pressed meanwhile, or signed out: his press wins.
+-        const overtaken = () => this.reading() || this.project() !== project;
+-        let taking = false;
+-        let old = false;
+-        try {
+-            const { quietMoment } = await import('./phone-firebase');
+-            const mayTake = async () => {
+-                const arrived = Date.now();
+-                await quietMoment(this.injector);
+-                // The app left meanwhile: its return asks again.
+-                if (document.hidden || overtaken()) return false;
+-                // After a whole film, or a night in his pocket: read anew.
+-                old = Date.now() - arrived >= REREAD_MS;
+-                taking = !old;
+-                if (taking) this.reading.set(true);
+-                return taking;
+-            };
+-            let answer: PhoneFirebaseAnswer;
+-            do {
+-                old = false;
+-                answer = await this.askAgain(project, mayTake);
+-            } while (old);
+-            if (answer.ok) {
+-                this.outcome.set(null);
+-                this.error.set(null);
+-                this.keepRead(answer.connection, project);
+-            } else if (ASKS_PASSWORD.includes(answer.error) && !overtaken()) {
+-                this.outcome.set(null);
+-                this.refused(answer.error);
+-            }
+-        } catch {
+-            // The vault, or the code, did not come: the next opening asks again.
+-        } finally {
+-            if (taking) this.reading.set(false);
+-            this.looking = false;
+-        }
++        await this.read(async () => {
++            const connection =
++                this.connection ?? (await connectionInVault(window));
++            if (connection === null) return { ok: false, error: 'vault-lost' };
++            return (await import('./phone-firebase')).rereadPhoneFirebase(
++                this.injector,
++                project,
++                connection
++            );
++        }, project);
+     }
+ 
+     async disconnect(): Promise<void> {
+@@ -239,10 +188,19 @@ export class PhoneFirebaseService {
+         try {
+             const answer = await run();
+             if (answer.ok) {
++                this.keepProject({ ...project, readAt: Date.now() });
+                 this.outcome.set(answer.outcome);
+-                this.keepRead(answer.connection, project);
+-            } else if (again) this.refused(answer.error);
+-            else this.error.set(answer.error);
++                this.stay(answer.connection);
++                void this.hear();
++                return;
++            }
++            if (again && ASKS_PASSWORD.includes(answer.error)) this.leave();
++            // The key of before no longer opens it: changed on a PC.
++            this.error.set(
++                again && answer.error === 'unreadable'
++                    ? 'needs-backup-key'
++                    : answer.error
++            );
+         } catch {
+             this.error.set('unknown');
+         } finally {
+@@ -250,38 +208,6 @@ export class PhoneFirebaseService {
+         }
+     }
+ 
+-    /** @param mayTake asked once it is read, before the app takes it. */
+-    private async askAgain(
+-        project: PhoneFirebaseProject,
+-        mayTake?: MayTake
+-    ): Promise<PhoneFirebaseAnswer> {
+-        const connection = this.connection ?? (await connectionInVault(window));
+-        if (connection === null) return { ok: false, error: 'vault-lost' };
+-        return (await import('./phone-firebase')).rereadPhoneFirebase(
+-            this.injector,
+-            project,
+-            connection,
+-            mayTake
+-        );
+-    }
+-
+-    /** The app holds what was read. */
+-    private keepRead(
+-        connection: PhoneFirebaseConnection,
+-        project: PhoneFirebaseProject
+-    ): void {
+-        this.keepProject({ ...project, readAt: Date.now() });
+-        this.stay(connection);
+-        void this.hear();
+-    }
+-
+-    /** Connected until then. */
+-    private refused(error: string): void {
+-        if (ASKS_PASSWORD.includes(error)) this.leave();
+-        // The key of before no longer opens it: changed on a PC.
+-        this.error.set(error === 'unreadable' ? 'needs-backup-key' : error);
+-    }
+-
+     /** Connected; the vault takes it meanwhile, and nothing waits for it. */
+     private stay(connection: PhoneFirebaseConnection): void {
+         this.connection = connection;
+diff --git a/apps/web/src/app/phone-firebase/phone-firebase.spec.ts b/apps/web/src/app/phone-firebase/phone-firebase.spec.ts
+index cd7cbfa9b..18ac4ddcf 100644
+--- a/apps/web/src/app/phone-firebase/phone-firebase.spec.ts
++++ b/apps/web/src/app/phone-firebase/phone-firebase.spec.ts
+@@ -5,7 +5,6 @@ import {
+     PlaylistsService,
+     SettingsStore,
+ } from '@iptvnator/services';
+-import { observeActivityChanges } from '@iptvnator/services/activity-changes';
+ import type {
+     PlaylistBackupExportPayload,
+     PlaylistBackupImportSummary,
+@@ -362,62 +361,6 @@ describe('The phone reads its Firebase backup', () => {
+         expect(favoritesHeld().sort()).toEqual([1, 2]);
      });
  
-     // La 5, 8 déc. 2026 à 06:36 : la liste des épisodes de la fiche passait
+-    // 4.65: read at each opening, taken a moment later.
+-    it('takes only when it may, with what he did meanwhile, and the open pages show it', async () => {
+-        const connection = await connected();
+-        const pages = [
+-            'iptvnator-favorites-changed',
+-            'iptvnator-history-changed',
+-        ];
+-        const told: string[] = [];
+-        const hear = ({ type }: Event) => told.push(type);
+-        for (const page of pages) window.addEventListener(page, hear);
+-        const stop = observeActivityChanges(() => told.push('positions'));
+-        const mayTake = jest.fn(async () => true);
+-        const asked = () =>
+-            rereadPhoneFirebase(
+-                TestBed.inject(Injector),
+-                SIGN_IN,
+-                connection,
+-                mayTake
+-            );
+-        try {
+-            readBackup.mockResolvedValue(backup({ accounts: [account(1, 2)] }));
+-            mayTake.mockResolvedValueOnce(false);
+-            expect(await asked()).toEqual({ ok: false, error: 'not-taken' });
+-            expect(importText).toHaveBeenCalledTimes(1);
+-
+-            // The import replaces what the app holds: his own is in it.
+-            mayTake.mockImplementationOnce(async () => {
+-                const entry = held[0] as XtreamPlaylistBackupEntry;
+-                const { favorites } = entry.userState;
+-                const mine = { ...favorites[0], xtreamId: 3 };
+-                held = [
+-                    {
+-                        ...entry,
+-                        userState: {
+-                            ...entry.userState,
+-                            favorites: [...favorites, mine],
+-                        },
+-                    },
+-                ];
+-                return true;
+-            });
+-            expect(told).toEqual([]);
+-            expect(await asked()).toMatchObject({ outcome: 'taken' });
+-            expect(favoritesHeld().sort()).toEqual([1, 2, 3]);
+-            expect(importText.mock.calls[1][2]).toEqual({ inPlace: true });
+-            expect(told).toEqual([...pages, 'positions']);
+-
+-            // Nothing new: no page reads anything again.
+-            expect(await asked()).toMatchObject({ outcome: 'same' });
+-            expect(told).toHaveLength(3);
+-        } finally {
+-            stop();
+-            for (const page of pages) window.removeEventListener(page, hear);
+-        }
+-    });
+-
+     it('takes the source he pinned for a film on a PC: one pin a film, the latest of both sides (4.34)', async () => {
+         const HOUR = 3_600_000;
+         const film = 'tmdb:603';
+diff --git a/apps/web/src/app/phone-firebase/phone-firebase.ts b/apps/web/src/app/phone-firebase/phone-firebase.ts
+index 6cda560f5..bee6f8579 100644
+--- a/apps/web/src/app/phone-firebase/phone-firebase.ts
++++ b/apps/web/src/app/phone-firebase/phone-firebase.ts
+@@ -5,15 +5,10 @@
+  * phone already holds, then taken back by the import a backup file goes
+  * through. The phone writes nothing in Firebase.
+  *
+- * Loaded on demand by its card in Settings (`settings-firebase-phone`), and a
+- * few seconds after each opening (4.65, `phone-heard-start`): scrypt and the
+- * client never weigh on the launch.
++ * Loaded on demand by its card in Settings (`settings-firebase-phone`): scrypt
++ * and the client never weigh on the launch.
+  */
+ import { EnvironmentInjector, Injector } from '@angular/core';
+-import {
+-    PWA_CATALOG_RELOAD_GATE,
+-    untouched,
+-} from '@iptvnator/portal/xtream/data-access';
+ import { SettingsStore } from '@iptvnator/services';
+ import {
+     BackupCryptoError,
+@@ -33,7 +28,6 @@ import {
+     type PlaylistBackupManifestV1,
+ } from '@iptvnator/shared/interfaces';
+ import { takeBackupLists } from '../backup-lists';
+-import { announceHostedMirrorWatched } from '../services/hosted-mirror-incoming.service';
+ import { exportAppBackup } from '../settings/backup-file-export';
+ import { restoreBackupText } from '../settings/backup-file-import';
+ import {
+@@ -80,22 +74,9 @@ export type PhoneFirebaseAnswer =
+           readonly outcome: PhoneFirebaseOutcome;
+           readonly connection: PhoneFirebaseConnection;
+       }
+-    /**
+-     * A code the Firebase cards name (`KNOWN_ERRORS`), or `no-backup`; or
+-     * `not-taken`: read, then `mayTake` said no.
+-     */
++    /** A code the Firebase cards name (`KNOWN_ERRORS`), or `no-backup`. */
+     | { readonly ok: false; readonly error: string };
+ 
+-/** Asked once the backup is here, right before the app takes it. */
+-export type MayTake = () => Promise<boolean>;
+-
+-/**
+- * Nothing plays, and no finger on the page: what the app holds is replaced by
+- * what it takes, so a favourite added at that very moment would be lost.
+- */
+-export const quietMoment = (injector: Injector): Promise<void> =>
+-    untouched(injector.get(PWA_CATALOG_RELOAD_GATE));
+-
+ /** The first reading: the password opens the account, then the backup. */
+ export function connectPhoneFirebase(
+     injector: Injector,
+@@ -111,8 +92,7 @@ export function connectPhoneFirebase(
+ export function rereadPhoneFirebase(
+     injector: Injector,
+     project: PhoneFirebaseAddress,
+-    { session, key }: PhoneFirebaseConnection,
+-    mayTake?: MayTake
++    { session, key }: PhoneFirebaseConnection
+ ): Promise<PhoneFirebaseAnswer> {
+     return answered(async () => {
+         const client = clientOf(project);
+@@ -120,8 +100,7 @@ export function rereadPhoneFirebase(
+             injector,
+             client,
+             await client.fresh(session),
+-            await phoneKeyFrom(key),
+-            mayTake
++            await phoneKeyFrom(key)
+         );
+     });
+ }
+@@ -147,12 +126,10 @@ async function readInto(
+     injector: Injector,
+     client: FirebaseRestClient,
+     session: FirebaseSession,
+-    opener: string | CryptoKey,
+-    mayTake?: MayTake
++    opener: string | CryptoKey
+ ): Promise<PhoneFirebaseAnswer> {
+     const backup = await readPhoneBackup(client, session, opener);
+     if (backup === null) return { ok: false, error: 'no-backup' };
+-    if (mayTake && !(await mayTake())) return { ok: false, error: 'not-taken' };
+     const outcome = await takeBackup(injector, backup, session.uid);
+     return {
+         ok: true,
+@@ -193,17 +170,9 @@ async function takeBackup(
+         };
+         const { summary } = await restoreBackupText(
+             injector,
+-            JSON.stringify(manifest),
+-            { inPlace: true }
++            JSON.stringify(manifest)
+         );
+         failed = summary.failed;
+-        // The open pages show it at once, as on the PC when the other PC's
+-        // changes come (`firebase-applied-refresh`).
+-        announceHostedMirrorWatched({
+-            favorites: true,
+-            history: true,
+-            positions: true,
+-        });
+     }
+     takeBackupLists({ storage: localStorage, window }, settings.lists);
+     // One account refused: the next reading starts again from the memory of
+diff --git a/apps/web/src/app/phone-firebase/phone-heard-start.ts b/apps/web/src/app/phone-firebase/phone-heard-start.ts
+index bc006b05f..5d6b1734a 100644
+--- a/apps/web/src/app/phone-firebase/phone-heard-start.ts
++++ b/apps/web/src/app/phone-firebase/phone-heard-start.ts
+@@ -6,14 +6,13 @@ import {
+ } from '@angular/core';
+ import { phoneApp } from '@iptvnator/shared/interfaces';
+ 
+-/** The first screen first; what is read waits for a quiet moment besides. */
+-const START_MS = 5_000;
++/** The first screen and its pictures first. */
++const START_MS = 20_000;
+ 
+ /**
+- * The phone app looks at his Firebase backup after the start, and each time it
+- * comes back — it may stay open for days: what his PC changed since (4.65),
+- * then, once a day, the titles his PCs heard in French (4.7). Everything else
+- * loads with the first look (`phone-firebase`, `phone-heard`).
++ * The phone app takes, once a day, the titles his PCs heard in French (4.7):
++ * looked at after the start, and each time the app comes back — it may stay
++ * open for days. Everything else loads with the first look (`phone-heard`).
+  */
+ export function providePhoneHeardTitles(): EnvironmentProviders {
+     return provideAppInitializer(() => {
+@@ -22,11 +21,8 @@ export function providePhoneHeardTitles(): EnvironmentProviders {
+         const look = () => {
+             if (document.hidden) return;
+             void import('./phone-firebase.service').then(
+-                async ({ PhoneFirebaseService }) => {
+-                    const firebase = injector.get(PhoneFirebaseService);
+-                    await firebase.rereadQuietly();
+-                    await firebase.hear();
+-                },
++                ({ PhoneFirebaseService }) =>
++                    injector.get(PhoneFirebaseService).hear(),
+                 () => undefined
+             );
+         };
+diff --git a/apps/web/src/app/settings/backup-file-import.spec.ts b/apps/web/src/app/settings/backup-file-import.spec.ts
+index d34cbbdb5..265cccd9c 100644
+--- a/apps/web/src/app/settings/backup-file-import.spec.ts
++++ b/apps/web/src/app/settings/backup-file-import.spec.ts
+@@ -20,7 +20,6 @@ import { AppDateLocaleService } from '../app-date-locales';
+ import { PhoneFirebaseService } from '../phone-firebase/phone-firebase.service';
+ import {
+     importBackupText,
+-    restoreBackupText,
+     restoreDroppedBackup,
+     RESTORED_SOURCES_WAIT_MS,
+ } from './backup-file-import';
+@@ -159,15 +158,6 @@ describe('restoreDroppedBackup', () => {
+         ]);
+     });
+ 
+-    it('reads the list again without emptying it under an open page (4.65)', async () => {
+-        const injector = configure([xtream], [xtream]);
+-        importBackup.mockResolvedValue(summaryOf({ merged: 1 }));
+-        await restoreBackupText(injector, BACKUP, { inPlace: true });
+-        expect(jest.mocked(store.dispatch).mock.calls).toEqual([
+-            [PlaylistActions.loadSharedPlaylists()],
+-        ]);
+-    });
+-
+     it("gives the file's Firebase connection to the phone app itself (4.2)", async () => {
+         const injector = configure([], [xtream]);
+         importBackup.mockImplementation(async (_json, _favorites, take) =>
+diff --git a/apps/web/src/app/settings/backup-file-import.ts b/apps/web/src/app/settings/backup-file-import.ts
+index fcda36306..44b1d4624 100644
+--- a/apps/web/src/app/settings/backup-file-import.ts
++++ b/apps/web/src/app/settings/backup-file-import.ts
+@@ -73,18 +73,14 @@ export interface BackupTextRestore {
+  * importBackupText, the fresh install read in the same turn: a restore
+  * crossing another one on an empty app sees the sources the first one
+  * brought back, so only the first opens its source.
+- *
+- * `inPlace` (the phone's Firebase backup, 4.65): under an open page, the
+- * account it shows is never taken out of the list, not even for a moment.
+  */
+ export function restoreBackupText(
+     injector: Injector,
+-    json: string,
+-    options: { readonly inPlace?: boolean } = {}
++    json: string
+ ): Promise<BackupTextRestore> {
+     return inTurn(async () => {
+         const freshInstall = await hasNoSource(injector);
+-        const summary = await runBackupImport(injector, json, options.inPlace);
++        const summary = await runBackupImport(injector, json);
+         return { freshInstall, summary };
+     });
+ }
+@@ -100,8 +96,7 @@ function inTurn<T>(run: () => Promise<T>): Promise<T> {
+ 
+ async function runBackupImport(
+     injector: Injector,
+-    json: string,
+-    inPlace = false
++    json: string
+ ): Promise<PlaylistBackupImportSummary> {
+     const environment = injector.get(EnvironmentInjector);
+     const restoreFavorites = favoritesProfileUsed()
+@@ -125,11 +120,8 @@ async function runBackupImport(
+ 
+     if (summary.imported > 0 || summary.merged > 0 || summary.failed > 0) {
+         const store = injector.get(Store);
+-        if (inPlace) store.dispatch(PlaylistActions.loadSharedPlaylists());
+-        else {
+-            store.dispatch(PlaylistActions.removeAllPlaylists());
+-            store.dispatch(PlaylistActions.loadPlaylists());
+-        }
++        store.dispatch(PlaylistActions.removeAllPlaylists());
++        store.dispatch(PlaylistActions.loadPlaylists());
+     }
+     await showRestoredLanguage(injector, languageBefore);
+     return summary;
+diff --git a/apps/web/src/app/settings/settings-firebase-phone.component.spec.ts b/apps/web/src/app/settings/settings-firebase-phone.component.spec.ts
+index 01a2bdf9d..66bd495e1 100644
+--- a/apps/web/src/app/settings/settings-firebase-phone.component.spec.ts
++++ b/apps/web/src/app/settings/settings-firebase-phone.component.spec.ts
+@@ -1,4 +1,3 @@
+-import type { EnvironmentProviders } from '@angular/core';
+ import { ComponentFixture, TestBed } from '@angular/core/testing';
+ import { MatIconTestingModule } from '@angular/material/icon/testing';
+ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+@@ -9,7 +8,6 @@ import type {
+     forgetPhoneFirebase,
+     PhoneFirebaseAnswer,
+     PhoneFirebaseConnection,
+-    quietMoment,
+     rereadPhoneFirebase,
+ } from '../phone-firebase/phone-firebase';
+ 
+@@ -29,7 +27,6 @@ const reread = jest.fn<
+     Parameters<typeof rereadPhoneFirebase>
+ >();
+ const forget = jest.fn<void, Parameters<typeof forgetPhoneFirebase>>();
+-const quiet = jest.fn<Promise<void>, Parameters<typeof quietMoment>>();
+ jest.unstable_mockModule(
+     fileURLToPath(
+         new URL('../phone-firebase/phone-firebase.ts', import.meta.url)
+@@ -38,15 +35,12 @@ jest.unstable_mockModule(
+         connectPhoneFirebase: connect,
+         rereadPhoneFirebase: reread,
+         forgetPhoneFirebase: forget,
+-        quietMoment: quiet,
+     })
+ );
+ const { SettingsFirebasePhoneComponent } =
+     await import('./settings-firebase-phone.component');
+ const { PhoneFirebaseService } =
+     await import('../phone-firebase/phone-firebase.service');
+-const { providePhoneHeardTitles } =
+-    await import('../phone-firebase/phone-heard-start');
+ 
+ const KEY = 'AIzaSyFakeFakeFakeFakeFakeFakeFakeFake0';
+ const ADDRESS = 'https://fake-default-rtdb.europe-west1.firebasedatabase.app';
+@@ -74,12 +68,11 @@ describe('SettingsFirebasePhoneComponent', () => {
+         connect.mockReset().mockResolvedValue(answer('taken'));
+         reread.mockReset().mockResolvedValue(answer('same'));
+         forget.mockReset();
+-        quiet.mockReset().mockResolvedValue(undefined);
+         openApp();
+     });
+ 
+     /** The app as it starts: nothing held but what the phone kept. */
+-    function openApp(providers: EnvironmentProviders[] = []): void {
++    function openApp(): void {
+         TestBed.resetTestingModule();
+         TestBed.configureTestingModule({
+             imports: [
+@@ -88,7 +81,6 @@ describe('SettingsFirebasePhoneComponent', () => {
+                 MatIconTestingModule,
+                 NoopAnimationsModule,
+             ],
+-            providers,
+         });
+         openSettings();
+     }
+@@ -416,174 +408,6 @@ describe('SettingsFirebasePhoneComponent', () => {
+             expect(find('error')).toBeNull();
+         });
+ 
+-        // 4.65: what a PC changed since is here, with nothing to press.
+-        describe('and at each opening', () => {
+-            const MINUTE = 60_000;
+-            const service = () => TestBed.inject(PhoneFirebaseService);
+-            const readAt = () => service().project().readAt;
+-            let now: number;
+-            /** « Lecture… », as the backup is taken. */
+-            let shown: boolean;
+-
+-            beforeEach(() => {
+-                now = Date.now() + MINUTE;
+-                jest.spyOn(Date, 'now').mockImplementation(() => now);
+-                shown = false;
+-                // It comes, then is taken only if it still may.
+-                reread.mockImplementation(async (...asked) => {
+-                    const mayTake = asked[3];
+-                    if (mayTake && !(await mayTake()))
+-                        return refusal('not-taken');
+-                    shown = service().reading();
+-                    return { ok: true, outcome: 'taken', connection: HELD };
+-                });
+-                openApp();
+-            });
+-
+-            afterEach(() => {
+-                jest.restoreAllMocks();
+-            });
+-
+-            async function opened(): Promise<void> {
+-                await service().rereadQuietly();
+-                await settle();
+-            }
+-
+-            it('takes it once he is quiet, a minute apart, and says nothing', async () => {
+-                const before = readAt();
+-                let calm: () => void = () => undefined;
+-                quiet.mockReturnValueOnce(
+-                    new Promise((resolve) => {
+-                        calm = resolve;
+-                    })
+-                );
+-                const opening = opened();
+-                await settle();
+-                expect(reread.mock.calls[0][2]).toEqual(HELD);
+-                // Under his finger, nothing moves, and « Relire » stays his.
+-                expect(textOf('state')).toBe(
+-                    'SETTINGS.PHONE_FIREBASE.CONNECTED'
+-                );
+-                expect(readAt()).toBe(before);
+-                // Seen again meanwhile: it is asked for already.
+-                await opened();
+-                expect(reread).toHaveBeenCalledTimes(1);
+-
+-                calm();
+-                await opening;
+-                expect(shown).toBe(true);
+-                expect(service().reading()).toBe(false);
+-                expect(readAt()).toBe(now);
+-                for (const word of ['done', 'error'])
+-                    expect(find(word)).toBeNull();
+-
+-                now += MINUTE - 1;
+-                await opened();
+-                expect(reread).toHaveBeenCalledTimes(1);
+-                now += 1;
+-                await opened();
+-                expect(reread).toHaveBeenCalledTimes(2);
+-            });
+-
+-            it('reads anew what waited for a whole film', async () => {
+-                quiet.mockImplementationOnce(async () => {
+-                    now += 120 * MINUTE;
+-                });
+-                await opened();
+-                expect(reread).toHaveBeenCalledTimes(2);
+-                expect(quiet).toHaveBeenCalledTimes(2);
+-                expect(readAt()).toBe(now);
+-            });
+-
+-            it('takes nothing once the app is left, and reads at its return', async () => {
+-                const before = readAt();
+-                const hidden = jest.spyOn(document, 'hidden', 'get');
+-                quiet.mockImplementationOnce(async () => {
+-                    hidden.mockReturnValue(true);
+-                });
+-                await opened();
+-                expect(readAt()).toBe(before);
+-                hidden.mockReturnValue(false);
+-                await opened();
+-                expect(readAt()).toBe(now);
+-            });
+-
+-            it('gives way to « Relire » and « Se déconnecter »', async () => {
+-                quiet.mockImplementationOnce(() => press('read-again'));
+-                await opened();
+-                expect(reread).toHaveBeenCalledTimes(2);
+-                expect(textOf('done')).toContain(
+-                    'SETTINGS.PHONE_FIREBASE.TAKEN'
+-                );
+-
+-                now += MINUTE;
+-                quiet.mockImplementationOnce(() => press('sign-out'));
+-                await opened();
+-                expect(reread).toHaveBeenCalledTimes(3);
+-                expect(vault).toBeNull();
+-                expect(localStorage.length).toBe(0);
+-                await opened();
+-                expect(reread).toHaveBeenCalledTimes(3);
+-            });
+-
+-            it('says only what asks for the password again', async () => {
+-                reread.mockResolvedValueOnce(refusal('offline'));
+-                await opened();
+-                reread.mockRejectedValueOnce(new Error('no code'));
+-                await opened();
+-                expect(find('error')).toBeNull();
+-                expect(textOf('state')).toBe(
+-                    'SETTINGS.PHONE_FIREBASE.CONNECTED'
+-                );
+-                // Said at his press; no longer true once an opening read it.
+-                reread.mockResolvedValueOnce(refusal('offline'));
+-                await press('read-again');
+-                expect(find('error')).not.toBeNull();
+-                await opened();
+-                expect(readAt()).toBe(now);
+-                expect(find('error')).toBeNull();
+-
+-                now += MINUTE;
+-                reread.mockResolvedValueOnce(refusal('unreadable'));
+-                await opened();
+-                expect(textOf('state')).toBe(
+-                    'SETTINGS.FIREBASE_BACKUP.STATE_OFF'
+-                );
+-                expect(textOf('error')).toBe(
+-                    'SETTINGS.FIREBASE_BACKUP.ERROR_NEEDS_BACKUP_KEY'
+-                );
+-                expect(vault).toBeNull();
+-            });
+-
+-            it('starts with the app, then at each of its returns', async () => {
+-                const timers = jest.spyOn(globalThis, 'setTimeout');
+-                openApp([providePhoneHeardTitles()]);
+-                const start = timers.mock.calls.findIndex(
+-                    ([, ms]) => ms === 5_000
+-                );
+-                // Not waited for: run at once, below.
+-                clearTimeout(timers.mock.results[start].value);
+-                const looked = jest.spyOn(service(), 'rereadQuietly');
+-                await settle();
+-                expect(looked).not.toHaveBeenCalled();
+-                (timers.mock.calls[start][0] as () => void)();
+-                await settle();
+-                await settle();
+-                expect(reread).toHaveBeenCalledTimes(1);
+-
+-                now += MINUTE;
+-                const hidden = jest.spyOn(document, 'hidden', 'get');
+-                for (const left of [true, false]) {
+-                    hidden.mockReturnValue(left);
+-                    document.dispatchEvent(new Event('visibilitychange'));
+-                    await settle();
+-                    await settle();
+-                }
+-                expect(looked).toHaveBeenCalledTimes(2);
+-                expect(reread).toHaveBeenCalledTimes(2);
+-            });
+-        });
+-
+         // 4.36: the phone's own backup file carries it, as the PC's does.
+         describe('and its backup file', () => {
+             const FILE = {

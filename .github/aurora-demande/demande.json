@@ -1,96 +1,214 @@
 {
- "source": "1e26b67a702b8d6fa09d713fd6e5d25eeef47fb7",
+ "source": "fb93a11e117fe0eea0d558a34a72b7e7127209bf",
  "lots": [
   "commit",
-  "settings-hidden-titles.component.spec.ts",
-  "settings-general-section.component.spec.ts",
-  "titres-vlc-e2e.json"
+  "relecture-fausses.cjs",
+  "relecture-e2e.json"
  ],
- "base": "11820e86adfc4226f35576809b81e0a6cd1e7362",
+ "base": "6257d4c100d1c90f911cfcd5cc20d5667fbd9c75",
  "copie": null,
  "verts": [
   {
    "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": [
-    "titres-masques-telephone-apres.png"
-   ],
-   "captures": "apres"
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
    "sorte": "web",
    "telephone": false
   }
  ],
  "fausses": [
   {
-   "id": "titres-ancien",
+   "id": "relecture-depart",
    "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "tout l'ancien code (l'image d'avant)",
+   "nom": "rien n'est relu à l'ouverture",
    "lieu": {
     "fichier": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-    "de": 304,
-    "a": 321
-   },
-   "images": [
-    "titres-masques-telephone-avant.png"
-   ],
-   "captures": "avant"
-  },
-  {
-   "id": "titres-380",
-   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "la liste demande 380 points",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-    "de": 304,
-    "a": 321
-   }
-  },
-  {
-   "id": "titres-nom",
-   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "un nom long finit par « … »",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-    "de": 304,
-    "a": 321
-   }
-  },
-  {
-   "id": "titres-bouton",
-   "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "« Réafficher » plus bas que le doigt",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
-    "de": 349,
-    "a": 350
+    "de": 841,
+    "a": 842
    }
   }
  ],
  "petits": {
   "verts": [
-   "apps/web/src/app/settings/settings-general-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-hidden-titles.component.spec.ts"
+   "apps/web/src/app/firebase-applied-refresh.spec.ts",
+   "apps/web/src/app/phone-firebase/phone-firebase.spec.ts",
+   "apps/web/src/app/services/hosted-mirror-incoming.service.spec.ts",
+   "apps/web/src/app/settings/backup-file-import.spec.ts",
+   "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "relecture-1",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": "takes it once he is quiet, a minute apart, and says nothing",
+    "dit": "relue à chaque retour, sans la minute"
+   },
+   {
+    "id": "relecture-2",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": "takes it once he is quiet, a minute apart, and says nothing",
+    "dit": "deux relectures à la fois"
+   },
+   {
+    "id": "relecture-3",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": "takes it once he is quiet, a minute apart, and says nothing",
+    "dit": "« Lecture… » dès la demande, tout un film"
+   },
+   {
+    "id": "relecture-4",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": "takes it once he is quiet, a minute apart, and says nothing",
+    "dit": "« Lecture… » jamais dite pendant la prise"
+   },
+   {
+    "id": "relecture-5",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": "takes it once he is quiet, a minute apart, and says nothing",
+    "dit": "« Lecture… » reste après la prise"
+   },
+   {
+    "id": "relecture-6",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": "reads anew what waited for a whole film",
+    "dit": "la vieille lecture d’avant le film est prise"
+   },
+   {
+    "id": "relecture-7",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": "takes nothing once the app is left, and reads at its return",
+    "dit": "prise alors que l’app est quittée"
+   },
+   {
+    "id": "relecture-8",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": "gives way to « Relire » and « Se déconnecter »",
+    "dit": "« Relire » pressé entre-temps n’est pas vu"
+   },
+   {
+    "id": "relecture-9",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": "says only what asks for the password again",
+    "dit": "une panne d’internet se dit"
+   },
+   {
+    "id": "relecture-10",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": "says only what asks for the password again",
+    "dit": "le mot de passe changé ne se dit pas"
+   },
+   {
+    "id": "relecture-11",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": "says only what asks for the password again",
+    "dit": "l’ancienne panne reste écrite"
+   },
+   {
+    "id": "relecture-12",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": "starts with the app, then at each of its returns",
+    "dit": "rien au départ de l’app"
+   },
+   {
+    "id": "relecture-13",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": "starts with the app, then at each of its returns",
+    "dit": "rien au retour sur l’app"
+   },
+   {
+    "id": "relecture-14",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": "starts with the app, then at each of its returns",
+    "dit": "demandée en quittant l’app"
+   },
+   {
+    "id": "relecture-15",
+    "specs": [
+     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
+    ],
+    "tombe": "takes only when it may, with what he did meanwhile, and the open pages show it",
+    "dit": "prise sans attendre le moment calme"
+   },
+   {
+    "id": "relecture-16",
+    "specs": [
+     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
+    ],
+    "tombe": "takes only when it may, with what he did meanwhile, and the open pages show it",
+    "dit": "prise d’abord, demandée après"
+   },
+   {
+    "id": "relecture-17",
+    "specs": [
+     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
+    ],
+    "tombe": "takes only when it may, with what he did meanwhile, and the open pages show it",
+    "dit": "la page ouverte n’est pas ménagée"
+   },
+   {
+    "id": "relecture-18",
+    "specs": [
+     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
+    ],
+    "tombe": "takes only when it may, with what he did meanwhile, and the open pages show it",
+    "dit": "les pages ouvertes ne sont pas prévenues"
+   },
+   {
+    "id": "relecture-19",
+    "specs": [
+     "apps/web/src/app/phone-firebase/phone-firebase.spec.ts"
+    ],
+    "tombe": "takes only when it may, with what he did meanwhile, and the open pages show it",
+    "dit": "prévenues même sans rien de neuf"
+   },
+   {
+    "id": "relecture-20",
+    "specs": [
+     "apps/web/src/app/settings/backup-file-import.spec.ts"
+    ],
+    "tombe": "reads the list again without emptying it under an open page (4.65)",
+    "dit": "la liste des comptes vidée quand même"
+   }
+  ],
   "formes": [
-   "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts"
+   "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+   "apps/web-e2e/src/phone-firebase.fixture.ts",
+   "apps/web/src/app/app.config.ts",
+   "apps/web/src/app/phone-firebase/phone-firebase.service.ts",
+   "apps/web/src/app/phone-firebase/phone-firebase.spec.ts",
+   "apps/web/src/app/phone-firebase/phone-firebase.ts",
+   "apps/web/src/app/phone-firebase/phone-heard-start.ts",
+   "apps/web/src/app/settings/backup-file-import.spec.ts",
+   "apps/web/src/app/settings/backup-file-import.ts",
+   "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
   ]
  }
 }

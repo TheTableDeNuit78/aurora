@@ -5,10 +5,15 @@
  * phone already holds, then taken back by the import a backup file goes
  * through. The phone writes nothing in Firebase.
  *
- * Loaded on demand by its card in Settings (`settings-firebase-phone`): scrypt
- * and the client never weigh on the launch.
+ * Loaded on demand by its card in Settings (`settings-firebase-phone`), and a
+ * few seconds after each opening (4.65, `phone-heard-start`): scrypt and the
+ * client never weigh on the launch.
  */
 import { EnvironmentInjector, Injector } from '@angular/core';
+import {
+    PWA_CATALOG_RELOAD_GATE,
+    untouched,
+} from '@iptvnator/portal/xtream/data-access';
 import { SettingsStore } from '@iptvnator/services';
 import {
     BackupCryptoError,
@@ -28,6 +33,7 @@ import {
     type PlaylistBackupManifestV1,
 } from '@iptvnator/shared/interfaces';
 import { takeBackupLists } from '../backup-lists';
+import { announceHostedMirrorWatched } from '../services/hosted-mirror-incoming.service';
 import { exportAppBackup } from '../settings/backup-file-export';
 import { restoreBackupText } from '../settings/backup-file-import';
 import {
@@ -74,8 +80,21 @@ export type PhoneFirebaseAnswer =
           readonly outcome: PhoneFirebaseOutcome;
           readonly connection: PhoneFirebaseConnection;
       }
-    /** A code the Firebase cards name (`KNOWN_ERRORS`), or `no-backup`. */
+    /**
+     * A code the Firebase cards name (`KNOWN_ERRORS`), or `no-backup`; or
+     * `not-taken`: read, then `mayTake` said no.
+     */
     | { readonly ok: false; readonly error: string };
+
+/** Asked once the backup is here, right before the app takes it. */
+export type MayTake = () => Promise<boolean>;
+
+/**
+ * Nothing plays, and no finger on the page: what the app holds is replaced by
+ * what it takes, so a favourite added at that very moment would be lost.
+ */
+export const quietMoment = (injector: Injector): Promise<void> =>
+    untouched(injector.get(PWA_CATALOG_RELOAD_GATE));
 
 /** The first reading: the password opens the account, then the backup. */
 export function connectPhoneFirebase(
@@ -92,7 +111,8 @@ export function connectPhoneFirebase(
 export function rereadPhoneFirebase(
     injector: Injector,
     project: PhoneFirebaseAddress,
-    { session, key }: PhoneFirebaseConnection
+    { session, key }: PhoneFirebaseConnection,
+    mayTake?: MayTake
 ): Promise<PhoneFirebaseAnswer> {
     return answered(async () => {
         const client = clientOf(project);
@@ -100,7 +120,8 @@ export function rereadPhoneFirebase(
             injector,
             client,
             await client.fresh(session),
-            await phoneKeyFrom(key)
+            await phoneKeyFrom(key),
+            mayTake
         );
     });
 }
@@ -126,10 +147,12 @@ async function readInto(
     injector: Injector,
     client: FirebaseRestClient,
     session: FirebaseSession,
-    opener: string | CryptoKey
+    opener: string | CryptoKey,
+    mayTake?: MayTake
 ): Promise<PhoneFirebaseAnswer> {
     const backup = await readPhoneBackup(client, session, opener);
     if (backup === null) return { ok: false, error: 'no-backup' };
+    if (mayTake && !(await mayTake())) return { ok: false, error: 'not-taken' };
     const outcome = await takeBackup(injector, backup, session.uid);
     return {
         ok: true,
@@ -170,9 +193,17 @@ async function takeBackup(
         };
         const { summary } = await restoreBackupText(
             injector,
-            JSON.stringify(manifest)
+            JSON.stringify(manifest),
+            { inPlace: true }
         );
         failed = summary.failed;
+        // The open pages show it at once, as on the PC when the other PC's
+        // changes come (`firebase-applied-refresh`).
+        announceHostedMirrorWatched({
+            favorites: true,
+            history: true,
+            positions: true,
+        });
     }
     takeBackupLists({ storage: localStorage, window }, settings.lists);
     // One account refused: the next reading starts again from the memory of

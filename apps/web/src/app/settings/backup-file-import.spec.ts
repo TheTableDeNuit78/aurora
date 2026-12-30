@@ -20,6 +20,7 @@ import { AppDateLocaleService } from '../app-date-locales';
 import { PhoneFirebaseService } from '../phone-firebase/phone-firebase.service';
 import {
     importBackupText,
+    restoreBackupText,
     restoreDroppedBackup,
     RESTORED_SOURCES_WAIT_MS,
 } from './backup-file-import';
@@ -155,6 +156,15 @@ describe('restoreDroppedBackup', () => {
             'xtreams',
             'restored-xtream',
             'vod',
+        ]);
+    });
+
+    it('reads the list again without emptying it under an open page (4.65)', async () => {
+        const injector = configure([xtream], [xtream]);
+        importBackup.mockResolvedValue(summaryOf({ merged: 1 }));
+        await restoreBackupText(injector, BACKUP, { inPlace: true });
+        expect(jest.mocked(store.dispatch).mock.calls).toEqual([
+            [PlaylistActions.loadSharedPlaylists()],
         ]);
     });
 

@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-firebase.service.ts b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+index ef088fdb7..0c8b66098 100644
+--- a/apps/web/src/app/phone-firebase/phone-firebase.service.ts
++++ b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+@@ -131,7 +131,7 @@ export class PhoneFirebaseService {
+                 this.outcome.set(null);
+                 this.error.set(null);
+                 this.keepRead(answer.connection, project);
+-            } else if (ASKS_PASSWORD.includes(answer.error) && !overtaken()) {
++            } else if (!overtaken()) {
+                 this.outcome.set(null);
+                 this.refused(answer.error);
+             }

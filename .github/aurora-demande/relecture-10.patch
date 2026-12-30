@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-firebase.service.ts b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+index ef088fdb7..b02f2fa35 100644
+--- a/apps/web/src/app/phone-firebase/phone-firebase.service.ts
++++ b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+@@ -133,7 +133,6 @@ export class PhoneFirebaseService {
+                 this.keepRead(answer.connection, project);
+             } else if (ASKS_PASSWORD.includes(answer.error) && !overtaken()) {
+                 this.outcome.set(null);
+-                this.refused(answer.error);
+             }
+         } catch {
+             // The vault, or the code, did not come: the next opening asks again.

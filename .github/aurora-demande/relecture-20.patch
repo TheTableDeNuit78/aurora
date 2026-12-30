@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/settings/backup-file-import.ts b/apps/web/src/app/settings/backup-file-import.ts
+index fcda36306..036801332 100644
+--- a/apps/web/src/app/settings/backup-file-import.ts
++++ b/apps/web/src/app/settings/backup-file-import.ts
+@@ -84,7 +84,7 @@ export function restoreBackupText(
+ ): Promise<BackupTextRestore> {
+     return inTurn(async () => {
+         const freshInstall = await hasNoSource(injector);
+-        const summary = await runBackupImport(injector, json, options.inPlace);
++        const summary = await runBackupImport(injector, json);
+         return { freshInstall, summary };
+     });
+ }

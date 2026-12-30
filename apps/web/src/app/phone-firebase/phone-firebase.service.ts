@@ -5,6 +5,7 @@ import type {
 } from '@iptvnator/shared/interfaces';
 import { connectionOfFile } from './phone-file-connection';
 import type {
+    MayTake,
     PhoneFirebaseAnswer,
     PhoneFirebaseConnection,
     PhoneFirebaseOutcome,
@@ -36,16 +37,21 @@ const NO_PROJECT: PhoneFirebaseProject = {
 /** After these, only the password opens the backup again. */
 const ASKS_PASSWORD = ['signed-out', 'unreadable', 'denied', 'vault-lost'];
 
+/** He goes from one app to another: not read again at each return. */
+const REREAD_MS = 60_000;
+
 /**
  * The phone app's own Firebase backup (the mobile app, 4.2 and 4.3): connected
  * once, it stays so from one start to the next, through the phone's vault.
  * Settings can be left during a reading. The reading itself loads at the
- * first press.
+ * first press, or a few seconds after the start (4.65).
  */
 @Injectable({ providedIn: 'root' })
 export class PhoneFirebaseService {
     private readonly injector = inject(Injector);
     private connection: PhoneFirebaseConnection | null = null;
+    /** `rereadQuietly` is at work, its wait included. */
+    private looking = false;
 
     readonly project = signal(readProject());
     readonly connected = signal(this.project().held);
@@ -80,16 +86,61 @@ export class PhoneFirebaseService {
         await this.woken;
         if (!this.connected()) return;
         const project = this.project();
-        await this.read(async () => {
-            const connection =
-                this.connection ?? (await connectionInVault(window));
-            if (connection === null) return { ok: false, error: 'vault-lost' };
-            return (await import('./phone-firebase')).rereadPhoneFirebase(
-                this.injector,
-                project,
-                connection
-            );
-        }, project);
+        await this.read(() => this.askAgain(project), project);
+    }
+
+    /**
+     * At each opening (4.65), with nothing to press: what a PC changed since is
+     * here. As « Relire », but the app takes it once nothing plays and no
+     * finger is on the page, and only what asks for the password again is said:
+     * without the internet, the next opening tries again.
+     */
+    async rereadQuietly(): Promise<void> {
+        await this.woken;
+        const project = this.project();
+        if (
+            this.looking ||
+            !this.connected() ||
+            Math.abs(Date.now() - project.readAt) < REREAD_MS
+        )
+            return;
+        this.looking = true;
+        // « Relire » pressed meanwhile, or signed out: his press wins.
+        const overtaken = () => this.reading() || this.project() !== project;
+        let taking = false;
+        let old = false;
+        try {
+            const { quietMoment } = await import('./phone-firebase');
+            const mayTake = async () => {
+                const arrived = Date.now();
+                await quietMoment(this.injector);
+                // The app left meanwhile: its return asks again.
+                if (document.hidden || overtaken()) return false;
+                // After a whole film, or a night in his pocket: read anew.
+                old = Date.now() - arrived >= REREAD_MS;
+                taking = !old;
+                if (taking) this.reading.set(true);
+                return taking;
+            };
+            let answer: PhoneFirebaseAnswer;
+            do {
+                old = false;
+                answer = await this.askAgain(project, mayTake);
+            } while (old);
+            if (answer.ok) {
+                this.outcome.set(null);
+                this.error.set(null);
+                this.keepRead(answer.connection, project);
+            } else if (ASKS_PASSWORD.includes(answer.error) && !overtaken()) {
+                this.outcome.set(null);
+                this.refused(answer.error);
+            }
+        } catch {
+            // The vault, or the code, did not come: the next opening asks again.
+        } finally {
+            if (taking) this.reading.set(false);
+            this.looking = false;
+        }
     }
 
     async disconnect(): Promise<void> {
@@ -188,24 +239,47 @@ export class PhoneFirebaseService {
         try {
             const answer = await run();
             if (answer.ok) {
-                this.keepProject({ ...project, readAt: Date.now() });
                 this.outcome.set(answer.outcome);
-                this.stay(answer.connection);
-                void this.hear();
-                return;
-            }
-            if (again && ASKS_PASSWORD.includes(answer.error)) this.leave();
-            // The key of before no longer opens it: changed on a PC.
-            this.error.set(
-                again && answer.error === 'unreadable'
-                    ? 'needs-backup-key'
-                    : answer.error
-            );
+                this.keepRead(answer.connection, project);
+            } else if (again) this.refused(answer.error);
+            else this.error.set(answer.error);
         } catch {
             this.error.set('unknown');
         } finally {
             this.reading.set(false);
         }
+    }
+
+    /** @param mayTake asked once it is read, before the app takes it. */
+    private async askAgain(
+        project: PhoneFirebaseProject,
+        mayTake?: MayTake
+    ): Promise<PhoneFirebaseAnswer> {
+        const connection = this.connection ?? (await connectionInVault(window));
+        if (connection === null) return { ok: false, error: 'vault-lost' };
+        return (await import('./phone-firebase')).rereadPhoneFirebase(
+            this.injector,
+            project,
+            connection,
+            mayTake
+        );
+    }
+
+    /** The app holds what was read. */
+    private keepRead(
+        connection: PhoneFirebaseConnection,
+        project: PhoneFirebaseProject
+    ): void {
+        this.keepProject({ ...project, readAt: Date.now() });
+        this.stay(connection);
+        void this.hear();
+    }
+
+    /** Connected until then. */
+    private refused(error: string): void {
+        if (ASKS_PASSWORD.includes(error)) this.leave();
+        // The key of before no longer opens it: changed on a PC.
+        this.error.set(error === 'unreadable' ? 'needs-backup-key' : error);
     }
 
     /** Connected; the vault takes it meanwhile, and nothing waits for it. */

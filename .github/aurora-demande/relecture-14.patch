@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-heard-start.ts b/apps/web/src/app/phone-firebase/phone-heard-start.ts
+index bc006b05f..bd17c4ac9 100644
+--- a/apps/web/src/app/phone-firebase/phone-heard-start.ts
++++ b/apps/web/src/app/phone-firebase/phone-heard-start.ts
+@@ -20,7 +20,6 @@ export function providePhoneHeardTitles(): EnvironmentProviders {
+         if (!phoneApp()) return;
+         const injector = inject(EnvironmentInjector);
+         const look = () => {
+-            if (document.hidden) return;
+             void import('./phone-firebase.service').then(
+                 async ({ PhoneFirebaseService }) => {
+                     const firebase = injector.get(PhoneFirebaseService);

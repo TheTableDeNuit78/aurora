@@ -26,6 +26,8 @@ import {
 
 const LANGUE = 'iptvnator:preferred-language';
 const COFFRE = 'faux-coffre';
+/** Sa sauvegarde Firebase, dernière lecture comprise (`phone-firebase.service.ts`). */
+const SAUVEGARDE = 'aurora:phone-firebase';
 /** Ses catégories cachées, gardées dans l'app (`xtream-phone-categories.ts`). */
 const CATEGORIES = 'xtream-phone-categories';
 const COMPTE = { username: 'marketing', password: 'marketing' };
@@ -567,7 +569,8 @@ test.describe('au téléphone tenu debout', () => {
     }) => {
         // La Bienvenue, la lecture, puis dix écrans rechargés.
         test.setTimeout(240_000);
-        const ecritures = await servePhoneFirebase(page);
+        // Le film en favori : mis sur le PC plus tard (4.65, plus bas).
+        const firebase = await servePhoneFirebase(page, 'favorites');
         const tmdb = await servirTitres(page);
         await page.addInitScript((tiroir) => {
             // L'app et son coffre (Vault.java) : ici, un tiroir de la page.
@@ -817,6 +820,40 @@ test.describe('au téléphone tenu debout', () => {
             await expect.poll(nombre, { timeout: 20_000 }).toBe(entier);
         }
 
+        await test.step('un film mis en favori sur le PC : l’app rouverte le prend toute seule, ses Favoris ouverts (4.65)', async () => {
+            firebase.notYet.clear();
+            firebase.reads.length = 0;
+            // Sa dernière lecture, il y a deux minutes.
+            await page.evaluate((cle) => {
+                const lue = JSON.parse(localStorage.getItem(cle) ?? '{}');
+                lue.readAt -= 120_000;
+                localStorage.setItem(cle, JSON.stringify(lue));
+            }, SAUVEGARDE);
+            await page.goto('/workspace/global-favorites');
+            await expect(
+                page.locator('.fav-pills:visible, .fav-empty:visible').first()
+            ).toBeVisible({ timeout: 30_000 });
+            const films = page.locator('.fav-pills [data-pill="movie"]');
+            const unSeul = films
+                .locator('.fav-pill__count')
+                .filter({ hasText: /^\s*1\s*$/ });
+            await expect(unSeul).toHaveCount(0);
+            await expect(unSeul).toHaveCount(1, { timeout: 40_000 });
+            await films.tap();
+            await expect(
+                page.locator('app-unified-grid-tab app-content-card')
+            ).toHaveCount(1);
+            // Une ouverture : chaque branche une fois, et rien de lourd.
+            const lues = firebase.reads.map(({ branch }) => branch);
+            expect(lues).toContain('favorites');
+            expect(new Set(lues).size).toBe(lues.length);
+            const octets = firebase.reads.reduce(
+                (n, { bytes }) => n + bytes,
+                0
+            );
+            expect(octets).toBeLessThan(30_000);
+        });
+
         // L'app rouverte, par le sommaire : toujours connectée (4.3), rien à
         // retaper pour relire ; relue, la catégorie montrée ici le reste.
         await page.goto('/workspace/settings/overview');
@@ -874,6 +911,6 @@ test.describe('au téléphone tenu debout', () => {
             await expect(bouton).toBeChecked({ checked: false });
             await expect(barre).toHaveCount(0);
         });
-        expect(ecritures).toEqual([]);
+        expect(firebase.writes).toEqual([]);
     });
 });

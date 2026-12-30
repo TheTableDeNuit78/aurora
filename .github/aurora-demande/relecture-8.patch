@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-firebase.service.ts b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+index ef088fdb7..e9a11f8f5 100644
+--- a/apps/web/src/app/phone-firebase/phone-firebase.service.ts
++++ b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+@@ -106,7 +106,7 @@ export class PhoneFirebaseService {
+             return;
+         this.looking = true;
+         // « Relire » pressed meanwhile, or signed out: his press wins.
+-        const overtaken = () => this.reading() || this.project() !== project;
++        const overtaken = () => this.reading();
+         let taking = false;
+         let old = false;
+         try {

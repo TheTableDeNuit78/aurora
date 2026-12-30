@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-firebase.ts b/apps/web/src/app/phone-firebase/phone-firebase.ts
+index 6cda560f5..914fa4fea 100644
+--- a/apps/web/src/app/phone-firebase/phone-firebase.ts
++++ b/apps/web/src/app/phone-firebase/phone-firebase.ts
+@@ -152,7 +152,7 @@ async function readInto(
+ ): Promise<PhoneFirebaseAnswer> {
+     const backup = await readPhoneBackup(client, session, opener);
+     if (backup === null) return { ok: false, error: 'no-backup' };
+-    if (mayTake && !(await mayTake())) return { ok: false, error: 'not-taken' };
++    if (mayTake) await mayTake();
+     const outcome = await takeBackup(injector, backup, session.uid);
+     return {
+         ok: true,

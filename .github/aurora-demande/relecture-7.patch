@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-firebase.service.ts b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+index ef088fdb7..3f5486c2c 100644
+--- a/apps/web/src/app/phone-firebase/phone-firebase.service.ts
++++ b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+@@ -115,7 +115,7 @@ export class PhoneFirebaseService {
+                 const arrived = Date.now();
+                 await quietMoment(this.injector);
+                 // The app left meanwhile: its return asks again.
+-                if (document.hidden || overtaken()) return false;
++                if (overtaken()) return false;
+                 // After a whole film, or a night in his pocket: read anew.
+                 old = Date.now() - arrived >= REREAD_MS;
+                 taking = !old;

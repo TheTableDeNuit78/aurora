@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-firebase.service.ts b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+index ef088fdb7..3fc317dae 100644
+--- a/apps/web/src/app/phone-firebase/phone-firebase.service.ts
++++ b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+@@ -117,7 +117,7 @@ export class PhoneFirebaseService {
+                 // The app left meanwhile: its return asks again.
+                 if (document.hidden || overtaken()) return false;
+                 // After a whole film, or a night in his pocket: read anew.
+-                old = Date.now() - arrived >= REREAD_MS;
++                old = arrived < 0;
+                 taking = !old;
+                 if (taking) this.reading.set(true);
+                 return taking;

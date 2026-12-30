@@ -1,0 +1,14 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-firebase.service.ts b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+index ef088fdb7..a5b348aef 100644
+--- a/apps/web/src/app/phone-firebase/phone-firebase.service.ts
++++ b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+@@ -100,8 +100,7 @@ export class PhoneFirebaseService {
+         const project = this.project();
+         if (
+             this.looking ||
+-            !this.connected() ||
+-            Math.abs(Date.now() - project.readAt) < REREAD_MS
++            !this.connected()
+         )
+             return;
+         this.looking = true;

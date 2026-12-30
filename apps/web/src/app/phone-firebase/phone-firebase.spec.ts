@@ -5,6 +5,7 @@ import {
     PlaylistsService,
     SettingsStore,
 } from '@iptvnator/services';
+import { observeActivityChanges } from '@iptvnator/services/activity-changes';
 import type {
     PlaylistBackupExportPayload,
     PlaylistBackupImportSummary,
@@ -359,6 +360,62 @@ describe('The phone reads its Firebase backup', () => {
         forgetPhoneFirebase(connection);
         expect(await again(connection)).toMatchObject({ outcome: 'taken' });
         expect(favoritesHeld().sort()).toEqual([1, 2]);
+    });
+
+    // 4.65: read at each opening, taken a moment later.
+    it('takes only when it may, with what he did meanwhile, and the open pages show it', async () => {
+        const connection = await connected();
+        const pages = [
+            'iptvnator-favorites-changed',
+            'iptvnator-history-changed',
+        ];
+        const told: string[] = [];
+        const hear = ({ type }: Event) => told.push(type);
+        for (const page of pages) window.addEventListener(page, hear);
+        const stop = observeActivityChanges(() => told.push('positions'));
+        const mayTake = jest.fn(async () => true);
+        const asked = () =>
+            rereadPhoneFirebase(
+                TestBed.inject(Injector),
+                SIGN_IN,
+                connection,
+                mayTake
+            );
+        try {
+            readBackup.mockResolvedValue(backup({ accounts: [account(1, 2)] }));
+            mayTake.mockResolvedValueOnce(false);
+            expect(await asked()).toEqual({ ok: false, error: 'not-taken' });
+            expect(importText).toHaveBeenCalledTimes(1);
+
+            // The import replaces what the app holds: his own is in it.
+            mayTake.mockImplementationOnce(async () => {
+                const entry = held[0] as XtreamPlaylistBackupEntry;
+                const { favorites } = entry.userState;
+                const mine = { ...favorites[0], xtreamId: 3 };
+                held = [
+                    {
+                        ...entry,
+                        userState: {
+                            ...entry.userState,
+                            favorites: [...favorites, mine],
+                        },
+                    },
+                ];
+                return true;
+            });
+            expect(told).toEqual([]);
+            expect(await asked()).toMatchObject({ outcome: 'taken' });
+            expect(favoritesHeld().sort()).toEqual([1, 2, 3]);
+            expect(importText.mock.calls[1][2]).toEqual({ inPlace: true });
+            expect(told).toEqual([...pages, 'positions']);
+
+            // Nothing new: no page reads anything again.
+            expect(await asked()).toMatchObject({ outcome: 'same' });
+            expect(told).toHaveLength(3);
+        } finally {
+            stop();
+            for (const page of pages) window.removeEventListener(page, hear);
+        }
     });
 
     it('takes the source he pinned for a film on a PC: one pin a film, the latest of both sides (4.34)', async () => {

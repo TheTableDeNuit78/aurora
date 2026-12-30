@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-firebase.ts b/apps/web/src/app/phone-firebase/phone-firebase.ts
+index 6cda560f5..6abd69fbf 100644
+--- a/apps/web/src/app/phone-firebase/phone-firebase.ts
++++ b/apps/web/src/app/phone-firebase/phone-firebase.ts
+@@ -194,7 +194,7 @@ async function takeBackup(
+         const { summary } = await restoreBackupText(
+             injector,
+             JSON.stringify(manifest),
+-            { inPlace: true }
++            {}
+         );
+         failed = summary.failed;
+         // The open pages show it at once, as on the PC when the other PC's
