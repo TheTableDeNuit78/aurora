@@ -1,77 +1,73 @@
 {
- "source": "66b76998d857af3c061d5dd5d47b565931c5659b",
+ "source": "4c592669fb50fc10318503d6b032b4c2f1d42b53",
  "lots": [
   "commit",
-  "vod-details-route-auto-failover.spec.ts",
-  "vod-details-route-caption.spec.ts",
-  "vod-details-route-playback.spec.ts",
-  "vod-details-route.actions.spec.ts",
-  "vod-details-route.component.spec.ts",
-  "vod-details-route.fallback-name.spec.ts",
-  "vod-details-route.preview.spec.ts",
-  "vod-details-route.row-extras.spec.ts",
-  "vod-details-route.subtitles-note.spec.ts",
-  "vod-details-route.waiting-name.spec.ts",
-  "detail-action-button.component.spec.ts",
+  "download-queue.component.spec.ts",
+  "phone-words.spec.ts",
+  "french-tu.spec.ts",
+  "french-no-break-spaces.spec.ts",
   "fausses.cjs",
   "e2e.json"
  ],
- "base": "48fc8db8fd90858c3569731294fd33b1c24c0aea",
+ "base": "ae43e3b764b9a3aa89a9c9ab516f961fd6f6c9b6",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
+   "e2e": "apps/web-e2e/src/downloads-availability.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "machine": 1,
    "captures": "apres",
    "images": [
-    "tel-fiche-telecharger-apres.png",
-    "tel-fiche-en-cours-apres.png",
-    "tel-fiche-telecharge-apres.png"
+    "tel-telechargements-en-cours-apres.png",
+    "tel-telechargements-attend-le-wifi-apres.png",
+    "tel-telechargements-gardes-apres.png",
+    "tel-telechargements-liste-apres.png",
+    "tel-telechargements-menu-apres.png"
    ]
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-auto-failover.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-caption.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-playback.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.fallback-name.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.preview.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.row-extras.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.subtitles-note.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.waiting-name.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/detail-action-button.component.spec.ts"
+   "apps/web/src/app/french-no-break-spaces.spec.ts",
+   "apps/web/src/app/french-tu.spec.ts",
+   "apps/web/src/app/phone-words.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "ronds-63-1",
+    "id": "place-63-1",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts"
+     "libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts"
     ],
-    "tombe": "renders Offline and offline-first actions for sparse downloaded details",
-    "dit": "le rond « Telecharge » sans son mot"
+    "tombe": "says how much room a paused film waits for, not that it failed (idea 132)",
+    "dit": "le bouton du telephone est aussi au PC"
    },
    {
-    "id": "ronds-63-2",
+    "id": "place-63-2",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts"
+     "libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts"
     ],
-    "tombe": "renders Offline and offline-first actions for sparse downloaded details",
-    "dit": "aucun mot sous aucun rond"
+    "tombe": "says how much room a paused film waits for, not that it failed (idea 132)",
+    "dit": "le bouton sous un film que lui a mis en pause"
+   },
+   {
+    "id": "place-63-3",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts"
+    ],
+    "tombe": "says how much room a paused film waits for, not that it failed (idea 132)",
+    "dit": "Android n’apprend pas combien il faut"
    }
   ],
   "formes": [
-   "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html",
-   "libs/ui/components/src/lib/detail-ui/detail-icon-button.component.html",
-   "libs/ui/components/src/lib/detail-ui/detail-icon-button.component.scss",
-   "libs/ui/components/src/lib/detail-ui/detail-icon-button.component.ts"
+   "apps/web-e2e/src/downloads-availability.e2e.ts",
+   "apps/web/src/assets/i18n/en.json",
+   "apps/web/src/assets/i18n/fr.json",
+   "libs/portal/downloads/feature/src/lib/download-queue.component.html",
+   "libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-queue.component.ts"
   ]
  }
 }

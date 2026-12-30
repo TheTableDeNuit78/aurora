@@ -2,7 +2,8 @@
  * the app installed:
  * ANDROID_HOME=/path/to/sdk node mobile-shell/tests/android-films.mjs emulator-5554
  * What only Android can show: ten films come one at a time, the app hidden, killed, off the Wi-Fi, and paused
- * from its card, there as soon as he agrees to cards; one is read without internet. The rest is in
+ * from its card, there as soon as he agrees to cards; one is read without internet, and has its poster; « Faire de la
+ * place » opens Android's own page. The rest is in
  * FilmDownloadsTest.java. Needs 2 GB free on the phone, which the app leaves alone.
  * Takes up to 420 s.
  */
@@ -57,6 +58,11 @@ const REFUSED = 3;
 const SIZE = 3_000_000;
 /** Where it holds each film, until the test lets it finish: 40 %. */
 const HELD = 1_200_000;
+/** One point. */
+const POSTER = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+    'base64'
+);
 /** What each request asked: a film, and from where. */
 const asked = [];
 /** The answers under way, by film: one whose network went away never closes, but its film asks again. */
@@ -69,6 +75,10 @@ const finish = (film) => {
     for (const go of waiting.get(film) ?? []) go();
 };
 const provider = createServer((req, res) => {
+    if (req.url === '/poster.png') {
+        res.writeHead(200, { 'Content-Type': 'image/png' }).end(POSTER);
+        return;
+    }
     const film = Number(/(\d+)\.mkv$/.exec(req.url)?.[1]);
     const from = Number(/^bytes=(\d+)-$/.exec(req.headers.range)?.[1] ?? 0);
     asked.push({ film, from });
@@ -228,6 +238,7 @@ try {
                 xtreamId: number,
                 title: `Film ${number}`,
                 url: `http://10.0.2.2:${provider.address().port}/movie/${number}.mkv`,
+                posterUrl: `http://10.0.2.2:${provider.address().port}/poster.png`,
             }
         );
         assert.ok(answer.success, JSON.stringify(answer));
@@ -387,21 +398,48 @@ try {
     await until(jobs, (count) => count === 0, 'Nothing asked of Android.');
     said('nine films are whole on the phone, and there never were two at once');
 
+    // -------------------------------------------------------------- some room
+    await page.evaluate(() => window.AuroraPhone.tell('makeRoom', 5e9));
+    const shown = await until(
+        () =>
+            /topResumedActivity=ActivityRecord\{\S+ \S+ ([^\s}]+)/.exec(
+                shell('dumpsys', 'activity', 'activities')
+            )?.[1] ?? '',
+        (name) => name && !name.startsWith('aurora.app/'),
+        'Android must show where to make room.'
+    );
+    await openApp();
+    said(`« Faire de la place » opens Android's own page: ${shown}`);
+
     // ------------------------------------------------------- without internet
     internet(false);
-    const [size, whole] = await page.evaluate(
+    const [size, whole, poster] = await page.evaluate(
         async (path) => {
             const { downloads } = window.AuroraPhone;
             const { url } = await downloads.downloadsOpenFileHere(path);
             const film = await (await fetch(url)).arrayBuffer();
             const bytes = new Uint8Array(film);
-            return [bytes.length, bytes.every((byte) => byte === 1)];
+            const { posterUrl, keptImages } = (
+                await downloads.downloadsGetList()
+            ).find(({ filePath }) => filePath === path);
+            const picture = new Image();
+            picture.src = keptImages?.[posterUrl];
+            const seen = picture.decode().then(
+                () => picture.naturalWidth,
+                (error) => String(error)
+            );
+            return [
+                bytes.length,
+                bytes.every((byte) => byte === 1),
+                await seen,
+            ];
         },
         (await film(1)).filePath
     );
     assert.equal(size, SIZE, 'A film kept is read without internet.');
     assert.ok(whole, 'It is the one he asked for.');
-    said('without internet, a film kept is read whole');
+    assert.equal(poster, 1, 'Its poster is seen without internet.');
+    said('without internet, a film kept is read whole, and has its poster');
 } catch (error) {
     console.log(`SEEN asked: ${JSON.stringify(asked)}`);
     try {

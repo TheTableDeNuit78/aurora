@@ -1,9 +1,4 @@
-import {
-    ChangeDetectionStrategy,
-    Component,
-    input,
-    output,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 
@@ -30,12 +25,6 @@ export type DetailIconButtonPlacement = 'row' | 'title';
 })
 export class DetailIconButtonComponent {
     readonly label = input.required<string>();
-    /**
-     * Shown under it on a phone held upright, where no pointer ever brings the
-     * tooltip: it is then a round with its word, as the row's others. Found in
-     * the label, which stays its name (WCAG 2.5.3).
-     */
-    readonly word = input<string | null>(null);
     readonly icon = input<string | null>(null);
     readonly active = input(false);
     readonly tone = input<DetailIconButtonTone>('none');

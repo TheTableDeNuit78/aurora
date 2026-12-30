@@ -182,6 +182,9 @@ test.describe('dans l’app du téléphone (6.3)', () => {
             await expect(page.getByTestId(duPc)).toHaveCount(0);
         }
         await expect(film(4)).toContainText('de libre sur ton téléphone');
+        await expect(
+            film(4).getByRole('button', { name: 'Faire de la place' })
+        ).toBeVisible();
         await tientEnLargeur(page);
         await pictureForCase(page, 'tel-telechargements-en-cours');
 

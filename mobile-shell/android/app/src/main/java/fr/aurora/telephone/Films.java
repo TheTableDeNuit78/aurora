@@ -352,6 +352,9 @@ public final class Films implements Application.ActivityLifecycleCallbacks {
     public void onActivityResumed(Activity screen) {
         later(() -> seen = true);
         look();
+        later(() -> {
+            if (folder().isDirectory()) queue().bringPictures();
+        });
     }
 
     /** The last one hidden, the page sleeps: nothing would say any more that he has stopped watching. */

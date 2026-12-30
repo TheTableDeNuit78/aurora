@@ -1,0 +1,13 @@
+diff --git a/libs/portal/downloads/feature/src/lib/download-queue.component.html b/libs/portal/downloads/feature/src/lib/download-queue.component.html
+index b49d2f5ff..1cb67491e 100644
+--- a/libs/portal/downloads/feature/src/lib/download-queue.component.html
++++ b/libs/portal/downloads/feature/src/lib/download-queue.component.html
+@@ -326,7 +326,7 @@
+                                     />
+                                 }
+                                 @case ('paused') {
+-                                    @if (onPhone && spaceWaitedFor(row.item)) {
++                                    @if (onPhone) {
+                                         <button
+                                             type="button"
+                                             class="download-queue__btn"

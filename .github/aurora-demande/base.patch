@@ -1,246 +1,130 @@
-diff --git a/apps/web-e2e/src/aurora-telephone-fiche.e2e.ts b/apps/web-e2e/src/aurora-telephone-fiche.e2e.ts
-index edca91e75..2f8513c28 100644
---- a/apps/web-e2e/src/aurora-telephone-fiche.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-fiche.e2e.ts
-@@ -886,34 +886,8 @@ test.describe('@telephone la fiche au téléphone tenu debout', () => {
-                 await page.evaluate(() => document.documentElement.scrollWidth)
-             ).toBeLessThanOrEqual(TELEPHONE.width);
+diff --git a/apps/web-e2e/src/downloads-availability.e2e.ts b/apps/web-e2e/src/downloads-availability.e2e.ts
+index 419b276a7..bf04cbac8 100644
+--- a/apps/web-e2e/src/downloads-availability.e2e.ts
++++ b/apps/web-e2e/src/downloads-availability.e2e.ts
+@@ -182,9 +182,6 @@ test.describe('dans l’app du téléphone (6.3)', () => {
+             await expect(page.getByTestId(duPc)).toHaveCount(0);
+         }
+         await expect(film(4)).toContainText('de libre sur ton téléphone');
+-        await expect(
+-            film(4).getByRole('button', { name: 'Faire de la place' })
+-        ).toBeVisible();
+         await tientEnLargeur(page);
+         await pictureForCase(page, 'tel-telechargements-en-cours');
  
--            // Comme ses voisins de la rangée : un rond de 46 px, à leur
--            // hauteur, et son mot dessous, en entier.
--            const commeSesVoisins = async (bouton: Locator, mot: string) => {
--                const dessous = bouton.locator('.icon-btn__word');
--                await expect(dessous).toHaveText(mot);
--                await expect(dessous).toBeVisible();
--                const voisin = await boite(
--                    page.locator('[data-testid="vod-trailer"] .play-btn__icon')
--                );
--                const lui = await boite(bouton.locator('.icon-btn__round'));
--                expect(lui.width).toBeCloseTo(voisin.width, 0);
--                expect(lui.height).toBeCloseTo(voisin.height, 0);
--                expect(lui.y).toBeCloseTo(voisin.y, 0);
--                const nom = await boite(dessous);
--                expect(nom.y).toBeGreaterThanOrEqual(lui.y + lui.height);
--                expect(nom.x + nom.width / 2).toBeCloseTo(
--                    lui.x + lui.width / 2,
--                    0
--                );
--                expect(
--                    await dessous.evaluate(
--                        (el) => el.scrollWidth - el.clientWidth
--                    )
--                ).toBeLessThanOrEqual(0);
--            };
-             await rond('start').tap();
-             await expect(rond('progress')).toHaveAccessibleName(/40/);
--            await commeSesVoisins(rond('progress'), '40%');
-             await toutPose(page);
-             await pictureForCase(page, 'tel-fiche-en-cours');
+diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
+index 0067dea8a..1e8c6cc72 100644
+--- a/apps/web/src/assets/i18n/en.json
++++ b/apps/web/src/assets/i18n/en.json
+@@ -2239,7 +2239,6 @@
+             "INTERNET": "No connection: it goes on by itself once it is back."
+         },
+         "SPACE": {
+-            "MAKE_ROOM": "Free up space",
+             "FREE": "{{size}} free",
+             "WAITS": "Not enough room: this disk needs {{size}} free. It then starts again on its own.",
+             "NOTICE": "Not enough room for “{{title}}”: it needs {{size}} free. It then starts again on its own."
+diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
+index 81054f92c..d955723e0 100644
+--- a/apps/web/src/assets/i18n/fr.json
++++ b/apps/web/src/assets/i18n/fr.json
+@@ -2239,7 +2239,6 @@
+             "INTERNET": "Pas de connexion : il continuera tout seul dès qu’elle revient."
+         },
+         "SPACE": {
+-            "MAKE_ROOM": "Faire de la place",
+             "FREE": "{{size}} de libre",
+             "WAITS": "Pas assez de place : il faut {{size}} de libre sur ce disque. Il repartira tout seul.",
+             "NOTICE": "Pas assez de place pour « {{title}} » : il faut {{size}} de libre. Il repartira tout seul."
+diff --git a/libs/portal/downloads/feature/src/lib/download-queue.component.html b/libs/portal/downloads/feature/src/lib/download-queue.component.html
+index b49d2f5ff..c63403f7d 100644
+--- a/libs/portal/downloads/feature/src/lib/download-queue.component.html
++++ b/libs/portal/downloads/feature/src/lib/download-queue.component.html
+@@ -326,25 +326,6 @@
+                                     />
+                                 }
+                                 @case ('paused') {
+-                                    @if (onPhone && spaceWaitedFor(row.item)) {
+-                                        <button
+-                                            type="button"
+-                                            class="download-queue__btn"
+-                                            data-test-action="make-room"
+-                                            [attr.aria-label]="
+-                                                ('DOWNLOADS.SPACE.MAKE_ROOM'
+-                                                    | translate) +
+-                                                ': ' +
+-                                                row.item.title
+-                                            "
+-                                            (click)="makeRoom(row.item)"
+-                                        >
+-                                            {{
+-                                                'DOWNLOADS.SPACE.MAKE_ROOM'
+-                                                    | translate
+-                                            }}
+-                                        </button>
+-                                    }
+                                     <button
+                                         type="button"
+                                         class="download-queue__btn download-queue__primary"
+diff --git a/libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts b/libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts
+index 055043af4..e8c003b9a 100644
+--- a/libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts
++++ b/libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts
+@@ -49,7 +49,7 @@ const TEST_TRANSLATIONS = {
+         COPY_URL: 'Copy download URL',
+         REMOVE_FROM_MANAGER: 'Remove from manager',
+         ARCHIVE_RESTART_NOTE: 'An archive restarts from its beginning',
+-        SPACE: { WAITS: 'Needs {{size}} free', MAKE_ROOM: 'Make room' },
++        SPACE: { WAITS: 'Needs {{size}} free' },
+         WAITS_FOR: { WIFI: 'Waits for the Wi-Fi', INTERNET: 'No connection' },
+         RETRY_ALL: 'Retry all',
+         AUTO_RETRY: {
+@@ -1093,24 +1093,7 @@ describe('DownloadQueueComponent', () => {
  
-@@ -923,16 +897,6 @@ test.describe('@telephone la fiche au téléphone tenu debout', () => {
-             await expect(rond('done')).toHaveAccessibleName(
-                 'Téléchargé — voir dans Téléchargements'
-             );
--            await commeSesVoisins(rond('done'), 'Téléchargé');
--            await commeSesVoisins(
--                page.locator('[data-testid="vod-play-provider"]'),
--                'Lire depuis cette source'
--            );
--            // « Ajouté à la file » parti, l'image montre les ronds et leurs mots.
--            await expect(page.locator('mat-snack-bar-container')).toHaveCount(
--                0,
--                { timeout: 15_000 }
--            );
-             await toutPose(page);
-             await pictureForCase(page, 'tel-fiche-telecharge');
-             await rond('done').tap();
-diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts
-index ca4fbf18b..d56ff6730 100644
---- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts
-@@ -942,16 +942,6 @@ describe('VodDetailsRouteComponent fallback actions', () => {
-         expect(
-             host.querySelector('[data-testid="vod-download-start"]')
-         ).toBeNull();
--        // On a phone, no pointer says what a round does: its word is there.
--        const words = ['vod-download-done', 'vod-play-provider'].map((id) =>
--            host
--                .querySelector(`[data-testid="${id}"] .icon-btn__word`)
--                ?.textContent?.trim()
--        );
--        expect(words).toEqual([
--            'EMBEDDED_MPV.PLAYER.DOWNLOAD_DONE',
--            'PORTALS.MULTI_SOURCE.PLAY_FROM_SOURCE',
--        ]);
- 
-         primary?.click();
-         await fixture.whenStable();
-diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html
-index 1f6bdefdc..9c7c1b835 100644
---- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html
-+++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html
-@@ -102,7 +102,6 @@
-             @if (isDownloaded()) {
-                 <app-detail-icon-button
-                     [label]="'DOWNLOADS.DOWNLOADED_REVEAL' | translate"
--                    [word]="'EMBEDDED_MPV.PLAYER.DOWNLOAD_DONE' | translate"
-                     icon="check_circle"
-                     tone="done"
-                     testId="vod-download-done"
-@@ -117,7 +116,6 @@
-                     [label]="
-                         'PORTALS.MULTI_SOURCE.PLAY_FROM_SOURCE' | translate
-                     "
--                    [word]="'PORTALS.MULTI_SOURCE.PLAY_FROM_SOURCE' | translate"
-                     icon="play_arrow"
-                     [disabled]="previewing || startBlocked()"
-                     testId="vod-play-provider"
-@@ -163,13 +161,6 @@
-                 <app-detail-icon-button
-                     class="icon-action-btn--progress"
-                     [label]="downloadLabel"
--                    [word]="
--                        isPausedDownload() ||
--                        isQueuedDownload() ||
--                        downloadPercent() === null
--                            ? downloadLabel
--                            : downloadPercent() + '%'
--                    "
-                     testId="vod-download-progress"
-                     (pressed)="
-                         isPausedDownload()
-diff --git a/libs/ui/components/src/lib/detail-ui/detail-icon-button.component.html b/libs/ui/components/src/lib/detail-ui/detail-icon-button.component.html
-index 544605371..bba6fab09 100644
---- a/libs/ui/components/src/lib/detail-ui/detail-icon-button.component.html
-+++ b/libs/ui/components/src/lib/detail-ui/detail-icon-button.component.html
-@@ -7,7 +7,6 @@
-     [class.icon-btn--watched]="tone() === 'watched'"
-     [class.icon-btn--done]="tone() === 'done'"
-     [class.icon-btn--title]="placement() === 'title'"
--    [class.icon-btn--worded]="!!word()"
-     [disabled]="disabled()"
-     [matTooltip]="label()"
-     [attr.aria-label]="label()"
-@@ -15,13 +14,8 @@
-     [attr.data-testid]="testId()"
-     (click)="pressed.emit()"
- >
--    <span class="icon-btn__round">
--        <ng-content select="[glyph]" />
--        @if (icon(); as glyph) {
--            <mat-icon aria-hidden="true" [svgIcon]="glyph" />
+         expect(waits('paused')).toMatch(/^Needs 1\.5\u00a0\S+ free$/);
+         expect(row(24).querySelector('.download-queue__error')).toBeNull();
+-        expect(visibleActions(row(24))).not.toContain('make-room');
+         expect(waits('failed')).toBeUndefined();
+-
+-        // The phone has a page of its own to make some (6.3).
+-        const app = globalThis as { AuroraPhone?: unknown };
+-        const tell = jest.fn();
+-        app.AuroraPhone = { tell, downloads: {} };
+-        try {
+-            fixture = TestBed.createComponent(DownloadQueueComponent);
+-            waits('paused');
+-            actionButton(row(24), 'make-room').click();
+-            expect(tell.mock.calls).toEqual([['makeRoom', 1.5 * 1024 ** 3]]);
+-            // Paused by him: it waits for nothing.
+-            renderOne(createRow(25, 'paused'));
+-            expect(visibleActions(row(25))).not.toContain('make-room');
+-        } finally {
+-            delete app.AuroraPhone;
 -        }
--    </span>
--    @if (word(); as shown) {
--        <span class="icon-btn__word">{{ shown }}</span>
-+    <ng-content select="[glyph]" />
-+    @if (icon(); as glyph) {
-+        <mat-icon aria-hidden="true" [svgIcon]="glyph" />
-     }
- </button>
-diff --git a/libs/ui/components/src/lib/detail-ui/detail-icon-button.component.scss b/libs/ui/components/src/lib/detail-ui/detail-icon-button.component.scss
-index f3f49e8e7..1b3db946e 100644
---- a/libs/ui/components/src/lib/detail-ui/detail-icon-button.component.scss
-+++ b/libs/ui/components/src/lib/detail-ui/detail-icon-button.component.scss
-@@ -63,15 +63,6 @@
-         color: #4ade80;
+     });
+ 
+     it('tells under an archive that it restarts, and never opens it', () => {
+diff --git a/libs/portal/downloads/feature/src/lib/download-queue.component.ts b/libs/portal/downloads/feature/src/lib/download-queue.component.ts
+index 4cc09d1fc..620e7b18e 100644
+--- a/libs/portal/downloads/feature/src/lib/download-queue.component.ts
++++ b/libs/portal/downloads/feature/src/lib/download-queue.component.ts
+@@ -24,7 +24,6 @@ import {
+     type FormattedAmount,
+ } from '@iptvnator/services';
+ import {
+-    phoneApp,
+     spaceNeeded,
+     type ElectronDownloadMovePlacement,
+ } from '@iptvnator/shared/interfaces';
+@@ -271,11 +270,6 @@ export class DownloadQueueComponent {
+         return needed === null ? null : this.sizeText(needed);
      }
  
--    // Drawn on a phone only, at the end of this sheet.
--    &__round {
--        display: contents;
+-    /** On the phone: Android's own page, for as much room as it waits for (6.3). */
+-    makeRoom(item: DownloadItem): void {
+-        phoneApp()?.tell('makeRoom', spaceNeeded(item));
 -    }
 -
--    &__word {
--        display: none;
--    }
--
-     // A series' star under its title, the old `.favBtn.titleFav`: a 30 px
-     // square, and no hover of its own (CSS:3084-3122, fiche-serie.md:207).
-     &--title {
-@@ -100,57 +91,3 @@
-         animation: none !important;
-     }
- }
--
--// A phone held upright: the 46 px round and the word of the row's others
--// (detail-action-button.component.scss, the same screen and the same look).
--@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
--    .icon-btn--worded,
--    .icon-btn--worded:hover:not(:disabled) {
--        flex: 1 1 auto;
--        flex-direction: column;
--        justify-content: flex-start;
--        gap: 6px;
--        min-width: 0;
--        width: 100%;
--        height: auto;
--        border-radius: 0;
--        background: none;
--    }
--
--    .icon-btn--worded .icon-btn__round {
--        display: flex;
--        align-items: center;
--        justify-content: center;
--        box-sizing: border-box;
--        width: 46px;
--        height: 46px;
--        border: 1px solid #2a2a36;
--        border-radius: 50%;
--        background: #16161f;
--        color: #f1f1f5;
--
--        > mat-icon {
--            width: 20px;
--            height: 20px;
--            font-size: 20px;
--            line-height: 20px;
--        }
--    }
--
--    .icon-btn--worded.icon-btn--done .icon-btn__round {
--        color: #4ade80;
--    }
--
--    .icon-btn--worded .icon-btn__word {
--        display: block;
--        box-sizing: border-box;
--        width: 100%;
--        overflow: hidden;
--        color: #a3a3b3;
--        font-size: 12px;
--        font-weight: 600;
--        line-height: 16px;
--        text-align: center;
--        text-overflow: ellipsis;
--    }
--}
-diff --git a/libs/ui/components/src/lib/detail-ui/detail-icon-button.component.ts b/libs/ui/components/src/lib/detail-ui/detail-icon-button.component.ts
-index 8fb0401ea..47684c9a5 100644
---- a/libs/ui/components/src/lib/detail-ui/detail-icon-button.component.ts
-+++ b/libs/ui/components/src/lib/detail-ui/detail-icon-button.component.ts
-@@ -1,9 +1,4 @@
--import {
--    ChangeDetectionStrategy,
--    Component,
--    input,
--    output,
--} from '@angular/core';
-+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
- import { MatIcon } from '@angular/material/icon';
- import { MatTooltip } from '@angular/material/tooltip';
- 
-@@ -30,12 +25,6 @@ export type DetailIconButtonPlacement = 'row' | 'title';
- })
- export class DetailIconButtonComponent {
-     readonly label = input.required<string>();
--    /**
--     * Shown under it on a phone held upright, where no pointer ever brings the
--     * tooltip: it is then a round with its word, as the row's others. Found in
--     * the label, which stays its name (WCAG 2.5.3).
--     */
--    readonly word = input<string | null>(null);
-     readonly icon = input<string | null>(null);
-     readonly active = input(false);
-     readonly tone = input<DetailIconButtonTone>('none');
+     /** Why it failed, and when the app tries again on its own (idea 136). */
+     failureText(item: DownloadItem, error: string): string {
+         const language = this.language();

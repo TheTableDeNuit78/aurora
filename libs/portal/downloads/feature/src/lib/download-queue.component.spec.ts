@@ -49,7 +49,7 @@ const TEST_TRANSLATIONS = {
         COPY_URL: 'Copy download URL',
         REMOVE_FROM_MANAGER: 'Remove from manager',
         ARCHIVE_RESTART_NOTE: 'An archive restarts from its beginning',
-        SPACE: { WAITS: 'Needs {{size}} free' },
+        SPACE: { WAITS: 'Needs {{size}} free', MAKE_ROOM: 'Make room' },
         WAITS_FOR: { WIFI: 'Waits for the Wi-Fi', INTERNET: 'No connection' },
         RETRY_ALL: 'Retry all',
         AUTO_RETRY: {
@@ -1093,7 +1093,24 @@ describe('DownloadQueueComponent', () => {
 
         expect(waits('paused')).toMatch(/^Needs 1\.5\u00a0\S+ free$/);
         expect(row(24).querySelector('.download-queue__error')).toBeNull();
+        expect(visibleActions(row(24))).not.toContain('make-room');
         expect(waits('failed')).toBeUndefined();
+
+        // The phone has a page of its own to make some (6.3).
+        const app = globalThis as { AuroraPhone?: unknown };
+        const tell = jest.fn();
+        app.AuroraPhone = { tell, downloads: {} };
+        try {
+            fixture = TestBed.createComponent(DownloadQueueComponent);
+            waits('paused');
+            actionButton(row(24), 'make-room').click();
+            expect(tell.mock.calls).toEqual([['makeRoom', 1.5 * 1024 ** 3]]);
+            // Paused by him: it waits for nothing.
+            renderOne(createRow(25, 'paused'));
+            expect(visibleActions(row(25))).not.toContain('make-room');
+        } finally {
+            delete app.AuroraPhone;
+        }
     });
 
     it('tells under an archive that it restarts, and never opens it', () => {

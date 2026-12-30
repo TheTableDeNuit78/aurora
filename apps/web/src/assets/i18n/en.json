@@ -2239,6 +2239,7 @@
             "INTERNET": "No connection: it goes on by itself once it is back."
         },
         "SPACE": {
+            "MAKE_ROOM": "Free up space",
             "FREE": "{{size}} free",
             "WAITS": "Not enough room: this disk needs {{size}} free. It then starts again on its own.",
             "NOTICE": "Not enough room for “{{title}}”: it needs {{size}} free. It then starts again on its own."

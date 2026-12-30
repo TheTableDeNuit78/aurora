@@ -326,6 +326,25 @@
                                     />
                                 }
                                 @case ('paused') {
+                                    @if (onPhone && spaceWaitedFor(row.item)) {
+                                        <button
+                                            type="button"
+                                            class="download-queue__btn"
+                                            data-test-action="make-room"
+                                            [attr.aria-label]="
+                                                ('DOWNLOADS.SPACE.MAKE_ROOM'
+                                                    | translate) +
+                                                ': ' +
+                                                row.item.title
+                                            "
+                                            (click)="makeRoom(row.item)"
+                                        >
+                                            {{
+                                                'DOWNLOADS.SPACE.MAKE_ROOM'
+                                                    | translate
+                                            }}
+                                        </button>
+                                    }
                                     <button
                                         type="button"
                                         class="download-queue__btn download-queue__primary"

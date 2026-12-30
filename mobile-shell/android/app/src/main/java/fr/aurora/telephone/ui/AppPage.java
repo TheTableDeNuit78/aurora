@@ -5,6 +5,7 @@ import android.app.usage.NetworkStats;
 import android.app.usage.NetworkStatsManager;
 import android.app.usage.StorageStats;
 import android.app.usage.StorageStatsManager;
+import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -14,6 +15,7 @@ import android.os.Debug;
 import android.os.Process;
 import android.os.SystemClock;
 import android.os.storage.StorageManager;
+import android.provider.Settings;
 import android.text.format.Formatter;
 import android.util.Log;
 import android.webkit.CookieManager;
@@ -99,6 +101,9 @@ final class AppPage extends PhonePart {
                 return true;
             case "clearData":
                 confirmClear();
+                return true;
+            case "makeRoom":
+                if (!args.isEmpty() && args.get(0) instanceof Number) makeRoom(((Number) args.get(0)).longValue());
                 return true;
             default:
                 return false;
@@ -211,6 +216,18 @@ final class AppPage extends PhonePart {
             NetworkStats.Bucket part = new NetworkStats.Bucket();
             while (taken.getNextBucket(part)) bytes += part.getRxBytes() + part.getTxBytes();
             return bytes;
+        }
+    }
+
+    // -------------------------------------------------- « Faire de la place »
+    /** Android's own page, told how much a film waits for (6.3); the page of the app asks again once he is back. */
+    private void makeRoom(long bytes) {
+        try {
+            app.startActivity(new Intent(StorageManager.ACTION_MANAGE_STORAGE)
+                .putExtra(StorageManager.EXTRA_UUID, StorageManager.UUID_DEFAULT)
+                .putExtra(StorageManager.EXTRA_REQUESTED_BYTES, bytes));
+        } catch (ActivityNotFoundException | SecurityException e) { // a phone that has its own
+            app.startActivity(new Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS));
         }
     }
 
