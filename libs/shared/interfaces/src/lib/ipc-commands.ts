@@ -66,6 +66,11 @@ export const CONNECTIVITY_GUARD_RESET = 'CONNECTIVITY_GUARD_RESET';
 // IDEE-199: the errors kept on this PC, put in the clipboard
 export const ERROR_REPORT_COPY = 'ERROR_REPORT:COPY';
 
+// « Lire dans un autre lecteur » (Hugo, 29 Dec 2026): the players this PC has,
+// and one of them opened on a film
+export const OTHER_PLAYER_LIST = 'OTHER_PLAYER:LIST';
+export const OTHER_PLAYER_OPEN = 'OTHER_PLAYER:OPEN';
+
 // Display sleep: while a built-in video player is playing, the renderer asks
 // the main process to hold a powerSaveBlocker so the screen stays awake
 export const PLAYBACK_SET_KEEP_AWAKE = 'PLAYBACK:SET_KEEP_AWAKE';

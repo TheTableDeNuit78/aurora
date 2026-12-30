@@ -134,6 +134,32 @@ describe('VodDetailsRouteComponent — the head drawn from the list (C141 a)', (
         expect(rows().some((row) => !row.disabled)).toBe(true);
     });
 
+    it('keeps « Autre lecteur » in its place on the phone, greyed meanwhile; none on the PC', () => {
+        const app = globalThis as { AuroraPhone?: unknown };
+        fixture.detectChanges();
+        expect(byTestId('vod-other-player')).toBeNull();
+        fixture.destroy();
+
+        app.AuroraPhone = { tell: jest.fn() };
+        try {
+            fixture = TestBed.createComponent(VodDetailsRouteComponent);
+            fixture.detectChanges();
+            expect(byTestId('vod-other-player')?.disabled).toBe(true);
+
+            stubs.selectedItem.set(loadedFilm());
+            fixture.detectChanges();
+            const button = byTestId('vod-other-player');
+            expect(button?.disabled).toBe(false);
+            const open = jest
+                .spyOn(fixture.componentInstance, 'openInOtherPlayer')
+                .mockResolvedValue(true);
+            button?.click();
+            expect(open).toHaveBeenCalledWith(loadedFilm());
+        } finally {
+            delete app.AuroraPhone;
+        }
+    });
+
     it('« Lire » pressed meanwhile reads « Ouverture… », greyed, and the film starts with the detail', async () => {
         fixture.detectChanges();
 

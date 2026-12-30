@@ -9,7 +9,7 @@
  * image : la 1re image de la vidéo chargée depuis le geste, à cette seconde du film au moins (une reprise peut montrer le début avant de sauter).
  * vu / parti : ce sélecteur se voit, ou plus ; change : le texte de ce repère n'est plus celui d'avant.
  */
-function gesteDansLaPage({
+async function gesteDansLaPage({
     geste,
     sur,
     par,
@@ -81,6 +81,34 @@ function gesteDansLaPage({
             ecran: geste,
             erreur: 'l’effet attendu est déjà là avant le geste',
         });
+
+    // Comme une vraie main (5-SONDE-LECTURE-CLIQUE-SANS-SOURIS-F4) : la souris se pose, appuie, puis clique. L'app demande d'avance au survol et à
+    // l'appui (le détail du film, la place du compte) ; cliqué sans eux, un film attendait deux allers-retours que Hugo n'attend pas. Le temps part du clic.
+    if (element && !touche && par !== 'bord') {
+        const souris = (type, bubbles, button) =>
+            element.dispatchEvent(
+                new PointerEvent(type, {
+                    bubbles,
+                    cancelable: bubbles,
+                    button,
+                    isPrimary: true,
+                    pointerType: 'mouse',
+                })
+            );
+        const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
+        souris('pointerover', true, -1);
+        souris('pointerenter', false, -1);
+        await attendre(300);
+        souris('pointerdown', true, 0);
+        await attendre(80);
+        if (!place(element))
+            return { ecran: geste, erreur: `parti pendant le survol : ${sur}` };
+        if (fait())
+            return {
+                ecran: geste,
+                erreur: 'l’effet attendu est venu avant le clic',
+            };
+    }
 
     // « loadstart » dit qu'une source neuve se charge, que l'app garde sa balise ou en crée une. Pas « emptied » : une balise qu'on vide le dit aussi.
     const charge = (e) => {
