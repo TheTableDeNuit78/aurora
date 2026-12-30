@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-account-takeover.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-account-takeover.ts
+index 9e65e8f2b..8469d77c6 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-account-takeover.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-account-takeover.ts
+@@ -342,7 +342,7 @@ function takePositions(owner: Owner, to: string, pairs: readonly Pair[]): void {
+     if (taken.length > 0)
+         saveHisPositions({
+             ...all,
+-            [to]: latestPositions([...theirs, ...taken]),
++            [to]: latestPositions([...taken]),
+         });
+ }
+ 

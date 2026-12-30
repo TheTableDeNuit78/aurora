@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-replaced-titles.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-replaced-titles.ts
+index 7a045e38a..d018c8811 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-replaced-titles.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-replaced-titles.ts
+@@ -222,7 +222,7 @@ export function allOrNothing(write: () => void): boolean {
+         // No room: as he had it.
+         for (const [key, text] of before)
+             if (text === null) storage.removeItem(key);
+-            else storage.setItem(key, text);
++            else before.delete(key);
+         return false;
+     }
+ }

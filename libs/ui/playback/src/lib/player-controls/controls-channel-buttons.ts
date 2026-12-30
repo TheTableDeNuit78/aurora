@@ -9,10 +9,13 @@ import type {
 } from './player-controls.model';
 import { isTouchPhone } from './touch-phone';
 
-/** What the buttons read of the player controls, each time they need it. */
+/**
+ * What the buttons read of the player controls, or of the error card that
+ * stands in for them, each time they need it.
+ */
 export interface ChannelButtonsControls {
     readonly channelZap: PlayerChannelZapHost | null;
-    readonly state: Signal<PlayerControlsState>;
+    readonly state: Signal<Pick<PlayerControlsState, 'isLive'>>;
     readonly mediaTitle: Signal<PlayerMediaTitle | null>;
     readonly controlsAreVisible: Signal<boolean>;
     reveal(): void;

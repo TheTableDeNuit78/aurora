@@ -108,19 +108,15 @@ export function isDatabaseDamageError(error: unknown): boolean {
 /**
  * An error that says nothing about the base itself: another connection holds
  * it, the disk is full or read-only, the file will not open. Such a base is
- * never set aside — it is most likely whole. By its text when it has no code,
- * as above: the phone's app gives nothing else (4.17).
+ * never set aside — it is most likely whole.
  */
 export function isTransientDatabaseError(error: unknown): boolean {
     const code = (error as { code?: unknown } | null)?.code;
-    if (typeof code === 'string') {
-        return /^SQLITE_(BUSY|LOCKED|IOERR|FULL|CANTOPEN|PERM|READONLY|NOMEM|INTERRUPT|PROTOCOL|AUTH)/.test(
+    return (
+        typeof code === 'string' &&
+        /^SQLITE_(BUSY|LOCKED|IOERR|FULL|CANTOPEN|PERM|READONLY|NOMEM|INTERRUPT|PROTOCOL|AUTH)/.test(
             code
-        );
-    }
-    const message = error instanceof Error ? error.message : String(error);
-    return /database (table )?is locked|disk I\/O error|database or disk is full|unable to open database file|attempt to write a readonly database|out of memory/i.test(
-        message
+        )
     );
 }
 

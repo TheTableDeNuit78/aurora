@@ -1,112 +1,135 @@
 {
- "source": "ff440dfe717e0f4f8a49873641b6d2ee08fe0d4b",
+ "source": "1258599513d539bc239122eb59b60e9a020c21ad",
  "lots": [
   "commit",
-  "phone-worker.spec.ts",
-  "database-file-guard.spec.ts",
-  "fausses.cjs"
+  "provider-catalog-now.spec.ts",
+  "account-takeover-dialog.component.spec.ts",
+  "workspace-sources.component.spec.ts",
+  "fausses.cjs",
+  "e2e.json"
  ],
- "base": "991bf9655fb3996d8acd55e78024ce9b95739b12",
+ "base": "70895fed9ffab5478069f23663d70b7439a4abee",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-comptes.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "captures": "apres",
+   "images": [
+    "tel-reprendre-compte-bouton-apres.png",
+    "tel-reprendre-compte-boite-apres.png"
+   ]
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts",
-   "libs/services/src/lib/phone-database.spec.ts",
-   "libs/shared/database/src/lib/connection-migrations.spec.ts",
-   "libs/shared/database/src/lib/connection-observer.spec.ts",
-   "libs/shared/database/src/lib/connection-upgrades.spec.ts",
-   "libs/shared/database/src/lib/connection.spec.ts",
-   "libs/shared/database/src/lib/database-check.spec.ts",
-   "libs/shared/database/src/lib/database-file-guard.spec.ts",
-   "libs/shared/database/src/lib/database-open-guard.spec.ts",
-   "libs/shared/database/src/lib/database-update-copy.spec.ts",
-   "libs/shared/database/src/lib/download-schema.spec.ts"
+   "apps/electron-backend/src/app/database/operations/account-takeover.sqlite.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-playback-positions.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-catalog-cache.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/account-takeover-dialog.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "base417-1",
+    "id": "reprise469-1",
     "specs": [
-     "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
     ],
-    "tombe": "makes a damaged base anew, once in the life of a page",
-    "dit": "une base abimee le reste"
+    "tombe": "what he had on another account goes on on this one",
+    "dit": "un compte sans listes dit rien trouve"
    },
    {
-    "id": "base417-2",
+    "id": "reprise469-2",
     "specs": [
-     "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
     ],
-    "tombe": "makes a damaged base anew, once in the life of a page",
-    "dit": "refaite encore et encore"
+    "tombe": "what he had on another account goes on on this one",
+    "dit": "une fiche deja ouverte ne dit pas ses numeros"
    },
    {
-    "id": "base417-3",
+    "id": "reprise469-3",
     "specs": [
-     "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
     ],
-    "tombe": "makes a damaged base anew, once in the life of a page",
-    "dit": "une app d avant ne dit plus pourquoi"
+    "tombe": "what he had on another account goes on on this one",
+    "dit": "ce qu il a fait depuis est defait"
    },
    {
-    "id": "base417-4",
+    "id": "reprise469-4",
     "specs": [
-     "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
     ],
-    "tombe": "takes again, whole, the lists a damage stopped",
-    "dit": "les listes en route ne repartent pas"
+    "tombe": "what he had on another account goes on on this one",
+    "dit": "un favori deja la mis deux fois"
    },
    {
-    "id": "base417-5",
+    "id": "reprise469-5",
     "specs": [
-     "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
     ],
-    "tombe": "takes again, whole, the lists a damage stopped",
-    "dit": "ce qui avait commence ecrit dans la neuve"
+    "tombe": "what he had on another account goes on on this one",
+    "dit": "pas de place, dit fait"
    },
    {
-    "id": "base417-6",
+    "id": "reprise469-6",
     "specs": [
-     "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
     ],
-    "tombe": "updates a base whatever it holds twice",
-    "dit": "refaite sur un disque plein"
+    "tombe": "what he had on another account goes on on this one",
+    "dit": "pas de place, une moitie reste"
    },
    {
-    "id": "base417-7",
+    "id": "reprise469-7",
     "specs": [
-     "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-sources/account-takeover-dialog.component.spec.ts"
     ],
-    "tombe": "updates a base whatever it holds twice",
-    "dit": "une mise a jour ratee passe pour faite"
+    "tombe": "in the phone app, asks the phone itself",
+    "dit": "la boite demande au PC"
    },
    {
-    "id": "base417-8",
+    "id": "reprise469-8",
     "specs": [
-     "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts"
     ],
-    "tombe": "updates a base whatever it holds twice",
-    "dit": "une etape ratee ne se compte plus"
+    "tombe": "asks the provider itself",
+    "dit": "pas de bouton au telephone"
    },
    {
-    "id": "base417-9",
+    "id": "reprise469-9",
     "specs": [
-     "libs/shared/database/src/lib/database-file-guard.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts"
     ],
-    "tombe": "never sets aside a busy, locked, full or read-only base",
-    "dit": "un disque plein pris pour autre chose"
+    "tombe": "what he had on another account goes on on this one",
+    "dit": "son choix oublie"
    }
   ],
   "formes": [
-   "apps/electron-backend/src/app/workers/phone/phone-base-ask.ts",
-   "apps/electron-backend/src/app/workers/phone/phone-worker-connection.ts",
-   "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts",
-   "apps/electron-backend/src/app/workers/phone/phone-worker.ts",
-   "libs/shared/database/src/lib/connection.ts",
-   "libs/shared/database/src/lib/database-file-guard.spec.ts",
-   "libs/shared/database/src/lib/database-file-guard.ts",
-   "libs/shared/database/src/lib/schema-whole.ts"
+   "apps/electron-backend/build-worker.js",
+   "apps/electron-backend/src/app/database/operations/account-takeover.operations.ts",
+   "apps/web-e2e/src/aurora-telephone-comptes.e2e.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-account-takeover.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-replaced-titles.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog.spec-helpers.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts",
+   "libs/shared/interfaces/src/lib/account-takeover-match.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster-phone.scss",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/account-takeover-dialog.component.scss",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/account-takeover-dialog.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/account-takeover-dialog.component.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.html",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts"
   ]
  }
 }

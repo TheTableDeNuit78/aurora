@@ -1,0 +1,13 @@
+diff --git a/libs/shared/interfaces/src/lib/account-takeover-match.ts b/libs/shared/interfaces/src/lib/account-takeover-match.ts
+index 2e6f34f80..d51c2719c 100644
+--- a/libs/shared/interfaces/src/lib/account-takeover-match.ts
++++ b/libs/shared/interfaces/src/lib/account-takeover-match.ts
+@@ -254,7 +254,7 @@ export function takeoverPairs<
+                 ({ xtreamId }) =>
+                     xtreamId === chosen.get(keyOf(mine.type, mine.xtreamId))
+             );
+-        if (row) pairs.push({ mine, row });
++        if (match.sure) pairs.push({ mine, row: match.sure });
+     }
+     return pairs;
+ }

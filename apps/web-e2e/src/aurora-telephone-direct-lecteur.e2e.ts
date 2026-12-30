@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
+import { pictureForCase } from './case-picture.helpers';
 import { expect, test } from './fixtures';
 import { chainesQuiJouent } from './live-channels-playing.fixture';
 import { configureMockProviderBackend } from './provider-target-route';
@@ -16,7 +17,8 @@ import {
  * lecteur) ; ‹ la met en petit sur les chaînes, avec la pastille « Direct »
  * et sans −10 s ni +10 s (`mini-lecteur.html:151`) ; ✕ l'arrête. Le PC ne
  * change pas. Une chaîne tombée (3R-TEL-MINI-ERREUR-DEBORDE-F5) : le mini le
- * dit en une ligne, sa carte entière revient « en grand ».
+ * dit en une ligne, sa carte entière revient « en grand » ; la chaîne d'avant
+ * et celle d'après y restent, de chaque côté de « Réessayer » (4.25).
  *
  * Lancer : `pnpm nx run web-e2e:e2e -- --project=chromium aurora-telephone-direct-lecteur`
  * (avec `PLAYWRIGHT_BROWSERS_PATH=.outils/ms-playwright` sur ce PC).
@@ -111,6 +113,37 @@ async function changerDeChaine(
             .getByTestId(`player-controls-channel-${sens}`)
             .click({ timeout: 1_500 });
     }).toPass({ timeout: 15_000 });
+}
+
+/**
+ * Sur la carte d'une chaîne tombée : la chaîne d'avant, « Réessayer », celle
+ * d'après, sur une ligne, tout entières dans l'écran, à la taille d'un doigt.
+ */
+async function deChaqueCote(
+    carte: Locator,
+    ecran: { width: number; height: number }
+) {
+    const avant = await boite(carte.getByTestId('playback-channel-before'));
+    const apres = await boite(carte.getByTestId('playback-channel-after'));
+    const offre = await boite(
+        carte
+            .getByTestId('playback-retry')
+            .locator('.web-player-diagnostic__player-pill')
+    );
+    for (const bouton of [avant, apres]) {
+        expect(Math.round(bouton.width)).toBe(48);
+        expect(Math.round(bouton.height)).toBe(48);
+        expect(
+            Math.abs(
+                bouton.y + bouton.height / 2 - (offre.y + offre.height / 2)
+            )
+        ).toBeLessThan(2);
+    }
+    expect(avant.x).toBeGreaterThanOrEqual(0);
+    expect(avant.x + avant.width).toBeLessThanOrEqual(offre.x);
+    expect(offre.x + offre.width).toBeLessThanOrEqual(apres.x);
+    expect(apres.x + apres.width).toBeLessThanOrEqual(ecran.width);
+    expect(apres.y + apres.height).toBeLessThanOrEqual(ecran.height);
 }
 
 /** Les boutons du mini : montrés d'un toucher s'ils ne le sont pas. */
@@ -466,12 +499,43 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
         test('une chaîne tombée : le mini le dit en une ligne, sans pause, jusqu’au plus petit ; en grand, la carte entière', async ({
             page,
         }, testInfo) => {
+            test.setTimeout(150_000);
             await leDirect(page);
             await jouer(page, 0);
             // Le faux serveur renvoie la chaîne vers une adresse que l'essai
             // coupe : la carte d'erreur, en grand.
             const carte = page.getByTestId('playback-diagnostic-banner');
             await expect(carte).toBeVisible({ timeout: 30_000 });
+
+            // La chaîne d'avant et celle d'après restent sous le doigt, sans
+            // repasser par les chaînes (4.25). Les deux images d'abord : le
+            // code d'avant y arrive aussi, puis tombe.
+            const tenues = [
+                [COUCHE, 'tel-chaine-tombee-couche'],
+                [DEBOUT, 'tel-chaine-tombee'],
+            ] as const;
+            for (const [ecran, image] of tenues) {
+                await page.setViewportSize(ecran);
+                await toutLEcran(page, ecran);
+                await pictureForCase(page, image);
+            }
+            const dAvant = carte.getByTestId('playback-channel-before');
+            await expect(dAvant).toBeVisible();
+            for (const [ecran] of tenues) {
+                await page.setViewportSize(ecran);
+                await toutLEcran(page, ecran);
+                await deChaqueCote(carte, ecran);
+            }
+            const nom = page.locator('.live-player-phone__title');
+            const tombee = await nom.innerText();
+            await carte.getByTestId('playback-channel-after').tap();
+            await expect(nom).not.toHaveText(tombee);
+            // Tombée elle aussi : il continue depuis sa carte.
+            await expect(carte).toBeVisible({ timeout: 30_000 });
+            await dAvant.tap();
+            await expect(nom).toHaveText(tombee);
+            await expect(carte).toBeVisible({ timeout: 30_000 });
+
             await retour(page).click();
             await expect(mini(page)).toBeVisible();
 

@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.html b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.html
+index 5d2d125ff..434b9a630 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.html
++++ b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.html
+@@ -10,7 +10,7 @@
+             [account]="account"
+             [others]="otherAccounts()"
+             [canPrepare]="canPrepareOpen() || phonePrepares()"
+-            [canTakeOver]="canPrepareOpen() || phonePrepares()"
++            [canTakeOver]="canPrepareOpen()"
+             [busy]="openAccountBusy()"
+             [catalogue]="openCatalogue()"
+             [deleteStep]="openAccountDeleteStep()"

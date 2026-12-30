@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-account-takeover.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-account-takeover.ts
+index 9e65e8f2b..d28ac9a9c 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-account-takeover.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-account-takeover.ts
+@@ -257,7 +257,7 @@ function takeCollections(to: string, pairs: readonly Pair[]): void {
+     const viewed: StoredRecentItem[] = [];
+     for (const { mine, row } of pairs) {
+         const key = keyOf(row.type, row.xtreamId);
+-        if (mine.favorite && !held.has(key)) {
++        if (mine.favorite) {
+             held.add(key);
+             taken.push(key);
+             // Under the new account's name and poster, at his own date.

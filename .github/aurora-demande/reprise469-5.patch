@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-account-takeover.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-account-takeover.ts
+index 9e65e8f2b..5b547a60b 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-account-takeover.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-account-takeover.ts
+@@ -238,7 +238,7 @@ export async function applyPhoneTakeover(
+         takeCollections(to, pairs);
+         takePositions(owner, to, pairs);
+     });
+-    if (!written) throw new Error('No room on this phone');
++
+ }
+ 
+ function takeCollections(to: string, pairs: readonly Pair[]): void {

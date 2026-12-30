@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/account-takeover-dialog.component.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/account-takeover-dialog.component.ts
+index 1cfe6bb87..4e43af2a2 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-sources/account-takeover-dialog.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-sources/account-takeover-dialog.component.ts
+@@ -122,7 +122,7 @@ export class AccountTakeoverDialogComponent {
+         try {
+             const { phone, to } = this.data;
+             const preview = await (phone
+-                ? phone.previewTakeover(from._id, to._id)
++                ? window.electron.dbPreviewAccountTakeover(from._id, to._id)
+                 : window.electron.dbPreviewAccountTakeover(from._id, to._id));
+             // He chose another account, or closed the box, in the meantime.
+             if (request !== this.request) return;
