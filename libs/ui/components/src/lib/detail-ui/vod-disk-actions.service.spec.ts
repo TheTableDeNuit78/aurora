@@ -1,6 +1,5 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import {
     DownloadFileDeletionService,
@@ -8,56 +7,14 @@ import {
     type DownloadItem,
 } from '@iptvnator/services';
 import type { ElectronDownloadFileSheetResult } from '@iptvnator/shared/interfaces';
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { TranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { LazyMatDialog } from '../lazy-dialog/lazy-mat-dialog';
-import { DiskRemovalDialogComponent } from './disk-removal-dialog.component';
 import {
     VOD_DISK_ACTION,
     type VodDiskTarget,
     VodDiskActionsService,
 } from './vod-disk-actions.service';
-
-describe('DiskRemovalDialogComponent', () => {
-    const shown = () => {
-        const fixture = TestBed.createComponent(DiskRemovalDialogComponent);
-        fixture.detectChanges();
-        const host: HTMLElement = fixture.nativeElement;
-        return Array.from(
-            host.querySelectorAll('[data-test-id^="disk-removal-"]'),
-            (element) => element.getAttribute('data-test-id')
-        );
-    };
-
-    it('offers the recycle bin on the PC; the phone has none, nor a path to show (6.3)', () => {
-        TestBed.configureTestingModule({
-            imports: [DiskRemovalDialogComponent, TranslateModule.forRoot()],
-            providers: [
-                { provide: MatDialogRef, useValue: { close: jest.fn() } },
-                {
-                    provide: MAT_DIALOG_DATA,
-                    useValue: { title: 'Orbite Basse', path: 'D:\\a.mp4' },
-                },
-            ],
-        });
-        expect(shown()).toEqual([
-            'disk-removal-path',
-            'disk-removal-cancel',
-            'disk-removal-permanent',
-            'disk-removal-trash',
-        ]);
-        const app = globalThis as { AuroraPhone?: unknown };
-        app.AuroraPhone = { tell: jest.fn(), downloads: {} };
-        try {
-            expect(shown()).toEqual([
-                'disk-removal-cancel',
-                'disk-removal-permanent',
-            ]);
-        } finally {
-            delete app.AuroraPhone;
-        }
-    });
-});
 
 /**
  * S2-15 (C118 F4 and F5): « Retélécharger » and « Supprimer du disque » in
@@ -187,22 +144,6 @@ describe('VodDiskActionsService (S2-15)', () => {
         // A format the app does not read: its own button opens Windows.
         downloads.set([{ ...row, filePath: 'D:/Films/Orbite Basse.avi' }]);
         expect(items()).toHaveLength(2);
-    });
-
-    it('on the phone, opens nothing outside and shows no path (6.3)', () => {
-        service.bind({ target, title: sheetTitle, playsHere: true });
-        const app = globalThis as { AuroraPhone?: unknown };
-        app.AuroraPhone = { tell: jest.fn(), downloads: {} };
-        try {
-            downloads.set([{ ...row }]);
-            expect(items().map(({ id }) => id)).toEqual([
-                VOD_DISK_ACTION.Redownload,
-                VOD_DISK_ACTION.Remove,
-            ]);
-            expect(items()[1].tooltip).toBeUndefined();
-        } finally {
-            delete app.AuroraPhone;
-        }
     });
 
     it.each([

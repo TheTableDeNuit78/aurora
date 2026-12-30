@@ -20,11 +20,3 @@ export type Downloader = Pick<
 export function downloader(): Downloader {
     return window.electron ?? (phoneApp()?.downloads as Downloader);
 }
-
-/**
- * The phone app downloads by itself: it has no folder to show, no other player
- * and no recycle bin. What only a PC has is not offered there.
- */
-export function downloadsOnPhone(): boolean {
-    return !!phoneApp()?.downloads;
-}

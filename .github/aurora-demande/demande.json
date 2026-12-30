@@ -1,60 +1,9 @@
 {
- "source": "6ad001bdb1c6c9e664c4971f854ec87414a61202",
+ "source": "7322d4695f1f8eef2ef5e4b1d26605813117964a",
  "lots": [
   "commit",
-  "download-folder-path.spec.ts",
-  "download-library-navigation.service.spec.ts",
-  "download-library.component.spec.ts",
-  "download-library.viewmodel.spec.ts",
-  "download-manager-actions.move.spec.ts",
-  "download-manager-actions.remove-from-disk.spec.ts",
-  "download-manager.order.spec.ts",
-  "download-manager.viewmodel.spec.ts",
-  "download-queue.component.spec.ts",
-  "download-queue.order.spec.ts",
-  "downloaded-series-dialog.component.spec.ts",
-  "downloads-list-refresh.spec.ts",
-  "downloads.component.spec.ts",
-  "download-disk-removal-dialog.component.spec.ts",
-  "download-disk-removal.spec.ts",
-  "download-disk-tab.component.spec.ts",
-  "download-library-layout.spec.ts",
-  "download-library-list.component.spec.ts",
-  "download-library-list.progress.spec.ts",
-  "library-disk-summary.spec.ts",
-  "download-metadata-refresh.spec.ts",
-  "download-metadata.mapper.spec.ts",
-  "download-offline-detail.component.spec.ts",
-  "download-offline-detail.look.spec.ts",
-  "download-offline-detail.presentation.spec.ts",
-  "download-offline-detail.viewmodel.spec.ts",
-  "download-offline-metadata.service.spec.ts",
-  "offline-heading.spec.ts",
-  "pc-library-better-quality.spec.ts",
-  "pc-library-playback.service.spec.ts",
-  "pc-library-sheet.component.spec.ts",
-  "pc-library-tab.component.spec.ts",
-  "download-progress-ring.component.spec.ts",
-  "download-progress-ring.look.spec.ts",
-  "download-rate-line.component.spec.ts",
-  "download-speed-test.component.spec.ts",
-  "download-throughput-panel.component.spec.ts",
-  "throughput-format.spec.ts",
-  "throughput-sparkline.spec.ts",
-  "serial-details-playback.service.spec.ts",
-  "vod-details-menu.service.spec.ts",
-  "vod-details-route-playback.spec.ts",
-  "downloads.service.spec.ts",
-  "phone-app.spec.ts",
-  "vod-disk-actions.service.spec.ts",
-  "season-disk-actions.spec.ts",
-  "html-video-element-session.spec.ts",
-  "html-video-element-session.stall.spec.ts",
-  "html-video-player.component.shared-controls.sources.spec.ts",
-  "playback-offline.util.spec.ts",
-  "controls-timeline-picture.spec.ts",
-  "inline-player-mini-float.spec.ts",
-  "fausses.cjs"
+  "backend-java.test.mjs",
+  "fausses-onze.cjs"
  ],
  "base": "e67986068e9c2ecdc6db10989ee62de49cd0b39d",
  "copie": null,
@@ -62,196 +11,98 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/downloads/feature/src/lib/download-folder-path.spec.ts",
-   "libs/portal/downloads/feature/src/lib/download-library-navigation.service.spec.ts",
-   "libs/portal/downloads/feature/src/lib/download-library.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/download-library.viewmodel.spec.ts",
-   "libs/portal/downloads/feature/src/lib/download-manager-actions.move.spec.ts",
-   "libs/portal/downloads/feature/src/lib/download-manager-actions.remove-from-disk.spec.ts",
-   "libs/portal/downloads/feature/src/lib/download-manager.order.spec.ts",
-   "libs/portal/downloads/feature/src/lib/download-manager.viewmodel.spec.ts",
-   "libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/download-queue.order.spec.ts",
-   "libs/portal/downloads/feature/src/lib/downloaded-series-dialog.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/downloads-list-refresh.spec.ts",
-   "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/library/download-disk-removal-dialog.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/library/download-disk-removal.spec.ts",
-   "libs/portal/downloads/feature/src/lib/library/download-disk-tab.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/library/download-library-layout.spec.ts",
-   "libs/portal/downloads/feature/src/lib/library/download-library-list.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/library/download-library-list.progress.spec.ts",
-   "libs/portal/downloads/feature/src/lib/library/library-disk-summary.spec.ts",
-   "libs/portal/downloads/feature/src/lib/offline-detail/download-metadata-refresh.spec.ts",
-   "libs/portal/downloads/feature/src/lib/offline-detail/download-metadata.mapper.spec.ts",
-   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.look.spec.ts",
-   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.presentation.spec.ts",
-   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.viewmodel.spec.ts",
-   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-metadata.service.spec.ts",
-   "libs/portal/downloads/feature/src/lib/offline-detail/offline-heading.spec.ts",
-   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-better-quality.spec.ts",
-   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-playback.service.spec.ts",
-   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/progress-ring/download-progress-ring.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/progress-ring/download-progress-ring.look.spec.ts",
-   "libs/portal/downloads/feature/src/lib/throughput/download-rate-line.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/throughput/download-speed-test.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/throughput/download-throughput-panel.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/throughput/throughput-format.spec.ts",
-   "libs/portal/downloads/feature/src/lib/throughput/throughput-sparkline.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-menu.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-playback.spec.ts",
-   "libs/services/src/lib/downloads.service.spec.ts",
-   "libs/shared/interfaces/src/lib/phone-app.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/vod-disk-actions.service.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-disk-actions.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
-   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-offline.util.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-timeline-picture.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/inline-player-mini-float.spec.ts"
+   "mobile-shell/tests/backend-java.test.mjs"
   ],
   "fausses": [
    {
-    "id": "cacher-63-1",
+    "id": "onze-63-1",
     "specs": [
-     "libs/shared/interfaces/src/lib/phone-app.spec.ts"
+     "mobile-shell/tests/backend-java.test.mjs"
     ],
-    "tombe": "has one player for the films it keeps, each at an address of its own",
-    "dit": "un film garde au telephone passe pour un film du fournisseur"
+    "tombe": "testTheAppKilledTheyGoOnFromWhereTheyWere",
+    "dit": "entier, sa carte en retard : il redescend"
    },
    {
-    "id": "cacher-63-2",
+    "id": "onze-63-2",
     "specs": [
-     "libs/shared/interfaces/src/lib/phone-app.spec.ts"
+     "mobile-shell/tests/backend-java.test.mjs"
     ],
-    "tombe": "has one player for the films it keeps, each at an address of its own",
-    "dit": "un avi garde attend un autre lecteur qui n’existe pas"
+    "tombe": "testTheAppKilledTheyGoOnFromWhereTheyWere",
+    "dit": "sa taille ne se garde pas"
    },
    {
-    "id": "cacher-63-3",
+    "id": "onze-63-3",
     "specs": [
-     "libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts"
+     "mobile-shell/tests/backend-java.test.mjs"
     ],
-    "tombe": "shows no folder on the phone, which has none",
-    "dit": "« En cours » montre un dossier"
+    "tombe": "testACardLostLosesNoFilm",
+    "dit": "une carte perdue efface son film"
    },
    {
-    "id": "cacher-63-4",
+    "id": "onze-63-4",
     "specs": [
-     "libs/portal/downloads/feature/src/lib/download-library.component.spec.ts"
+     "mobile-shell/tests/backend-java.test.mjs"
     ],
-    "tombe": "shows no folder on the phone, which has none",
-    "dit": "« Sur le disque » montre un dossier"
+    "tombe": "testAFilmAskedAgainIsNotThereTwice",
+    "dit": "un film deja la se telecharge encore"
    },
    {
-    "id": "cacher-63-5",
+    "id": "onze-63-5",
     "specs": [
-     "libs/portal/downloads/feature/src/lib/downloaded-series-dialog.component.spec.ts"
+     "mobile-shell/tests/backend-java.test.mjs"
     ],
-    "tombe": "shows no folder on the phone, which has none",
-    "dit": "les episodes d’une serie montrent un dossier"
+    "tombe": "testAFilmAskedAgainIsNotThereTwice",
+    "dit": "un autre compte, le meme numero : pris pour le meme film"
    },
    {
-    "id": "cacher-63-6",
+    "id": "onze-63-6",
     "specs": [
-     "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.spec.ts"
+     "mobile-shell/tests/backend-java.test.mjs"
     ],
-    "tombe": "on the phone, for a film nor for an episode",
-    "dit": "la fiche hors ligne garde le menu d’un episode"
+    "tombe": "testRefusedItGoesOnAtItsNewAddress",
+    "dit": "redemande ailleurs, il garde son ancienne adresse"
    },
    {
-    "id": "cacher-63-7",
+    "id": "onze-63-7",
     "specs": [
-     "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.spec.ts"
+     "mobile-shell/tests/backend-java.test.mjs"
     ],
-    "tombe": "on the phone, for a film nor for an episode",
-    "dit": "la fiche hors ligne garde un menu vide"
+    "tombe": "testWhatHeWatchesComesFirst",
+    "dit": "il regarde, le film qui vient garde la place"
    },
    {
-    "id": "cacher-63-8",
+    "id": "onze-63-8",
     "specs": [
-     "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.spec.ts"
+     "mobile-shell/tests/backend-java.test.mjs"
     ],
-    "tombe": "on the phone, for a film nor for an episode",
-    "dit": "la fiche hors ligne propose encore le dossier"
+    "tombe": "testWhatHeWatchesComesFirst",
+    "dit": "un autre compte attend aussi"
    },
    {
-    "id": "cacher-63-9",
+    "id": "onze-63-9",
     "specs": [
-     "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts"
+     "mobile-shell/tests/backend-java.test.mjs"
     ],
-    "tombe": "says on the phone what is free there, with no folder nor speed test",
-    "dit": "la page montre encore son dossier"
+    "tombe": "testHisOrderIsKept",
+    "dit": "l’ordre dit ne compte pas"
    },
    {
-    "id": "cacher-63-10",
+    "id": "onze-63-10",
     "specs": [
-     "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts"
+     "mobile-shell/tests/backend-java.test.mjs"
     ],
-    "tombe": "says on the phone what is free there, with no folder nor speed test",
-    "dit": "la page ne dit plus la place libre du telephone"
+    "tombe": "testAFullPhoneSaysHowMuchItNeeds",
+    "dit": "le telephone plein, sans dire combien il faut"
    },
    {
-    "id": "cacher-63-11",
+    "id": "onze-63-11",
     "specs": [
-     "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts"
+     "mobile-shell/tests/backend-java.test.mjs"
     ],
-    "tombe": "says on the phone what is free there, with no folder nor speed test",
-    "dit": "la page propose encore son essai de vitesse"
-   },
-   {
-    "id": "cacher-63-12",
-    "specs": [
-     "libs/ui/components/src/lib/detail-ui/vod-disk-actions.service.spec.ts"
-    ],
-    "tombe": "on the phone, opens nothing outside and shows no path",
-    "dit": "une fiche ouvre encore le film dans un autre lecteur"
-   },
-   {
-    "id": "cacher-63-13",
-    "specs": [
-     "libs/ui/components/src/lib/detail-ui/vod-disk-actions.service.spec.ts"
-    ],
-    "tombe": "on the phone, opens nothing outside and shows no path",
-    "dit": "une fiche montre le chemin d’un film du telephone"
-   },
-   {
-    "id": "cacher-63-14",
-    "specs": [
-     "libs/ui/components/src/lib/detail-ui/vod-disk-actions.service.spec.ts"
-    ],
-    "tombe": "offers the recycle bin on the PC; the phone has none, nor a path to show",
-    "dit": "la demande propose une corbeille au telephone"
+    "tombe": "testANewPageOpensAtTheNextOpeningAndNeverUnderTheOneOpen",
+    "dit": "un petit fichier jamais ecrit"
    }
   ],
-  "formes": [
-   "libs/portal/downloads/feature/src/lib/download-library.component.html",
-   "libs/portal/downloads/feature/src/lib/download-library.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/download-library.component.ts",
-   "libs/portal/downloads/feature/src/lib/download-queue.component.html",
-   "libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/download-queue.component.ts",
-   "libs/portal/downloads/feature/src/lib/downloaded-series-dialog.component.html",
-   "libs/portal/downloads/feature/src/lib/downloaded-series-dialog.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/downloaded-series-dialog.component.ts",
-   "libs/portal/downloads/feature/src/lib/downloads.component.html",
-   "libs/portal/downloads/feature/src/lib/downloads.component.ts",
-   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.html",
-   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.ts",
-   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.presentation.ts",
-   "libs/portal/downloads/feature/src/lib/testing/downloads-relocation.cases.ts",
-   "libs/portal/downloads/feature/src/lib/testing/offline-playback.cases.ts",
-   "libs/services/src/lib/downloader.ts",
-   "libs/shared/interfaces/src/lib/local-film.util.ts",
-   "libs/shared/interfaces/src/lib/phone-app.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/disk-removal-dialog.component.ts",
-   "libs/ui/components/src/lib/detail-ui/vod-disk-actions.service.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/vod-disk-actions.service.ts"
-  ]
+  "formes": []
  }
 }

@@ -13,7 +13,6 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-    downloadsOnPhone,
     formatByteAmount,
     formatByteAmountLike,
     injectByteSizeText,
@@ -135,8 +134,6 @@ export class DownloadQueueComponent {
      */
     readonly offlineRequested = output<DownloadItem>();
 
-    /** No folder, no other player, no recycle bin there. */
-    protected readonly onPhone = downloadsOnPhone();
     private readonly sizeText = injectByteSizeText();
     private readonly translate = inject(TranslateService);
     private readonly languageChange = injectTranslationTick();

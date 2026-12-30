@@ -2,7 +2,6 @@ import { computed, inject, Injectable, Signal, signal } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import {
     DownloadFileDeletionService,
-    downloadsOnPhone,
     DownloadsService,
     type DownloadItem,
 } from '@iptvnator/services';
@@ -119,9 +118,7 @@ export class VodDiskActionsService {
         if (!row) return { items: [] };
         // One disk action at a time: a second one would race the first.
         const busy = this.pending();
-        const onPhone = downloadsOnPhone();
-        const outside =
-            !onPhone && this.bindings()?.playsHere && playsInApp(row.filePath);
+        const outside = this.bindings()?.playsHere && playsInApp(row.filePath);
         return {
             items: [
                 ...(outside
@@ -147,7 +144,7 @@ export class VodDiskActionsService {
                     labelKey: 'PORTALS.DETAIL.DISK.REMOVE',
                     icon: 'delete_outline',
                     tone: 'danger',
-                    tooltip: onPhone ? undefined : row.filePath,
+                    tooltip: row.filePath,
                     disabled: busy,
                     testId: 'vod-menu-remove-from-disk',
                 },

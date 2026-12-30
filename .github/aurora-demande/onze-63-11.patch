@@ -1,0 +1,13 @@
+diff --git a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/JsonFile.java b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/JsonFile.java
+index ed379d9b6..f4f93eea6 100644
+--- a/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/JsonFile.java
++++ b/mobile-shell/android/backend/src/main/java/fr/aurora/telephone/backend/JsonFile.java
+@@ -31,7 +31,7 @@ final class JsonFile {
+                 out.write(Json.write(value).getBytes(StandardCharsets.UTF_8));
+                 out.getFD().sync();
+             }
+-            Files.move(written.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
++            if (value.isEmpty()) Files.move(written.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+         } catch (IOException e) {
+             written.delete();
+             throw e;

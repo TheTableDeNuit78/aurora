@@ -370,25 +370,20 @@
                         <mat-icon aria-hidden="true" svgIcon="play_arrow" />
                         <span>{{ 'DOWNLOADS.PLAY' | translate }}</span>
                     </button>
-                    @if (!onPhone) {
-                        <button
-                            mat-menu-item
-                            type="button"
-                            [disabled]="isPending(entity.item)"
-                            [attr.aria-label]="
-                                ('DOWNLOADS.REVEAL' | translate) +
-                                ': ' +
-                                entity.item.title
-                            "
-                            (click)="emitAction('reveal', entity.item)"
-                        >
-                            <mat-icon
-                                aria-hidden="true"
-                                svgIcon="folder_open"
-                            />
-                            <span>{{ 'DOWNLOADS.REVEAL' | translate }}</span>
-                        </button>
-                    }
+                    <button
+                        mat-menu-item
+                        type="button"
+                        [disabled]="isPending(entity.item)"
+                        [attr.aria-label]="
+                            ('DOWNLOADS.REVEAL' | translate) +
+                            ': ' +
+                            entity.item.title
+                        "
+                        (click)="emitAction('reveal', entity.item)"
+                    >
+                        <mat-icon aria-hidden="true" svgIcon="folder_open" />
+                        <span>{{ 'DOWNLOADS.REVEAL' | translate }}</span>
+                    </button>
                     @if (canRelocate()) {
                         <button
                             mat-menu-item
