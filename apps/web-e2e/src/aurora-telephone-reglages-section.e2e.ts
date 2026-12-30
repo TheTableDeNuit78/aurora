@@ -301,23 +301,26 @@ test.describe('au téléphone tenu debout', () => {
             .nth(4)
             .evaluate((e) => e.scrollIntoView({ block: 'center' }));
         await image(page, 'titres-masques-telephone');
-        expect(
-            await masques.evaluate((carte) => {
-                const bord = carte.getBoundingClientRect().right;
-                return [
-                    ...carte.querySelectorAll(
-                        '[data-test-id="hidden-title-row"], [data-test-id="hidden-title-row"] > *'
-                    ),
-                ]
-                    .filter(
-                        (e) =>
-                            e.getBoundingClientRect().right > bord ||
-                            e.scrollWidth > e.clientWidth
-                    )
-                    .map((e) => e.textContent?.trim());
-            }),
-            'coupés par la boîte, ou finis par « … »'
-        ).toEqual([]);
+        await expect
+            .poll(
+                () =>
+                    masques.evaluate((carte) => {
+                        const bord = carte.getBoundingClientRect().right;
+                        return [
+                            ...carte.querySelectorAll(
+                                '[data-test-id="hidden-title-row"], [data-test-id="hidden-title-row"] > *'
+                            ),
+                        ]
+                            .filter(
+                                (e) =>
+                                    e.getBoundingClientRect().right > bord ||
+                                    e.scrollWidth > e.clientWidth
+                            )
+                            .map((e) => e.textContent?.trim());
+                    }),
+                'coupés par la boîte, ou finis par « … »'
+            )
+            .toEqual([]);
         await lignes.first().getByTestId('hidden-title-show').tap();
         await expect(masques.getByTestId('hidden-titles-count')).toHaveText(
             '12 titre(s) masqué(s)'

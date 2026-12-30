@@ -163,7 +163,8 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
         background: rgba(20, 20, 28, 0.96);
     }
 
-    .live-player-phone__back:focus-visible {
+    .live-player-phone__back:focus-visible,
+    .live-player-phone__programme:focus-visible {
         outline: 2px solid #eeeef2;
         outline-offset: 2px;
     }
@@ -227,11 +228,6 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
 
     .live-player-phone__top--hidden .live-player-phone__programme {
         pointer-events: none;
-    }
-
-    .live-player-phone__programme:focus-visible {
-        outline: 2px solid #eeeef2;
-        outline-offset: 2px;
     }
 
     .live-player-phone__now,
