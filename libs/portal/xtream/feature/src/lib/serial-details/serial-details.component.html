@@ -215,28 +215,6 @@
                                     testId="series-quick-start"
                                     (pressed)="playQuickStartEpisode()"
                                 />
-                                <!-- Hugo, 29 Dec 2026 at 16:27: the episode
-                                     « Lire » plays, in VLC or another player. -->
-                                @if (menu.otherPlayer.available) {
-                                    <app-detail-action-button
-                                        variant="secondary"
-                                        icon="open_in_new"
-                                        [label]="
-                                            'PORTALS.DETAIL.OTHER_PLAYER'
-                                                | translate
-                                        "
-                                        [ariaLabel]="
-                                            'PORTALS.DETAIL.OTHER_PLAYER_OPEN'
-                                                | translate
-                                        "
-                                        [disabled]="
-                                            primary.disabled ||
-                                            menu.otherPlayer.opening()
-                                        "
-                                        testId="series-other-player"
-                                        (pressed)="menu.openInOtherPlayer()"
-                                    />
-                                }
                                 <!-- Hugo, 1 Dec. 2026 at 14:08: « je peux pas
                                      caste la serie je n'ai pas le bouton » —
                                      « Sur la télé » in sight, as on a film's

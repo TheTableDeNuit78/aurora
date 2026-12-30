@@ -31,7 +31,6 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { injectFilmAhead } from '@iptvnator/ui/playback';
 import { AccountFullCheckService } from '../account-full/account-full-check.service';
-import { OtherPlayerService } from '../other-player/other-player.service';
 import {
     createExternalLaunchOwner,
     startRouteOwnedPlayback,
@@ -80,7 +79,6 @@ export class VodDetailsPlaybackService {
     private readonly xtreamStore = inject(XtreamStore);
     private readonly positionsAhead = inject(XtreamPositionsAhead);
     private readonly accountFull = inject(AccountFullCheckService);
-    private readonly otherPlayer = inject(OtherPlayerService);
     private readonly playbackPositions = inject(PORTAL_PLAYBACK_POSITIONS);
     /**
      * Read only for {@link matchedExternalPlayback}, which « Sur la télé »
@@ -209,28 +207,6 @@ export class VodDetailsPlaybackService {
     async resumeVod(vodItem: XtreamVodDetails | null): Promise<boolean> {
         const playback = this.buildVodPlayback(vodItem, true);
         return playback ? await this.startPlayback(playback) : false;
-    }
-
-    /**
-     * « Lire dans un autre lecteur »: the route copy, from where it was left,
-     * under the sheet's name. Held like any start while a reset is writing.
-     */
-    async openInOtherPlayer(
-        vodItem: XtreamVodDetails | null
-    ): Promise<boolean> {
-        if (this.startBlocked()) return false;
-        const playback = this.buildVodPlayback(
-            vodItem,
-            this.hasPlaybackPosition()
-        );
-        if (!playback) return false;
-        return startRouteOwnedPlayback(this.externalLaunchOwner, (isCurrent) =>
-            this.otherPlayer.open(
-                this.xtreamStore.currentPlaylist(),
-                this.titled(playback),
-                isCurrent
-            )
-        );
     }
 
     /** The start is under way from here, until `playLocalCopy` takes it over. */

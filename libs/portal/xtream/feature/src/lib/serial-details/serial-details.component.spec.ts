@@ -63,7 +63,6 @@ function quickStartTooltip(
 
 describe('SerialDetailsComponent', () => {
     let fixture: ComponentFixture<SerialDetailsComponent>;
-    const app = globalThis as { AuroraPhone?: unknown };
     const stubs = createSerialDetailsStubs();
     const {
         selectedItem,
@@ -90,7 +89,6 @@ describe('SerialDetailsComponent', () => {
     afterEach(() => {
         window.history.replaceState({}, '', window.location.href);
         fixture?.destroy();
-        delete app.AuroraPhone;
     });
 
     /** What the app's own player plays. */
@@ -533,15 +531,16 @@ describe('SerialDetailsComponent', () => {
 
     // Hugo, 1 Dec. 2026 at 14:08: « je peux pas caste la serie je n'ai pas
     // le bouton » ; 14:09: « Faudrzit mettre le bouton sur le lecteur ».
-    it('« Sur la télé » and the phone’s « Autre lecteur » beside « Lire » send the episode « Lire » plays, the player’s sends the one playing — and none shows without a TV or the phone', async () => {
-        const button = (testId: string): HTMLButtonElement | null =>
-            fixture.nativeElement.querySelector(`[data-testid="${testId}"]`);
+    it('« Sur la télé » beside « Lire » sends the episode « Lire » plays, the player’s sends the one playing — and neither shows without a TV', async () => {
         fixture.detectChanges();
         await fixture.whenStable();
         fixture.detectChanges();
-        // No TV in this build (the web page), nor the phone: no button.
-        expect(button('series-send-to-tv')).toBeNull();
-        expect(button('series-other-player')).toBeNull();
+        // No TV in this build (the web page): no button.
+        expect(
+            fixture.nativeElement.querySelector(
+                '[data-testid="series-send-to-tv"]'
+            )
+        ).toBeNull();
 
         // Leaving the sheet empties the store's item: a fresh one, as in beforeEach.
         fixture.destroy();
@@ -557,25 +556,23 @@ describe('SerialDetailsComponent', () => {
                 },
             },
         ]);
-        app.AuroraPhone = { tell: jest.fn() };
         fixture = TestBed.createComponent(SerialDetailsComponent);
         fixture.detectChanges();
         await fixture.whenStable();
         fixture.detectChanges();
-        const { injector } = fixture.debugElement;
-        const openElsewhere = jest
-            .spyOn(injector.get(SerialDetailsMenuService), 'openInOtherPlayer')
-            .mockResolvedValue(true);
-        expect(button('series-other-player')?.disabled).toBe(false);
-        button('series-other-player')?.click();
-        expect(openElsewhere).toHaveBeenCalledTimes(1);
-        delete app.AuroraPhone;
         const cast = jest
-            .spyOn(injector.get(SerialDetailsTvCastService), 'castEpisode')
+            .spyOn(
+                fixture.debugElement.injector.get(SerialDetailsTvCastService),
+                'castEpisode'
+            )
             .mockResolvedValue(true);
 
-        expect(button('series-send-to-tv')).not.toBeNull();
-        button('series-send-to-tv')?.click();
+        const button: HTMLButtonElement | null =
+            fixture.nativeElement.querySelector(
+                '[data-testid="series-send-to-tv"]'
+            );
+        expect(button).not.toBeNull();
+        button?.click();
         expect(cast).toHaveBeenCalledTimes(1);
         expect(cast).toHaveBeenLastCalledWith(
             expect.objectContaining({ id: '1001' })
