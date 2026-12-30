@@ -689,6 +689,22 @@ describe('warmPlayerChunk', () => {
         );
     });
 
+    // 5-FILMS-1ER-CLIC-PROFIL-NEUF-F7: a line of the column in a file of its
+    // own came after the list at the first click of every launch, its file
+    // loaded ahead or not: a deferred block asks `import()` again.
+    it('loads the lines of the column at rest, which never defers them again', () => {
+        const read = (file: string) =>
+            readFileSync(join(__dirname, file), 'utf8');
+        expect(read('workspace-shell.component.ts')).toMatch(
+            /\n {8}warmPlayerChunk\(router, loadColumnLines\);/
+        );
+        expect(
+            read(
+                '../workspace-context-panel/workspace-context-panel.component.html'
+            )
+        ).not.toContain('@defer');
+    });
+
     // The mobile app, 4.76. Without its showcase there, Films would push its
     // title and its cards down.
     it('gets nothing ready on a phone hot or short of battery, but the showcase', () => {

@@ -209,6 +209,20 @@ const BODY = `
     } while (answers[answers.length - 1] > 0 && answers.length < 6);
     out.titlesAnswers = answers;
     out.titlesBoth = [titlesOf(first), titlesOf(second)];
+
+    // 9. DEFAUT-TELEPHONE-CHAINE-MASQUEE-AU-PC-RESTE-F1: the titles hidden by
+    // hand, the versions chosen and the searches waited for, the same way.
+    out.own = [
+        ['hiddenTitles', [{ type: 'vod', name: 'Dune', at: 5 }, { type: 'live', name: 'FR - TF1', at: 10 }], [{ off: 'live', name: 'FR - TF1', at: 20 }]],
+        ['liveVersions', [['fr|tf1', 'hd'], { channel: 'fr|tf1', at: 10 }], [['fr|tf1', '4k'], { channel: 'fr|tf1', at: 20 }]],
+        ['waitedSearches', [{ term: 'dune', playlistId: A, since: 10 }], [{ gone: 'dune', playlistId: A, at: 20 }]],
+    ].map(([name, mine, their]) => {
+        const sqlite = open();
+        lists.keepBackupLists(sqlite, { [name]: JSON.stringify(mine) });
+        sqlite.exec('DELETE FROM backup_outbox');
+        const { applied } = counts(restore.applyBackupItems(sqlite, [{ kind: 'setting', key: 'lists.' + name, at: Date.now(), value: { json: JSON.stringify(JSON.stringify(their)) } }]));
+        return { applied, kept: JSON.parse(lists.readBackupLists(sqlite)[name]), marks: marksOf(sqlite) };
+    });
 `;
 
 interface Counts {
@@ -256,6 +270,7 @@ interface MergeOut {
     titlesNewPc: string[];
     titlesAnswers: number[];
     titlesBoth: string[][];
+    own: { applied: number; kept: unknown[]; marks: string[] }[];
 }
 
 const mark = (title: string, second: number) =>
@@ -330,7 +345,11 @@ describe('the titles taken off the Home page, merged between two PCs (3R-FIREBAS
             list.filter((m) => m.startsWith('["shared"')).sort();
         expect(shared(out.oneList)).toEqual(shared(out.twoList));
         expect(shared(out.oneList)).toEqual(
-            [mark('movie:1', 10), mark('movie:2', 30), mark('series:3', 40)].sort()
+            [
+                mark('movie:1', 10),
+                mark('movie:2', 30),
+                mark('series:3', 40),
+            ].sort()
         );
         expect(out.oneList).toContain('dev-one');
         expect(out.twoList).toContain('dev-two');
@@ -348,6 +367,31 @@ describe('the titles taken off the Home page, merged between two PCs (3R-FIREBAS
             { applied: 0, unchanged: 1, titles: ['2', '1'], marks },
         ]);
         expect(out.titlesNewPc).toEqual(['1']);
+    });
+
+    // Before, a PC with a list of its own kept it whole (T3).
+    it('takes the other PC’s last gesture on a title hidden, a version chosen or a search waited for', () => {
+        expect(out.own).toEqual([
+            {
+                applied: 1,
+                kept: [
+                    { type: 'vod', name: 'Dune', at: 5 },
+                    { off: 'live', name: 'FR - TF1', at: 20 },
+                ],
+                // The other PC has no « Dune »: this list leaves again.
+                marks: ['lists.hiddenTitles'],
+            },
+            {
+                applied: 1,
+                kept: [['fr|tf1', '4k'], { channel: 'fr|tf1', at: 20 }],
+                marks: [],
+            },
+            {
+                applied: 1,
+                kept: [{ gone: 'dune', playlistId: 'acc-1', at: 20 }],
+                marks: [],
+            },
+        ]);
     });
 
     it('two PCs end with the same lists of titles, and stop answering each other', () => {

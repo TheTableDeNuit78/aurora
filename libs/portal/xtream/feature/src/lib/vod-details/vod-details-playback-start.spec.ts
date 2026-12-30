@@ -200,6 +200,15 @@ describe('VodDetailsPlaybackService — the start handoff', () => {
         // asked for, once, before the player that takes it is drawn.
         expect(drawnThen).toEqual([null]);
         expect(startFilm.mock.calls[0][0]).toBe(service.inlinePlayback());
+
+        // 5-EPISODE-VOISIN-DEMANDE-APRES-LE-DESSIN-F2: another copy takes the
+        // place of the one its player reads.
+        expect(startFilm.mock.calls[0][3]).toBeUndefined();
+        await service.startResolvedPlayback({
+            streamUrl: 'https://example.com/three.mkv',
+            title: 'Example Movie',
+        });
+        expect(startFilm.mock.calls[1][3]).toBe('https://example.com/two.mkv');
     });
 
     it.each([true, false])(

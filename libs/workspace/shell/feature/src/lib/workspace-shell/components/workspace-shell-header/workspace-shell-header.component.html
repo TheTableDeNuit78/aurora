@@ -154,7 +154,7 @@
     <!-- An account at work, its pages left free (idea 111), in Settings
          too: the import's ring opens the loading screen; an update in place
          has no number, its ring only turns. -->
-    @if (shownWorkRing(); as ring) {
+    @if (workRing(); as ring) {
         @if (ring.percent !== null) {
             <button
                 type="button"

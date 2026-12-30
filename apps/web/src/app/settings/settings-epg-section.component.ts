@@ -30,6 +30,7 @@ import {
 } from '@iptvnator/ui/components/radio-group';
 import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
 import { SettingChangedDirective } from './setting-changed.directive';
+import { touchPhone } from '@iptvnator/workspace/shell/util';
 
 @Component({
     selector: 'app-settings-epg-section',
@@ -57,6 +58,8 @@ import { SettingChangedDirective } from './setting-changed.directive';
 })
 export class SettingsEpgSectionComponent {
     readonly form = input.required<FormGroup>();
+    /** A phone held upright: the guide's view has nothing to change there. */
+    readonly phone = touchPhone();
 
     constructor() {
         // Parent patches (Discard, backup import) change the form outside

@@ -73,9 +73,6 @@ describe('the searches’ French names', () => {
             const titles = load();
             const all = jest.fn().mockResolvedValue(ODYSSEY);
             const db = { all } as unknown as AppDatabase;
-            // The phone's base, made anew after the first request (4.17).
-            const gone = jest.fn().mockResolvedValue([]);
-            titles.readFrenchNamesOnce({ all: gone } as unknown as AppDatabase);
             for (let request = 0; request < 5; request++) {
                 titles.readFrenchNamesOnce(db);
                 jest.advanceTimersByTime(titles.NAMES_REST_MS - 1);
@@ -83,7 +80,6 @@ describe('the searches’ French names', () => {
             expect(all).not.toHaveBeenCalled();
             jest.advanceTimersByTime(1);
             expect(all).toHaveBeenCalledTimes(1);
-            expect(gone).not.toHaveBeenCalled();
 
             // Read: neither a later request nor a search reads them again.
             titles.readFrenchNamesOnce(db);

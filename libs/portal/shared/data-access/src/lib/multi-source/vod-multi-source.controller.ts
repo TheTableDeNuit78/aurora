@@ -41,6 +41,8 @@ export class VodMultiSourceController {
 
     readonly matchKind = this._matchKind.asReadonly();
     readonly activeSourceId = this._activeSourceId.asReadonly();
+    /** Known before its row: the pin is read ahead of the discovery. */
+    readonly pinnedSourceId = this._pinnedSourceId.asReadonly();
 
     /** Every known source, decorated with live session state. */
     readonly sources = computed<VodSourceDescriptor[]>(() => {

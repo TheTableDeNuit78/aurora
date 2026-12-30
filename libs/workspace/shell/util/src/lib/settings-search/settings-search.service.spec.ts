@@ -222,9 +222,33 @@ describe('SettingsSearchService', () => {
             );
         });
 
+        // The mobile app, 4.43 (Hugo, 23 Dec 2026 at 23:30: « je valide »).
+        it('offers « Nouveautés » in the phone app too, with what it costs there', () => {
+            fakeDevice(true);
+            const app = globalThis as { AuroraPhone?: unknown };
+            app.AuroraPhone = { tell: jest.fn() };
+            try {
+                const { service } = setup({}, FRENCH);
+                expect(service.capabilities().desktop).toBe(false);
+                expect(
+                    service
+                        .search('nouveautés')
+                        .find(
+                            ({ entry }) => entry.id === 'xtream-update-period'
+                        )
+                ).toMatchObject({
+                    label: 'Nouveautés',
+                    description:
+                        'SETTINGS.XTREAM_UPDATE_PERIOD_DESCRIPTION_PHONE',
+                });
+            } finally {
+                delete app.AuroraPhone;
+            }
+        });
+
         it('offers no Backup row on a phone held upright, and names « Serveur » « Connexion au PC »', () => {
             fakeDevice(true);
-            const { service } = setup({}, FRENCH);
+            const { service } = setup({ supportsProviderEpg: true }, FRENCH);
 
             expect(service.capabilities()['pc-layout']).toBe(false);
             expect(service.visibleSections().map(({ id }) => id)).toEqual(
@@ -249,6 +273,13 @@ describe('SettingsSearchService', () => {
                 ])
             );
             expect(ids(service.search('mute'))).toEqual([]);
+            // 4.54: neither the guide's view nor the episode rail.
+            const shown = service.visibleEntries().map(({ id }) => id);
+            expect(shown).toEqual(
+                expect.arrayContaining(['epg-offset', 'player-up-next-card'])
+            );
+            for (const id of ['epg-view-mode', 'player-up-next-rail'])
+                expect(shown).not.toContain(id);
             const server = service
                 .search('server')
                 .find(({ entry }) => entry.id === 'source-server');
@@ -321,6 +352,9 @@ describe('SettingsSearchService', () => {
             expect(ids(service.search('mute'))).toEqual([
                 'subtitles-when-muted',
             ]);
+            expect(service.visibleEntries().map(({ id }) => id)).toEqual(
+                expect.arrayContaining(['player-up-next-rail'])
+            );
             const server = service
                 .search('server')
                 .find(({ entry }) => entry.id === 'source-server');

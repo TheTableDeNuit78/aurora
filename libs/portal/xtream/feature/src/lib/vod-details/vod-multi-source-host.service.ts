@@ -54,6 +54,7 @@ import {
     type ResolvedPortalPlayback,
     type VodSourceCandidate,
     type VodSourceDescriptor,
+    type VodSourcePin,
 } from '@iptvnator/shared/interfaces';
 
 /**
@@ -136,6 +137,8 @@ export class VodMultiSourceHostService {
     private routeFactsKey: string | null = null;
     /** Resolves once the discovery on the way has published its sources. */
     private loadInFlight: Promise<void> | null = null;
+    /** Its first step alone: the pin, all that « Play » needs without one. */
+    private pinInFlight: Promise<VodSourcePin | null> | null = null;
 
     /** True while `session`/`switch` still describe the operation in flight. */
     private isCurrentSwitch(session: number, attempt: number): boolean {
@@ -298,6 +301,7 @@ export class VodMultiSourceHostService {
             this._previousSourceId.set(null);
         }
         this.pinKeys = pinKeysFor(movie);
+        this.pinInFlight = null;
 
         if (!this.discovery.isAvailable) {
             return;
@@ -309,7 +313,8 @@ export class VodMultiSourceHostService {
         await runDiscovery({
             controller: this.controller,
             isCurrent: () => token === this.discoveryToken,
-            readPin: () => readPin(this.pins, this.pinKeys.lookup),
+            readPin: () =>
+                (this.pinInFlight = readPin(this.pins, this.pinKeys.lookup)),
             applyPin: (pin) => {
                 this.controller.setPinnedSource(pinnedSourceIdOf(pin));
                 // Where it was found is the only ambiguous key an unpin may
@@ -387,6 +392,7 @@ export class VodMultiSourceHostService {
         const attempt = ++this.switchToken;
         return startPinnedSource({
             controller: this.controller,
+            pinInFlight: this.pinInFlight,
             loadInFlight: this.loadInFlight,
             pinnedSourceId: () =>
                 options.replacePlaying

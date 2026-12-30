@@ -1,130 +1,80 @@
 {
- "source": "9da066f85bfd3ab9e0cd995e6167e44f1da27193",
+ "source": "7e4b294a0cf4cd7d145454927d7b77584812ef74",
  "lots": [
   "commit",
-  "phone-worker.spec.ts",
-  "tmdb-card-titles.french-names.spec.ts",
-  "database-file-guard.spec.ts",
-  "fausses.cjs"
+  "petits.json",
+  "mesure-e2e.json"
  ],
- "base": "991bf9655fb3996d8acd55e78024ce9b95739b12",
+ "base": "a78c83a17faf2076ffeac75deee783af418c626a",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/f3-gestes-2-normal-1.e2e.ts",
+   "sorte": "electron",
+   "telephone": true,
+   "machine": 1,
+   "images": [
+    "sonde-mesures.png",
+    "gestes-planche.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f3-gestes-2-normal-2.e2e.ts",
+   "sorte": "electron",
+   "telephone": true,
+   "machine": 2,
+   "images": [
+    "sonde-mesures.png",
+    "gestes-planche.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f3-gestes-2-normal-3.e2e.ts",
+   "sorte": "electron",
+   "telephone": true,
+   "machine": 3,
+   "images": [
+    "sonde-mesures.png",
+    "gestes-planche.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f3-gestes-2-normal-4.e2e.ts",
+   "sorte": "electron",
+   "telephone": true,
+   "machine": 4,
+   "images": [
+    "sonde-mesures.png",
+    "gestes-planche.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f3-gestes-2-normal-5.e2e.ts",
+   "sorte": "electron",
+   "telephone": true,
+   "machine": 5,
+   "images": [
+    "sonde-mesures.png",
+    "gestes-planche.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f3-gestes-2-normal-6.e2e.ts",
+   "sorte": "electron",
+   "telephone": true,
+   "machine": 6,
+   "images": [
+    "sonde-mesures.png",
+    "gestes-planche.png"
+   ]
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/database/operations/tmdb-card-titles-recent.spec.ts",
-   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.french-names.spec.ts",
-   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.heard-abroad.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.namesakes.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.operations.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.original.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.posters.sqlite.spec.ts",
-   "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts",
-   "libs/services/src/lib/phone-database.spec.ts",
-   "libs/shared/database/src/lib/connection-migrations.spec.ts",
-   "libs/shared/database/src/lib/connection-observer.spec.ts",
-   "libs/shared/database/src/lib/connection-upgrades.spec.ts",
-   "libs/shared/database/src/lib/connection.spec.ts",
-   "libs/shared/database/src/lib/database-check.spec.ts",
-   "libs/shared/database/src/lib/database-file-guard.spec.ts",
-   "libs/shared/database/src/lib/database-open-guard.spec.ts",
-   "libs/shared/database/src/lib/database-update-copy.spec.ts",
-   "libs/shared/database/src/lib/download-schema.spec.ts"
+   "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.bar-mark.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "base417-1",
-    "specs": [
-     "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts"
-    ],
-    "tombe": "makes a damaged base anew, once in the life of a page",
-    "dit": "une base abimee le reste"
-   },
-   {
-    "id": "base417-2",
-    "specs": [
-     "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts"
-    ],
-    "tombe": "makes a damaged base anew, once in the life of a page",
-    "dit": "refaite encore et encore"
-   },
-   {
-    "id": "base417-3",
-    "specs": [
-     "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts"
-    ],
-    "tombe": "makes a damaged base anew, once in the life of a page",
-    "dit": "une app d avant ne dit plus pourquoi"
-   },
-   {
-    "id": "base417-4",
-    "specs": [
-     "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts"
-    ],
-    "tombe": "takes again, whole, the lists a damage stopped",
-    "dit": "les listes en route ne repartent pas"
-   },
-   {
-    "id": "base417-5",
-    "specs": [
-     "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts"
-    ],
-    "tombe": "takes again, whole, the lists a damage stopped",
-    "dit": "ce qui avait commence ecrit dans la neuve"
-   },
-   {
-    "id": "base417-6",
-    "specs": [
-     "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts"
-    ],
-    "tombe": "updates a base whatever it holds twice",
-    "dit": "refaite sur un disque plein"
-   },
-   {
-    "id": "base417-7",
-    "specs": [
-     "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts"
-    ],
-    "tombe": "updates a base whatever it holds twice",
-    "dit": "une mise a jour ratee passe pour faite"
-   },
-   {
-    "id": "base417-8",
-    "specs": [
-     "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts"
-    ],
-    "tombe": "updates a base whatever it holds twice",
-    "dit": "une etape ratee ne se compte plus"
-   },
-   {
-    "id": "base417-9",
-    "specs": [
-     "libs/shared/database/src/lib/database-file-guard.spec.ts"
-    ],
-    "tombe": "never sets aside a busy, locked, full or read-only base",
-    "dit": "un disque plein pris pour autre chose"
-   },
-   {
-    "id": "base417-10",
-    "specs": [
-     "apps/electron-backend/src/app/database/operations/tmdb-card-titles.french-names.spec.ts"
-    ],
-    "tombe": "wait for the base to rest",
-    "dit": "les noms lus dans l ancienne base"
-   }
-  ],
-  "formes": [
-   "apps/electron-backend/src/app/database/operations/tmdb-card-french-names.ts",
-   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.french-names.spec.ts",
-   "apps/electron-backend/src/app/workers/phone/phone-base-ask.ts",
-   "apps/electron-backend/src/app/workers/phone/phone-worker-connection.ts",
-   "apps/electron-backend/src/app/workers/phone/phone-worker.spec.ts",
-   "apps/electron-backend/src/app/workers/phone/phone-worker.ts",
-   "libs/shared/database/src/lib/connection.ts",
-   "libs/shared/database/src/lib/database-file-guard.spec.ts",
-   "libs/shared/database/src/lib/database-file-guard.ts",
-   "libs/shared/database/src/lib/schema-whole.ts"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }
