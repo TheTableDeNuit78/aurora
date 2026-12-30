@@ -14,6 +14,7 @@ public class Prefs {
     public static final String KEY_SMALL_WINDOW = "smallWindowAuto";
     public static final String KEY_NEXT_APP_OFFER = "nextAppOffer";
     public static final String KEY_WIFI_ONLY = "wifiOnly";
+    public static final String KEY_WIFI_LOST_AT = "wifiLostAt";
 
     private final SharedPreferences prefs;
 
@@ -74,6 +75,15 @@ public class Prefs {
         prefs.edit().putBoolean(KEY_WIFI_ONLY, value).apply();
     }
 
+    /** When the Wi-Fi last left while Aurora was on the screen (the clock of the phone, in ms); 0: never. */
+    public long wifiLostAt() {
+        return prefs.getLong(KEY_WIFI_LOST_AT, 0);
+    }
+
+    public void setWifiLostAt(long when) {
+        prefs.edit().putLong(KEY_WIFI_LOST_AT, when).apply();
+    }
+
     /** When a newer app may be offered again (the clock of the phone, in ms); 0: at once. */
     public long nextAppOffer() {
         return prefs.getLong(KEY_NEXT_APP_OFFER, 0);
@@ -86,7 +96,7 @@ public class Prefs {
     /** « Effacer les données »: as on the first day, but for the port, which is no setting. */
     public void reset() {
         prefs.edit().remove(KEY_PROMPT_ON_ERROR).remove(KEY_EXTERNAL_PLAYER).remove(KEY_SMALL_WINDOW)
-            .remove(KEY_WIFI_ONLY).remove(KEY_DEBUG).apply();
+            .remove(KEY_WIFI_ONLY).remove(KEY_WIFI_LOST_AT).remove(KEY_DEBUG).apply();
     }
 
     /** Remote debugging of the WebView (chrome://inspect over ADB). */

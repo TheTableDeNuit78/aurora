@@ -3,7 +3,10 @@ import { signal, untracked } from '@angular/core';
 export interface ControlsFeedbackView {
     readonly icon?: string;
     readonly label: string;
-    /** Smaller, beside the label: how far a slide goes. */
+    /**
+     * Smaller, beside the label: how far a slide goes. With an icon, what is
+     * on the channel it aims at; empty when that is not known.
+     */
     readonly detail?: string;
     readonly key: number;
     /** It takes the place of one still on screen: it does not fade in. */

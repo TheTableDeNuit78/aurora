@@ -5,6 +5,7 @@ import {
     DestroyRef,
     ElementRef,
     inject,
+    InjectionToken,
     Signal,
     untracked,
 } from '@angular/core';
@@ -27,6 +28,15 @@ export const GRID_VISIBLE_MARGIN_ROWS = 1;
  * every tile of the grid checked again, and a PC keeps them all.
  */
 export const TILE_PASSING_GAP_MS = 100;
+
+/**
+ * What scrolls around a grid laid out whole in a longer page (the favourites'
+ * « Tout »): without it, the grid is read as its own scroller, and every tile
+ * of such a page counts as on screen.
+ */
+export const GRID_PAGE_SCROLLER = new InjectionToken<HTMLElement | null>(
+    'GRID_PAGE_SCROLLER'
+);
 
 /**
  * Tells which items of the grid are on screen (C88 A: the programme on air on
@@ -105,6 +115,7 @@ export function watchGridVisibleItems<T extends object>(
     passing?: (visible: readonly T[]) => void
 ): GridVisibleItemsWatch {
     const host: HTMLElement = inject(ElementRef).nativeElement;
+    const scroller = inject(GRID_PAGE_SCROLLER, { optional: true }) ?? host;
     const destroyRef = inject(DestroyRef);
     // `active` also reads the tiles' programmes: one arriving lays nothing
     // out anew, so it neither reads the grid nor puts the wait back.
@@ -130,14 +141,14 @@ export function watchGridVisibleItems<T extends object>(
         const grid = host.querySelector<HTMLElement>(
             ':scope > .grid-list__grid'
         );
-        return grid ? measureGridGeometry(host, grid) : null;
+        return grid ? measureGridGeometry(scroller, grid) : null;
     };
     const sliceOf = (rows: GridGeometry): readonly T[] => {
         const list = untracked(items);
         const { start, end } = computeGridWindow(
             list.length,
             rows,
-            host.scrollTop,
+            scroller.scrollTop,
             GRID_VISIBLE_MARGIN_ROWS
         );
         return list.slice(start, end);
@@ -189,7 +200,7 @@ export function watchGridVisibleItems<T extends object>(
         if (freshPending) schedule();
     };
 
-    host.addEventListener('scroll', moved, { passive: true });
+    scroller.addEventListener('scroll', moved, { passive: true });
     const resizeObserver =
         typeof ResizeObserver === 'undefined'
             ? null
@@ -197,10 +208,10 @@ export function watchGridVisibleItems<T extends object>(
                   geometry = null;
                   moved();
               });
-    resizeObserver?.observe(host);
+    resizeObserver?.observe(scroller);
     destroyRef.onDestroy(() => {
         clearTimeout(timer);
-        host.removeEventListener('scroll', moved);
+        scroller.removeEventListener('scroll', moved);
         resizeObserver?.disconnect();
         if (last && untracked(isOn)) report([]);
     });

@@ -1,3 +1,4 @@
+import { NgComponentOutlet } from '@angular/common';
 import {
     Type,
     Component,
@@ -43,10 +44,9 @@ import {
     MenuItemRadioDirective,
 } from '@iptvnator/ui/components';
 import { DIALOG_CLOSES_AT_ONCE } from '@iptvnator/ui/components/dialog-size';
-import { ContextForeignHiddenChipComponent } from './components/context-foreign-hidden-chip.component';
-import { ContextFrenchHiddenNoticeComponent } from './components/context-french-hidden-notice.component';
 import { WorkspaceContextCategoryViewComponent } from './components/workspace-context-category-view.component';
 import { WorkspaceContextErrorViewComponent } from './components/workspace-context-error-view.component';
+import { injectColumnLines } from './context-column-lines';
 import {
     categoryListRequest,
     EveryXtreamCategoryService,
@@ -90,14 +90,13 @@ interface WorkspaceCategoryLike {
 @Component({
     selector: 'app-workspace-context-panel',
     imports: [
-        ContextForeignHiddenChipComponent,
-        ContextFrenchHiddenNoticeComponent,
         MatIconButton,
         MatIcon,
         MatMenuModule,
         MatTooltip,
         MenuItemRadioCheckDirective,
         MenuItemRadioDirective,
+        NgComponentOutlet,
         TranslatePipe,
         WorkspaceContextCategoryViewComponent,
         WorkspaceContextErrorViewComponent,
@@ -253,6 +252,18 @@ export class WorkspaceContextPanelComponent {
                 ? categoryListRequest(this.context().playlistId, this.section())
                 : null
     );
+    /** That line and the notice of the French ones, in their own files. */
+    readonly columnLines = injectColumnLines(() => this.isXtreamCategories());
+    readonly lineInputs = computed(() => ({
+        provider: this.context().provider,
+        playlistId: this.context().playlistId,
+        section: this.section(),
+    }));
+    private readonly chooseCategories = () => void this.openManageCategories();
+    readonly foreignLineInputs = computed(() => ({
+        ...this.lineInputs(),
+        choose: this.chooseCategories,
+    }));
     /** The showcase's read of every category, the masked ones too. */
     private readonly xtreamCategoryTotalRequest = computed(() =>
         this.showcase() && this.isXtreamCategories() && this.xtreamDataSource

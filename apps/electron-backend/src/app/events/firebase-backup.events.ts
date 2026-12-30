@@ -54,6 +54,7 @@ import {
 } from '../services/firebase-backup/backup-settings-mirror';
 import { FirebaseRestClient } from '../services/firebase-backup/firebase-rest-client';
 import { FirebaseStreamClient } from '../services/firebase-backup/firebase-stream-client';
+import { pcLive } from '../services/pc-live';
 
 /** The backup's settings, in the app's own data folder. */
 export const FIREBASE_BACKUP_FILE = 'firebase-backup.json';
@@ -168,6 +169,8 @@ function backupService(): FirebaseBackupServiceWithFile | null {
         // start only.
         runner: {
             createListenClient: (project) => new FirebaseStreamClient(project),
+            // The mobile app, 5.1: and what each of his devices plays now.
+            live: pcLive.port,
         },
     });
     // 3R-FIREBASE-RELIRE-COMPTE-NEUF: an account added has its branches read
@@ -308,8 +311,8 @@ export function withFirebaseBackupBeforeQuit(
     }
     quitSend = backup;
     if (backup === null) return local;
-    if (local === null) return backup;
-    return Promise.all([local, backup]).then(() => undefined);
+    // The mobile app, 5.1: his phone knows the film closed with Aurora.
+    return Promise.all([local, backup, pcLive.leave()]).then(() => undefined);
 }
 
 /** The service stopped for good (the queue stays on the disk). */

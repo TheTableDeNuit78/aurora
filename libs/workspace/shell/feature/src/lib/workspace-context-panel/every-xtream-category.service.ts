@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import {
     type DbCategoryType,
+    type IXtreamDataSource,
     XTREAM_DATA_SOURCE,
     type XtreamCategoryFromDb,
 } from '@iptvnator/portal/xtream/data-access';
@@ -23,6 +24,8 @@ export interface CategoryListRequest {
     readonly key: string;
     readonly playlistId: string;
     readonly type: DbCategoryType;
+    /** Read from a phone's lists (`phoneListRequest`), not from the base. */
+    readonly phoneLists?: true;
 }
 
 interface EveryCategory {
@@ -51,6 +54,19 @@ export function categoryListRequest(
     const type = TYPES[section];
     return type ? { key: `${playlistId}\n${type}`, playlistId, type } : null;
 }
+
+/**
+ * The same list on a phone, which has no base: the lists it keeps, or its
+ * PC's (`pcCategoryLists`), alone say there which are hidden (4.64). Known
+ * under a key of its own: « Catégories (N) » counts what the others read.
+ */
+export const phoneListRequest = (
+    request: CategoryListRequest
+): CategoryListRequest => ({
+    ...request,
+    key: `${request.key}\nphone`,
+    phoneLists: true,
+});
 
 /**
  * 5-CATEGORIES-LIGNE-AUTRE-LANGUE-TARD-F3: every category of a list, the
@@ -100,34 +116,37 @@ export class EveryXtreamCategoryService {
      * nothing any more.
      */
     read(
-        { key, playlistId, type }: CategoryListRequest,
+        request: CategoryListRequest,
         shown: object
     ): Promise<readonly XtreamCategoryFromDb[]> {
+        const { key, playlistId, type } = request;
         const running = this.reads.get(key);
         if (running?.shown === shown) return running.categories;
         if (!this.dataSource) return Promise.reject(new Error('No catalog'));
         const isLast = () => this.reads.get(key)?.categories === categories;
-        const categories: Promise<readonly XtreamCategoryFromDb[]> =
-            this.dataSource
-                .getAllCategories(playlistId, type)
-                .then((rows) => {
-                    if (isLast()) {
-                        this.keep(key, { categories: rows, shown });
-                        // None: the base is being filled again.
-                        if (rows.length) {
-                            keepCount(
-                                this.totals,
-                                EVERY_COUNT_KEY,
-                                key,
-                                rows.length
-                            );
-                        }
+        const reading: Promise<readonly XtreamCategoryFromDb[]> =
+            request.phoneLists
+                ? phoneCategories(this.dataSource, request)
+                : this.dataSource.getAllCategories(playlistId, type);
+        const categories: Promise<readonly XtreamCategoryFromDb[]> = reading
+            .then((rows) => {
+                if (isLast()) {
+                    this.keep(key, { categories: rows, shown });
+                    // None: the base is being filled again.
+                    if (rows.length) {
+                        keepCount(
+                            this.totals,
+                            EVERY_COUNT_KEY,
+                            key,
+                            rows.length
+                        );
                     }
-                    return rows;
-                })
-                .finally(() => {
-                    if (isLast()) this.reads.delete(key);
-                });
+                }
+                return rows;
+            })
+            .finally(() => {
+                if (isLast()) this.reads.delete(key);
+            });
         this.reads.set(key, { shown, categories });
         return categories;
     }
@@ -217,6 +236,23 @@ function keepCount(
     } catch {
         /* Refused or full: kept until the app closes. */
     }
+}
+
+/** As the base's rows, the provider's number standing for their id. */
+async function phoneCategories(
+    dataSource: IXtreamDataSource,
+    { playlistId, type }: CategoryListRequest
+): Promise<readonly XtreamCategoryFromDb[]> {
+    const lists = await dataSource.pcCategoryLists?.();
+    const rows = (await lists?.read(playlistId, type)) ?? [];
+    return rows.map(({ xtreamId, name, hidden }) => ({
+        id: xtreamId,
+        xtream_id: xtreamId,
+        name,
+        hidden,
+        playlist_id: playlistId,
+        type,
+    }));
 }
 
 /** The counts of the last launch; none when they cannot be read. */

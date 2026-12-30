@@ -181,17 +181,21 @@ describe('DashboardHeroComponent title link (C120 1)', () => {
         expect(prefetch.mock.calls.map(([{ id }]) => id)).toEqual([42, '7']);
         expect(askPlace).not.toHaveBeenCalled();
         point('pointerenter', lire);
-        expect(askPlace.mock.calls).toEqual([['p1']]);
+        expect(askPlace.mock.calls).toEqual([
+            ['p1', { id: 42, pressed: false }],
+        ]);
         // The showcase turns: its next title comes under the same pointer,
         // which has its sheet prepared but asks the provider nothing.
         point('pointerleave', lire);
         point('pointerenter', reprendre);
         expect(prefetch).toHaveBeenCalledTimes(4);
         expect(askPlace).toHaveBeenCalledTimes(1);
-        // Pressed, both ask.
+        // Pressed, both ask, and name the film their click starts.
         point('pointerdown', reprendre);
-        expect(askPlace).toHaveBeenCalledTimes(2);
         point('pointerdown', lire);
-        expect(askPlace).toHaveBeenCalledTimes(3);
+        expect(askPlace.mock.calls.slice(1)).toEqual([
+            ['p1', { id: 43, pressed: true }],
+            ['p1', { id: 42, pressed: true }],
+        ]);
     });
 });

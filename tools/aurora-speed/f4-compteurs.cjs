@@ -58,6 +58,7 @@ async function compter(page, processus = true) {
         // L'heure de la page, celle de performance.now()
         quand: (de.Timestamp - de.NavigationStart) * 1000,
         fil: de.TaskDuration * 1000,
+        tas: Math.round(de.JSHeapUsedSize / 1e6),
         page: somme(/^renderer$/i),
         dessin: somme(/^gpu$/i),
         horloge,
@@ -73,6 +74,7 @@ function pourMille(avant, apres, r) {
         fil: auDixieme(un('fil')),
         tout: auDixieme(un('page') + un('dessin')),
         dessin: auDixieme(un('dessin')),
+        calme: avant.tas * 1000 + apres.tas,
         attente: r.perdu1000,
         longue: r.plusLongue,
         horloge: apres.horloge,

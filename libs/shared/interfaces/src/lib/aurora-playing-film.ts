@@ -103,3 +103,12 @@ export function parseTakenPcFilm(value: unknown): PhoneAppFilm | null {
         ? (film as PhoneAppFilm)
         : null;
 }
+
+/** The same film, its account by its other id: its sheet's address and state too. */
+export function withFilmAccount(film: PhoneAppFilm, id: string): PhoneAppFilm {
+    if (id === film.playlistId) return film;
+    const written = (text: string) => JSON.stringify(text).slice(1, -1);
+    return JSON.parse(
+        JSON.stringify(film).split(written(film.playlistId)).join(written(id))
+    );
+}

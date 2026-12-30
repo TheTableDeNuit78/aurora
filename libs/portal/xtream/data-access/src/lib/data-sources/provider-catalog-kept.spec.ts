@@ -1,7 +1,12 @@
 import { HttpTestingController } from '@angular/common/http/testing';
 import { signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { XTREAM_OPEN_CATALOGS } from '@iptvnator/services';
+import {
+    keepXtreamNewTitles,
+    readXtreamNewTitlesList,
+    XTREAM_OPEN_CATALOGS,
+} from '@iptvnator/services';
+import { observeActivityChanges } from '@iptvnator/services/activity-changes';
 import {
     keepPhoneSourcePin,
     phoneSourcePinsOf,
@@ -16,8 +21,17 @@ import {
     parseHeardFrench,
     PHONE_LISTENED_PREFIX,
     PC_CATALOG_FRENCH,
+    phoneListsHeldKey,
+    writtenAt,
+    type KeptHead,
     type Playlist,
+    type XtreamUpdatePeriod,
 } from '@iptvnator/shared/interfaces';
+import {
+    keepPhoneMovedPictures,
+    PHONE_MOVED_PICTURES,
+    phoneMovedPictures,
+} from '@iptvnator/shared/interfaces/moved-picture-sites';
 import { BehaviorSubject, first, firstValueFrom } from 'rxjs';
 import {
     IndexedDbPwaCatalogStore,
@@ -37,8 +51,21 @@ import {
     type FakeIndexedDb,
 } from './pwa-catalog.spec-helpers';
 import { isShownByHand } from './french-only-rows';
+import { markArrivalsDue, PHONE_ARRIVALS_DUE_KEY } from './provider-arrivals';
+import { HELD_BACK_MS } from './provider-catalog-due';
 import { PROVIDER_LISTS_DAY_MS, UNTOUCHED_MS } from './provider-catalog-kept';
 import { type PwaXtreamDataSource } from './pwa-xtream-data-source';
+
+/** The app's database (4.12), for a page whose app says it has one. */
+const mockBase = {
+    keepLists: jest.fn(),
+    stopLists: jest.fn(),
+    dbSetAppState: jest.fn(),
+    dbDeletePlaylist: jest.fn(),
+};
+jest.mock('@iptvnator/services/phone-database', () => ({
+    phoneDatabase: () => mockBase,
+}));
 
 // 3.39 — Hugo, 23 Dec 2026 at 02:26, on his phone: « quand je reviens
 // j'ai direct l'écran de chargement » ; 02:54: « C'est vraiment tout le
@@ -123,6 +150,11 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
 
     beforeEach(async () => {
         localStorage.clear();
+        // Searched today: only the test of 4.66 looks for these sites.
+        keepPhoneMovedPictures(localStorage, ACCOUNT, {
+            at: Date.now(),
+            sites: {},
+        });
         await prepareSourceConnection();
         apiService = { getStreams: jest.fn(), getCategories: jest.fn() };
         fake = fakeIndexedDb();
@@ -141,6 +173,7 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
         jest.useRealTimers();
         delete phone.AuroraPhone;
         delete (navigator as { connection?: unknown }).connection;
+        delete (globalThis as { fetch?: unknown }).fetch;
         await settle();
         http.verify();
         localStorage.clear();
@@ -562,6 +595,7 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
             ...given: Parameters<typeof providerGives>
         ) => {
             const { savedAt } = fake.records.get(HEAD) as { savedAt: number };
+            const rowsOf = writtenAt(fake.records.get(HEAD) as KeptHead);
             // The page counts its day once written, some ms after `savedAt`.
             jest.setSystemTime(savedAt + PROVIDER_LISTS_DAY_MS + 1_000);
             const first = fake.records.get(`${HEAD}:0`);
@@ -573,8 +607,13 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
             expect(
                 (fake.records.get(HEAD) as { savedAt: number }).savedAt
             ).toBeGreaterThan(savedAt);
+            const written = fake.records.get(`${HEAD}:0`) !== first;
+            // What the app's database goes by (4.12): their rows, not the day.
+            expect(
+                writtenAt(fake.records.get(HEAD) as KeptHead) !== rowsOf
+            ).toBe(written);
             return {
-                written: fake.records.get(`${HEAD}:0`) !== first,
+                written,
                 shown: mine.reloadCategories.mock.calls.length,
             };
         };
@@ -646,9 +685,20 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
         expect(apiService.getStreams).not.toHaveBeenCalled();
 
         jest.setSystemTime(Date.now() + PROVIDER_LISTS_DAY_MS);
+        // Its series came an hour before, a film watched in between: one
+        // update, for « Nouveautés » (4.68).
+        keepXtreamNewTitles(
+            localStorage,
+            [{ playlistId: ACCOUNT, movies: [], series: [9] }],
+            false,
+            Date.now() - 60 * 60_000
+        );
         document.dispatchEvent(new Event('visibilitychange'));
         await pass(UNTOUCHED_MS * 2);
         expect(await timed(movies())).toHaveLength(3);
+        expect(readXtreamNewTitlesList(localStorage)?.accounts).toEqual([
+            { playlistId: ACCOUNT, movies: [52], series: [9] },
+        ]);
     });
 
     it('on mobile data they wait for the Wi-Fi, however long', async () => {
@@ -684,6 +734,144 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
         network.type = 'wifi';
         await back();
         expect(apiService.getStreams).toHaveBeenCalledTimes(2);
+    });
+
+    // 4.43 — « Recherche des nouveautés », the PC's setting, in the phone app
+    // (Hugo, 23 Dec 2026 at 23:30: « je valide »).
+    describe('as often as he chose, the app left open (4.43)', () => {
+        const HOUR_MS = 60 * 60 * 1000;
+        /** No finger, then the lists come. */
+        const COME_MS = UNTOUCHED_MS * 2;
+        const asked = () => apiService.getCategories.mock.calls.length;
+        const back = () =>
+            document.dispatchEvent(new Event('visibilitychange'));
+        const calm = (on: boolean) => {
+            phone.AuroraPhone = { tell: jest.fn(), calm: on };
+            window.dispatchEvent(
+                new CustomEvent('aurora:app', { detail: { order: 'calm' } })
+            );
+        };
+
+        /** Its films just come, and nothing asked since. */
+        async function leftOpen(chosen: XtreamUpdatePeriod) {
+            jest.useFakeTimers();
+            const period = signal(chosen);
+            ({ dataSource, http } = loadCatalogPage({
+                apiService,
+                account: () => account,
+                store: new IndexedDbPwaCatalogStore(() => fake.factory),
+                period,
+            }));
+            providerGives(films(2));
+            await timed(movies());
+            providerGives(films(3));
+            return period;
+        }
+
+        it.each([
+            ['1h', 1],
+            ['6h', 6],
+            ['12h', 12],
+            ['24h', 24],
+        ] as const)(
+            '%s: asked again by itself then, and not before; and so on',
+            async (chosen, hours) => {
+                await leftOpen(chosen);
+                await pass(hours * HOUR_MS - 1_000);
+                expect(asked()).toBe(0);
+                await pass(1_000 + COME_MS);
+                expect(asked()).toBe(1);
+                expect(await timed(movies())).toHaveLength(3);
+                await pass(hours * HOUR_MS + COME_MS);
+                expect(asked()).toBe(2);
+            }
+        );
+
+        it('a shorter choice counts at once; anything unknown is the day', async () => {
+            const period = await leftOpen('24h');
+            await pass(2 * HOUR_MS);
+            period.set('6h');
+            await pass(COME_MS);
+            expect(asked()).toBe(0);
+            period.set('1h');
+            await pass(COME_MS);
+            expect(asked()).toBe(1);
+
+            period.set('5min' as XtreamUpdatePeriod);
+            await pass(23 * HOUR_MS);
+            expect(asked()).toBe(1);
+        });
+
+        it('a provider that fails is asked once each time, never in a loop; at once when the app comes back', async () => {
+            await leftOpen('1h');
+            apiService.getCategories.mockRejectedValue(new Error('Down'));
+            await pass(HOUR_MS + COME_MS);
+            expect(asked()).toBe(1);
+            await pass(HOUR_MS - COME_MS);
+            expect(asked()).toBe(1);
+            await pass(2 * COME_MS);
+            expect(asked()).toBe(2);
+            back();
+            await pass(COME_MS);
+            expect(asked()).toBe(3);
+        });
+
+        it('never on a phone hot or short of battery (C641), even grown so at the last moment; asked once it is over', async () => {
+            await leftOpen('1h');
+            calm(true);
+            await pass(3 * HOUR_MS);
+            back();
+            await pass(COME_MS);
+            expect(asked()).toBe(0);
+            expect(await timed(movies())).toHaveLength(2);
+
+            // Behind another app, it waits for the way back.
+            const hidden = jest
+                .spyOn(document, 'hidden', 'get')
+                .mockReturnValue(true);
+            calm(false);
+            await pass(COME_MS);
+            expect(asked()).toBe(0);
+            calm(true);
+            await pass(100);
+            hidden.mockRestore();
+            calm(false);
+            // Hot again before his finger had left the page.
+            await pass(UNTOUCHED_MS - 1_000);
+            calm(true);
+            await pass(COME_MS);
+            expect(asked()).toBe(0);
+            calm(false);
+            await pass(COME_MS);
+            expect(asked()).toBe(1);
+        });
+
+        it('hidden when their time comes: on the way back', async () => {
+            await leftOpen('1h');
+            const hidden = jest
+                .spyOn(document, 'hidden', 'get')
+                .mockReturnValue(true);
+            await pass(5 * HOUR_MS);
+            expect(asked()).toBe(0);
+            hidden.mockRestore();
+            back();
+            await pass(COME_MS);
+            expect(asked()).toBe(1);
+        });
+
+        it('without the Wi-Fi when their time comes: within the half hour of its return', async () => {
+            await leftOpen('1h');
+            const network = { type: 'cellular' };
+            Object.defineProperty(navigator, 'connection', {
+                configurable: true,
+                value: network,
+            });
+            await pass(3 * HOUR_MS);
+            expect(asked()).toBe(0);
+            network.type = 'wifi';
+            await pass(HELD_BACK_MS + COME_MS);
+            expect(asked()).toBe(1);
+        });
     });
 
     it('another address under the same account never shows the lists of the first', async () => {
@@ -736,6 +924,15 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
     it('a deleted account takes its lists, his categories, the copies he pinned and what was heard in it, and only its own', async () => {
         await kept(1_500);
         fake.records.set('provider:another-account:movie', { parts: 1 });
+        // Its lists not looked at yet, for what he waits for (4.47).
+        markArrivalsDue('another-account', 'movie');
+        const due = () =>
+            Object.keys(
+                JSON.parse(localStorage.getItem(PHONE_ARRIVALS_DUE_KEY) ?? '{}')
+            );
+        expect(due()).toEqual([ACCOUNT, 'another-account']);
+        // Those of its last update, for « Nouveautés » (4.68).
+        fake.records.set(`provider:${ACCOUNT}:new:movie`, {});
         const choices = { hidden: [203], shownByHand: [2] };
         const heardIn = (id: string) => [
             `${HEARD_FRENCH_PREFIX}${id}`,
@@ -745,6 +942,7 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
             heardIn(id).map((name) => localStorage.getItem(name));
         for (const id of [ACCOUNT, 'another-account']) {
             for (const name of heardIn(id)) localStorage.setItem(name, '{}');
+            keepPhoneMovedPictures(localStorage, id, { at: 1, sites: {} });
             keepPhoneCategories(localStorage, id, 'movies', choices);
             const matchKey = `title:${id}`;
             keepPhoneSourcePin(
@@ -773,6 +971,187 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
         );
         expect(heardLeft(ACCOUNT)).toEqual([null, null]);
         expect(heardLeft('another-account')).toEqual(['{}', '{}']);
+        expect(due()).toEqual(['another-account']);
+        expect(Object.keys(phoneMovedPictures(localStorage))).toEqual([
+            'another-account',
+        ]);
+    });
+
+    // 4.66 — at Hugo's, 7 332 channels keep their letters on the phone: the
+    // site of their logos moved (idea 55, `moved-pictures.spec` on the PC).
+    it('the picture sites that moved are looked for behind them, once a day, never under a film nor on mobile data (4.66)', async () => {
+        const OLD = 'http://old.invalid';
+        const NEW = 'http://new.invalid:8080';
+        const answering = new Set([NEW]);
+        const asked = jest.fn(async (address: string) => {
+            if (!answering.has(new URL(address).origin))
+                throw new TypeError('Failed to fetch');
+        });
+        (globalThis as { fetch?: unknown }).fetch = asked;
+        // jsdom loads no picture. Only the new site holds these; and a
+        // question never goes by `src`, which the page sends elsewhere.
+        const picture = jest
+            .spyOn(HTMLImageElement.prototype, 'setAttributeNode')
+            .mockImplementation(function (this: HTMLImageElement, { value }) {
+                const held =
+                    value.startsWith(NEW) && !value.includes('no-such');
+                setTimeout(() =>
+                    this.dispatchEvent(new Event(held ? 'load' : 'error'))
+                );
+                return null;
+            });
+        const from = (site: string) =>
+            films(60).map((row, index) => {
+                const address = `${site}/l/${index}.png`;
+                return { ...row, stream_icon: address, cover: address };
+            });
+        localStorage.removeItem(PHONE_MOVED_PICTURES);
+        const other = { at: 1, sites: {} };
+        keepPhoneMovedPictures(localStorage, 'another-account', other);
+        const found = () => phoneMovedPictures(localStorage)[ACCOUNT];
+
+        jest.useFakeTimers();
+        const film = new BehaviorSubject(true);
+        newPage(
+            async () =>
+                void (await firstValueFrom(film.pipe(first((on) => !on))))
+        );
+        const comes = async (
+            type: 'live' | 'movie' | 'series',
+            site: string
+        ) => {
+            providerGives(from(site));
+            await timed(dataSource.getContent(ACCOUNT, credentials, type));
+        };
+        await comes('live', NEW);
+        await comes('movie', OLD);
+        await pass(UNTOUCHED_MS * 3);
+        expect(asked).not.toHaveBeenCalled();
+        film.next(false);
+        await pass(UNTOUCHED_MS * 3);
+        // The series are not here: searched again as soon as they come.
+        expect(found()).toEqual({ at: 0, sites: { [OLD]: NEW } });
+        await comes('series', OLD);
+        await pass(UNTOUCHED_MS * 3);
+        expect(found()).toEqual({
+            at: expect.any(Number),
+            sites: { [OLD]: NEW },
+        });
+        expect(found().at).toBeGreaterThan(0);
+
+        const askedWhenOpened = async () => {
+            asked.mockClear();
+            newPage();
+            await timed(movies());
+            await pass(UNTOUCHED_MS * 3);
+            return asked.mock.calls.length > 0;
+        };
+        expect(await askedWhenOpened()).toBe(false);
+        jest.setSystemTime(Date.now() + PROVIDER_LISTS_DAY_MS);
+        const network = { type: 'cellular' };
+        Object.defineProperty(navigator, 'connection', {
+            configurable: true,
+            value: network,
+        });
+        expect(await askedWhenOpened()).toBe(false);
+
+        // Nothing answers: that proves nothing, and is no search.
+        network.type = 'wifi';
+        answering.clear();
+        const { at } = found();
+        expect(await askedWhenOpened()).toBe(true);
+        expect(found()).toEqual({ at, sites: { [OLD]: NEW } });
+
+        // The old site is back: its pictures are its own again.
+        answering.add(NEW).add(OLD);
+        expect(await askedWhenOpened()).toBe(true);
+        expect(found().sites).toEqual({});
+        expect(found().at).toBeGreaterThan(at);
+        expect(phoneMovedPictures(localStorage)['another-account']).toEqual(
+            other
+        );
+        picture.mockRestore();
+    });
+
+    it('the app’s database takes them behind: nothing plays nor touches, a film stops it, new ones follow, an account that leaves goes with them (4.12)', async () => {
+        const told: string[] = [];
+        for (const [name, said] of Object.entries(mockBase))
+            said.mockReset().mockImplementation(async (...of: unknown[]) => {
+                told.push(
+                    [name, ...of.map((one) => JSON.stringify(one))].join(' ')
+                );
+            });
+        const { keepLists, stopLists } = mockBase;
+        let end: (kept: string) => void = () => undefined;
+        const writing = () => new Promise((resolve) => (end = resolve));
+        keepLists.mockReset().mockImplementation(writing);
+        stopLists.mockImplementation(async () => end('stopped'));
+        jest.useFakeTimers();
+        const film = new BehaviorSubject(false);
+        const gate = async () =>
+            void (await firstValueFrom(film.pipe(first((on) => !on))));
+
+        // An app without one, as all are today.
+        await keptADayAgo(2);
+        await pass(UNTOUCHED_MS * 2);
+        expect(keepLists).not.toHaveBeenCalled();
+
+        fake = fakeIndexedDb();
+        newPage(gate);
+        phone.AuroraPhone = { tell: jest.fn(), base: true };
+        providerGives(films(2));
+        await timed(movies());
+        await pass(UNTOUCHED_MS - 200);
+        expect(keepLists).not.toHaveBeenCalled();
+        await pass(200);
+        expect(keepLists.mock.calls).toEqual([
+            [
+                {
+                    playlistId: ACCOUNT,
+                    type: 'movie',
+                    source: `${credentials.serverUrl} ${credentials.username}`,
+                },
+            ],
+        ]);
+        await pass(20_000);
+        expect(stopLists).not.toHaveBeenCalled();
+
+        // A film: it stops, and waits for its end.
+        film.next(true);
+        await pass(3_000);
+        expect(stopLists).toHaveBeenCalledTimes(1);
+        await pass(UNTOUCHED_MS * 3);
+        expect(keepLists).toHaveBeenCalledTimes(1);
+        film.next(false);
+        await pass(UNTOUCHED_MS * 2 + 100);
+        expect(keepLists).toHaveBeenCalledTimes(2);
+
+        // Others the day after, while those are still being written.
+        providerGives(films(3));
+        jest.setSystemTime(Date.now() + PROVIDER_LISTS_DAY_MS);
+        document.dispatchEvent(new Event('visibilitychange'));
+        await pass(UNTOUCHED_MS * 2);
+        expect(fake.records.get(HEAD)).toMatchObject({ rows: 3 });
+        expect(keepLists).toHaveBeenCalledTimes(2);
+        end('gone');
+        await pass(UNTOUCHED_MS * 2);
+        expect(keepLists).toHaveBeenCalledTimes(3);
+        end('written');
+        await pass(UNTOUCHED_MS * 2);
+        expect(keepLists).toHaveBeenCalledTimes(3);
+
+        // What is written stops first; then no list of his is believed whole.
+        told.length = 0;
+        stopLists.mockImplementation(async () => void told.push('stopLists'));
+        await timed(dataSource.deletePlaylist(ACCOUNT));
+        const forgotten = (['live', 'movie', 'series'] as const).map(
+            (type) => `dbSetAppState "${phoneListsHeldKey(ACCOUNT, type)}" ""`
+        );
+        expect(told).toEqual([
+            'stopLists',
+            ...forgotten,
+            `dbDeletePlaylist "${ACCOUNT}"`,
+        ]);
     });
 
     it('counts the account for « Comptes »: the three lists whole, once each is kept (3.54)', async () => {

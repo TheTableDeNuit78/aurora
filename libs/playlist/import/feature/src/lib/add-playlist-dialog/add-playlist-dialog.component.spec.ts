@@ -567,7 +567,11 @@ describe('AddPlaylistDialogComponent', () => {
 });
 
 describe('AddPlaylistDialogComponent actions', () => {
-    function render(type: PlaylistType, stalkerShown = true) {
+    function render(
+        type: PlaylistType,
+        stalkerShown = true,
+        shared: { text?: string; file?: File } = {}
+    ) {
         TestBed.configureTestingModule({
             imports: [AddPlaylistDialogComponent, TranslateModule.forRoot()],
             providers: [
@@ -578,7 +582,7 @@ describe('AddPlaylistDialogComponent actions', () => {
                 },
                 { provide: Store, useValue: { dispatch: jest.fn() } },
                 { provide: MatSnackBar, useValue: { open: jest.fn() } },
-                { provide: MAT_DIALOG_DATA, useValue: { type } },
+                { provide: MAT_DIALOG_DATA, useValue: { type, ...shared } },
                 {
                     provide: RuntimeCapabilitiesService,
                     useValue: { isElectron: true },
@@ -688,6 +692,40 @@ describe('AddPlaylistDialogComponent actions', () => {
 
         expect(drawn).toHaveLength(5);
         expect(drawn).not.toContain('HOME.ADD_PLAYLIST.METHOD_STALKER_LABEL');
+    });
+
+    // APK-MOBILE.md, 6.6: filled in with what the phone was given to share.
+    it('recognises the account in a shared message, and adds nothing by itself', () => {
+        const text =
+            'Voici ton lien : http://tv.example:8080/get.php?username=moi&password=secret&type=m3u_plus';
+        const fixture = render('auto', true, { text });
+        const root = fixture.nativeElement as HTMLElement;
+
+        expect(root.querySelector('textarea')?.value).toBe(text);
+        expect(
+            fixture.componentInstance
+                .autoImport()
+                ?.candidates()
+                .map(({ kind }) => kind)
+        ).toContain('xtream');
+        expect(TestBed.inject(Store).dispatch).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['chaines.m3u', true],
+        ['photo.jpg', false],
+    ])('takes the shared file « %s »: %s', (name, taken) => {
+        const file = new File(['#EXTM3U'], name);
+        const fixture = render('file', true, { file });
+
+        expect(fixture.componentInstance.fileUpload()?.selectedFile()).toBe(
+            taken ? file : null
+        );
+        // Not a list: said, by its name.
+        expect(TestBed.inject(MatSnackBar).open).toHaveBeenCalledTimes(
+            taken ? 0 : 1
+        );
+        expect(TestBed.inject(Store).dispatch).not.toHaveBeenCalled();
     });
 });
 

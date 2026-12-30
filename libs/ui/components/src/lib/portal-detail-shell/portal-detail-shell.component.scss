@@ -146,10 +146,15 @@
 // the poster, 112px under the bar (`content-hero.phone.scss`: the hero's 20px
 // and its content's 92px), and the bar is 56px, not the 90px band the bar
 // service watches (`SHEET_BAR_BAND`): the mark sits 34px lower still, so the
-// bar takes its veil as the poster reaches its foot.
+// bar takes its veil as the poster reaches its foot. That band is counted
+// from the top of the screen, the phone's time in it: the mark takes back the
+// room `--detail-under-bar` keeps for the time (the mobile app, 6.7).
 @media (hover: none) and (pointer: coarse) and (max-width: 699px) {
     .shell__bar-mark {
-        top: calc(var(--detail-under-bar) + 112px + 90px - 56px);
+        top: calc(
+            var(--detail-under-bar) + 112px + 90px -
+                56px - env(safe-area-inset-top, 0px)
+        );
     }
 }
 

@@ -8,6 +8,7 @@ import {
 import {
     AURORA_HIDDEN_TITLES_STORAGE_KEY,
     AURORA_LISTS_TAKEN_EVENT,
+    AURORA_OWN_LISTS_EVENT,
 } from '@iptvnator/shared/interfaces';
 import {
     hiddenChannelKey,
@@ -36,8 +37,10 @@ export interface HiddenTitle {
 }
 
 /**
- * One list for this device, every account together; the PC's backup keeps it
- * (`apps/web/src/app/backup-lists.ts`).
+ * One list for this device, every account together; the backup merges it with
+ * his other devices' (`apps/web/src/app/backup-lists.ts`): each entry says
+ * when it was hidden, `{type, name, at}`, and a title shown again leaves a
+ * trace, `{off: type, name, at}` (`aurora-own-lists.ts`).
  */
 export const HIDDEN_TITLES_STORAGE_KEY = AURORA_HIDDEN_TITLES_STORAGE_KEY;
 /** A list past this drops its oldest entries. */
@@ -60,30 +63,57 @@ const isHiddenType = (type: unknown): type is HiddenTitleType =>
 const entryKey = ({ type, name }: HiddenTitle) =>
     type === 'live' ? hiddenChannelKey(name) : hiddenTitleKey(name);
 
-const sameTitle = (a: HiddenTitle, b: HiddenTitle) =>
-    a.type === b.type && entryKey(a) === entryKey(b);
+const titleId = (title: HiddenTitle) => `${title.type}|${entryKey(title)}`;
 
-function readHiddenTitles(): HiddenTitle[] {
+/** The last dated gesture on a title: hidden, or shown again (`off`). */
+interface Gesture {
+    readonly at: number;
+    readonly off?: HiddenTitle;
+}
+
+/** An entry as the storage may hold it. */
+type Stored = Partial<Record<'type' | 'off' | 'name' | 'at', unknown>> | null;
+
+interface HiddenList {
+    readonly titles: readonly HiddenTitle[];
+    /** By title (`titleId`); none: hidden by an app that did not say when. */
+    readonly gestures: Map<string, Gesture>;
+}
+
+function readHiddenTitles(): HiddenList {
+    const titles = new Map<string, HiddenTitle>();
+    const gestures = new Map<string, Gesture>();
+    let saved: unknown;
     try {
-        const saved = JSON.parse(
+        saved = JSON.parse(
             localStorage.getItem(HIDDEN_TITLES_STORAGE_KEY) ?? '[]'
-        ) as unknown;
-        if (!Array.isArray(saved)) return [];
-        const titles: HiddenTitle[] = [];
-        const seen = new Set<string>();
-        for (const entry of saved as Partial<HiddenTitle>[]) {
-            const type = entry?.type;
-            const name = entry?.name;
-            if (!isHiddenType(type) || typeof name !== 'string') continue;
-            const key = entryKey({ type, name });
-            if (!key || seen.has(`${type}|${key}`)) continue;
-            seen.add(`${type}|${key}`);
-            titles.push({ type, name });
-        }
-        return titles.slice(-MAX_HIDDEN_TITLES);
+        );
     } catch {
-        return [];
+        // Nothing it can read: no title hidden.
     }
+    for (const entry of Array.isArray(saved) ? (saved as Stored[]) : []) {
+        const type = entry?.type ?? entry?.off;
+        const name = entry?.name;
+        if (!isHiddenType(type) || typeof name !== 'string') continue;
+        const title = { type, name };
+        if (!entryKey(title)) continue;
+        const id = titleId(title);
+        const at = typeof entry?.at === 'number' ? entry.at : 0;
+        const known = gestures.get(id);
+        if (entry?.type === undefined) {
+            // Another version of a channel may be the one shown again.
+            if (at <= (known?.at ?? 0)) continue;
+            gestures.set(id, { at, off: title });
+            titles.delete(id);
+        } else if (!known?.off || known.at <= at) {
+            if (at && at >= (known?.at ?? 0)) gestures.set(id, { at });
+            if (!titles.has(id)) titles.set(id, title);
+        }
+    }
+    return {
+        titles: Array.from(titles.values()).slice(-MAX_HIDDEN_TITLES),
+        gestures,
+    };
 }
 
 /**
@@ -92,7 +122,8 @@ function readHiddenTitles(): HiddenTitle[] {
  */
 @Injectable({ providedIn: 'root' })
 export class XtreamHiddenTitlesService {
-    private readonly list = signal<readonly HiddenTitle[]>(readHiddenTitles());
+    private gestures = new Map<string, Gesture>();
+    private readonly list = signal(this.read());
     readonly titles = this.list.asReadonly();
     /**
      * Direct's hidden channels: the same value as long as they are the same,
@@ -109,8 +140,8 @@ export class XtreamHiddenTitlesService {
     );
 
     constructor() {
-        // A new PC took its list from the backup, this service already there.
-        const again = () => this.list.set(readHiddenTitles());
+        // The backup changed the list, this service already there.
+        const again = () => this.list.set(this.read());
         window.addEventListener(AURORA_LISTS_TAKEN_EVENT, again);
         inject(DestroyRef).onDestroy(() =>
             window.removeEventListener(AURORA_LISTS_TAKEN_EVENT, again)
@@ -128,36 +159,66 @@ export class XtreamHiddenTitlesService {
             name: type === 'live' ? hiddenChannelName(trimmed) : trimmed,
         };
         if (!entryKey(title)) return null;
+        const id = titleId(title);
+        this.date(id);
         this.save([
-            ...this.list().filter((entry) => !sameTitle(entry, title)),
+            ...this.list().filter((entry) => titleId(entry) !== id),
             title,
         ]);
         return title;
     }
 
     unhide(title: HiddenTitle): void {
-        this.save(this.list().filter((entry) => !sameTitle(entry, title)));
+        const id = titleId(title);
+        this.showAgain((entry) => titleId(entry) === id);
     }
 
     unhideAll(type: HiddenTitleType): void {
-        this.save(this.list().filter((entry) => entry.type !== type));
+        this.showAgain((entry) => entry.type === type);
+    }
+
+    private showAgain(shown: (entry: HiddenTitle) => boolean): void {
+        const kept: HiddenTitle[] = [];
+        for (const entry of this.list()) {
+            if (shown(entry)) this.date(titleId(entry), entry);
+            else kept.push(entry);
+        }
+        if (kept.length < this.list().length) this.save(kept);
+    }
+
+    private read(): readonly HiddenTitle[] {
+        const { titles, gestures } = readHiddenTitles();
+        this.gestures = gestures;
+        return titles;
+    }
+
+    /** Now, or right after the last gesture a clock ahead of ours dated. */
+    private date(id: string, off?: HiddenTitle): void {
+        const last = this.gestures.get(id)?.at ?? 0;
+        this.gestures.set(id, { at: Math.max(Date.now(), last + 1), off });
     }
 
     private save(titles: readonly HiddenTitle[]): void {
         const kept = titles.slice(-MAX_HIDDEN_TITLES);
-        const current = this.list();
-        if (
-            kept.length === current.length &&
-            kept.every((title, index) => title === current[index])
-        ) {
-            return;
-        }
         this.list.set(kept);
+        const traces: { off: HiddenTitleType; name: string; at: number }[] = [];
+        this.gestures.forEach(({ at, off }) => {
+            if (off) traces.push({ off: off.type, name: off.name, at });
+        });
+        traces.sort((a, b) => b.at - a.at);
+        const entries = [
+            ...kept.map((title) => {
+                const at = this.gestures.get(titleId(title))?.at;
+                return at ? { ...title, at } : title;
+            }),
+            ...traces.slice(0, MAX_HIDDEN_TITLES),
+        ];
         try {
             localStorage.setItem(
                 HIDDEN_TITLES_STORAGE_KEY,
-                JSON.stringify(kept)
+                JSON.stringify(entries)
             );
+            window.dispatchEvent(new Event(AURORA_OWN_LISTS_EVENT));
         } catch {
             // A storage that refuses keeps the list for the session only.
         }

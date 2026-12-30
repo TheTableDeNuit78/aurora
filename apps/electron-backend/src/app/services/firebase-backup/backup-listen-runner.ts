@@ -12,6 +12,9 @@
  * 3R-FIREBASE-ECOUTE-SANS-DOUBLE: the trees each read-back applied (the
  * start's, an account added's) go to the listening, so its streams' first
  * `put` (the same trees) applies none of them a second time.
+ *
+ * The mobile app, 5.1: and what his devices play now (`backup-live.ts`), said
+ * and heard for as long as the listening lives.
  */
 import { readBackOnce } from './backup-account-reread';
 import type {
@@ -21,6 +24,7 @@ import type {
 } from './backup-account-reread';
 import type { BackupSettings } from './backup-config';
 import { BACKUP_LISTENED_KINDS, BackupListen } from './backup-listen';
+import { BackupLive } from './backup-live';
 import type {
     BackupClient,
     BackupRunnerDeps,
@@ -66,6 +70,7 @@ export interface BackupListeningHost {
 export class BackupListening {
     private readonly host: BackupListeningHost;
     private listen: BackupListen | null = null;
+    private live: BackupLive | null = null;
     private settings: BackupSettings | null = null;
     private key: Buffer | null = null;
     /** The trees a read-back applied while no listening ran, by branch. */
@@ -93,18 +98,21 @@ export class BackupListening {
         if (state !== 'ready') {
             this.listen?.stop();
             this.listen = null;
+            this.live?.stop();
+            this.live = null;
             // Never kept past a start that did not end `ready`.
             this.known.clear();
             return;
         }
         if (this.listen === null) this.listen = this.make();
-        if (this.host.online()) this.listen?.start();
+        if (this.host.online()) this.network(true);
     }
 
     /** Offline: every stream closed; back: opened again (their read-back). */
     network(online: boolean): void {
-        if (online) this.listen?.start();
-        else this.listen?.pause();
+        for (const heard of [this.listen, this.live])
+            if (online) heard?.start();
+            else heard?.pause();
     }
 
     /** 3R-FIREBASE-ENVOI-SANS-ECRASER: the newest date heard at a place. */
@@ -196,12 +204,26 @@ export class BackupListening {
                 });
             return writer.update(...args);
         };
-        const listen = new BackupListen({
+        const both = {
             client,
             session: this.host.session,
             keepSession: this.host.keepSession,
             deviceId: settings.deviceId,
             key,
+            update,
+            now: deps.now,
+            setTimer: deps.setTimer,
+            clearTimer: deps.clearTimer,
+            log,
+        };
+        if (deps.live !== undefined && this.live === null)
+            this.live = new BackupLive({
+                ...both,
+                port: deps.live,
+                clockOffset: () => this.host.clockOffset?.() ?? 0,
+            });
+        const listen = new BackupListen({
+            ...both,
             localAccountIds: deps.localAccountIds,
             localKeys: deps.localKeys,
             apply: (items) => deps.apply(items, this.host.clockOffset?.() ?? 0),
@@ -214,12 +236,7 @@ export class BackupListening {
                 this.host.refused(code);
             },
             unreadable: () => this.checkKey(log),
-            update,
-            now: deps.now,
-            setTimer: deps.setTimer,
-            clearTimer: deps.clearTimer,
             catchUpMs: deps.catchUpMs,
-            log,
         });
         // Before its first stream: what the start's read-back applied.
         for (const [name, tree] of known) listen.known(name, tree);

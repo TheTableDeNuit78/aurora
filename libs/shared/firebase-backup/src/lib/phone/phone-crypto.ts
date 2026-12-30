@@ -1,9 +1,9 @@
 /**
  * The app opens on the phone what the PC sealed in Firebase (the mobile app,
- * 4.2): the reading half of `backup-crypto.ts` (electron-backend), without
- * Node. Nothing is ever sealed here: the phone reads the backup, it does not
- * write it. Same shape, same bounds, same refusals: anything the PC would not
- * open is `BackupCryptoError('unreadable')`, before a word of it is used.
+ * 4.2), and seals the lists Hugo changed here (5.1, `phone-send-lists`):
+ * `backup-crypto.ts` (electron-backend), without Node. Same shape, same
+ * bounds, same refusals: anything the PC would not open is
+ * `BackupCryptoError('unreadable')`, before a word of it is used.
  */
 import { scryptAsync } from '@noble/hashes/scrypt.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
@@ -44,8 +44,9 @@ export async function derivePhoneKey(
 
 /** As text, for the phone's vault (4.3): never the password it was drawn from. */
 export async function phoneKeyText(key: CryptoKey): Promise<string> {
-    const bytes = new Uint8Array(await crypto.subtle.exportKey('raw', key));
-    return btoa(String.fromCharCode(...bytes));
+    return encodeBase64(
+        new Uint8Array(await crypto.subtle.exportKey('raw', key))
+    );
 }
 
 export async function phoneKeyFrom(text: string): Promise<CryptoKey> {
@@ -55,7 +56,44 @@ export async function phoneKeyFrom(text: string): Promise<CryptoKey> {
 }
 
 function importedKey(bytes: Bytes): Promise<CryptoKey> {
-    return crypto.subtle.importKey('raw', bytes, 'AES-GCM', true, ['decrypt']);
+    return crypto.subtle.importKey('raw', bytes, 'AES-GCM', true, [
+        'encrypt',
+        'decrypt',
+    ]);
+}
+
+const cipherAt = (iv: Bytes, place: string): AesGcmParams => ({
+    name: 'AES-GCM',
+    iv,
+    additionalData: utf8(sealedPlaceText(place)),
+    tagLength: BACKUP_TAG_BYTES * 8,
+});
+
+/**
+ * `value` sealed for this `place`, as the PC's `seal`. Never deflated: the
+ * PC opens both, and a list is small.
+ */
+export async function sealOnPhone(
+    value: unknown,
+    key: CryptoKey,
+    place: string
+): Promise<SealedValue> {
+    const iv = crypto.getRandomValues(new Uint8Array(BACKUP_IV_BYTES));
+    const box = new Uint8Array(
+        await crypto.subtle.encrypt(
+            cipherAt(iv, place),
+            key,
+            utf8(JSON.stringify(value))
+        )
+    );
+    // Web Crypto leaves the tag behind the data.
+    const end = box.length - BACKUP_TAG_BYTES;
+    return {
+        v: 1,
+        iv: encodeBase64(iv),
+        tag: encodeBase64(box.subarray(end)),
+        data: encodeBase64(box.subarray(0, end)),
+    };
 }
 
 /** The value the PC sealed at this `place`, else `unreadable`. */
@@ -81,12 +119,7 @@ export async function openOnPhone(
         box.set(data);
         box.set(tag, data.length);
         const plain = await crypto.subtle.decrypt(
-            {
-                name: 'AES-GCM',
-                iv,
-                additionalData: utf8(sealedPlaceText(place)),
-                tagLength: BACKUP_TAG_BYTES * 8,
-            },
+            cipherAt(iv, place),
             key,
             box
         );
@@ -151,6 +184,13 @@ export async function inflated(
 }
 
 const utf8 = (text: string): Bytes => new TextEncoder().encode(text) as Bytes;
+
+/** Byte by byte: a long list is more than one call can take as arguments. */
+function encodeBase64(bytes: Uint8Array): string {
+    let binary = '';
+    for (const byte of bytes) binary += String.fromCharCode(byte);
+    return btoa(binary);
+}
 
 /**
  * Strict base64, as the PC's: `atob` forgives spaces and a missing « = », so

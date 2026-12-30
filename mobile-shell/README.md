@@ -39,6 +39,8 @@ SA classe, sans toucher `MainActivity` ni `TvShellBridge` :
 - `PosterCache` : la place des affiches gardées (100 Mo, dès la version 151 de la page d'Android) ;
 - `TextSize` : la taille des caractères du téléphone, suivie jusqu'à 130 % (le texte seul, jamais les cadres ni les icônes) ;
 - `SaveFile` : un fichier de la page, écrit où on veut par la fenêtre « Enregistrer » d'Android (la sauvegarde, `phone-save-file.ts`) ;
+- `SharedList` : « Partager » d'une autre app : un texte, un lien ou le fichier d'une liste ouvre « Ajouter une source », déjà
+  rempli (`phone-shared-list.ts`) ; rien ne s'ajoute seul ;
 - `WebLinks` : une adresse hors de l'app (un lien touché, ou « openLink ») ; « openTrailer », une bande-annonce que YouTube
   refuse à la page : elle s'ouvre chez lui, ou la recherche des autres quand il ne la lit pas non plus (`YouTubeVideo`).
 
@@ -143,11 +145,17 @@ les fichiers de la page compris. Un essai qui parle au serveur passe donc par la
 dure un morceau de ce son, et jette ceux dont le film ne le dit pas (sept sur huit dans un film de mkvmerge). L'app écrit cette
 durée au début du film, dans la place vide qui suit ses pistes ; le reste passe tel quel, sur une seule connexion à la fois.
 La page joue toujours le premier son d'un film et ne sait pas nommer les autres : avant de le charger, elle demande donc la liste
-(`/film/tracks`, sur la connexion qui sert ensuite au film, rendue au bout de 5 secondes si elle ne vient pas), choisit par la
+(`/film/tracks`, sur la connexion qui sert ensuite au film, rendue au bout de 2 secondes si elle ne vient pas), choisit par la
 règle du PC (`phone-film-sounds.ts`), et l'app met ce son-là en premier (`&sound=`, `FilmStart`). En changer rouvre le film à sa seconde.
 Ses sous-titres, que Chrome ne montre pas non plus, se lisent au passage, sans une connexion de plus (`FilmBlocks`, `FilmSubtitles`) :
 la page les demande chaque seconde (`/film/subtitles`) et les montre comme ceux d'un film que le PC relaie ; ceux d'un DVD sont des
 images (`/film/subtitle/<numéro>.png`, `DvdPicture`). Ceux d'un Blu-ray ne se lisent pas encore : le menu dit qu'il y en a.
+
+**Un `.mkv` que la page saurait lire** y perdrait ses autres sons et ses sous-titres. Avant de le charger, elle demande combien il en
+a (`/film/languages`) ; dès qu'il y a deux sons ou un sous-titre, cette connexion est rendue aussitôt (le compte n'a qu'une place) et
+c'est le lecteur d'Android qui ouvre le film, avec ses menus (`phone-films.ts`, `countsFirst`). Rien à choisir : la page le lit par
+`/film`, sur cette même connexion (en ouvrir une seconde coûtait 100 ms avant la première image), et chez son fournisseur les fois
+d'après, sans plus rien demander. Sans réponse, la page le joue comme avant.
 
 **Pourquoi un titre ne se lit pas** : après un échec, et seulement là, la page le demande au petit serveur, qui demande au
 fournisseur (`StreamProbe`, sans le PC) : personne ne laisse entrer, un refus, un film sans un octet, ou rien de su.
@@ -166,13 +174,15 @@ pas changé de forme : le jour où `libs/shared/interfaces/src/lib/indexed-db.co
 `phone.js` lui en donne une, que le lecteur remplit comme dans un navigateur (`controls-media-keys.ts`). La page redit « media »
 (le titre, la place, ce qui suit) et « video » (où est l'image, sans ses bandes noires) quand ils changent, jamais à chaque
 seconde. L'app en fait la carte d'Android : `PagePlayer` y tient la place de la vidéo, sans jamais demander le son à Android ; la
-page le tient déjà, et le film s'arrêterait et repartirait sans fin. En pause, la carte reste 10 minutes au plus. Cachée, l'app ne
-peut pas s'ouvrir d'elle-même (Android l'interdit) : la carte n'a plus de bouton, la toucher ouvre l'app et relance le film.
+page le tient déjà, et le film s'arrêterait et repartirait sans fin. App cachée, la carte reste 10 minutes au plus, puis revient avec
+elle ; app ou petite fenêtre à l'écran, elle reste. Cachée, l'app ne peut pas s'ouvrir d'elle-même (Android l'interdit) : la carte
+n'a plus de bouton, la toucher ouvre l'app et relance le film.
 Des écouteurs débranchés, le téléphone qui sonne ou un appel qui commence : « pause ». L'appel fini, Android rend le son et le
 moteur de la page relancerait le film seul ; `phone.js` n'accepte alors que les départs demandés par la page (C643). Une alarme, ou
 une autre app qui prend le son, fait de même sans que l'app le sache : une pause que la page n'a pas demandée compte comme un appel.
 La petite fenêtre rétrécit l'app entière ; la page y montre sa vidéo seule, sans la déplacer (elle se rechargerait) : un `popover`
-la dessine par-dessus. « smallWindow » l'ouvre ; « smallWindowAuto » dit si elle s'ouvre seule quand on quitte l'app.
+la dessine par-dessus. « smallWindow » l'ouvre ; « smallWindowAuto » dit si elle s'ouvre seule quand on quitte l'app, film en pause
+compris ; jamais pour un film fini, ni pendant un appel, ni quand l'app ouvre elle-même un choix de fichier sur un film en pause.
 
 **Un film que la page ne sait pas lire est joué par Android** (`FilmPlayer`, `PhoneFilm` ; dans la page, `phone-player/`) : un son
 DTS ou TrueHD, une image qu'elle refuse. L'image d'Android est une fenêtre à part, SOUS la page, à la place du `<video>` ; la page
@@ -184,6 +194,8 @@ du moment, ou `pictures`, l'image d'un Blu-ray et sa place ; « delay » les dé
 les bords sont coupés pour remplir, « video » dit aussi où va l'image entière (`whole`), et Android la dessine là. « Agrandie »
 coupe juste les barres noires du film, comme au PC : la page demande « photo », une petite image du film seul (`FilmPhoto`), ou d'une
 place de la page pour un film qu'elle joue elle-même mais n'a pas le droit de lire, et elle y mesure les barres (`picture-bars.ts`).
+Le petit lecteur se voit par un trou de la page (« video » dit `mini`) ; glissé, ce trou a un peu d'avance sur l'image, et
+derrière elle ses propres bords étirés (`FilmEdges`) s'y voient à la place du noir.
 
 **Une chaîne rend sa connexion dès que l'app est cachée** (`phone-live-connection.ts`) : en pause, son moteur téléchargerait
 encore, et un compte n'a souvent qu'une connexion. Au retour, celle qui jouait repart au direct ; celle en pause attend
@@ -202,8 +214,8 @@ feuilles dans la classe `phone-calm` : plus de flou, la vitrine à l'arrêt, auc
 **Le réseau** (`PhoneNetwork`) : la page sait seulement qu'il y en a un. L'app lui dit (« network »), quand ça change et à chaque
 page neuve : s'il mène à Internet (`none`, `signIn` pour un Wi-Fi d'hôtel pas encore ouvert, `unproven`, `internet`), s'il est
 compté, si c'est celui d'un autre pays, si « Économiseur de données » est allumé, et si les gros envois attendent (`waits`). Un VPN
-sur un Wi-Fi n'est pas compté, une 5G illimitée non plus. La page le lit par `heavyWaits()` et `savesData()` (`phone-network.ts`),
-jamais « Wi-Fi ou pas ». « Mettre à jour en Wi-Fi seulement » (Réglages, L'app ; éteint d'origine, C729) fait attendre les listes du
+sur un Wi-Fi n'est pas compté, une 5G illimitée non plus. La page le lit par `heavyWaits()`, `savesData()` et `dataCosts()`
+(`phone-network.ts`), jamais « Wi-Fi ou pas ». « Mettre à jour en Wi-Fi seulement » (Réglages, L'app ; éteint d'origine, C729) fait attendre les listes du
 catalogue et une page neuve sur un réseau compté ; éteint, elles n'attendent plus qu'à l'étranger et sous l'économiseur. Ce que Hugo
 demande lui-même (un film, « Préparer », la première ouverture d'un compte) n'attend jamais.
 

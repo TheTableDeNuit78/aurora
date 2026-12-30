@@ -2,6 +2,12 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { setSwitch } from './e2e-helpers';
 import { configureMockProviderBackend } from './provider-target-route';
+import {
+    donnerHeure,
+    HEURE,
+    paysage,
+    photoHeure,
+} from './telephone-heure.fixture';
 import { tropPetits } from './touch-target.fixture';
 import {
     addXtreamPortal,
@@ -34,7 +40,7 @@ const PERSONNE = 7000;
 /** Le 1er film du compte : la fiche d'où l'on vient. */
 const ORIGINE = 9001;
 const IMAGE = `<svg xmlns="http://www.w3.org/2000/svg" width="500" height="750"><rect width="500" height="750" fill="#2b3a5c"/></svg>`;
-const FOND = `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><rect width="1280" height="720" fill="#7a5a2a"/></svg>`;
+const FOND = paysage(1280, 720, 30);
 const BIO =
     'Mara Venn est une actrice et réalisatrice. Elle a joué dans des films et des séries, ' +
     'au cinéma comme à la télévision, et a fondé un studio qui a reçu plusieurs prix. ' +
@@ -374,6 +380,27 @@ test.describe('@telephone la fiche d’un acteur au téléphone tenu debout', ()
             expect(
                 await page.evaluate(() => document.documentElement.scrollWidth)
             ).toBeLessThanOrEqual(TELEPHONE.width);
+        });
+
+        await test.step('l’heure du téléphone au-dessus : l’image monte derrière elle, le reste descend d’autant (l’app mobile, 6.7)', async () => {
+            const places = async () => {
+                const image = await boite(
+                    vue.locator('.actor-view__origin-art')
+                );
+                return [
+                    image.y,
+                    image.height,
+                    (await boite(vue.locator('.actor-view__origin-note'))).y,
+                    (await boite(vue.locator('.actor-view__photo'))).y,
+                ];
+            };
+            await donnerHeure(page);
+            await expect
+                .poll(places)
+                .toEqual([0, 230 + HEURE, 58 + HEURE, 154 + HEURE]);
+            await photoHeure(page, 'acteur');
+            await donnerHeure(page, 0);
+            await expect.poll(places).toEqual([0, 230, 58, 154]);
         });
 
         await test.step('défilée, la barre prend son voile quand le portrait arrive sous elle', async () => {

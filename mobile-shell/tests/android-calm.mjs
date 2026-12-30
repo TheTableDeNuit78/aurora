@@ -6,6 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -40,6 +41,11 @@ const dataSaver = (on) =>
     shell('cmd', 'netpolicy', 'set', 'restrict-background', String(on));
 const airplane = (on) =>
     shell('cmd', 'connectivity', 'airplane-mode', on ? 'enable' : 'disable');
+/** From Android 17, this computer is on the phone's local network, which only the trial app may ask for
+ * (android/app/src/trial). */
+const localNetwork = (verb) =>
+    Number(shell('getprop', 'ro.build.version.sdk')) >= 37 &&
+    shell('pm', verb, 'aurora.app', 'android.permission.ACCESS_LOCAL_NETWORK');
 /** Where Android looks to know whether a network leads to the Internet; null: its own place again. */
 const lookAt = (url) => {
     for (const name of ['captive_portal_http_url', 'captive_portal_https_url'])
@@ -61,6 +67,8 @@ const rested = () => {
 let device;
 try {
     rested();
+    shell('am', 'force-stop', 'aurora.app');
+    localNetwork('grant');
     open();
     device = (await _android.devices({ omitDriverInstall: true })).find(
         (value) => value.serial() === serial
@@ -175,12 +183,58 @@ try {
     await page.reload();
     await ready();
     await network(home, 'A page read again must know it too.');
+    // Something taken on the Wi-Fi, in front of the user: the app counts it further down.
+    await new Promise((resolve) => hotel.listen(0, resolve));
+    const taken = once(hotel, 'request', {
+        signal: AbortSignal.timeout(30000),
+    });
+    await page.evaluate((address) => {
+        new Image().src = address;
+    }, `http://10.0.2.2:${hotel.address().port}`);
+    await taken.catch(() => assert.fail('The page must reach this computer.'));
+    await delay(1000);
     wifi(false);
     const outside = {
         ...{ state: 'internet', counted: true, saving: false },
         waits: false,
     };
     await network(outside, 'The mobile network is counted, nothing waits.');
+    const appState = () =>
+        page.evaluate(
+            () =>
+                new Promise((resolve, reject) => {
+                    window.addEventListener('aurora:app', ({ detail }) => {
+                        if (detail.order === 'appState')
+                            resolve(detail.args[0]);
+                    });
+                    setTimeout(reject, 10000, new Error('No « appState ».'));
+                    window.AuroraPhone.tell('askApp');
+                })
+        );
+    // Android counts now and then, not at each byte.
+    let app = await appState();
+    for (let wait = 0; wait < 30 && !app.wifiBytes; wait++) {
+        await delay(1000);
+        app = await appState();
+    }
+    assert.ok(app.wifiBytes > 0, 'What was just taken must be counted.');
+    assert.match(
+        app.diagnostics,
+        /(Wi-Fi lost|Le Wi-Fi est tombé)\s?: \d/,
+        'The diagnostics must say when the Wi-Fi left.'
+    );
+    for (const kind of ['wifi', 'mobile']) {
+        const [all, hidden] = [app[`${kind}Bytes`], app[`${kind}HiddenBytes`]];
+        console.log(`SEEN ${kind}: ${all} bytes, ${hidden} of them hidden`);
+        assert.ok(hidden >= 0 && hidden <= all, `${kind}: ${hidden} of ${all}`);
+    }
+    assert.ok(
+        app.wifiHiddenBytes < app.wifiBytes,
+        `Taken on the screen is not hidden: ${app.wifiHiddenBytes} of ${app.wifiBytes}`
+    );
+    console.log(
+        'PASS the app says when the Wi-Fi left, and what it took hidden'
+    );
     // « Mettre à jour en Wi-Fi seulement », off until he asks (C729).
     const wifiOnly = (on) =>
         page.evaluate(
@@ -227,7 +281,6 @@ try {
     await network(outside, 'The mobile network is back.');
     console.log('PASS the page knows its network: free, counted, saved, none');
 
-    await new Promise((resolve) => hotel.listen(0, resolve));
     lookAt(`http://10.0.2.2:${hotel.address().port}/generate_204`);
     mobileData(false);
     wifi(true);
@@ -300,6 +353,7 @@ try {
         () => wifi(true),
         () => hotel.close(),
         () => device?.close(),
+        () => localNetwork('revoke'),
     ]) {
         try {
             await back();

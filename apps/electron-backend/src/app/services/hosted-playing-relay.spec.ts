@@ -17,7 +17,9 @@ import {
 import {
     createPlayingRelay,
     elsewherePlayingScript,
+    NOTHING_ELSEWHERE,
     PLAYING_RELAY_RETRY_MS,
+    type Elsewhere,
     type PlayingRelayDeps,
 } from './hosted-playing-relay';
 import { streamsReading } from './streams-let-go';
@@ -83,10 +85,12 @@ function setup(answers: (() => Response | Promise<Response>)[]) {
         instanceId: 'pc-1',
     };
     let hasPage = true;
+    let beside = NOTHING_ELSEWHERE;
     const log = jest.fn();
     const relay = createPlayingRelay({
         session: () => session,
         page: () => (hasPage ? page : null),
+        beside: () => beside,
         log,
         fetch: fetch as unknown as typeof globalThis.fetch,
         now: () => clock,
@@ -125,6 +129,11 @@ function setup(answers: (() => Response | Promise<Response>)[]) {
         endSession: () => (session = undefined),
         losePage: () => (hasPage = false),
         findPage: () => (hasPage = true),
+        /** His backup says something else, and the relay is told. */
+        hears: (next: Partial<Elsewhere>) => {
+            beside = { ...NOTHING_ELSEWHERE, ...next };
+            return relay.refresh();
+        },
     };
 }
 
@@ -425,6 +434,54 @@ describe('createPlayingRelay (T3, step 5: « le téléphone lit »)', () => {
             expect(pc.shown).toEqual([[TV], []]);
             expect(pc.stops).toEqual([[{ url: FILM, at: START }], []]);
             expect(pc.timers).toHaveLength(0);
+        });
+    });
+
+    describe('and what his devices say by his backup (the mobile app, 5.1)', () => {
+        const STOP: AuroraElsewhereStop = { url: FILM, at: START - 1_000 };
+
+        it('sets it in the page with no server running, and takes it back', async () => {
+            const pc = setup([]);
+            pc.endSession();
+            const seen = [{ username: 'u', at: START }];
+            await pc.hears({
+                urls: [TV, FILM],
+                lost: [FILM],
+                stops: [STOP],
+                seen,
+            });
+            expect(pc.calls).toHaveLength(0);
+            expect(pc.shown).toEqual([[TV, FILM]]);
+            expect(pc.lost).toEqual([[FILM]]);
+            expect(pc.stops).toEqual([[STOP]]);
+            expect(pc.seen).toEqual([seen]);
+            // One of the two holds no place there: a download may take it.
+            expect(streamsReading(ACCOUNT)).toBe(1);
+
+            await pc.hears({});
+            expect(pc.shown).toEqual([[TV, FILM], []]);
+            expect(streamsReading(ACCOUNT)).toBe(0);
+        });
+
+        it('joins it to what the server says, and keeps it when the server does not answer, then stops', async () => {
+            const down = () => new Response('', { status: 503 });
+            const pc = setup([state([TV], 45_000), down, down]);
+            await pc.hears({ urls: [FILM] });
+            expect(pc.shown).toEqual([[TV, FILM]]);
+            expect(streamsReading(ACCOUNT)).toBe(2);
+            // Nothing new from either: nothing set again.
+            await pc.relay.refresh();
+            expect(pc.shown).toHaveLength(1);
+
+            // The film ends on the phone while the server does not answer.
+            await pc.hears({ stops: [STOP] });
+            expect(pc.shown.at(-1)).toEqual([TV]);
+            expect(pc.stops.at(-1)).toEqual([STOP]);
+
+            await pc.relay.stop();
+            expect(pc.shown.at(-1)).toEqual([]);
+            expect(pc.stops.at(-1)).toEqual([STOP]);
+            expect(streamsReading(ACCOUNT)).toBe(0);
         });
     });
 

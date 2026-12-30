@@ -12,6 +12,7 @@ export * from './lib/clicked-star-notes';
 export * from './lib/seen-favorites';
 export * from './lib/with-favorites.feature';
 export * from './lib/with-recent-items';
+export * from './lib/pc-other-player-return';
 export * from './lib/content-metadata-backfill';
 export * from './lib/xtream-content-metadata.util';
 export * from './lib/xtream-state';

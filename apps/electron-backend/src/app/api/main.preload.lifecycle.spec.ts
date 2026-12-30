@@ -30,6 +30,12 @@ const subscriptions: Array<{
         forwardsPayload: true,
     },
     {
+        name: 'other player place',
+        channel: 'OTHER_PLAYER:PLACE',
+        subscribe: (api, cb) => api.onOtherPlayerPlace!(cb),
+        forwardsPayload: true,
+    },
+    {
         name: 'downloads update',
         channel: 'DOWNLOADS_UPDATE_EVENT',
         subscribe: (api, cb) => api.onDownloadsUpdate(cb),

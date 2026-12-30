@@ -34,6 +34,11 @@ export type SettingsSearchRequirement =
     | 'hover-pointer'
     /** In the phone app (`phoneApp()`), never in a browser. */
     | 'phone-app'
+    /**
+     * The app that asks the provider for its new titles itself: the PC's, the
+     * phone's (the mobile app, 4.43); never a page in a browser (C395 c).
+     */
+    | 'update-period'
     /** Not in the phone app: it goes by no PC (the mobile app, 4.51). */
     | 'pc-link';
 
