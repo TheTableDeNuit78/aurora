@@ -50,40 +50,21 @@ export class TonightOnFavoritesService {
         readonly at: number;
         readonly channels: Promise<TonightChannel[]>;
     } | null = null;
-    /** The last guide read of each channel, for one evening and one offset. */
-    private lastRead: {
-        readonly evening: string;
-        readonly programmes: Map<string, TonightProgramme[]>;
-    } = { evening: '', programmes: new Map() };
 
     /** The Réglages offset the guide is shown with (minutes). */
     offsetMinutes(): number {
         return this.settings.resolvedEpgOffsetMinutes();
     }
 
-    /**
-     * What was last read of this evening on these channels, at once: the page
-     * opened again shows it while `load` asks their guides again
-     * (5-RECHERCHE-CE-SOIR-REVENUE-VIDE-F3).
-     */
-    known(
-        favourites: readonly PortalActivityItem[],
-        nowMs = Date.now()
-    ): TonightChannel[] {
-        const programmes = this.readOf(
-            tonightWindow(nowMs),
-            this.offsetMinutes()
-        );
-        return tonightChannels(favourites)
-            .filter((item) => programmes.has(tonightChannelId(item)))
-            .map((item) => tonightChannel(item, programmes));
-    }
-
     load(
         favourites: readonly PortalActivityItem[],
         nowMs = Date.now()
     ): Promise<TonightChannel[]> {
-        const channels = tonightChannels(favourites);
+        const channels = favourites
+            .filter(
+                (item) => item.type === 'live' && !isCatalogUnavailable(item)
+            )
+            .slice(0, TONIGHT_CHANNEL_LIMIT);
         if (channels.length === 0) {
             return Promise.resolve([]);
         }
@@ -102,49 +83,32 @@ export class TonightOnFavoritesService {
         return read;
     }
 
-    /** The programmes read so far, forgotten with the evening they are of. */
-    private readOf(
-        window: TonightWindow,
-        offset: number
-    ): Map<string, TonightProgramme[]> {
-        const evening = `${window.toMs}#${offset}`;
-        if (this.lastRead.evening !== evening) {
-            this.lastRead = { evening, programmes: new Map() };
-        }
-        return this.lastRead.programmes;
-    }
-
     private async read(
         channels: readonly PortalActivityItem[],
         window: TonightWindow,
         offset: number
     ): Promise<TonightChannel[]> {
-        const programmes = this.readOf(window, offset);
         const [m3u, portals] = await Promise.all([
             this.readM3u(channels, window, offset),
             this.readPortals(channels),
         ]);
-        channels.forEach((item, index) => {
-            const answer = buildDashboardPortalLiveEpgEntry(item)
-                ? portals[index]
-                : m3u && (m3u.get(item.epg_lookup_key?.trim() ?? '') ?? []);
-            // A guide that fails keeps what it last said of this evening.
-            if (answer) {
-                programmes.set(tonightChannelId(item), answer);
-            }
-        });
-        return channels.map((item) => tonightChannel(item, programmes));
+        return channels.map((item, index) => ({
+            id: tonightChannelId(item),
+            name: item.title,
+            logo: item.poster_url?.trim() || null,
+            programmes:
+                portals[index] ??
+                m3u.get(item.epg_lookup_key?.trim() ?? '') ??
+                [],
+        }));
     }
 
-    /**
-     * Every M3U favourite's XMLTV at once, over tonight at the provider clock;
-     * `null` when the guide does not answer.
-     */
+    /** Every M3U favourite's XMLTV at once, over tonight at the provider clock. */
     private async readM3u(
         channels: readonly PortalActivityItem[],
         window: TonightWindow,
         offset: number
-    ): Promise<Map<string, TonightProgramme[]> | null> {
+    ): Promise<Map<string, TonightProgramme[]>> {
         const keys = [
             ...new Set(
                 channels
@@ -164,10 +128,7 @@ export class TonightOnFavoritesService {
                 toMs: epgProviderClockMs(window.toMs, offset),
             })
             .catch(() => null);
-        if (!answer) {
-            return null;
-        }
-        for (const [key, programmes] of Object.entries(answer)) {
+        for (const [key, programmes] of Object.entries(answer ?? {})) {
             found.set(key, toProgrammes(programmes));
         }
         return found;
@@ -175,7 +136,7 @@ export class TonightOnFavoritesService {
 
     /**
      * One guide per Xtream or Stalker favourite, a few at a time; `null` at
-     * the index of a channel that is not a portal's, or whose portal fails.
+     * the index of a channel that is not a portal's.
      */
     private async readPortals(
         channels: readonly PortalActivityItem[]
@@ -192,8 +153,8 @@ export class TonightOnFavoritesService {
                 }
                 const rows = await this.resolver
                     .loadEpgItems(entry.item)
-                    .catch(() => null);
-                found[index] = rows && toProgrammes(rows);
+                    .catch(() => []);
+                found[index] = toProgrammes(rows);
             }
         };
         await Promise.all(
@@ -201,28 +162,6 @@ export class TonightOnFavoritesService {
         );
         return found;
     }
-}
-
-/** The first favourite channels: those whose guides are read. */
-function tonightChannels(
-    favourites: readonly PortalActivityItem[]
-): PortalActivityItem[] {
-    return favourites
-        .filter((item) => item.type === 'live' && !isCatalogUnavailable(item))
-        .slice(0, TONIGHT_CHANNEL_LIMIT);
-}
-
-function tonightChannel(
-    item: PortalActivityItem,
-    programmes: ReadonlyMap<string, TonightProgramme[]>
-): TonightChannel {
-    const id = tonightChannelId(item);
-    return {
-        id,
-        name: item.title,
-        logo: item.poster_url?.trim() || null,
-        programmes: programmes.get(id) ?? [],
-    };
 }
 
 function toProgrammes(

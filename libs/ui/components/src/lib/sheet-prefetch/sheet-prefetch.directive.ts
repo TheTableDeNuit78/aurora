@@ -26,8 +26,6 @@ export class SheetPrefetchWait {
     private owner: object | null = null;
     private timer: ReturnType<typeof setTimeout> | null = null;
     private pressAt = -Infinity;
-    /** Where the pointer entered the last card it entered, on the screen. */
-    private enteredAt: readonly [number, number] | null = null;
 
     /**
      * H26 4-9, C156 b (Hugo, 27 Nov 2026 at 12:45: « Le choix 156 B »): when
@@ -43,18 +41,6 @@ export class SheetPrefetchWait {
     /** Notes a card with a sheet pressed: its main button, Enter or Space. */
     pressed(): void {
         this.pressAt = performance.now();
-    }
-
-    /**
-     * 5-VITRINE-PLACE-DEMANDEE-AVANT-LE-CLIC-F5: notes where the pointer
-     * enters a card; `true` when it entered the one before at the same point.
-     * The page then changed under a pointer that never moved: a showcase that
-     * turns, a wheel that scrolls.
-     */
-    entered({ screenX, screenY }: PointerEvent): boolean {
-        const last = this.enteredAt;
-        this.enteredAt = [screenX, screenY];
-        return last !== null && last[0] === screenX && last[1] === screenY;
     }
 
     start(owner: object, fire: () => void): void {
@@ -82,8 +68,6 @@ export class SheetPrefetchWait {
 /** What a card asks: `urgent` once it is pressed (main button, Enter or Space). */
 export interface SheetPrefetchEvent {
     readonly urgent: boolean;
-    /** Said when the page brought the card under a pointer that did not move. */
-    readonly still?: true;
 }
 
 /**
@@ -121,14 +105,7 @@ export class SheetPrefetchDirective {
     constructor() {
         const card = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
         const listeners: [string, (event: Event) => void][] = [
-            [
-                'pointerenter',
-                (event) =>
-                    this.enter(
-                        'hovered',
-                        this.wait.entered(event as PointerEvent)
-                    ),
-            ],
+            ['pointerenter', () => this.enter('hovered')],
             ['pointerleave', () => this.leave('hovered')],
             [
                 'focus',
@@ -156,14 +133,12 @@ export class SheetPrefetchDirective {
         });
     }
 
-    private enter(how: 'hovered' | 'framed', still = false): void {
+    private enter(how: 'hovered' | 'framed'): void {
         this[how] = true;
         if (this.sent || this.sheetPrefetchOff()) return;
         this.wait.start(this, () => {
             this.sent = true;
-            this.sheetPrefetch.emit(
-                still ? { urgent: false, still } : { urgent: false }
-            );
+            this.sheetPrefetch.emit({ urgent: false });
         });
     }
 

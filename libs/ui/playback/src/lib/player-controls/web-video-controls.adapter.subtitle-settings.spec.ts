@@ -33,7 +33,6 @@ describe('WebVideoControlsAdapter subtitle settings', () => {
         expect(capabilities.subtitleDelay).toBe(false);
         expect(capabilities.subtitleStyle).toBe(false);
         expect(adapter.state().subtitleDelaySeconds).toBe(0);
-        expect(adapter.state().subtitleFrameRate).toBeUndefined();
         expect(adapter.state().subtitleStyle).toEqual(DEFAULT_SUBTITLE_STYLE);
     });
 
@@ -74,11 +73,7 @@ describe('WebVideoControlsAdapter subtitle settings', () => {
         const setSubtitleDelay = jest.fn();
         const setSubtitleStyle = jest.fn();
         const getSubtitleDelay = jest.fn().mockReturnValue(0);
-        const setSubtitleFrameRate = jest.fn();
-        const getSubtitleFrameRate = jest.fn().mockReturnValue('film');
         adapter.attach(video, {
-            getSubtitleFrameRate,
-            setSubtitleFrameRate,
             addExternalSubtitleFile,
             getSubtitleDelay,
             setSubtitleDelay,
@@ -92,12 +87,6 @@ describe('WebVideoControlsAdapter subtitle settings', () => {
         adapter.commands.setSubtitleDelay(2);
         expect(setSubtitleDelay).toHaveBeenCalledWith(2);
         expect(adapter.state().subtitleDelaySeconds).toBe(2);
-
-        expect(adapter.state().subtitleFrameRate).toBe('film');
-        getSubtitleFrameRate.mockReturnValue('25');
-        adapter.commands.setSubtitleFrameRate?.('25');
-        expect(setSubtitleFrameRate).toHaveBeenCalledWith('25');
-        expect(adapter.state().subtitleFrameRate).toBe('25');
 
         adapter.commands.setSubtitleStyle({ sizePercent: 125, color: null });
         expect(setSubtitleStyle).toHaveBeenCalledWith({

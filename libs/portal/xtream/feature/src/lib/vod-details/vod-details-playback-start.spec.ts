@@ -8,7 +8,6 @@ import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import { PlaybackPositionRuntimeBridgeService } from '@iptvnator/services';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
 import type { PlayerContentInfo } from '@iptvnator/shared/interfaces';
-import { FilmAhead, MiniPlayerService } from '@iptvnator/ui/playback';
 import { AccountFullCheckService } from '../account-full/account-full-check.service';
 import { VodDetailsPlaybackService } from './vod-details-playback.service';
 import type { VodResetTarget } from './vod-details-reset-target';
@@ -31,11 +30,6 @@ describe('VodDetailsPlaybackService — the start handoff', () => {
     const closeSession = jest.fn().mockResolvedValue(undefined);
     /** « Compte plein »: `true` — this app reads from the account, no question. */
     const beforeStart = jest.fn();
-    /** The film asked before its player is drawn (`FilmAhead`). */
-    const startFilm = jest.fn<
-        Promise<void> | void,
-        Parameters<FilmAhead['start']>
-    >();
     const activeSource = signal<PlayerContentInfo | null>(null);
     const currentPlaylist = signal({ id: ROUTE_PLAYLIST });
     const routeVodId = signal(ROUTE_VOD_ID);
@@ -65,19 +59,11 @@ describe('VodDetailsPlaybackService — the start handoff', () => {
         addRecentItem.mockClear();
         closeSession.mockReset().mockResolvedValue(undefined);
         beforeStart.mockReset().mockReturnValue(true);
-        // Nothing to ask ahead, unless a test says so: drawn at once.
-        startFilm
-            .mockReset()
-            .mockImplementation((_film, _stands, draw) => draw());
 
         TestBed.configureTestingModule({
             providers: [
                 VodDetailsPlaybackService,
                 { provide: AccountFullCheckService, useValue: { beforeStart } },
-                {
-                    provide: FilmAhead,
-                    useValue: { prepare: jest.fn(), start: startFilm },
-                },
                 {
                     provide: XtreamStore,
                     useValue: {
@@ -163,11 +149,6 @@ describe('VodDetailsPlaybackService — the start handoff', () => {
     it('plays only the newest of two starts « Compte plein » held', async () => {
         const answerFirst = heldByAccountFull();
         const answerSecond = heldByAccountFull();
-        const drawnThen: unknown[] = [];
-        startFilm.mockImplementation((_film, _stands, draw) => {
-            drawnThen.push(service.inlinePlayback());
-            draw();
-        });
         const first = service.startResolvedPlayback({
             streamUrl: 'https://example.com/one.mkv',
             title: 'Example Movie',
@@ -188,42 +169,7 @@ describe('VodDetailsPlaybackService — the start handoff', () => {
             'https://example.com/two.mkv'
         );
         expect(service.playbackStartPending()).toBe(false);
-        // 5-ACCUEIL-LIRE-UN-FILM-DE-LA-VITRINE-129MS-F4: its film alone is
-        // asked for, once, before the player that takes it is drawn.
-        expect(drawnThen).toEqual([null]);
-        expect(startFilm.mock.calls[0][0]).toBe(service.inlinePlayback());
     });
-
-    it.each([true, false])(
-        'draws the player once its film is on its way, if its page still wants it (%s)',
-        async (wanted) => {
-            let owned = true;
-            let leave!: () => void;
-            startFilm.mockImplementation((_film, stands, draw) =>
-                new Promise<void>((resolve) => (leave = resolve)).then(() => {
-                    if (stands()) draw();
-                })
-            );
-            const starting = service.startResolvedPlayback(
-                { streamUrl: ROUTE_STREAM, title: 'Example Movie' },
-                () => owned
-            );
-            expect(service.inlinePlayback()).toBeNull();
-            // « Déjà vu » waits it out all the same.
-            expect(service.playbackStartPending()).toBe(true);
-
-            owned = wanted;
-            leave();
-            await expect(starting).resolves.toBe(wanted);
-            expect(!!service.inlinePlayback()).toBe(wanted);
-            expect(service.playbackStartPending()).toBe(false);
-            // Left meanwhile, it is no view either.
-            TestBed.inject(PlaybackHistoryGate).confirm({
-                streamUrls: [ROUTE_STREAM],
-            });
-            expect(addRecentItem).toHaveBeenCalledTimes(wanted ? 1 : 0);
-        }
-    );
 
     it('drops a start whose owner moved on while « Compte plein » asked', async () => {
         const answer = heldByAccountFull();
@@ -241,96 +187,6 @@ describe('VodDetailsPlaybackService — the start handoff', () => {
 
         await expect(switching).resolves.toBe(false);
         expect(service.inlinePlayback()).toBeNull();
-    });
-
-    describe('« Lire dans un autre lecteur » (Hugo, 29 Dec 2026)', () => {
-        const app = globalThis as { AuroraPhone?: unknown };
-        const tell = jest.fn();
-        let closeMini: jest.SpyInstance;
-
-        beforeEach(() => {
-            app.AuroraPhone = { tell: tell.mockReset() };
-            closeMini = jest.spyOn(TestBed.inject(MiniPlayerService), 'close');
-        });
-        afterEach(() => delete app.AuroraPhone);
-
-        it('hands the film over under its sheet name, from where it was left, once what plays here let its place go', async () => {
-            service.bind({
-                vodId: routeVodId,
-                vodInfo: signal(null),
-                activeSource,
-                sheetTitle: signal('Le Film'),
-            });
-            tell.mockImplementation(() =>
-                expect(closeMini).toHaveBeenCalledTimes(1)
-            );
-            await expect(service.openInOtherPlayer(routeMovie)).resolves.toBe(
-                true
-            );
-            expect(tell.mock.calls).toEqual([
-                ['openExternal', ROUTE_STREAM, 'Le Film', 0],
-            ]);
-
-            service.routePlaybackPosition.set({
-                contentXtreamId: ROUTE_VOD_ID,
-                contentType: 'vod',
-                positionSeconds: 1980,
-                durationSeconds: 7200,
-            });
-            tell.mockReset();
-            await service.openInOtherPlayer(routeMovie);
-            expect(tell.mock.calls).toEqual([
-                ['openExternal', ROUTE_STREAM, 'Le Film', 1980],
-            ]);
-            // Nothing plays here, and it is no view of this app's.
-            expect(service.inlinePlayback()).toBeNull();
-            expect(startFilm).not.toHaveBeenCalled();
-            expect(addRecentItem).not.toHaveBeenCalled();
-        });
-
-        it.each([
-            ['« Compte plein » says no', false, ROUTE_VOD_ID],
-            ['he left the sheet meanwhile', true, ROUTE_VOD_ID + 1],
-        ])('hands nothing over when %s', async (_why, go, shownAfter) => {
-            const answer = heldByAccountFull();
-            const opening = service.openInOtherPlayer(routeMovie);
-            // A second press while the first waits asks nothing more.
-            await expect(service.openInOtherPlayer(routeMovie)).resolves.toBe(
-                false
-            );
-            routeVodId.set(shownAfter);
-            answer(go);
-
-            await expect(opening).resolves.toBe(false);
-            expect(beforeStart).toHaveBeenCalledTimes(1);
-            expect(tell).not.toHaveBeenCalled();
-            // What plays here goes on.
-            expect(closeMini).not.toHaveBeenCalled();
-        });
-
-        it('hands nothing over while its progress is being cleared, nor outside the phone app', async () => {
-            const target = {
-                playlistId: ROUTE_PLAYLIST,
-                contentId: ROUTE_VOD_ID,
-            };
-            service.bind({
-                vodId: routeVodId,
-                vodInfo: signal(null),
-                activeSource,
-                resetTarget: signal(target),
-            });
-            service.pendingResets.set([target]);
-            await expect(service.openInOtherPlayer(routeMovie)).resolves.toBe(
-                false
-            );
-            service.pendingResets.set([]);
-            delete app.AuroraPhone;
-            await expect(service.openInOtherPlayer(routeMovie)).resolves.toBe(
-                false
-            );
-            expect(beforeStart).not.toHaveBeenCalled();
-            expect(tell).not.toHaveBeenCalled();
-        });
     });
 
     it('drops a switch that a plain Play overtook', async () => {
@@ -360,8 +216,6 @@ describe('VodDetailsPlaybackService — the start handoff', () => {
 
         await expect(playing).resolves.toBe(false);
         expect(service.inlinePlayback()).toBeNull();
-        // Nor is its film asked for, before the answer or after.
-        expect(startFilm).not.toHaveBeenCalled();
         // Never a view either: its « playing » finds nothing to record.
         TestBed.inject(PlaybackHistoryGate).confirm({
             streamUrls: [ROUTE_STREAM],

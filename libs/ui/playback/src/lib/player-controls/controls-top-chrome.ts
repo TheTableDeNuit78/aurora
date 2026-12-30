@@ -1,5 +1,4 @@
 import { Signal, computed, inject } from '@angular/core';
-import { FullscreenPanelOpener } from '../fullscreen-channel-panel/fullscreen-panel-opener';
 import { PLAYER_CHANNEL_RECALL } from './player-channel-recall';
 import type {
     PlayerControlsState,
@@ -16,9 +15,9 @@ export interface ControlsTopChromeDeps {
 
 /**
  * The chrome along the overlay's top edge: the fullscreen media title, the
- * corner buttons — a phone's side list (4.57), the previous channel (idea 34)
- * and « Revoir depuis le début » or, while it replays, the way back to the
- * broadcast (idea 17) — and the one scrim they share. Built in the component's injection context:
+ * corner buttons — the previous channel (idea 34) and « Revoir depuis le
+ * début » or, while it replays, the way back to the broadcast (idea 17) —
+ * and the one scrim they share. Built in the component's injection context:
  * a live host's channel memory and archive come from `PLAYER_CHANNEL_RECALL`
  * and `PLAYER_START_OVER`, when it provides them.
  */
@@ -27,10 +26,6 @@ export class ControlsTopChrome {
         optional: true,
     });
     private readonly startOverHost = inject(PLAYER_START_OVER, {
-        optional: true,
-    });
-
-    private readonly panelOpener = inject(FullscreenPanelOpener, {
         optional: true,
     });
 
@@ -46,21 +41,11 @@ export class ControlsTopChrome {
         return mediaTitle?.primary?.trim() ? mediaTitle : null;
     });
 
-    /** On a phone in full screen: its channels, or a series' episodes. */
-    readonly sideList = computed(() =>
-        this.deps.showControls() ? (this.panelOpener?.offer() ?? null) : null
-    );
-
     /** The channel the corner button goes back to, on live playback only. */
     readonly previousChannel = computed(() =>
         this.deps.showControls() && this.deps.state().isLive
             ? (this.channelRecall?.previousName() ?? null)
             : null
-    );
-
-    /** Its number, when the host tells it. */
-    readonly previousChannelId = computed(
-        () => this.channelRecall?.previousId?.() ?? null
     );
 
     /** The programme on air the corner replays from its start (idea 17). */
@@ -82,7 +67,6 @@ export class ControlsTopChrome {
     readonly cornerButtons = computed(
         () =>
             [
-                this.sideList() !== null,
                 this.previousChannel() !== null,
                 this.startOverTitle() !== null || this.backToLive(),
             ].filter(Boolean).length
@@ -106,10 +90,6 @@ export class ControlsTopChrome {
 
     startOver(): void {
         this.startOverHost?.startOver();
-    }
-
-    startOverAhead(event: PointerEvent): void {
-        this.startOverHost?.startOverAhead?.(event);
     }
 
     goBackToLive(): void {

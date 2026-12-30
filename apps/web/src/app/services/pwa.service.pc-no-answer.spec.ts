@@ -104,24 +104,6 @@ describe('PwaService — the PC serving the phone does not answer', () => {
         );
     });
 
-    // DEFAUT-FICHE-D-AVANCE-MESSAGE-ERREUR-F3: a sheet asked ahead failed
-    // without a word; opened meanwhile, it says what its request would have.
-    it.each([
-        ['PC_UNREACHABLE', { message: 'Unknown Error', status: 0 }],
-        [
-            'PROVIDER_UNREACHABLE',
-            { message: 'timeout of 30000ms exceeded', status: 500 },
-        ],
-    ])('says a quiet Xtream failure once asked to: %s', async (key, error) => {
-        await service.sayXtreamFailure(error);
-        expect(toast()).toHaveBeenCalledTimes(1);
-        expect(toast()).toHaveBeenCalledWith(
-            `PORTALS.REQUEST_ERRORS.${key}`,
-            'CLOSE',
-            { duration: 5000 }
-        );
-    });
-
     // Stryker, 11 Dec 2026 at 04:42 (pwa.service.ts:684, `instanceof Object`
     // → `true` survived): a rejection that is no object cannot carry the
     // mark — setting it would throw a TypeError in its place. It goes on as

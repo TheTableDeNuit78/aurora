@@ -7,7 +7,6 @@ import {
 import { saveBrowserSourceConnection } from './source-sync/source-browser-settings';
 import {
     invalidateSourceVerification,
-    leftSourceConnection,
     prepareSourceConnection,
 } from './source-sync/source-connection';
 
@@ -124,32 +123,6 @@ describe('hostedAudioRelayBridge (C329 a, the phone asks its server)', () => {
                 hostedAudioRelayBridge()?.openAudioRelay({ url: FILM })
             ).resolves.toEqual({ ok: true, token: TOKEN, url: stream });
         }
-    });
-
-    it('5-TEL-FILM-SON-RETENU: gives the codecs of its sounds; one wrong entry and none is trusted', async () => {
-        const open = async (audioCodecs: unknown) => {
-            globalThis.fetch = answer(200, {
-                ok: true,
-                token: TOKEN,
-                url: '/v1/aurora/audio-relay/stream/' + TOKEN,
-                audioCodecs,
-            });
-            return hostedAudioRelayBridge()?.openAudioRelay({ url: FILM });
-        };
-
-        await expect(open(['ac3', 'pcm_s16le'])).resolves.toMatchObject({
-            audioCodecs: ['ac3', 'pcm_s16le'],
-        });
-        for (const wrong of [
-            [],
-            ['ac3', 7],
-            ['a c3'],
-            Array.from({ length: 33 }, () => 'ac3'),
-            'ac3',
-        ])
-            await expect(open(wrong)).resolves.not.toHaveProperty(
-                'audioCodecs'
-            );
     });
 
     it('C416 A: trusts 32 sounds at most, as many as the PC names', () => {
@@ -310,19 +283,6 @@ describe('hostedAudioRelayBridge (C329 a, the phone asks its server)', () => {
             reason: 'unavailable',
         });
         expect(fetchMock).not.toHaveBeenCalled();
-    });
-
-    // The mobile app, 4.51: its own player has this sound (6.5).
-    it('asks nothing of the PC the phone app left', async () => {
-        const app = globalThis as { AuroraPhone?: unknown };
-        app.AuroraPhone = { tell: jest.fn() };
-        try {
-            await prepareSourceConnection();
-            expect(leftSourceConnection()).toEqual(connection);
-            expect(hostedAudioRelayBridge()).toBeNull();
-        } finally {
-            delete app.AuroraPhone;
-        }
     });
 
     it('closes and reads the subtitles with the code; a failure gives null', async () => {

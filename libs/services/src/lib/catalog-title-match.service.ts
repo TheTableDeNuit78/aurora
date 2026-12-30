@@ -47,38 +47,6 @@ export function groupTitleMatchesByKey(
     return grouped;
 }
 
-/** A row that may be the title looked up, and the year it states. */
-export interface CompatibleTitleMatch {
-    readonly row: CatalogTitleMatch;
-    readonly year: number | null;
-}
-
-/** Every row a lookup may resolve to, in the order of its aliases. */
-export function compatibleTitleMatches(
-    lookup: CatalogTitleLookup,
-    grouped: ReadonlyMap<string, CatalogTitleMatch[]>
-): CompatibleTitleMatch[] {
-    const compatible: CompatibleTitleMatch[] = [];
-    const seenKeys = new Set<string>();
-    for (const title of lookup.titles) {
-        const key = `${lookup.type}:${normalizeTitleKeys(title).exact}`;
-        // Aliases routinely normalize to one key (TMDB repeats the title
-        // as original_title for English-language items). Re-scanning it
-        // cannot change the pick, so this only skips the wasted pass.
-        if (seenKeys.has(key)) {
-            continue;
-        }
-        seenKeys.add(key);
-        for (const row of grouped.get(key) ?? []) {
-            const year = matchedRowYear(row);
-            if (titleYearsCompatible(lookup.year, year)) {
-                compatible.push({ row, year });
-            }
-        }
-    }
-    return compatible;
-}
-
 /**
  * The catalog row this lookup should resolve to, or null.
  *
@@ -96,7 +64,25 @@ export function pickTitleMatch(
     lookup: CatalogTitleLookup,
     grouped: ReadonlyMap<string, CatalogTitleMatch[]>
 ): CatalogTitleMatch | null {
-    const compatible = compatibleTitleMatches(lookup, grouped);
+    const compatible: { row: CatalogTitleMatch; year: number | null }[] = [];
+    const seenKeys = new Set<string>();
+    for (const title of lookup.titles) {
+        const key = `${lookup.type}:${normalizeTitleKeys(title).exact}`;
+        // Aliases routinely normalize to one key (TMDB repeats the title
+        // as original_title for English-language items). Re-scanning it
+        // cannot change the pick, so this only skips the wasted pass.
+        if (seenKeys.has(key)) {
+            continue;
+        }
+        seenKeys.add(key);
+        for (const row of grouped.get(key) ?? []) {
+            const year = matchedRowYear(row);
+            if (titleYearsCompatible(lookup.year, year)) {
+                compatible.push({ row, year });
+            }
+        }
+    }
+
     const best =
         (lookup.year !== null
             ? compatible.find((hit) => hit.year === lookup.year)
@@ -167,15 +153,13 @@ export function matchQueryTitles(
 
 /**
  * Titles per `DB_MATCH_TITLES` request. The DB worker answers one request
- * at a time and runs an FTS query per title, longer for a common word on a
- * large catalog; a whole rail's batch in one request held every other read
- * (the dashboard's playback positions among them) behind it for up to a
- * minute and a half. Small requests, sent one after another, let those
- * reads in between. Ten: each request also prepares its query and the
- * French rule, and ten titles now hold the worker no longer than five did
- * (5-TITRES-TMDB-UN-PAR-UN-F1).
+ * at a time and runs a ranked FTS query per title, a second or more for a
+ * common word on a large catalog; a whole rail's batch in one request held
+ * every other read (the dashboard's playback positions among them) behind
+ * it for up to a minute and a half. Small requests, sent one after
+ * another, let those reads in between.
  */
-export const TITLE_MATCH_REQUEST_SIZE = 10;
+export const TITLE_MATCH_REQUEST_SIZE = 5;
 
 /** Distinct titles matched per call: the worker's MAX_TITLES_PER_REQUEST. */
 export const TITLE_MATCH_TITLE_LIMIT = 200;
@@ -228,16 +212,7 @@ export class CatalogTitleMatchService {
         return hasWorker() || (local !== null && local.isAvailable());
     }
 
-    /** The rows found; a lookup that failed answers none too. */
     async matchTitles(titles: string[]): Promise<CatalogTitleMatch[]> {
-        return (await this.lookUpTitles(titles)) ?? [];
-    }
-
-    /**
-     * As `matchTitles`, but `null` when the library could not be read: that
-     * says nothing of what it holds, and the caller may ask again.
-     */
-    async lookUpTitles(titles: string[]): Promise<CatalogTitleMatch[] | null> {
         if (!this.isAvailable || titles.length === 0) {
             return [];
         }
@@ -255,8 +230,9 @@ export class CatalogTitleMatchService {
             try {
                 return await local.match(unique);
             } catch (error) {
+                // As the worker's: an empty answer is a failed lookup.
                 console.warn('Title matching on this device failed:', error);
-                return null;
+                return [];
             }
         }
         const matches: CatalogTitleMatch[] = [];
@@ -272,9 +248,10 @@ export class CatalogTitleMatchService {
                     ))
                 );
             } catch (error) {
-                // All or nothing, as with one request.
+                // All or nothing, as with one request: callers treat an
+                // empty answer as a failed lookup they may run again.
                 console.warn('Cross-playlist title matching failed:', error);
-                return null;
+                return [];
             }
         }
         return matches;

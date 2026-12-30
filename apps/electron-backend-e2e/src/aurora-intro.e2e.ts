@@ -26,8 +26,6 @@ const temoin = (page: Page) =>
             depart: lire('start'),
             tempsAuDepart: lire('time-at-start'),
             partie: lire('gone'),
-            /** « Aurora », l'écran d'attente de index.html, ôté. */
-            attenteOtee: lire('splash-gone'),
             // navigator.webdriver vu par le témoin avant les scripts de la page (1 = vrai).
             automatisation: lire('webdriver'),
         };
@@ -79,9 +77,6 @@ test('@electron @intro elle joue dans la vraie fenêtre, part de zéro, puis ren
         );
         expect(t.vue).not.toBeNull();
         expect(t.depart).not.toBeNull();
-        // « Aurora » reste jusqu'au voile de l'intro : ôtée avant, l'Accueil encore vide se voyait entre les deux.
-        expect(t.attenteOtee).not.toBeNull();
-        expect(Number(t.attenteOtee)).toBeGreaterThanOrEqual(Number(t.vue));
         // D764 : l'intro repart de zéro quand elle s'allume, pas de l'instant de sa chauffe (1 640 ms).
         expect(t.tempsAuDepart).toBeLessThanOrEqual(1);
         // Bornée par son code : police 700 ms, chauffe 700 ms, puis 1,8 s + 0,78 s ; une seconde de plus pour un PC chargé.

@@ -113,7 +113,6 @@ describe('the timeline back with its page', () => {
             viewDayKey: () => viewDayKey,
             commitDay,
             hasProgramsForDay: () => true,
-            afterRender: (run) => run(),
         });
         controller.observeReturn(scroller);
     });
@@ -188,7 +187,6 @@ describe('the list back with its page', () => {
             setNowStripVisible: () => undefined,
             hasProgramsToday: () => true,
             commitToday,
-            afterRender: (run) => run(),
         }).observeReturn(scroller);
     });
 

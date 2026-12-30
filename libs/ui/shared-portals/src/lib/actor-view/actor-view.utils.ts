@@ -124,9 +124,9 @@ export interface ActorFilmographyEntry {
 }
 
 /**
- * fiche-acteur.html, frame 2: the most popular on TMDB first, then the
- * newest; a credit TMDB gives no popularity goes after the others, and equal
- * ones keep their order. The page no longer says so (Hugo, #3068).
+ * « Les plus connus d'abord (popularité TMDB) » (fiche-acteur.html, frame
+ * 2): the most popular first, then the newest; a credit TMDB gives no
+ * popularity goes after the others, and equal ones keep their order.
  */
 export function sortByFame<
     T extends Pick<ActorFilmographyEntry, 'popularity' | 'year'>,
@@ -162,12 +162,12 @@ export function filmographyCounts(items: readonly ActorFilmographyEntry[]): {
     return { all: items.length, movie, tv: items.length - movie, inIptv };
 }
 
-/** Nothing of that kind: the row shows no pill, and all it has. */
 export function filterByKind<
     T extends Pick<ActorFilmographyEntry, 'mediaType'>,
 >(items: readonly T[], kind: ActorKindFilter): T[] {
-    const kept = items.filter((item) => item.mediaType === kind);
-    return kept.length > 0 ? kept : [...items];
+    return kind === 'all'
+        ? [...items]
+        : items.filter((item) => item.mediaType === kind);
 }
 
 /**

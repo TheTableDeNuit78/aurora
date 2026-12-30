@@ -14,7 +14,6 @@ import {
     CONNECTION_KEY,
     DISABLED_KEY,
     isSourceBackendRequest,
-    leftSourceConnection,
     prepareSourceConnection,
     sourceConnection,
     sourceProfileName,
@@ -181,50 +180,6 @@ describe('source server selection and authorization', () => {
             expect(localStorage.getItem(CONNECTION_KEY)).toBe(raw);
         }
         expect(probe).not.toHaveBeenCalled();
-    });
-
-    // The mobile app, 4.51 and 4.52 (Hugo, 23 Dec 2026 at 03:22, #367).
-    it('leaves the PC in the phone app, and still names what the app keeps', async () => {
-        const pc = {
-            apiUrl: 'http://192.168.1.94:4334/api',
-            instanceId: 'nas',
-        };
-        const probe = jest.fn();
-        globalThis.fetch = probe;
-        const app = globalThis as { AuroraPhone?: unknown };
-        app.AuroraPhone = { tell: jest.fn() };
-        try {
-            localStorage.setItem(CONNECTION_KEY, JSON.stringify(pc));
-            await prepareSourceConnection('http://127.0.0.1:4333/api');
-            expect(sourceConnection()).toBeNull();
-            expect(leftSourceConnection()).toEqual(pc);
-            expect(sourceProfileName()).toBe('iptvnator-server:nas');
-            expect(localStorage.getItem(CONNECTION_KEY)).toBe(
-                JSON.stringify(pc)
-            );
-            // A server that never answered, a key nobody can read, none: the
-            // app opens its own base, where its lists can be changed.
-            for (const raw of [
-                JSON.stringify({ ...pc, instanceId: 'pending:synthetic' }),
-                '{broken',
-                null,
-            ]) {
-                if (raw) localStorage.setItem(CONNECTION_KEY, raw);
-                else localStorage.removeItem(CONNECTION_KEY);
-                await prepareSourceConnection('http://127.0.0.1:4333/api');
-                expect(leftSourceConnection()).toBeNull();
-                expect(sourceProfileName()).toBe('iptvnator');
-                expect(sourceConnectionReadFailed()).toBe(false);
-            }
-            expect(probe).not.toHaveBeenCalled();
-        } finally {
-            delete app.AuroraPhone;
-        }
-        // The page its PC serves is still linked to it.
-        localStorage.setItem(CONNECTION_KEY, JSON.stringify(pc));
-        await prepareSourceConnection();
-        expect(sourceConnection()).toEqual(pc);
-        expect(leftSourceConnection()).toBeNull();
     });
 
     it('does not accept an identity proof started before a newer outage', async () => {

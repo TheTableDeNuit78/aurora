@@ -1,9 +1,6 @@
 import { Injectable, Signal, computed, inject, signal } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import {
-    type InlinePlaybackTime,
-    PORTAL_PLAYBACK_POSITIONS,
-} from '@iptvnator/portal/shared/util';
+import { PORTAL_PLAYBACK_POSITIONS } from '@iptvnator/portal/shared/util';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import { SettingsStore } from '@iptvnator/services';
 import {
@@ -317,7 +314,10 @@ export class VodDetailsMultiSourceUiService {
         }
     }
 
-    handleInlineTimeUpdate(event: InlinePlaybackTime): void {
+    handleInlineTimeUpdate(event: {
+        currentTime: number;
+        duration: number;
+    }): void {
         // The engine is producing time, so whatever failed before is over.
         this.playbackFailed.set(false);
         this.inlineTimeSeen.set(true);

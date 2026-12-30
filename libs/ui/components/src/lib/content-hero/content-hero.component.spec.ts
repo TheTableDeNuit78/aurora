@@ -29,18 +29,15 @@ describe('ContentHeroComponent', () => {
         translate.use('en');
     });
 
-    it('renders description content when ResizeObserver is unavailable, unfolds it within the click, and follows another summary in its own render', () => {
+    it('renders description content when ResizeObserver is unavailable, and unfolds it within the click', () => {
         Object.defineProperty(globalThis, 'ResizeObserver', {
             configurable: true,
             writable: true,
             value: undefined,
         });
         // Taller than its place: the summary is cut, and has its toggle.
-        // Only the text already drawn has a height.
-        jest.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(
-            function (this: Element) {
-                return this.textContent?.includes('Plain') ? 90 : 0;
-            }
+        jest.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(
+            90
         );
 
         fixture.componentRef.setInput('title', 'Fallback_Title');
@@ -69,15 +66,6 @@ describe('ContentHeroComponent', () => {
         toggle();
         expect(summary()).toEqual([true, 'true']);
         toggle();
-        expect(summary()).toEqual([false, 'false']);
-
-        // 5-TEL-FICHE-LIRE-LA-SUITE-1RE-IMAGE-F1: TMDB's summary after the
-        // provider's. One render each, and no observer to put it right.
-        fixture.componentRef.setInput('description', 'Short');
-        fixture.detectChanges();
-        expect(summary()).toEqual([false, undefined]);
-        fixture.componentRef.setInput('description', 'Plain, and longer');
-        fixture.detectChanges();
         expect(summary()).toEqual([false, 'false']);
     });
 

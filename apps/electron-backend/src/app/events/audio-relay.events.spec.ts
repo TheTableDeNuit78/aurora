@@ -44,12 +44,8 @@ function fakeRelay(
             durationSeconds: null,
             ...(verdict === 'unknown' ? {} : { subtitles: [FRE] }),
         }),
-        // 5-REPRISE-RELAYEE-PISTES-RELUES-F4: nothing kept of the film.
-        recall: jest.fn().mockResolvedValue(null),
-        remember: jest.fn(),
         open: jest.fn().mockResolvedValue(opened),
         close: jest.fn(),
-        forget: jest.fn(),
         closeOwner: jest.fn(),
         shutdown: jest.fn(),
         readSubtitles: jest.fn().mockReturnValue({
@@ -146,7 +142,7 @@ describe('openAudioRelay', () => {
     });
 
     it.each(['no-audio', 'unsupported-video'])(
-        'opens nothing when the tracks say %s: the film plays as it is, nothing of it kept',
+        'opens nothing when the tracks say %s: the film plays as it is',
         async (verdict) => {
             const relay = fakeRelay(undefined, verdict);
 
@@ -165,10 +161,6 @@ describe('openAudioRelay', () => {
                 })
             );
             expect(relay.open).not.toHaveBeenCalled();
-            // Opened again, its provider gone: the listing must hear of it.
-            expect(relay.forget).toHaveBeenCalledWith(
-                relay.inspectDetails.mock.calls[0][0]
-            );
         }
     );
 
@@ -183,110 +175,11 @@ describe('openAudioRelay', () => {
             )
         ).resolves.toMatchObject({ ok: true, token: 'tok' });
         expect(relay.open).toHaveBeenCalledTimes(1);
-        // Relayed: what its listing kept is for its start.
-        expect(relay.forget).not.toHaveBeenCalled();
         // Its subtitle tracks unread: the relay's first request lists them.
         expect(relay.open).toHaveBeenCalledWith(
             expect.objectContaining({ url: 'http://10.0.0.2/movie.mkv' }),
             1,
             { subtitleTracks: null }
-        );
-    });
-
-    it('5-REPRISE-RELAYEE-PISTES-RELUES-F4: resumes a film from what the PC kept of it, and lists it in every other case', async () => {
-        const kept = {
-            verdict: 'relay',
-            durationSeconds: 2712,
-            subtitles: [FRE],
-        };
-        const film = 'http://10.0.0.2/series/u/p/7.mkv';
-        const open = async (
-            payload: Parameters<typeof openAudioRelay>[0],
-            held: typeof kept | null = kept
-        ) => {
-            const relay = fakeRelay();
-            relay.recall.mockResolvedValue(held);
-            const result = await openAudioRelay(payload, 1, asServer(relay));
-            return { relay, result };
-        };
-
-        const resumed = await open({ url: film, startSeconds: 534 });
-        expect(resumed.result).toEqual({
-            ok: true,
-            token: 'tok',
-            url: 'http://127.0.0.1:5000/audio-relay/tok',
-            fromKept: true,
-            durationSeconds: 2712,
-            subtitleTracks: [FRE],
-        });
-        expect(resumed.relay.inspectDetails).not.toHaveBeenCalled();
-        // Kept again, among the last ones.
-        expect(resumed.relay.remember).toHaveBeenCalledWith('tok', kept);
-
-        const listed = [
-            await open({ url: film }),
-            await open({ url: film, startSeconds: 0 }),
-            await open({ url: film, startSeconds: 'x' as never }),
-            await open({ url: film, startSeconds: 534 }, null),
-        ];
-        for (const { relay, result } of listed) {
-            expect(relay.inspectDetails).toHaveBeenCalledTimes(1);
-            expect(result).not.toHaveProperty('fromKept');
-            expect(relay.remember).toHaveBeenCalledWith(
-                'tok',
-                await relay.inspectDetails.mock.results[0].value
-            );
-        }
-        expect(
-            listed.map(({ relay }) => relay.recall.mock.calls.length)
-        ).toEqual([0, 0, 0, 1]);
-
-        // « Mes fichiers »: its address is another one each time.
-        const own = await open({
-            url: 'http://127.0.0.1:5000/film.mkv',
-            startSeconds: 534,
-        });
-        expect(own.relay.recall).not.toHaveBeenCalled();
-        expect(own.relay.remember).not.toHaveBeenCalled();
-    });
-
-    it('opens a channel without listing it, which would take a second place of its account', async () => {
-        const relay = fakeRelay();
-
-        await expect(
-            openAudioRelay(
-                { url: 'http://10.0.0.2/live/u/p/7.ts', live: true },
-                1,
-                asServer(relay)
-            )
-        ).resolves.toEqual({
-            ok: true,
-            token: 'tok',
-            url: 'http://127.0.0.1:5000/audio-relay/tok',
-        });
-        expect(relay.inspectDetails).not.toHaveBeenCalled();
-        expect(relay.open).toHaveBeenCalledWith(
-            expect.objectContaining({ url: 'http://10.0.0.2/live/u/p/7.ts' }),
-            1,
-            { live: true }
-        );
-        expect(relay.open.mock.calls[0][0]).not.toHaveProperty('convertVideo');
-
-        // DEFAUT-CHAINE-ENTRELACEE-MUETTE-F6: nor one in MPEG-2, converted.
-        await openAudioRelay(
-            {
-                url: 'http://10.0.0.2/live/u/p/8.ts',
-                live: true,
-                convertVideo: true,
-            },
-            1,
-            asServer(relay)
-        );
-        expect(relay.inspectDetails).not.toHaveBeenCalled();
-        expect(relay.open).toHaveBeenLastCalledWith(
-            expect.objectContaining({ convertVideo: true }),
-            1,
-            { live: true }
         );
     });
 
@@ -441,8 +334,6 @@ describe('listAudioRelayTracks (C416 A)', () => {
             verdict: 'relay',
             durationSeconds: null,
             subtitles: read,
-            // 5-FILM-SON-RETENU: and every sound's codec, for its resume row.
-            audioCodecs: ['ac3', 'aac'],
         });
 
         const result = await openAudioRelay(
@@ -455,7 +346,6 @@ describe('listAudioRelayTracks (C416 A)', () => {
             ok: true,
             token: 'tok',
             url: 'http://127.0.0.1:5000/audio-relay/tok',
-            audioCodecs: ['ac3', 'aac'],
             subtitleTracks: [],
         });
         expect(
@@ -530,12 +420,8 @@ describe('registerAudioRelayEvents', () => {
         // One watcher per page, however many films it opened.
         expect(sender.listenerCount('destroyed')).toBe(1);
 
-        // DEFAUT-REPLAY-SON-AC3-F7: the page hears when its ffmpeg is over.
-        const over = Promise.resolve();
-        relay.close.mockReturnValue(over);
-        const closes = mockHandlers.get(AUDIO_RELAY_CLOSE);
-        expect(closes?.(event, 'tok')).toBe(over);
-        closes?.(event, { not: 'a token' });
+        mockHandlers.get(AUDIO_RELAY_CLOSE)?.(event, 'tok');
+        mockHandlers.get(AUDIO_RELAY_CLOSE)?.(event, { not: 'a token' });
         expect(relay.close).toHaveBeenCalledTimes(1);
         expect(relay.close).toHaveBeenCalledWith('tok');
 
@@ -566,16 +452,12 @@ describe('registerAudioRelayEvents', () => {
         expect(event.sender.listenerCount('destroyed')).toBe(0);
     });
 
-    it("the player's relay writes every sound track and the film's subtitles, keeps what it converted, and never takes a cut film's place back by itself (the TV's, built in cast.events, sets none of them)", () => {
+    it("the player's relay writes every sound track and the film's subtitles, and never takes a cut film's place back by itself (the TV's, built in cast.events, sets none of them)", () => {
         const deps = (audioRelay as unknown as { deps: AudioRelayServerDeps })
             .deps;
         expect(deps.everyAudioTrack).toBe(true);
         expect(deps.filmSubtitles).toBe(true);
-        expect(deps.keepConverted).toBe(true);
         expect(deps.endsWhenCut).toBe(true);
-        // 5-REPRISE-RELAYEE-PISTES-RELUES-F4: both, or a resume lists again.
-        expect(deps.sources).toBeDefined();
-        expect(deps.films).toBeDefined();
     });
 
     it("3R-SAUT-BLOQUE-RELAIS-F4: the player's relay asks the source's server, for real", async () => {

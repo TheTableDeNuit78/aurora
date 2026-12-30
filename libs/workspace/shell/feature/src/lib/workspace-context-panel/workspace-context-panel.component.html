@@ -137,9 +137,9 @@
                 }
                 <!-- In the showcase, Films' toolbar holds it ("Categories",
                      T7a F4): the old column's field had no icon for it. On a
-                     phone held upright this column is Direct's page alone
-                     (Films and Series open the box from their pills), and
-                     keeps it. -->
+                     phone held upright the toolbar's is hidden, and the
+                     pills' « Catégories (N) » opens this column: it keeps it
+                     (T-CATEGORIES-PASTILLES). -->
                 @if (isXtreamCategories() && (!showcase() || phone())) {
                     <button
                         type="button"
@@ -258,21 +258,15 @@
         } @else {
             <!-- 4-3: under « Tout », how many "French only" keeps off the
                  list; a click opens « Catégories à afficher ». Its own file,
-                 as the notice above: it comes once the list is painted, its
-                 height kept around it, or it pushes the list down. -->
-            <div
-                class="context-foreign-place"
-                [class.is-kept]="keepsForeignLine()"
-            >
-                @defer (on immediate) {
-                    <app-context-foreign-hidden-chip
-                        [provider]="context().provider"
-                        [playlistId]="context().playlistId"
-                        [section]="section()"
-                        (choose)="openManageCategories()"
-                    />
-                }
-            </div>
+                 as the notice above. -->
+            @defer (on immediate) {
+                <app-context-foreign-hidden-chip
+                    [provider]="context().provider"
+                    [playlistId]="context().playlistId"
+                    [section]="section()"
+                    (choose)="openManageCategories()"
+                />
+            }
             <app-workspace-context-category-view
                 [columnHandoff]="presentation() === 'sidebar'"
                 [showcase]="showcase()"

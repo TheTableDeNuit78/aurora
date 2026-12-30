@@ -1,4 +1,4 @@
-import { type APIRequestContext, type Page } from '@playwright/test';
+import { type APIRequestContext } from '@playwright/test';
 import { configureMockProviderBackend } from './provider-target-route';
 import {
     closeSeriesMenu,
@@ -238,14 +238,6 @@ test('@stalker an added portal — its VOD categories, their contents, then its 
     });
 });
 
-/**
- * The count of the Direct's open category. Within its own page: the app also
- * draws Films' page once at rest, in a box nobody sees (`grid-rehearsal.ts`),
- * and that page has a count of its own.
- */
-const channelCount = (page: Page) =>
-    page.locator('app-stalker-live-stream-layout .category-subtitle');
-
 test('@stalker ITV full channel list loads via get_all_channels, search covers it, and a censored category pages from the portal', async ({
     page,
 }) => {
@@ -340,9 +332,12 @@ test('@stalker ITV full channel list loads via get_all_channels, search covers i
         // Regression for "search only finds the first 14 loaded items": once the
         // full list is cached, the whole category (40 channels) is available
         // without scrolling through 14-item pages.
-        await expect(channelCount(page)).toHaveText('40 items', {
-            timeout: 20_000,
-        });
+        await expect(page.locator('.category-subtitle')).toHaveText(
+            '40 items',
+            {
+                timeout: 20_000,
+            }
+        );
         await expect.poll(() => allChannelsRequests.length).toBeGreaterThan(0);
         const firstCategoryNames = await channels
             .locator('.channel-name')
@@ -353,9 +348,12 @@ test('@stalker ITV full channel list loads via get_all_channels, search covers i
         // skeleton. (The reset-on-category-change effect used to clobber the
         // synchronously served list.)
         await categories.nth(2).click();
-        await expect(channelCount(page)).toHaveText('40 items', {
-            timeout: 20_000,
-        });
+        await expect(page.locator('.category-subtitle')).toHaveText(
+            '40 items',
+            {
+                timeout: 20_000,
+            }
+        );
         await expect(channels.first()).toBeVisible({ timeout: 10_000 });
         // No further get_all_channels request — it's served from the session cache.
         const requestsAfterFirstCategory = allChannelsRequests.length;
@@ -365,9 +363,12 @@ test('@stalker ITV full channel list loads via get_all_channels, search covers i
 
         // Back to the first category for the search assertions below.
         await categories.nth(1).click();
-        await expect(channelCount(page)).toHaveText('40 items', {
-            timeout: 20_000,
-        });
+        await expect(page.locator('.category-subtitle')).toHaveText(
+            '40 items',
+            {
+                timeout: 20_000,
+            }
+        );
 
         // Counts are identical across categories; wait for the actual category
         // rows before choosing a search term, or it may come from the previous one.
@@ -479,7 +480,7 @@ test('@stalker ITV falls back to page crawling on portals without get_all_channe
 
     // The crawl collects all 6 × 40 channels; the selected category then
     // shows its full 40 items without manual lazy-load scrolling.
-    await expect(channelCount(page)).toHaveText('40 items', {
+    await expect(page.locator('.category-subtitle')).toHaveText('40 items', {
         timeout: 30_000,
     });
     await expect.poll(() => allChannelsRequests.length).toBeGreaterThan(0);

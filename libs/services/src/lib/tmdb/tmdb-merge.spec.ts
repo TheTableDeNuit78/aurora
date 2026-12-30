@@ -228,35 +228,6 @@ describe('mergeVodInfoWithTmdb', () => {
         expect(merged.backdrop_path).toEqual(['http://provider/backdrop.jpg']);
     });
 
-    // DEFAUT-RESUME-LANGUE: the title's own language hid a French text.
-    it("keeps the provider's overview ahead of one TMDB has in the title's own language only", () => {
-        const original = {
-            ...tmdbMovie,
-            aurora_original_overview: true as const,
-        };
-        const read = (overrides: Partial<XtreamVodInfo>) => {
-            const { plot, description } = mergeVodInfoWithTmdb(
-                providerVodInfo(overrides),
-                original
-            );
-            return [plot, description];
-        };
-        expect(read({})).toEqual(['Provider plot', 'Provider description']);
-        expect(read({ description: '' })).toEqual([
-            'Provider plot',
-            'Provider plot',
-        ]);
-        expect(read({ plot: ' ' })).toEqual([
-            'Provider description',
-            'Provider description',
-        ]);
-        // Nothing to read there: TMDB's, whatever its language.
-        expect(read({ plot: 'N/A', description: 'http://p/x.jpg' })).toEqual([
-            'TMDB overview',
-            'TMDB overview',
-        ]);
-    });
-
     it('ignores TMDB rating without votes', () => {
         const unrated: TmdbMovieDetails = {
             id: 603,
@@ -505,17 +476,6 @@ describe('mergeSerieInfoWithTmdb', () => {
         expect(merged.backdrop_path[0]).toBe(
             'https://image.tmdb.org/t/p/w1280/dark-backdrop.jpg'
         );
-    });
-
-    it("keeps the provider's overview ahead of one in the show's own language only", () => {
-        const original = { ...tmdbTv, aurora_original_overview: true as const };
-        expect(mergeSerieInfoWithTmdb(providerSerieInfo, original).plot).toBe(
-            'Provider plot'
-        );
-        expect(
-            mergeSerieInfoWithTmdb({ ...providerSerieInfo, plot: '' }, original)
-                .plot
-        ).toBe('TMDB tv overview');
     });
 
     it('keeps provider values for missing TMDB fields', () => {

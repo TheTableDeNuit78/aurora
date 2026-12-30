@@ -1,4 +1,3 @@
-import { PHONE_TMDB_BASE } from '@iptvnator/shared/interfaces';
 import { openPhoneCopy } from './phone-copy';
 
 type Rows = Map<IDBValidKey, unknown>;
@@ -56,31 +55,25 @@ class FakeIndexedDb {
                 return this.store(name, store);
             },
             transaction: () => {
-                // As in a browser: over once its last request is answered.
-                let waiting = 0;
-                const transaction = {
-                    oncomplete: undefined as (() => void) | undefined,
+                const transaction: { oncomplete?: () => void } = {};
+                setTimeout(() => transaction.oncomplete?.(), 5);
+                return {
                     objectStore: (name: string) =>
-                        this.store(name, stores.get(name) as FakeStore, () => {
-                            waiting++;
-                            return () => {
-                                if (!--waiting) transaction.oncomplete?.();
-                            };
-                        }),
+                        this.store(name, stores.get(name) as FakeStore),
+                    set oncomplete(done: () => void) {
+                        transaction.oncomplete = done;
+                    },
                 };
-                return transaction;
             },
         };
     }
 
-    private store(name: string, store: FakeStore, ask?: () => () => void) {
+    private store(name: string, store: FakeStore) {
         const answer = (result: unknown) => {
             const request: { result?: unknown; onsuccess?: () => void } = {};
-            const answered = ask?.();
             setTimeout(() => {
                 request.result = result;
                 request.onsuccess?.();
-                answered?.();
             });
             return request;
         };
@@ -223,7 +216,6 @@ describe('phone-copy (APK-MOBILE.md, 3.25)', () => {
         bases.bases.set('iptvnator', accounts(ACCOUNT));
         bases.bases.set('ngStorage', settings());
         bases.bases.set('aurora-catalog', settings());
-        bases.bases.set(PHONE_TMDB_BASE, settings());
         localStorage.setItem('theme', 'dark');
     });
 
@@ -244,8 +236,7 @@ describe('phone-copy (APK-MOBILE.md, 3.25)', () => {
         empty();
         expect(await open()).toBe(false);
 
-        // The same rows, a date still one; the provider's catalog and TMDB's
-        // sheets left out.
+        // The same rows, a date still one; the provider's catalog left out.
         expect(bases.bases).toEqual(
             new Map([
                 ['iptvnator', accounts(ACCOUNT)],

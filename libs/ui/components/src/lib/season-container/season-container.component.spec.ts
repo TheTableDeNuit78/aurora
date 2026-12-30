@@ -178,14 +178,6 @@ describe('SeasonContainerComponent', () => {
         fixture.componentRef.setInput('isLoading', isLoading);
     };
 
-    /** The rows under the window come with the first image (`season-first-rows.ts`). */
-    const drawFirstImage = async () => {
-        await new Promise<void>((drawn) =>
-            requestAnimationFrame(() => setTimeout(drawn))
-        );
-        fixture.detectChanges();
-    };
-
     const enableDownloads = (
         adapter: SeasonEpisodeDownloadAdapter | null = downloadAdapter
     ) => {
@@ -260,14 +252,8 @@ describe('SeasonContainerComponent', () => {
         localStorage.removeItem('iptvnator_episode_view_mode');
     });
 
-    // 5-FICHE-SERIE-SANS-EPISODES-PLANTE-F6: the field missing or null once
-    // took the whole page down.
-    it.each([
-        ['an empty list', {}],
-        ['no field', undefined],
-        ['null', null],
-    ])('renders the series-level placeholder on %s of seasons', (_, sent) => {
-        setRequiredInputs(sent as Record<string, XtreamSerieEpisode[]>);
+    it('renders the series-level placeholder when no seasons are available', () => {
+        setRequiredInputs({});
         fixture.detectChanges();
 
         expect(
@@ -522,20 +508,21 @@ describe('SeasonContainerComponent', () => {
             )
         );
 
-        it('leads to the episode the series goes on from, at once, its row not built yet', () => {
+        it('leads to the episode the series goes on from, at once', () => {
             // Numbered through the series: its 15th row is episode 143.
             open({ '1': longSeason(1, 129) }, played(1015, 500));
             const button = goTo();
             expect(button?.textContent?.trim()).toBe('Go to episode 143');
-            const shown = jest.fn();
-            Element.prototype.scrollIntoView = function (options) {
-                shown(this.getAttribute('data-episode-id'), options);
-            };
+            const row = fixture.nativeElement.querySelector(
+                '[data-episode-id="1015"]'
+            ) as HTMLElement;
+            row.scrollIntoView = jest.fn();
 
             button?.click();
 
-            Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
-            expect(shown).toHaveBeenCalledWith('1015', { block: 'center' });
+            expect(row.scrollIntoView).toHaveBeenCalledWith({
+                block: 'center',
+            });
         });
 
         it('goes to the next one once that one is watched, to the one playing first, and to the last once all are', () => {
@@ -812,7 +799,7 @@ describe('SeasonContainerComponent', () => {
         expect(downloadsServiceStub.startDownload).not.toHaveBeenCalled();
     });
 
-    it('keeps a failed canonical legacy row with null coordinates downloadable', async () => {
+    it('keeps a failed canonical legacy row with null coordinates downloadable', () => {
         const episode = createEpisode();
         const legacy = {
             ...createDownload(episode, { status: 'failed' }),
@@ -833,11 +820,6 @@ describe('SeasonContainerComponent', () => {
         ).toBe('download');
         expect(seasonDownload().seasonDisabled()).toBe(false);
         expect(seasonDownload().eligibleEpisodeCount()).toBe(1);
-
-        // « Réessayer » asks for it again.
-        action.click();
-        await fixture.whenStable();
-        expect(downloadsServiceStub.startDownload).toHaveBeenCalledTimes(1);
     });
 
     it('gives the grid and list view radios localized accessible names, and turns the episodes within the click', () => {
@@ -1022,7 +1004,6 @@ describe('SeasonContainerComponent', () => {
             setRequiredInputs({ '1': episodes });
             component.setViewMode(viewMode);
             fixture.detectChanges();
-            await drawFirstImage();
             episodeAction(101).click();
             fixture.detectChanges();
 
@@ -1049,7 +1030,7 @@ describe('SeasonContainerComponent', () => {
                 [105, false, 'Play Local: Local', 'folder_open'],
                 [106, true, 'Download Unknown', 'block'],
                 [107, true, 'Download N/A', 'block'],
-                [108, false, 'Retry Failed', 'download'],
+                [108, false, 'Download Failed', 'download'],
                 [109, false, 'Download Canceled', 'download'],
                 [110, false, 'Download Missing', 'download'],
                 [111, false, 'Download New', 'download'],
@@ -1159,25 +1140,6 @@ describe('SeasonContainerComponent', () => {
         expect(snackBarOpen).toHaveBeenCalledWith('Action failed', undefined, {
             duration: 5000,
         });
-
-        // Idea 130: the sheet's own player first, Windows when it cannot.
-        const turn = () => new Promise((resolve) => setTimeout(resolve));
-        const playHere = jest
-            .fn()
-            .mockResolvedValueOnce(true)
-            .mockResolvedValueOnce(false);
-        downloadAdapter.playHere = playHere;
-        downloadsServiceStub.playDownload.mockClear();
-        episodeAction(102).click();
-        await turn();
-        expect(playHere).toHaveBeenCalledWith(
-            expect.objectContaining({ id: '102' }),
-            '/authorized/downloads/local.mp4'
-        );
-        expect(downloadsServiceStub.playDownload).not.toHaveBeenCalled();
-        episodeAction(102).click();
-        await turn();
-        expect(downloadsServiceStub.playDownload).toHaveBeenCalledTimes(1);
     });
 
     it('dispatches one submission for rapid duplicate episode clicks without success feedback', async () => {

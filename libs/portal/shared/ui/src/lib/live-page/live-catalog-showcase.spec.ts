@@ -13,11 +13,13 @@ import { createLiveCatalogShowcase } from './live-catalog-showcase';
 })
 class HostComponent {
     readonly shown = signal(true);
+    readonly tiles = signal(true);
     private readonly lead = viewChild('lead', {
         read: ElementRef<HTMLElement>,
     });
     readonly showcase = createLiveCatalogShowcase({
         shown: this.shown,
+        tiles: this.tiles,
         lead: this.lead,
     });
 }
@@ -108,41 +110,63 @@ describe('createLiveCatalogShowcase', () => {
 
     // 3R-FILMS-CATEGORIES-SUR-VITRINE-AU-DEMARRAGE-F4: the signal alone
     // moved the column at the next detection, a frame after the page had
-    // been drawn; the measure now lands on the column the shell lends, in the
+    // been drawn; the measure now lands on the shell's element in the
     // ResizeObserver's own callback, where the same frame lays it out.
     it("places the shell's column in the frame of the measure, before any detection", () => {
-        const column = document.createElement('div');
-        const handBack = layout.attachColumn(column);
+        const shell = document.createElement('div');
+        const handBack = layout.attachShell(shell);
         fixture.detectChanges();
 
         measure(190);
-        expect(column.style.getPropertyValue('--catalog-lead-height')).toBe(
+        expect(shell.style.getPropertyValue('--catalog-lead-height')).toBe(
             '190px'
         );
         measure(212);
-        expect(column.style.getPropertyValue('--catalog-lead-height')).toBe(
+        expect(shell.style.getPropertyValue('--catalog-lead-height')).toBe(
             '212px'
         );
 
         // Handed back (the shell gone): a measure no longer writes on it.
         handBack();
         measure(240);
-        expect(column.style.getPropertyValue('--catalog-lead-height')).toBe(
+        expect(shell.style.getPropertyValue('--catalog-lead-height')).toBe(
             '212px'
         );
         expect(layout.leadHeight()).toBe(240);
     });
 
-    // DEFAUT-FILMS-SANS-VITRINE-PORTAIL-MUET-F7: the shell starts the page
-    // below the bar under the strip; the page itself changes nothing.
-    it("stays the old Direct under the account's warning strip", () => {
-        layout.showNotice({}, true);
+    it("keeps the account's warning strip in view, below the bar", () => {
+        const notice = {};
+        layout.showNotice(notice, true);
         fixture.detectChanges();
-        expect(fixture.componentInstance.showcase.mode()).toBe(true);
+        expect(layout.active()).toBe(false);
+
+        layout.showNotice(notice, false);
+        fixture.detectChanges();
         expect(layout.active()).toBe(true);
-        expect(layout.fixedLead()).toBe(true);
-        measure(190);
-        expect(layout.leadHeight()).toBe(190);
+    });
+
+    // 20 Nov 2026: the old app never folded its column; folded here, the
+    // grid keeps the old toolbar whole — not under an account's notice
+    // (C70 A), nor once a channel plays and the tiles go.
+    it('keeps the old toolbar over the tiles with the column folded', () => {
+        const host = fixture.componentInstance;
+        fixture.detectChanges();
+        expect(host.showcase.toolbar()).toBe(true);
+
+        host.shown.set(false);
+        fixture.detectChanges();
+        expect(host.showcase.mode()).toBe(false);
+        expect(host.showcase.toolbar()).toBe(true);
+
+        const notice = {};
+        layout.showNotice(notice, true);
+        expect(host.showcase.toolbar()).toBe(false);
+        layout.showNotice(notice, false);
+        expect(host.showcase.toolbar()).toBe(true);
+
+        host.tiles.set(false);
+        expect(host.showcase.toolbar()).toBe(false);
     });
 
     it('lets the shell go back to its layout when the page leaves', () => {

@@ -213,7 +213,7 @@ describe('UnifiedFavoritesFamiliesComponent — « Tout » on a phone held uprig
         ).toContain('margin-top: 6px;');
     });
 
-    it('draws the lit star in a dark 30px round without a blur, top right', () => {
+    it('draws the lit star in a 30px glass round, top right', () => {
         const star = declarations(phone, '.content-card__fav');
         expect(star).toContain('width: 30px;');
         expect(star).toContain('border-radius: 50%;');
@@ -221,8 +221,7 @@ describe('UnifiedFavoritesFamiliesComponent — « Tout » on a phone held uprig
         expect(star).toContain('right: 5px;');
         expect(star).toContain('bottom: auto;');
         expect(star).toContain('left: auto;');
-        expect(star).toContain('background: rgba(12, 12, 18, 0.72);');
-        expect(star).not.toContain('backdrop-filter');
+        expect(star).toContain('backdrop-filter: blur(8px);');
         expect(declarations(phone, '.content-card__fav mat-icon')).toContain(
             'color: #f5b941;'
         );

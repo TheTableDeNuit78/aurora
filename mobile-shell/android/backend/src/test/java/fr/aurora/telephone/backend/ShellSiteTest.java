@@ -28,7 +28,7 @@ public class ShellSiteTest {
             public byte[] read(String relativePath) {
                 return files.get(relativePath);
             }
-        }, "/api", 36);
+        }, "/api");
     }
 
     public void testIndexIsTransformedAndUsedAsSpaFallback() throws IOException {
@@ -66,7 +66,7 @@ public class ShellSiteTest {
         assertEquals("font mime", "font/woff2", font.contentType);
         assertEquals("media immutable", "public, max-age=31536000, immutable", font.cacheControl);
         ShellSite.Resource config = s.serve("/assets/app-config.js");
-        assertEquals("config", "window.__IPTVNATOR_CONFIG__ = {\"BACKEND_URL\":\"/api\"};\nif (window.AuroraPhone) AuroraPhone.android = 36;\n", new String(config.body, UTF8));
+        assertEquals("config", "window.__IPTVNATOR_CONFIG__ = {\"BACKEND_URL\":\"/api\"};\n", new String(config.body, UTF8));
         ShellSite.Resource phone = s.serve("/tvshell/phone.js");
         assertEquals("the app's side of the page", "/* phone */", new String(phone.body, UTF8));
         assertEquals("sw blocked", 404, Integer.valueOf(s.serve("/ngsw-worker.js").status));

@@ -326,11 +326,6 @@ test('@electron @aurora draws a series sheet like the old Aurora, from its head 
             );
             const more = row.locator('[data-testid="series-more-menu"]');
             await expect(download).toBeVisible({ timeout: 20_000 });
-            // The row as he sees it, before it is judged.
-            await page.screenshot({
-                animations: 'disabled',
-                path: test.info().outputPath('fiche-serie-rangee.png'),
-            });
             expect(
                 await row
                     .locator('[data-testid]')
@@ -345,12 +340,8 @@ test('@electron @aurora draws a series sheet like the old Aurora, from its head 
                 // the desktop app always has the bridge
                 // (`TvCastService.available`).
                 'series-send-to-tv',
-                // « Bande-annonce », on every sheet (3.57).
-                'series-trailer',
                 'series-download-menu',
                 'series-favorite-toggle',
-                // « Liste » (idea 122): his own lists.
-                'series-lists',
                 'toggle-season-watched',
                 'series-more-menu',
             ]);
@@ -366,21 +357,12 @@ test('@electron @aurora draws a series sheet like the old Aurora, from its head 
                 row.locator('[data-testid="series-send-to-tv"]')
             );
             expect(downloadBox.height).toBeCloseTo(39, 0);
-            const trailerBox = await box(
-                row.locator('[data-testid="series-trailer"]')
-            );
             expect(tvBox.x - (quickBox.x + quickBox.width)).toBeCloseTo(8, 0);
-            expect(trailerBox.x - (tvBox.x + tvBox.width)).toBeCloseTo(8, 0);
-            expect(
-                downloadBox.x - (trailerBox.x + trailerBox.width)
-            ).toBeCloseTo(8, 0);
-            // Then « ☆ Favoris », « Liste » (idea 122) and « ✓ Saison vue »
-            // (H26 4-5), 8 px apart too.
+            expect(downloadBox.x - (tvBox.x + tvBox.width)).toBeCloseTo(8, 0);
+            // Then « ☆ Favoris » and « ✓ Saison vue » (H26 4-5), 8 px apart
+            // too.
             const favoriteBox = await box(
                 row.locator('[data-testid="series-favorite-toggle"]')
-            );
-            const listsBox = await box(
-                row.locator('[data-testid="series-lists"]')
             );
             const seasonWatchedBox = await box(
                 row.locator('[data-testid="toggle-season-watched"]')
@@ -389,11 +371,7 @@ test('@electron @aurora draws a series sheet like the old Aurora, from its head 
                 favoriteBox.x - (downloadBox.x + downloadBox.width)
             ).toBeCloseTo(8, 0);
             expect(
-                listsBox.x - (favoriteBox.x + favoriteBox.width)
-            ).toBeCloseTo(8, 0);
-            expect(listsBox.height).toBeCloseTo(39, 0);
-            expect(
-                seasonWatchedBox.x - (listsBox.x + listsBox.width)
+                seasonWatchedBox.x - (favoriteBox.x + favoriteBox.width)
             ).toBeCloseTo(8, 0);
             expect(
                 moreBox.x - (seasonWatchedBox.x + seasonWatchedBox.width)
@@ -440,36 +418,12 @@ test('@electron @aurora draws a series sheet like the old Aurora, from its head 
             expect(
                 panelBox.y - (downloadBox.y + downloadBox.height)
             ).toBeCloseTo(4, 0);
-            // The list as he sees it, before it is judged.
-            await page.screenshot({
-                animations: 'disabled',
-                path: test.info().outputPath('serie-entiere-menu.png'),
-            });
             await expect(
                 panel.locator('[data-test-id="download-season"]')
-            ).toContainText(/Whole season \(6\)\s*about [\d.]+\s(MB|GB)/);
-            // Idea 141: every season at once, under it.
-            const series = panel.locator('[data-test-id="download-series"]');
-            await expect(series).toContainText(
-                /Whole series \(\d+\)\s*about [\d.]+\sGB/
-            );
+            ).toContainText('Whole season (6)');
             await expect(download).toHaveAttribute('aria-expanded', 'true');
-            // Asked first, with the disk's room; « Cancel » queues nothing.
-            await series.click();
+            await page.keyboard.press('Escape');
             await expect(panel).toBeHidden();
-            const question = page.locator('mat-dialog-container');
-            await expect(question).toContainText('Download the whole series?');
-            await expect(question).toContainText(
-                /\d+ episodes will download one after the other, about [\d.]+\sGB in all\. (Only )?[\d.]+\s[KMGT]B left on your disk/
-            );
-            await page.screenshot({
-                animations: 'disabled',
-                path: test.info().outputPath('serie-entiere-question.png'),
-            });
-            await question
-                .locator('[data-test-id="confirm-dialog-cancel"]')
-                .click();
-            await expect(question).toHaveCount(0);
 
             // The « ⋯ » keeps the rest, without the download.
             await more.click();

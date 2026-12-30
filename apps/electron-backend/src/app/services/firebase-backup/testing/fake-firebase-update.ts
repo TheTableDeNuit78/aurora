@@ -30,27 +30,18 @@ export interface FakeUpdateState {
     readonly authFailure: (message: string) => FakeReply;
 }
 
-/** The account's new password; every refresh token it had is cut. */
-export function setFakePassword(
-    {
-        accounts,
-        refreshTokens,
-    }: Pick<FakeUpdateState, 'accounts' | 'refreshTokens'>,
-    account: FakeAccount,
-    password: string
-): FakeAccount {
-    for (const [refreshToken, uid] of refreshTokens)
-        if (uid === account.uid) refreshTokens.delete(refreshToken);
-    const changed: FakeAccount = { ...account, password };
-    accounts.set(changed.email, changed);
-    return changed;
-}
-
 /** The route, on the fake's maps. */
 export function fakeUpdateRoute(
     state: FakeUpdateState
 ): (fields: Record<string, unknown>) => FakeReply {
-    const { accounts, idTokens, expired, authFailure, newSession } = state;
+    const {
+        accounts,
+        refreshTokens,
+        idTokens,
+        expired,
+        authFailure,
+        newSession,
+    } = state;
     return (fields) => {
         const token = typeof fields.idToken === 'string' ? fields.idToken : '';
         const owner = idTokens.get(token);
@@ -69,7 +60,10 @@ export function fakeUpdateRoute(
         const password =
             typeof fields.password === 'string' ? fields.password : '';
         if (password.length < 6) return authFailure(WEAK_PASSWORD_REPLY);
-        const changed = setFakePassword(state, account, password);
+        for (const [refreshToken, uid] of refreshTokens)
+            if (uid === account.uid) refreshTokens.delete(refreshToken);
+        const changed: FakeAccount = { ...account, password };
+        accounts.set(changed.email, changed);
         if (fields.returnSecureToken !== true)
             return [200, { localId: changed.uid, email: changed.email }];
         return [200, newSession(changed)];

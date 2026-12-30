@@ -21,20 +21,16 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule } from '@ngx-translate/core';
 import {
-    leastTitleSeconds,
     PlaybackPositionData,
     PlayerContentInfo,
     ResolvedPortalPlayback,
     type VodSourceDescriptor,
+    type VodSourceMatchKind,
 } from '@iptvnator/shared/interfaces';
 import type { PlaybackDiagnosticCode } from '@iptvnator/playback/util';
 import { SettingsStore } from '@iptvnator/services';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
 import type { PlayerMediaTitle, PlayerUpNextItem } from '../player-controls';
-import type {
-    HearPlayerTime,
-    PlayerTimeUpdate,
-} from '../playback-history/player-time-update';
 import {
     FULLSCREEN_CHANNEL_PANEL,
     type FullscreenChannelPanelContext,
@@ -64,18 +60,15 @@ import {
 } from './portal-inline-player-aspect';
 import { inlinePlayerHeading } from './inline-player-heading';
 import { inlinePauseDetails } from './inline-player-pause';
-import { tellPcFilm } from './inline-player-pc-film';
 import { UpNextRailComponent } from './up-next-rail.component';
 import type { UpNextRailItem } from './up-next-rail.util';
 import { IdleControlsVisibility } from './idle-controls-visibility';
 import { InlinePlayerPhone } from './inline-player-phone';
 import { InlinePlayerLock } from './inline-player-lock';
-import { InlinePlayerPull } from './inline-player-pull';
 import { InlinePlayerFullscreen } from './inline-player-fullscreen';
 import { InlinePlayerMiniComponent } from './inline-player-mini.component';
 import { InlinePlayerMiniDesktopComponent } from './inline-player-mini-desktop.component';
 import { InlinePlayerMiniLink } from './inline-player-mini-link';
-import { QuietMoveDirective } from '../player-controls/quiet-move.directive';
 
 @Component({
     selector: 'app-portal-inline-player',
@@ -94,7 +87,6 @@ import { QuietMoveDirective } from '../player-controls/quiet-move.directive';
         InlinePlayerMiniComponent,
         InlinePlayerMiniDesktopComponent,
         NgTemplateOutlet,
-        QuietMoveDirective,
         FullscreenEpisodePanelComponent,
         MatButtonModule,
         MatIconModule,
@@ -206,9 +198,6 @@ export class PortalInlinePlayerComponent {
     protected readonly lock = new InlinePlayerLock(
         () => this.phone.active() && !this.miniLink.mini() && this.hasPlayback()
     );
-    private readonly pull = new InlinePlayerPull(this.lock, () =>
-        this.onClose()
-    );
     private readonly fullscreenLock =
         viewChild<TemplateRef<unknown>>('fullscreenLock');
     private readonly lockAnchor = viewChild('lockAnchor', {
@@ -263,7 +252,7 @@ export class PortalInlinePlayerComponent {
                 seriesTitle: this.seriesTitle(),
                 seriesProviderName: this.seriesProviderName(),
                 metadata,
-                episodeOverview: this.episodePanel.playingOverview(),
+                episodeOverview: this.playingEpisodeOverview(),
                 overview: this.overview(),
                 year: this.year(),
             }),
@@ -316,9 +305,7 @@ export class PortalInlinePlayerComponent {
             return null;
         }
         const navigation = this.seriesNavigation();
-        const playingTitleSeconds = leastTitleSeconds(this.playback());
         return {
-            ...(playingTitleSeconds > 0 ? { playingTitleSeconds } : {}),
             label: next.label,
             title: next.name,
             thumbnailUrl: next.thumbnailUrl,
@@ -345,11 +332,28 @@ export class PortalInlinePlayerComponent {
         seriesProviderName: this.seriesProviderName,
         fallbackTitle: this.title,
     });
+    /** The playing episode's summary; a string, so a moving position
+     * does not rebuild the title. A loop, not `flatMap`: the web app
+     * compiles against es2018. */
+    private readonly playingEpisodeOverview = computed(() => {
+        for (const season of this.episodePanel.seasons()) {
+            const playing = season.episodes.find(
+                (episode) => episode.isPlaying
+            );
+            if (playing) {
+                return playing.overview ?? '';
+            }
+        }
+        return '';
+    });
 
     /** The now-playing bar's Close button: back to browse, no navigation.
      * Leaving the page is the detail shell's sticky Back, not this bar's. */
     readonly closed = output<void>();
-    readonly hearTime = input<HearPlayerTime | null>(null);
+    readonly timeUpdate = output<{
+        currentTime: number;
+        duration: number;
+    }>();
     readonly streamUrlCopied = output<void>();
     /** A TV is reachable: « Sur la télé » in the bar (C228 d). */
     readonly castAvailable = input(false);
@@ -365,6 +369,8 @@ export class PortalInlinePlayerComponent {
     readonly allSources = input<VodSourceDescriptor[]>([]);
     /** Formatted resume timecode shown in the picker header. */
     readonly sourcesResumeLabel = input<string | null>(null);
+    /** How the sources were matched — the picker states it, so it must be true. */
+    readonly sourcesMatchKind = input<VodSourceMatchKind>('title-year');
     /**
      * Auto-failover is one persisted setting, and this picker is the same
      * picker as the detail page's. Without these two the in-player copy would
@@ -410,23 +416,22 @@ export class PortalInlinePlayerComponent {
         });
         effect((onCleanup) => {
             const element = this.stageViewport()?.nativeElement;
-            if (!element) return;
-            onCleanup(
-                observeVideoAspect(element, (aspect) =>
-                    this.videoAspect.set(aspect)
-                )
-            );
+            if (element) {
+                onCleanup(
+                    observeVideoAspect(element, (aspect) =>
+                        this.videoAspect.set(aspect)
+                    )
+                );
+            }
         });
         effect((onCleanup) => {
             const element = this.stageViewport()?.nativeElement;
             if (element && this.phone.active()) {
                 const stopPhone = this.phone.watch(element);
                 const stopLock = this.lock.watch(element);
-                const stopPull = this.pull.watch(element);
                 onCleanup(() => {
                     stopPhone();
                     stopLock();
-                    stopPull();
                 });
             }
         });
@@ -443,8 +448,6 @@ export class PortalInlinePlayerComponent {
                 this.miniLink.holdBack(locked ? () => this.lock.touch() : null)
             );
         });
-        // Idea 174: on the PC, what plays is its phone's to go on with.
-        tellPcFilm(this.playback, this.heading);
         inject(DestroyRef).onDestroy(() => {
             this.headerControls.dispose();
             this.phone.dispose();
@@ -463,15 +466,14 @@ export class PortalInlinePlayerComponent {
         }
     }
 
-    /** A function of its own: `appQuietMove` is handed it. */
-    readonly onViewportActivity = (): void =>
+    onViewportActivity(): void {
         this.headerControls.notifyActivity();
+    }
 
-    /** A function of its own: the view's `hearTime` is handed it. */
-    readonly onTimeUpdate = (event: PlayerTimeUpdate): void => {
-        this.hearTime()?.(event);
+    onTimeUpdate(event: { currentTime: number; duration: number }): void {
+        this.timeUpdate.emit(event);
         this.miniLink.noteTime(event);
-    };
+    }
 
     onCopied(): void {
         this.streamUrlCopied.emit();
@@ -486,9 +488,9 @@ export class PortalInlinePlayerComponent {
     }
 
     onNextEpisodeRequested(): void {
-        // Nothing follows the extras (season 0) by itself; the Up next
-        // card can still offer the rail's next entry, which only the rail
-        // selection path knows how to play.
+        // Season-local navigation ends at a season's last episode; the Up
+        // next card can still offer the next season's first, which only
+        // the rail selection path knows how to play.
         const next = this.upNextRailNext();
         if (this.seriesNavigation()?.canNext === false && next) {
             this.upNextEpisodeSelected.emit(next);

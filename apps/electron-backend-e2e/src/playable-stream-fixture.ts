@@ -110,23 +110,6 @@ export async function startAndConfirmPlayback(
 }
 
 /**
- * The film's second an element shows, relayed or not. Electron finds no sound
- * track in the WebM clip of `routePlayableStreams` and hands the film to its
- * sound relay (`html-video-audio-relay.ts`), where the element counts from 0:
- * the stream says the second it starts at — a resume starts on a keyframe
- * near the one asked (5-REPRISE-RELAYEE-IMAGE-CLE-F3) —, or its address does.
- * For `locator.evaluate`: nothing from outside in it.
- */
-export function shownFilmSecond(media: HTMLMediaElement): number {
-    const { videoTracks } = media as HTMLMediaElement & {
-        videoTracks?: ArrayLike<{ label?: string }>;
-    };
-    const said = /^aurora-start:([\d.]+)$/.exec(videoTracks?.[0]?.label ?? '');
-    const asked = /[?&]start=([\d.]+)/.exec(media.currentSrc);
-    return Number((said ?? asked)?.[1] ?? 0) + media.currentTime;
-}
-
-/**
  * Closes the inline player the way a hand does. Its header — and « Close
  * player » with it — fades 3 s after the last mouse activity over the player
  * (`idle-controls-visibility.ts`) and then lets clicks through

@@ -84,7 +84,6 @@ export const XtreamStore = signalStore(
             setLoading: (loading: boolean) =>
                 store.setIsLoadingDetails(loading),
             clear: () => store.setSelectedItem(null),
-            sayAhead: (error: unknown) => xtreamApiService.sayFailure(error),
             warn: (message: string, error: unknown) =>
                 logger.warn(message, error),
             fail: (error: unknown) => {

@@ -59,21 +59,9 @@ export interface AuroraLoadingStepsInput {
     /** A refresh preparation ran earlier while this screen was up. */
     readonly hadPreparation: boolean;
     readonly ready: boolean;
-    /** The loop runs in `IMPORT_ORDER`: a first import only (idea 111). */
-    readonly inOrder: boolean;
 }
 
-/** What the bar's ring says while the loading screen is away (idea 111). */
-export interface AuroraWorkRing {
-    /** Of the import; null for an update in place, which has no number. */
-    readonly percent: number | null;
-    readonly label: string;
-}
-
-/**
- * The order a first import runs in, and the screen lists; any other starts
- * with the open page (`with-content.feature.ts`).
- */
+/** The order the import loop really runs in (`with-content.feature.ts`). */
 const IMPORT_ORDER: readonly ContentType[] = ['live', 'vod', 'series'];
 
 const SELECTION_TYPE: Record<ContentType, XtreamContentType> = {
@@ -98,10 +86,8 @@ function progressOf(
 
 /**
  * The steps the screen lists, from what the Xtream store reports; nothing
- * is predicted. A type is done once the store marks it ready or a first
- * import, which runs live, movies then series, has moved past it. While a
- * refresh prepares, what the store still holds is about to be replaced:
- * none is done yet.
+ * is predicted. A type is done once the store marks it ready or the import
+ * loop, which runs live, movies then series, has moved past it.
  */
 export function buildAuroraLoadingSteps(
     input: AuroraLoadingStepsInput
@@ -112,13 +98,12 @@ export function buildAuroraLoadingSteps(
     );
     const activeIndex =
         input.activeType === null ? -1 : IMPORT_ORDER.indexOf(input.activeType);
-    const preparingNow = input.preparing && !input.ready;
     const typeDone = (type: ContentType): boolean =>
         input.ready ||
-        (!preparingNow &&
-            input.activeType !== type &&
+        (input.activeType !== type &&
             (input.loadStates[type] === 'ready' ||
-                (input.inOrder && IMPORT_ORDER.indexOf(type) < activeIndex)));
+                IMPORT_ORDER.indexOf(type) < activeIndex));
+    const preparingNow = input.preparing && !input.ready;
 
     const steps: AuroraLoadingStep[] = [];
     if (input.preparing || input.hadPreparation) {

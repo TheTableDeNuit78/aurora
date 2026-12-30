@@ -22,14 +22,6 @@ export interface PortalPlaybackPositions {
     getAllPlaybackPositions(
         playlistId: string
     ): Promise<PlaybackPositionData[]>;
-    /**
-     * An account's positions already held in memory, for a page's first
-     * image: the read above still has the last word. Undefined, or absent
-     * from a host, when none are held.
-     */
-    knownPlaybackPositions?(
-        playlistId: string
-    ): readonly PlaybackPositionData[] | undefined;
     clearPlaybackPosition(
         playlistId: string,
         contentXtreamId: number,

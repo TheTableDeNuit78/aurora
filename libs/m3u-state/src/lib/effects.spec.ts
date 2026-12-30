@@ -233,14 +233,6 @@ describe('PlaylistEffects with stored settings that still name MPV or VLC', () =
             expect(run.emitted).toContainEqual(
                 ChannelActions.setActiveChannelSuccess({ channel })
             );
-            // One the guide cannot be asked about is told too: the previous
-            // one's programmes leave (5-M3U-PROGRAMME-DE-LA-CHAINE-D-AVANT-F2).
-            run.actions$.next(
-                ChannelActions.setActiveChannel({
-                    channel: { ...channel, name: '', tvg: undefined } as never,
-                })
-            );
-            expect(run.getChannelPrograms).toHaveBeenLastCalledWith('');
             run.stop();
         }
     );

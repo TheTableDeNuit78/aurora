@@ -193,32 +193,6 @@ describe('DownloadLibraryListComponent', () => {
         ]);
     });
 
-    // Idea 138: the poster is there without Internet.
-    it('shows the poster kept on this PC, then the one on the Internet, then none', async () => {
-        const poster = 'https://img.test/orbite.jpg';
-        const { fixture, root } = await list();
-        fixture.componentRef.setInput('entities', [
-            {
-                ...ORBITE,
-                item: item({
-                    title: 'Orbite Basse',
-                    posterUrl: poster,
-                    keptImages: { [poster]: 'file:///kept/orbite' },
-                }),
-            },
-        ]);
-        await fixture.whenStable();
-        const image = () => root.querySelector('.library-list__poster img');
-
-        expect(image()?.getAttribute('src')).toBe('file:///kept/orbite');
-        image()?.dispatchEvent(new Event('error'));
-        await fixture.whenStable();
-        expect(image()?.getAttribute('src')).toBe(poster);
-        image()?.dispatchEvent(new Event('error'));
-        await fixture.whenStable();
-        expect(image()).toBeNull();
-    });
-
     it('writes each row: duration or season, its kind, its size', async () => {
         const { root } = await list();
         const rows = [

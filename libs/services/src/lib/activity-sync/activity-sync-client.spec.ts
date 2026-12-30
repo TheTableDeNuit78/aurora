@@ -551,17 +551,12 @@ describe('activity sync clients', () => {
         expect(
             (await b.value.positions('source'))[0].position.positionSeconds
         ).toBe(35);
-        await a.value.save('source', {
-            ...movie('a', 95),
-            audioCodec: 'ac3',
-        });
+        await a.value.save('source', movie('a', 95));
         await a.value.flush();
         await b.value.refresh('source');
-        expect((await b.value.positions('source'))[0].position).toMatchObject({
-            watched: true,
-            // 5-TEL-FILM-SON-RETENU: the sound the relay read, on every device.
-            audioCodec: 'ac3',
-        });
+        expect((await b.value.positions('source'))[0].position.watched).toBe(
+            true
+        );
         await b.value.reset('source', movie('b'));
         await b.value.flush();
         await a.value.refresh('source');

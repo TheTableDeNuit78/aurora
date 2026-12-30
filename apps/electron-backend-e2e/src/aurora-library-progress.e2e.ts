@@ -12,7 +12,7 @@ import {
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
 import { startDownload } from './downloads.e2e-support';
-import { openBarTab, openDownloads } from './workspace-bar.helpers';
+import { openDownloads } from './workspace-bar.helpers';
 import { openDownloadsDisk } from './downloads-disk.helpers';
 
 /**
@@ -77,45 +77,6 @@ function progressOf(page: Page, title: string) {
             }),
         })
         .getByTestId('library-list-progress');
-}
-
-/**
- * Every text the cell of `title` shows from now on, each once in a row, the
- * empty one included: a page's first image is over before a test reads it.
- */
-async function watchProgressOf(
-    page: Page,
-    title: string
-): Promise<() => Promise<string[]>> {
-    await page.evaluate((wanted) => {
-        const seen: string[] = [];
-        new MutationObserver(() => {
-            const row = Array.from(
-                document.querySelectorAll('[data-test-id^="library-list-row-"]')
-            ).find(
-                (each) =>
-                    each
-                        .querySelector('[data-test-id="library-list-title"]')
-                        ?.textContent?.trim() === wanted
-            );
-            const cell = row?.querySelector(
-                '[data-test-id="library-list-progress"]'
-            );
-            if (!cell) return;
-            const shown = (cell.textContent ?? '').replace(/\s+/g, ' ').trim();
-            if (seen[seen.length - 1] !== shown) seen.push(shown);
-        }).observe(document.body, {
-            characterData: true,
-            childList: true,
-            subtree: true,
-        });
-        Object.assign(window, { progressShown: seen });
-    }, title);
-    return () =>
-        page.evaluate(
-            () =>
-                (window as unknown as { progressShown: string[] }).progressShown
-        );
 }
 
 test.describe('Library list: « Où vous en êtes » (C66 2 B)', () => {
@@ -275,42 +236,6 @@ test.describe('Library list: « Où vous en êtes » (C66 2 B)', () => {
                 path: test
                     .info()
                     .outputPath('bibliotheque-ou-vous-en-etes.png'),
-            });
-
-            // 5-TELECHARGEMENTS-DISQUE-PROGRESSION-DES-LA-1RE-IMAGE-F4: the
-            // page left, then opened again. Its cells were empty at first.
-            await openBarTab(page, 'Sources');
-            await expect(page.getByTestId('downloads-disk')).toHaveCount(0);
-            await savePositions(page, playlistId, [
-                {
-                    contentXtreamId: 8103,
-                    contentType: 'vod',
-                    positionSeconds: 1200,
-                    durationSeconds: 3000,
-                },
-            ]);
-            const shown = await watchProgressOf(page, 'Orbite Basse');
-            await openDownloadsDisk(page);
-            // Watched meanwhile: the database keeps the last word.
-            await expect(progressOf(page, 'Haute Marée')).toHaveText(
-                /^\s*30\smin left\s*$/
-            );
-            expect(await shown()).toEqual(['38 min left']);
-
-            // Idea 140 (Hugo's pick): what was watched to the end, ticked in
-            // one click, from the posters too; the bar says what it frees.
-            await page.getByTestId('downloads-disk-view-posters').click();
-            await page.getByTestId('downloads-disk-finished').click();
-            await expect(page.getByTestId('library-list-chosen')).toContainText(
-                '1 chosen'
-            );
-            await expect(
-                page.getByRole('checkbox', { name: 'Choose Les Cartographes' })
-            ).toBeChecked();
-            await page.screenshot({
-                path: test
-                    .info()
-                    .outputPath('telechargements-disque-choisir-fini.png'),
             });
         } finally {
             await closeElectronApp(app);

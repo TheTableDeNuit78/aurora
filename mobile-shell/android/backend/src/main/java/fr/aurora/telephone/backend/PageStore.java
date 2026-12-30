@@ -17,10 +17,9 @@ import java.util.zip.ZipFile;
  * Which page the app opens: its own, or a newer one it downloaded (APK-MOBILE.md, 3.4).
  *
  * <p>A page stays in the one file it came in, read in place: whole or absent, never half of one. A new one
- * is on trial at its first opening. It did not start: the page before comes back at once, and after a second
- * failure this one is never opened again. The trial is written down before it begins, so a page that takes the
- * whole app with it is found out as well. Even when it works, the page before stays beside it: the user may
- * want it back ({@link #goBack}).
+ * is on trial at its first opening; until it says it has started, the page before is kept. It did not start:
+ * the page before comes back at once, and after a second failure this one is never opened again. The trial
+ * is written down before it begins, so a page that takes the whole app with it is found out as well.
  *
  * <p>Pure Java. {@link #choose} and what follows a page are for the screen's thread, {@link #take} for
  * another; the server reads through {@link #over} from any.
@@ -39,8 +38,6 @@ public final class PageStore {
     /** The page that has started once, and the newer one that has not; 0: the app's own, none. */
     private long proven;
     private long next;
-    /** The page {@link #proven} took the place of; 0: the app's own. */
-    private long before;
     /** {@link #next} is being opened. Still true when the app starts: the app did not outlive it. */
     private boolean opening;
     private int failures;
@@ -67,21 +64,10 @@ public final class PageStore {
         // The app was replaced meanwhile: its own page is the newer one.
         if (proven <= appVersion) proven = 0;
         if (next <= Math.max(appVersion, proven)) next = 0;
-        if (before <= appVersion || proven == 0) before = 0;
-        openProven();
-        sweep();
-    }
-
-    /** Gone or damaged, it gives way to the page before it, then to the app's own. */
-    private void openProven() {
         provenFile = open(proven);
-        if (provenFile == null) {
-            proven = before;
-            before = 0;
-            provenFile = open(proven);
-        }
         if (provenFile == null) proven = 0;
         shown = provenFile;
+        sweep();
     }
 
     // ------------------------------------------------------------- the choice
@@ -112,46 +98,20 @@ public final class PageStore {
         return false;
     }
 
-    /** The page on trial has started; of those before, only the last one stays. */
+    /** The page on trial has started: the one before is no longer needed. */
     public synchronized void started() {
         if (!onTrial()) return;
-        ZipFile left = provenFile;
+        ZipFile before = provenFile;
         provenFile = nextFile;
-        before = proven;
         proven = next;
         nextFile = null;
         next = 0;
         opening = false;
         failures = 0;
         if (writeState()) {
-            close(left);
+            close(before);
             sweep();
         }
-    }
-
-    /** The page open is not the app's own: there is one before it. */
-    public synchronized boolean hasBefore() {
-        return proven != 0 && !onTrial();
-    }
-
-    /**
-     * The user wants the page before: this one never opens again, a newer one will.
-     *
-     * @return false when there is none
-     */
-    public synchronized boolean goBack() {
-        if (!hasBefore()) return false;
-        ZipFile left = provenFile;
-        refused = Math.max(refused, proven);
-        proven = before;
-        before = 0;
-        failedNow = true; // one that waits has its trial at another start of the app
-        openProven();
-        if (writeState()) {
-            close(left);
-            sweep();
-        }
-        return true;
     }
 
     /** The page on trial did not start: the server reads the one before again. */
@@ -320,7 +280,7 @@ public final class PageStore {
         if (files == null) return;
         for (File file : files) {
             if (!file.getName().equals(STATE) && !file.getName().equals(PART)
-                && !file.equals(file(proven)) && !file.equals(file(next)) && !file.equals(file(before))) file.delete();
+                && !file.equals(file(proven)) && !file.equals(file(next))) file.delete();
         }
     }
 
@@ -329,7 +289,6 @@ public final class PageStore {
             Map<?, ?> state = (Map<?, ?>) Json.parse(new String(Files.readAllBytes(new File(folder, STATE).toPath()), UTF8));
             proven = number(state, "proven");
             next = number(state, "next");
-            before = number(state, "before");
             opening = next != 0 && Boolean.TRUE.equals(state.get("opening"));
             failures = (int) number(state, "failures");
             refused = number(state, "refused");
@@ -348,7 +307,6 @@ public final class PageStore {
         Map<String, Object> state = Json.object();
         state.put("proven", proven);
         state.put("next", next);
-        state.put("before", before);
         state.put("opening", opening);
         state.put("failures", failures);
         state.put("refused", refused);

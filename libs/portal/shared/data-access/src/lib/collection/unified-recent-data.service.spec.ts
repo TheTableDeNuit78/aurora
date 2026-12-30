@@ -492,7 +492,6 @@ describe('UnifiedRecentDataService', () => {
                 type: 'live',
                 tv_archive: 1,
                 tv_archive_duration: 3,
-                epg_channel_id: 'live.fr',
                 viewed_at: '2026-04-21T20:42:27.000Z',
             },
             {
@@ -522,7 +521,6 @@ describe('UnifiedRecentDataService', () => {
                     // survive the recent mapping for catch-up.
                     tvArchive: 1,
                     tvArchiveDuration: 3,
-                    epgChannelId: 'live.fr',
                 }),
                 expect.objectContaining({
                     uid: 'xtream::xtream-1::series:290',
@@ -559,7 +557,6 @@ describe('UnifiedRecentDataService', () => {
                     poster_url: 'movie.png',
                     backdrop_url: 'backdrop.png',
                     xtream_id: 202,
-                    epg_channel_id: 'guide.fr',
                     viewed_at: '2026-05-21T12:00:00.000Z',
                 },
             ]);
@@ -583,7 +580,6 @@ describe('UnifiedRecentDataService', () => {
                     name: 'Movie One',
                     playlistName: 'Xtream PWA',
                     posterUrl: 'movie.png',
-                    epgChannelId: 'guide.fr',
                     viewedAt: '2026-05-21T12:00:00.000Z',
                 }),
             ]);
@@ -893,7 +889,6 @@ describe('UnifiedRecentDataService', () => {
                 type: 'live',
                 tv_archive: 1,
                 tv_archive_duration: 3,
-                epg_channel_id: 'live.fr',
                 playlist_id: 'xtream-1',
                 playlist_name: 'Xtream One',
                 viewed_at: '2026-04-21 20:42:27',
@@ -919,7 +914,6 @@ describe('UnifiedRecentDataService', () => {
                     name: 'Live With Archive',
                     tvArchive: 1,
                     tvArchiveDuration: 3,
-                    epgChannelId: 'live.fr',
                 }),
             ])
         );

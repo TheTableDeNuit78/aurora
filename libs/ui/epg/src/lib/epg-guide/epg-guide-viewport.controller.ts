@@ -1,24 +1,19 @@
 import { ListRange } from '@angular/cdk/collections';
-import { DestroyRef, effect, untracked } from '@angular/core';
+import { DestroyRef } from '@angular/core';
 import { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { afterTheImage } from '@iptvnator/pipes';
 import { filter, Subscription, take } from 'rxjs';
 import { TimelineRenderBlock } from '../epg-timeline/epg-timeline-render.util';
 import { EpgGuideFocus } from './epg-guide-keyboard.controller';
 import { EPG_GUIDE_ROW_BUFFER } from './epg-guide-layout.util';
-import { EpgGuideResting } from './epg-guide-resting';
 import {
-    drawGuideRows,
     guideBlockRevealScrollLeft,
-    guideListAt,
     guideNowScrollLeft,
     guideRowNeedsReveal,
-    guideRowsOnScreenFirst,
     guideScrollLeftAcrossZoom,
     GuideZoomFrame,
+    scrollElementTo,
 } from './epg-guide-scroll.util';
-import { type EpgGuideLaneHost, EpgGuideSlide } from './epg-guide-slide';
 import { EpgGuideChannel } from './epg-guide-source';
 
 /** Rows kept above the keyboard focus when it is scrolled into view. */
@@ -28,9 +23,7 @@ const ACTIVE_ROW_MARGIN = 3;
 /** Rows requested before the viewport has reported a rendered range. */
 const INITIAL_LOAD_ROWS = 30;
 
-/** `setScrollLeft`: the viewport's horizontal offset drives the ruler and
- * the now-line. */
-export interface EpgGuideViewportHost extends EpgGuideLaneHost {
+export interface EpgGuideViewportHost {
     guideElement(): HTMLElement;
     viewport(): CdkVirtualScrollViewport | undefined;
     rows(): readonly EpgGuideChannel[];
@@ -38,15 +31,11 @@ export interface EpgGuideViewportHost extends EpgGuideLaneHost {
     channelColumnPx(): number;
     blocksFor(row: number): TimelineRenderBlock[];
     activeRow(): number;
-    /** The row of the programme it opens on; -1 when it opens on now. */
-    arrivalRow(): number;
-    /** The time it opens on (now, or that programme's), on the track; null
-     * when the day shown is another. */
-    openingLeftPx(): number | null;
+    ensureLoaded(channels: readonly EpgGuideChannel[]): void;
+    /** Reports the viewport's horizontal offset; drives the ruler and now-line. */
+    setScrollLeft(left: number): void;
     /** Reports the visible lane right of the channel column (C65 A (1)). */
     setLaneWidth(px: number): void;
-    /** Whether the rows around those on screen are drawn too. */
-    drawNearRows(drawn: boolean): void;
     /** Run `callback` after the next render (`afterNextRender`). */
     afterRender(callback: () => void): void;
 }
@@ -62,183 +51,8 @@ export class EpgGuideViewportController {
     private pendingFocus: Subscription | null = null;
     /** Set once the lane shows a chosen time: jumped to now, or scrolled. */
     private placed = false;
-    /** Set while the rows have their place and the lane not yet its time. */
-    private arriving = false;
-    /** Set from another list chosen to its first render. */
-    private replacing = false;
-    /** Calls off the rows due around those on screen. */
-    private nearRowsDue: (() => void) | null = null;
-    /** The lane's last width. */
-    private lanePx = 0;
-    /** Its first view (`follow`). */
-    private arrive: () => void = () => undefined;
-    private readonly slide = new EpgGuideSlide(() => this.host);
-    /** Off the page (`rest`, `bornAway`). */
-    readonly resting = new EpgGuideResting(
-        () => this.host,
-        () => this.openingTop(),
-        () => this.rowsWanted()
-    );
 
     constructor(private readonly host: EpgGuideViewportHost) {}
-
-    /**
-     * Watch the viewport from the moment it is there; `arrive` runs once, after
-     * its first rows are drawn. Call it in an injection context.
-     */
-    follow(destroyRef: DestroyRef, arrive: () => void): void {
-        this.arrive = arrive;
-        destroyRef.onDestroy(() => this.nearRowsDue?.());
-        effect(() => {
-            const viewport = this.host.viewport();
-            if (!viewport) return;
-            untracked(() => {
-                this.watch(viewport, destroyRef);
-                if (this.resting.hold(viewport, destroyRef)) return;
-                this.expectFirstRows(viewport.elementRef.nativeElement);
-                const held = this.holdNearRows();
-                this.whenRowsRendered(viewport, destroyRef, () =>
-                    this.host.afterRender(() => {
-                        arrive();
-                        if (held) this.drawNearRowsAfterTheImage();
-                    })
-                );
-            });
-        });
-    }
-
-    /**
-     * 5-DIRECT-F5: the CDK picks its first rows from the offset it reads a
-     * microtask after its first render. Opened at the top, then scrolled to
-     * the playing channel, the guide drew itself twice. Its spacer gets here
-     * the height the CDK is about to give it, so that the offset holds; after
-     * the render, which empties that height.
-     */
-    private expectFirstRows(element: HTMLElement): void {
-        this.host.afterRender(() => {
-            const top = this.openingTop();
-            if (!top || !this.fitSpacer(element)) return;
-            this.arriving = true;
-            element.scrollTop = top;
-            this.host.programs.knownReading.placed(element);
-        });
-    }
-
-    /** The spacer as tall as the rows are now, before the CDK's next render. */
-    private fitSpacer(element: HTMLElement): boolean {
-        const spacer = element.querySelector<HTMLElement>(
-            '.cdk-virtual-scroll-spacer'
-        );
-        if (!spacer) return false;
-        const height = this.host.rows().length * this.host.rowHeightPx();
-        spacer.style.height = `${height}px`;
-        return true;
-    }
-
-    /**
-     * The rows just became others, the list keeps its place: another day
-     * (5-GUIDE-JOUR-LIGNES-CACHEES-F5: it draws every row again), « Only with
-     * EPG ». Call it in the same task: drawn at the old offset, then scrolled,
-     * the list drew itself twice.
-     */
-    showNewList(): void {
-        const element = this.host.viewport()?.elementRef.nativeElement;
-        if (element) this.openListAt(element.scrollTop);
-    }
-
-    /**
-     * The field's `words` made it another list: what they find opens at its
-     * top (its first channels were hidden above). The words gone, it opens as
-     * the guide does: on the channel that plays, or on that of a search hit
-     * (`row`). DEFAUT-GUIDE-RECHERCHE-LISTE-PAS-A-SA-PLACE-F8.
-     */
-    showWords(words: string, row = -1): void {
-        this.openListAt(
-            words.trim() ? 0 : this.topShowing(row, this.activeRowTop() ?? 0)
-        );
-    }
-
-    private openListAt(wanted: number): void {
-        const viewport = this.host.viewport();
-        const element = viewport?.elementRef.nativeElement;
-        const height = element?.clientHeight;
-        if (!viewport || !element || !height) return;
-        if (!this.fitSpacer(element)) return;
-        const { top, range } = guideListAt(this.host, wanted, height);
-        this.replacing = true;
-        this.host.afterRender(() => {
-            this.replacing = false;
-            this.loadRenderedRange();
-        });
-        element.scrollTop = top;
-        this.host.programs.knownReading.placed(element);
-        // The window may have changed size while the guide was off the page.
-        if (viewport.getViewportSize() !== height) viewport.checkViewportSize();
-        this.holdNearRows();
-        // The CDK keeps the rows it has as long as the new list is as long.
-        drawGuideRows(viewport, range, this.host.rowHeightPx());
-        this.drawNearRowsAfterTheImage();
-    }
-
-    /**
-     * 5-GUIDE-OUVERT-CHAINE-JOUE-88MS-F5: built off the page, before its first
-     * opening. Nothing is asked for it.
-     */
-    bornAway(): void {
-        this.host.programs.rest();
-        this.lanePx = this.resting.born();
-        this.host.setLaneWidth(this.lanePx);
-    }
-
-    /** 5-GUIDE-ROUVRIR-PLEIN-F5: the guide left the page and stays built. */
-    rest(): void {
-        this.pendingFocus?.unsubscribe();
-        this.pendingFocus = null;
-        this.nearRowsDue?.();
-        this.nearRowsDue = null;
-        this.expectNow(this.lanePx + this.host.channelColumnPx());
-        this.resting.leave(this.lanePx);
-    }
-
-    /** Back on the page: its first view, as after a new guide's first rows. */
-    comeBack(): void {
-        this.resting.comeBack();
-        this.placed = false;
-        const element = this.host.viewport()?.elementRef.nativeElement;
-        if (element) {
-            this.reportLaneWidth(element);
-            this.expectNow(element.clientWidth);
-            this.openListAt(this.openingTop());
-        }
-        this.loadRenderedRange();
-        this.host.afterRender(this.arrive);
-    }
-
-    /**
-     * 5-DIRECT-F5: up to eighteen rows nobody sees were drawn with the first
-     * image of a list; they come once it is there. A viewport that measures
-     * nothing (jsdom) has only those: they stay.
-     */
-    private holdNearRows(): boolean {
-        this.nearRowsDue?.();
-        this.nearRowsDue = null;
-        if (!this.screenHeight()) return false;
-        this.host.drawNearRows(false);
-        return true;
-    }
-
-    private drawNearRowsAfterTheImage(): void {
-        const element = this.host.viewport()?.elementRef.nativeElement;
-        const view = element?.ownerDocument.defaultView;
-        if (!view) return;
-        this.nearRowsDue = afterTheImage(view, () =>
-            this.host.drawNearRows(true)
-        );
-    }
-
-    private screenHeight(): number {
-        return this.host.viewport()?.elementRef.nativeElement.clientHeight ?? 0;
-    }
 
     /**
      * Reload as the viewport renders new rows, mirror its horizontal offset and
@@ -251,38 +65,18 @@ export class EpgGuideViewportController {
             .pipe(takeUntilDestroyed(destroyRef))
             .subscribe((range) => {
                 this.renderedRange = range;
-                // The CDK goes through ranges it never draws on its way to
-                // another list: asked once it has it.
-                if (!this.replacing) this.loadRenderedRange();
+                this.loadRenderedRange();
             });
         const element = viewport.elementRef.nativeElement;
         viewport
             .elementScrolled()
             .pipe(takeUntilDestroyed(destroyRef))
             .subscribe(() => {
-                // The rows' own place: the lane is still at midnight.
-                if (this.arriving || this.resting.away) return;
                 this.placed = true;
-                this.slide.scrolled(element.scrollLeft);
-                this.host.programs.knownReading.moved(element, () =>
-                    this.rowsWanted()
-                );
+                this.host.setScrollLeft(element.scrollLeft);
             });
-        this.slide.watch(element, destroyRef);
         this.reportLaneWidth(element);
-        this.expectNow(element.clientWidth);
         this.observeSize(viewport, element, destroyRef);
-    }
-
-    /**
-     * The rows draw only what is near the visible lane: the first ones already
-     * look where `arrive` is about to scroll, instead of drawing midnight.
-     */
-    private expectNow(width: number): void {
-        const now = this.host.openingLeftPx();
-        const column = this.host.channelColumnPx();
-        if (now === null || width <= column) return;
-        this.slide.put(guideNowScrollLeft(width, now, column));
     }
 
     /**
@@ -300,7 +94,6 @@ export class EpgGuideViewportController {
             return;
         }
         const observer = new ResizeObserver(() => {
-            if (this.resting.away) return;
             viewport.checkViewportSize();
             this.reportLaneWidth(element);
         });
@@ -312,7 +105,6 @@ export class EpgGuideViewportController {
     private reportLaneWidth(element: HTMLElement): void {
         const lane = element.clientWidth - this.host.channelColumnPx();
         if (lane > 0) {
-            this.lanePx = lane;
             this.host.setLaneWidth(lane);
         }
     }
@@ -336,37 +128,54 @@ export class EpgGuideViewportController {
         }
         const element = viewport.elementRef.nativeElement;
         const left = guideScrollLeftAcrossZoom(element.scrollLeft, from, to);
-        this.host.afterRender(() => this.slide.go(element, { left }, false));
-    }
-
-    /** Request programmes for the rendered rows plus a buffer. */
-    loadRenderedRange(): void {
-        this.host.programs.ensureLoaded(this.rowsWanted());
+        this.host.afterRender(() => {
+            scrollElementTo(element, { left }, false);
+            this.host.setScrollLeft(element.scrollLeft);
+        });
     }
 
     /**
-     * Those rows, the ones on screen first. Before the viewport has measured
-     * itself (it reports nothing in a zero-sized host, e.g. jsdom) they are the
-     * screenful it opens on, so the guide is never blank waiting for a range
-     * that will not arrive.
+     * Request programmes for the rendered rows plus a buffer. Before the
+     * viewport has measured itself (it reports nothing in a zero-sized host,
+     * e.g. jsdom) the first screenful is requested instead, so the guide is
+     * never blank waiting for a range that will not arrive.
      */
-    private rowsWanted(): readonly EpgGuideChannel[] {
+    loadRenderedRange(): void {
         const rows = this.host.rows();
-        const rowHeight = this.host.rowHeightPx();
-        const opensOn = Math.floor(this.openingTop() / rowHeight);
         const range = this.renderedRange ?? {
-            start: opensOn,
-            end: Math.min(rows.length, opensOn + INITIAL_LOAD_ROWS),
+            start: 0,
+            end: Math.min(rows.length, INITIAL_LOAD_ROWS),
         };
         const start = Math.max(0, range.start - EPG_GUIDE_ROW_BUFFER);
         const end = Math.min(rows.length, range.end + EPG_GUIDE_ROW_BUFFER);
+        this.host.ensureLoaded(this.onScreenFirst(rows, start, end));
+    }
+
+    /**
+     * The rows on screen ahead of those drawn or buffered around them: a
+     * source that reads one channel at a time (Xtream's) fills what is looked
+     * at first, not the hidden rows above it.
+     */
+    private onScreenFirst(
+        rows: readonly EpgGuideChannel[],
+        start: number,
+        end: number
+    ): readonly EpgGuideChannel[] {
+        const asked = rows.slice(start, end);
         const viewport = this.host.viewport();
-        // Unmeasured, it shows none of them.
-        if (!viewport || !this.screenHeight()) return rows.slice(start, end);
-        const first = this.renderedRange
-            ? Math.floor(viewport.measureScrollOffset('top') / rowHeight)
-            : opensOn;
-        return guideRowsOnScreenFirst(rows, { start, end }, first);
+        const height = viewport?.elementRef.nativeElement.clientHeight ?? 0;
+        if (!viewport || height <= 0) return asked;
+        const rowHeight = this.host.rowHeightPx();
+        const top = viewport.measureScrollOffset('top');
+        const first = Math.floor(top / rowHeight) - start;
+        const last = Math.ceil((top + height) / rowHeight) - start;
+        // Nothing above them, or none of them asked: the order is right.
+        if (first <= 0 || first >= asked.length) return asked;
+        return [
+            ...asked.slice(first, last),
+            ...asked.slice(last),
+            ...asked.slice(0, first),
+        ];
     }
 
     /**
@@ -394,21 +203,15 @@ export class EpgGuideViewportController {
             .subscribe(() => callback());
     }
 
-    /** Put the now-line into view, and the playing channel's row with it
-     * (`withRows`; without, the rows shown stay). */
-    scrollToNow(
-        nowLeftPx: number | null,
-        animate: boolean,
-        withRows = true
-    ): void {
-        this.arriving = false;
+    /** Put the now-line into view, and the playing channel's row with it. */
+    scrollToNow(nowLeftPx: number | null, animate: boolean): void {
         const viewport = this.host.viewport();
         if (!viewport || nowLeftPx === null) {
             return;
         }
         this.placed = true;
         const element = viewport.elementRef.nativeElement;
-        this.slide.go(
+        scrollElementTo(
             element,
             {
                 left: guideNowScrollLeft(
@@ -416,7 +219,7 @@ export class EpgGuideViewportController {
                     nowLeftPx,
                     this.host.channelColumnPx()
                 ),
-                top: withRows ? (this.activeRowTop() ?? undefined) : undefined,
+                top: this.activeRowTop() ?? undefined,
             },
             animate
         );
@@ -429,34 +232,15 @@ export class EpgGuideViewportController {
      * after the next render, where the CDK sizes the new list.
      */
     placeNewList(): void {
-        this.openListAt(this.activeRowTop() ?? 0);
         this.host.afterRender(() => {
             const element = this.host.viewport()?.elementRef.nativeElement;
             if (!element) return;
-            this.slide.go(
+            scrollElementTo(
                 element,
                 { left: element.scrollLeft, top: this.activeRowTop() ?? 0 },
                 false
             );
         });
-    }
-
-    /** Where the guide opens: on the playing channel, or on the programme
-     * asked for when that leaves its row off screen. */
-    private openingTop(): number {
-        return this.topShowing(
-            this.host.arrivalRow(),
-            this.activeRowTop() ?? 0
-        );
-    }
-
-    /** `top` when `row` is on screen there, else where the focus shows it. */
-    private topShowing(row: number, top: number): number {
-        const rowHeight = this.host.rowHeightPx();
-        return row >= 0 &&
-            guideRowNeedsReveal(row, rowHeight, top, this.screenHeight())
-            ? Math.max(0, row - FOCUS_ROW_MARGIN) * rowHeight
-            : top;
     }
 
     /**
@@ -565,7 +349,7 @@ export class EpgGuideViewportController {
                 this.host.channelColumnPx()
             );
         if (typeof left === 'number') {
-            this.slide.go(element, { left }, true);
+            scrollElementTo(element, { left }, true);
         }
     }
 }

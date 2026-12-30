@@ -6,16 +6,14 @@ import {
     flushMicrotasks,
 } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Store } from '@ngrx/store';
-import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
 import {
     XtreamPlaylistData,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import { PlaylistsService } from '@iptvnator/services';
-import { Playlist, PlaylistMeta } from '@iptvnator/shared/interfaces';
-import { Subject, firstValueFrom, of, throwError } from 'rxjs';
+import { Playlist } from '@iptvnator/shared/interfaces';
+import { Subject, firstValueFrom, of } from 'rxjs';
 import { SerialDetailsComponent } from './serial-details/serial-details.component';
 import { XTREAM_SERIES_RESUME_TARGET } from './serial-details/serial-details-resume-target.token';
 import { XtreamCollectionDetailComponent } from './xtream-collection-detail.component';
@@ -33,8 +31,6 @@ describe('XtreamCollectionDetailComponent', () => {
     let detailsError: ReturnType<typeof signal<string | null>>;
     let detailsErrorStatus: ReturnType<typeof signal<number | null>>;
     let detailsErrorCode: ReturnType<typeof signal<string | null>>;
-    /** The accounts the app holds in memory: none, unless a test says so. */
-    let accounts: ReturnType<typeof signal<PlaylistMeta[]>>;
     let cancelDetailsRequest: jest.Mock;
     let routerNavigate: jest.Mock;
 
@@ -73,7 +69,6 @@ describe('XtreamCollectionDetailComponent', () => {
         detailsError = signal<string | null>(null);
         detailsErrorStatus = signal<number | null>(null);
         detailsErrorCode = signal<string | null>(null);
-        accounts = signal<PlaylistMeta[]>([]);
         cancelDetailsRequest = jest.fn();
         routerNavigate = jest.fn().mockResolvedValue(true);
 
@@ -130,15 +125,6 @@ describe('XtreamCollectionDetailComponent', () => {
                                 );
                             }
                         ),
-                    },
-                },
-                {
-                    provide: Store,
-                    useValue: {
-                        selectSignal: (selector: unknown) => {
-                            expect(selector).toBe(selectAllPlaylistsMeta);
-                            return accounts;
-                        },
                     },
                 },
                 {
@@ -216,92 +202,6 @@ describe('XtreamCollectionDetailComponent', () => {
         );
         expect(currentPlaylist()?.password).toBe('synthetic-new-password');
     }));
-
-    // 5-HISTORIQUE-FAVORIS-FICHE-GRISE-F3: the sheet waited for its account's
-    // row, grey 40 to 50 ms, though the app already held that account.
-    describe('with its account in memory', () => {
-        let row: Subject<Playlist | undefined>;
-
-        beforeEach(() => {
-            accounts.set([
-                { ...detailPlaylist, _id: 'xtream-2', password: 'other' },
-                detailPlaylist,
-            ]);
-            row = new Subject();
-            jest.mocked(
-                TestBed.inject(PlaylistsService).getPlaylistById
-            ).mockReturnValue(row as never);
-        });
-
-        function open(item: UnifiedCollectionItem = seriesItem) {
-            fixture.componentRef.setInput('item', item);
-            fixture.detectChanges();
-            return fixture.componentInstance.detailInjector();
-        }
-
-        function answer(playlist: Playlist | undefined): void {
-            row.next(playlist);
-            row.complete();
-            flushMicrotasks();
-        }
-
-        it('is built on the first image, and the row that says the same moves nothing', fakeAsync(() => {
-            const sheet = open();
-
-            expect(fixture.componentInstance.detailComponent()).toBe(
-                SerialDetailsComponent
-            );
-            expect(sheet?.get(ActivatedRoute).snapshot.params).toEqual({
-                categoryId: '3',
-                serialId: '103',
-            });
-            expect(playlistId()).toBe('xtream-1');
-            expect(currentPlaylist()?.password).toBe('pass');
-
-            const loaded = { id: 103, title: 'Synthetic loaded detail' };
-            selectedItem.set(loaded);
-            answer({ ...detailPlaylist });
-
-            expect(fixture.componentInstance.detailInjector()).toBe(sheet);
-            expect(selectedItem()).toBe(loaded);
-        }));
-
-        it('is built anew when the row names another connection, and a refreshed list keeps that one', fakeAsync(() => {
-            const sheet = open();
-            answer({ ...detailPlaylist, password: 'synthetic-new-password' });
-
-            const renewed = fixture.componentInstance.detailInjector();
-            expect(renewed).not.toBe(sheet);
-            expect(currentPlaylist()?.password).toBe('synthetic-new-password');
-
-            row = new Subject();
-            jest.mocked(
-                TestBed.inject(PlaylistsService).getPlaylistById
-            ).mockReturnValue(row as never);
-            expect(open({ ...seriesItem, name: 'Refreshed' })).toBe(renewed);
-            expect(currentPlaylist()?.password).toBe('synthetic-new-password');
-        }));
-
-        it('stays when its row cannot be read', fakeAsync(() => {
-            jest.mocked(
-                TestBed.inject(PlaylistsService).getPlaylistById
-            ).mockReturnValue(throwError(() => new Error('busy')) as never);
-            const sheet = open();
-            flushMicrotasks();
-
-            expect(sheet).not.toBeNull();
-            expect(fixture.componentInstance.detailInjector()).toBe(sheet);
-        }));
-
-        it('waits for the row when the one in memory cannot connect', fakeAsync(() => {
-            accounts.set([{ ...detailPlaylist, password: undefined }]);
-
-            expect(open()).toBeNull();
-            answer(detailPlaylist);
-            expect(fixture.componentInstance.detailInjector()).not.toBeNull();
-        }));
-    });
-
     it('opens Xtream series favorites with the serial detail route context', async () => {
         const seriesResume = {
             seriesXtreamId: 103,

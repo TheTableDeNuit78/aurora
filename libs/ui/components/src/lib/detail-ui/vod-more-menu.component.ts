@@ -22,7 +22,10 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { TmdbRuntimeService, type TmdbMatchContext } from '@iptvnator/services';
 import { LazyMatDialog } from '../lazy-dialog/lazy-mat-dialog';
 import { dialogSize } from '../dialog-shell/dialog-size';
-import type { VodSourceDescriptor } from '@iptvnator/shared/interfaces';
+import type {
+    VodSourceDescriptor,
+    VodSourceMatchKind,
+} from '@iptvnator/shared/interfaces';
 import { VodSourcesMenuComponent } from '../vod-sources/vod-sources-menu.component';
 import type {
     VodMoreMenuItem,
@@ -89,6 +92,7 @@ export class VodMoreMenuComponent {
     // Alternative sources, shown by the `sources` row.
     readonly sources = input<VodSourceDescriptor[]>([]);
     readonly sourcesTitle = input('');
+    readonly matchKind = input<VodSourceMatchKind>('title-year');
     readonly autoFailoverEnabled = input(false);
     readonly playbackLive = input(false);
     readonly resumeLabel = input<string | null>(null);
@@ -149,15 +153,6 @@ export class VodMoreMenuComponent {
         menuPlace('end', 'above'),
     ];
 
-    /**
-     * What it leaves free of the window: at both sides, a phone's sheet's own
-     * 16 px, that its `max-width` counts twice; the 4 px above are added once
-     * it is pushed inside. `end` stays 0: the CDK already takes `start` off
-     * the right side too, and counted again, a menu opened from a button on
-     * the right was pushed 16 px too far, against the left edge.
-     */
-    protected readonly edges = { top: 18, bottom: 18, start: 16, end: 0 };
-
     toggle(): void {
         if (this.isOpen()) {
             this.close();
@@ -201,26 +196,6 @@ export class VodMoreMenuComponent {
             return;
         }
         this.selected.emit(item.id);
-    }
-
-    /**
-     * The mouse or the keyboard on « Choisir la bonne fiche »: its code and
-     * its first titles are asked then, and the click finds them.
-     */
-    rowReached(item: VodMoreMenuItem): void {
-        const data = this.tmdbMatch();
-        if (item.id !== 'tmdb-match' || !data || !this.runtime.isEnabled())
-            return;
-        Promise.all([
-            import('../tmdb-match-dialog/tmdb-match-titles').then((titles) => {
-                // The click came first: the dialog asks for itself, and an
-                // answer kept now would be shown by the next opening.
-                if (this.isOpen())
-                    titles.askTmdbTitlesAhead(this.injector, data);
-            }),
-            this.dialogs.resolve(),
-            import('../tmdb-match-dialog/tmdb-match-dialog.component'),
-        ]).catch(() => undefined); // The click asks again, and says it.
     }
 
     private async openTmdbMatch(): Promise<void> {

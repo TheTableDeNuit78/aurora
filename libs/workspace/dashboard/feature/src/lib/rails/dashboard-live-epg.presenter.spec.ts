@@ -1,11 +1,6 @@
-import {
-    computed,
-    createEnvironmentInjector,
-    EnvironmentInjector,
-    signal,
-} from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { BehaviorSubject, EMPTY, of, Subject, throwError } from 'rxjs';
+import { BehaviorSubject, EMPTY, of, throwError } from 'rxjs';
 import { EpgService } from '@iptvnator/epg/data-access';
 import {
     DEFAULT_DASHBOARD_RAILS_SETTINGS,
@@ -13,7 +8,7 @@ import {
     type PlaylistMeta,
     type PortalActivityItem,
 } from '@iptvnator/shared/interfaces';
-import { EpgSourceSettingsService, SettingsStore } from '@iptvnator/services';
+import { SettingsStore } from '@iptvnator/services';
 import { DashboardDataService } from '@iptvnator/workspace/dashboard/data-access';
 import { DashboardLiveEpgPresenter } from './dashboard-live-epg.presenter';
 import { DashboardPortalLiveEpgPresenter } from './dashboard-portal-live-epg.presenter';
@@ -48,7 +43,6 @@ describe('DashboardLiveEpgPresenter', () => {
     let presenter: DashboardLiveEpgPresenter;
     let getCurrentProgramsForChannels: jest.Mock;
     let epgAvailable: BehaviorSubject<boolean>;
-    let offsetMinutes: number;
     let playlists: ReturnType<typeof signal<PlaylistMeta[]>>;
     let recentItems: ReturnType<typeof signal<PortalActivityItem[]>>;
     let favoriteLiveItems: ReturnType<typeof signal<PortalActivityItem[]>>;
@@ -76,7 +70,6 @@ describe('DashboardLiveEpgPresenter', () => {
         jest.setSystemTime(new Date('2026-05-23T10:30:00.000Z'));
         getCurrentProgramsForChannels = jest.fn(() => of(new Map()));
         epgAvailable = new BehaviorSubject(false);
-        offsetMinutes = 0;
         playlists = signal<PlaylistMeta[]>([
             m3uPlaylist('a', [guideA]),
             m3uPlaylist('a2', [guideA]),
@@ -123,7 +116,7 @@ describe('DashboardLiveEpgPresenter', () => {
                 {
                     provide: SettingsStore,
                     useValue: {
-                        resolvedEpgOffsetMinutes: () => offsetMinutes,
+                        resolvedEpgOffsetMinutes: () => 0,
                         dashboardRails,
                     },
                 },
@@ -426,105 +419,6 @@ describe('DashboardLiveEpgPresenter', () => {
 
         expect(getCurrentProgramsForChannels).toHaveBeenCalledTimes(2);
         expect(presenter.detailsFor(fromA)?.nowPlayingTitle).toBe('Corrected');
-    });
-
-    // The lock of the cause (5-ACCUEIL-M3U-EN-COURS-DES-LA-1RE-IMAGE-F4): the
-    // page opened again showed no programme, then the guide's.
-    describe('opened again', () => {
-        const channel = card({
-            id: 'a',
-            epgLookupKey: 'ard.de',
-            epgPlaylistId: 'a',
-        });
-        const answer = (title: string) => new Map([['ard.de', program(title)]]);
-        /** The page's next visit: what it provides itself is new. */
-        const openAgain = (cards = signal([channel])) => {
-            presenter = createEnvironmentInjector(
-                [DashboardLiveEpgClock, DashboardLiveEpgPresenter],
-                TestBed.inject(EnvironmentInjector)
-            ).get(DashboardLiveEpgPresenter);
-            presenter.connect(cards);
-        };
-        const title = () => presenter.detailsFor(channel)?.nowPlayingTitle;
-
-        beforeEach(() => {
-            getCurrentProgramsForChannels.mockImplementation(() =>
-                of(answer('Tagesschau'))
-            );
-            setup([channel]);
-        });
-
-        it('has the programme in its first picture, and asks for it all the same', () => {
-            const asked = new Subject<Map<string, EpgProgram | null>>();
-            getCurrentProgramsForChannels.mockReturnValue(asked);
-            openAgain();
-            expect(title()).toBe('Tagesschau');
-            TestBed.tick();
-            expect(title()).toBe('Tagesschau');
-            expect(getCurrentProgramsForChannels).toHaveBeenCalledTimes(2);
-
-            // The same answer: nothing is drawn again.
-            const details = TestBed.runInInjectionContext(() =>
-                computed(() => presenter.detailsFor(channel))
-            );
-            const before = details();
-            asked.next(answer('Tagesschau'));
-            asked.complete();
-            TestBed.tick();
-            expect(details()).toBe(before);
-
-            // Another one keeps the last word.
-            getCurrentProgramsForChannels.mockReturnValue(
-                of(answer('Corrected'))
-            );
-            epgAvailable.next(true);
-            TestBed.tick();
-            expect(title()).toBe('Corrected');
-        });
-
-        it('has it too when its channels are read after it opened', () => {
-            getCurrentProgramsForChannels.mockReturnValue(new Subject());
-            const cards = signal<DashboardRailCard[]>([]);
-            openAgain(cards);
-            TestBed.tick();
-            cards.set([channel]);
-            TestBed.tick();
-            expect(title()).toBe('Tagesschau');
-        });
-
-        it.each([
-            { offset: 0, shown: undefined },
-            // The guide runs an hour ahead: it is still on.
-            { offset: 60, shown: 'Tagesschau' },
-        ])(
-            'shows no programme that ended meanwhile, at the provider clock ($offset min)',
-            ({ offset, shown }) => {
-                getCurrentProgramsForChannels.mockReturnValue(new Subject());
-                jest.setSystemTime(new Date('2026-05-23T11:00:00.000Z'));
-                offsetMinutes = offset;
-                openAgain();
-                TestBed.tick();
-                expect(title()).toBe(shown);
-            }
-        );
-
-        it.each(['changed$', 'edited$'] as const)(
-            'forgets it once a guide has changed (%s), what was asked before included',
-            (change) => {
-                const asked = new Subject<Map<string, EpgProgram | null>>();
-                getCurrentProgramsForChannels.mockReturnValue(asked);
-                tick(10);
-                expect(getCurrentProgramsForChannels).toHaveBeenCalledTimes(2);
-
-                TestBed.inject(EpgSourceSettingsService)[change].next();
-                asked.next(answer('Of the guide before'));
-                asked.complete();
-                getCurrentProgramsForChannels.mockReturnValue(new Subject());
-                openAgain();
-                TestBed.tick();
-                expect(presenter.detailsFor(channel)).toBeNull();
-            }
-        );
     });
 
     it('moves progress on every clock tick while the programme is unchanged', () => {

@@ -17,9 +17,8 @@ export const XTREAM_SERIES_OPENING_WAIT_MS = 150;
  * The route of a series' sheet resolves once the series asked ahead can be
  * drawn whole — its answer, then its TMDB merge, what the opening waits for —
  * or after `XTREAM_SERIES_OPENING_WAIT_MS`: the router keeps the grid on
- * screen meanwhile. Nothing on its way, a series asked only by the press of
- * its card (not hovered), or one that cannot come by then, as the account's
- * last ones tell: it resolves at once.
+ * screen meanwhile. Nothing on its way, or a series asked only by the press
+ * of its card (not hovered): it resolves at once, as before.
  */
 export const serialOpeningWaitResolver: ResolveFn<boolean> = (route) => {
     const serialId = route.paramMap.get('serialId');
@@ -32,8 +31,7 @@ export const serialOpeningWaitResolver: ResolveFn<boolean> = (route) => {
         'series',
         playlistId,
         serialId,
-        inject(SheetPrefetchWait).lastPress(),
-        XTREAM_SERIES_OPENING_WAIT_MS
+        inject(SheetPrefetchWait).lastPress()
     );
     if (!waiting) return true;
     return Promise.race([

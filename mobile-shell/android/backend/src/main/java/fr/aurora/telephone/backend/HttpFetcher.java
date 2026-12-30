@@ -43,22 +43,13 @@ public class HttpFetcher {
     public static final String DEFAULT_USER_AGENT = "VLC/3.0.18 LibVLC/3.0.18";
     private static final int MAX_REDIRECTS = 5;
     /**
-     * An answer read as a text costs several times its size (bytes, a String, the record built from
-     * it, the serialised response), so this cap follows the heap: an eighth of it, 64 MB at most
+     * A provider answer costs several times its size (bytes, a String, the record built from
+     * it, the serialised response), so the cap follows the heap: an eighth of it, 64 MB at most
      * (32 MB on the 256 MB largeHeap of a 1 GB stick). Exhausting the heap would not stay on the
      * request thread: any other thread's allocation could fail and take the whole app down.
      */
     static final long MAX_BODY_BYTES = Math.min(64L * 1024 * 1024, Runtime.getRuntime().maxMemory() / 8);
-    static final long MAX_JSON_BYTES = jsonCap(Runtime.getRuntime().maxMemory());
     private static final Charset UTF8 = Charset.forName("UTF-8");
-
-    /**
-     * A catalogue costs its own size ({@link #readJson}), and the page may ask for its three lists at
-     * once: a quarter of the heap each, the last one is the app's. 106 623 films make 44 MB.
-     */
-    static long jsonCap(long heap) {
-        return heap / 4;
-    }
 
     /** The body exceeds the cap (declared up front, or found while reading). */
     static final class TooLargeException extends IOException {
@@ -71,16 +62,14 @@ public class HttpFetcher {
 
     private static final class EncodedBody extends FilterInputStream {
         private final long declared;
-        private final long limit;
         private final byte[] singleByte = new byte[1];
         private long count;
         private boolean eof;
         private IOException failure;
 
-        EncodedBody(InputStream in, long declared, long limit) {
+        EncodedBody(InputStream in, long declared) {
             super(in);
             this.declared = declared;
-            this.limit = limit;
         }
 
         @Override
@@ -94,7 +83,7 @@ public class HttpFetcher {
                 int read = super.read(buffer, offset, length);
                 if (read == -1) eof = true;
                 else count += read;
-                if (count > limit) throw new TooLargeException();
+                if (count > MAX_BODY_BYTES) throw new TooLargeException();
                 return read;
             } catch (IOException e) {
                 failure = e;
@@ -118,20 +107,12 @@ public class HttpFetcher {
 
     public static final class Result {
         public final int status;
-        /** Null when the answer is {@link #json}. */
         public final String body;
-        /** One whole JSON document, as the provider wrote it; only from {@link #getJson}. */
-        final Utf8Sink json;
         public final String contentType;
 
         Result(int status, String body, String contentType) {
-            this(status, body, null, contentType);
-        }
-
-        private Result(int status, String body, Utf8Sink json, String contentType) {
             this.status = status;
             this.body = body;
-            this.json = json;
             this.contentType = contentType;
         }
     }
@@ -163,42 +144,21 @@ public class HttpFetcher {
         boolean initialResponded;
     }
 
-    /** What the phone goes out by, another word as soon as it changes; one for good here. */
-    public String network() {
-        return "";
-    }
-
     public Result get(String url, Map<String, String> headers, int timeoutMs) throws ProviderException {
-        return get(url, headers, timeoutMs, null);
-    }
-
-    /** {@code onConnect} runs once the provider lets the request in, long before a slow one answers. */
-    public Result get(String url, Map<String, String> headers, int timeoutMs, Runnable onConnect) throws ProviderException {
-        return send(url, headers, timeoutMs, onConnect, null);
-    }
-
-    /** {@link #get} for an answer that should be JSON, a whole catalogue at times: {@link #readJson}. */
-    public Result getJson(String url, Map<String, String> headers, int timeoutMs, Runnable onConnect, Caller caller) throws ProviderException {
-        return send(url, headers, timeoutMs, onConnect, caller);
-    }
-
-    /** {@code caller}: who waits for the JSON; null for a text. */
-    private Result send(String url, Map<String, String> headers, int timeoutMs, Runnable onConnect, Caller caller) throws ProviderException {
         RequestProgress progress = new RequestProgress();
         try {
-            return fetch(url, headers, timeoutMs, onConnect, caller, progress);
+            return fetch(url, headers, timeoutMs, progress);
         } catch (ProviderException failure) {
             failure.initialResponded |= progress.initialResponded;
             throw failure;
         }
     }
 
-    public Result testConnection(String url, Map<String, String> headers, int timeoutMs, Runnable onConnect) throws ProviderException {
-        return get(url, headers, timeoutMs, onConnect);
+    public Result testConnection(String url, Map<String, String> headers, int timeoutMs) throws ProviderException {
+        return get(url, headers, timeoutMs);
     }
 
-    private Result fetch(String url, Map<String, String> headers, int timeoutMs, Runnable onConnect, Caller caller, RequestProgress progress) throws ProviderException {
-        long limit = caller == null ? MAX_BODY_BYTES : MAX_JSON_BYTES;
+    private Result fetch(String url, Map<String, String> headers, int timeoutMs, RequestProgress progress) throws ProviderException {
         Set<String> visited = new HashSet<String>();
         String current = url;
         for (int redirects = 0; ; redirects++) {
@@ -238,8 +198,6 @@ public class HttpFetcher {
 
                 int status;
                 try {
-                    connection.connect();
-                    if (redirects == 0 && onConnect != null) onConnect.run();
                     status = connection.getResponseCode();
                     if (status >= 100 && status <= 599) progress.initialResponded = true;
                 } catch (IOException e) {
@@ -273,7 +231,7 @@ public class HttpFetcher {
                 String contentType = connection.getContentType();
                 // Declared size first: an oversized answer is refused before a byte of it is read.
                 long declared = connection.getContentLengthLong();
-                if (declared > limit) throw tooLarge();
+                if (declared > MAX_BODY_BYTES) throw tooLarge();
                 InputStream in;
                 try {
                     in = connection.getInputStream();
@@ -285,13 +243,11 @@ public class HttpFetcher {
                 boolean gzip = encoding.contains("gzip");
                 boolean compressed = gzip || encoding.contains("deflate");
                 try {
-                    EncodedBody wire = compressed ? new EncodedBody(in, declared, limit) : null;
+                    EncodedBody wire = compressed ? new EncodedBody(in, declared) : null;
                     if (wire != null) in = gzip ? new GZIPInputStream(wire) : new InflaterInputStream(wire);
-                    long plain = compressed ? -1 : declared;
-                    Result result = caller != null ? readJson(status, in, plain, contentType, limit, caller)
-                        : new Result(status, new String(readAll(in, plain, limit), charsetOf(contentType)), contentType);
+                    byte[] body = readAll(in, compressed ? -1 : declared, MAX_BODY_BYTES);
                     if (wire != null) wire.requireComplete();
-                    return result;
+                    return new Result(status, new String(body, charsetOf(contentType)), contentType);
                 } catch (TooLargeException e) {
                     throw tooLarge();
                 } catch (IOException e) {
@@ -351,37 +307,6 @@ public class HttpFetcher {
         return out.toByteArray();
     }
 
-    /**
-     * A catalogue is held once: in the pieces it came in, checked on the way ({@link JsonCheck}), and
-     * the page is served from them. Another charset, sloppy JSON or a web page is a text, as in {@link #get}.
-     * It stops on the way once the page gave up.
-     */
-    static Result readJson(int status, InputStream in, long declared, String contentType, long limit, Caller caller) throws IOException {
-        if (declared > limit) throw new TooLargeException();
-        Utf8Sink kept = new Utf8Sink();
-        JsonCheck check = new JsonCheck();
-        byte[] buffer = new byte[16 * 1024];
-        long total = 0;
-        int read;
-        while ((read = in.read(buffer)) != -1) {
-            int from = total == 0 && startsWithBom(buffer, read) ? 3 : 0;
-            total += read;
-            if (total > limit) throw new TooLargeException();
-            if (caller.left()) throw new IOException("The page gave up");
-            check.read(buffer, from, read);
-            kept.write(buffer, from, read);
-        }
-        if (declared >= 0 && total != declared) throw new IOException("Incomplete provider response");
-        Charset charset = charsetOf(contentType);
-        if (check.valid() && charset.equals(UTF8)) return new Result(status, null, kept, contentType);
-        if (total > MAX_BODY_BYTES) throw new TooLargeException();
-        return new Result(status, new String(kept.toByteArray(), charset), contentType);
-    }
-
-    private static boolean startsWithBom(byte[] bytes, int length) {
-        return length >= 3 && bytes[0] == (byte) 0xEF && bytes[1] == (byte) 0xBB && bytes[2] == (byte) 0xBF;
-    }
-
     /** Only exclusive, bounded protocol evidence can authorize an explicit HTTP probe. */
     private static boolean isWrongVersion(SSLException failure) {
         Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<Throwable, Boolean>());
@@ -424,8 +349,6 @@ public class HttpFetcher {
         String message = e.getMessage() == null ? "" : e.getMessage().toLowerCase();
         if (message.contains("reset")) return "ECONNRESET";
         if (message.contains("unreachable")) return "ENETUNREACH";
-        // Android's transport drops the reason (« Failed to connect to /1.2.3.4:80 »): not to be called a refusal.
-        if (e instanceof ConnectException) return "EHOSTUNREACH";
         return "EIO";
     }
 

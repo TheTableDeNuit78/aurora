@@ -90,31 +90,6 @@
         }
     </section>
 
-    <section>
-        <h3 class="sync-block__title">
-            {{ 'SETTINGS.PHONE_APP.DATA_PLAN' | translate }}
-        </h3>
-        <div class="sync-block__box">
-            <div class="sync-block__line" data-setting-id="phone-wifi-only">
-                <div class="sync-block__body">
-                    <h4 class="sync-block__name" id="phone-wifi-only-name">
-                        {{ 'SETTINGS.PHONE_APP.WIFI_ONLY' | translate }}
-                    </h4>
-                    <span class="sync-block__sub">{{
-                        'SETTINGS.PHONE_APP.WIFI_ONLY_HINT' | translate
-                    }}</span>
-                </div>
-                <mat-slide-toggle
-                    class="setting-item__toggle"
-                    [checked]="app.wifiOnly"
-                    (change)="set('wifiOnly', $event.checked)"
-                    aria-labelledby="phone-wifi-only-name"
-                    data-test-id="phone-wifi-only"
-                />
-            </div>
-        </div>
-    </section>
-
     <section data-setting-id="phone-space">
         <h3 class="sync-block__title">
             {{ 'SETTINGS.PHONE_APP.SPACE' | translate }}
@@ -178,21 +153,6 @@
                     }
                 </div>
             </div>
-            @if (app.pageBefore) {
-                <button
-                    type="button"
-                    class="sync-block__line sync-block__action"
-                    (click)="tell('pageBefore')"
-                    data-test-id="phone-page-before"
-                >
-                    <span class="sync-block__body">
-                        {{ 'SETTINGS.PHONE_APP.PAGE_BEFORE' | translate }}
-                        <span class="sync-block__sub">{{
-                            'SETTINGS.PHONE_APP.PAGE_BEFORE_HINT' | translate
-                        }}</span>
-                    </span>
-                </button>
-            }
             <button
                 type="button"
                 class="sync-block__line sync-block__action"

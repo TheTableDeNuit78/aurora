@@ -102,8 +102,8 @@ describe('the welcome screen texts (3B-BIENVENUE-MAQUETTE)', () => {
 
     it('has every key the screen reads, in French and in English', () => {
         const keys = keysRead();
-        // the template, the component and the logic together: 66 keys
-        expect(keys.length).toBe(66);
+        // the template, the component and the logic together: 65 keys
+        expect(keys.length).toBe(65);
         const missing = (texts: Texts) =>
             keys.filter((key) => typeof at(texts, key) !== 'string');
         expect(missing(fr)).toEqual([]);

@@ -123,7 +123,6 @@ describe('WindowEvents', () => {
         expect([...mockHandlers.keys()].sort()).toEqual([
             'WINDOW:FOCUS_APP',
             'WINDOW:MINI_FLOAT_ON_TOP',
-            'WINDOW:PHOTOGRAPH_PICTURE',
             'WINDOW:SET_NATIVE_THEME',
             'WINDOW:TOGGLE_FULLSCREEN',
         ]);
@@ -163,13 +162,10 @@ describe('WindowEvents', () => {
             on: (event: string, listener: (...args: unknown[]) => void) =>
                 handlers.set(event, listener),
         };
-        attachMiniFloat(
-            {
-                webContents: sender,
-                on: jest.fn(),
-            } as never,
-            { keepWidth: jest.fn(), pointer: () => ({ x: 0, y: 0 }) }
-        );
+        attachMiniFloat({
+            webContents: sender,
+            on: jest.fn(),
+        } as never);
         let onTop = true;
         const float = {
             isDestroyed: () => false,
@@ -199,87 +195,6 @@ describe('WindowEvents', () => {
         // Another window has no little window: nothing moves.
         expect(pin({ sender: {} }, true)).toBe(false);
         expect(float.setAlwaysOnTop).toHaveBeenCalledTimes(3);
-    });
-
-    // Idea 3 (Hugo, 22 Dec 2026 at 17:40): the player measures the black bars
-    // of a film it may show but not read, on a photo of the calling page.
-    describe('the photo of a film’s picture (idea 3)', () => {
-        const photographed = (
-            window: { width: number; height: number },
-            bytes?: number
-        ) => {
-            const resize = jest.fn(
-                (size: { width: number; height: number }) => ({
-                    toBitmap: () =>
-                        Buffer.alloc(bytes ?? size.width * size.height * 4),
-                })
-            );
-            const crop = jest.fn(() => ({ resize }));
-            const capturePage = jest
-                .fn()
-                .mockResolvedValue({ getSize: () => window, crop });
-            return { sender: { capturePage }, capturePage, crop, resize };
-        };
-        const PLACE = { left: 0, top: 0.05, right: 1, bottom: 0.95 };
-
-        it('is the place asked in the page that asks, no wider than 960', async () => {
-            const page = photographed({ width: 1920, height: 1200 });
-            const still = await handlerOf('WINDOW:PHOTOGRAPH_PICTURE')(
-                { sender: page.sender },
-                PLACE
-            );
-            expect(page.crop.mock.calls).toEqual([
-                [{ x: 0, y: 60, width: 1920, height: 1080 }],
-            ]);
-            expect(page.resize.mock.calls).toEqual([
-                [{ width: 960, height: 540 }],
-            ]);
-            expect(still).toMatchObject({ width: 960, height: 540 });
-            expect((still as { data: Buffer }).data).toHaveLength(
-                960 * 540 * 4
-            );
-
-            // A small window: as it is, never enlarged.
-            const small = photographed({ width: 800, height: 500 });
-            expect(
-                await handlerOf('WINDOW:PHOTOGRAPH_PICTURE')(
-                    { sender: small.sender },
-                    PLACE
-                )
-            ).toMatchObject({ width: 800, height: 450 });
-        });
-
-        it.each([
-            ['nothing', undefined],
-            ['words', { ...PLACE, left: '0' }],
-            ['no number', { ...PLACE, top: NaN }],
-            ['out of the window', { ...PLACE, right: 1.5 }],
-            ['upside down', { ...PLACE, top: 0.95, bottom: 0.05 }],
-            ['no width', { ...PLACE, left: 1 }],
-        ])('photographs no such place: %s', async (_name, place) => {
-            const page = photographed({ width: 1920, height: 1200 });
-            expect(
-                await handlerOf('WINDOW:PHOTOGRAPH_PICTURE')(
-                    { sender: page.sender },
-                    place
-                )
-            ).toBeNull();
-            expect(page.capturePage).not.toHaveBeenCalled();
-        });
-
-        it('has none of a window without a picture, nor of half a photo', async () => {
-            for (const page of [
-                photographed({ width: 0, height: 0 }),
-                photographed({ width: 1920, height: 1200 }, 12),
-            ]) {
-                expect(
-                    await handlerOf('WINDOW:PHOTOGRAPH_PICTURE')(
-                        { sender: page.sender },
-                        PLACE
-                    )
-                ).toBeNull();
-            }
-        });
     });
 
     // Hugo's choice C50 A (17 Nov 2026 at 17:40): Windows' own title bar

@@ -14,8 +14,6 @@ import {
     SERIES_MENU_ACTION,
     type SeasonContainerComponent,
 } from '@iptvnator/ui/components';
-import { MiniPlayerService } from '@iptvnator/ui/playback';
-import { AccountFullCheckService } from '../account-full/account-full-check.service';
 import { SerialDetailsMenuService } from './serial-details-menu.service';
 import {
     CONNECTION_KEY,
@@ -73,7 +71,6 @@ describe('SerialDetailsMenuService', () => {
     const categoriesSignal = signal<unknown[]>([]);
     const categoryIdSignal = signal('');
     const openSnackBar = jest.fn();
-    const beforeStart = jest.fn().mockReturnValue(true);
     let service: SerialDetailsMenuService;
 
     beforeEach(() => {
@@ -110,8 +107,6 @@ describe('SerialDetailsMenuService', () => {
                 },
                 { provide: Router, useValue: { navigate: jest.fn() } },
                 { provide: MatSnackBar, useValue: { open: openSnackBar } },
-                { provide: AccountFullCheckService, useValue: { beforeStart } },
-                { provide: MiniPlayerService, useValue: { close: jest.fn() } },
                 {
                     provide: TranslateService,
                     useValue: { instant: (key: string) => key },
@@ -124,7 +119,7 @@ describe('SerialDetailsMenuService', () => {
                 () =>
                     ({
                         series_id: 103,
-                        info: { name: 'La Série' },
+                        info: {},
                         episodes: episodesSignal(),
                     }) as never
             ),
@@ -178,36 +173,6 @@ describe('SerialDetailsMenuService', () => {
         ]);
         await service.run(SERIES_MENU_ACTION.DownloadSeason);
         expect(enqueueSeason).toHaveBeenCalledTimes(1);
-    });
-
-    it('says the season’s size and hands over the whole series (ideas 133 and 141)', async () => {
-        const container = watchableContainer();
-        const start = jest.fn().mockResolvedValue(undefined);
-        Object.assign(container.downloadPresenter, {
-            presentationVisible: signal(true),
-            menuExtras: signal({
-                downloadSize: 'about 12 GB',
-                series: {
-                    count: 62,
-                    size: 'about 70 GB',
-                    disabled: false,
-                    busy: false,
-                },
-            }),
-            series: { start },
-        });
-        seasonContainer.set(container);
-
-        expect(
-            service
-                .downloadSections()[0]
-                .items.map(({ id, hint }) => [id, hint])
-        ).toEqual([
-            [SERIES_MENU_ACTION.DownloadSeason, 'about 12 GB'],
-            [SERIES_MENU_ACTION.DownloadSeries, 'about 70 GB'],
-        ]);
-        await service.run(SERIES_MENU_ACTION.DownloadSeries);
-        expect(start).toHaveBeenCalledTimes(1);
     });
 
     it('offers the next episode to the clipboard, never to an external player', () => {
@@ -385,36 +350,6 @@ describe('SerialDetailsMenuService', () => {
 
         running.set(true);
         expect(service.seasonWatched()?.disabled).toBe(true);
-    });
-
-    it('hands the episode « Lire » plays to the phone’s other player, from where it was left (Hugo, 29 Dec 2026)', async () => {
-        const app = globalThis as { AuroraPhone?: unknown };
-        const tell = jest.fn();
-        app.AuroraPhone = { tell };
-        const address = 'http://xtream.example/episode.mp4';
-        try {
-            await expect(service.openInOtherPlayer()).resolves.toBe(true);
-            quickStartSignal.set(
-                quickStart({
-                    kind: 'resume',
-                    position: {
-                        contentXtreamId: 1002,
-                        contentType: 'episode',
-                        positionSeconds: 640,
-                    },
-                })
-            );
-            await service.openInOtherPlayer();
-            // The series is watched to its end: nothing to hand over.
-            quickStartSignal.set(quickStart({ disabled: true }));
-            await expect(service.openInOtherPlayer()).resolves.toBe(false);
-        } finally {
-            delete app.AuroraPhone;
-        }
-        expect(tell.mock.calls).toEqual([
-            ['openExternal', address, 'La Série S01E02', 0],
-            ['openExternal', address, 'La Série S01E02', 640],
-        ]);
     });
 
     it('starts nothing for the old MPV/VLC action', async () => {

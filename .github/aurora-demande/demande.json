@@ -1,32 +1,74 @@
 {
- "source": "b9d61268f1448e1a8a0e9a2beccf54bc311ccbec",
+ "source": "8abd37a5e688b2d1b663550323cd31e067ef0516",
  "lots": [
   "commit",
-  "vod-details-route.preview.spec.ts",
-  "photos-apres.json"
+  "petits.json",
+  "mesure-e2e.json"
  ],
- "base": "de19f8ce10e26a3d9bd5792af17b1da4e01d2070",
+ "base": "ba8e5eb9aa792e5ee76b1d1dfc57f2e04dc4d7db",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
-   "sorte": "web",
+   "e2e": "apps/electron-backend-e2e/src/f1-ouverture-normal-1.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
-   "captures": "apres",
+   "machine": 1,
    "images": [
-    "tel-autre-lecteur-film-apres.png",
-    "tel-autre-lecteur-serie-apres.png"
+    "sonde-mesures.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f1-ouverture-normal-2.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
+   "images": [
+    "sonde-mesures.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f1-ouverture-normal-3.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": [
+    "sonde-mesures.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f1-ouverture-normal-4.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 4,
+   "images": [
+    "sonde-mesures.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f1-ouverture-normal-5.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 5,
+   "images": [
+    "sonde-mesures.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f1-ouverture-normal-6.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 6,
+   "images": [
+    "sonde-mesures.png"
    ]
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.preview.spec.ts"
+   "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.bar-mark.spec.ts"
   ],
   "fausses": [],
-  "formes": [
-   "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts"
-  ]
+  "formes": []
  }
 }

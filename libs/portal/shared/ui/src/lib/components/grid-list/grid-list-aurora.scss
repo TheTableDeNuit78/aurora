@@ -5,30 +5,14 @@
 // 140 small, 220 large), 16px apart; the poster framed and lifted on hover;
 // the name on the left, 6px under it. As in the old card (films.md § 6.2,
 // "Où se calent les couches"), only the language sits on the poster: the
-// round, « NOUVEAU », « VU » and the tags sit on the card (Material's is
-// `position: relative`), so they stay put while the poster lifts; the veil
-// lifts with it. The values match the
+// veil, « NOUVEAU », « VU » and the tags sit on the card (Material's is
+// `position: relative`), so they stay put while the poster lifts. The values match the
 // home page's cards (`dashboard-rail.component.scss`), drawn from the same
 // old rules.
 @use './grid-card-language' as language;
-@use '../../../../../../../ui/styles/hover-at-rest' as at-rest;
 
 $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
 $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
-
-// What the mouse lights on a card answers at once, and a poster that comes is
-// there at once, its initials gone with it.
-@mixin still {
-    .grid-list__grid mat-card .card-thumbnail-container,
-    .grid-list__grid mat-card .stream-icon,
-    .grid-list__grid mat-card .stream-icon.is-loaded ~ .grid-poster-initials,
-    .grid-card-fav-zone,
-    .grid-card-overlay,
-    .grid-card-overlay::before,
-    .grid-card-play {
-        transition: none;
-    }
-}
 
 :host.grid-list--aurora {
     // The old `--accent`, as the focus rings: Aurora's #7c5cff. Its
@@ -58,7 +42,7 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
         // A 172px column: the 2/3 poster, 6px, two 13px lines at 1.35.
         contain-intrinsic-size: auto 300px;
 
-        &#{at-rest.hover('.mat-mdc-card')} {
+        &:hover {
             transform: none;
             box-shadow: none;
         }
@@ -133,7 +117,7 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
             transition: visibility 0s 130ms;
         }
 
-        &#{at-rest.hover('.mat-mdc-card')} .card-thumbnail-container {
+        &:hover .card-thumbnail-container {
             transform: translateY(-4px);
             border-color: color-mix(
                 in srgb,
@@ -166,16 +150,11 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
             font-size: 13px;
             line-height: 1.35;
             color: var(--app-heading-color, var(--mat-sys-on-surface));
-            // Drawn over the lifted poster's shadow, which dimmed it.
-            position: relative;
         }
     }
 
-    // The old `.cardOverlay`: the round "open" button that pops in at the
-    // card's middle (`.cardPlay`, 46px), over a veil darker at its foot. The
-    // veil stops at the poster's foot and lifts with it (choice C677 B, Hugo,
-    // 24 Dec 2026): over the whole card, as the old one, it blackened the
-    // name. Its px keep the picture's shades where the card's height put them.
+    // The old `.cardOverlay`: a veil over the whole card, darker at its foot,
+    // and the round "open" button that pops in (`.cardPlay`, 46px).
     .grid-card-overlay {
         position: absolute;
         inset: 0;
@@ -183,23 +162,14 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
         display: flex;
         align-items: center;
         justify-content: center;
+        background: linear-gradient(
+            180deg,
+            transparent 35%,
+            rgba(0, 0, 0, 0.62)
+        );
         opacity: 0;
         pointer-events: none;
         transition: opacity 130ms ease -16ms;
-
-        &::before {
-            content: '';
-            position: absolute;
-            inset: 0 0 auto;
-            aspect-ratio: 2 / 3;
-            border-radius: 14px;
-            background: linear-gradient(
-                180deg,
-                transparent calc(35% + 15px),
-                rgba(0, 0, 0, 0.62) calc(100% + 36px)
-            );
-            transition: transform 220ms $ease;
-        }
     }
 
     .grid-card-play {
@@ -226,13 +196,9 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
         }
     }
 
-    mat-card#{at-rest.hover('.mat-mdc-card')} {
+    mat-card:hover {
         .grid-card-overlay {
             opacity: 1;
-
-            &::before {
-                transform: translateY(-4px);
-            }
         }
 
         .grid-card-play {
@@ -315,6 +281,7 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
         font-weight: 700;
         letter-spacing: 0.04em;
         line-height: 1;
+        backdrop-filter: blur(2px);
     }
 
     .grid-card-tag--4k {
@@ -349,29 +316,22 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
             bottom: 6px;
             left: 6px;
         }
-
-        // Idea 122: the bookmark, 6px after the star.
-        .grid-card-list {
-            left: 42px;
-        }
     }
 
-    .grid-list__grid
-        mat-card#{at-rest.hover('.mat-mdc-card')}
-        .grid-card-fav-zone {
+    .grid-list__grid mat-card:hover .grid-card-fav-zone {
         transform: translateY(-4px);
     }
 
     @media (prefers-reduced-motion: reduce) {
-        @include still;
+        .grid-list__grid mat-card .card-thumbnail-container,
+        .grid-list__grid mat-card .stream-icon,
+        .grid-list__grid mat-card .grid-poster-initials,
+        .grid-card-fav-zone,
+        .grid-card-overlay,
+        .grid-card-play {
+            transition: none;
+        }
     }
-}
-
-// The list on the move under the mouse (`scrolling-boxes.ts`). A poster that
-// comes meanwhile does not fade in: each fade had a layer of its own, and the
-// whole list was laid out in layers again at both its ends.
-:host-context(.is-scrolling).grid-list--aurora {
-    @include still;
 }
 
 // ─── The old ghost cards (`Skeleton`, communs.md § C9) ───────────────────────
@@ -440,9 +400,12 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
     }
 }
 
-// Hidden, never see-through: an opacity that waits is a layer per card.
 @keyframes grid-poster-letters {
     from {
-        visibility: hidden;
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
     }
 }
