@@ -144,10 +144,16 @@ describe('SearchWaitComponent', () => {
 
     it('in the phone app too, which updates its lists itself (4.47)', () => {
         const phone = globalThis as { AuroraPhone?: unknown };
-        phone.AuroraPhone = { tell: jest.fn() };
+        const tell = jest.fn();
+        phone.AuroraPhone = { tell };
         try {
             setUp(false);
             expect(el('search-wait-ask')).not.toBeNull();
+            // Android's leave to say it at night, once he wants it (6.2).
+            expect(tell).not.toHaveBeenCalled();
+            el('search-wait-ask')?.click();
+            expect(tell.mock.calls).toEqual([['askNotices']]);
+            expect(waited.searches()).toHaveLength(1);
         } finally {
             delete phone.AuroraPhone;
         }

@@ -1658,6 +1658,7 @@
                 "VIEW": "View",
                 "NOTICE_ONE_TITLE": "Arrived: {{title}}",
                 "NOTICE_ONE_BODY": "You were waiting for “{{term}}”. Click to see it.",
+                "NIGHT_ONE_BODY": "You were waiting for “{{term}}”",
                 "NOTICE_MANY_TITLE": "{{count}} titles you were waiting for have arrived",
                 "NOTICE_MANY_BODY": "{{names}} — click to see them."
             },
@@ -2471,6 +2472,7 @@
             "NOTICE_ONE_TITLE": "New episode: {{title}}",
             "NOTICE_MANY_TITLE": "{{count}} new episodes: {{title}}",
             "NOTICE_BODY": "Season {{season}}, episode {{number}}. Click to open its page.",
+            "NIGHT_BODY": "Season {{season}}, episode {{number}}",
             "NOTICE_SERIES_TITLE": "New episodes in {{count}} of your series",
             "NOTICE_SERIES_BODY": "{{names}} — click to see them."
         },
