@@ -43,6 +43,17 @@ const episode = (): ResolvedPortalPlayback =>
         { contentXtreamId: 501, contentType: 'episode', seriesXtreamId: 40 }
     );
 
+/** The episode, its file read from another copy of the series. */
+const episodeFrom = (playlistId: string): ResolvedPortalPlayback => ({
+    ...episode(),
+    readFrom: {
+        playlistId,
+        contentXtreamId: 900,
+        contentType: 'episode',
+        seriesXtreamId: 90,
+    },
+});
+
 const NOTHING: VodSourceProbeResult = {
     status: 'ok',
     httpStatus: 200,
@@ -69,11 +80,14 @@ describe('The address a failed playback names', () => {
     it('is the film’s or the episode’s on the account shown', () => {
         expect(failedTitleAddress(film(), 'p1')).toBe(FILM);
         expect(failedTitleAddress(episode(), 'p1')).toBe(EPISODE);
+        expect(failedTitleAddress(episodeFrom('p1'), 'p1')).toBe(EPISODE);
     });
 
     it('is none for a channel, another account, or a playback without its title', () => {
         expect(failedTitleAddress(film({ isLive: true }), 'p1')).toBeNull();
         expect(failedTitleAddress(film(), 'p2')).toBeNull();
+        // The account shown says nothing of the file of another one.
+        expect(failedTitleAddress(episodeFrom('p2'), 'p1')).toBeNull();
         expect(failedTitleAddress(film(), undefined)).toBeNull();
         expect(failedTitleAddress(film({ streamUrl: '' }), 'p1')).toBeNull();
         // Idea 130: a downloaded file says nothing of the provider.

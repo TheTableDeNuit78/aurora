@@ -2,7 +2,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { CatalogShowcaseLayoutService } from '@iptvnator/portal/shared/util';
 import { TOUCH_PHONE_MEDIA } from '@iptvnator/workspace/shell/util';
-import { CONTEXT_DRAWER_MEDIA } from '../../workspace-shell/components/workspace-shell-context-sidebar/drawer-layout';
 import {
     WorkspaceCategoryViewItem,
     WorkspaceContextCategoryViewComponent,
@@ -468,71 +467,32 @@ describe('the showcase column, grouped by prefix', () => {
             }
         );
 
-        // 5-TEL-FILMS-CATEGORIE-123MS-F1: no button opens Films' drawer, and a
-        // look at its lines laid the page out before the chip's picture.
-        it.each([
-            { page: 'Films', narrow: true, direct: false },
-            { page: 'Direct', narrow: true, direct: true },
-            {
-                page: 'Films, wider than a drawer',
-                narrow: false,
-                direct: false,
-            },
-        ])(
-            "gives no room to the phone's list, and looks at it only where it can show: $page",
-            async ({ narrow, direct }) => {
-                const kept = Object.getOwnPropertyDescriptor(
+        it("gives no room to the phone's list, whose closed page stands off the screen", async () => {
+            const kept = Object.getOwnPropertyDescriptor(
+                globalThis,
+                'matchMedia'
+            );
+            Object.defineProperty(globalThis, 'matchMedia', {
+                configurable: true,
+                value: (query: string) => ({
+                    matches: query === TOUCH_PHONE_MEDIA,
+                    addEventListener: jest.fn(),
+                    removeEventListener: jest.fn(),
+                }),
+            });
+            try {
+                const { list, scrollTo, choose, measure } = filmsColumn();
+                await choose(29);
+                await measure(400);
+                expect(list.style.paddingBottom).toBe('');
+                expect(scrollTo).toHaveBeenLastCalledWith(SMOOTH);
+            } finally {
+                Object.defineProperty(
                     globalThis,
-                    'matchMedia'
+                    'matchMedia',
+                    kept ?? { configurable: true, value: undefined }
                 );
-                let drawer = narrow;
-                const turned: (() => void)[] = [];
-                Object.defineProperty(globalThis, 'matchMedia', {
-                    configurable: true,
-                    value: (query: string) => ({
-                        get matches() {
-                            return (
-                                query === TOUCH_PHONE_MEDIA ||
-                                (query === CONTEXT_DRAWER_MEDIA && drawer)
-                            );
-                        },
-                        addEventListener: (_: string, heard: () => void) =>
-                            turned.push(heard),
-                        removeEventListener: jest.fn(),
-                    }),
-                });
-                TestBed.inject(CatalogShowcaseLayoutService).fixedLead.set(
-                    direct
-                );
-                try {
-                    const { list, scrollTo, choose, measure, tellLines } =
-                        filmsColumn();
-                    const looked = jest.spyOn(list, 'getBoundingClientRect');
-                    await choose(29);
-                    await measure(400);
-                    expect(list.style.paddingBottom).toBe('');
-                    if (!narrow || direct) {
-                        expect(scrollTo).toHaveBeenLastCalledWith(SMOOTH);
-                        return;
-                    }
-                    // The lock on the cause.
-                    expect(looked).not.toHaveBeenCalled();
-                    expect(scrollTo).not.toHaveBeenCalled();
-
-                    // Wider, it is a column again, on its line.
-                    drawer = false;
-                    turned.forEach((heard) => heard());
-                    await tellLines();
-                    expect(scrollTo).toHaveBeenLastCalledWith(SMOOTH);
-                    expect(list.scrollTop).toBeGreaterThan(0);
-                } finally {
-                    Object.defineProperty(
-                        globalThis,
-                        'matchMedia',
-                        kept ?? { configurable: true, value: undefined }
-                    );
-                }
             }
-        );
+        });
     });
 });

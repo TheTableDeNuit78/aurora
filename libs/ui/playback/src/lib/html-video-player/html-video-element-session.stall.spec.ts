@@ -54,7 +54,8 @@ interface Player {
     said(): PlaybackDiagnostic[];
 }
 
-function player(url = URL): Player {
+/** `another`: a film, and whether another copy may follow it. */
+function player(url = URL, another?: () => boolean): Player {
     const video = document.createElement('video');
     const issues: Array<PlaybackDiagnostic | null> = [];
     const state: Player = {
@@ -74,6 +75,8 @@ function player(url = URL): Player {
             emitTimeUpdate: jest.fn(),
             emitPlaybackEnded: jest.fn(),
             timeline: () => state.timeline,
+            isFilm: () => !!another,
+            anotherVersion: another,
         }),
         fire: (event) => video.dispatchEvent(new Event(event)),
         said: () =>
@@ -189,7 +192,7 @@ describe('a film stuck without a byte (3R-SAUT-BLOQUE-SANS-MESSAGE-F4)', () => {
         expect(p.said()).toEqual([]);
     });
 
-    it('leaves the loading to its own failures: nothing before the film played', () => {
+    it('counts no ten seconds before the film played', () => {
         const p = player();
         p.readyState = 1;
         p.fire('loadedmetadata');
@@ -356,6 +359,111 @@ describe('a film stuck without a byte (3R-SAUT-BLOQUE-SANS-MESSAGE-F4)', () => {
         expect(p.issues).toEqual([
             expect.objectContaining({ stalledSeconds: 10 }),
         ]);
+    });
+});
+
+/** BASCULE-AUTO-4: the wheel turned for ever, and no other copy was tried. */
+describe('a film that opens and receives nothing', () => {
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => {
+        jest.useRealTimers();
+        forgetReadSources();
+    });
+
+    const wait = (seconds: number) => jest.advanceTimersByTime(seconds * 1_000);
+    function opens(another = false, url = URL): Player {
+        const p = player(url, () => another);
+        p.fire('loadstart');
+        return p;
+    }
+
+    it.each([
+        [12, 'another copy may follow', true],
+        [25, 'none may', false],
+    ])('says it after %i s when %s, once', (seconds, _why, another) => {
+        const p = opens(another);
+        wait(seconds - 1);
+        expect(p.issues).toEqual([]);
+        wait(1);
+        expect(p.issues).toEqual([
+            expect.objectContaining({
+                code: 'network-error',
+                sourceUrl: URL,
+                stalledSeconds: seconds,
+            }),
+        ]);
+        // It never played: « ce fichier jouait bien » would be false.
+        expect(p.said()[0]).not.toHaveProperty('sourceReadBefore');
+        wait(60);
+        expect(p.said()).toHaveLength(1);
+
+        // It comes at last: the film plays, the message goes.
+        p.readyState = 4;
+        p.fire('playing');
+        expect(p.issues.at(-1)).toBeNull();
+        expect(jest.getTimerCount()).toBe(0);
+    });
+
+    it('gives it all its time again at each byte, and counts no pause', () => {
+        const p = opens(true);
+        wait(11);
+        p.fire('progress');
+        // The tick that hears it, then twelve of silence.
+        wait(12);
+        expect(p.issues).toEqual([]);
+        p.paused = true;
+        wait(60);
+        expect(p.issues).toEqual([]);
+        p.paused = false;
+        wait(11);
+        expect(p.issues).toEqual([]);
+        wait(1);
+        expect(p.said()).toHaveLength(1);
+    });
+
+    it('says the film read before, never the one whose head just came', () => {
+        const first = opens(true);
+        first.fire('loadedmetadata');
+        wait(12);
+        expect(first.said()[0]).not.toHaveProperty('sourceReadBefore');
+        const again = opens(true);
+        wait(12);
+        expect(again.said()[0]).toHaveProperty('sourceReadBefore', true);
+    });
+
+    it('watches the sound relay and mpegts.js too: they wait for ever as well', () => {
+        const relay = opens(true);
+        relay.timeline = { offsetSeconds: 1600, durationSeconds: 0 };
+        const engine = opens(true);
+        engine.currentSrc = 'blob:http://localhost/1234';
+        wait(12);
+        expect(relay.said()).toHaveLength(1);
+        expect(engine.said()).toHaveLength(1);
+    });
+
+    it('never counts for Direct, a film of this PC, or one Android plays', () => {
+        player().fire('loadstart');
+        opens(
+            true,
+            'http://127.0.0.1:50000/film/AAAAAAAAAAAAAAAAAAAAAAAA/film.mkv'
+        );
+        const android = player(URL, () => true);
+        PLAYED_BY_ANDROID.add(android.video);
+        android.fire('loadstart');
+        expect(jest.getTimerCount()).toBe(0);
+    });
+
+    it.each<[string, (p: Player) => void]>([
+        ['its first picture', (p) => p.fire('playing')],
+        ['its own failure', (p) => p.fire('error')],
+        ['another source', (p) => p.fire('emptied')],
+        ['another film', (p) => p.session.newPlayback()],
+        ['its player closed', (p) => p.session.destroy()],
+    ])('stops counting at %s', (_what, end) => {
+        const p = opens(true);
+        wait(5);
+        end(p);
+        expect(jest.getTimerCount()).toBe(0);
     });
 });
 

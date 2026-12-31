@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
+import { M3uPlaylistsShownService } from '@iptvnator/m3u-state';
 import { VodSourceDiscoveryService } from '@iptvnator/portal/shared/data-access';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { phoneApp } from '@iptvnator/shared/interfaces';
@@ -31,6 +32,7 @@ import {
 export class SettingsSearchService {
     private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly vodSourceDiscovery = inject(VodSourceDiscoveryService);
+    private readonly m3uShown = inject(M3uPlaylistsShownService).shown;
     private readonly revealer = inject(SettingsRevealService);
     private readonly translate = inject(TranslateService);
     /** A phone held upright, followed when it turns (`TOUCH_PHONE_MEDIA`). */
@@ -59,10 +61,9 @@ export class SettingsSearchService {
                 runtime.supportsEpg ||
                 runtime.supportsProviderEpg,
             'startup-window-mode': runtime.supportsStartupWindowMode,
-            'portal-connectivity-guard':
-                runtime.supportsPortalConnectivityGuard,
             'wait-during-games': runtime.supportsWaitDuringGames,
             'vod-multi-source': this.vodSourceDiscovery.isAvailable,
+            'm3u-playlists': this.m3uShown(),
             'pc-layout': !this.phone(),
             'backup-page': !this.phone() || phoneApp() !== null,
             'hover-pointer': !this.fingerPhone(),

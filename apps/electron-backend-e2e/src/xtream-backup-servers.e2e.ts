@@ -16,7 +16,6 @@ import {
     reloadFromRenderer,
 } from './renderer-reload.support';
 import {
-    configureLiveFormat,
     expectLiveFormatPlaying,
     liveChannels,
 } from './xtream-live-format.fixture';
@@ -104,19 +103,19 @@ test.describe('Aurora: an account’s backup addresses (C96-2 B)', () => {
         const page = app.mainWindow;
         const streams: { origin: string; status: number }[] = [];
         page.on('response', (response) => {
-            if (response.url().includes('/live/enregistre/enregistre/'))
+            if (response.url().includes('/live/ts.enregistre/enregistre/'))
                 streams.push({
                     origin: new URL(response.url()).origin,
                     status: response.status(),
                 });
         });
         try {
-            // The built-in player reads the provider's MPEG-TS itself.
-            await configureLiveFormat(page, 'html5', 'ts');
+            // An account that gives its channels in `.ts` alone
+            // (`ts-only-accounts.ts`): the built-in player reads it itself.
             await addXtreamPortal(page, {
                 name: 'Bascule',
                 serverUrl: principal.url,
-                username: 'enregistre',
+                username: 'ts.enregistre',
                 password: 'enregistre',
                 backupServerUrls: xtreamMockServer,
                 contentTypes: ['live'],
@@ -200,7 +199,7 @@ test.describe('Aurora: an account’s backup addresses (C96-2 B)', () => {
             // The mock-up's case: the main address answers, one backup kept.
             await addXtreamPortal(page, {
                 name: 'Principal',
-                username: 'enregistre',
+                username: 'ts.enregistre',
                 password: 'enregistre',
                 backupServerUrls: DEAD_PRINCIPAL,
                 contentTypes: ['live'],

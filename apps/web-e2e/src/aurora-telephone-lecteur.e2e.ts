@@ -814,7 +814,10 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
         // place. L'app la dit à la page qui l'écoute ; notre lecteur fermé (le
         // ‹ le met en mini, ✕ le ferme), la fiche la montre : 50 min vues sur
         // 2 h.
+        // Et « Compte plein » sait que c'était lui : l'arrêt est gardé, à son
+        // heure à lui (DEFAUT-TELEPHONE-COMPTE-PLEIN-APRES-VLC-F5).
         expect(dits.map(([ordre]) => ordre)).toContain('hearsOtherPlayer');
+        const ferme = Date.now() - 1234;
         await page.evaluate(
             ([film, at]) =>
                 window.dispatchEvent(
@@ -825,8 +828,15 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
                         },
                     })
                 ),
-            [partis[0][4], Date.now()] as const
+            [partis[0][4], ferme] as const
         );
+        await expect
+            .poll(() =>
+                page.evaluate(() =>
+                    localStorage.getItem('aurora-stopped-streams')
+                )
+            )
+            .toContain(JSON.stringify({ url: partis[0][1], at: ferme }));
         await retour(page).tap();
         await fermerLeMini(page);
         await expect(lire).toContainText('il reste 1 h 10 min');

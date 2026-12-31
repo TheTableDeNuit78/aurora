@@ -43,7 +43,7 @@ export async function findKeptFilmSources(
         playlists
             .filter((playlist) => !!playlist.serverUrl && !playlist.macAddress)
             .map(({ _id, title }) => ({ id: _id, name: title ?? '' })),
-        ['movie'],
+        [request.kind ?? 'movie'],
         frenchOnlyBox(owner.injector.get(SettingsStore)),
         owner
     );
@@ -171,7 +171,7 @@ function openFilm(
 /** The index keeps no poster: the session's list has them, or the film's own. */
 function withPosters(
     { contentCache }: SourcesOwner,
-    { currentPlaylistId, currentContentId }: FilmSourcesRequest,
+    { currentPlaylistId, currentContentId, kind = 'movie' }: FilmSourcesRequest,
     sources: VodSourceCandidateRow[]
 ): VodSourceCandidateRow[] {
     if (sources.length === 0) return sources;
@@ -182,8 +182,9 @@ function withPosters(
     );
     if (currentContentId) wanted.add(currentContentId);
     const posters = new Map<number, string>();
-    for (const item of contentCache.get(`${currentPlaylistId}-movie-content`) ??
-        []) {
+    for (const item of contentCache.get(
+        `${currentPlaylistId}-${kind}-content`
+    ) ?? []) {
         const { xtream_id: id, poster_url: poster } = item as {
             xtream_id?: number;
             poster_url?: string;

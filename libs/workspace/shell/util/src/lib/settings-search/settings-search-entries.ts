@@ -28,7 +28,7 @@ function dashboardRail(
         labelKey: `SETTINGS.DASHBOARD_RAIL_${key}`,
         descriptionKey: `SETTINGS.DASHBOARD_RAIL_${key}_DESCRIPTION`,
         keywords: [...DASHBOARD_KEYWORDS, ...keywords],
-        fallbackId: 'show-dashboard',
+        fallbackId: 'dashboard-hero',
     };
 }
 
@@ -83,19 +83,11 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     ...PLAYBACK_SETTINGS_SEARCH_ENTRIES,
     ...EPG_SETTINGS_SEARCH_ENTRIES,
     {
-        id: 'show-dashboard',
-        section: 'dashboard',
-        labelKey: 'SETTINGS.SHOW_DASHBOARD',
-        descriptionKey: 'SETTINGS.SHOW_DASHBOARD_DESCRIPTION',
-        keywords: ['dashboard', 'home', 'start page'],
-    },
-    {
         id: 'dashboard-hero',
         section: 'dashboard',
         labelKey: 'SETTINGS.DASHBOARD_HERO',
         descriptionKey: 'SETTINGS.DASHBOARD_HERO_DESCRIPTION',
         keywords: [...DASHBOARD_KEYWORDS, 'banner', 'featured'],
-        fallbackId: 'show-dashboard',
     },
     dashboardRail('continue-watching', 'CONTINUE', ['resume', 'progress']),
     dashboardRail('live-favorites', 'LIVE_FAVORITES', ['favorites', 'live']),
@@ -140,6 +132,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         labelKey: 'SETTINGS.TMDB_M3U_VOD_DETAILS',
         descriptionKey: 'SETTINGS.TMDB_M3U_VOD_DETAILS_DESCRIPTION',
         keywords: ['tmdb', 'm3u', 'movies', 'details'],
+        requires: ['m3u-playlists'],
         fallbackId: 'tmdb-enable',
     },
     {

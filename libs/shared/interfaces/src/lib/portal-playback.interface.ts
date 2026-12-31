@@ -17,6 +17,12 @@ export interface ResolvedPortalPlayback {
     isLive?: boolean;
     startTime?: number;
     contentInfo?: PlayerContentInfo;
+    /**
+     * Another copy of the title gives the file, on this account or another:
+     * its own numbers there. `contentInfo` stays the title he opened, whose
+     * place and history are written.
+     */
+    readFrom?: PlayerContentInfo;
     headers?: Record<string, string>;
     userAgent?: string;
     referer?: string;

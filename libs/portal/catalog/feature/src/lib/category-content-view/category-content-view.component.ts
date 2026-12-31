@@ -42,8 +42,6 @@ import {
     catalogSortSelectLabelKey,
 } from './catalog-sort-options';
 
-import { type CatalogFeaturedSourceItem } from './catalog-featured/catalog-featured';
-import { createCatalogFeaturedTitle } from './catalog-featured/catalog-featured-title';
 import { CATALOG_PAGE_PARTS } from './catalog-page-parts';
 import { createCatalogWatchFilter } from './catalog-watch-filter';
 import { createCatalogPositionsLoad } from './catalog-positions-load';
@@ -182,11 +180,6 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
         this.paginatedContent,
         (item: CategoryContentItem) => this.catalog.getItemProgress(item)
     );
-    /** Aurora's featured title above the grid ("Films — B"). */
-    private readonly featuredTitle =
-        createCatalogFeaturedTitle<CategoryContentItem>(this);
-    readonly showFeatured = this.featuredTitle.show;
-    readonly featured = this.featuredTitle.title;
     readonly showcaseLead = viewChild<ElementRef<HTMLElement>>('showcaseLead');
     readonly titleBarMark = viewChild<ElementRef<HTMLElement>>('titleBarMark');
     /** The old Aurora's Films page, its showcase heading the grid. */
@@ -451,10 +444,6 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
      */
     onCardDownload(item: CategoryContentItem): void {
         this.onItemClick(item, withDownloadOnArrival(undefined));
-    }
-
-    onFeaturedOpened(item: CatalogFeaturedSourceItem): void {
-        this.onItemClick(item as CategoryContentItem);
     }
 
     private gridElement(): HTMLElement | null {

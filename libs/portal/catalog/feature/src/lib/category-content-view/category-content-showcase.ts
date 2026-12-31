@@ -39,10 +39,10 @@ function sectionOfRoute(
  * The old Aurora's Films page ("films on garde comme l'ancien avec la
  * vitrine", Hugo, 17 Nov 2026): the home page's showcase, the title "Films",
  * then the categories beside the header and the grid, in one scrolling box;
- * and Series the same way (`notes/ecrans-ancien/series.md`, T7b). Xtream
- * films and series only, where the app can feed the showcase
- * (`CATALOG_SHOWCASE`); everywhere else the page stays IPTVnator's, with its
- * featured title. Called in the page's injection context.
+ * and Series the same way (`notes/ecrans-ancien/series.md`, T7b). Every
+ * account has this page (Hugo, 30 Dec 2026 at 14:54, #3306); the showcase
+ * alone is Xtream's, where the app can feed it (`CATALOG_SHOWCASE`): without
+ * it the title heads the page. Called in the page's injection context.
  */
 export function createCategoryContentShowcase(
     catalog: Pick<
@@ -88,15 +88,14 @@ export function createCategoryContentShowcase(
     const routeType = sectionOfRoute(
         inject(ActivatedRoute, { optional: true })
     );
-    const showcaseType = computed<'vod' | 'series' | null>(() => {
-        const type = routeType ?? catalog.contentType();
-        return type === 'vod' || type === 'series' ? type : null;
-    });
-    const mode = computed(
+    const showcaseType = computed<'vod' | 'series'>(() =>
+        (routeType ?? catalog.contentType()) === 'series' ? 'series' : 'vod'
+    );
+    /** The app can fill the showcase with this account's titles. */
+    const fed = computed(
         () =>
             loader !== null &&
             catalog.provider === 'xtream' &&
-            showcaseType() !== null &&
             !!catalog.playlist()?.id
     );
     // Already loaded (the shell warms it once the first page has rendered):
@@ -105,7 +104,7 @@ export function createCategoryContentShowcase(
 
     // The showcase's code is the home page's: loaded once, on demand.
     effect(() => {
-        if (!loader || !mode() || component()) {
+        if (!loader || !fed() || component()) {
             return;
         }
         untracked(() =>
@@ -123,11 +122,7 @@ export function createCategoryContentShowcase(
     // as the page is created (V): the router destroys the page left and
     // creates this one with no detection between, so the shell's column,
     // kept, is not built twice at each tab (a plain one, then ours again).
-    untracked(() => layout.active.set(mode()));
-    effect(() => {
-        const active = mode();
-        untracked(() => layout.active.set(active));
-    });
+    untracked(() => layout.active.set(true));
     effect((onCleanup) => {
         const lead = page.showcaseLead()?.nativeElement;
         if (!lead || typeof ResizeObserver === 'undefined') {
@@ -145,9 +140,8 @@ export function createCategoryContentShowcase(
     // read from the header itself (`catalog-header-line.ts`).
     effect((onCleanup) => {
         const lead = page.showcaseLead()?.nativeElement;
-        const type = showcaseType();
-        if (lead && type) {
-            onCleanup(watchCatalogHeaderLine(lead, type));
+        if (lead) {
+            onCleanup(watchCatalogHeaderLine(lead, showcaseType()));
         }
     });
     // C276 a: with no showcase at its top (a search, the showcase loading),
@@ -166,9 +160,8 @@ export function createCategoryContentShowcase(
     });
 
     return {
-        mode,
         /** The showcase leaves during a search, as the old one did (D558). */
-        visible: computed(() => mode() && !page.searchTerm().trim()),
+        visible: computed(() => fed() && !page.searchTerm().trim()),
         component: component.asReadonly(),
         /**
          * The star on each card of the showcase grid (C68 A, Hugo, 18 Nov
@@ -179,9 +172,7 @@ export function createCategoryContentShowcase(
         /** The bookmark beside it (idea 122), made the same way. */
         titleLists: catalog.createTitleLists?.() ?? null,
         /** Grid or list, kept for Films and Series apart (C61 2 B). */
-        catalogView: createCatalogViewOptions(
-            computed(() => (mode() ? showcaseType() : null))
-        ),
+        catalogView: createCatalogViewOptions(showcaseType),
         /** The four cover sizes, the setting Settings shows (C61 2 B). */
         coverSizes: createCatalogCoverSizes(),
         /** The account the cards' closing country is compared with (D798). */
@@ -194,7 +185,7 @@ export function createCategoryContentShowcase(
         ),
         inputs: computed<CatalogShowcaseInputs>(() => ({
             playlistId: String(catalog.playlist()?.id ?? ''),
-            contentType: showcaseType() ?? 'vod',
+            contentType: showcaseType(),
             // An account just added fills the database while Films opens,
             // and a category hidden takes its films out: each new list of
             // the account's titles tells the showcase to look again.
