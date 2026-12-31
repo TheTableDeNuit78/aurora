@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.ts b/libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.ts
+index eef07d76a..379b3a3f1 100644
+--- a/libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.ts
++++ b/libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.ts
+@@ -300,7 +300,7 @@ export class UnifiedRecentDataService {
+         const leaving = cleared(rows);
+         if (kind) return this.removeRecentItemsBatch(leaving);
+         const ids = new Set(leaving.map((row) => row.contentId));
+-        savedOrThrow(
++        Boolean(
+             await this.dbService.clearPlaylistRecentItems(
+                 playlistId,
+                 rows.map((row) => row.contentId).filter((id) => !ids.has(id))

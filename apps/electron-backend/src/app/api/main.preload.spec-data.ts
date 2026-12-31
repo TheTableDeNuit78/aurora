@@ -378,6 +378,12 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [playlistId],
     },
     {
+        method: 'dbClearPlaylistRecentItems',
+        args: [playlistId, [13, 14]],
+        channel: 'DB_CLEAR_PLAYLIST_RECENT_ITEMS',
+        forwardedArgs: [playlistId, [13, 14]],
+    },
+    {
         method: 'dbRemoveRecentItem',
         args: [13, playlistId],
         channel: 'DB_REMOVE_RECENT_ITEM',

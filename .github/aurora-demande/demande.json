@@ -1,80 +1,161 @@
 {
- "source": "73d1aa2e36e2d17c7ced8276f61996284a3ea686",
+ "source": "a13dc20ae85b7c0391fae0ff4b792da27825368d",
  "lots": [
   "commit",
-  "petits.json",
-  "mesure-e2e.json"
+  "fausses.cjs",
+  "ecran.json"
  ],
  "base": "425718aedbc275f2a52eda9964cc348f2170907a",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecture-normal-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/xtream-selection-retained-history.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 1,
-   "images": [
-    "sonde-mesures.png",
-    "lecture-planche.png"
-   ]
+   "machine": 1
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecture-normal-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/xtream-selection-history-clear.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 2,
-   "images": [
-    "sonde-mesures.png",
-    "lecture-planche.png"
-   ]
+   "machine": 2
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecture-normal-3.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-history-look.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/history-provider-sync.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 4
+  }
+ ],
+ "fausses": [
+  {
+   "id": "base-sans-les-titres-a-garder",
+   "e2e": "apps/electron-backend-e2e/src/xtream-selection-retained-history.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 3,
-   "images": [
-    "sonde-mesures.png",
-    "lecture-planche.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecture-normal-4.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4,
-   "images": [
-    "sonde-mesures.png",
-    "lecture-planche.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecture-normal-5.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 5,
-   "images": [
-    "sonde-mesures.png",
-    "lecture-planche.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecture-normal-6.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 6,
-   "images": [
-    "sonde-mesures.png",
-    "lecture-planche.png"
-   ]
+   "patch": "base-sans-les-titres-a-garder.patch",
+   "nom": "le processus de la base oublie les titres à garder",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/xtream-selection-retained-history.e2e.ts",
+    "de": 72,
+    "a": 223
+   }
   }
  ],
- "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.bar-mark.spec.ts"
+   "apps/electron-backend/src/app/api/main.preload.spec.ts",
+   "apps/electron-backend/src/app/database/operations/recently-viewed.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-history-recovery.sqlite.spec.ts",
+   "apps/electron-backend/src/app/events/database/hosted-activity-signal.events.spec.ts",
+   "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts",
+   "libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-clear-action.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-screen.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-french-only.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-history.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.reload-feedback.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-actions.spec.ts",
+   "libs/services/src/lib/database-electron.deferred.spec.ts",
+   "libs/services/src/lib/database-electron.service.spec.ts"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "historique-tout-vider-1",
+    "specs": [
+     "libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.spec.ts"
+    ],
+    "tombe": "empties every account whole, and keeps what the page hides",
+    "dit": "l’historique relu par la lecture qui tait ses pannes"
+   },
+   {
+    "id": "historique-tout-vider-2",
+    "specs": [
+     "libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.spec.ts"
+    ],
+    "tombe": "empties every account whole, and keeps what the page hides",
+    "dit": "les titres cachés effacés avec les autres"
+   },
+   {
+    "id": "historique-tout-vider-3",
+    "specs": [
+     "libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.spec.ts"
+    ],
+    "tombe": "empties one kind of one account whole, the others untouched",
+    "dit": "la corbeille d’un genre vide les autres genres"
+   },
+   {
+    "id": "historique-tout-vider-4",
+    "specs": [
+     "libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.spec.ts"
+    ],
+    "tombe": "fails when the history cannot be read or emptied",
+    "dit": "un effacement refusé par la base est tu"
+   },
+   {
+    "id": "historique-tout-vider-5",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/xtream-history-recovery.sqlite.spec.ts"
+    ],
+    "tombe": "keeps live history mutations and clears through real SQLite replay, rollback, and source deletion",
+    "dit": "la base ne garde pas les titres cachés"
+   },
+   {
+    "id": "historique-tout-vider-6",
+    "specs": [
+     "apps/electron-backend/src/app/api/main.preload.spec.ts"
+    ],
+    "tombe": "dbClearPlaylistRecentItems",
+    "dit": "le pont oublie les titres à garder"
+   },
+   {
+    "id": "historique-tout-vider-7",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts"
+    ],
+    "tombe": "DB_CLEAR_PLAYLIST_RECENT_ITEMS",
+    "dit": "le contrat oublie les titres à garder"
+   },
+   {
+    "id": "historique-tout-vider-8",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-actions.spec.ts"
+    ],
+    "tombe": "empties the whole history once confirmed, in IPTVnator’s dialog, but the hidden titles",
+    "dit": "« Tout vider » prend aussi les titres cachés"
+   }
+  ],
+  "formes": [
+   "apps/electron-backend-e2e/src/xtream-selection-retained-history.e2e.ts",
+   "apps/electron-backend/src/app/api/main.preload.spec-data.ts",
+   "apps/electron-backend/src/app/api/main.preload.ts",
+   "apps/electron-backend/src/app/database/operations/recently-viewed.operations.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-history-recovery.sqlite.spec.ts",
+   "apps/electron-backend/src/app/events/database/recently-viewed.events.ts",
+   "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts",
+   "apps/electron-backend/src/app/workers/database.worker.ts",
+   "libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts",
+   "libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.spec.ts",
+   "libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/testing/unified-collection-page.bed.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-clear-action.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-clear-action.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-screen.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-french-only.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-actions.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-actions.ts",
+   "libs/services/src/lib/database-electron.service.ts",
+   "libs/shared/interfaces/src/lib/electron-api.interface.ts"
+  ]
  }
 }

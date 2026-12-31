@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/database/operations/recently-viewed.operations.ts b/apps/electron-backend/src/app/database/operations/recently-viewed.operations.ts
+index 016f84c54..db024859c 100644
+--- a/apps/electron-backend/src/app/database/operations/recently-viewed.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/recently-viewed.operations.ts
+@@ -163,7 +163,7 @@ export async function clearPlaylistRecentItems(
+     playlistId: string,
+     keep: readonly number[] = []
+ ): Promise<{ success: boolean }> {
+-    const keptIds = new Set(keep);
++    const keptIds = new Set(keep.slice(keep.length));
+     db.transaction((tx) => {
+         const kept =
+             keptIds.size === 0
