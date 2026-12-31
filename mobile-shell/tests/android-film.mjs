@@ -395,15 +395,17 @@ const CHANNEL = {
 };
 /** What is on it, for an hour, since half an hour. */
 const PROGRAMME = 'Synthetic programme';
+/** The hour before it: over, and its provider keeps it. */
+const EARLIER = 'Earlier programme';
 const PROGRAMME_SECONDS = 3600;
 const onAirSince = Math.floor(Date.now() / 1000) - PROGRAMME_SECONDS / 2;
-function onAir() {
+function onAir(title = PROGRAMME, since = onAirSince) {
     const base64 = (text) => Buffer.from(text).toString('base64');
-    const [start, end] = [0, PROGRAMME_SECONDS].map((at) => onAirSince + at);
+    const [start, end] = [0, PROGRAMME_SECONDS].map((at) => since + at);
     const clock = (seconds) =>
         new Date(seconds * 1000).toISOString().slice(0, 19).replace('T', ' ');
     return {
-        ...{ id: '1', epg_id: '1', title: base64(PROGRAMME), lang: 'en' },
+        ...{ id: String(start), epg_id: '1', title: base64(title), lang: 'en' },
         ...{ start: clock(start), end: clock(end), description: '' },
         ...{ channel_id: '', start_timestamp: String(start) },
         stop_timestamp: String(end),
@@ -432,8 +434,14 @@ function answer(action) {
         case 'get_live_streams':
             return [CHANNEL];
         case 'get_short_epg':
-        case 'get_simple_data_table':
             return { epg_listings: [onAir()] };
+        case 'get_simple_data_table':
+            return {
+                epg_listings: [
+                    onAir(EARLIER, onAirSince - PROGRAMME_SECONDS),
+                    onAir(),
+                ],
+            };
         case null:
         case 'get_account_info':
             return {
@@ -2082,31 +2090,70 @@ const keeps = (order, what) =>
         ([name, said]) => window.AuroraPhone.downloads[name](said),
         [order, what]
     );
+/** From the player: the sheet of the programme on air, then of the one before (6.5). */
+async function openEarlier() {
+    await press('[data-testid="live-player-phone-now"]');
+    await page
+        .locator('[data-testid="programme-before"]')
+        .waitFor({ timeout: 20000 });
+    await press('[data-testid="programme-before"]');
+    await page
+        .locator('.epg-dialog__title', { hasText: EARLIER })
+        .waitFor({ timeout: 5000 });
+}
+
+/** A past programme (6.5), found from the player of its channel, a phone having no view of the guide: watched, then the channel is back. */
+async function checkEarlier() {
+    saysLength = true;
+    const before = await hears(plays, 'the channel, before a past programme');
+    await openEarlier();
+    await wait(1000);
+    await screenshot('105 la fiche de l’émission d’avant.png');
+    calls.length = 0;
+    await press('.epg-dialog__btn--primary');
+    const heard = await hears(
+        (one) =>
+            one.film > before.film && plays(one) && on(one.sounds).length === 1,
+        'the past programme, from its start',
+        40
+    );
+    assert.ok(heard.at < 15, `not from its start: ${heard.at}`);
+    await goesOn('the past programme');
+    assert.equal(whose().at(-1), 'android, again', JSON.stringify(calls));
+    await press('[data-test-id="player-controls-start-over-live"]');
+    const again = (one) => one.film > heard.film && plays(one);
+    await hears(again, 'the channel, back from it', 40);
+    await goesOn('the channel, back from a past programme');
+    assert.equal(channels.size, 1, 'back, it holds one place');
+    await saidNothing('a past programme');
+    return { sounds: heard.sounds.length };
+}
+
 /**
- * A programme kept on the phone (6.5), played from its own sheet, without internet: by Android at once, with its Dolby
- * sound, and it jumps, which the page's own player does nowhere in one stream. Its provider is asked for nothing.
+ * The same one, downloaded from its sheet: it waits as long as the channel plays, the account has one place. Then played
+ * from its own page, without internet: by Android at once, with its Dolby sound, and it jumps, which the page's own
+ * player does nowhere in one stream. Its provider is asked for nothing.
  */
 async function checkKept() {
     saysLength = true;
-    // Another page: the channel is over, and its place is free.
-    await page.goto(new URL('/workspace/downloads', page.url()).href);
-    await listen();
-    const started = await keeps('downloadsStart', {
-        ...{ playlistId: id, contentType: 'catchup', title: PROGRAMME },
-        xtreamId: CHANNEL.stream_id,
-        catchup: {
-            channelName: CHANNEL.name,
-            startTimestamp: onAirSince - PROGRAMME_SECONDS,
-            stopTimestamp: onAirSince,
-        },
-        url: `http://127.0.0.1:${port}/timeshift/u/p/60/2026-12-30:20-00/${CHANNEL.stream_id}.ts`,
-    });
-    assert.ok(started.success, JSON.stringify(started));
+    await hears(plays, 'the channel, before its download');
+    await openEarlier();
+    calls.length = 0;
+    await press('[data-testid="download-catchup"]');
+    const row = async () =>
+        (await keeps('downloadsGetList')).find(
+            (one) => one.contentType === 'catchup'
+        );
+    const started = await sees(Boolean, 'it, among the downloads', 20, row);
     try {
-        const row = async () =>
-            (await keeps('downloadsGetList')).find(
-                (one) => one.id === started.id
-            );
+        assert.equal(started.title, EARLIER);
+        assert.equal(started.catchup.stopTimestamp, onAirSince);
+        await wait(3000);
+        assert.deepEqual(whose(), [], 'asked for while the channel plays');
+        assert.equal((await row()).status, 'queued');
+        // Another page: the channel is over, and its place is free.
+        await page.goto(new URL('/workspace/downloads', page.url()).href);
+        await listen();
         await sees(
             (one) => one?.status === 'completed',
             'the programme, kept',
@@ -2234,6 +2281,7 @@ try {
         ['the same channel, back at its present', checkPresent],
         ['the same channel, in a tunnel', checkTunnel],
         ['its programme, watched again from its start', checkAgain],
+        ['a past programme, found from its channel', checkEarlier],
         ['a programme kept on the phone, without internet', checkKept],
     ];
     for (const [name, one] of checks) {

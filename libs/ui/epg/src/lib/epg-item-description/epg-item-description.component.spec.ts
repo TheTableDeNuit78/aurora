@@ -10,7 +10,10 @@ import { TranslateModule } from '@ngx-translate/core';
 import { MockModule } from 'ng-mocks';
 import { SettingsStore } from '@iptvnator/services';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
-import { EpgItemDescriptionComponent } from './epg-item-description.component';
+import {
+    EpgItemDescriptionComponent,
+    type EpgItemDialogData,
+} from './epg-item-description.component';
 
 describe('EpgItemDescriptionComponent', () => {
     let component: EpgItemDescriptionComponent;
@@ -267,6 +270,82 @@ describe('EpgItemDescriptionComponent', () => {
 
         show('timeshift', true);
         expect(startOver()).toBeNull();
+    });
+
+    // The mobile app, 6.5: a phone has no view of the guide. Its player's sheet
+    // goes from one programme to the next, and stays the same sheet.
+    it('goes to the programme before, then back, when its host gives them; the PC has none', () => {
+        const root: HTMLElement = fixture.nativeElement;
+        const words = (selector: string) =>
+            Array.from(root.querySelectorAll(selector), (element) =>
+                (element.textContent ?? '').replace(/\s+/g, ' ').trim()
+            );
+        const go = (side: 'before' | 'after') => {
+            root.querySelector<HTMLElement>(
+                `[data-testid="programme-${side}"]`
+            )?.click();
+            fixture.detectChanges();
+        };
+        expect(words('.epg-dialog__step')).toEqual([]);
+        expect(root.querySelector('.epg-dialog--around')).toBeNull();
+
+        // The provider's hours; the sheet's own are an hour later.
+        const at = (hour: number) => new Date(2026, 11, 23, hour);
+        const programme = (
+            title: string,
+            hour: number,
+            rest: Partial<EpgItemDialogData>
+        ): EpgItemDialogData => ({
+            ...{ channel: '', category: null, title, desc: `${title}.` },
+            start: at(hour).toISOString(),
+            stop: at(hour + 1).toISOString(),
+            ...rest,
+        });
+        const game: EpgItemDialogData = programme('Jeu', 18, {
+            primaryAction: 'timeshift',
+            archiveDownloadAvailable: true,
+            after: {
+                title: 'Journal',
+                startMs: at(20).getTime(),
+                open: () => programme('Journal', 19, {}),
+            },
+        });
+        Object.assign(component.dialogData, {
+            before: {
+                title: 'Jeu',
+                startMs: at(19).getTime(),
+                open: () => game,
+            },
+        });
+        fixture.debugElement.injector.get(ChangeDetectorRef).markForCheck();
+        fixture.detectChanges();
+        expect(words('.epg-dialog__step-words > span')).toEqual([
+            '19:00',
+            'Jeu',
+        ]);
+        expect(words('[data-testid="download-catchup"]')).toEqual([]);
+
+        const body = root.querySelector<HTMLElement>('.epg-dialog__body');
+        if (body) body.scrollTop = 40;
+        go('before');
+        expect(root.querySelector('.epg-dialog__body')).toBe(body);
+        expect(body?.scrollTop).toBe(0);
+        expect(words('.epg-dialog__title')).toEqual(['Jeu']);
+        expect(words('.epg-dialog__desc')).toEqual(['Jeu.']);
+        expect(words('.epg-dialog__meta > span')).toContain('19:00 – 20:00');
+        expect(words('[data-testid="download-catchup"]')).toHaveLength(1);
+        expect(words('.epg-dialog__btn--primary')).toEqual([
+            'EPG.TIMELINE.WATCH_FROM_START',
+        ]);
+        expect(words('.epg-dialog__step-words > span')).toEqual([
+            '20:00',
+            'Journal',
+        ]);
+
+        go('after');
+        expect(words('.epg-dialog__title')).toEqual(['Journal']);
+        expect(words('.epg-dialog__btn--primary')).toEqual([]);
+        expect(words('.epg-dialog__step')).toEqual([]);
     });
 
     it('applies the stored EPG display offset to the dialog timestamps', () => {

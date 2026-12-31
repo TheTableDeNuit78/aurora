@@ -156,6 +156,96 @@ $second-ink: var(--app-body-color, #{$text-secondary});
     @include controls.button-primary;
 }
 
+// The programmes on either side (the mobile app, 6.5), at the foot of a sheet
+// that keeps its size whatever the programme says: neither they nor the
+// actions move from one to the next.
+.epg-dialog--around {
+    height: 460px;
+
+    .epg-dialog__body {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+
+        > * {
+            flex: none;
+        }
+    }
+
+    .epg-dialog__actions {
+        margin-top: auto;
+        padding-top: 18px;
+    }
+}
+
+.epg-dialog__around {
+    display: grid;
+    flex: none;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 8px;
+    border-top: 1px solid var(--app-dialog-edge, #{$line-strong});
+}
+
+.epg-dialog__step {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    min-height: 52px;
+    margin: 0;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: 9px;
+    background: none;
+    color: $text-primary;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+
+    &:active {
+        background: $surface-2;
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--app-focus-ring);
+        outline-offset: -2px;
+    }
+
+    mat-icon {
+        flex: none;
+        width: 20px;
+        height: 20px;
+        font-size: 20px;
+    }
+}
+
+.epg-dialog__step--after {
+    grid-column: 2;
+    justify-content: flex-end;
+    text-align: end;
+}
+
+.epg-dialog__step-words {
+    display: grid;
+    min-width: 0;
+}
+
+.epg-dialog__step-time {
+    color: $second-ink;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.35;
+}
+
+.epg-dialog__step-name {
+    overflow: hidden;
+    font-size: 14px;
+    line-height: 1.35;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 // Phone breakpoint: the viewport caps the dialog, so actions stack one per
 // row at full width, in DOM order (dismiss above the primary). A long
 // translated label wraps inside its button instead of being clipped.

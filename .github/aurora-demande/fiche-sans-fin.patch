@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.ts b/libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.ts
+index ee4d22c..2fc0de2 100644
+--- a/libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.ts
++++ b/libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.ts
+@@ -156,7 +156,7 @@ export class LivePlayerPhoneChromeComponent {
+         return {
+             before: beside(before && this.isKept(before) ? before : null),
+             after: beside(
+-                after && newest && after.startMs <= newest.startMs
++                after && newest && after.startMs > 0
+                     ? after
+                     : null
+             ),

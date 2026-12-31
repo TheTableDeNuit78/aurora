@@ -226,10 +226,7 @@ public class FilmDownloadsTest {
     /** A programme watched again: the page does not know which of its addresses is the provider's. */
     public void testAProgrammeIsAskedAtEachOfItsAddresses() throws Exception {
         try (Bench bench = new Bench()) {
-            Map<String, Object> evening = bench.request(1, "one", "gone");
-            evening.put("contentType", "catchup");
-            evening.put("otherUrls", Arrays.asList(bench.address("gone", 2), bench.address("one", 3)));
-            long id = (Long) bench.films.start(evening).get("id");
+            long id = (Long) bench.films.start(bench.programme(1, bench.address("gone", 2), bench.address("one", 3))).get("id");
             long next = bench.ask(4);
             bench.carryAll();
             bench.isHalfway(id);
@@ -245,12 +242,9 @@ public class FilmDownloadsTest {
             assertTrue("byte for byte", Arrays.equals(bytes(3), Files.readAllBytes(new File(bench.folder(id), "Film 1.ts").toPath())));
 
             // None of them gives anything: it is said once, as the one that tells the most.
-            Map<String, Object> night = bench.request(5, "one", "gone");
-            night.put("contentType", "catchup");
-            night.put("otherUrls", Arrays.asList(bench.address("one", 6), bench.address("gone", 7)));
             bench.refused = 6;
             bench.asked.clear();
-            long none = (Long) bench.films.start(night).get("id");
+            long none = (Long) bench.films.start(bench.programme(5, bench.address("one", 6), bench.address("gone", 7))).get("id");
             bench.carryAll();
             bench.until("refused everywhere", () -> bench.status(none).equals("failed"));
             assertEquals("each once", Arrays.asList("5", "6", "7"), bench.asked);
@@ -261,6 +255,23 @@ public class FilmDownloadsTest {
             bench.carryAll();
             bench.until("tried again, it is here", () -> bench.status(none).equals("completed"));
             assertEquals("in the same order", Arrays.asList("5", "6", "7", "5", "6"), bench.asked);
+
+            // Refused halfway, then asked anew from its sheet, which says the first address first: it goes on where it was found.
+            long half = (Long) bench.films.start(bench.programme(8, bench.address("gone", 9), bench.address("one", 10))).get("id");
+            bench.carryAll();
+            bench.isHalfway(half);
+            bench.films.pause(half);
+            bench.refused = 10;
+            bench.films.resume(half);
+            bench.carryAll();
+            bench.until("refused halfway", () -> bench.status(half).equals("failed"));
+            bench.refused = 0;
+            bench.finish(10);
+            bench.asked.clear();
+            assertEquals("the same one", half, bench.films.start(bench.programme(8, bench.address("gone", 9), bench.address("one", 10))).get("id"));
+            bench.carryAll();
+            bench.until("asked anew, it is here", () -> bench.status(half).equals("completed"));
+            assertEquals("that address alone, from what is here", Arrays.asList("10" + AGAIN), bench.asked);
         }
     }
 
@@ -286,7 +297,8 @@ public class FilmDownloadsTest {
             bench.until("the other one is here", () -> bench.status(other).equals("completed"));
             assertEquals("VLC keeps the place", WAITS, bench.film(one).get("errorMessage"));
             bench.films.sleeps(true);
-            bench.isHalfway(one);
+            // Its half is here since its first time: it is coming again once its provider was asked.
+            bench.until("it goes on", () -> bench.asked.size() == 3);
             bench.films.sleeps(false);
             bench.until("VLC plays again, and has it back", () -> bench.status(one).equals("queued"));
             bench.films.lend(false);
@@ -746,6 +758,14 @@ public class FilmDownloadsTest {
             request.put("xtreamId", film);
             request.put("title", "Film " + film);
             request.put("url", address(place, film));
+            return request;
+        }
+
+        /** Its provider has no such page at the first address, nor at some of the others maybe. */
+        Map<String, Object> programme(int film, String... others) {
+            Map<String, Object> request = request(film, "one", "gone");
+            request.put("contentType", "catchup");
+            request.put("otherUrls", Arrays.asList(others));
             return request;
         }
 

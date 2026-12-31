@@ -327,6 +327,54 @@ async function laFiche(
     await expect(page.locator('video[data-avant-la-fiche]')).toHaveCount(1);
 }
 
+/** Ce que l'app du téléphone reçoit de « Télécharger ». */
+interface Demande {
+    readonly contentType: string;
+    readonly title: string;
+    readonly url: string;
+    readonly otherUrls?: readonly string[];
+    readonly catchup: { startTimestamp: number; stopTimestamp: number };
+}
+
+/** L'app du téléphone autour de la page (`phone.js`) ; rend ses demandes. */
+async function dansLApp(page: Page): Promise<() => Promise<Demande[]>> {
+    await page.addInitScript(() => {
+        const demandes: unknown[] = [];
+        Object.assign(window, {
+            demandes,
+            AuroraPhone: {
+                tell: () => undefined,
+                player: true,
+                network: {
+                    state: 'internet',
+                    counted: false,
+                    abroad: false,
+                    saving: false,
+                    waits: false,
+                },
+                downloads: {
+                    downloadsGetList: async () => [],
+                    downloadsGetDefaultFolder: async () => 'phone',
+                    downloadsDiskSpace: async () => ({
+                        freeBytes: 6 * 1024 ** 3,
+                        ready: [],
+                    }),
+                    downloadsWatches: async () => undefined,
+                    onDownloadsUpdate: () => () => undefined,
+                    downloadsStart: async (demande: unknown) => {
+                        demandes.push(demande);
+                        return { success: true, id: 1 };
+                    },
+                },
+            },
+        });
+    });
+    return () =>
+        page.evaluate(
+            () => (window as unknown as { demandes: Demande[] }).demandes
+        );
+}
+
 /** Le lecteur couvre tout l'écran, barres comprises. */
 async function toutLEcran(
     page: Page,
@@ -588,6 +636,81 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
             const milieu = c1.y + c1.height / 2;
             expect(Math.abs(n1.y + n1.height / 2 - milieu)).toBeLessThan(4);
             expect(Math.abs(e1.y + e1.height / 2 - milieu)).toBeLessThan(4);
+        });
+
+        // 6.5 : aucune vue du guide au téléphone. La fiche de l'émission en
+        // cours y mène à celle d'avant : revue, ou téléchargée.
+        test('dans l’app, la fiche de l’émission en cours mène à celle d’avant, sans que rien bouge sous le doigt ; « Télécharger » la demande au téléphone', async ({
+            page,
+        }) => {
+            test.setTimeout(90_000);
+            await chainesQuiJouent(page);
+            const demandes = await dansLApp(page);
+            await leDirect(page);
+            await jouer(page, 0);
+            const nom = page.locator('[data-testid="live-player-phone-now"]');
+            const fiche = page.locator('.epg-programme-dialog-panel');
+            const titre = fiche.locator('.epg-dialog__title');
+            const rangee = fiche.locator('.epg-dialog__around');
+            const vers = (cote: 'before' | 'after') =>
+                fiche.locator(`[data-testid="programme-${cote}"]`);
+            const telecharger = fiche.locator(
+                '[data-testid="download-catchup"]'
+            );
+            await expect(async () => {
+                await rangeeDuHaut(page);
+                await nom.tap({ timeout: 1_500 });
+                await expect(fiche).toBeVisible({ timeout: 1_500 });
+            }).toPass({ timeout: 15_000 });
+            await expect(titre).toHaveText(/\S/);
+            const enCours = (await titre.innerText()).trim();
+            await pictureForCase(page, 'tel-emission-en-cours');
+            await expect(telecharger).toHaveCount(0);
+
+            const nomAvant = vers('before').locator('.epg-dialog__step-name');
+            await expect(nomAvant).toHaveText(/\S/);
+            const avant = (await nomAvant.innerText()).trim();
+            // « trial » attend que la fiche ait fini de s'ouvrir.
+            await vers('before').tap({ trial: true });
+            const place = await boite(rangee);
+            await vers('before').tap();
+            await expect(titre).toHaveText(avant);
+            await expect(vers('after')).toContainText(enCours);
+            await expect(telecharger).toBeVisible();
+            await pictureForCase(page, 'tel-emission-avant');
+            expect(await boite(rangee)).toEqual(place);
+
+            // Couchée, la rangée reste tout entière à l'écran.
+            await page.setViewportSize(COUCHE);
+            await expect(rangee).toBeInViewport({ ratio: 1 });
+            await pictureForCase(page, 'tel-emission-avant-couche');
+            await page.setViewportSize(DEBOUT);
+
+            await telecharger.tap();
+            await expect(fiche).toHaveCount(0);
+            await expect.poll(demandes).toHaveLength(1);
+            const [demande] = await demandes();
+            expect(demande).toMatchObject({
+                contentType: 'catchup',
+                title: avant,
+            });
+            const { startTimestamp, stopTimestamp } = demande.catchup;
+            expect(stopTimestamp - startTimestamp).toBe(30 * 60);
+            expect(stopTimestamp * 1000).toBeLessThanOrEqual(Date.now());
+            expect(Date.now() - stopTimestamp * 1000).toBeLessThan(31 * 60_000);
+            // Le téléphone les essaie l'une après l'autre, la place libre.
+            const adresses = [demande.url, ...(demande.otherUrls ?? [])];
+            expect(new Set(adresses).size).toBe(3);
+            for (const adresse of adresses) {
+                expect(adresse.startsWith(MOCK_SERVER)).toBe(true);
+            }
+            // La chaîne joue encore, en grand.
+            await expect(lecteur(page)).not.toHaveClass(
+                /live-player-phone--mini/
+            );
+            await expect(
+                page.locator('video[data-marque="chaine-0"]')
+            ).toHaveCount(1);
         });
 
         // DEFAUT-LISTE-CHAINES-PERDUE-AU-RETOUR (24 déc. 2026) : les chaînes

@@ -44,6 +44,7 @@ describe('HtmlVideoPhone: the phone app’s player, and its tracks in our menus 
     const lang = document.documentElement.lang;
     const observer = globalThis.ResizeObserver;
     let tell: jest.Mock;
+    let load: jest.SpyInstance;
     /** The phone's player, as it is laid out: its box, its stage, its video. */
     let shell: HTMLElement;
     let stage: HTMLElement;
@@ -74,6 +75,10 @@ describe('HtmlVideoPhone: the phone app’s player, and its tracks in our menus 
         document.documentElement.lang = 'fr';
         tell = jest.fn();
         page.AuroraPhone = { tell, player: true };
+        // jsdom has none.
+        load = jest
+            .spyOn(HTMLMediaElement.prototype, 'load')
+            .mockImplementation(() => undefined);
         globalThis.ResizeObserver = class {
             observe = () => undefined;
             unobserve = () => undefined;
@@ -124,6 +129,7 @@ describe('HtmlVideoPhone: the phone app’s player, and its tracks in our menus 
     afterEach(() => {
         menus.destroy();
         phone.stop();
+        load.mockRestore();
         delete page.AuroraPhone;
         document.documentElement.lang = lang;
         document.body.replaceChildren();
@@ -132,9 +138,12 @@ describe('HtmlVideoPhone: the phone app’s player, and its tracks in our menus 
 
     function start(): void {
         const film = { url: FILM, at: 0, length: 0, language: 'fr' };
+        // As one asked in the click, which no player emptied (`FilmAhead`).
+        video.append(document.createElement('source'));
         phone.start(film, (session) => {
-            // Before anything is asked of Android.
+            // Before anything is asked of Android, nor left to the page.
             expect(tell).not.toHaveBeenCalled();
+            expect(video.childElementCount).toBe(0);
             menus.setSource({ kind: 'phone', session });
         });
         asked();

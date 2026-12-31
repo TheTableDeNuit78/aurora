@@ -1,52 +1,78 @@
 {
- "source": "a4704818e9abf6b4b9cd87a8b4d856da8bc00177",
+ "source": "36ecf6e6c63977a4b9467920b7f03d86ce11716b",
  "lots": [
   "commit",
   "jest.json",
   "ecran.json"
  ],
- "base": "025d2052a0f505283acfd3d2064c6b84f50ca968",
+ "base": "f2b32559179249c93cda7276fb3ff4d6093e7989",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/downloads-availability.e2e.ts",
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "machine": 1,
    "captures": "apres",
    "images": [
-    "tel-emission-gardee-apres.png",
-    "tel-telechargements-gardes-apres.png"
+    "tel-emission-en-cours-apres.png",
+    "tel-emission-avant-apres.png",
+    "tel-emission-avant-couche-apres.png",
+    "tel-direct-fiche-emission-apres.png"
    ]
+  },
+  {
+   "e2e": "apps/web-e2e/src/downloads-availability.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 2
   }
  ],
  "fausses": [
   {
-   "id": "emission-sans-puce",
-   "e2e": "apps/web-e2e/src/downloads-availability.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 2,
-   "patch": "emission-sans-puce.patch",
-   "nom": "la chaîne et le jour de l’émission ne se voient plus",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/downloads-availability.e2e.ts",
-    "de": 250,
-    "a": 253
-   }
-  },
-  {
-   "id": "emission-catalogue",
-   "e2e": "apps/web-e2e/src/downloads-availability.e2e.ts",
+   "id": "ecran-fiche-seule",
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "machine": 3,
-   "patch": "emission-catalogue.patch",
-   "nom": "« Voir dans le catalogue » sur une émission",
+   "captures": "avant",
+   "images": [
+    "tel-emission-en-cours-avant.png"
+   ],
+   "patch": "ecran-fiche-seule.patch",
+   "nom": "la fiche ne mène à aucune autre émission (l’image d’avant)",
    "lieu": {
-    "fichier": "apps/web-e2e/src/downloads-availability.e2e.ts",
-    "de": 256,
-    "a": 259
+    "fichier": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+    "de": 671,
+    "a": 672
+   }
+  },
+  {
+   "id": "ecran-rangee-bouge",
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 4,
+   "patch": "ecran-rangee-bouge.patch",
+   "nom": "la rangée bouge sous le doigt d’une émission à l’autre",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+    "de": 681,
+    "a": 682
+   }
+  },
+  {
+   "id": "ecran-sans-suite",
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 5,
+   "patch": "ecran-sans-suite.patch",
+   "nom": "« Télécharger » ne demande rien",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+    "de": 691,
+    "a": 692
    }
   }
  ],
@@ -60,151 +86,88 @@
    "libs/portal/downloads/feature/src/lib/offline-detail/offline-heading.spec.ts",
    "libs/portal/xtream/data-access/src/lib/services/xtream-url.service.spec.ts",
    "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.catchup-timeline.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.spec.ts",
    "libs/services/src/lib/downloads.service.spec.ts",
    "libs/shared/interfaces/src/lib/phone-app.spec.ts",
    "libs/ui/epg/src/lib/epg-archive-download.service.spec.ts",
+   "libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.spec.ts",
+   "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts",
    "libs/ui/playback/src/lib/phone-player/phone-films.spec.ts"
   ],
   "fausses": [
    {
-    "id": "emission-arret-remis",
+    "id": "fiche-fiche-seule",
     "specs": [
-     "libs/ui/epg/src/lib/epg-archive-download.service.spec.ts"
+     "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts"
     ],
-    "tombe": "passes the captured programme and resolved URL to the download manager",
-    "dit": "le téléphone ne télécharge aucune émission, sans un mot"
+    "tombe": "says under the name what is on, then what comes next",
+    "dit": "la fiche ne mène à aucune autre émission"
    },
    {
-    "id": "emission-adresses-perdues",
+    "id": "fiche-telecharger-cache",
     "specs": [
-     "libs/ui/epg/src/lib/epg-archive-download.service.spec.ts"
+     "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts"
     ],
-    "tombe": "passes the captured programme and resolved URL to the download manager",
-    "dit": "une seule adresse part au téléchargeur"
+    "tombe": "says under the name what is on, then what comes next",
+    "dit": "une émission passée ne se télécharge pas depuis le lecteur"
    },
    {
-    "id": "emission-bouton-cache",
+    "id": "fiche-hors-archive",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.catchup-timeline.spec.ts"
+     "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts"
     ],
-    "tombe": "offers archive playback where provider catch-up can play",
-    "dit": "« Télécharger » ne se propose plus au téléphone"
+    "tombe": "says under the name what is on, then what comes next",
+    "dit": "la fiche mène à une émission que le fournisseur n’a plus"
    },
    {
-    "id": "emission-demande-au-fournisseur",
+    "id": "fiche-sans-fin",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.catchup-timeline.spec.ts"
+     "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts"
     ],
-    "tombe": "offers archive playback where provider catch-up can play",
-    "dit": "le téléphone demande l’adresse au fournisseur pendant qu’il regarde"
+    "tombe": "says under the name what is on, then what comes next",
+    "dit": "la fiche va plus loin que « Ensuite »"
    },
    {
-    "id": "emission-une-seule-forme",
+    "id": "fiche-repond-pour-la-premiere",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/services/xtream-url.service.spec.ts"
+     "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts"
     ],
-    "tombe": "hands a replay each form in its turn, asks nothing, and keeps the one seen",
-    "dit": "la première forme de l’adresse, seule"
+    "tombe": "says under the name what is on, then what comes next",
+    "dit": "la réponse vaut pour l’émission ouverte d’abord, pas pour celle montrée"
    },
    {
-    "id": "emission-la-page-la-lit",
+    "id": "fiche-fiche-pas-changee",
     "specs": [
-     "libs/ui/playback/src/lib/phone-player/phone-films.spec.ts"
+     "libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.spec.ts"
     ],
-    "tombe": "takes the ones announced with a sound or a picture the page cannot read, and nothing else",
-    "dit": "une émission gardée est lue par la page : ni avancer ni reculer"
+    "tombe": "goes to the programme before, then back",
+    "dit": "touchée, l’émission d’avant ne remplace pas l’autre"
    },
    {
-    "id": "emission-pas-de-lecteur",
+    "id": "fiche-pas-de-retour",
     "specs": [
-     "libs/shared/interfaces/src/lib/phone-app.spec.ts"
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.spec.ts"
     ],
-    "tombe": "has one player for the films it keeps, each at an address of its own",
-    "dit": "« Lire » l’envoie au lecteur du système, que le téléphone n’a pas"
-   },
-   {
-    "id": "emission-pas-de-fiche",
-    "specs": [
-     "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.spec.ts"
-    ],
-    "tombe": "plays a replay on the phone, on a sheet that asks nothing of a film",
-    "dit": "une émission gardée n’a pas de fiche"
-   },
-   {
-    "id": "emission-demande-un-film",
-    "specs": [
-     "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.spec.ts"
-    ],
-    "tombe": "plays a replay on the phone, on a sheet that asks nothing of a film",
-    "dit": "la fiche demande le film du même numéro"
-   },
-   {
-    "id": "emission-choix-d-un-film",
-    "specs": [
-     "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.spec.ts"
-    ],
-    "tombe": "plays a replay on the phone, on a sheet that asks nothing of a film",
-    "dit": "ses choix (son, vitesse) se mêlent à ceux d’un film du même numéro"
-   },
-   {
-    "id": "emission-nom-coupe",
-    "specs": [
-     "libs/portal/downloads/feature/src/lib/offline-detail/offline-heading.spec.ts"
-    ],
-    "tombe": "falls back on the download's own name",
-    "dit": "le nom de l’émission est coupé comme celui d’un film"
-   },
-   {
-    "id": "emission-file-du-pc",
-    "specs": [
-     "libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts"
-    ],
-    "tombe": "tells under an archive that it restarts, and never opens it",
-    "dit": "la file du téléphone dit « reprend depuis le début »"
-   },
-   {
-    "id": "emission-pas-reprise",
-    "specs": [
-     "libs/services/src/lib/downloads.service.spec.ts"
-    ],
-    "tombe": "leaves to a click what will not pass, an archive, and what failed another day",
-    "dit": "une émission coupée attend un toucher"
+    "tombe": "does not count a programme that had already ended",
+    "dit": "au téléphone, une émission passée n’a pas « Revenir au direct »"
    }
   ],
   "formes": [
-   "apps/web-e2e/src/downloads-availability.e2e.ts",
-   "libs/portal/downloads/feature/src/lib/download-queue.component.html",
-   "libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/download-queue.component.ts",
-   "libs/portal/downloads/feature/src/lib/downloads.component.ts",
-   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.html",
-   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.ts",
-   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.presentation.ts",
-   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.viewmodel.spec.ts",
-   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.viewmodel.ts",
-   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-metadata-resolution.service.ts",
-   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-metadata.service.spec.ts",
-   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-metadata.service.ts",
-   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-playback.service.ts",
-   "libs/portal/downloads/feature/src/lib/offline-detail/offline-heading.spec.ts",
-   "libs/portal/downloads/feature/src/lib/offline-detail/offline-heading.ts",
-   "libs/portal/downloads/feature/src/lib/testing/downloads-opening.cases.ts",
-   "libs/portal/downloads/feature/src/lib/testing/offline-playback.cases.ts",
-   "libs/portal/xtream/data-access/src/lib/services/xtream-url.service.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/services/xtream-url.service.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-native.test-fixture.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.catchup-timeline.spec.ts",
+   "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+   "apps/web/src/assets/i18n/en.json",
+   "apps/web/src/assets/i18n/fr.json",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html",
    "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-archive-actions.ts",
-   "libs/services/src/lib/download-retries.ts",
-   "libs/services/src/lib/downloads.service.spec.ts",
-   "libs/shared/interfaces/src/lib/electron-api.interface.ts",
-   "libs/shared/interfaces/src/lib/local-film.util.ts",
-   "libs/shared/interfaces/src/lib/phone-app.spec.ts",
-   "libs/ui/epg/src/lib/epg-archive-download.service.spec.ts",
-   "libs/ui/epg/src/lib/epg-archive-download.service.ts",
-   "libs/ui/playback/src/lib/phone-player/phone-films.spec.ts",
-   "libs/ui/playback/src/lib/phone-player/phone-films.ts"
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.ts",
+   "libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.html",
+   "libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.scss",
+   "libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.ts",
+   "libs/ui/playback/src/lib/live-player-phone/live-player-desktop.ts",
+   "libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.ts",
+   "libs/ui/playback/src/lib/live-player-phone/live-player-phone.directive.ts",
+   "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts"
   ]
  }
 }

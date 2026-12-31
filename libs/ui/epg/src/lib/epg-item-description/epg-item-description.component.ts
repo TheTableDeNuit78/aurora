@@ -2,8 +2,10 @@ import { DatePipe } from '@angular/common';
 import {
     Component,
     computed,
+    ElementRef,
     inject,
     ChangeDetectionStrategy,
+    viewChild,
 } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
@@ -24,6 +26,18 @@ export type EpgItemDialogAction =
  * l'enregistrement » left Aurora with the recordings, C125.)
  */
 export type EpgGuideDialogAction = EpgItemDialogAction | 'start-over';
+
+/**
+ * The programme before or after the one shown, for a host without any view of
+ * the guide (a phone: the mobile app, 6.5). Touched, its own sheet takes this
+ * one's place: the dialog stays, and answers for the programme shown last.
+ */
+export interface EpgSheetNeighbour {
+    readonly title: string;
+    /** In display time, the guide's offset applied. */
+    readonly startMs: number;
+    readonly open: () => EpgItemDialogData;
+}
 
 export type EpgItemDialogData = EpgProgram & {
     /** Host can resolve an archive URL without starting playback. */
@@ -48,6 +62,9 @@ export type EpgItemDialogData = EpgProgram & {
      * (`EpgGuideCatchUp.ahead`); only the guide sets it.
      */
     ahead?: (event: PointerEvent) => void;
+    /** The programmes on either side; only a phone's player sets them. */
+    before?: EpgSheetNeighbour | null;
+    after?: EpgSheetNeighbour | null;
 };
 
 @Component({
@@ -62,8 +79,9 @@ export class EpgItemDescriptionComponent {
     private readonly translate = inject(TranslateService);
     private readonly settingsStore = inject(SettingsStore);
     private readonly languageTick = injectTranslationTick();
+    private readonly body = viewChild.required<ElementRef<HTMLElement>>('body');
 
-    epgProgram: EpgProgram;
+    epgProgram: EpgProgram = this.dialogData;
     channelName: string | null = null;
     channelLogo: string | null = null;
     /** Set when the logo image fails to load: it leaves the line. */
@@ -85,7 +103,18 @@ export class EpgItemDescriptionComponent {
     });
 
     constructor() {
-        this.epgProgram = this.dialogData;
+        this.show(this.dialogData);
+    }
+
+    /** The sheet of the programme beside, in this one's place, from its top. */
+    protected turnTo(beside: EpgSheetNeighbour): void {
+        this.show(beside.open());
+        this.body().nativeElement.scrollTop = 0;
+    }
+
+    private show(data: EpgItemDialogData): void {
+        this.dialogData = data;
+        this.epgProgram = data;
         // Check multiple possible field names for channel name
         this.channelName =
             this.dialogData.channelName ||

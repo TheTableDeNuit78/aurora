@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.ts
+index 1f049a8..d8a7629 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.ts
+@@ -78,7 +78,6 @@ export class XtreamLiveStartOver implements PlayerStartOverHost {
+         const source = this.source();
+         const program = source?.archiveProgram() ?? null;
+         if (!source || !program) return false;
+-        if (source.alone?.()) return true;
+         if (this.judged?.program !== program) {
+             const now = epgProviderClockMs(Date.now(), source.offsetMinutes());
+             const start = getProgramTimestampSeconds(

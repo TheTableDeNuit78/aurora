@@ -257,7 +257,7 @@ public final class FilmDownloads {
 
         long id = Math.max(last + 1, System.currentTimeMillis());
         Item item = same != null ? same : new Item(id, new File(root, Long.toString(id)));
-        item.asked = asked;
+        item.asked = same == null ? asked : whereItWas(same, asked);
         item.silent = 0;
         // What is here of it goes on under the name it has.
         if (same == null || !item.part().isFile()) {
@@ -675,6 +675,21 @@ public final class FilmDownloads {
         // « It has no such page » is what an address that is not its own says: any other answer tells more.
         if (item.silent == 0 || item.nothing.contains("(404)")) item.nothing = reason;
         return ++item.silent <= line.size() ? null : item.nothing;
+    }
+
+    /**
+     * What is here of a programme came from one of its addresses. Asked anew, that one is first again, the others behind it:
+     * with something of it here, {@link #orElsewhere} asks no other.
+     */
+    private static Map<String, Object> whereItWas(Item item, Map<String, Object> asked) {
+        Object others = asked.get("otherUrls");
+        if (item.part().length() == 0 || !(others instanceof List) || !((List<?>) others).contains(item.url())) return asked;
+        List<Object> line = new ArrayList<>((List<?>) others);
+        line.remove(item.url());
+        line.add(0, asked.get("url"));
+        asked.put("url", item.url());
+        asked.put("otherUrls", line);
+        return asked;
     }
 
     private static String why(End end, FilmDownload download) {
