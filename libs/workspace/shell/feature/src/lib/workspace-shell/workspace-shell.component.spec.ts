@@ -1010,6 +1010,10 @@ describe('WorkspaceShellComponent', () => {
                 fixture.detectChanges();
                 expect(of(column).classList.contains('drawer-open')).toBe(true);
                 expect(inert()).toEqual([late, !late, !late]);
+                // Its slide's first picture: still off the screen.
+                jest.advanceTimersByTime(FRAME_MS);
+                fixture.detectChanges();
+                expect(inert()).toEqual([late, !late, !late]);
                 jest.advanceTimersByTime(FRAME_MS);
                 fixture.detectChanges();
                 expect(inert()).toEqual([false, true, true]);
@@ -1025,14 +1029,17 @@ describe('WorkspaceShellComponent', () => {
                 fixture.detectChanges();
                 expect(inert()).toEqual([late, false, false]);
 
-                // Closed before its first picture: never within reach.
-                drawer.open();
-                fixture.detectChanges();
-                drawer.close();
-                fixture.detectChanges();
-                jest.advanceTimersByTime(FRAME_MS);
-                fixture.detectChanges();
-                expect(inert()).toEqual([late, false, false]);
+                // Closed before it is seen: never within reach.
+                for (const pictures of [0, 1]) {
+                    drawer.open();
+                    fixture.detectChanges();
+                    jest.advanceTimersByTime(pictures * FRAME_MS);
+                    drawer.close();
+                    fixture.detectChanges();
+                    jest.advanceTimersByTime(2 * FRAME_MS);
+                    fixture.detectChanges();
+                    expect(inert()).toEqual([late, false, false]);
+                }
             } finally {
                 jest.useRealTimers();
                 layout.active.set(false);

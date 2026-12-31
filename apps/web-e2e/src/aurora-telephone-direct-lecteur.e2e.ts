@@ -50,6 +50,35 @@ async function boite(locator: Locator) {
 }
 
 /** Le compte, l'app en français, les chaînes du Direct. */
+/**
+ * Relève, image par image, les lignes de la page « Catégories » vues à l'écran.
+ * À poser avant d'ouvrir l'app ; ce qui est rendu lit ce relevé et le vide.
+ */
+async function lignesVues(page: Page): Promise<() => Promise<number[]>> {
+    type Releve = { __lignesVues: number[] };
+    await page.addInitScript(() => {
+        const releve = window as unknown as Releve;
+        releve.__lignesVues = [];
+        const image = () => {
+            const ligne = document.querySelector(
+                'app-workspace-shell-context-sidebar .category-item'
+            );
+            if (ligne && getComputedStyle(ligne).visibility === 'visible') {
+                const { left, right } = ligne.getBoundingClientRect();
+                if (left < innerWidth && right > 0) {
+                    releve.__lignesVues.push(Math.round(left));
+                }
+            }
+            requestAnimationFrame(image);
+        };
+        requestAnimationFrame(image);
+    });
+    return () =>
+        page.evaluate(() =>
+            (window as unknown as Releve).__lignesVues.splice(0)
+        );
+}
+
 async function leDirect(page: Page, compte = COMPTE): Promise<void> {
     await addXtreamPortal(page, compte);
     await page.evaluate((cle) => localStorage.setItem(cle, 'fr'), LANGUE);
@@ -568,6 +597,7 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
         }, testInfo) => {
             test.setTimeout(90_000);
             await chainesQuiJouent(page);
+            const vues = await lignesVues(page);
             await leDirect(page, LONGUE);
             // La page Catégories de la maquette (`categories-tel.png`), que
             // le Direct seul ouvre encore : Films et Séries ouvrent leur boîte
@@ -584,6 +614,7 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
                 'visibility',
                 'visible'
             );
+            expect(await vues(), 'en arrivant, rien ne traverse').toEqual([]);
             expect((await boite(colonne)).x).toBeGreaterThanOrEqual(
                 page.viewportSize()?.width ?? 0
             );
@@ -642,6 +673,7 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
                 await page.getByTestId(onglet).tap();
                 await expect(page).toHaveURL(adresse);
                 await expect(chaines).toHaveCount(0);
+                await vues();
                 await (await boutonDuMini(page, 'mini-expand')).click();
                 await toutLEcran(page, DEBOUT);
                 await expect(
@@ -650,6 +682,7 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
                 await reduire(page);
                 await expect(mini(page)).toBeVisible();
                 await expect(tuiles(page).first()).toBeAttached();
+                expect(await vues(), par).toEqual([]);
                 await page.screenshot({
                     path: testInfo.outputPath(`chaines-retour-${par}.png`),
                 });

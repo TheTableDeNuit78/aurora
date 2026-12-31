@@ -269,4 +269,11 @@
     :host(.category-page--ahead) .context-panel {
         visibility: visible;
     }
+
+    // Arriving in Direct, the closed drawer leaves the left edge for the right
+    // one: lines that show would cross the screen. Out of reach, it moves at
+    // once; it slides for the user alone, who opens or closes it.
+    :host(.category-page--ahead[inert]:not(.drawer-open)) {
+        transition: none;
+    }
 }
