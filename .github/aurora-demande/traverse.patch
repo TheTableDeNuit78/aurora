@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component.scss b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component.scss
+index dc6b891..fcbc45d 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component.scss
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component.scss
+@@ -274,6 +274,6 @@
+     // one: lines that show would cross the screen. Out of reach, it moves at
+     // once; it slides for the user alone, who opens or closes it.
+     :host(.category-page--ahead[inert]:not(.drawer-open)) {
+-        transition: none;
++        z-index: 951;
+     }
+ }

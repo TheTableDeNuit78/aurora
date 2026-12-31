@@ -1,47 +1,115 @@
 {
- "source": "d8485bdb253aeb39b9c9223f24fc1402978fcdeb",
+ "source": "13408ba6fa5a579e769c1c028d64fd305f451f39",
  "lots": [
   "commit",
-  "telephone-passages.test.cjs",
-  "telephone-7f5007c76a.json"
+  "workspace-shell.component.spec.ts",
+  "e2e.json"
  ],
- "base": "13408ba6fa5a579e769c1c028d64fd305f451f39",
+ "base": "d397ce8fd63fe330c163e39aab63de00b59edee2",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-telephone-compte-normal.e2e.ts",
-   "sorte": "electron",
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+   "sorte": "web",
    "telephone": false,
-   "images": []
+   "images": [],
+   "machine": 1
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-telephone-compte-reduit.e2e.ts",
-   "sorte": "electron",
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur-stalker-favoris.e2e.ts",
+   "sorte": "web",
    "telephone": false,
    "images": [],
    "machine": 2
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-telephone-reste-normal.e2e.ts",
-   "sorte": "electron",
+   "e2e": "apps/web-e2e/src/aurora-telephone-chaines.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [],
+   "machine": 2
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
+   "sorte": "web",
    "telephone": false,
    "images": [],
    "machine": 3
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-telephone-reste-reduit.e2e.ts",
-   "sorte": "electron",
+   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [],
+   "machine": 3
+  },
+  {
+   "e2e": "apps/web-e2e/src/mobile-layout.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [],
+   "machine": 4
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-colonne-limite-telephone.e2e.ts",
+   "sorte": "web",
    "telephone": false,
    "images": [],
    "machine": 4
   }
  ],
- "fausses": [],
+ "fausses": [
+  {
+   "id": "lignes-cachees",
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 5,
+   "patch": "lignes-cachees.patch",
+   "nom": "les lignes reprennent le « caché » du tiroir",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+    "de": 613,
+    "a": 617
+   }
+  },
+  {
+   "id": "fermee-a-portee",
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 6,
+   "patch": "fermee-a-portee.patch",
+   "nom": "fermée, la page reste à portée du doigt",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+    "de": 612,
+    "a": 613
+   }
+  },
+  {
+   "id": "traverse",
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 7,
+   "patch": "traverse.patch",
+   "nom": "en arrivant dans le Direct, les lignes traversent l’écran",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+    "de": 617,
+    "a": 618
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "tools/aurora-speed/telephone-passages.test.cjs"
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
   ],
   "fausses": [],
-  "formes": []
+  "formes": [
+   "libs/workspace/shell/feature/src/lib/workspace-shell/category-page-ahead.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
+  ]
  }
 }

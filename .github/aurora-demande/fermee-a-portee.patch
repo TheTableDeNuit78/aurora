@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.html b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.html
+index 0a23b60..1e706c2 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.html
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.html
+@@ -131,7 +131,7 @@
+             <app-workspace-shell-context-sidebar
+                 [hidden]="!facade.showContextPanel()"
+                 [attr.inert]="
+-                    !facade.showContextPanel() || categoryPageAhead.away()
++                    !facade.showContextPanel()
+                         ? ''
+                         : null
+                 "
