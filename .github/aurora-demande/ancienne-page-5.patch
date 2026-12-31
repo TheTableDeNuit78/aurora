@@ -1,0 +1,16 @@
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html
+index eb6214fe4..5ba2f37b9 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html
+@@ -519,9 +519,11 @@
+                     } @else if (
+                         positionsLoad.supported() && positionsLoad.loading()
+                     ) {
++                        <div>
+                         <div class="catalog-progress-notice" role="status">
+                             {{ 'WORKSPACE.REFINE_WATCH_LOADING' | translate }}
+                         </div>
++                        </div>
+                     }
+                     <div class="category-meta">
+                         <!-- The showcase's page title names the list: this

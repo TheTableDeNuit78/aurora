@@ -3,7 +3,7 @@
 @use '../../../../../../ui/styles/page-scrollbar' as scrollbar;
 @use './catalog-state' as state;
 
-// ─── The old Aurora's Films (showcaseMode) ──────────────────────────────────
+// ─── The old Aurora's Films ─────────────────────────────────────────────────
 // One scrolling box, as the old page (`notes/ecrans-ancien/films.md` § 2.1):
 // the grid, from the window's top under the bar (the shell runs the page
 // there). The showcase and the title head it edge to edge; the header and the
@@ -97,10 +97,6 @@
     // The 16px above the cards are the toolbar's own (`.catalog-toolbar`):
     // the cards scroll under them, as under the old `.catToolbar`.
     margin-bottom: 0;
-    // The header's narrow layout follows its own width, right of the
-    // column, not the page's: at 1024px it has under 640px (e2e
-    // `catalog-sort-menus`, "narrow toolbar keeps a separate controls row").
-    container: category-content / inline-size;
 }
 
 // ─── The old Aurora's Films toolbar (T7a F4) ─────────────────────────────────
@@ -237,29 +233,6 @@
     min-width: 140px;
     max-width: 320px;
     @include toolbar.list-search;
-}
-
-// IPTVnator's header (no showcase: another provider than Xtream, or an app
-// without its loader): the field between the title and the lists, its own row
-// when narrow.
-.category-content-header--list-search:not(.catalog-toolbar) {
-    grid-template-columns: minmax(0, 1fr) minmax(140px, 220px) auto;
-    grid-template-areas: 'meta search controls';
-
-    .catalog-list-search {
-        grid-area: search;
-        max-width: none;
-    }
-}
-
-@container category-content (max-width: 640px) {
-    .category-content-header--list-search:not(.catalog-toolbar) {
-        grid-template-columns: minmax(0, 1fr) auto;
-        grid-template-areas:
-            'meta meta'
-            'search search'
-            'controls controls';
-    }
 }
 
 @media (min-width: 641px) {

@@ -22,7 +22,10 @@ import { passTime } from './support/fake-time';
 import { enterAccount } from './support/open-active-account';
 import { startSlowXtreamPortal } from './support/slow-xtream-portal';
 import { openBarTab, openDownloads } from './workspace-bar.helpers';
-import { liveChannels } from './xtream-live-format.fixture';
+import {
+    configureLiveFormat,
+    liveChannels,
+} from './xtream-live-format.fixture';
 
 // The phone server's fixed port: never two such e2e at once (e2e-locks.ts).
 test.describe.configure({ lock: HOSTED_SERVER_PORT_LOCK });
@@ -160,6 +163,7 @@ test('@downloads @electron on a one-place plan, a channel, then the phone readin
     const origin = `http://127.0.0.1:${HOSTED_SERVER_PORT}`;
     try {
         const page = app.mainWindow;
+        await configureLiveFormat(page, 'html5');
         const id = await downloadFromOnePlace(
             app,
             dataDir,

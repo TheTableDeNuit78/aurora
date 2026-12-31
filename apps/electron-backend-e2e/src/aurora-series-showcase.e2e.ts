@@ -77,8 +77,6 @@ test.describe("Series as the old Aurora's", () => {
             await expect(lead.locator('h1.catalog-page-title')).toHaveText(
                 'Series'
             );
-            // IPTVnator's featured title gives way to it.
-            await expect(page.getByTestId('catalog-featured')).toHaveCount(0);
             await expect(page.locator('.is-over-showcase')).toHaveCount(1);
             // The showcase enters as the old one (`fadeUp`: 6px lower, 220ms):
             // measured once it has arrived.

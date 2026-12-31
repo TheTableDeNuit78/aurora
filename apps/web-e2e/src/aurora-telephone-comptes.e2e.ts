@@ -5,7 +5,6 @@ import { configureMockProviderBackend } from './provider-target-route';
 import { settleDialog } from './sources-pwa.helpers';
 import { importFini } from './telephone-import.fixture';
 import { tropPetits } from './touch-target.fixture';
-import { showM3uPlaylists } from './workspace-bar.helpers';
 import {
     addXtreamPortal,
     interceptXtreamRequests,
@@ -341,8 +340,6 @@ test.describe('@telephone Comptes, téléphone tenu debout', () => {
         // Bienvenue dans une boîte, à la taille du téléphone, jamais la boîte
         // aux six tuiles d'IPTVnator.
         await test.step('« Ajouter un compte » ouvre notre écran, à la largeur du téléphone', async () => {
-            // Xtream | M3U côte à côte : « Playlists M3U » allumé (#3309).
-            await showM3uPlaylists(page);
             await page.getByTestId('account-add').tap();
             const fenetre = page.getByRole('dialog');
             const bloc = fenetre.getByTestId('welcome-account');

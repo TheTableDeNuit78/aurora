@@ -1,0 +1,2448 @@
+diff --git a/apps/web/src/app/app.routes.ts b/apps/web/src/app/app.routes.ts
+index 3d246c31c5..9e9ce60812 100644
+--- a/apps/web/src/app/app.routes.ts
++++ b/apps/web/src/app/app.routes.ts
+@@ -43,7 +43,7 @@ const dashboardAccessGuard = async () => {
+  * app at any width — a tablet showed one title where the home page has five
+  * (Hugo, 30 Dec 2026, #3303) — and on a phone held upright (T-CATALOGUE-A,
+  * Hugo, 7 Dec 2026 at 19:53, #2170: « fait les autres ecrans de telephone »):
+- * elsewhere — a PC's browser — the page opens on its title.
++ * elsewhere — a PC's browser — the page keeps its featured title.
+  * Once loaded it is kept (`loaded`): the shell warms it after the first page
+  * has rendered, so Films shows it from its first render (R1).
+  */
+diff --git a/apps/web/src/tight-lines.spec.ts b/apps/web/src/tight-lines.spec.ts
+index 2a21f66fd5..e5cabb4ec3 100644
+--- a/apps/web/src/tight-lines.spec.ts
++++ b/apps/web/src/tight-lines.spec.ts
+@@ -47,6 +47,8 @@ function declared(css: string, selector: string, property: string): string {
+ const EPG = 'libs/ui/epg/src/lib/epg-guide';
+ const RAILS = 'libs/workspace/dashboard/feature/src/lib/rails';
+ const ACTOR = 'libs/ui/shared-portals/src/lib/actor-view';
++const CATALOG =
++    'libs/portal/catalog/feature/src/lib/category-content-view/catalog-featured';
+ 
+ describe('the tails of the letters under tight lines', () => {
+     // [what, its sheet, its rule, its line height, the margin under it]
+@@ -65,6 +67,13 @@ describe('the tails of the letters under tight lines', () => {
+             1.1,
+             '0px',
+         ],
++        [
++            'the featured title of Films and Series',
++            `${CATALOG}/catalog-featured.component.scss`,
++            '.catalog-featured__title',
++            1.02,
++            '0px',
++        ],
+         [
+             "the showcase's title",
+             `${RAILS}/dashboard-hero.component.scss`,
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-featured/catalog-featured-title.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-featured/catalog-featured-title.ts
+new file mode 100644
+index 0000000000..8ed5bb4204
+--- /dev/null
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-featured/catalog-featured-title.ts
+@@ -0,0 +1,46 @@
++import { computed, type Signal } from '@angular/core';
++import {
++    pickCatalogFeatured,
++    type CatalogFeaturedSourceItem,
++} from './catalog-featured';
++
++/**
++ * Aurora's featured title above the grid ("Films — B"): Films and Series,
++ * "All items" only, nothing searched or refined, and not over an empty
++ * list or an error. `show` is true while the first page loads too, so its
++ * box is there from the start and the grid never moves down; the title is
++ * picked from the page already loaded, with no request of its own.
++ */
++export function createCatalogFeaturedTitle<
++    T extends CatalogFeaturedSourceItem,
++>(page: {
++    contentType: Signal<string | null | undefined>;
++    selectedCategoryTitle: Signal<string | null>;
++    searchTerm: Signal<string>;
++    watchFilter: { value: Signal<unknown> };
++    contentError: Signal<boolean>;
++    isPaginatedContentLoading: Signal<boolean>;
++    paginatedContent: Signal<readonly T[] | null | undefined>;
++}) {
++    const show = computed(() => {
++        const type = page.contentType();
++        if (type !== 'vod' && type !== 'series') return false;
++        if (page.selectedCategoryTitle() !== null) return false;
++        if (page.searchTerm().trim()) return false;
++        if (page.watchFilter.value()) return false;
++        if (page.contentError()) return false;
++        return (
++            page.isPaginatedContentLoading() ||
++            (page.paginatedContent()?.length ?? 0) > 0
++        );
++    });
++    const title = computed(() =>
++        show() && !page.isPaginatedContentLoading()
++            ? pickCatalogFeatured<T>(
++                  page.paginatedContent() ?? [],
++                  Math.floor(Date.now() / 1000)
++              )
++            : null
++    );
++    return { show, title };
++}
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-featured/catalog-featured.component.html b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-featured/catalog-featured.component.html
+new file mode 100644
+index 0000000000..a27c209a51
+--- /dev/null
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-featured/catalog-featured.component.html
+@@ -0,0 +1,58 @@
++<section
++    class="catalog-featured__box"
++    [attr.aria-label]="'WORKSPACE.DASHBOARD.HERO_LABEL' | translate"
++    [attr.aria-busy]="featured() === null"
++>
++    @if (featured(); as featured) {
++        <div class="catalog-featured__text">
++            <div class="catalog-featured__meta">
++                <span class="catalog-featured__pill">{{
++                    (featured.recentlyAdded
++                        ? 'WORKSPACE.DASHBOARD.HERO_RECENTLY_ADDED'
++                        : 'WORKSPACE.DASHBOARD.HERO_LABEL'
++                    ) | translate
++                }}</span>
++                @if (featured.year) {
++                    <span class="catalog-featured__fact">{{
++                        featured.year
++                    }}</span>
++                }
++                @if (featured.rating) {
++                    <span class="catalog-featured__fact">
++                        <mat-icon aria-hidden="true" svgIcon="star" />{{
++                            featured.rating
++                        }}
++                    </span>
++                }
++            </div>
++            <h3 class="catalog-featured__title">
++                {{ featured.title || ('PORTALS.UNTITLED' | translate) }}
++            </h3>
++            <button
++                type="button"
++                class="catalog-featured__open"
++                data-test-id="catalog-featured-open"
++                appSheetPrefetch
++                (sheetPrefetch)="
++                    prefetch.emit({
++                        item: featured.item,
++                        urgent: $event.urgent,
++                    })
++                "
++                (click)="open()"
++            >
++                <mat-icon aria-hidden="true" svgIcon="info" />
++                {{ 'WORKSPACE.DASHBOARD.HERO_DETAILS' | translate }}
++            </button>
++        </div>
++        @if (poster(); as poster) {
++            <img
++                class="catalog-featured__poster"
++                [src]="poster"
++                alt=""
++                decoding="async"
++                (error)="onPosterError(poster)"
++            />
++        }
++    }
++</section>
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-featured/catalog-featured.component.scss b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-featured/catalog-featured.component.scss
+new file mode 100644
+index 0000000000..1201434fe1
+--- /dev/null
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-featured/catalog-featured.component.scss
+@@ -0,0 +1,131 @@
++// The featured title above the "All items" grid (Aurora's "Films — B"
++// showcase): a gradient box of a fixed height, the text on the left, the
++// poster whole on the right. The height never depends on the content, so the
++// grid below is laid out once and never moves.
++@use '../../../../../../../ui/styles/detail-view-actions' as detail-actions;
++@use '../../../../../../../ui/styles/focus-ring';
++@use '../../../../../../../ui/styles/tight-lines';
++
++:host {
++    display: block;
++    margin-bottom: 18px;
++}
++
++.catalog-featured__box {
++    position: relative;
++    display: flex;
++    align-items: flex-end;
++    justify-content: space-between;
++    gap: 24px;
++    box-sizing: border-box;
++    height: clamp(200px, 32vh, 300px);
++    padding: 24px 28px;
++    overflow: hidden;
++    border-radius: 18px;
++    background:
++        linear-gradient(180deg, transparent 55%, rgb(14 14 18 / 55%)),
++        linear-gradient(
++            105deg,
++            #3a1550 0%,
++            #1a1030 42%,
++            #0e0e12 78%,
++            #16101f 100%
++        );
++    color: #eeeef2;
++    contain: layout paint;
++}
++
++.catalog-featured__text {
++    position: relative;
++    z-index: 1;
++    display: flex;
++    flex-direction: column;
++    gap: 10px;
++    min-width: 0;
++    max-width: 560px;
++}
++
++.catalog-featured__meta {
++    display: flex;
++    flex-wrap: wrap;
++    align-items: center;
++    gap: 8px;
++    font-size: 12px;
++    color: #9494a4;
++}
++
++.catalog-featured__pill {
++    padding: 3px 10px;
++    border-radius: 999px;
++    background: rgb(238 238 242 / 12%);
++    color: #eeeef2;
++}
++
++.catalog-featured__fact {
++    display: inline-flex;
++    align-items: center;
++    gap: 3px;
++
++    mat-icon {
++        width: 14px;
++        height: 14px;
++        font-size: 14px;
++        line-height: 14px;
++        color: #f5a524;
++    }
++}
++
++.catalog-featured__title {
++    margin: 0;
++    @include tight-lines.whole-tails(1.02);
++    font-size: clamp(26px, 3.4vw, 44px);
++    font-weight: 700;
++    letter-spacing: -0.03em;
++    // Two lines at most: a long provider title never pushes the button out.
++    display: -webkit-box;
++    -webkit-box-orient: vertical;
++    -webkit-line-clamp: 2;
++    line-clamp: 2;
++    overflow: hidden;
++    overflow-wrap: anywhere;
++}
++
++.catalog-featured__open {
++    @include detail-actions.light-primary-button;
++
++    align-self: flex-start;
++    height: 44px;
++    padding: 0 26px 0 20px;
++    font-size: 15px;
++
++    mat-icon {
++        width: 20px;
++        height: 20px;
++        font-size: 20px;
++        line-height: 20px;
++    }
++
++    &:focus-visible {
++        @include focus-ring.focus-ring-declarations;
++    }
++}
++
++// Whole, never cropped and never enlarged (point 18): at most the box's
++// height and 40% of its width, at its own size when smaller.
++.catalog-featured__poster {
++    flex: 0 1 auto;
++    align-self: center;
++    width: auto;
++    height: auto;
++    max-width: 40%;
++    max-height: 100%;
++    object-fit: contain;
++    border-radius: 12px;
++    box-shadow: 0 16px 36px rgb(0 0 0 / 50%);
++}
++
++@container category-content (max-width: 560px) {
++    .catalog-featured__poster {
++        display: none;
++    }
++}
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-featured/catalog-featured.component.spec.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-featured/catalog-featured.component.spec.ts
+new file mode 100644
+index 0000000000..5433d90f6c
+--- /dev/null
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-featured/catalog-featured.component.spec.ts
+@@ -0,0 +1,133 @@
++import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
++import { ComponentFixture, TestBed } from '@angular/core/testing';
++import { MatIcon } from '@angular/material/icon';
++import { SHEET_PREFETCH_DWELL_MS } from '@iptvnator/ui/components';
++import { TranslateModule } from '@ngx-translate/core';
++import { CatalogFeaturedComponent } from './catalog-featured.component';
++
++function press(): Event {
++    const event = new Event('pointerdown');
++    Object.defineProperty(event, 'button', { value: 0 });
++    Object.defineProperty(event, 'isPrimary', { value: true });
++    return event;
++}
++
++describe('CatalogFeaturedComponent', () => {
++    let fixture: ComponentFixture<CatalogFeaturedComponent>;
++    const item = { title: 'Zodiac', xtream_id: 7 };
++
++    beforeEach(async () => {
++        jest.useFakeTimers();
++        await TestBed.configureTestingModule({
++            imports: [CatalogFeaturedComponent, TranslateModule.forRoot()],
++        })
++            .overrideComponent(CatalogFeaturedComponent, {
++                remove: { imports: [MatIcon] },
++                add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },
++            })
++            .compileComponents();
++        fixture = TestBed.createComponent(CatalogFeaturedComponent);
++        fixture.componentRef.setInput('featured', {
++            item,
++            title: 'Zodiac',
++            poster: null,
++            recentlyAdded: false,
++            year: null,
++            rating: null,
++        });
++        fixture.detectChanges();
++    });
++
++    afterEach(() => jest.useRealTimers());
++
++    // C145 d2 (Hugo, 25 Nov 2026 at 21:00: « C145 fait le meilleur possible
++    // ect »): « Détails » held by the pointer for 0.15 s asks for the featured
++    // title's sheet, and at once when the main button goes down on it.
++    it('asks for the featured sheet when « Détails » holds the pointer, at once when pressed', () => {
++        const asked: { item: unknown; urgent: boolean }[] = [];
++        fixture.componentInstance.prefetch.subscribe((event) =>
++            asked.push(event)
++        );
++        const open = (fixture.nativeElement as HTMLElement).querySelector(
++            '[data-test-id="catalog-featured-open"]'
++        ) as HTMLElement;
++
++        open.dispatchEvent(new Event('pointerenter'));
++        jest.advanceTimersByTime(SHEET_PREFETCH_DWELL_MS - 1);
++        expect(asked).toEqual([]);
++        jest.advanceTimersByTime(1);
++        expect(asked).toEqual([{ item, urgent: false }]);
++
++        open.dispatchEvent(new Event('pointerleave'));
++        open.dispatchEvent(press());
++        expect(asked).toEqual([
++            { item, urgent: false },
++            { item, urgent: true },
++        ]);
++    });
++
++    // 5-AFFICHES-TAILLE-VITRINE-F8: a 600x900 picture for 168px at most, at
++    // another address than the same film's card just below.
++    it('asks for its poster at the address its card asks, then as given, then none until another title', () => {
++        const tmdb = (size: string, file: string) =>
++            `https://image.tmdb.org/t/p/${size}/${file}.jpg`;
++        const feature = (file: string) => {
++            fixture.componentRef.setInput('featured', {
++                item,
++                title: file,
++                poster: tmdb('w600_and_h900_bestv2', file),
++                recentlyAdded: false,
++                year: null,
++                rating: null,
++            });
++            fixture.detectChanges();
++        };
++        const image = () =>
++            (fixture.nativeElement as HTMLElement).querySelector(
++                '.catalog-featured__poster'
++            );
++        const fail = () => {
++            image()?.dispatchEvent(new Event('error'));
++            fixture.detectChanges();
++        };
++
++        feature('zodiac');
++        expect(image()?.getAttribute('src')).toBe(tmdb('w342', 'zodiac'));
++        fail();
++        expect(image()?.getAttribute('src')).toBe(
++            tmdb('w600_and_h900_bestv2', 'zodiac')
++        );
++        fail();
++        expect(image()).toBeNull();
++
++        feature('seven');
++        expect(image()?.getAttribute('src')).toBe(tmdb('w342', 'seven'));
++
++        // DEFAUT-IMAGES-PAS-REVENUES-AVEC-INTERNET-F7
++        const onLine = jest.spyOn(navigator, 'onLine', 'get');
++        const network = (there: boolean) => {
++            onLine.mockReturnValue(there);
++            window.dispatchEvent(new Event(there ? 'online' : 'offline'));
++            TestBed.tick();
++            fixture.detectChanges();
++        };
++        network(false);
++        fail();
++        fail();
++        expect(image()).toBeNull();
++        network(true);
++        expect(image()?.getAttribute('src')).toBe(tmdb('w342', 'seven'));
++        onLine.mockRestore();
++    });
++
++    it('opens the featured title on « Détails »', () => {
++        const opened = jest.fn();
++        fixture.componentInstance.opened.subscribe(opened);
++        (
++            (fixture.nativeElement as HTMLElement).querySelector(
++                '[data-test-id="catalog-featured-open"]'
++            ) as HTMLButtonElement
++        ).click();
++        expect(opened).toHaveBeenCalledWith(item);
++    });
++});
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-featured/catalog-featured.component.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-featured/catalog-featured.component.ts
+new file mode 100644
+index 0000000000..ba3b70f28f
+--- /dev/null
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-featured/catalog-featured.component.ts
+@@ -0,0 +1,88 @@
++import {
++    ChangeDetectionStrategy,
++    Component,
++    computed,
++    inject,
++    input,
++    linkedSignal,
++    output,
++} from '@angular/core';
++import { MatIcon } from '@angular/material/icon';
++import { NetworkAbsences } from '@iptvnator/services';
++import { PosterTwins, SheetPrefetchDirective } from '@iptvnator/ui/components';
++import { TranslatePipe } from '@ngx-translate/core';
++import type {
++    CatalogFeatured,
++    CatalogFeaturedSourceItem,
++} from './catalog-featured';
++
++/**
++ * The featured title above the "All items" grid of Films and Series (see
++ * `pickCatalogFeatured`). Its box keeps the same height before the first page
++ * arrives (`featured` null) and after, so the grid below never moves — no
++ * layout shift. The poster is shown whole, never cropped nor enlarged
++ * (Hugo, point 18 of 17 Nov. 2026), and binds no load listener: painting it
++ * never wakes change detection.
++ */
++@Component({
++    selector: 'app-catalog-featured',
++    imports: [MatIcon, SheetPrefetchDirective, TranslatePipe],
++    templateUrl: './catalog-featured.component.html',
++    styleUrl: './catalog-featured.component.scss',
++    changeDetection: ChangeDetectionStrategy.OnPush,
++    host: {
++        class: 'catalog-featured',
++        'data-test-id': 'catalog-featured',
++    },
++})
++export class CatalogFeaturedComponent {
++    readonly featured =
++        input<CatalogFeatured<CatalogFeaturedSourceItem> | null>(null);
++    readonly opened = output<CatalogFeaturedSourceItem>();
++    /**
++     * C145 d2: « Détails » held by the pointer or the keyboard frame for
++     * 0.15 s (`urgent` once its main button is down): the host can fetch the
++     * featured title's sheet before the click.
++     */
++    readonly prefetch = output<{
++        item: CatalogFeaturedSourceItem;
++        urgent: boolean;
++    }>();
++
++    private readonly twins = inject(PosterTwins);
++
++    private readonly absences = inject(NetworkAbsences);
++
++    /**
++     * The addresses that failed to load, until another title is featured or a
++     * missing network is back.
++     */
++    private readonly failedPosters = linkedSignal<string, ReadonlySet<string>>({
++        source: () =>
++            `${this.absences.rounds()} ${this.featured()?.poster ?? ''}`,
++        computation: () => new Set<string>(),
++    });
++
++    /**
++     * Asked as the grid below and the sheet it opens ask it
++     * (5-AFFICHES-TAILLE-VITRINE-F8): 168px wide at most here, and a phone
++     * loads it without showing it.
++     */
++    readonly poster = computed(() => {
++        const failed = this.failedPosters();
++        return (
++            this.twins
++                .cardAddresses(this.featured()?.poster)
++                .find((url) => !failed.has(url)) ?? null
++        );
++    });
++
++    onPosterError(url: string): void {
++        this.failedPosters.update((failed) => new Set(failed).add(url));
++    }
++
++    open(): void {
++        const featured = this.featured();
++        if (featured) this.opened.emit(featured.item);
++    }
++}
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-featured/catalog-featured.spec.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-featured/catalog-featured.spec.ts
+new file mode 100644
+index 0000000000..09bb1d173c
+--- /dev/null
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-featured/catalog-featured.spec.ts
+@@ -0,0 +1,108 @@
++import {
++    CATALOG_FEATURED_NEW_DAYS,
++    pickCatalogFeatured,
++} from './catalog-featured';
++
++const NOW = 1_800_000_000;
++const DAY = 86_400;
++
++describe('pickCatalogFeatured', () => {
++    it('features nothing over an empty page', () => {
++        expect(pickCatalogFeatured([], NOW)).toBeNull();
++    });
++
++    it('features the most recently added title that has artwork', () => {
++        const featured = pickCatalogFeatured(
++            [
++                { xtream_id: 1, title: 'Old', cover: 'a.jpg', added: NOW - 9 * DAY },
++                { xtream_id: 2, title: 'Newest, no art', added: NOW - DAY },
++                { xtream_id: 3, title: 'New', poster_url: 'b.jpg', added: NOW - 2 * DAY },
++            ],
++            NOW
++        );
++
++        expect(featured?.item.xtream_id).toBe(3);
++        expect(featured?.title).toBe('New');
++        expect(featured?.poster).toBe('b.jpg');
++        expect(featured?.recentlyAdded).toBe(true);
++    });
++
++    it('reads Xtream unix seconds given as text and Stalker date strings', () => {
++        const xtream = pickCatalogFeatured(
++            [{ title: 'X', stream_icon: 'x.png', added: String(NOW - DAY) }],
++            NOW
++        );
++        const stalker = pickCatalogFeatured(
++            [
++                {
++                    name: 'S',
++                    cover: 's.png',
++                    added: new Date((NOW - DAY) * 1000).toISOString(),
++                },
++            ],
++            NOW
++        );
++
++        expect(xtream?.recentlyAdded).toBe(true);
++        expect(stalker?.recentlyAdded).toBe(true);
++        expect(stalker?.title).toBe('S');
++    });
++
++    it(`is no longer recently added after ${CATALOG_FEATURED_NEW_DAYS} days, nor with a date in the future`, () => {
++        const old = pickCatalogFeatured(
++            [{ title: 'Old', cover: 'a.jpg', added: NOW - CATALOG_FEATURED_NEW_DAYS * DAY }],
++            NOW
++        );
++        const future = pickCatalogFeatured(
++            [{ title: 'Later', cover: 'a.jpg', added: NOW + DAY }],
++            NOW
++        );
++
++        expect(old?.recentlyAdded).toBe(false);
++        expect(future?.recentlyAdded).toBe(false);
++    });
++
++    it('skips blank provider artwork and falls back to the first title without any', () => {
++        const featured = pickCatalogFeatured(
++            [
++                { title: 'First', stream_icon: 'http://x/blank-icon.png' },
++                { title: 'Second', cover: '  ' },
++            ],
++            NOW
++        );
++
++        expect(featured?.title).toBe('First');
++        expect(featured?.poster).toBeNull();
++        expect(featured?.recentlyAdded).toBe(false);
++    });
++
++    it('shows the year and the rating the provider gives, and nothing for stand-ins', () => {
++        const withFacts = pickCatalogFeatured(
++            [{ title: 'Dune (2021)', cover: 'd.jpg', rating_imdb: '8.04', rating: '6' }],
++            NOW
++        );
++        const ownYear = pickCatalogFeatured(
++            [{ title: 'Dune', cover: 'd.jpg', year: 2024, rating: 'N/A' }],
++            NOW
++        );
++        const none = pickCatalogFeatured(
++            [{ title: 'Dune', cover: 'd.jpg', rating: '0' }],
++            NOW
++        );
++
++        expect(withFacts?.year).toBe('2021');
++        expect(withFacts?.rating).toBe('8.0');
++        expect(ownYear?.year).toBe('2024');
++        expect(ownYear?.rating).toBeNull();
++        expect(none?.year).toBeNull();
++        expect(none?.rating).toBeNull();
++    });
++
++    it('prefers title, then the original name, then the name', () => {
++        expect(
++            pickCatalogFeatured([{ o_name: 'Original', name: 'N', cover: 'c' }], NOW)
++                ?.title
++        ).toBe('Original');
++        expect(pickCatalogFeatured([{ cover: 'c' }], NOW)?.title).toBe('');
++    });
++});
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-featured/catalog-featured.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-featured/catalog-featured.ts
+new file mode 100644
+index 0000000000..adaa694376
+--- /dev/null
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-featured/catalog-featured.ts
+@@ -0,0 +1,120 @@
++/**
++ * The featured title Aurora's Films and Series grids open on ("Films — B"
++ * showcase, chosen by Hugo on 19 Sept. 2026 in the former Aurora): one title
++ * above the "All items" grid, with its poster, a big title and a button to its
++ * details.
++ *
++ * Adapted, not copied: the former Aurora picked it over the whole catalogue
++ * with a request of its own. Here it is picked from the page the grid already
++ * loaded — no extra IPC, no extra request, so opening a source costs nothing
++ * more than before. The most recently added title that has artwork wins; with
++ * no artwork anywhere, the first title still gets the banner (gradient only).
++ */
++
++/** The fields of a catalogue item the banner reads (Xtream and Stalker alike). */
++export interface CatalogFeaturedSourceItem {
++    title?: unknown;
++    o_name?: unknown;
++    name?: unknown;
++    poster_url?: unknown;
++    cover?: unknown;
++    stream_icon?: unknown;
++    added?: unknown;
++    year?: unknown;
++    rating?: unknown;
++    rating_imdb?: unknown;
++    [key: string]: unknown;
++}
++
++export interface CatalogFeatured<T extends CatalogFeaturedSourceItem> {
++    readonly item: T;
++    readonly title: string;
++    readonly poster: string | null;
++    /** Added in the last {@link CATALOG_FEATURED_NEW_DAYS} days. */
++    readonly recentlyAdded: boolean;
++    readonly year: string | null;
++    readonly rating: string | null;
++}
++
++/** Past this many days a title is no longer "recently added" (former Aurora: 7). */
++export const CATALOG_FEATURED_NEW_DAYS = 7;
++
++const BLANK_ARTWORK = /(^|\/)blank-icon\.(?:png|jpe?g|webp|gif|svg)(?:[?#].*)?$/i;
++const YEAR_IN_TITLE = /\((\d{4})\)\s*$/;
++
++function text(value: unknown): string {
++    return typeof value === 'string' || typeof value === 'number'
++        ? String(value).trim()
++        : '';
++}
++
++function artwork(item: CatalogFeaturedSourceItem): string | null {
++    for (const value of [item.poster_url, item.cover, item.stream_icon]) {
++        const url = text(value);
++        if (url && !BLANK_ARTWORK.test(url)) return url;
++    }
++    return null;
++}
++
++/** Unix seconds (Xtream's `added`) or a date string (Stalker's); null when unreadable. */
++function addedSeconds(value: unknown): number | null {
++    const raw = text(value);
++    if (!raw) return null;
++    if (/^\d+$/.test(raw)) {
++        const seconds = Number(raw);
++        return seconds > 0 ? seconds : null;
++    }
++    const ms = Date.parse(raw);
++    return Number.isFinite(ms) ? Math.floor(ms / 1000) : null;
++}
++
++function rating(item: CatalogFeaturedSourceItem): string | null {
++    for (const value of [item.rating_imdb, item.rating]) {
++        const parsed = Number.parseFloat(text(value));
++        if (Number.isFinite(parsed) && parsed > 0) return parsed.toFixed(1);
++    }
++    return null;
++}
++
++function year(item: CatalogFeaturedSourceItem, title: string): string | null {
++    const own = text(item.year);
++    if (/^\d{4}$/.test(own)) return own;
++    return YEAR_IN_TITLE.exec(title)?.[1] ?? null;
++}
++
++/**
++ * The title to feature among `items`, or null for an empty list.
++ * `nowSeconds` is passed in so the choice is a pure function of its inputs.
++ */
++export function pickCatalogFeatured<T extends CatalogFeaturedSourceItem>(
++    items: readonly T[],
++    nowSeconds: number
++): CatalogFeatured<T> | null {
++    if (items.length === 0) return null;
++
++    let best: T | null = null;
++    let bestAdded = -1;
++    for (const item of items) {
++        if (!artwork(item)) continue;
++        const added = addedSeconds(item.added) ?? 0;
++        if (best === null || added > bestAdded) {
++            best = item;
++            bestAdded = added;
++        }
++    }
++
++    const item = best ?? items[0];
++    const title = text(item.title) || text(item.o_name) || text(item.name);
++    const added = addedSeconds(item.added);
++    return {
++        item,
++        title,
++        poster: artwork(item),
++        recentlyAdded:
++            added !== null &&
++            added <= nowSeconds &&
++            nowSeconds - added < CATALOG_FEATURED_NEW_DAYS * 86_400,
++        year: year(item, title),
++        rating: rating(item),
++    };
++}
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-page-parts.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-page-parts.ts
+index 73a68091b8..27ecf0c14f 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-page-parts.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-page-parts.ts
+@@ -1,13 +1,16 @@
+ import { CatalogCardMenuComponent } from './catalog-card-menu/catalog-card-menu.component';
+ import { CatalogEmptyListComponent } from './catalog-empty-list/catalog-empty-list.component';
++import { CatalogFeaturedComponent } from './catalog-featured/catalog-featured.component';
+ import { CatalogPlatformsComponent } from './catalog-platforms/catalog-platforms.component';
+ 
+ /**
+  * The page's own pieces, one entry of its `imports` (the page sits at
+- * ESLint's 400 lines): the cards' right-click menu (C73 B), the old empty
+- * list, and the platforms (idea 65).
++ * ESLint's 400 lines): the featured title over IPTVnator's grid, the
++ * cards' right-click menu (C73 B), the old empty list, and the platforms
++ * (idea 65).
+  */
+ export const CATALOG_PAGE_PARTS = [
++    CatalogFeaturedComponent,
+     CatalogCardMenuComponent,
+     CatalogEmptyListComponent,
+     CatalogPlatformsComponent,
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts
+index 9ba210b3ab..36f5e911fd 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts
+@@ -39,10 +39,10 @@ function sectionOfRoute(
+  * The old Aurora's Films page ("films on garde comme l'ancien avec la
+  * vitrine", Hugo, 17 Nov 2026): the home page's showcase, the title "Films",
+  * then the categories beside the header and the grid, in one scrolling box;
+- * and Series the same way (`notes/ecrans-ancien/series.md`, T7b). Every
+- * account has this page (Hugo, 30 Dec 2026 at 14:54, #3306); the showcase
+- * alone is Xtream's, where the app can feed it (`CATALOG_SHOWCASE`): without
+- * it the title heads the page. Called in the page's injection context.
++ * and Series the same way (`notes/ecrans-ancien/series.md`, T7b). Xtream
++ * films and series only, where the app can feed the showcase
++ * (`CATALOG_SHOWCASE`); everywhere else the page stays IPTVnator's, with its
++ * featured title. Called in the page's injection context.
+  */
+ export function createCategoryContentShowcase(
+     catalog: Pick<
+@@ -88,14 +88,15 @@ export function createCategoryContentShowcase(
+     const routeType = sectionOfRoute(
+         inject(ActivatedRoute, { optional: true })
+     );
+-    const showcaseType = computed<'vod' | 'series'>(() =>
+-        (routeType ?? catalog.contentType()) === 'series' ? 'series' : 'vod'
+-    );
+-    /** The app can fill the showcase with this account's titles. */
+-    const fed = computed(
++    const showcaseType = computed<'vod' | 'series' | null>(() => {
++        const type = routeType ?? catalog.contentType();
++        return type === 'vod' || type === 'series' ? type : null;
++    });
++    const mode = computed(
+         () =>
+             loader !== null &&
+             catalog.provider === 'xtream' &&
++            showcaseType() !== null &&
+             !!catalog.playlist()?.id
+     );
+     // Already loaded (the shell warms it once the first page has rendered):
+@@ -104,7 +105,7 @@ export function createCategoryContentShowcase(
+ 
+     // The showcase's code is the home page's: loaded once, on demand.
+     effect(() => {
+-        if (!loader || !fed() || component()) {
++        if (!loader || !mode() || component()) {
+             return;
+         }
+         untracked(() =>
+@@ -122,7 +123,11 @@ export function createCategoryContentShowcase(
+     // as the page is created (V): the router destroys the page left and
+     // creates this one with no detection between, so the shell's column,
+     // kept, is not built twice at each tab (a plain one, then ours again).
+-    untracked(() => layout.active.set(true));
++    untracked(() => layout.active.set(mode()));
++    effect(() => {
++        const active = mode();
++        untracked(() => layout.active.set(active));
++    });
+     effect((onCleanup) => {
+         const lead = page.showcaseLead()?.nativeElement;
+         if (!lead || typeof ResizeObserver === 'undefined') {
+@@ -140,8 +145,9 @@ export function createCategoryContentShowcase(
+     // read from the header itself (`catalog-header-line.ts`).
+     effect((onCleanup) => {
+         const lead = page.showcaseLead()?.nativeElement;
+-        if (lead) {
+-            onCleanup(watchCatalogHeaderLine(lead, showcaseType()));
++        const type = showcaseType();
++        if (lead && type) {
++            onCleanup(watchCatalogHeaderLine(lead, type));
+         }
+     });
+     // C276 a: with no showcase at its top (a search, the showcase loading),
+@@ -160,8 +166,9 @@ export function createCategoryContentShowcase(
+     });
+ 
+     return {
++        mode,
+         /** The showcase leaves during a search, as the old one did (D558). */
+-        visible: computed(() => fed() && !page.searchTerm().trim()),
++        visible: computed(() => mode() && !page.searchTerm().trim()),
+         component: component.asReadonly(),
+         /**
+          * The star on each card of the showcase grid (C68 A, Hugo, 18 Nov
+@@ -172,7 +179,9 @@ export function createCategoryContentShowcase(
+         /** The bookmark beside it (idea 122), made the same way. */
+         titleLists: catalog.createTitleLists?.() ?? null,
+         /** Grid or list, kept for Films and Series apart (C61 2 B). */
+-        catalogView: createCatalogViewOptions(showcaseType),
++        catalogView: createCatalogViewOptions(
++            computed(() => (mode() ? showcaseType() : null))
++        ),
+         /** The four cover sizes, the setting Settings shows (C61 2 B). */
+         coverSizes: createCatalogCoverSizes(),
+         /** The account the cards' closing country is compared with (D798). */
+@@ -185,7 +194,7 @@ export function createCategoryContentShowcase(
+         ),
+         inputs: computed<CatalogShowcaseInputs>(() => ({
+             playlistId: String(catalog.playlist()?.id ?? ''),
+-            contentType: showcaseType(),
++            contentType: showcaseType() ?? 'vod',
+             // An account just added fills the database while Films opens,
+             // and a category hidden takes its films out: each new list of
+             // the account's titles tells the showcase to look again.
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html
+index eb6214fe4c..343af1d453 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html
+@@ -7,19 +7,35 @@
+             "
+         />
+     } @else {
+-        <div class="category-content-layout category-content-layout--showcase">
+-            <!-- The header scrolls in the grid's box, under the showcase and
+-                 the page title, and stays under the bar. An error or a
+-                 filter's state stands in the cards' place: the page keeps its
+-                 lead and header above it, in the layout's own scrolling box. -->
+-            @if (
+-                contentError() ||
+-                watchFilter.pending() ||
+-                watchFilter.error() ||
+-                watchFilter.empty()
+-            ) {
+-                <ng-container *ngTemplateOutlet="catalogLead" />
++        <div
++            class="category-content-layout"
++            [class.category-content-layout--showcase]="showcase.mode()"
++        >
++            <!-- The old Aurora's Films (showcaseMode): the header scrolls in
++                 the grid's box, under the showcase and the page title, and
++                 stays under the bar; anywhere else, above the grid. -->
++            @let headerInGrid =
++                showcase.mode() &&
++                !contentError() &&
++                !watchFilter.pending() &&
++                !(watchFilter.error() || watchFilter.empty());
++            @if (!headerInGrid) {
++                @if (showcase.mode()) {
++                    <!-- A filter's state stands in the cards' place: the
++                         page keeps the old one's lead and header above it,
++                         in the layout's own scrolling box. -->
++                    <ng-container *ngTemplateOutlet="catalogLead" />
++                } @else {
++                    <ng-container *ngTemplateOutlet="catalogHeader" />
++                    <ng-container *ngTemplateOutlet="platformRow" />
++                }
+             }
++            <!-- Idea 65: « Netflix », « Disney+ »… under the page's title. -->
++            <ng-template #platformRow>
++                @if (catalog.platforms; as platforms) {
++                    <app-catalog-platforms [platforms]="platforms" />
++                }
++            </ng-template>
+             <!-- The old Films page, top to bottom: the showcase (gone during
+                  a search, D558), the page title, then the header beside the
+                  categories. -->
+@@ -77,17 +93,20 @@
+                     <h1 class="catalog-page-title">
+                         {{ showcase.titleKey() | translate }}
+                     </h1>
+-                    <!-- Idea 65: « Netflix », « Disney+ »… under the title. -->
+-                    @if (catalog.platforms; as platforms) {
+-                        <app-catalog-platforms [platforms]="platforms" />
+-                    }
++                    <ng-container *ngTemplateOutlet="platformRow" />
+                 </div>
+                 <div class="catalog-showcase-header">
+                     <ng-container *ngTemplateOutlet="catalogHeader" />
+                 </div>
+             </ng-template>
+             <ng-template #catalogHeader>
+-                <div class="category-content-header catalog-toolbar">
++                <div
++                    class="category-content-header"
++                    [class.catalog-toolbar]="showcase.mode()"
++                    [class.category-content-header--list-search]="
++                        listSearch !== null
++                    "
++                >
+                     <!-- The old Aurora's toolbar (films.md § 2.2, T7a F4):
+                          its search of the list first (C61 1 B), the sort
+                          list, "Refresh", "Categories", "Hide watched", the
+@@ -123,7 +142,7 @@
+                          field and the tools, as its mock. The workspace lends
+                          them there only: the PC draws none. « Catégories (N) »
+                          opens the box at once, as the PC's button below. -->
+-                    @if (toolbar.categories(); as cats) {
++                    @if (showcase.mode() && toolbar.categories(); as cats) {
+                         <div
+                             class="catalog-category-pills"
+                             data-test-id="catalog-category-pills"
+@@ -204,95 +223,97 @@
+                             />
+                         }
+                     }
+-                    <!-- The tools in one box: on the PC it draws no box
++                    @if (showcase.mode()) {
++                        <!-- The tools in one box: on the PC it draws no box
+                              of its own (`display: contents`), so the row stays
+                              as it was; on a phone held upright, one row of
+                              pills that slides sideways, as its mock
+                              (`category-showcase-phone.scss`). -->
+-                    <div
+-                        class="catalog-toolbar__tools"
+-                        data-test-id="catalog-toolbar-tools"
+-                    >
+-                        <ng-container *ngTemplateOutlet="sortLists" />
+-                        <!-- On a phone held upright, the two lists as
++                        <div
++                            class="catalog-toolbar__tools"
++                            data-test-id="catalog-toolbar-tools"
++                        >
++                            <ng-container *ngTemplateOutlet="sortLists" />
++                            <!-- On a phone held upright, the two lists as
+                                  pills that open their sheet from the bottom
+                                  (T-FEUILLES-OUTILS, `catalog-phone-sheets.ts`);
+                                  hidden on the PC, which keeps its lists. -->
+-                        @if (canSortContent()) {
+-                            @let sortKey = phoneSheets.sortLabelKey();
+-                            <button
+-                                type="button"
+-                                class="catalog-toolbar__button catalog-phone-menu"
+-                                data-test-id="catalog-sort-pill"
+-                                aria-haspopup="dialog"
+-                                [attr.aria-label]="
+-                                    'WORKSPACE.SHOWCASE_TOOLBAR.SORT_PILL'
+-                                        | translate
+-                                            : { value: sortKey | translate }
+-                                "
+-                                (click)="phoneSheets.openSort()"
+-                            >
+-                                <mat-icon aria-hidden="true" svgIcon="sort" />
+-                                <span>{{ sortKey | translate }}</span>
+-                                <mat-icon
+-                                    class="catalog-phone-menu__chevron"
+-                                    aria-hidden="true"
+-                                    svgIcon="expand_more"
+-                                />
+-                            </button>
+-                        }
+-                        @if (watchFilter.canFilter()) {
+-                            @let watchKey = phoneSheets.watchLabelKey();
+-                            <button
+-                                type="button"
+-                                class="catalog-toolbar__button catalog-phone-menu"
+-                                data-test-id="catalog-watch-pill"
+-                                aria-haspopup="dialog"
+-                                [class.is-on]="watchFilter.active()"
+-                                [attr.aria-label]="
+-                                    'WORKSPACE.SHOWCASE_TOOLBAR.WATCH_PILL'
+-                                        | translate
+-                                            : {
+-                                                  value: watchKey | translate,
+-                                              }
+-                                "
+-                                (click)="phoneSheets.openWatch()"
+-                            >
+-                                <mat-icon
+-                                    aria-hidden="true"
+-                                    svgIcon="visibility"
+-                                />
+-                                <span>{{ watchKey | translate }}</span>
+-                                <mat-icon
+-                                    class="catalog-phone-menu__chevron"
+-                                    aria-hidden="true"
+-                                    svgIcon="expand_more"
+-                                />
+-                            </button>
+-                        }
+-                        @if (phoneSheets.platformLabelKey(); as nameKey) {
+-                            <button
+-                                type="button"
+-                                class="catalog-toolbar__button catalog-phone-menu"
+-                                data-test-id="catalog-platform-pill"
+-                                aria-haspopup="dialog"
+-                                [class.is-on]="
+-                                    catalog.platforms?.chosen() !== null
+-                                "
+-                                (click)="phoneSheets.openPlatform()"
+-                            >
+-                                <mat-icon aria-hidden="true" svgIcon="tv" />
+-                                <span>{{ nameKey | translate }}</span>
+-                                <mat-icon
+-                                    class="catalog-phone-menu__chevron"
+-                                    aria-hidden="true"
+-                                    svgIcon="expand_more"
+-                                />
+-                            </button>
+-                        }
+-                        <!-- A Stalker portal has neither: its lists are read as
+-                                 they are shown, its categories are not managed. -->
+-                        @if (catalog.provider === 'xtream') {
++                            @if (canSortContent()) {
++                                @let sortKey = phoneSheets.sortLabelKey();
++                                <button
++                                    type="button"
++                                    class="catalog-toolbar__button catalog-phone-menu"
++                                    data-test-id="catalog-sort-pill"
++                                    aria-haspopup="dialog"
++                                    [attr.aria-label]="
++                                        'WORKSPACE.SHOWCASE_TOOLBAR.SORT_PILL'
++                                            | translate
++                                                : { value: sortKey | translate }
++                                    "
++                                    (click)="phoneSheets.openSort()"
++                                >
++                                    <mat-icon
++                                        aria-hidden="true"
++                                        svgIcon="sort"
++                                    />
++                                    <span>{{ sortKey | translate }}</span>
++                                    <mat-icon
++                                        class="catalog-phone-menu__chevron"
++                                        aria-hidden="true"
++                                        svgIcon="expand_more"
++                                    />
++                                </button>
++                            }
++                            @if (watchFilter.canFilter()) {
++                                @let watchKey = phoneSheets.watchLabelKey();
++                                <button
++                                    type="button"
++                                    class="catalog-toolbar__button catalog-phone-menu"
++                                    data-test-id="catalog-watch-pill"
++                                    aria-haspopup="dialog"
++                                    [class.is-on]="watchFilter.active()"
++                                    [attr.aria-label]="
++                                        'WORKSPACE.SHOWCASE_TOOLBAR.WATCH_PILL'
++                                            | translate
++                                                : {
++                                                      value:
++                                                          watchKey | translate,
++                                                  }
++                                    "
++                                    (click)="phoneSheets.openWatch()"
++                                >
++                                    <mat-icon
++                                        aria-hidden="true"
++                                        svgIcon="visibility"
++                                    />
++                                    <span>{{ watchKey | translate }}</span>
++                                    <mat-icon
++                                        class="catalog-phone-menu__chevron"
++                                        aria-hidden="true"
++                                        svgIcon="expand_more"
++                                    />
++                                </button>
++                            }
++                            @if (phoneSheets.platformLabelKey(); as nameKey) {
++                                <button
++                                    type="button"
++                                    class="catalog-toolbar__button catalog-phone-menu"
++                                    data-test-id="catalog-platform-pill"
++                                    aria-haspopup="dialog"
++                                    [class.is-on]="
++                                        catalog.platforms?.chosen() !== null
++                                    "
++                                    (click)="phoneSheets.openPlatform()"
++                                >
++                                    <mat-icon aria-hidden="true" svgIcon="tv" />
++                                    <span>{{ nameKey | translate }}</span>
++                                    <mat-icon
++                                        class="catalog-phone-menu__chevron"
++                                        aria-hidden="true"
++                                        svgIcon="expand_more"
++                                    />
++                                </button>
++                            }
+                             <button
+                                 type="button"
+                                 class="catalog-toolbar__button"
+@@ -351,182 +372,167 @@
+                                     }}</span>
+                                 }
+                             </button>
+-                        }
+-                        <!-- The old grid / list pill (C61 2 B; films.md
++                            <!-- The old grid / list pill (C61 2 B; films.md
+                              § 2.2 point 5), kept for Films and Series apart. -->
+-                        @let catalogView = showcase.catalogView.view();
+-                        <div
+-                            class="catalog-toolbar__views"
+-                            role="group"
+-                            data-test-id="catalog-view-toggle"
+-                        >
+-                            <button
+-                                type="button"
+-                                data-test-id="catalog-view-grid"
+-                                [class.is-on]="catalogView === 'grid'"
+-                                [attr.aria-pressed]="catalogView === 'grid'"
+-                                [attr.aria-label]="
+-                                    'WORKSPACE.SHOWCASE_TOOLBAR.VIEW_GRID'
+-                                        | translate
+-                                "
+-                                (click)="showcase.catalogView.setView('grid')"
+-                            >
+-                                <mat-icon aria-hidden="true" svgIcon="movie" />
+-                            </button>
+-                            <button
+-                                type="button"
+-                                data-test-id="catalog-view-list"
+-                                [class.is-on]="catalogView === 'list'"
+-                                [attr.aria-pressed]="catalogView === 'list'"
+-                                [attr.aria-label]="
+-                                    'WORKSPACE.SHOWCASE_TOOLBAR.VIEW_LIST'
+-                                        | translate
+-                                "
+-                                (click)="showcase.catalogView.setView('list')"
+-                            >
+-                                <mat-icon
+-                                    aria-hidden="true"
+-                                    svgIcon="playlist_play"
+-                                />
+-                            </button>
+-                        </div>
+-                        @if (catalogView === 'grid') {
+-                            <!-- The old size pill (C61 2 B; films.md § 2.2
+-                                 point 6), hidden in the list view: the
+-                                 cover-size setting Settings shows. -->
+-                            @let coverSize = showcase.coverSizes.current();
++                            @let catalogView = showcase.catalogView.view();
+                             <div
+-                                class="catalog-toolbar__views catalog-toolbar__sizes"
++                                class="catalog-toolbar__views"
+                                 role="group"
+-                                data-test-id="catalog-size-toggle"
+-                                [attr.aria-label]="
+-                                    'WORKSPACE.SHOWCASE_TOOLBAR.SIZES'
+-                                        | translate
+-                                "
++                                data-test-id="catalog-view-toggle"
+                             >
+-                                @for (
+-                                    size of showcase.coverSizes.options;
+-                                    track size.value
+-                                ) {
+-                                    <button
+-                                        type="button"
+-                                        [attr.data-test-id]="
+-                                            'catalog-size-' + size.value
+-                                        "
+-                                        [class.is-on]="coverSize === size.value"
+-                                        [attr.aria-pressed]="
+-                                            coverSize === size.value
+-                                        "
+-                                        [attr.aria-label]="
+-                                            size.labelKey | translate
+-                                        "
+-                                        [matTooltip]="size.labelKey | translate"
+-                                        (click)="setCoverSize(size.value)"
+-                                    >
+-                                        <span
+-                                            class="catalog-toolbar__cover"
+-                                            aria-hidden="true"
+-                                            [style.height.px]="size.height"
+-                                            [style.width.px]="size.width"
+-                                        ></span>
+-                                    </button>
+-                                }
++                                <button
++                                    type="button"
++                                    data-test-id="catalog-view-grid"
++                                    [class.is-on]="catalogView === 'grid'"
++                                    [attr.aria-pressed]="catalogView === 'grid'"
++                                    [attr.aria-label]="
++                                        'WORKSPACE.SHOWCASE_TOOLBAR.VIEW_GRID'
++                                            | translate
++                                    "
++                                    (click)="
++                                        showcase.catalogView.setView('grid')
++                                    "
++                                >
++                                    <mat-icon
++                                        aria-hidden="true"
++                                        svgIcon="movie"
++                                    />
++                                </button>
++                                <button
++                                    type="button"
++                                    data-test-id="catalog-view-list"
++                                    [class.is-on]="catalogView === 'list'"
++                                    [attr.aria-pressed]="catalogView === 'list'"
++                                    [attr.aria-label]="
++                                        'WORKSPACE.SHOWCASE_TOOLBAR.VIEW_LIST'
++                                            | translate
++                                    "
++                                    (click)="
++                                        showcase.catalogView.setView('list')
++                                    "
++                                >
++                                    <mat-icon
++                                        aria-hidden="true"
++                                        svgIcon="playlist_play"
++                                    />
++                                </button>
+                             </div>
+-                        }
+-                        <!-- No « Masquer les vus » any more, in Films, Series
++                            @if (catalogView === 'grid') {
++                                <!-- The old size pill (C61 2 B; films.md § 2.2
++                                 point 6), hidden in the list view: the
++                                 cover-size setting Settings shows. -->
++                                @let coverSize = showcase.coverSizes.current();
++                                <div
++                                    class="catalog-toolbar__views catalog-toolbar__sizes"
++                                    role="group"
++                                    data-test-id="catalog-size-toggle"
++                                    [attr.aria-label]="
++                                        'WORKSPACE.SHOWCASE_TOOLBAR.SIZES'
++                                            | translate
++                                    "
++                                >
++                                    @for (
++                                        size of showcase.coverSizes.options;
++                                        track size.value
++                                    ) {
++                                        <button
++                                            type="button"
++                                            [attr.data-test-id]="
++                                                'catalog-size-' + size.value
++                                            "
++                                            [class.is-on]="
++                                                coverSize === size.value
++                                            "
++                                            [attr.aria-pressed]="
++                                                coverSize === size.value
++                                            "
++                                            [attr.aria-label]="
++                                                size.labelKey | translate
++                                            "
++                                            [matTooltip]="
++                                                size.labelKey | translate
++                                            "
++                                            (click)="setCoverSize(size.value)"
++                                        >
++                                            <span
++                                                class="catalog-toolbar__cover"
++                                                aria-hidden="true"
++                                                [style.height.px]="size.height"
++                                                [style.width.px]="size.width"
++                                            ></span>
++                                        </button>
++                                    }
++                                </div>
++                            }
++                            <!-- No « Masquer les vus » any more, in Films, Series
+                              or anywhere (Hugo, 29 Nov 2026 at 03:05): a
+                              finished title stays, its « Vu » badge says it. -->
+-                        <!-- The old « Sans doublons » (C61 2 B; films.md
++                            <!-- The old « Sans doublons » (C61 2 B; films.md
+                              § 2.2 point 9): each title once. -->
+-                        @let merge = catalog.mergeDuplicates;
+-                        @if (merge && merge.supported()) {
+-                            <button
+-                                type="button"
+-                                class="catalog-toolbar__button"
+-                                data-test-id="catalog-merge-duplicates"
+-                                [class.is-on]="merge.enabled()"
+-                                [attr.aria-pressed]="merge.enabled()"
+-                                (click)="merge.setEnabled(!merge.enabled())"
+-                                [matTooltip]="
+-                                    'WORKSPACE.SHOWCASE_TOOLBAR.MERGE_DUPLICATES_TOOLTIP'
+-                                        | translate
+-                                "
+-                            >
+-                                <mat-icon
+-                                    aria-hidden="true"
+-                                    svgIcon="folder_sync"
+-                                />
+-                                <span>{{
+-                                    'WORKSPACE.SHOWCASE_TOOLBAR.MERGE_DUPLICATES'
+-                                        | translate
+-                                }}</span>
+-                            </button>
+-                        }
+-                        <!-- The old ghost chip (C73 B; films.md § 2.2 point
++                            @let merge = catalog.mergeDuplicates;
++                            @if (merge && merge.supported()) {
++                                <button
++                                    type="button"
++                                    class="catalog-toolbar__button"
++                                    data-test-id="catalog-merge-duplicates"
++                                    [class.is-on]="merge.enabled()"
++                                    [attr.aria-pressed]="merge.enabled()"
++                                    (click)="merge.setEnabled(!merge.enabled())"
++                                    [matTooltip]="
++                                        'WORKSPACE.SHOWCASE_TOOLBAR.MERGE_DUPLICATES_TOOLTIP'
++                                            | translate
++                                    "
++                                >
++                                    <mat-icon
++                                        aria-hidden="true"
++                                        svgIcon="folder_sync"
++                                    />
++                                    <span>{{
++                                        'WORKSPACE.SHOWCASE_TOOLBAR.MERGE_DUPLICATES'
++                                            | translate
++                                    }}</span>
++                                </button>
++                            }
++                            <!-- The old ghost chip (C73 B; films.md § 2.2 point
+                              10): the titles hidden one by one, shown again. -->
+-                        @let hiddenTitles = catalog.hiddenTitles;
+-                        @if (
+-                            hiddenTitles &&
+-                            hiddenTitles.supported() &&
+-                            hiddenTitles.count() > 0
+-                        ) {
+-                            <button
+-                                type="button"
+-                                class="catalog-toolbar__button catalog-toolbar__chip"
+-                                data-test-id="catalog-hidden-titles"
+-                                (click)="hiddenTitles.unhideShown()"
+-                                [matTooltip]="
+-                                    'WORKSPACE.SHOWCASE_TOOLBAR.HIDDEN_TITLES_TOOLTIP'
+-                                        | translate
+-                                "
+-                            >
+-                                <mat-icon
+-                                    aria-hidden="true"
+-                                    svgIcon="wifi_off"
+-                                />
+-                                <span>{{
+-                                    'WORKSPACE.SHOWCASE_TOOLBAR.HIDDEN_TITLES'
+-                                        | translate
+-                                            : {
+-                                                  count: hiddenTitles.count(),
+-                                              }
+-                                }}</span>
+-                            </button>
+-                        }
+-                    </div>
+-                    <!-- Stalker's watch history, read apart from its titles: on
+-                         the toolbar's own row, so nothing below moves as it
+-                         comes and goes, and the bar never covers it. -->
+-                    @if (positionsLoad.error()) {
+-                        <div
+-                            class="catalog-progress-notice"
+-                            role="alert"
+-                            [attr.aria-busy]="positionsLoad.retrying()"
+-                        >
+-                            <span>{{
+-                                'WORKSPACE.REFINE_HIDE_WATCHED_ERROR'
+-                                    | translate
+-                            }}</span>
+-                            <button
+-                                type="button"
+-                                class="catalog-toolbar__button"
+-                                [disabled]="positionsLoad.retrying()"
+-                                (click)="positionsLoad.retry()"
+-                            >
+-                                {{ 'RETRY' | translate }}
+-                            </button>
+-                        </div>
+-                    } @else if (
+-                        positionsLoad.supported() && positionsLoad.loading()
+-                    ) {
+-                        <div class="catalog-progress-notice" role="status">
+-                            {{ 'WORKSPACE.REFINE_WATCH_LOADING' | translate }}
++                            @let hiddenTitles = catalog.hiddenTitles;
++                            @if (
++                                hiddenTitles &&
++                                hiddenTitles.supported() &&
++                                hiddenTitles.count() > 0
++                            ) {
++                                <button
++                                    type="button"
++                                    class="catalog-toolbar__button catalog-toolbar__chip"
++                                    data-test-id="catalog-hidden-titles"
++                                    (click)="hiddenTitles.unhideShown()"
++                                    [matTooltip]="
++                                        'WORKSPACE.SHOWCASE_TOOLBAR.HIDDEN_TITLES_TOOLTIP'
++                                            | translate
++                                    "
++                                >
++                                    <mat-icon
++                                        aria-hidden="true"
++                                        svgIcon="wifi_off"
++                                    />
++                                    <span>{{
++                                        'WORKSPACE.SHOWCASE_TOOLBAR.HIDDEN_TITLES'
++                                            | translate
++                                                : {
++                                                      count: hiddenTitles.count(),
++                                                  }
++                                    }}</span>
++                                </button>
++                            }
+                         </div>
+                     }
+                     <div class="category-meta">
+                         <!-- The showcase's page title names the list: this
+                              one stays for screen readers. -->
+-                        <h2 class="category-title visually-hidden">
++                        <h2
++                            class="category-title"
++                            [class.visually-hidden]="showcase.mode()"
++                        >
+                             {{
+                                 selectedCategoryTitle() ??
+                                     ('PORTALS.ALL_ITEMS' | translate)
+@@ -536,13 +542,18 @@
+                             class="category-subtitle"
+                             role="status"
+                             aria-atomic="true"
+-                            data-test-id="catalog-result-count"
++                            [attr.data-test-id]="
++                                showcase.mode() ? 'catalog-result-count' : null
++                            "
+                         >
+-                            @let subtitle = toolbar.count();
++                            @let subtitle =
++                                showcase.mode()
++                                    ? toolbar.count()
++                                    : categoryItemSubtitle();
+                             {{ subtitle.key | translate: subtitle.params }}
+                             <!-- With the phone's pills, its mock names the
+                                  list after the count: « · Tout ». -->
+-                            @if (toolbar.categories()) {
++                            @if (showcase.mode() && toolbar.categories()) {
+                                 <span data-test-id="catalog-result-scope"
+                                     >·
+                                     {{
+@@ -554,6 +565,21 @@
+                             }
+                         </div>
+                     </div>
++                    <!-- Affiner is gone (C170 a, Hugo, 28 Nov 2026 at 21:35
++                         and 21:44): outside the showcase (Stalker, or an
++                         account notice above), the toolbar's own lists
++                         where its button was. -->
++                    @if (
++                        !showcase.mode() &&
++                        (canSortContent() || watchFilter.canFilter())
++                    ) {
++                        <div
++                            class="catalog-header-controls"
++                            data-test-id="catalog-header-controls"
++                        >
++                            <ng-container *ngTemplateOutlet="sortLists" />
++                        </div>
++                    }
+                 </div>
+             </ng-template>
+             <!-- The old sort list (films.md § 2.2), and beside it the watch
+@@ -608,6 +634,29 @@
+                     </select>
+                 }
+             </ng-template>
++            @if (positionsLoad.error()) {
++                <div
++                    class="catalog-progress-notice"
++                    role="alert"
++                    [attr.aria-busy]="positionsLoad.retrying()"
++                >
++                    <span>{{
++                        'WORKSPACE.REFINE_HIDE_WATCHED_ERROR' | translate
++                    }}</span>
++                    <button
++                        type="button"
++                        mat-button
++                        [disabled]="positionsLoad.retrying()"
++                        (click)="positionsLoad.retry()"
++                    >
++                        {{ 'RETRY' | translate }}
++                    </button>
++                </div>
++            } @else if (positionsLoad.supported() && positionsLoad.loading()) {
++                <div class="catalog-progress-notice" role="status">
++                    {{ 'WORKSPACE.REFINE_WATCH_LOADING' | translate }}
++                </div>
++            }
+             @if (contentError()) {
+                 <section class="catalog-load-error" role="alert">
+                     <app-playlist-error-view
+@@ -708,14 +757,26 @@
+                     "
+                     [searchTerm]="searchTerm()"
+                     [type]="contentType() ?? ''"
+-                    class="category-content-grid--showcase"
+-                    [class.category-content-grid--ended]="!infiniteHasMore()"
+-                    [auroraCards]="true"
+-                    [nearRows]="true"
+-                    [listRows]="showcase.catalogView.view() === 'list'"
+-                    [favoriteIds]="showcase.favorites?.ids() ?? null"
++                    [class.category-content-grid--showcase]="headerInGrid"
++                    [class.category-content-grid--ended]="
++                        headerInGrid && !infiniteHasMore()
++                    "
++                    [auroraCards]="headerInGrid"
++                    [nearRows]="headerInGrid"
++                    [listRows]="
++                        headerInGrid && showcase.catalogView.view() === 'list'
++                    "
++                    [favoriteIds]="
++                        headerInGrid
++                            ? (showcase.favorites?.ids() ?? null)
++                            : null
++                    "
+                     (favoriteToggled)="showcase.favorites?.toggle($event)"
+-                    [listedIds]="showcase.titleLists?.ids() ?? null"
++                    [listedIds]="
++                        headerInGrid
++                            ? (showcase.titleLists?.ids() ?? null)
++                            : null
++                    "
+                     (listRequested)="showcase.titleLists?.mark($event)"
+                     (cardMenuRequested)="cardMenu.open($event)"
+                     [seenHintKey]="
+@@ -723,18 +784,39 @@
+                             ? 'WORKSPACE.SEEN_BADGE.HINT_MENU'
+                             : 'WORKSPACE.SEEN_BADGE.HINT'
+                     "
+-                    [countryScope]="showcase.country.scope()"
++                    [countryScope]="
++                        headerInGrid ? showcase.country.scope() : null
++                    "
+                     [countryLanguage]="showcase.country.language()"
+                     [categoryNames]="catalog.categoryNames?.() ?? null"
+                     [openedIds]="catalog.openedIds?.() ?? null"
+-                    [emptyTemplate]="emptyList"
++                    [emptyTemplate]="
++                        headerInGrid || catalog.platforms?.chosen()
++                            ? emptyList
++                            : null
++                    "
+                 >
+-                    <!-- One projected root that adds no element: the lead and
+-                         the header stay the grid's own children, so the header
+-                         sticks as long as the grid scrolls. -->
+-                    <ng-container ngProjectAs="[gridListLead]">
+-                        <ng-container *ngTemplateOutlet="catalogLead" />
+-                    </ng-container>
++                    @if (headerInGrid) {
++                        <!-- One projected root that adds no element: the
++                             lead and the header stay the grid's own
++                             children, so the header sticks as long as the
++                             grid scrolls. -->
++                        <ng-container ngProjectAs="[gridListLead]">
++                            <ng-container *ngTemplateOutlet="catalogLead" />
++                        </ng-container>
++                    } @else if (showFeatured()) {
++                        <app-catalog-featured
++                            gridListLead
++                            [featured]="featured()"
++                            (opened)="onFeaturedOpened($event)"
++                            (prefetch)="
++                                catalog.prefetchItem?.(
++                                    $event.item,
++                                    $event.urgent
++                                )
++                            "
++                        />
++                    }
+                 </app-grid-list>
+                 <ng-template #emptyList>
+                     <app-catalog-empty-list [term]="searchTerm()" />
+@@ -744,8 +826,8 @@
+                 <app-catalog-card-menu
+                     #cardMenu
+                     [hiddenTitles]="catalog.hiddenTitles"
+-                    [favorites]="showcase.favorites"
+-                    [titleLists]="showcase.titleLists"
++                    [favorites]="headerInGrid ? showcase.favorites : null"
++                    [titleLists]="headerInGrid ? showcase.titleLists : null"
+                     [actions]="cardActions"
+                     (opened)="onItemClick($event)"
+                     (downloadRequested)="onCardDownload($event)"
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.scss b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.scss
+index d5e955fda1..243cea1999 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.scss
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.scss
+@@ -62,16 +62,28 @@
+ // ─── Sticky header bar — styled like a widget header ─────────────────────────
+ .category-content-header {
+     @include panel.standard-panel-header($sticky: true);
++    display: grid;
++    grid-template-columns: minmax(0, 1fr) auto;
++    grid-template-areas: 'meta controls';
++    align-items: center;
++    justify-content: stretch;
++    gap: 8px 12px;
+ }
+ 
+ // ─── Category meta (title + subtitle) ────────────────────────────────────────
+ .category-meta {
+     @include panel.standard-panel-meta();
++    grid-area: meta;
+     flex-direction: column;
+     align-items: flex-start;
+     gap: 2px;
+ }
+ 
++.category-title {
++    @include panel.standard-panel-title();
++    max-width: 100%;
++}
++
+ .category-subtitle {
+     @include panel.standard-panel-subtitle();
+     padding: 0;
+@@ -80,6 +92,49 @@
+     background: transparent;
+ }
+ 
++// ─── The header's lists (C170 a) — outside the showcase, where Affiner was ───
++// The toolbar's own sort list and watch status (`#sortLists`), at the
++// header's end, 8px apart; under the title once the pane is narrow.
++.catalog-header-controls {
++    grid-area: controls;
++    justify-self: end;
++    display: flex;
++    flex-wrap: wrap;
++    align-items: center;
++    justify-content: flex-end;
++    gap: 8px;
++    min-width: 0;
++    app-region: no-drag;
++}
++
++// Keep the title and controls together in medium and wide panes. Only a
++// genuinely narrow pane needs a second toolbar row; long titles can ellipsize.
++@container category-content (max-width: 640px) {
++    .category-content-header {
++        grid-template-columns: minmax(0, 1fr) auto;
++        grid-template-areas:
++            'meta meta'
++            'controls controls';
++        padding: 8px 16px;
++        min-height: unset;
++    }
++
++    .category-meta {
++        width: 100%;
++    }
++
++    .catalog-header-controls {
++        justify-self: start;
++        justify-content: flex-start;
++    }
++}
++
++// Idea 65, with no showcase: the platforms stand clear of the header's line.
++// Without a single one (no TMDB), its tag is there but takes no room.
++.category-content-layout > app-catalog-platforms:not(:empty) {
++    margin-top: 12px;
++}
++
+ // ─── Grid scroll area ─────────────────────────────────────────────────────────
+ app-grid-list {
+     flex: 1;
+@@ -93,6 +148,12 @@ app-grid-list {
+ }
+ 
+ @media (max-width: 768px) {
++    .category-meta {
++        flex-direction: column;
++        align-items: flex-start;
++        gap: 4px;
++    }
++
+     app-grid-list {
+         padding: 12px 16px 16px;
+     }
+@@ -133,12 +194,13 @@ app-grid-list {
+     }
+ }
+ 
+-// Stalker's watch history being read, on the toolbar's row; its button is the
+-// toolbar's own.
+ .catalog-progress-notice {
+     display: flex;
+     align-items: center;
+     gap: 8px;
++    padding: 8px 16px;
+     color: var(--app-muted-color);
+-    font-size: 12px;
++    button {
++        app-region: no-drag;
++    }
+ }
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts
+index 4a87697742..a35cb40358 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts
+@@ -34,6 +34,7 @@ import {
+ } from '@iptvnator/portal/shared/util';
+ import { CATALOG_PAGE_PARTS } from './catalog-page-parts';
+ import { CategoryContentViewComponent } from './category-content-view.component';
++import { registerFeaturedCases } from './testing/category-featured.cases';
+ import { registerPositionsLoadCases } from './testing/category-positions-load.cases';
+ import { registerInfiniteScrollCases } from './testing/category-infinite-scroll.cases';
+ import { registerDetailLeaveCases } from './testing/category-detail-leave.cases';
+@@ -249,7 +250,7 @@ describe('CategoryContentViewComponent', () => {
+             .overrideComponent(CategoryContentViewComponent, {
+                 set: {
+                     imports: [
+-                        // The cards' menu (C73 B), the empty list, the platforms.
++                        // The featured title and the cards' menu (C73 B).
+                         CATALOG_PAGE_PARTS,
+                         NgComponentOutlet,
+                         NgTemplateOutlet,
+@@ -314,15 +315,13 @@ describe('CategoryContentViewComponent', () => {
+         );
+     });
+ 
+-    it('titles the every-item grid with the translated label', () => {
+-        catalog.selectedCategoryTitle.set(null);
+-        fixture.detectChanges();
+-
+-        const title = fixture.nativeElement.querySelector(
+-            '.category-title'
+-        ) as HTMLElement | null;
+-
+-        expect(title?.textContent?.trim()).toBe('PORTALS.ALL_ITEMS');
++    registerFeaturedCases({
++        getFixture: () => fixture,
++        getRouter: () => router,
++        catalog,
++        isPaginatedContentLoading,
++        watchStateFilter,
++        queryParamMap$,
+     });
+ 
+     // 5-FILMS-F3: every card had a new object at each page more, and the grid,
+@@ -366,7 +365,11 @@ describe('CategoryContentViewComponent', () => {
+         fixture.detectChanges();
+ 
+         const subtitle = () =>
+-            fixture.componentInstance.categoryItemSubtitle().key;
++            (
++                fixture.nativeElement.querySelector(
++                    '.category-subtitle'
++                ) as HTMLElement | null
++            )?.textContent?.trim();
+ 
+         expect(subtitle()).toBe('WORKSPACE.CONTEXT.ITEM_COUNT_ONE');
+ 
+@@ -434,18 +437,19 @@ describe('CategoryContentViewComponent', () => {
+                 fixture.debugElement
+                     .query(By.directive(MockGridListComponent))
+                     .componentInstance.emptyTemplate() !== null;
++            expect(ownEmptyList()).toBe(false);
+ 
+             buttons()[1].click();
+             expect(choose).toHaveBeenLastCalledWith('netflix');
+-            expect(line()).toBe('WORKSPACE.SHOWCASE_TOOLBAR.RESULTS');
+-            // Nothing of it here: said so by the page's own empty list.
++            expect(line()).toBe('WORKSPACE.CONTEXT.ITEM_COUNT_OTHER');
++            // Nothing of it here: said so without a showcase too.
+             expect(ownEmptyList()).toBe(true);
+             expect(pressed().map(([, on]) => on)).toEqual(['false', 'true']);
+             // Another list: the grid starts from its top.
+             expect(fixture.componentInstance.gridResetKey()).not.toBe(every);
+ 
+             more.set(true);
+-            expect(line()).toBe('WORKSPACE.SHOWCASE_TOOLBAR.RESULTS_MORE');
++            expect(line()).toBe('WORKSPACE.CONTEXT.ITEM_COUNT_MORE');
+             searching.set(true);
+             isPaginatedContentLoading.set(true);
+             expect(line()).toBe('WORKSPACE.PLATFORMS.SEARCHING');
+@@ -499,7 +503,7 @@ describe('CategoryContentViewComponent', () => {
+         fixture.detectChanges();
+ 
+         const controls = fixture.nativeElement.querySelector(
+-            '[data-test-id="catalog-toolbar-tools"]'
++            '[data-test-id="catalog-header-controls"]'
+         ) as HTMLElement | null;
+         expect(
+             Array.from(controls?.querySelectorAll('select') ?? [], (list) =>
+@@ -1150,6 +1154,11 @@ describe('CategoryContentViewComponent', () => {
+             expect(
+                 header.firstElementChild?.matches('.catalog-list-search')
+             ).toBe(true);
++            expect(
++                header.classList.contains(
++                    'category-content-header--list-search'
++                )
++            ).toBe(true);
+             expect(field()?.type).toBe('search');
+             expect(field()?.value).toBe('matrix');
+             expect(field()?.placeholder).toBe(
+@@ -1210,6 +1219,11 @@ describe('CategoryContentViewComponent', () => {
+             fixture.detectChanges();
+ 
+             expect(field()).toBeNull();
++            expect(
++                fixture.nativeElement.querySelector(
++                    '.category-content-header--list-search'
++                )
++            ).toBeNull();
+         });
+     });
+ 
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.ts b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.ts
+index 40809bf099..23310a8e2a 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.ts
+@@ -42,6 +42,8 @@ import {
+     catalogSortSelectLabelKey,
+ } from './catalog-sort-options';
+ 
++import { type CatalogFeaturedSourceItem } from './catalog-featured/catalog-featured';
++import { createCatalogFeaturedTitle } from './catalog-featured/catalog-featured-title';
+ import { CATALOG_PAGE_PARTS } from './catalog-page-parts';
+ import { createCatalogWatchFilter } from './catalog-watch-filter';
+ import { createCatalogPositionsLoad } from './catalog-positions-load';
+@@ -180,6 +182,11 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
+         this.paginatedContent,
+         (item: CategoryContentItem) => this.catalog.getItemProgress(item)
+     );
++    /** Aurora's featured title above the grid ("Films — B"). */
++    private readonly featuredTitle =
++        createCatalogFeaturedTitle<CategoryContentItem>(this);
++    readonly showFeatured = this.featuredTitle.show;
++    readonly featured = this.featuredTitle.title;
+     readonly showcaseLead = viewChild<ElementRef<HTMLElement>>('showcaseLead');
+     readonly titleBarMark = viewChild<ElementRef<HTMLElement>>('titleBarMark');
+     /** The old Aurora's Films page, its showcase heading the grid. */
+@@ -446,6 +453,10 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
+         this.onItemClick(item, withDownloadOnArrival(undefined));
+     }
+ 
++    onFeaturedOpened(item: CatalogFeaturedSourceItem): void {
++        this.onItemClick(item as CategoryContentItem);
++    }
++
+     private gridElement(): HTMLElement | null {
+         return this.host.nativeElement.querySelector(
+             'app-grid-list'
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase.scss b/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase.scss
+index e1f21b7edc..f5302aafbc 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase.scss
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase.scss
+@@ -3,7 +3,7 @@
+ @use '../../../../../../ui/styles/page-scrollbar' as scrollbar;
+ @use './catalog-state' as state;
+ 
+-// ─── The old Aurora's Films ─────────────────────────────────────────────────
++// ─── The old Aurora's Films (showcaseMode) ──────────────────────────────────
+ // One scrolling box, as the old page (`notes/ecrans-ancien/films.md` § 2.1):
+ // the grid, from the window's top under the bar (the shell runs the page
+ // there). The showcase and the title head it edge to edge; the header and the
+@@ -97,6 +97,10 @@
+     // The 16px above the cards are the toolbar's own (`.catalog-toolbar`):
+     // the cards scroll under them, as under the old `.catToolbar`.
+     margin-bottom: 0;
++    // The header's narrow layout follows its own width, right of the
++    // column, not the page's: at 1024px it has under 640px (e2e
++    // `catalog-sort-menus`, "narrow toolbar keeps a separate controls row").
++    container: category-content / inline-size;
+ }
+ 
+ // ─── The old Aurora's Films toolbar (T7a F4) ─────────────────────────────────
+@@ -235,6 +239,29 @@
+     @include toolbar.list-search;
+ }
+ 
++// IPTVnator's header (no showcase: another provider than Xtream, or an app
++// without its loader): the field between the title and the lists, its own row
++// when narrow.
++.category-content-header--list-search:not(.catalog-toolbar) {
++    grid-template-columns: minmax(0, 1fr) minmax(140px, 220px) auto;
++    grid-template-areas: 'meta search controls';
++
++    .catalog-list-search {
++        grid-area: search;
++        max-width: none;
++    }
++}
++
++@container category-content (max-width: 640px) {
++    .category-content-header--list-search:not(.catalog-toolbar) {
++        grid-template-columns: minmax(0, 1fr) auto;
++        grid-template-areas:
++            'meta meta'
++            'search search'
++            'controls controls';
++    }
++}
++
+ @media (min-width: 641px) {
+     app-grid-list.category-content-grid--showcase,
+     .category-content-layout--showcase:not(:has(> app-grid-list)) {
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-featured.cases.ts b/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-featured.cases.ts
+new file mode 100644
+index 0000000000..ad4b09f161
+--- /dev/null
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-featured.cases.ts
+@@ -0,0 +1,185 @@
++import { WritableSignal } from '@angular/core';
++import { ComponentFixture } from '@angular/core/testing';
++import { convertToParamMap, ParamMap } from '@angular/router';
++import { ReplaySubject } from 'rxjs';
++import { PortalWatchStateFilter } from '@iptvnator/portal/shared/util';
++import { CategoryContentViewComponent } from '../category-content-view.component';
++
++/**
++ * The every-item grid: its title, then Aurora's featured title above it
++ * (Films — B, Hugo, 17 Nov 2026, point 8), on the catalog suite's own
++ * fixture: kept apart so the suite stays under the file-length budget.
++ */
++export function registerFeaturedCases({
++    getFixture,
++    getRouter,
++    catalog,
++    isPaginatedContentLoading,
++    watchStateFilter,
++    queryParamMap$,
++}: {
++    getFixture(): ComponentFixture<CategoryContentViewComponent>;
++    getRouter(): { navigate: jest.Mock };
++    catalog: {
++        contentType: WritableSignal<string>;
++        paginatedContent: WritableSignal<unknown[]>;
++        selectedCategoryTitle: WritableSignal<string | null>;
++        selectItem: jest.Mock;
++        supportsWatchStateFilter: boolean;
++    };
++    isPaginatedContentLoading: WritableSignal<boolean>;
++    watchStateFilter: WritableSignal<PortalWatchStateFilter>;
++    queryParamMap$: ReplaySubject<ParamMap> | ReplaySubject<unknown>;
++}) {
++    // IPTVnator's own case for the every-item grid, moved here unchanged and
++    // in the same order: the suite had reached its file-length budget.
++    it('titles the every-item grid with the translated label', () => {
++        catalog.selectedCategoryTitle.set(null);
++        getFixture().detectChanges();
++
++        const title = getFixture().nativeElement.querySelector(
++            '.category-title'
++        ) as HTMLElement | null;
++
++        expect(title?.textContent?.trim()).toBe('PORTALS.ALL_ITEMS');
++    });
++
++    describe("Aurora's featured title above the grid (Films — B)", () => {
++        const featuredBox = () =>
++            getFixture().nativeElement.querySelector(
++                'app-grid-list [data-test-id="catalog-featured"]'
++            ) as HTMLElement | null;
++        const now = Math.floor(Date.now() / 1000);
++
++        beforeEach(() => {
++            catalog.selectedCategoryTitle.set(null);
++            catalog.paginatedContent.set([
++                {
++                    xtream_id: 1,
++                    category_id: 5,
++                    title: 'Old',
++                    cover: 'a.jpg',
++                    added: now - 30 * 86_400,
++                },
++                {
++                    xtream_id: 2,
++                    category_id: 5,
++                    title: 'Dune (2021)',
++                    cover: 'b.jpg',
++                    added: now - 86_400,
++                    rating: '8.1',
++                },
++            ]);
++        });
++
++        afterEach(() => {
++            // The facade stub is shared: the next tests start from an empty page.
++            catalog.paginatedContent.set([]);
++        });
++
++        it('keeps its box while the first page loads, then features the newest title with artwork', () => {
++            const fixture = getFixture();
++            fixture.detectChanges();
++            expect(featuredBox()).not.toBeNull();
++            expect(featuredBox()?.querySelector('h3')).toBeNull();
++
++            isPaginatedContentLoading.set(false);
++            fixture.detectChanges();
++
++            expect(
++                featuredBox()?.querySelector('h3')?.textContent?.trim()
++            ).toBe('Dune (2021)');
++            expect(featuredBox()?.textContent).toContain(
++                'WORKSPACE.DASHBOARD.HERO_RECENTLY_ADDED'
++            );
++            expect(featuredBox()?.textContent).toContain('2021');
++            expect(featuredBox()?.textContent).toContain('8.1');
++            expect(
++                featuredBox()?.querySelector('img')?.getAttribute('src')
++            ).toBe('b.jpg');
++        });
++
++        it('opens the featured title like a click on its card', () => {
++            isPaginatedContentLoading.set(false);
++            catalog.selectItem.mockReturnValue(['5', '2']);
++            getFixture().detectChanges();
++
++            (
++                featuredBox()?.querySelector(
++                    '[data-test-id="catalog-featured-open"]'
++                ) as HTMLButtonElement
++            ).click();
++
++            expect(catalog.selectItem).toHaveBeenCalledWith(
++                expect.objectContaining({ xtream_id: 2 })
++            );
++            expect(getRouter().navigate).toHaveBeenCalledWith(
++                ['5', '2'],
++                expect.objectContaining({ queryParamsHandling: 'preserve' })
++            );
++        });
++
++        // C145 d2: « Détails » pressed asks the provider for the featured
++        // title's sheet at once — the click that opens it comes on release.
++        it('asks the provider for the featured sheet when « Détails » is pressed', () => {
++            isPaginatedContentLoading.set(false);
++            const prefetchItem = jest.fn();
++            Object.assign(catalog, { prefetchItem });
++            try {
++                getFixture().detectChanges();
++                const press = new Event('pointerdown');
++                Object.defineProperty(press, 'button', { value: 0 });
++                Object.defineProperty(press, 'isPrimary', { value: true });
++                featuredBox()
++                    ?.querySelector('[data-test-id="catalog-featured-open"]')
++                    ?.dispatchEvent(press);
++
++                expect(prefetchItem).toHaveBeenCalledWith(
++                    expect.objectContaining({ xtream_id: 2 }),
++                    true
++                );
++                expect(catalog.selectItem).not.toHaveBeenCalled();
++            } finally {
++                delete (catalog as { prefetchItem?: unknown }).prefetchItem;
++            }
++        });
++
++        it('stays out of a category, a search, a refinement, live TV and an empty list', () => {
++            const fixture = getFixture();
++            isPaginatedContentLoading.set(false);
++            // The page's one refinement left (C170 a): the watch status. The
++            // capability is the facade's, read once: set before the render.
++            catalog.supportsWatchStateFilter = true;
++
++            catalog.selectedCategoryTitle.set('Action');
++            fixture.detectChanges();
++            expect(featuredBox()).toBeNull();
++            catalog.selectedCategoryTitle.set(null);
++
++            watchStateFilter.set('unwatched');
++            fixture.detectChanges();
++            expect(featuredBox()).toBeNull();
++            watchStateFilter.set(null);
++            fixture.detectChanges();
++            expect(featuredBox()).not.toBeNull();
++
++            catalog.contentType.set('live');
++            fixture.detectChanges();
++            expect(featuredBox()).toBeNull();
++            catalog.contentType.set('series');
++            fixture.detectChanges();
++            expect(featuredBox()).not.toBeNull();
++
++            catalog.paginatedContent.set([]);
++            fixture.detectChanges();
++            expect(featuredBox()).toBeNull();
++
++            (queryParamMap$ as ReplaySubject<ParamMap>).next(
++                convertToParamMap({ q: 'dune' })
++            );
++            catalog.paginatedContent.set([{ xtream_id: 3, title: 'Dune' }]);
++            fixture.detectChanges();
++            expect(featuredBox()).toBeNull();
++        });
++    });
++}
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-list-back.cases.ts b/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-list-back.cases.ts
+index 71fd953b18..649a51b662 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-list-back.cases.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-list-back.cases.ts
+@@ -62,22 +62,18 @@ export function registerListBackCases({
+         // browser first paints it is the one this render leaves.
+         it('has the list at its place, under its header, in the render that draws it: no frame shows the top first', () => {
+             const scrolls: { to: unknown; line: string }[] = [];
+-            // The page's own header, 97.5px high; jsdom lays nothing out.
+-            jest.spyOn(
+-                Element.prototype,
+-                'getBoundingClientRect'
+-            ).mockImplementation(function (this: Element) {
+-                const height = this.matches('.catalog-showcase-header')
+-                    ? 97.5
+-                    : 0;
+-                return { height } as DOMRect;
+-            });
+-            const scrollTo = jest.fn(function (this: HTMLElement, to: unknown) {
++            const header = document.createElement('div');
++            header.className = 'catalog-showcase-header';
++            header.getBoundingClientRect = () => ({ height: 97.5 }) as DOMRect;
++            const scrollTo = jest.fn((to: unknown) =>
+                 scrolls.push({
+                     to,
+-                    line: this.style.getPropertyValue('--catalog-header-block'),
+-                });
+-            });
++                    line:
++                        header.parentElement?.style.getPropertyValue(
++                            '--catalog-header-block'
++                        ) ?? '',
++                })
++            );
+             Object.defineProperty(HTMLElement.prototype, 'scrollTo', {
+                 configurable: true,
+                 value: scrollTo,
+@@ -85,6 +81,7 @@ export function registerListBackCases({
+             try {
+                 catalog.consumeSavedScrollPosition.mockReturnValue(500);
+                 const back = createInfiniteFixture();
++                (back.nativeElement as HTMLElement).append(header);
+                 back.detectChanges();
+ 
+                 expect(
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-old-page-finish.cases.ts b/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-old-page-finish.cases.ts
+index ff792aa5fa..63e72ae4a5 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-old-page-finish.cases.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-old-page-finish.cases.ts
+@@ -65,6 +65,22 @@ export function registerOldPageFinishCases({
+         ).toBeNull();
+     });
+ 
++    // Right of the categories column the header has less room than the page:
++    // its narrow layout must measure the header itself.
++    it('lays its header out on its own width, not the whole page’s', () => {
++        const styles = readFileSync(
++            resolve(__dirname, '../category-showcase.scss'),
++            'utf8'
++        );
++        const rule =
++            /\n\.catalog-showcase-header \{([\s\S]*?)\n\}/.exec(styles)?.[1] ??
++            '';
++        expect(rule).toMatch(/container: category-content \/ inline-size;/);
++        expect(styles).toMatch(
++            /@container category-content \(max-width: 640px\)/
++        );
++    });
++
+     it('starts the old page’s 16px scrollbar under the bar', () => {
+         const scrollbar = read(
+             '../../../../../../../ui/styles/_page-scrollbar.scss'
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-positions-load.cases.ts b/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-positions-load.cases.ts
+index 48276350df..8507c94c0c 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-positions-load.cases.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-positions-load.cases.ts
+@@ -103,10 +103,6 @@ export function registerPositionsLoadCases({
+             'WORKSPACE.REFINE_WATCH_LOADING'
+         );
+         expect(notice('alert')).toBeNull();
+-        // On the toolbar's row: above the grid, the bar covered it.
+-        expect(
+-            notice('status')?.parentElement?.matches('.catalog-toolbar')
+-        ).toBe(true);
+         loadState.set('ready');
+         fixture.detectChanges();
+         expect(notice('status')).toBeNull();
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-showcase-toolbar.cases.ts b/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-showcase-toolbar.cases.ts
+index 521baeec0c..56e644b46c 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-showcase-toolbar.cases.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-showcase-toolbar.cases.ts
+@@ -281,27 +281,31 @@ export function registerShowcaseToolbarCases({
+             expect(button('catalog-refresh')).not.toBeNull();
+         });
+ 
+-        // Hugo, 30 Dec 2026 at 14:54 (#3306): a Stalker portal has this
+-        // toolbar too. Two buttons could never serve it: not there, rather
+-        // than grey for ever.
+-        it('has all but Refresh and Categories on a Stalker portal', async () => {
++        // Series has the showcase too (T7b): a Stalker portal keeps
++        // IPTVnator's page.
++        it("keeps IPTVnator's header outside the showcase", async () => {
+             catalog.provider = 'stalker';
+             try {
+                 await render();
+-                expect(query('.category-content-header')?.classList).toContain(
+-                    'catalog-toolbar'
+-                );
+-                expect(button('catalog-refresh')).toBeNull();
+-                expect(button('catalog-manage-categories')).toBeNull();
+-                for (const kept of [
+-                    'catalog-sort-select',
+-                    'catalog-view-toggle',
+-                    'catalog-size-toggle',
+-                    'catalog-result-count',
+-                ]) {
+-                    expect(query(`[data-test-id="${kept}"]`)).not.toBeNull();
+-                }
++                const header = query('.category-content-header');
++                expect(header?.classList).not.toContain('catalog-toolbar');
++                // Its header keeps the sort list, where Affiner held it
++                // (C170 a): no chip, no Refine, no « Hide watched ».
++                expect(
++                    query(
++                        '[data-test-id="catalog-header-controls"] [data-test-id="catalog-sort-select"]'
++                    )
++                ).not.toBeNull();
++                expect(query('[data-test-id="catalog-refresh"]')).toBeNull();
++                expect(query('.sort-refinement-chip')).toBeNull();
++                expect(query('.refine-action')).toBeNull();
+                 expect(button('catalog-hide-watched')).toBeNull();
++                expect(query('.category-title')?.classList).not.toContain(
++                    'visually-hidden'
++                );
++                expect(
++                    query('.category-subtitle')?.getAttribute('data-test-id')
++                ).toBeNull();
+             } finally {
+                 catalog.provider = 'xtream';
+             }
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-showcase.cases.ts b/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-showcase.cases.ts
+index 38d0c71933..6f9386ccf3 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-showcase.cases.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-showcase.cases.ts
+@@ -105,7 +105,8 @@ export function registerShowcaseCases({
+         });
+ 
+         beforeEach(() => {
+-            // The every-item grid of a fresh catalogue.
++            // The every-item grid of a fresh catalogue: where IPTVnator features
++            // a title above the cards.
+             catalog.selectedCategoryTitle.set(null);
+             catalog.paginatedContent.set([
+                 {
+@@ -157,6 +158,8 @@ export function registerShowcaseCases({
+                         '.category-content-header'
+                     ).length
+                 ).toBe(1);
++                // The showcase stands in for IPTVnator's featured title.
++                expect(query('[data-test-id="catalog-featured"]')).toBeNull();
+                 expect(loader).toHaveBeenCalledTimes(1);
+                 expect(auroraCards()).toBe(true);
+ 
+@@ -352,32 +355,27 @@ export function registerShowcaseCases({
+                 }
+             });
+ 
+-            // Hugo, 30 Dec 2026 at 14:54 (#3306): the old page left, a
+-            // Stalker portal has this one. Its titles come page by page from
+-            // the portal: nothing to fill a showcase with.
+-            it('is the page of a Stalker portal too, without its showcase', async () => {
+-                catalog.provider = 'stalker';
+-                playlist.set({ id: 'p2' });
++            it("keeps IPTVnator's page for live channels and for Stalker portals", async () => {
++                const layout = TestBed.inject(CatalogShowcaseLayoutService);
++                catalog.contentType.set('live');
+                 await render();
+-                expect(query('.test-showcase')).toBeNull();
+-                // Nor its place: none will come. The top of the title is watched.
+-                expect(query(PLACE)).toBeNull();
+-                expect(query('.catalog-page-title-mark')).not.toBeNull();
+                 expect(
+-                    query(
+-                        '[data-test-id="catalog-showcase-lead"] h1.catalog-page-title'
+-                    )
+-                ).not.toBeNull();
++                    query('[data-test-id="catalog-showcase-lead"]')
++                ).toBeNull();
+                 expect(
+-                    query(
+-                        'app-grid-list > .catalog-showcase-header .category-content-header'
+-                    )
++                    query('.category-content-layout > .category-content-header')
+                 ).not.toBeNull();
++                expect(layout.active()).toBe(false);
++                expect(auroraCards()).toBe(false);
++                expect(emptyTemplate()).toBeNull();
++
++                catalog.contentType.set('vod');
++                catalog.provider = 'stalker';
++                playlist.set({ id: 'p2' });
++                await render();
+                 expect(
+-                    TestBed.inject(CatalogShowcaseLayoutService).active()
+-                ).toBe(true);
+-                expect(auroraCards()).toBe(true);
+-                expect(emptyTemplate()).not.toBeNull();
++                    query('[data-test-id="catalog-showcase-lead"]')
++                ).toBeNull();
+                 expect(loader).not.toHaveBeenCalled();
+             });
+ 
+@@ -440,27 +438,20 @@ export function registerShowcaseCases({
+             });
+         });
+ 
+-        it('opens on its title where nothing can fill a showcase', async () => {
++        it('keeps the featured title above the header where nothing can fill a showcase', async () => {
+             await render();
+-            expect(query('.test-showcase')).toBeNull();
+-            // Nor its place: none will come. The top of the title is watched.
+-            expect(query(PLACE)).toBeNull();
+-            expect(query('.catalog-page-title-mark')).not.toBeNull();
++
++            expect(query('[data-test-id="catalog-showcase-lead"]')).toBeNull();
+             expect(
+-                query(
+-                    '[data-test-id="catalog-showcase-lead"] h1.catalog-page-title'
+-                )
++                query('.category-content-layout > .category-content-header')
+             ).not.toBeNull();
+             expect(
+-                query(
+-                    'app-grid-list > .catalog-showcase-header .category-content-header'
+-                )
++                query('app-grid-list [data-test-id="catalog-featured"]')
+             ).not.toBeNull();
+             expect(TestBed.inject(CatalogShowcaseLayoutService).active()).toBe(
+-                true
++                false
+             );
+-            expect(auroraCards()).toBe(true);
+-            expect(emptyTemplate()).not.toBeNull();
++            expect(auroraCards()).toBe(false);
+         });
+     });
+ }
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/testing/mock-grid-list.test-stubs.ts b/libs/portal/catalog/feature/src/lib/category-content-view/testing/mock-grid-list.test-stubs.ts
+index e079f5050c..8dbcb7153a 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/testing/mock-grid-list.test-stubs.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/testing/mock-grid-list.test-stubs.ts
+@@ -19,7 +19,7 @@ import { GridListComponent } from '@iptvnator/portal/shared/ui';
+     selector: 'app-grid-list',
+     standalone: true,
+     changeDetection: ChangeDetectionStrategy.Eager,
+-    // The real grid's slot for the page's lead and header above its cards.
++    // The real grid's slot for the featured title above its cards.
+     template: '<ng-content select="[gridListLead]" />',
+     providers: [
+         {
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html
+index 17befa5828..b1d73ffdad 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html
+@@ -1,4 +1,4 @@
+-<!-- Scrolls with the grid, above it (the catalog's showcase and title). -->
++<!-- Scrolls with the grid, above it (the catalog's featured title). -->
+ <ng-content select="[gridListLead]" />
+ <div
+     class="grid-list__grid"
+diff --git a/libs/portal/shared/util/src/lib/catalog-showcase.ts b/libs/portal/shared/util/src/lib/catalog-showcase.ts
+index 96b2ff8067..1b81c64dcd 100644
+--- a/libs/portal/shared/util/src/lib/catalog-showcase.ts
++++ b/libs/portal/shared/util/src/lib/catalog-showcase.ts
+@@ -19,7 +19,7 @@ import { SHEET_BAR_BAND, SHEET_UNDER_BAR_MEDIA } from './sheet-under-bar';
+  * portal-shared never depends on the workspace), so the app hands it a loader
+  * here. Lazy, so the showcase's code stays in the home page's chunk and
+  * opening the app loads nothing more. Null where nothing can fill it (the
+- * PWA keeps no catalogue database): the page then opens on its title.
++ * PWA keeps no catalogue database): the page then keeps its featured title.
+  */
+ export interface CatalogShowcaseLoader {
+     (): Promise<Type<unknown>>;

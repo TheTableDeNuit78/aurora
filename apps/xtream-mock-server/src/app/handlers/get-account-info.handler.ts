@@ -42,8 +42,7 @@ export function handleGetAccountInfo(req: Request, res: Response): void {
             ),
             created_at: String(Math.floor(Date.now() / 1000 - 86400 * 365)),
             max_connections: String(scenario.connections?.max ?? 2),
-            allowed_output_formats:
-                req.query['only'] === 'ts' ? ['ts'] : ['m3u8', 'ts', 'rtmp'],
+            allowed_output_formats: ['m3u8', 'ts', 'rtmp'],
         },
         server_info: {
             url: `http://localhost:3211`,

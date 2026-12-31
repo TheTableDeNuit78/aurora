@@ -15,7 +15,10 @@ import {
     xtreamMockServer,
 } from './electron-test-fixtures';
 import { fetchXtreamEpgFixture } from './portal-mock-fixtures';
-import { tsOnly, expectLiveFormatPlaying } from './xtream-live-format.fixture';
+import {
+    configureLiveFormat,
+    expectLiveFormatPlaying,
+} from './xtream-live-format.fixture';
 
 // ---------------------------------------------------------------------------
 // Idea 37 (CHOISIES.md:173-176; Hugo, 22 Nov 2026 at 14:56, C105, then 15:09
@@ -48,7 +51,8 @@ test.describe('Aurora: the network that comes back restarts playback (idea 37)',
         try {
             await page.setViewportSize({ width: 1600, height: 900 });
             // Hugo's player, on the provider's own MPEG-TS.
-            await addXtreamPortal(page, tsOnly(credentials));
+            await configureLiveFormat(page, 'html5', 'ts');
+            await addXtreamPortal(page, credentials);
             await waitForXtreamWorkspaceReady(page);
 
             // The suite runs in English (e2e-english-ui.preload.cjs); Hugo

@@ -1,7 +1,4 @@
-import {
-    dubMayDiffer,
-    spokenLanguage,
-} from '@iptvnator/portal/shared/data-access';
+import { audioDiffersFactually } from '@iptvnator/portal/shared/data-access';
 import {
     playlistDisplayLabel,
     type VodSourceCandidate,
@@ -10,21 +7,19 @@ import {
 /** What a switch tells the user. Lives with the code that builds it. */
 export interface VodMultiSourceSwitchNotice {
     playlistName: string;
-    /** The other copy is in the account that just failed: its name says nothing. */
-    sameAccount: boolean;
-    /** What this copy says it is, « FR · ~720p »; empty when it says nothing. */
-    version: string;
     resumeSeconds: number;
-    /** Each copy says the language it is heard in, and they differ. */
+    /** Both sides state an audio track AS FACT and those facts differ. */
     audioMayDiffer: boolean;
+    quality?: string;
+    container?: string;
 }
 
 /**
  * Builds what the user is told after a switch.
  *
  * A switch is never silent, so this always produces a notice. The dub warning
- * needs a language on BOTH sides (`dubMayDiffer`). A quality read off a name
- * keeps the « ~ » it wears in the list of the sources: a guess.
+ * is deliberately conservative: it fires only when BOTH sides state an audio
+ * track as fact, because warning on a guess would train people to ignore it.
  */
 export function buildSwitchNotice(
     candidate: VodSourceCandidate,
@@ -32,7 +27,6 @@ export function buildSwitchNotice(
     previous: VodSourceCandidate | null | undefined,
     resumeSeconds: number
 ): VodMultiSourceSwitchNotice {
-    const { quality } = resolved;
     return {
         // Safe by construction, not by call site: users routinely name a
         // playlist after the URL they pasted, credentials and all, and this
@@ -41,15 +35,9 @@ export function buildSwitchNotice(
             candidate.playlistName,
             candidate.playlistId
         ),
-        sameAccount: candidate.playlistId === previous?.playlistId,
-        version: [
-            spokenLanguage(resolved)?.toUpperCase(),
-            quality &&
-                `${quality.provenance === 'parsed' ? '~' : ''}${quality.value}`,
-        ]
-            .filter(Boolean)
-            .join(' · '),
         resumeSeconds,
-        audioMayDiffer: dubMayDiffer(previous, resolved),
+        audioMayDiffer: audioDiffersFactually(previous, resolved),
+        quality: resolved.quality?.value,
+        container: resolved.container?.value,
     };
 }

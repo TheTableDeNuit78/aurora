@@ -10,8 +10,8 @@ import { PROVIDER_PIPE_CLASS } from './title-normalization.util';
  * Panels rarely state a spoken language as a fact; what they do instead is
  * prefix stream titles ("EN| Movie") and category names ("EN | Netflix") with
  * a short tag. Everything here is therefore a GUESS by construction: it feeds
- * the browse filter, the copy-row chips and the order the copies take over in
- * when one fails (`vod-source-failover-order.ts`), never a stated fact.
+ * the browse filter and the copy-row chips, and is structurally excluded from
+ * ranking and failover (`factualOnly` never reads it).
  *
  * Three tiers of strictness, matched to each form's noise profile:
  *
@@ -294,8 +294,8 @@ export function unambiguousCategoryLanguage(
  *
  * The stream's own title prefix is the more specific signal and wins; the
  * category-derived language stands in only when the title says nothing. Both
- * are guesses — this feeds the filter select, the copy-row chip and the order
- * of the failover, never a stated fact. A copy heard in French wears « FR » here too, as on its
+ * are guesses — this feeds the filter select and the copy-row chip, never a
+ * ranking decision. A copy heard in French wears « FR » here too, as on its
  * card and its sheet (`isLabelledHeardFrench`, Hugo, 20 Dec 2026 at 01:55:
  * « changer l'étiquette en français ») — the one « N'afficher que le
  * français » hides beside the open film above all (C614 A).

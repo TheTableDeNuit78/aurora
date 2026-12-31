@@ -141,8 +141,6 @@ test.describe("Films as the old Aurora's", () => {
             ).toBeVisible({ timeout: 30_000 });
             await expect(lead.locator('.hero__title').first()).not.toBeEmpty();
             await expect(lead.locator('h1.catalog-page-title')).toBeVisible();
-            // IPTVnator's featured title gives way to it.
-            await expect(page.getByTestId('catalog-featured')).toHaveCount(0);
             // The bar goes clear over it, as on the home page.
             await expect(page.locator('.is-over-showcase')).toHaveCount(1);
             await frames(page);

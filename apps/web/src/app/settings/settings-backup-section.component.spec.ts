@@ -104,44 +104,39 @@ describe('SettingsBackupSectionComponent in the phone app', () => {
     });
 });
 
-// « Remove all » counts Stalker portals (C546 D) and M3U playlists (#3309)
-// only when there are some.
-describe.each(['stalker', 'm3u'] as const)(
-    'SettingsBackupSectionComponent %s count',
-    (kind) => {
-        async function pill(count: number) {
-            await TestBed.configureTestingModule({
-                imports: [
-                    SettingsBackupSectionComponent,
-                    TranslateModule.forRoot(),
-                ],
-            }).compileComponents();
-            const fixture = TestBed.createComponent(
-                SettingsBackupSectionComponent
-            );
-            fixture.componentRef.setInput('playlistDeleteSummary', {
-                total: 1 + count,
-                m3u: 0,
-                xtream: 1,
-                stalker: 0,
-                [kind]: count,
-            });
-            fixture.detectChanges();
-            await fixture.whenStable();
-            return (fixture.nativeElement as HTMLElement).querySelector(
-                `[data-test-id="remove-all-${kind}-count"]`
-            );
-        }
-
-        it('draws no count while there is none', async () => {
-            expect(await pill(0)).toBeNull();
+// C546 D: « Remove all » counts Stalker portals only when there are some.
+describe('SettingsBackupSectionComponent Stalker count', () => {
+    async function stalkerPill(stalker: number) {
+        await TestBed.configureTestingModule({
+            imports: [
+                SettingsBackupSectionComponent,
+                TranslateModule.forRoot(),
+            ],
+        }).compileComponents();
+        const fixture = TestBed.createComponent(SettingsBackupSectionComponent);
+        fixture.componentRef.setInput('playlistDeleteSummary', {
+            total: 1 + stalker,
+            m3u: 0,
+            xtream: 1,
+            stalker,
         });
-
-        it('counts those about to go', async () => {
-            expect((await pill(2))?.textContent).toContain('2');
-        });
+        fixture.detectChanges();
+        await fixture.whenStable();
+        return (fixture.nativeElement as HTMLElement).querySelector(
+            '[data-test-id="remove-all-stalker-count"]'
+        );
     }
-);
+
+    it('draws no Stalker count while there is no portal', async () => {
+        const pill = await stalkerPill(0);
+        expect(pill).toBeNull();
+    });
+
+    it('counts the portals about to go', async () => {
+        const pill = await stalkerPill(2);
+        expect(pill?.textContent).toContain('2');
+    });
+});
 
 // 3R-SAUVEGARDE-DOSSIER-CHOISIR (Hugo, 7 Dec 2026 at 03:14): under the summary
 // of a restore, the backup's download folder and « Choose this folder ».

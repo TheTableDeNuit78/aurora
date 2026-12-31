@@ -47,8 +47,6 @@ function declared(css: string, selector: string, property: string): string {
 const EPG = 'libs/ui/epg/src/lib/epg-guide';
 const RAILS = 'libs/workspace/dashboard/feature/src/lib/rails';
 const ACTOR = 'libs/ui/shared-portals/src/lib/actor-view';
-const CATALOG =
-    'libs/portal/catalog/feature/src/lib/category-content-view/catalog-featured';
 
 describe('the tails of the letters under tight lines', () => {
     // [what, its sheet, its rule, its line height, the margin under it]
@@ -65,13 +63,6 @@ describe('the tails of the letters under tight lines', () => {
             `${EPG}/epg-guide-row.component.scss`,
             '.epg-guide-row__name small',
             1.1,
-            '0px',
-        ],
-        [
-            'the featured title of Films and Series',
-            `${CATALOG}/catalog-featured.component.scss`,
-            '.catalog-featured__title',
-            1.02,
             '0px',
         ],
         [
