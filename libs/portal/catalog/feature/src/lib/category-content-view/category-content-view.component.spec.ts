@@ -1089,12 +1089,19 @@ describe('CategoryContentViewComponent', () => {
             fixture.detectChanges();
             const grid = fixture.nativeElement.querySelector('app-grid-list');
             const scrollTo = jest.fn();
-            Object.defineProperty(grid, 'scrollTo', { value: scrollTo });
+            Object.defineProperties(grid, {
+                scrollTo: { value: scrollTo },
+                scrollTop: { value: 420 },
+            });
+            // The page's title and tools, 100px tall, scrolled out of sight.
+            grid.querySelector(
+                '[data-test-id="catalog-showcase-lead"]'
+            ).getBoundingClientRect = () => ({ bottom: 100 - 420 }) as DOMRect;
             watchStateFilter.set('in-progress');
             fixture.detectChanges();
             const filtered = fixture.componentInstance.gridResetKey();
             expect(filtered).not.toBe(initial);
-            expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
+            expect(scrollTo).toHaveBeenCalledWith({ top: 100 });
             scrollTo.mockClear();
             watchStateFilter.set('in-progress');
             fixture.detectChanges();

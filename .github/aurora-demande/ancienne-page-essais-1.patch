@@ -1,0 +1,12 @@
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-new-list-scroll.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-new-list-scroll.ts
+index be9174d66..c65ee737c 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-new-list-scroll.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-new-list-scroll.ts
+@@ -64,6 +64,6 @@ export function scrollForNewList(
+     afterRender(() => {
+         const top = newListScrollTop(grid);
+         placed(top);
+-        if (top !== null) grid.scrollTo?.({ top });
++        if (top !== null) grid.scrollTo?.({ top: 0 });
+     });
+ }

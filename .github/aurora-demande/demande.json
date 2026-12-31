@@ -1,81 +1,472 @@
 {
- "source": "68aaa3e7501ed8dbdcccd77e0e1f4b18ebc1fd87",
+ "source": "f205a1faf7bcabbbc70240849d5ec525649ada76",
  "lots": [
   "commit",
-  "fausses-2.cjs",
-  "asar-dependency-closure.test.mjs",
-  "electron-after-pack.test.mjs",
-  "electron-package-identity.test.mjs",
-  "runtime-security.test.mjs",
-  "startup-code-hints.test.mjs",
-  "check-nx-version-sync.test.mjs",
-  "aurora-without-coverage-tools.test.mjs",
-  "aurora-without-service-worker.test.mjs",
-  "ecran-2.json"
+  "fausses-3.cjs",
+  "ecran-3.json"
  ],
- "base": "76f0c170ef33dda1b5d1a0443bf79e20e1226547",
+ "base": "68aaa3e7501ed8dbdcccd77e0e1f4b18ebc1fd87",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/activity-sync.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1
   },
   {
+   "e2e": "apps/electron-backend-e2e/src/favorites-sync.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/history-provider-sync.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/stalker-watched-badges.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/favorites.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/recent.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/search.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-stalker-search-scrollbar.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/keyboard-focus-ring.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/downloads.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 4
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/providers.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 4
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/stalker-playback-headers.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 4
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/source-sync.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 5
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/history-sync.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 5
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/back-gestures.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 5
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/add-account-opens.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 6
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-fournisseur-injoignable.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 6
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/stalker-portal-discovery.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 6
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/sources.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 6
+  },
+  {
+   "e2e": "apps/web-e2e/src/stalker-watched-badges.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 7
+  },
+  {
+   "e2e": "apps/web-e2e/src/ui-consistency.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 7
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-accueil-portail-indisponible.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 7
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-barre-du-haut.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 7
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-barre-ordre.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 7
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-categories-autre-langue.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 7
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-chargement-coupe.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 7
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-compte-plein.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 8
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-discover-removed.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 8
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-full-cast.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 8
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-hors-ligne.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 8
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-page-secours.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 8
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-reprise-page-cachee.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 8
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-retour-bande.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 8
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-sheet-code-warm.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 9
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-sheet-tmdb-title.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 9
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-track-languages.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 9
+  },
+  {
+   "e2e": "apps/web-e2e/src/dialog-accessibility.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 9
+  },
+  {
+   "e2e": "apps/web-e2e/src/icon-button-names.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 9
+  },
+  {
+   "e2e": "apps/web-e2e/src/inline-player-image-fit.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 9
+  },
+  {
+   "e2e": "apps/web-e2e/src/inline-player-layout.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 9
+  },
+  {
+   "e2e": "apps/web-e2e/src/mobile-layout.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 9
+  },
+  {
+   "e2e": "apps/web-e2e/src/player-waiting-round.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 10
+  },
+  {
+   "e2e": "apps/web-e2e/src/pwa-detail-overscroll.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 10
+  },
+  {
+   "e2e": "apps/web-e2e/src/settings-toast-save-bar.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 10
+  },
+  {
+   "e2e": "apps/web-e2e/src/tmdb-match.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 10
+  },
+  {
+   "e2e": "apps/web-e2e/src/ui-actions.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 10
+  },
+  {
+   "e2e": "apps/web-e2e/src/workspace-bar-landing.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 10
+  },
+  {
+   "e2e": "apps/web-e2e/src/workspace-bar-more-cover.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 10
+  },
+  {
+   "e2e": "apps/web-e2e/src/xtream-favorites-availability.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 10
+  },
+  {
+   "e2e": "apps/web-e2e/src/xtream-favorites-restore.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 11
+  },
+  {
+   "e2e": "apps/web-e2e/src/xtream-fiche-hors-ligne.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 11
+  },
+  {
+   "e2e": "apps/web-e2e/src/xtream-series-playback.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 11
+  },
+  {
+   "e2e": "apps/web-e2e/src/xtream-tmdb-match.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 11
+  },
+  {
    "e2e": "apps/web-e2e/src/xtream-vod-actions.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "machine": 2
+   "machine": 11
+  },
+  {
+   "e2e": "apps/web-e2e/src/xtream-watch-filter.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 11
+  },
+  {
+   "e2e": "apps/web-e2e/src/m3u-movie-details.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 11
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "sorte": "web",
+   "telephone": true,
+   "machine": 12
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-films-liste-neuve.e2e.ts",
+   "sorte": "web",
+   "telephone": true,
+   "machine": 12
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-categories-gerer.e2e.ts",
+   "sorte": "web",
+   "telephone": true,
+   "machine": 12
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-haut.e2e.ts",
+   "sorte": "web",
+   "telephone": true,
+   "machine": 12
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
+   "sorte": "web",
+   "telephone": true,
+   "machine": 13
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-favoris.e2e.ts",
+   "sorte": "web",
+   "telephone": true,
+   "machine": 13
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-stalker-injoignable.e2e.ts",
+   "sorte": "web",
+   "telephone": true,
+   "machine": 13
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-xtream-injoignable.e2e.ts",
+   "sorte": "web",
+   "telephone": true,
+   "machine": 13
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-gestes-vitesse.e2e.ts",
+   "sorte": "web",
+   "telephone": true,
+   "machine": 14
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur-stalker-favoris.e2e.ts",
+   "sorte": "web",
+   "telephone": true,
+   "machine": 14
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-chaines.e2e.ts",
+   "sorte": "web",
+   "telephone": true,
+   "machine": 14
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-colonne-limite-telephone.e2e.ts",
+   "sorte": "web",
+   "telephone": true,
+   "machine": 14
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-portail-indisponible.e2e.ts",
+   "sorte": "web",
+   "telephone": true,
+   "machine": 14
   }
  ],
- "fausses": [],
+ "fausses": [
+  {
+   "id": "pastille-vu-otee",
+   "e2e": "apps/web-e2e/src/stalker-watched-badges.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 15,
+   "nom": "la pastille « Vu » ôtée des cartes",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/stalker-watched-badges.e2e.ts",
+    "de": 64,
+    "a": 65
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "apps/web/src/app/app-startup-recovery.component.spec.ts",
-   "libs/playlist/import/feature/src/lib/add-account-dialog/add-account-dialog.component.spec.ts",
-   "libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.spec.ts",
-   "libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/download-library.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/catalog-hidden-toast/catalog-hidden-toast.component.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-actor-route.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/account-full-sheet.component.spec.ts",
-   "libs/ui/components/src/lib/content-hero/content-hero.component.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.spec.ts",
-   "libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.spec.ts",
-   "libs/ui/shared-portals/src/lib/actor-view/actor-view.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/playlist-drop-overlay/playlist-drop-overlay.component.spec.ts",
-   "tools/dependencies/check-nx-version-sync.test.mjs",
-   "tools/packaging/asar-dependency-closure.test.mjs",
-   "tools/packaging/electron-after-pack.test.mjs",
-   "tools/packaging/electron-package-identity.test.mjs",
-   "tools/packaging/runtime-security.test.mjs",
-   "tools/packaging/startup-code-hints.test.mjs",
-   "tools/testing/aurora-without-coverage-tools.test.mjs",
-   "tools/testing/aurora-without-service-worker.test.mjs"
+   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "deux-paquets-1",
+    "id": "ancienne-page-essais-1",
     "specs": [
-     "libs/ui/components/src/lib/content-hero/content-hero.component.spec.ts"
+     "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts"
     ],
-    "tombe": "lays the loading skeleton out like the loaded hero: stage height, the category line, one row of chips and actions",
-    "dit": "ngx-skeleton-loader demandé : il n’est plus installé"
+    "tombe": "starts the new list right under the title when the reset key changes",
+    "dit": "une liste neuve repart tout en haut, sur le titre"
    },
    {
-    "id": "deux-paquets-2",
+    "id": "ancienne-page-essais-2",
     "specs": [
-     "libs/ui/components/src/lib/content-hero/content-hero.component.spec.ts"
+     "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts"
     ],
-    "tombe": "lays the loading skeleton out like the loaded hero: stage height, the category line, one row of chips and actions",
-    "dit": "platform-browser-dynamic demandé : il n’est plus installé"
+    "tombe": "changes the reset identity for a new status but not a repeated selection",
+    "dit": "un filtre neuf ne remonte plus la liste"
    }
   ],
   "formes": [
-   "libs/ui/components/src/lib/content-hero/content-hero.component.spec.ts"
+   "apps/electron-backend-e2e/src/activity-sync.e2e.ts",
+   "apps/electron-backend-e2e/src/stalker-watched-badges.e2e.ts",
+   "apps/web-e2e/src/stalker-watched-badges.e2e.ts",
+   "apps/web-e2e/src/ui-consistency.e2e.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/testing/category-infinite-scroll.cases.ts"
   ]
  }
 }

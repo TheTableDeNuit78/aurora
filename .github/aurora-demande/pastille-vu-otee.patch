@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html
+index 17befa5..58cea6b 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html
+@@ -892,7 +892,7 @@
+                                 }
+                             </span>
+                         }
+-                        @if (i.watchState === 'watched') {
++                        @if (i.watchState === 'jamais') {
+                             <!-- The old `.cardSeen`'s hint (films.md:477); a
+                              click on it still opens the film. -->
+                             <span
