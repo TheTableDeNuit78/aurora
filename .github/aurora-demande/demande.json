@@ -1,0 +1,47 @@
+{
+ "source": "667eece4cdcb6f3db87185a01ddd8def9e4e8115",
+ "lots": [
+  "commit",
+  "telephone-passages.test.cjs",
+  "telephone-d263fa42c3.json"
+ ],
+ "base": "6f4bb876d3fab56e60c615f1f8c3cfb5bf41f132",
+ "copie": null,
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-telephone-compte-normal.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-telephone-compte-reduit.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [],
+   "machine": 2
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-telephone-reste-normal.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [],
+   "machine": 3
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-telephone-reste-reduit.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [],
+   "machine": 4
+  }
+ ],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "tools/aurora-speed/telephone-passages.test.cjs"
+  ],
+  "fausses": [],
+  "formes": []
+ }
+}

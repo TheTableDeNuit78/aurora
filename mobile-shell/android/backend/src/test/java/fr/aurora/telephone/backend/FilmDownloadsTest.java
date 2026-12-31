@@ -245,8 +245,7 @@ public class FilmDownloadsTest {
             bench.until("the other one is here", () -> bench.status(other).equals("completed"));
             assertEquals("VLC keeps the place", WAITS, bench.film(one).get("errorMessage"));
             bench.films.sleeps(true);
-            // Its half is here since its first time: it is coming again once its provider was asked.
-            bench.until("it goes on", () -> bench.asked.size() == 3);
+            bench.isHalfway(one);
             bench.films.sleeps(false);
             bench.until("VLC plays again, and has it back", () -> bench.status(one).equals("queued"));
             bench.films.lend(false);
