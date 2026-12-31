@@ -321,8 +321,7 @@
     </section>
 
     <!-- C546 D: Stalker hidden where an account is added until switched on
-         here; a portal already there always shows (stalkerPortalsShown). M3U
-         the same, everywhere (#3309, m3uPlaylistsShown). -->
+         here; a portal already there always shows (stalkerPortalsShown). -->
     <section class="settings-section" data-test-id="account-kinds-setting">
         <div class="settings-section__header">
             <h3>{{ 'SETTINGS.CARD_ACCOUNT_KINDS' | translate }}</h3>
@@ -346,27 +345,6 @@
                         aria-labelledby="show-stalker-portals-label"
                         aria-describedby="show-stalker-portals-description"
                         data-test-id="show-stalker-portals-toggle"
-                    ></mat-slide-toggle>
-                </div>
-            </div>
-            <div class="setting-item" data-setting-id="show-m3u-playlists">
-                <div class="setting-item__meta">
-                    <h4 id="show-m3u-playlists-label">
-                        {{ 'SETTINGS.SHOW_M3U_PLAYLISTS' | translate }}
-                    </h4>
-                    <p id="show-m3u-playlists-description">
-                        {{
-                            'SETTINGS.SHOW_M3U_PLAYLISTS_DESCRIPTION'
-                                | translate
-                        }}
-                    </p>
-                </div>
-                <div class="setting-item__control setting-item__toggle">
-                    <mat-slide-toggle
-                        formControlName="showM3uPlaylists"
-                        aria-labelledby="show-m3u-playlists-label"
-                        aria-describedby="show-m3u-playlists-description"
-                        data-test-id="show-m3u-playlists-toggle"
                     ></mat-slide-toggle>
                 </div>
             </div>
@@ -397,6 +375,56 @@
                             aria-labelledby="wait-during-games-label"
                             aria-describedby="wait-during-games-description"
                             data-test-id="wait-during-games-toggle"
+                        ></mat-slide-toggle>
+                    </div>
+                </div>
+            </div>
+        </section>
+    }
+
+    @if (supportsPortalConnectivityGuard()) {
+        <section
+            class="settings-section"
+            data-test-id="portal-connectivity-setting"
+        >
+            <div class="settings-section__header">
+                <h3>{{ 'SETTINGS.PORTAL_CONNECTIONS' | translate }}</h3>
+            </div>
+            <div class="settings-card">
+                <div
+                    class="setting-item"
+                    data-setting-id="portal-connectivity-guard"
+                >
+                    <div class="setting-item__meta">
+                        <h4 id="portal-connectivity-label">
+                            {{
+                                'SETTINGS.PORTAL_CONNECTIVITY_GUARD' | translate
+                            }}
+                        </h4>
+                        <p id="portal-connectivity-description">
+                            {{
+                                'SETTINGS.PORTAL_CONNECTIVITY_GUARD_DESCRIPTION'
+                                    | translate
+                            }}
+                        </p>
+                        @if (
+                            form().get('portalConnectivityGuard')?.value ===
+                            false
+                        ) {
+                            <p>
+                                {{
+                                    'SETTINGS.PORTAL_CONNECTIVITY_GUARD_DISABLED'
+                                        | translate
+                                }}
+                            </p>
+                        }
+                    </div>
+                    <div class="setting-item__control setting-item__toggle">
+                        <mat-slide-toggle
+                            formControlName="portalConnectivityGuard"
+                            aria-labelledby="portal-connectivity-label"
+                            aria-describedby="portal-connectivity-description"
+                            data-test-id="portal-connectivity-toggle"
                         ></mat-slide-toggle>
                     </div>
                 </div>

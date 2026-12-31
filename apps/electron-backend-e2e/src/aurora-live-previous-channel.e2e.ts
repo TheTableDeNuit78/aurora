@@ -14,6 +14,7 @@ import {
 import { readVisibleSidebarCategories } from './sidebar-categories.e2e-support';
 import { expectOverlayContrastOnWhite } from './theme-contrast';
 import {
+    configureLiveFormat,
     expectLiveFormatPlaying,
     liveChannels,
 } from './xtream-live-format.fixture';
@@ -114,8 +115,9 @@ test.describe('Aurora: the player of Direct (C151, ideas 34 and 10)', () => {
         try {
             await page.setViewportSize({ width: 1600, height: 900 });
             // Hugo's player, on the provider's own MPEG-TS.
+            await configureLiveFormat(page, 'html5', 'ts');
             await addXtreamPortal(page, {
-                username: 'ts.cadres',
+                username: 'cadres',
                 password: 'cadres',
             });
             await waitForXtreamWorkspaceReady(page);

@@ -65,7 +65,8 @@ export function fingerPhone(): Signal<boolean> {
     return followMedia(FINGER_PHONE_MEDIA);
 }
 
-function followMedia(media: string): Signal<boolean> {
+/** Whether `media` matches, followed; the same rules as `touchPhone()`. */
+export function followMedia(media: string): Signal<boolean> {
     const destroyRef = inject(DestroyRef);
     const query =
         typeof globalThis.matchMedia === 'function'

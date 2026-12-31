@@ -1,5 +1,4 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { EMPTY } from 'rxjs';
 import { VodDetailsRouteComponent } from './vod-details-route.component';
 import {
     configureVodDetailsRouteTestBed,
@@ -7,11 +6,9 @@ import {
     resetVodDetailsRouteStubs,
     silenceRouteLogging,
 } from './vod-details-route.harness';
-import { VodMultiSourceHostService } from './vod-multi-source-host.service';
 
 /**
- * Auto-failover: what happens when the preference is stored, or cannot be, and
- * what the user is told when another copy takes over.
+ * Auto-failover: what happens when the preference is stored, or cannot be.
  * Split from the playback-actions spec to keep both inside the repository's
  * file-size rule.
  */
@@ -61,44 +58,8 @@ describe('VodDetailsRouteComponent — auto-failover', () => {
         await Promise.resolve();
 
         expect(updateSettings).toHaveBeenCalledWith({
-            autoFailover: true,
+            vodAutoFailover: true,
         });
         expect(snackBarOpen).not.toHaveBeenCalled();
-    });
-
-    it.each([
-        [
-            'the version, inside one account',
-            { sameAccount: true, version: 'FR · ~720p', audioMayDiffer: false },
-            'PORTALS.MULTI_SOURCE.SWITCHED_VERSION (FR · ~720p)',
-        ],
-        [
-            'the account, and a dub that may change',
-            { sameAccount: false, version: 'EN', audioMayDiffer: true },
-            'PORTALS.MULTI_SOURCE.SWITCHED_TO (EN) — PORTALS.MULTI_SOURCE.SWITCH_AUDIO_WARNING',
-        ],
-        [
-            'no brackets for a copy that says nothing',
-            { sameAccount: true, version: '', audioMayDiffer: false },
-            'PORTALS.MULTI_SOURCE.SWITCHED_VERSION',
-        ],
-    ])('tells %s', async (_case, told, expected) => {
-        snackBarOpen.mockReturnValue({ onAction: () => EMPTY });
-        jest.spyOn(
-            fixture.debugElement.injector.get(VodMultiSourceHostService),
-            'failover'
-        ).mockResolvedValue({
-            playlistName: 'Playlist 2',
-            resumeSeconds: 12,
-            ...told,
-        });
-
-        await fixture.componentInstance.onPlaybackFailed();
-
-        expect(snackBarOpen).toHaveBeenCalledWith(
-            expected,
-            'PORTALS.MULTI_SOURCE.UNDO',
-            expect.anything()
-        );
     });
 });

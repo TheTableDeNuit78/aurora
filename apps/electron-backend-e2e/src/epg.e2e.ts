@@ -124,10 +124,10 @@ test.describe('Electron EPG', () => {
                     throw new Error('Synthetic migration failure');
                 });
             });
-            const french = app.mainWindow
-                .getByTestId('show-french-content-only-toggle')
+            const guard = app.mainWindow
+                .getByTestId('portal-connectivity-toggle')
                 .getByRole('switch');
-            await setSwitch(french, false);
+            await setSwitch(guard, false);
             await expect(
                 app.mainWindow.getByTestId('settings-unsaved-bar')
             ).toBeVisible();
@@ -135,14 +135,14 @@ test.describe('Electron EPG', () => {
             await expect(
                 app.mainWindow.getByTestId('settings-unsaved-bar')
             ).not.toBeVisible();
-            const savedFrench = async () =>
+            const savedGuard = async () =>
                 JSON.parse(
                     await readFile(
                         join(dataDir, 'config', 'config.json'),
                         'utf8'
                     )
-                ).FRENCH_CONTENT_ONLY;
-            await expect.poll(savedFrench).toBe(false);
+                ).PORTAL_CONNECTIVITY_GUARD;
+            await expect.poll(savedGuard).toBe(false);
             await goToDashboard(app.mainWindow);
             await expect(
                 app.mainWindow.getByTestId('unsaved-dialog-save')
@@ -152,11 +152,11 @@ test.describe('Electron EPG', () => {
             // a test of its own, one more launch on the same failing
             // reconciliation; it goes on here (3O-CHASSE-EPG-FONDUS-F1, Hugo
             // #2446), met this time by a save that changes the EPG sources.
-            // The switch goes back ON: the « false » saved above is already in
+            // The guard goes back ON: the « false » saved above is already in
             // config.json, so only « true » proves this save's mirror.
             await openSettings(app.mainWindow);
             await openSettingsSection(app.mainWindow, 'general');
-            await setSwitch(french, true);
+            await setSwitch(guard, true);
             await openSettingsSection(app.mainWindow, 'epg');
             await app.mainWindow
                 .getByRole('button', { name: 'Add EPG source' })
@@ -176,7 +176,7 @@ test.describe('Electron EPG', () => {
             await expect(
                 app.mainWindow.getByTestId('settings-unsaved-bar')
             ).toBeVisible();
-            await expect.poll(savedFrench).toBe(true);
+            await expect.poll(savedGuard).toBe(true);
             // Restore cleanup so the explicit retry can finish and close normally.
             await app.electronApp.evaluate(({ ipcMain }) => {
                 ipcMain.removeHandler('EPG_RECONCILE_SOURCES');

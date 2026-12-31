@@ -576,8 +576,23 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
             // ferme (le Retour d'Android : phone-back-closes.spec.ts).
             const tiroir = page.getByTestId('context-drawer-toggle');
             const colonne = page.locator('app-workspace-shell-context-sidebar');
+            const dessous = page.locator('main.workspace-content');
+            // Fermée, elle attend hors de l'écran, ses lignes déjà dessinées
+            // et hors d'atteinte (5-TEL-DIRECT-CATEGORIES-141MS-F1).
+            await expect(colonne).toHaveAttribute('inert', '');
+            await expect(colonne.locator('.category-item').first()).toHaveCSS(
+                'visibility',
+                'visible'
+            );
+            expect((await boite(colonne)).x).toBeGreaterThanOrEqual(
+                page.viewportSize()?.width ?? 0
+            );
             await tiroir.tap();
             await expect(colonne).toHaveClass(/drawer-open/);
+            // Ouverte : elle seule à portée, le focus entré dedans.
+            await expect(colonne).not.toHaveAttribute('inert');
+            await expect(dessous).toHaveAttribute('inert', '');
+            await expect(colonne.locator(':focus')).toHaveCount(1);
             await expect
                 .poll(async () => (await colonne.boundingBox())?.x)
                 .toBe(0);
@@ -593,6 +608,9 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
             ).toHaveCount(0);
             await page.getByTestId('context-category-page-back').tap();
             await expect(colonne).not.toHaveClass(/drawer-open/);
+            await expect(dessous).not.toHaveAttribute('inert');
+            await expect(colonne).toHaveAttribute('inert', '');
+            await expect(tiroir).toBeFocused();
 
             await tiroir.tap();
             const categorie = page

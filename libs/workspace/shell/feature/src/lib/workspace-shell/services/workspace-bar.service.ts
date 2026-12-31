@@ -17,7 +17,6 @@ import {
     WorkspaceHeaderContextService,
     WorkspacePhoneBarAction,
 } from '@iptvnator/portal/shared/util';
-import { M3uPlaylistsShownService } from '@iptvnator/m3u-state';
 import { SourcesViewStateService } from '@iptvnator/playlist/shared/util';
 import {
     injectTranslationTick,
@@ -67,6 +66,7 @@ const SECTIONS_IN_BAR: ReadonlySet<PortalRailSection> = new Set([
     'live',
     'itv',
     'all',
+    'downloads',
 ]);
 
 /**
@@ -81,7 +81,6 @@ export class WorkspaceBarService {
     private readonly header = inject(WorkspaceShellHeaderService);
     private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly sourcesView = inject(SourcesViewStateService);
-    private readonly m3uShown = inject(M3uPlaylistsShownService).shown;
     private readonly translate = inject(TranslateService);
     private readonly backNavigation = inject(WorkspaceBackNavigationService);
     private readonly scrollMemory = inject(WorkspaceScrollMemoryService);
@@ -94,10 +93,10 @@ export class WorkspaceBarService {
     readonly tabs = computed<WorkspaceBarTab[]>(() => {
         this.languageTick();
         const input: WorkspaceBarTabsInput = {
+            showDashboard: this.routeState.showDashboard(),
             context: this.routeState.railContext(),
             supportsDownloads: this.runtime.supportsDownloads,
             noAccount: this.routeState.noAccount(),
-            showsM3u: this.m3uShown(),
             order: this.routeState.barOrder(),
             translate: (key, params) => this.translate.instant(key, params),
         };
@@ -268,11 +267,10 @@ export class WorkspaceBarService {
      * 20:42, C206 a, C215 a): the search box at the top replaces it.
      */
     readonly moreLinks = computed<PortalRailLink[]>(() =>
-        this.routeState
-            .contextLinks()
-            .filter(
-                (link) => !link.section || !SECTIONS_IN_BAR.has(link.section)
-            )
+        [
+            ...this.routeState.primaryContextLinks(),
+            ...this.routeState.secondaryContextLinks(),
+        ].filter((link) => !link.section || !SECTIONS_IN_BAR.has(link.section))
     );
 
     /**

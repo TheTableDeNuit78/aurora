@@ -233,23 +233,18 @@
                             {{ 'SETTINGS.REMOVE_ALL_DESCRIPTION' | translate }}
                         </p>
                         <div class="danger-zone__summary" aria-live="polite">
-                            @if (playlistDeleteSummary().m3u > 0) {
-                                <span
-                                    class="danger-zone__summary-pill"
-                                    data-test-id="remove-all-m3u-count"
-                                >
-                                    <mat-icon
-                                        class="danger-zone__summary-icon"
-                                        [svgIcon]="sourceIcons.m3u"
-                                    />
-                                    <span class="danger-zone__summary-label">{{
-                                        'HOME.PLAYLIST_TYPES.M3U' | translate
-                                    }}</span>
-                                    <span class="danger-zone__summary-count">{{
-                                        playlistDeleteSummary().m3u
-                                    }}</span>
-                                </span>
-                            }
+                            <span class="danger-zone__summary-pill">
+                                <mat-icon
+                                    class="danger-zone__summary-icon"
+                                    [svgIcon]="sourceIcons.m3u"
+                                />
+                                <span class="danger-zone__summary-label">{{
+                                    'HOME.PLAYLIST_TYPES.M3U' | translate
+                                }}</span>
+                                <span class="danger-zone__summary-count">{{
+                                    playlistDeleteSummary().m3u
+                                }}</span>
+                            </span>
                             <span class="danger-zone__summary-pill">
                                 <mat-icon
                                     class="danger-zone__summary-icon"
