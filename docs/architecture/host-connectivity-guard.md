@@ -88,26 +88,15 @@ admitted and counted by the same rules, so only a refused connection counts:
 a slow bulk guide after an accepted connection is inconclusive, and any
 4xx/5xx answer clears the record.
 
-## Desktop preference and account feedback
+## Always on, and account feedback
 
-Settings > General > Portal connections offers **Pause requests to unavailable
-portals**, enabled by default. `Settings.portalConnectivityGuard` is default-on
-for missing or non-boolean legacy values; only explicit `false` opts out. The
-form stages edits until Save and persists the choice through the normal settings
-store. `SETTINGS_UPDATE` mirrors it to Electron's `PORTAL_CONNECTIVITY_GUARD`
-config key and applies it immediately. `SettingsEvents.bootstrapSettingsEvents`
-loads that mirror before the renderer is loaded, so a saved opt-out already
-applies to the first portal request after restarting.
-
-The preference controls both Xtream and Stalker. A real preference transition
-replaces the Electron guard and its weak set of admitted request tokens, clearing
-existing cooldowns and ignoring completions from the old generation. Disabled
-requests return no token and cannot contribute failures when the user re-enables
-the guard. Saving an unchanged value preserves existing evidence.
-`IPTVNATOR_DISABLE_CONNECTIVITY_GUARD=1` (or `true`) still overrides an enabled
-preference. The UI is capability-gated by `supportsPortalConnectivityGuard`
-(`updateSettings` plus `resetHostConnectivityGuard`); the PWA has no client-side
-switch for its shared server-wide guard.
+The pause has no switch (Hugo, 30 Dec 2026, #3332): it is always on, for Xtream
+and Stalker alike. An opt-out an older version saved changes nothing:
+`SettingsEvents.bootstrapSettingsEvents` deletes its `PORTAL_CONNECTIVITY_GUARD`
+key from the config file (`retired-store-keys.ts`), and the renderer's store
+drops `portalConnectivityGuard` (`RETIRED_SETTINGS`).
+`IPTVNATOR_DISABLE_CONNECTIVITY_GUARD=1` (or `true`) still turns the guard off,
+for the tests. The PWA shares its server-wide guard the same way.
 
 Both account-info dialogs classify the existing cross-process guard message and
 show a localized **Requests temporarily paused** explanation with **Retry now**.

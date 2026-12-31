@@ -1,5 +1,9 @@
 import { expect, test } from './fixtures';
-import { closeBarMore, openBarMore } from './workspace-bar.helpers';
+import {
+    closeBarMore,
+    openBarMore,
+    showM3uPlaylists,
+} from './workspace-bar.helpers';
 import { addXtreamPortal } from './xtream-series-playback.fixture';
 
 /**
@@ -18,8 +22,9 @@ test('@barre closing More survives a cover that comes up over its button', async
     page,
 }) => {
     await page.goto('/');
-    // Before any account « ⋯ » would be empty and is not drawn.
+    // Empty, « ⋯ » is not drawn: an account, then « M3U playlists » (#3309).
     await addXtreamPortal(page);
+    await showM3uPlaylists(page);
     await openBarMore(page);
     // The cover comes up while the pointer reaches the button: after
     // Playwright found the button free, before it pressed.

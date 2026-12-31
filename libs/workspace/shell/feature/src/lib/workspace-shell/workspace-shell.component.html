@@ -3,9 +3,6 @@
      page (T-CATEGORIES): it stops above the bottom bar, which stays usable,
      as its mock-up. -->
 @let categoryPage = drawerOpen && catalogShowcase() && phone();
-<!-- What the open drawer covers is out of reach; on Direct's category page,
-     once its first picture is drawn (`category-page-ahead.ts`). -->
-@let covered = drawerOpen && !categoryPageAhead.away();
 
 <div
     class="workspace-shell"
@@ -46,7 +43,7 @@
          The phone's search page (3R-TEL-LOUPE-DROITE) is drawn as one:
          Back and the field alone. Its magnifier opens what Enter opens. -->
     <app-workspace-shell-rail
-        [attr.inert]="covered ? '' : null"
+        [attr.inert]="drawerOpen ? '' : null"
         [overContent]="barOverContent()"
         [overShowcase]="barOverShowcase()"
         [tabs]="bar.tabs()"
@@ -130,22 +127,17 @@
                  is an always-visible complementary landmark, not a dialog. -->
             <app-workspace-shell-context-sidebar
                 [hidden]="!facade.showContextPanel()"
-                [attr.inert]="
-                    !facade.showContextPanel() || categoryPageAhead.away()
-                        ? ''
-                        : null
-                "
+                [attr.inert]="facade.showContextPanel() ? null : ''"
                 [class.drawer-open]="drawerOpen"
                 [class.category-page]="catalogShowcase() && phone()"
-                [class.category-page--ahead]="categoryPageAhead.ahead()"
                 [style.--catalog-lead-height]="
                     catalogShowcase() ? catalogLeadHeight() : null
                 "
                 [style.--catalog-notice-height]="
                     catalogNoticed() ? catalogNoticeHeight() : null
                 "
-                [cdkTrapFocus]="covered"
-                [cdkTrapFocusAutoCapture]="covered"
+                [cdkTrapFocus]="drawerOpen"
+                [cdkTrapFocusAutoCapture]="drawerOpen"
                 [attr.role]="drawerOpen ? 'dialog' : null"
                 [attr.aria-modal]="drawerOpen && !categoryPage ? 'true' : null"
                 [attr.aria-label]="
@@ -175,7 +167,7 @@
                 #workspaceContent
                 class="workspace-content"
                 tabindex="-1"
-                [attr.inert]="covered ? '' : null"
+                [attr.inert]="drawerOpen ? '' : null"
             >
                 <!-- 4-30: a page whose view throws shows the rescue screen
                      in its place, the bars alive around it; « Réessayer »

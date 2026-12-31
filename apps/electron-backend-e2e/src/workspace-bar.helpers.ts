@@ -30,6 +30,71 @@ export async function openBarMore(page: Page): Promise<void> {
 const LOADING_OVER_PAGE =
     '.workspace-loading-overlay, .aurora-loading-placeholder, [data-test-id="aurora-loading-screen"]';
 
+/** « Playlists M3U » under "More", open or not: there while M3U shows. */
+const M3U_UNDER_MORE = '#rail-more-panel [data-test-id="rail-more-tab-m3u"]';
+
+/**
+ * Settings → General by the app's router, the switch `toggleId` on and saved,
+ * then back to the page the test was on. (The web e2e's own copy does the
+ * same.)
+ */
+export async function switchOnInGeneral(
+    page: Page,
+    toggleId: string
+): Promise<void> {
+    const url = new URL(page.url());
+    const at = url.pathname.lastIndexOf('/workspace');
+    const back = at >= 0 ? url.pathname.slice(at) : null;
+    const settings = '/workspace/settings/general';
+    const toggle = page.locator(`[data-test-id="${toggleId}"] [role="switch"]`);
+    // Right after a launch, the router's first navigation (and its redirect)
+    // can land after this one: tried again until Settings is there.
+    for (let attempt = 1; ; attempt++) {
+        await navigateWithinWorkspace(page, settings);
+        try {
+            await toggle.waitFor({ state: 'visible', timeout: 5_000 });
+            break;
+        } catch (error) {
+            if (attempt === 3) throw error;
+        }
+    }
+    // Already on: nothing to save (the save bar only comes with a change).
+    if (!(await toggle.isChecked())) {
+        await toggle.click();
+        const save = page.locator('[data-test-id="save-settings"]');
+        // A native submit Angular cancels: no navigation to wait for.
+        await save.click({ noWaitAfter: true });
+        await save.waitFor({ state: 'hidden' });
+    }
+    if (back && back !== settings) {
+        await navigateWithinWorkspace(page, back);
+    }
+}
+
+/**
+ * « M3U playlists » (Hugo, 30 Dec 2026, #3309: « cache les trucs M3U et le
+ * reactiver dans les reglages et tout s'affiche »): off by default, it hides
+ * M3U everywhere until it is switched on or a playlist is there. A test that
+ * needs M3U first switches it on, as Hugo would.
+ */
+export async function showM3uPlaylists(page: Page): Promise<void> {
+    await switchOnInGeneral(page, 'show-m3u-playlists-toggle');
+}
+
+/**
+ * Whether "More" has « Playlists M3U »: a moment for the sources to be read,
+ * a playlist among them shows it with its setting off (#3309).
+ */
+function showsM3uTab(page: Page): Promise<boolean> {
+    return page
+        .locator(M3U_UNDER_MORE)
+        .waitFor({ state: 'attached', timeout: 2_000 })
+        .then(
+            () => true,
+            () => false
+        );
+}
+
 /** The add-a-source dialog's first method, in English or French. */
 const M3U_URL_METHOD = /^\s*(M3U URL|URL M3U)\s*$/;
 
@@ -37,7 +102,7 @@ const M3U_URL_METHOD = /^\s*(M3U URL|URL M3U)\s*$/;
  * The welcome's own door to the dialog: its « M3U playlist » kind, then the
  * « or a file on this PC » link that kind shows (`openDialog('file')`). Not
  * its « A Stalker portal? » link: 3R-STALKER-REGLAGE-D-F1 hides Stalker until
- * it is switched on, and the M3U list is always there.
+ * it is switched on. M3U is hidden too since #3309: `showM3uPlaylists` first.
  */
 async function openWelcomeFileDoor(page: Page, timeout: number): Promise<void> {
     const kind = page.locator('[data-test-id="welcome-kind-m3u"]');
@@ -61,6 +126,8 @@ async function openWelcomeFileDoor(page: Page, timeout: number): Promise<void> {
 export async function openAddPlaylist(page: Page): Promise<void> {
     const dialog = page.locator('mat-dialog-container app-add-playlist');
     const welcome = page.locator('[data-test-id="welcome-kind-m3u"]');
+    // The welcome, its M3U kind drawn or not (#3309).
+    const noAccount = page.locator('[data-test-id="welcome-account"]');
     const card = page.locator('[data-test-id="m3u-add-card"] button');
     const bar = page.locator('nav.rail-scroller, .rail-pinned');
     const greyed = bar.locator('a.bar-tab[aria-disabled="true"]');
@@ -73,6 +140,9 @@ export async function openAddPlaylist(page: Page): Promise<void> {
             if (!(await dialog.isVisible())) {
                 if (await welcome.isVisible()) {
                     await openWelcomeFileDoor(page, 2_000);
+                } else if (await noAccount.isVisible()) {
+                    await showM3uPlaylists(page);
+                    await openWelcomeFileDoor(page, 5_000);
                 } else {
                     await bar
                         .locator('a.bar-tab')
@@ -84,6 +154,13 @@ export async function openAddPlaylist(page: Page): Promise<void> {
                             page,
                             NO_ACCOUNT_ROUTES['Sources']
                         );
+                        await noAccount.waitFor({
+                            state: 'visible',
+                            timeout: 5_000,
+                        });
+                        if ((await welcome.count()) === 0) {
+                            await showM3uPlaylists(page);
+                        }
                         await openWelcomeFileDoor(page, 5_000);
                     } else {
                         if (!(await card.isVisible())) {
@@ -264,6 +341,7 @@ export async function openBarTab(
     // « Playlists M3U » lives under "More" only (3B-COMPTES-VISIBLE): no
     // 3 s spent looking for it in the bar first.
     if (UNDER_MORE_ONLY.has(name)) {
+        if (!(await showsM3uTab(page))) await showM3uPlaylists(page);
         await openBarMore(page);
         await clickAndLand(
             page,

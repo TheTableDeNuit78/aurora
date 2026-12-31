@@ -10,10 +10,7 @@ import {
     xtreamMockServer,
 } from './electron-test-fixtures';
 import { streamsAsked } from './support/streams-asked';
-import {
-    configureLiveFormat,
-    expectLiveFormatPlaying,
-} from './xtream-live-format.fixture';
+import { expectLiveFormatPlaying } from './xtream-live-format.fixture';
 
 // ---------------------------------------------------------------------------
 // 3R-JUMELLES-MORTES-WARN (the 5th window, 5 Dec 2026): « FR: SOCCER PPV
@@ -89,7 +86,6 @@ test.describe('Aurora: a channel whose versions all send nothing (3R-JUMELLES-MO
             // The built-in player, its format left on « auto », as Hugo's:
             // the `.m3u8` first, whose empty 200 the player reads as a
             // failure « HTTP 200 » — its server answered (3R-WARN-DES-ECHEC).
-            await configureLiveFormat(page, 'html5');
             await addXtreamPortal(page, {
                 username: 'mortes',
                 password: 'mortes',
@@ -161,7 +157,6 @@ test.describe('Aurora: a channel that keeps the player waiting (DEFAUT-CHAINE-MU
         try {
             await page.setViewportSize({ width: 1600, height: 900 });
             // « auto », as Hugo's: the `.m3u8` first, the `.ts` once refused.
-            await configureLiveFormat(page, 'html5');
             await addXtreamPortal(page, {
                 username: 'muettes',
                 password: 'muettes',
