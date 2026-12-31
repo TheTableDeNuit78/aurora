@@ -9,6 +9,19 @@ import {
 } from '@angular/core';
 
 /**
+ * How an element is kept clear: its own box; `parts`, what it holds, one by
+ * one (a row as wide as its column, whose buttons are not); `bar`, its own
+ * box, which a phone's mini keeps clear of too: the one with « Enregistrer ».
+ */
+export type MiniPlayerMark = '' | 'parts' | 'bar';
+
+/** The marks, as a mini-player follows them. */
+export type MiniPlayerMarks = Pick<
+    MiniPlayerObstacles,
+    'elements' | 'rows' | 'watch'
+>;
+
+/**
  * 4b-1 — what the PC's mini-player must never cover while it shows. The
  * marks are kept here, below the player's library: the sheets and the
  * Settings mark their buttons without loading it, and the mini reads them
@@ -16,16 +29,24 @@ import {
  */
 @Injectable({ providedIn: 'root' })
 export class MiniPlayerObstacles {
-    private readonly marked = new Map<HTMLElement, boolean>();
+    private readonly marked = new Map<HTMLElement, MiniPlayerMark>();
     private readonly watchers = new Set<() => void>();
     private telling = false;
 
     /**
-     * `element` is kept clear until the answer is called; with `parts`, its
-     * children are (a row as wide as its column, whose buttons are not).
+     * For a phone's mini, the bars alone: it stays where a finger puts it,
+     * and a phone's page scrolls all the time. Kept clear of every button of
+     * a sheet, it would never hold still.
      */
-    add(element: HTMLElement, parts = false): () => void {
-        this.marked.set(element, parts);
+    readonly bars: MiniPlayerMarks = {
+        elements: () => this.markedAs('bar'),
+        rows: () => [],
+        watch: (changed) => this.watch(changed),
+    };
+
+    /** `element` is kept clear until the answer is called. */
+    add(element: HTMLElement, mark: MiniPlayerMark = ''): () => void {
+        this.marked.set(element, mark);
         this.tell();
         return () => {
             this.marked.delete(element);
@@ -36,8 +57,8 @@ export class MiniPlayerObstacles {
     /** What to keep clear now: each mark, or its children. */
     elements(): HTMLElement[] {
         const all: HTMLElement[] = [];
-        for (const [element, parts] of Array.from(this.marked)) {
-            if (parts) {
+        for (const [element, mark] of Array.from(this.marked)) {
+            if (mark === 'parts') {
                 all.push(...(Array.from(element.children) as HTMLElement[]));
             } else {
                 all.push(element);
@@ -48,9 +69,7 @@ export class MiniPlayerObstacles {
 
     /** The marks whose children come and go (« Bande-annonce » arrives late). */
     rows(): HTMLElement[] {
-        return Array.from(this.marked.keys()).filter((element) =>
-            this.marked.get(element)
-        );
+        return this.markedAs('parts');
     }
 
     /** `changed` at each mark that comes or goes, until the answer is called. */
@@ -59,6 +78,12 @@ export class MiniPlayerObstacles {
         return () => {
             this.watchers.delete(changed);
         };
+    }
+
+    private markedAs(mark: MiniPlayerMark): HTMLElement[] {
+        return Array.from(this.marked.keys()).filter(
+            (element) => this.marked.get(element) === mark
+        );
     }
 
     /**
@@ -84,12 +109,12 @@ export class MiniPlayerObstacles {
  * over it, its corner and width kept, and comes back once it is gone. On the
  * Settings' save bar (18 Dec 2026: « Enregistrer » was under it, and the mini
  * took the click), on the cards of their summary and, with `parts`, on the
- * rows of buttons of a film's and a series' sheet.
+ * rows of buttons of a film's and a series' sheet. With `bar`, the phone's
+ * mini stands over it too (31 Dec 2026: the same, under a finger).
  */
 @Directive({ selector: '[appMiniPlayerKeepClear]' })
 export class MiniPlayerKeepClearDirective implements OnInit {
-    /** `parts`: what it holds, one by one, not its own box. */
-    readonly appMiniPlayerKeepClear = input<'' | 'parts'>('');
+    readonly appMiniPlayerKeepClear = input<MiniPlayerMark>('');
 
     private readonly element =
         inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -98,10 +123,7 @@ export class MiniPlayerKeepClearDirective implements OnInit {
 
     ngOnInit(): void {
         this.destroyRef.onDestroy(
-            this.obstacles.add(
-                this.element,
-                this.appMiniPlayerKeepClear() === 'parts'
-            )
+            this.obstacles.add(this.element, this.appMiniPlayerKeepClear())
         );
     }
 }

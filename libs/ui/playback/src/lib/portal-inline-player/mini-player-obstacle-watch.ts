@@ -1,9 +1,9 @@
-import type { MiniPlayerObstacles } from '@iptvnator/ui/components/mini-player-keep-clear';
+import type { MiniPlayerMarks } from '@iptvnator/ui/components/mini-player-keep-clear';
 
 const SCROLLED = { capture: true, passive: true };
 
 /**
- * 4b-1 — `changed` each time what the PC's mini must not cover may have
+ * 4b-1 — `changed` each time what the mini must not cover may have
  * moved, until the answer is called: a mark that comes or goes, its own size
  * or that of anything around it (a summary that arrives pushes a sheet's
  * buttons down), a scroll (a sticky bar moves too), and the end of what was
@@ -12,7 +12,7 @@ const SCROLLED = { capture: true, passive: true };
  */
 export function watchMiniObstacles(
     doc: Document,
-    obstacles: MiniPlayerObstacles,
+    obstacles: MiniPlayerMarks,
     changed: () => void
 ): () => void {
     const view = doc.defaultView;

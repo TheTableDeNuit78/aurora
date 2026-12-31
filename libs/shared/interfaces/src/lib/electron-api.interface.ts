@@ -35,7 +35,7 @@ import type { ElectronDownloadDiskSpace } from './download-space-wait';
 import { EpgChannelMetadata } from './epg-channel-metadata.model';
 import { EpgProgram } from './epg-program.model';
 import { M3uFavoriteChannel } from './m3u-favorite-channel.interface';
-import type { OtherPlayerPlace } from './phone-other-player';
+import type { OtherPlayerPlace, OtherPlayerReads } from './phone-other-player';
 import type { PlaybackCut } from './playback-cut';
 import { PlaybackPositionData } from './playback-position.interface';
 import type {
@@ -700,6 +700,11 @@ export interface ElectronBridgeDownloadStartPayload {
     catchup?: CatchupDownloadMetadata | null;
     title: string;
     url: string;
+    /**
+     * The phone alone (`FilmDownloads.java`): the other addresses a replay may
+     * be at, each asked in its turn when the one before gives nothing.
+     */
+    otherUrls?: readonly string[];
     posterUrl?: string;
     metadataSnapshot?: DownloadMetadataSnapshot;
     subtitles?: readonly ElectronBridgeDownloadSubtitle[];
@@ -1314,6 +1319,10 @@ export interface ElectronBridgeApi
     /** Where that film is over there, while it plays and as it is closed. */
     onOtherPlayerPlace?: (
         callback: (place: OtherPlayerPlace) => void
+    ) => () => void;
+    /** Which films are read over there, at each change. Optional, as above. */
+    onOtherPlayerReads?: (
+        callback: (reads: OtherPlayerReads) => void
     ) => () => void;
     xtreamRequest: (
         payload: ElectronBridgeXtreamRequestPayload

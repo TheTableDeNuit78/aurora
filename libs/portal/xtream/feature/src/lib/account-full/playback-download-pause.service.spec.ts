@@ -7,7 +7,10 @@ import {
     DownloadPlaceService,
     DownloadsService,
 } from '@iptvnator/services';
-import { PlayingStreamsService } from '@iptvnator/ui/playback';
+import {
+    PlayingAnywhereService,
+    PlayingStreamsService,
+} from '@iptvnator/ui/playback';
 import {
     PLAYBACK_PAUSE_ARM_TIMEOUT_MS,
     PLAYBACK_PAUSE_RELEASE_DELAY_MS,
@@ -242,6 +245,34 @@ describe('PlaybackDownloadPauseService (C226 b)', () => {
         expect(t.resumeDownload).toHaveBeenCalledWith(1);
     });
 
+    // DEFAUT-PC-VLC-PERD-LA-PLACE-F5 (31 Dec 2026): no player of the page
+    // came, and the download cut VLC 20 s after it had opened.
+    it('holds for a film handed to VLC: not in its long pause, again once he plays it, no more once it is closed', () => {
+        const film = 'http://x.example/movie/u/p/9.mkv';
+        const t = setup([item(1, 'downloading')]);
+        const { taken } = TestBed.inject(DownloadPlaceService);
+        const { otherPlayer } = TestBed.inject(PlayingAnywhereService);
+        const vlc = (playing: string[], resting: string[] = []) => {
+            otherPlayer.set({ playing, resting });
+            TestBed.tick();
+            jest.advanceTimersByTime(PLAYBACK_PAUSE_ARM_TIMEOUT_MS * 2);
+            TestBed.tick();
+            return [
+                t.pauseDownload.mock.calls.length,
+                t.resumeDownload.mock.calls.length,
+                taken(),
+            ];
+        };
+        t.service.beforeStart(ACCOUNT, ONE_PLACE);
+        expect(vlc([film])).toEqual([1, 0, true]);
+        expect(vlc([], [film])).toEqual([1, 1, false]);
+        expect(vlc([film])).toEqual([2, 1, true]);
+        expect(vlc([], [film])).toEqual([2, 2, false]);
+        expect(vlc([])).toEqual([2, 2, false]);
+        // Closed: a film of another day holds nothing without its start.
+        expect(vlc([film])).toEqual([2, 2, true]);
+    });
+
     it('does not resume on a zap: the place comes back for a moment only', () => {
         const t = setup([item(1, 'downloading')]);
         t.service.beforeStart(ACCOUNT, ONE_PLACE);
@@ -356,6 +387,39 @@ describe('PlaybackDownloadPauseService (C226 b)', () => {
             t.adds(item(5, 'downloading'));
             expect(ids(t.pauseDownload)).toEqual([1]);
             expect(ids(t.resumeDownload)).toEqual([1]);
+        });
+
+        // 6.3: the page of the phone sleeps with its app, its queue does not.
+        it('on the phone pauses nothing: its own queue is told the accounts with no place left', () => {
+            const app = globalThis as { AuroraPhone?: unknown };
+            const watches = jest.fn(async (_accounts: string[]) => undefined);
+            const told = () =>
+                watches.mock.calls[watches.mock.calls.length - 1][0];
+            app.AuroraPhone = {
+                tell: jest.fn(),
+                downloads: { downloadsWatches: watches },
+            };
+            try {
+                const t = watching(item(1, 'queued'));
+                expect(told()).toEqual(['mine']);
+                expect(t.open).toHaveBeenCalledTimes(1);
+                expect(t.streams.awaited()).toEqual([FILM]);
+                t.sleeps();
+                expect(told()).toEqual([]);
+                expect(t.streams.awaited()).toEqual([]);
+                t.wakes();
+                expect(told()).toEqual(['mine']);
+                t.closes();
+                expect(told()).toEqual([]);
+
+                // A place is left beside the film.
+                t.service.beforeStart(ACCOUNT, { max_connections: '2' });
+                expect(told()).toEqual([]);
+                expect(ids(t.pauseDownload)).toEqual([]);
+                expect(ids(t.resumeDownload)).toEqual([]);
+            } finally {
+                delete app.AuroraPhone;
+            }
         });
     });
 });

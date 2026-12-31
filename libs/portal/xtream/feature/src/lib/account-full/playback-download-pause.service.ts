@@ -13,7 +13,7 @@ import {
     DownloadPlaceService,
     DownloadsService,
 } from '@iptvnator/services';
-import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
+import { phoneApp, type PlaylistMeta } from '@iptvnator/shared/interfaces';
 import {
     PlayingAnywhereService,
     PlayingStreamsService,
@@ -55,6 +55,8 @@ interface Hold {
     /** Its film is asleep: the downloads run meanwhile (IDEE-160). */
     lent: boolean;
     timer: ReturnType<typeof setTimeout> | null;
+    /** No place is left for a download. */
+    full: boolean;
     told: boolean;
 }
 
@@ -85,7 +87,8 @@ type PhoneAccount = PlaybackPauseAccount & AccountPlanTarget;
  *
  * IDEE-160 (« Une longue pause rend ta place », his choice of 22 Dec 2026):
  * a film asleep in a long pause has closed its connection. What this service
- * paused for it goes on; it pauses again once he plays the film.
+ * paused for it goes on; it pauses again once he plays the film. The same
+ * for a film handed to VLC on his PC (DEFAUT-PC-VLC-PERD-LA-PLACE-F5).
  */
 @Injectable({ providedIn: 'root' })
 export class PlaybackDownloadPauseService {
@@ -103,7 +106,7 @@ export class PlaybackDownloadPauseService {
 
     constructor() {
         effect(() => {
-            this.anywhere.playingNow();
+            this.anywhere.openNow();
             this.anywhere.connectedNow();
             this.downloads.downloads();
             untracked(() => this.follow());
@@ -145,6 +148,7 @@ export class PlaybackDownloadPauseService {
                 seen: false,
                 lent: false,
                 timer: null,
+                full: false,
                 told: false,
             };
             this.holds.set(account._id, hold);
@@ -160,6 +164,7 @@ export class PlaybackDownloadPauseService {
             untracked(this.anywhere.connectedNow)
         );
         this.place.taken.set(true);
+        this.tellPhone();
     }
 
     /**
@@ -220,7 +225,7 @@ export class PlaybackDownloadPauseService {
     }
 
     private follow(): void {
-        const reading = this.anywhere.playingNow();
+        const reading = this.anywhere.openNow();
         const connected = this.anywhere.connectedNow();
         const list = this.downloads.downloads();
         for (const hold of this.holds.values()) {
@@ -242,6 +247,7 @@ export class PlaybackDownloadPauseService {
         }
         this.tellPlace(connected);
         this.sayAwaited(reading, list);
+        this.tellPhone();
     }
 
     /**
@@ -258,9 +264,15 @@ export class PlaybackDownloadPauseService {
         reading: readonly string[],
         list: readonly DownloadItem[]
     ): void {
-        const waiting = [...this.holds.values()].filter(({ paused }) =>
-            list.some(
-                ({ id, status }) => status === 'paused' && paused.includes(id)
+        const onPhone = !!phoneApp()?.downloads;
+        const waiting = [...this.holds.values()].filter((hold) =>
+            list.some(({ id, status, playlistId }) =>
+                onPhone
+                    ? hold.full &&
+                      !hold.lent &&
+                      status === 'queued' &&
+                      playlistId === hold.account._id
+                    : status === 'paused' && hold.paused.includes(id)
             )
         );
         this.streams.awaited.set(
@@ -300,7 +312,9 @@ export class PlaybackDownloadPauseService {
         const toPause = over > 0 ? fresh('downloading').slice(-over) : [];
         // With no room at all, a queued one would take the place next.
         if (room === 0) toPause.push(...fresh('queued'));
-        for (const item of toPause) {
+        hold.full = room === 0;
+        // On the phone they wait by themselves (`tellPhone`).
+        for (const item of phoneApp()?.downloads ? [] : toPause) {
             hold.paused.push(item.id);
             void this.downloads.pauseDownload(item.id);
         }
@@ -320,13 +334,32 @@ export class PlaybackDownloadPauseService {
         }
     }
 
+    /**
+     * The phone's queue (`FilmDownloads.java`) gives the place and takes it
+     * back itself, with the page asleep too: it is told the accounts that
+     * have none left. A pause made from here would outlive a page closed.
+     */
+    private tellPhone(): void {
+        const full = [...this.holds.values()].filter(
+            (hold) => hold.full && !hold.lent
+        );
+        phoneApp()
+            ?.downloads?.downloadsWatches?.(
+                full.map(({ account }) => account._id)
+            )
+            .catch((error) =>
+                console.error('[Downloads] The phone was not told:', error)
+            );
+    }
+
     private release(hold: Hold): void {
         hold.timer = null;
         const connected = untracked(this.anywhere.connectedNow);
         if (reads(connected, hold)) return;
         // Asleep, still on screen: the hold stays, for his « Lecture ».
-        hold.lent = reads(this.anywhere.playingUrls(), hold);
+        hold.lent = reads(untracked(this.anywhere.openNow), hold);
         if (!hold.lent) this.holds.delete(hold.account._id);
+        this.tellPhone();
         this.tellPlace(connected);
         const byId = new Map(
             this.downloads.downloads().map((item) => [item.id, item])
@@ -338,6 +371,8 @@ export class PlaybackDownloadPauseService {
         );
         hold.paused = hold.paused.filter((id) => !back.includes(id));
         for (const id of back) void this.downloads.resumeDownload(id);
+        // On the phone nothing else moves then: its queue was only told.
+        this.sayAwaited(this.anywhere.playingNow(), this.downloads.downloads());
     }
 
     private armTimer(hold: Hold): void {

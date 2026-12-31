@@ -63,6 +63,15 @@
         color: #4ade80;
     }
 
+    // Drawn on a phone only, at the end of this sheet.
+    &__round {
+        display: contents;
+    }
+
+    &__word {
+        display: none;
+    }
+
     // A series' star under its title, the old `.favBtn.titleFav`: a 30 px
     // square, and no hover of its own (CSS:3084-3122, fiche-serie.md:207).
     &--title {
@@ -89,5 +98,59 @@
 @media (prefers-reduced-motion: reduce) {
     .icon-btn mat-icon {
         animation: none !important;
+    }
+}
+
+// A phone held upright: the 46 px round and the word of the row's others
+// (detail-action-button.component.scss, the same screen and the same look).
+@media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+    .icon-btn--worded,
+    .icon-btn--worded:hover:not(:disabled) {
+        flex: 1 1 auto;
+        flex-direction: column;
+        justify-content: flex-start;
+        gap: 6px;
+        min-width: 0;
+        width: 100%;
+        height: auto;
+        border-radius: 0;
+        background: none;
+    }
+
+    .icon-btn--worded .icon-btn__round {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-sizing: border-box;
+        width: 46px;
+        height: 46px;
+        border: 1px solid #2a2a36;
+        border-radius: 50%;
+        background: #16161f;
+        color: #f1f1f5;
+
+        > mat-icon {
+            width: 20px;
+            height: 20px;
+            font-size: 20px;
+            line-height: 20px;
+        }
+    }
+
+    .icon-btn--worded.icon-btn--done .icon-btn__round {
+        color: #4ade80;
+    }
+
+    .icon-btn--worded .icon-btn__word {
+        display: block;
+        box-sizing: border-box;
+        width: 100%;
+        overflow: hidden;
+        color: #a3a3b3;
+        font-size: 12px;
+        font-weight: 600;
+        line-height: 16px;
+        text-align: center;
+        text-overflow: ellipsis;
     }
 }

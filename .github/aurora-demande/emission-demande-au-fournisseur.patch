@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-archive-actions.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-archive-actions.ts
+index 14d17c2..dfffca4 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-archive-actions.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-archive-actions.ts
+@@ -244,7 +244,7 @@ export async function activateXtreamArchiveAction(
+             },
+         },
+         () =>
+-            downloadsOnPhone()
++            !downloadsOnPhone()
+                 ? services.urls.catchupDownloadUrls(...programme)
+                 : services.urls.resolveCatchupUrl(...programme)
+     );

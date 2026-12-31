@@ -363,6 +363,35 @@ describe('DownloadsService', () => {
         expect(electron.downloadsStart.mock.calls[0][0].metadataSnapshot).toBe(
             metadataSnapshot
         );
+
+        // In the phone app (6.3): its card needs his word, asked for with a
+        // film that starts, never with one that does not.
+        const app = globalThis as { AuroraPhone?: unknown };
+        const tell = jest.fn();
+        const downloadsStart = jest
+            .fn()
+            .mockResolvedValueOnce({
+                success: false,
+                reason: 'already-in-progress',
+            })
+            .mockResolvedValue({ id: 1, success: true });
+        testWindow.electron = undefined;
+        app.AuroraPhone = { tell, downloads: { ...electron, downloadsStart } };
+        try {
+            const film = {
+                playlistId: 'playlist-1',
+                xtreamId: 8,
+                contentType: 'vod' as const,
+                title: 'Dune',
+                url: 'https://example.com/8.mkv',
+            };
+            await service.startDownload(film);
+            expect(tell).not.toHaveBeenCalled();
+            await service.startDownload(film);
+            expect(tell.mock.calls).toEqual([['askNotices']]);
+        } finally {
+            delete app.AuroraPhone;
+        }
     });
 
     it('returns an already-in-progress start result unchanged', async () => {
@@ -585,6 +614,25 @@ describe('DownloadsService', () => {
             success: true,
         });
         expect(electron.downloadsPause).toHaveBeenCalledWith(42);
+
+        // In the phone app, its own queue (6.3).
+        const app = globalThis as { AuroraPhone?: unknown };
+        const downloads = {
+            downloadsGetList: jest.fn(async () => [createDownload(3)]),
+            downloadsPause: jest.fn(async (_id: number) => ({ success: true })),
+        };
+        testWindow.electron = undefined;
+        app.AuroraPhone = { tell: jest.fn(), downloads };
+        try {
+            await expect(service.pauseDownload(3)).resolves.toEqual({
+                success: true,
+            });
+            expect(downloads.downloadsPause).toHaveBeenCalledWith(3);
+            await service.loadDownloads();
+            expect(service.downloads().map(({ id }) => id)).toEqual([3]);
+        } finally {
+            delete app.AuroraPhone;
+        }
     });
 
     it('shows a download resumed from the click, paused again when refused, its true status kept', async () => {
@@ -896,6 +944,20 @@ describe('DownloadsService', () => {
                 // Tried by hand meanwhile: the app no longer has to.
                 await t.show([failed(1), failed(2), running(5)]);
                 expect(t.times()).toEqual([]);
+
+                // The phone goes on with what it has of an archive (6.5).
+                const app = globalThis as { AuroraPhone?: unknown };
+                app.AuroraPhone = {
+                    tell: jest.fn(),
+                    downloads: testWindow.electron,
+                };
+                try {
+                    await t.show([running(4)]);
+                    await t.show([failed(4, { contentType: 'catchup' })]);
+                    expect(t.times()).toEqual([[4, now + MINUTE]]);
+                } finally {
+                    delete app.AuroraPhone;
+                }
             });
         });
     });

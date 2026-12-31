@@ -1,0 +1,13 @@
+diff --git a/libs/ui/epg/src/lib/epg-archive-download.service.ts b/libs/ui/epg/src/lib/epg-archive-download.service.ts
+index fa27b7a..8d49d2d 100644
+--- a/libs/ui/epg/src/lib/epg-archive-download.service.ts
++++ b/libs/ui/epg/src/lib/epg-archive-download.service.ts
+@@ -40,7 +40,7 @@ export class EpgArchiveDownloadService {
+                 const result = await this.downloads.startDownload({
+                     ...input,
+                     url,
+-                    ...(otherUrls.length ? { otherUrls } : {}),
++                    ...(otherUrls.length < 0 ? { otherUrls } : {}),
+                     contentType: 'catchup',
+                 });
+                 if (result.success) message = 'ARCHIVE_DOWNLOAD_QUEUED';

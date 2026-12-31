@@ -27,7 +27,7 @@ import {
     type TmdbRefreshResult,
     withoutMetadataFreshness,
 } from './download-metadata-refresh';
-import type { DownloadOfflineDetail } from './download-offline-detail.viewmodel';
+import type { DownloadOfflineTitleDetail } from './download-offline-detail.viewmodel';
 import { findMatchingStalkerDownloadRecent } from '../stalker-download-recent.matcher';
 
 interface ProviderContext {
@@ -35,20 +35,20 @@ interface ProviderContext {
     provider?: unknown;
 }
 
-function representative(detail: DownloadOfflineDetail): DownloadItem {
+function representative(detail: DownloadOfflineTitleDetail): DownloadItem {
     return (
         detail.kind === 'movie' ? detail.item : detail.representative
     ) as DownloadItem;
 }
 
-function targetId(detail: DownloadOfflineDetail): number {
+function targetId(detail: DownloadOfflineTitleDetail): number {
     const item = representative(detail);
     return detail.kind === 'series'
         ? (item.seriesXtreamId ?? item.xtreamId)
         : item.xtreamId;
 }
 
-function metadataWriteKey(detail: DownloadOfflineDetail): string {
+function metadataWriteKey(detail: DownloadOfflineTitleDetail): string {
     const item = representative(detail);
     if (
         detail.kind === 'series' &&
@@ -70,7 +70,7 @@ function seriesTitle(item: DownloadItem): string {
 }
 
 function fallbackSnapshot(
-    detail: DownloadOfflineDetail,
+    detail: DownloadOfflineTitleDetail,
     language: string
 ): DownloadMetadataSnapshot {
     const item = representative(detail);
@@ -116,7 +116,7 @@ function fallbackSnapshot(
 }
 
 function existingSnapshot(
-    detail: DownloadOfflineDetail
+    detail: DownloadOfflineTitleDetail
 ): DownloadMetadataSnapshot | undefined {
     const snapshot = detail.snapshot as DownloadMetadataSnapshot | undefined;
     const expectedKind = detail.kind === 'movie' ? 'movie' : 'series';
@@ -135,7 +135,7 @@ export class DownloadOfflineMetadataService {
     private readonly refreshes = new MetadataRefreshCoordinator();
 
     async resolve(
-        detail: DownloadOfflineDetail
+        detail: DownloadOfflineTitleDetail
     ): Promise<DownloadMetadataSnapshot> {
         const writeKey = metadataWriteKey(detail);
         const generation = this.refreshes.begin(writeKey);
@@ -147,7 +147,7 @@ export class DownloadOfflineMetadataService {
     }
 
     private async resolveGeneration(
-        detail: DownloadOfflineDetail,
+        detail: DownloadOfflineTitleDetail,
         writeKey: string,
         generation: number
     ): Promise<DownloadMetadataSnapshot> {
@@ -212,7 +212,7 @@ export class DownloadOfflineMetadataService {
     }
 
     private async loadProviderContext(
-        detail: DownloadOfflineDetail
+        detail: DownloadOfflineTitleDetail
     ): Promise<ProviderContext> {
         const item = representative(detail);
         let source: DownloadMetadataProviderSource;

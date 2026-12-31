@@ -1,0 +1,13 @@
+diff --git a/libs/portal/downloads/feature/src/lib/download-queue.component.ts b/libs/portal/downloads/feature/src/lib/download-queue.component.ts
+index 9b0bfa6..2fc02f5 100644
+--- a/libs/portal/downloads/feature/src/lib/download-queue.component.ts
++++ b/libs/portal/downloads/feature/src/lib/download-queue.component.ts
+@@ -332,7 +332,7 @@ export class DownloadQueueComponent {
+ 
+     /** A replay cut comes from its start again; the phone goes on with its own. */
+     protected startsOver(item: DownloadItem): boolean {
+-        return item.contentType === 'catchup' && !this.onPhone;
++        return item.contentType === 'catchup';
+     }
+ 
+     isPending(id: number): boolean {

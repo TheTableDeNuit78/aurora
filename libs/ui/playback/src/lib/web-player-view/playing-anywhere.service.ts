@@ -17,6 +17,7 @@ import {
     parseAuroraPlayingStopped,
     parseAuroraPlayingUrls,
     type AuroraElsewhereStop,
+    type OtherPlayerReads,
 } from '@iptvnator/shared/interfaces';
 import { firstValueFrom, from, map, timeout } from 'rxjs';
 import {
@@ -68,6 +69,15 @@ export class PlayingAnywhereService {
     private readonly elsewhereStops =
         signal<readonly AuroraElsewhereStop[]>(readElsewhereStops());
     private readonly pcReading = signal<readonly string[]>([]);
+    /**
+     * On his PC, the films handed to VLC or another player
+     * (DEFAUT-PC-VLC-PERD-LA-PLACE-F5), as the app says them. Never for
+     * « Compte plein »: a film that starts here does not close that window.
+     */
+    readonly otherPlayer = signal<OtherPlayerReads>({
+        playing: [],
+        resting: [],
+    });
 
     /** What the phone alone reads now (none of this app's players). */
     readonly elsewhereNow: Signal<readonly string[]> =
@@ -93,18 +103,30 @@ export class PlayingAnywhereService {
     readonly pcReadingNow: Signal<readonly string[]> =
         this.pcReading.asReadonly();
 
-    readonly playingNow: Signal<readonly string[]> = computed(() => {
-        const here = this.streams.playingNow();
-        const there = this.elsewhere();
-        return there.length ? [...here, ...there] : here;
-    });
+    readonly playingNow: Signal<readonly string[]> = computed(() =>
+        joined(
+            this.streams.playingNow(),
+            this.elsewhere(),
+            this.otherPlayer().playing
+        )
+    );
 
     /** {@link playingNow} without this app's films asleep (IDEE-160). */
-    readonly connectedNow: Signal<readonly string[]> = computed(() => {
-        const here = this.streams.connectedNow();
-        const there = this.elsewhere();
-        return there.length ? [...here, ...there] : here;
-    });
+    readonly connectedNow: Signal<readonly string[]> = computed(() =>
+        joined(
+            this.streams.connectedNow(),
+            this.elsewhere(),
+            this.otherPlayer().playing
+        )
+    );
+
+    /**
+     * {@link playingNow}, and what VLC left in a long pause: he may play it
+     * again there, and nothing but the downloads' pause has to remember it.
+     */
+    readonly openNow: Signal<readonly string[]> = computed(() =>
+        joined(this.playingNow(), this.otherPlayer().resting)
+    );
 
     constructor() {
         if (typeof window === 'undefined') return;
@@ -126,10 +148,6 @@ export class PlayingAnywhereService {
         inject(DestroyRef).onDestroy(() =>
             window.removeEventListener(AURORA_ELSEWHERE_PLAYING_EVENT, take)
         );
-    }
-
-    playingUrls(): string[] {
-        return [...this.streams.playingUrls(), ...untracked(this.elsewhere)];
     }
 
     /**
@@ -186,6 +204,16 @@ export class PlayingAnywhereService {
             this.pcReading.set([]);
         }
     }
+}
+
+/** The first list itself when there is nothing to add: it did not change. */
+function joined(
+    first: readonly string[],
+    ...others: readonly (readonly string[])[]
+): readonly string[] {
+    return others.some(({ length }) => length)
+        ? first.concat(...others)
+        : first;
 }
 
 /** Its server's answer, « how long ago » on its clock, on this one's. */

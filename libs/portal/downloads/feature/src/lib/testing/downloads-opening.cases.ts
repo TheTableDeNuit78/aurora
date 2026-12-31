@@ -397,11 +397,9 @@ export function registerOpeningCases(state: () => DownloadsOpeningState) {
         queryParams.next(convertToParamMap({ view: 'disk' }));
         await fixture.whenStable();
         fixture.detectChanges();
-        (
-            fixture.nativeElement.querySelector(
-                '.download-library__title-button'
-            ) as HTMLButtonElement
-        ).click();
+        fixture.nativeElement
+            .querySelector('.download-library__title-button')
+            .click();
         await fixture.whenStable();
         expect(router.navigate).toHaveBeenCalledWith(['23'], {
             relativeTo: activatedRoute,
@@ -424,7 +422,8 @@ export function registerOpeningCases(state: () => DownloadsOpeningState) {
     });
 
     it('plays a finished file from its row, like the old « Lire »', async () => {
-        const { downloads, downloadsService, fixture, router } = state();
+        const { component, downloads, downloadsService, fixture, router } =
+            state();
         // « Sur le disque », in its list: the row's round « Lire ».
         localStorage.setItem(LIBRARY_VIEW_STORAGE_KEY, 'list');
         // A format the app does not read (idea 130): Windows, as before.
@@ -436,17 +435,29 @@ export function registerOpeningCases(state: () => DownloadsOpeningState) {
         await fixture.whenStable();
         fixture.detectChanges();
 
-        (
-            fixture.nativeElement.querySelector(
-                'button[aria-label="Play: Signal"]'
-            ) as HTMLButtonElement
-        ).click();
+        fixture.nativeElement
+            .querySelector('button[aria-label="Play: Signal"]')
+            .click();
         localStorage.removeItem(LIBRARY_VIEW_STORAGE_KEY);
         await fixture.whenStable();
 
         expect(downloadsService.playDownload).toHaveBeenCalledWith(
             item.filePath
         );
+
+        // A replay too; the phone has no other player, and opens its sheet (6.5).
+        const replay = download(26, {
+            contentType: 'catchup',
+            filePath: '/downloads/26.ts',
+        });
+        const play = () => component.runAction({ type: 'play', item: replay });
+        await play();
         expect(router.navigate).not.toHaveBeenCalled();
+        const app = globalThis as { AuroraPhone?: unknown };
+        app.AuroraPhone = { tell: jest.fn(), downloads: {} };
+        await play();
+        delete app.AuroraPhone;
+        expect(downloadsService.playDownload).toHaveBeenCalledTimes(2);
+        expect(router.navigate).toHaveBeenCalledWith(['26'], expect.anything());
     });
 }

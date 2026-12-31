@@ -73,6 +73,8 @@ export const OTHER_PLAYER_OPEN = 'OTHER_PLAYER:OPEN';
 // Where that film is over there, said to the page: Aurora takes its place again
 // (Hugo, 29 Dec 2026 at 19:31)
 export const OTHER_PLAYER_PLACE = 'OTHER_PLAYER:PLACE';
+// Whether it is read there, said to the page: its downloads leave it its place
+export const OTHER_PLAYER_READS = 'OTHER_PLAYER:READS';
 
 // Display sleep: while a built-in video player is playing, the renderer asks
 // the main process to hold a powerSaveBlocker so the screen stays awake

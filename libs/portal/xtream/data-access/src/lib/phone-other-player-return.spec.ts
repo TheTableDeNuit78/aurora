@@ -38,8 +38,10 @@ const LEFT_AT = Date.parse('2026-12-30T20:00:00Z');
 interface Closed {
     seconds: number;
     fileSeconds?: number;
-    /** How long it was open. */
+    /** How long it was open, the phone's sleep left out. */
     openSeconds?: number;
+    /** And how long it slept meanwhile. */
+    sleptSeconds?: number;
 }
 
 const phone = window as unknown as { AuroraPhone?: { tell: jest.Mock } };
@@ -56,6 +58,7 @@ describe('hearOtherPlayer', () => {
         getRecentItems: jest.Mock;
     };
     let confirm: jest.Mock;
+    const stopped = jest.fn();
     const announced: string[] = [];
     const announces = (event: Event) => announced.push(event.type);
     const ANNOUNCES = [
@@ -75,13 +78,18 @@ describe('hearOtherPlayer', () => {
                 { provide: PlaybackHistoryGate, useValue: { confirm } },
             ],
         });
-    const hear = () => hearOtherPlayer(page as Window, injector());
+    const hear = () => hearOtherPlayer(page as Window, injector(), stopped);
     const says = (order: string, args: unknown[]) =>
         page.dispatchEvent(
             new CustomEvent('aurora:app', { detail: { order, args } })
         );
     const closes = async (
-        { seconds, fileSeconds = 0, openSeconds = 60 }: Closed,
+        {
+            seconds,
+            fileSeconds = 0,
+            openSeconds = 60,
+            sleptSeconds = 0,
+        }: Closed,
         {
             content = FILM,
             length = LENGTH,
@@ -92,6 +100,9 @@ describe('hearOtherPlayer', () => {
             seen?: unknown;
         } = {}
     ) => {
+        jest.spyOn(Date, 'now').mockReturnValueOnce(
+            LEFT_AT - sleptSeconds * 1000
+        );
         const film = phoneHandedFilm(
             {
                 streamUrl: ADDRESS,
@@ -125,6 +136,7 @@ describe('hearOtherPlayer', () => {
             getRecentItems: jest.fn().mockResolvedValue([]),
         };
         confirm = jest.fn();
+        stopped.mockReset();
         announced.length = 0;
         ANNOUNCES.forEach((type) => window.addEventListener(type, announces));
         hear();
@@ -240,6 +252,43 @@ describe('hearOtherPlayer', () => {
         expect(positions.savePlaybackPosition).not.toHaveBeenCalled();
         expect(history.addRecentItem).not.toHaveBeenCalled();
         expect(announced).toEqual([]);
+    });
+
+    // DEFAUT-TELEPHONE-COMPTE-PLEIN-APRES-VLC-F5: his next film asked « Compte
+    // plein » about another device, for the one he had just closed in VLC.
+    it.each<[string, Closed, boolean]>([
+        [
+            'closed while it was read',
+            { seconds: START + 2400, openSeconds: 2420 },
+            true,
+        ],
+        [
+            'closed soon after a jump',
+            { seconds: START + 2400, openSeconds: 170 },
+            true,
+        ],
+        ['seen to its end', { seconds: 0, openSeconds: LENGTH - START }, true],
+        [
+            'closed after a long pause',
+            { seconds: START + 2400, openSeconds: 2400 + 180 },
+            false,
+        ],
+        [
+            'closed after a pause the phone slept through',
+            { seconds: START + 2400, openSeconds: 2400, sleptSeconds: 180 },
+            false,
+        ],
+        [
+            'closed after a jump that may hide a pause',
+            { seconds: START + 2400, openSeconds: 600 },
+            false,
+        ],
+        ['cut on the way', { seconds: 0, openSeconds: 2400 }, false],
+        ['refused', { seconds: 20, fileSeconds: 20 }, false],
+    ])('says whether its place is still his: %s', async (_, closed, his) => {
+        await closes(closed);
+        const at = LEFT_AT + (closed.openSeconds ?? 60) * 1000;
+        expect(stopped.mock.calls).toEqual(his ? [[ADDRESS, at]] : []);
     });
 
     it('leaves a newer place, and another order', async () => {

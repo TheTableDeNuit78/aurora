@@ -302,6 +302,9 @@ describe.each(['on the page', 'in its worker (C702)'])(
         });
 
         it('gives it too when it was there before the click', async () => {
+            // Its worker reads mpegts.js meanwhile: on a slow machine, longer
+            // than the 500 ms the stream is kept for the click.
+            jest.useFakeTimers();
             ahead.ask(PROGRAMME);
             asked[0].answers(200);
             await settle();

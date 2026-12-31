@@ -7,7 +7,7 @@
  * format, the small player, still then dragged (4.26), Android's small window, and the page that draws nothing once its
  * buttons are gone. Last, a channel whose sound no page plays: given to Android, it comes back by itself once cut, or out
  * of a tunnel (4.24), and the programme on air is watched again from its start (6.5), on a phone once linked to a PC,
- * which is asked for nothing (4.51). Takes up to 750 s.
+ * which is asked for nothing (4.51). Then a programme kept on the phone, played without internet (6.5). Takes up to 750 s.
  * In between, the light of its picture on a phone saving its battery.
  * Requires the installed app, a phone that gives root (a google_apis image) and ffmpeg-static.
  * ANDROID_HOME=/path/to/sdk node mobile-shell/tests/android-film.mjs emulator-5554
@@ -1671,6 +1671,23 @@ async function checkLines() {
     return { words, beside, filled, lit, photo };
 }
 
+/** Its buttons come with a touch and go by themselves: gone before the finger, another touch brings them back. */
+async function enlarge() {
+    const expand = page.locator('[data-testid="mini-expand"]');
+    const soon = { timeout: 2000 };
+    let gone;
+    for (let time = 0; time < 5; time++) {
+        try {
+            if (!(await expand.count()))
+                await page.locator('app-inline-player-mini').click(soon);
+            return await expand.evaluate((one) => one.click(), null, soon);
+        } catch (error) {
+            gone = error;
+        }
+    }
+    throw gone;
+}
+
 /** The small player while `look` looks at it; big again after, for the next test. */
 async function inMini(look) {
     await press('[data-testid="inline-player-phone-back"]');
@@ -1679,11 +1696,7 @@ async function inMini(look) {
     try {
         return await look(box);
     } finally {
-        // Its buttons come with a touch, and go by themselves.
-        const expand = '[data-testid="mini-expand"]';
-        if (!(await page.locator(expand).count()))
-            await page.locator('app-inline-player-mini').click();
-        await press(expand);
+        await enlarge();
         await sees(({ how }) => how === 'big', 'the big player again');
         await goesOn('the film, big again');
     }
@@ -2063,6 +2076,83 @@ async function checkAgain() {
     return seen;
 }
 
+/** The films the phone keeps, as the page asks for them (phone.js). */
+const keeps = (order, what) =>
+    page.evaluate(
+        ([name, said]) => window.AuroraPhone.downloads[name](said),
+        [order, what]
+    );
+/**
+ * A programme kept on the phone (6.5), played from its own sheet, without internet: by Android at once, with its Dolby
+ * sound, and it jumps, which the page's own player does nowhere in one stream. Its provider is asked for nothing.
+ */
+async function checkKept() {
+    saysLength = true;
+    // Another page: the channel is over, and its place is free.
+    await page.goto(new URL('/workspace/downloads', page.url()).href);
+    await listen();
+    const started = await keeps('downloadsStart', {
+        ...{ playlistId: id, contentType: 'catchup', title: PROGRAMME },
+        xtreamId: CHANNEL.stream_id,
+        catchup: {
+            channelName: CHANNEL.name,
+            startTimestamp: onAirSince - PROGRAMME_SECONDS,
+            stopTimestamp: onAirSince,
+        },
+        url: `http://127.0.0.1:${port}/timeshift/u/p/60/2026-12-30:20-00/${CHANNEL.stream_id}.ts`,
+    });
+    assert.ok(started.success, JSON.stringify(started));
+    try {
+        const row = async () =>
+            (await keeps('downloadsGetList')).find(
+                (one) => one.id === started.id
+            );
+        await sees(
+            (one) => one?.status === 'completed',
+            'the programme, kept',
+            60,
+            row
+        );
+        await page.goto(
+            new URL(`/workspace/downloads/${started.id}`, page.url()).href
+        );
+        await listen();
+        await page
+            .locator('[data-test-id="offline-aired"]')
+            .waitFor({ timeout: 30000 });
+        await screenshot('103 une émission gardée, sa fiche.png');
+        await airplane('enable');
+        await page.waitForFunction(() => !navigator.onLine, null, {
+            timeout: 20000,
+        });
+        calls.length = 0;
+        await press('[data-testid="offline-play"]');
+        const heard = await hears(
+            (one) => plays(one) && on(one.sounds).length === 1,
+            'the programme kept, and its sound',
+            40
+        );
+        assert.ok(heard.at < 15, `not from its start: ${heard.at}`);
+        await goesOn('the programme kept');
+        const jumps = await page.evaluate(() => {
+            const video = document.querySelector('video');
+            const reach = video.seekable.end(0);
+            video.currentTime = 120;
+            return reach;
+        });
+        assert.ok(Math.abs(jumps - LONG_SECONDS) < 3, `it jumps to ${jumps}`);
+        await sees(({ at }) => at >= 120 && at < 150, 'a jump in it');
+        await goesOn('the programme kept, further');
+        await saidNothing('the programme kept');
+        assert.deepEqual(whose(), [], 'its provider was asked for it');
+        await screenshot('104 une émission gardée, sans internet.png');
+        return { jumps, sounds: heard.sounds.length };
+    } finally {
+        await airplane('disable');
+        await keeps('downloadsRemove', started.id);
+    }
+}
+
 /** The next test finds the phone as this one did. */
 const forgetAccount = () =>
     page.evaluate(
@@ -2144,6 +2234,7 @@ try {
         ['the same channel, back at its present', checkPresent],
         ['the same channel, in a tunnel', checkTunnel],
         ['its programme, watched again from its start', checkAgain],
+        ['a programme kept on the phone, without internet', checkKept],
     ];
     for (const [name, one] of checks) {
         try {

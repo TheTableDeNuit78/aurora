@@ -7,6 +7,7 @@ import {
     withPlayOnArrival,
 } from '@iptvnator/portal/shared/util';
 import {
+    downloadsOnPhone,
     DownloadsService,
     injectByteSizeText,
     type DownloadStartInput,
@@ -269,12 +270,20 @@ export class VodDetailsDownloadsService {
         });
     }
 
-    /** Open the finished file's location in the system file manager. */
+    /**
+     * Open the finished file's location in the system file manager; on the
+     * phone, which has none, the films it keeps (6.3).
+     */
     async revealDownloaded(): Promise<void> {
         const filePath = this.localFile();
-        if (filePath) {
-            await this.downloadsService.revealFile(filePath);
+        if (!filePath) return;
+        if (downloadsOnPhone()) {
+            await this.router.navigate(['/workspace', 'downloads'], {
+                queryParams: { view: 'disk' },
+            });
+            return;
         }
+        await this.downloadsService.revealFile(filePath);
     }
 
     async resumePaused(): Promise<void> {

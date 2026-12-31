@@ -2,9 +2,15 @@ import {
     MpegTsPlaybackStage,
     PlaybackDiagnosticCode,
     type PlaybackDiagnostic,
+    PlaybackSourceKind,
+    resolvePlaybackUrlSourceKind,
     SHAKA_ERROR_CODE,
 } from '@iptvnator/playback/util';
-import { type Channel, phoneApp } from '@iptvnator/shared/interfaces';
+import {
+    type Channel,
+    isLocalFilmUrl,
+    phoneApp,
+} from '@iptvnator/shared/interfaces';
 import {
     announcedSoundIsDropped,
     forgetSoundlessFilm,
@@ -163,6 +169,17 @@ export interface FilmCounted {
     readonly address?: string;
 }
 
+/**
+ * A programme kept on the phone (6.5): one stream, « .ts ». The page would play
+ * it from its start and jump nowhere in it (mpegts.js); Android's player jumps.
+ */
+function isKeptStream(url: string): boolean {
+    return (
+        isLocalFilmUrl(url) &&
+        resolvePlaybackUrlSourceKind(url) === PlaybackSourceKind.MpegTs
+    );
+}
+
 /** The page cannot ask for it, read it, or not whole: its sounds, its picture. */
 function pageFailsOn(film: FilmToOpen, video: HTMLVideoElement): boolean {
     const { url, headers, audioCodec, videoNalLengthSize } = film;
@@ -172,6 +189,7 @@ function pageFailsOn(film: FilmToOpen, video: HTMLVideoElement): boolean {
         isSoundlessFilm(url) ||
         isNoPictureFilm(url) ||
         unlisted.has(url) ||
+        isKeptStream(url) ||
         pictureNeedsRewrap(videoNalLengthSize) ||
         announcedSoundIsDropped(audioCodec, video)
     );
@@ -215,7 +233,8 @@ export interface PhoneFilmsHost {
  * their picture, or whose other sounds and subtitles it lists nowhere (Hugo,
  * 29 Dec 2026). Every other film stays with the page. A channel too (4.24),
  * but only once it was seen so: what its provider announces is not read.
- * And at once, either of them, when its provider wants headers (4.22).
+ * And at once, either of them, when its provider wants headers (4.22); a
+ * programme kept on the phone, too (6.5).
  *
  * A film changes hands at the second it had reached, once each way at most:
  * what one player could not do is remembered for the session.

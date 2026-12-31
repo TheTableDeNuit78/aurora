@@ -2,7 +2,7 @@ import {
     durationChipLabel,
     ratingChipLabel,
 } from '@iptvnator/portal/shared/util';
-import type { DownloadItem } from '@iptvnator/services';
+import { downloadsOnPhone, type DownloadItem } from '@iptvnator/services';
 import {
     playsInApp,
     type DownloadMetadataPerson,
@@ -33,14 +33,15 @@ export function offlineDetailRepresentative(
     detail: DownloadOfflineDetail | undefined
 ): OfflineDetailItem | undefined {
     if (!detail) return undefined;
-    return detail.kind === 'movie' ? detail.item : detail.representative;
+    return detail.kind === 'series' ? detail.representative : detail.item;
 }
 
-/** The film's « ⋯ », as on its sheet. */
+/** The film's « ⋯ », as on its sheet; on the phone it would hold nothing. */
 export function offlineMovieMenu(
     item: OfflineDetailItem,
     pending: boolean
 ): readonly VodMoreMenuSection[] {
+    if (downloadsOnPhone()) return [];
     const reveal = {
         id: 'reveal',
         labelKey: 'DOWNLOADS.REVEAL',

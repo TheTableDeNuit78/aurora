@@ -1,278 +1,1390 @@
-diff --git a/apps/electron-backend-e2e/src/activity-sync.e2e.ts b/apps/electron-backend-e2e/src/activity-sync.e2e.ts
-index 739249049..0fbeedd8c 100644
---- a/apps/electron-backend-e2e/src/activity-sync.e2e.ts
-+++ b/apps/electron-backend-e2e/src/activity-sync.e2e.ts
-@@ -95,10 +95,10 @@ async function movie(
-     if (!previousPath && !selectedTitles.has(key))
-         selectedTitles.set(
-             key,
--            (await cards.first().locator('.title').textContent())!.trim()
-+            (await cards.first().getAttribute('aria-label'))!
-         );
-     const title = selectedTitles.get(key)!;
--    // A grid card's name is « title, Watched, rating… » (3fbe6d93a).
-+    // A grid card's name is « title, rating… » (3fbe6d93a).
-     const card = cards
-         .and(page.getByRole('button', { name: titledName(title) }))
-         .first();
-@@ -277,7 +277,7 @@ for (const provider of ['xtream', 'stalker'] as const)
-                 // « Hide watched » left with « Refine » (C170 a): the
-                 // card stays, and its badge says the mark arrived.
-                 await expect(
--                    catalogCard!.locator('[data-test-id="grid-card-seen"]')
-+                    catalogCard!.locator('app-watched-badge .watched-badge')
-                 ).toHaveCount(0);
+diff --git a/apps/web-e2e/src/downloads-availability.e2e.ts b/apps/web-e2e/src/downloads-availability.e2e.ts
+index 9409039d3..46b004391 100644
+--- a/apps/web-e2e/src/downloads-availability.e2e.ts
++++ b/apps/web-e2e/src/downloads-availability.e2e.ts
+@@ -76,16 +76,6 @@ const FILE = [
              }
-             await native.locator('[data-testid="vod-watched-toggle"]').click();
-@@ -289,7 +289,7 @@ for (const provider of ['xtream', 'stalker'] as const)
-             } else {
-                 await expect(catalogCard!).toHaveCount(1);
-                 await expect(
--                    catalogCard!.locator('[data-test-id="grid-card-seen"]')
-+                    catalogCard!.locator('app-watched-badge .watched-badge')
-                 ).toBeVisible({ timeout: 15000 });
-             }
-             await movie(page, 'Shared activity', path, provider);
-diff --git a/apps/electron-backend-e2e/src/stalker-watched-badges.e2e.ts b/apps/electron-backend-e2e/src/stalker-watched-badges.e2e.ts
-index 91d76a43b..dbe8875fb 100644
---- a/apps/electron-backend-e2e/src/stalker-watched-badges.e2e.ts
-+++ b/apps/electron-backend-e2e/src/stalker-watched-badges.e2e.ts
-@@ -14,8 +14,7 @@ import { titledName } from './accessible-names';
- // tells it. Before: `stalker-hide-watched.e2e.ts`, which read the same marks
- // through the cards it hid.
+         )
+     ),
+-    // Une émission passée (6.5), le 30 décembre 2026 à 20 h, à Paris.
+-    ligne(30, 'Les Grandes Traversées : au bout du monde', 'completed', {
+-        contentType: 'catchup',
+-        catchup: {
+-            channelName: 'La Chaîne des grands voyages',
+-            startTimestamp: Date.UTC(2026, 11, 30, 19) / 1000,
+-            stopTimestamp: Date.UTC(2026, 11, 30, 21) / 1000,
+-        },
+-        filePath: '30/Les Grandes Traversées.ts',
+-    }),
+ ];
  
--// « Watched », the pill of every account's card (the page is one since #3306).
--const BADGE = '[data-test-id="grid-card-seen"]';
-+const BADGE = 'app-watched-badge .watched-badge';
+ /** L'app du téléphone autour de la page, sa file remplacée (`phone.js`). */
+@@ -176,7 +166,6 @@ test.describe('dans l’app du téléphone (6.3)', () => {
+         isMobile: true,
+         serviceWorkers: 'block',
+         testIdAttribute: 'data-test-id',
+-        timezoneId: 'Europe/Paris',
+     });
  
- test('@electron @stalker @persistence the watched badge follows a favorite marked and unmarked, SQLite marks and external-player progress events, and nothing hides', async ({
-     dataDir,
-@@ -66,6 +65,10 @@ test('@electron @stalker @persistence the watched badge follows a favorite marke
-         }
+     test('@downloads @telephone montre ce que le téléphone garde, sans rien de ce que seul un PC a', async ({
+@@ -217,7 +206,6 @@ test.describe('dans l’app du téléphone (6.3)', () => {
+         const films = page.getByTestId('downloads-library-section');
+         await expect(films).toContainText('Dune');
+         await expect(films).toContainText('La Côte de verre');
+-        await expect(films).toContainText('Les Grandes Traversées');
+         await tientEnLargeur(page);
+         await pictureForCase(page, 'tel-telechargements-gardes');
  
-         // The same film, unmarked, in its catalog.
-+        await expect(cards.first()).toHaveAttribute('aria-label', /\S/);
-+        const title = (await cards
-+            .first()
-+            .getAttribute('aria-label')) as string;
-         const playlistId = new URL(page.url()).pathname.match(
-             /stalker\/([^/]+)/
-         )?.[1];
-@@ -73,11 +76,12 @@ test('@electron @stalker @persistence the watched badge follows a favorite marke
-         // Nothing left to hide them with.
-         await expect(page.locator('.refine-action')).toHaveCount(0);
-         await expect(page.getByTestId('catalog-hide-watched')).toHaveCount(0);
--        const card = grid.getByRole('button', { name: titledName(film) });
--        await expect(card).toHaveCount(1);
-+        const card = page
-+            .locator('app-grid-list')
-+            .getByRole('button', { name: title, exact: true });
-         await expect(card.locator(BADGE)).toHaveCount(0);
- 
--        await card.click();
-+        await cards.first().click();
-         const watched = page.locator('[data-testid="vod-watched-toggle"]');
-         await expect(watched).toBeEnabled();
-         await watched.click();
-diff --git a/apps/web-e2e/src/aurora-telephone-films.e2e.ts b/apps/web-e2e/src/aurora-telephone-films.e2e.ts
-index afa751319..f611cc6ed 100644
---- a/apps/web-e2e/src/aurora-telephone-films.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-films.e2e.ts
-@@ -15,7 +15,7 @@ import {
-  * téléphone tenu debout, Films s'ouvre sur sa vitrine, comme l'Accueil, avec
-  * les ajouts les plus récents de CE compte, lus dans le compte (la base du
-  * catalogue n'existe que dans l'app du PC) ; dans le navigateur d'un PC, Films
-- * s’ouvre sur son titre, sans vitrine (Hugo, 7 déc. 2026 à 19:53, #2170 :
-+ * garde son titre à la une, sans vitrine (Hugo, 7 déc. 2026 à 19:53, #2170 :
-  * « fait les autres ecrans de telephone »).
-  *
-  * Lancer : `pnpm nx run web-e2e:e2e -- --project=chromium --grep @telephone`.
-@@ -1365,7 +1365,9 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
- });
- 
- test.describe('@telephone Films dans le navigateur du PC', () => {
--    test('aucune vitrine : Films s’ouvre sur son titre', async ({ page }) => {
-+    test('aucune vitrine : Films garde son titre à la une, comme avant', async ({
-+        page,
-+    }) => {
-         await page.setViewportSize({ width: 1440, height: 900 });
-         await ouvrirFilms(page);
-         await expect(
-@@ -1374,11 +1376,7 @@ test.describe('@telephone Films dans le navigateur du PC', () => {
-                 .first()
-         ).toBeVisible({ timeout: 20_000 });
-         await expect(page.locator('lib-catalog-hero')).toHaveCount(0);
--        await expect(
--            page.getByTestId('catalog-showcase-placeholder')
--        ).toHaveCount(0);
--        const titre = page.locator('h1.catalog-page-title');
--        await expect(titre).toHaveText('Films');
-+        await expect(page.locator('.catalog-showcase-lead')).toHaveCount(0);
-         // Ni pastilles ni « · Tout » : la colonne est à côté de la grille.
-         await expect(page.getByTestId('catalog-category-pills')).toHaveCount(0);
-         await expect(page.getByTestId('catalog-result-scope')).toHaveCount(0);
-@@ -1410,7 +1408,7 @@ test.describe('@telephone Films dans le navigateur du PC', () => {
-             await importFini(page);
-             const toutes = await titres.allTextContents();
-             expect(toutes.length).toBeGreaterThan(3);
--            await sousLeTitre(titre, boutons.first());
-+            await sousLeTitre(page.locator('.category-title'), boutons.first());
-             await page.screenshot({
-                 path: test.info().outputPath('plateformes-pc-toutes.png'),
-                 animations: 'disabled',
-diff --git a/apps/web-e2e/src/stalker-watched-badges.e2e.ts b/apps/web-e2e/src/stalker-watched-badges.e2e.ts
-index a5d887b66..632fc143a 100644
---- a/apps/web-e2e/src/stalker-watched-badges.e2e.ts
-+++ b/apps/web-e2e/src/stalker-watched-badges.e2e.ts
-@@ -1,4 +1,3 @@
--import { titledName } from './accessible-names';
- import { expect, test } from './fixtures';
- import { configureMockProviderBackend } from './provider-target-route';
- import {
-@@ -17,8 +16,7 @@ import { selectWebPlayer } from './xtream-series-playback.fixture';
- 
- test.use({ serviceWorkers: 'block' });
- 
--// « Watched », the pill of every account's card (the page is one since #3306).
--const BADGE = '[data-test-id="grid-card-seen"]';
-+const BADGE = 'app-watched-badge .watched-badge';
- 
- test('@web @pwa @stalker @playback @persistence a watched movie keeps its card and shows its badge: marked by hand, unmarked, then completed in the inline player', async ({
-     page,
-@@ -37,15 +35,13 @@ test('@web @pwa @stalker @playback @persistence a watched movie keeps its card a
-     await test.step('a manually watched movie shows its badge after detail return, and unmarked loses it', async () => {
-         const cards = page.locator('app-grid-list mat-card');
-         await expect(cards.first()).toBeVisible();
--        // The card's name starts with the title under its poster; « Watched »,
--        // once marked, and its rating follow.
--        const shownTitle = cards.first().locator('.title');
--        await expect(shownTitle).toHaveText(/\S/);
--        const title = ((await shownTitle.textContent()) ?? '').trim();
-+        await expect(cards.first()).toHaveAttribute('aria-label', /\S/);
-+        const title = (await cards
-+            .first()
-+            .getAttribute('aria-label')) as string;
-         const card = page
-             .locator('app-grid-list')
--            .getByRole('button', { name: titledName(title) });
--        await expect(card).toHaveCount(1);
-+            .getByRole('button', { name: title, exact: true });
-         await expect(card.locator(BADGE)).toHaveCount(0);
-         const watched = page.getByTestId('vod-watched-toggle');
-         for (const mark of [true, false]) {
-@@ -105,8 +101,8 @@ test('@web @pwa @stalker @playback @persistence a watched movie keeps its card a
-         await expect(
-             page.locator('[data-test-id="catalog-hide-watched"]')
-         ).toHaveCount(0);
--        // Stalker's header has no list (catalog-sorting): the page's title shows.
--        await expect(page.locator('h1.catalog-page-title')).toBeVisible();
-+        // Stalker's header has no list (catalog-sorting): its title shows.
-+        await expect(page.locator('.category-title').first()).toBeVisible();
-         await expect(cards.first().locator(BADGE)).toHaveCount(0);
-         await cards.first().click();
-         await page.getByRole('button', { name: 'Play', exact: true }).click();
-diff --git a/apps/web-e2e/src/ui-consistency.e2e.ts b/apps/web-e2e/src/ui-consistency.e2e.ts
-index f8e8eb0e1..210063fdf 100644
---- a/apps/web-e2e/src/ui-consistency.e2e.ts
-+++ b/apps/web-e2e/src/ui-consistency.e2e.ts
-@@ -141,7 +141,7 @@ test('@ui @xtream selected channel text stays readable on actual theme gradients
-     expect(categories[0]).toBeGreaterThan(200);
- });
- 
--test('@ui @m3u navigation uses one font and one size across native group and provider buttons', async ({
-+test('@ui @m3u navigation uses one font role across native group and provider buttons', async ({
-     page,
- }) => {
-     await page.route(
-@@ -172,9 +172,7 @@ test('@ui @m3u navigation uses one font and one size across native group and pro
-     const provider = page.locator('.category-item:not(.selected)').first();
-     await expect(provider).toHaveCSS('font-family', family);
-     await expect(provider).toHaveCSS('font-size', '14px');
--    // The categories' column is the old Aurora's for every account (#3306):
--    // plain, the chosen one alone in bold (`_showcase-category-button.scss`).
--    await expect(provider).toHaveCSS('font-weight', '400');
-+    await expect(provider).toHaveCSS('font-weight', '500');
- });
- 
- test('@ui @a11y @m3u group keyboard focus shares the selected edge in Aurora', async ({
-diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts
-index f59825183..4a8769774 100644
---- a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts
-+++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts
-@@ -1089,19 +1089,12 @@ describe('CategoryContentViewComponent', () => {
-             fixture.detectChanges();
-             const grid = fixture.nativeElement.querySelector('app-grid-list');
-             const scrollTo = jest.fn();
--            Object.defineProperties(grid, {
--                scrollTo: { value: scrollTo },
--                scrollTop: { value: 420 },
--            });
--            // The page's title and tools, 100px tall, scrolled out of sight.
--            grid.querySelector(
--                '[data-test-id="catalog-showcase-lead"]'
--            ).getBoundingClientRect = () => ({ bottom: 100 - 420 }) as DOMRect;
-+            Object.defineProperty(grid, 'scrollTo', { value: scrollTo });
-             watchStateFilter.set('in-progress');
-             fixture.detectChanges();
-             const filtered = fixture.componentInstance.gridResetKey();
-             expect(filtered).not.toBe(initial);
--            expect(scrollTo).toHaveBeenCalledWith({ top: 100 });
-+            expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
-             scrollTo.mockClear();
-             watchStateFilter.set('in-progress');
-             fixture.detectChanges();
-diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-infinite-scroll.cases.ts b/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-infinite-scroll.cases.ts
-index e64009089..03e8ea765 100644
---- a/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-infinite-scroll.cases.ts
-+++ b/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-infinite-scroll.cases.ts
-@@ -211,14 +211,7 @@ export function registerInfiniteScrollCases({
-             expect(catalog.saveScrollPosition).toHaveBeenCalledWith(420);
-         });
- 
--        /** The page's own lead (its title), as tall as a case says it. */
--        function leadOf(grid: HTMLElement): HTMLElement {
--            return grid.querySelector(
--                '[data-test-id="catalog-showcase-lead"]'
--            ) as HTMLElement;
--        }
+@@ -242,32 +230,5 @@ test.describe('dans l’app du téléphone (6.3)', () => {
+         expect(menu.join('\n')).toContain('Retirer du téléphone');
+         expect(menu.join('\n')).not.toMatch(/dossier|disque|corbeille/i);
+         await pictureForCase(page, 'tel-telechargements-menu');
 -
--        it('starts the new list right under the title when the reset key changes', () => {
-+        it('scrolls the grid to the top when the reset key changes', () => {
-             const infiniteFixture = createInfiniteFixture();
-             contentSortMode.set('date-desc');
-             infiniteFixture.detectChanges();
-@@ -227,17 +220,15 @@ export function registerInfiniteScrollCases({
-                 'app-grid-list'
-             ) as HTMLElement;
-             const scrollTo = jest.fn();
--            Object.defineProperties(grid, {
--                scrollTo: { configurable: true, value: scrollTo },
--                scrollTop: { configurable: true, value: 420 },
-+            Object.defineProperty(grid, 'scrollTo', {
-+                configurable: true,
-+                value: scrollTo,
-             });
--            leadOf(grid).getBoundingClientRect = () =>
--                ({ bottom: 100 - 420 }) as DOMRect;
+-        // Une émission passée a sa fiche : le téléphone n'a pas d'autre
+-        // lecteur pour elle (6.5). Rien d'un film n'y est.
+-        await page.goto('/workspace/downloads/30');
+-        const passee = page.getByTestId('offline-aired');
+-        await expect(passee).toHaveText(
+-            /^\s*La Chaîne des grands voyages ·\s+30 déc\. 2026,\s+20:00\s*$/
+-        );
+-        await expect(
+-            page.locator('[data-testid="offline-play"]')
+-        ).toBeVisible();
+-        await expect(
+-            page.locator('[data-testid="view-in-portal"]')
+-        ).toHaveCount(0);
+-        expect(
+-            await page.evaluate(
+-                () =>
+-                    document.documentElement.scrollWidth <=
+-                    document.documentElement.clientWidth
+-            )
+-        ).toBe(true);
+-        const { x, width } = (await passee.boundingBox()) ?? {
+-            x: -1,
+-            width: 0,
+-        };
+-        expect(x >= 0 && x + width <= 390).toBe(true);
+-        await pictureForCase(page, 'tel-emission-gardee');
+     });
+ });
+diff --git a/libs/portal/downloads/feature/src/lib/download-queue.component.html b/libs/portal/downloads/feature/src/lib/download-queue.component.html
+index f4345112e..b49d2f5ff 100644
+--- a/libs/portal/downloads/feature/src/lib/download-queue.component.html
++++ b/libs/portal/downloads/feature/src/lib/download-queue.component.html
+@@ -122,7 +122,7 @@
  
-             contentSortMode.set('name-asc');
-             infiniteFixture.detectChanges();
+                         @if (
+                             row.item.errorMessage?.trim() ||
+-                            startsOver(row.item)
++                            row.item.contentType === 'catchup'
+                         ) {
+                             <div class="download-queue__alert">
+                                 @if (spaceWaitedFor(row.item); as size) {
+@@ -149,7 +149,7 @@
+                                         {{ failureText(row.item, error) }}
+                                     </span>
+                                 }
+-                                @if (startsOver(row.item)) {
++                                @if (row.item.contentType === 'catchup') {
+                                     <span class="download-queue__note">
+                                         {{
+                                             'DOWNLOADS.ARCHIVE_RESTART_NOTE'
+@@ -351,7 +351,7 @@
+                                         data-test-action="resume"
+                                         [disabled]="isPending(row.item.id)"
+                                         [attr.aria-label]="
+-                                            (startsOver(row.item)
++                                            (row.item.contentType === 'catchup'
+                                                 ? 'DOWNLOADS.ARIA.RESTART_ARCHIVE'
+                                                 : 'DOWNLOADS.ARIA.RESUME'
+                                             )
+diff --git a/libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts b/libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts
+index 65400c43b..055043af4 100644
+--- a/libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts
++++ b/libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts
+@@ -1134,17 +1134,6 @@ describe('DownloadQueueComponent', () => {
+         expect(title?.disabled).toBe(true);
+         fixture.componentInstance.requestOpen(archive.item);
+         expect(opened).not.toHaveBeenCalled();
+-
+-        // The phone goes on with what it has of it (6.5).
+-        const app = globalThis as { AuroraPhone?: unknown };
+-        app.AuroraPhone = { tell: jest.fn(), downloads: {} };
+-        fixture = TestBed.createComponent(DownloadQueueComponent);
+-        delete app.AuroraPhone;
+-        render([archive]);
+-        expect(actionButton(row(23), 'resume').ariaLabel ?? '').not.toMatch(
+-            /archive/i
+-        );
+-        expect(row(23).querySelector('.download-queue__alert')).toBeNull();
+     });
  
--            expect(scrollTo).toHaveBeenCalledWith({ top: 100 });
-+            expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
+     it('writes the sizes like the validated mock-up, in French', () => {
+diff --git a/libs/portal/downloads/feature/src/lib/download-queue.component.ts b/libs/portal/downloads/feature/src/lib/download-queue.component.ts
+index 9b0bfa62c..4cc09d1fc 100644
+--- a/libs/portal/downloads/feature/src/lib/download-queue.component.ts
++++ b/libs/portal/downloads/feature/src/lib/download-queue.component.ts
+@@ -330,11 +330,6 @@ export class DownloadQueueComponent {
+         );
+     }
+ 
+-    /** A replay cut comes from its start again; the phone goes on with its own. */
+-    protected startsOver(item: DownloadItem): boolean {
+-        return item.contentType === 'catchup' && !this.onPhone;
+-    }
+-
+     isPending(id: number): boolean {
+         return this.pendingIds().has(id);
+     }
+diff --git a/libs/portal/downloads/feature/src/lib/downloads.component.ts b/libs/portal/downloads/feature/src/lib/downloads.component.ts
+index fb6c1e2b2..d835f38d0 100644
+--- a/libs/portal/downloads/feature/src/lib/downloads.component.ts
++++ b/libs/portal/downloads/feature/src/lib/downloads.component.ts
+@@ -397,7 +397,7 @@ export class DownloadsComponent {
+     }
+ 
+     openOfflineDetail(item: DownloadItem, plays = false): void {
+-        if (item.contentType === 'catchup' && !playsOnItsSheet(item)) {
++        if (item.contentType === 'catchup') {
+             void this.actions.run({ type: 'play', item });
+             return;
+         }
+diff --git a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.html b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.html
+index 65f1b7fd5..c2c80352c 100644
+--- a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.html
++++ b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.html
+@@ -16,16 +16,7 @@
+                 <mat-icon aria-hidden="true" svgIcon="download_done" />
+                 {{ 'DOWNLOADS.OFFLINE_DETAIL.AVAILABLE' | translate }}
+             </app-meta-chip>
+-            @if (aired(); as when) {
+-                <app-meta-chip data-test-id="offline-aired">{{
+-                    when
+-                }}</app-meta-chip>
+-            }
+-            @if (
+-                offlineDetail.kind !== 'series' &&
+-                    formatItemBytes(offlineDetail.item);
+-                as size
+-            ) {
++            @if (movieFileSize(); as size) {
+                 <app-meta-chip data-test-id="offline-file-size">{{
+                     'DOWNLOADS.OFFLINE_DETAIL.FILE_SIZE_NAMED'
+                         | translate: { size }
+@@ -83,7 +74,7 @@
+         </ng-template>
+ 
+         <ng-template appDetailActions>
+-            @if (offlineDetail.kind !== 'series') {
++            @if (offlineDetail.kind === 'movie') {
+                 <app-detail-action-button
+                     testId="offline-play"
+                     [label]="'DOWNLOADS.OFFLINE_DETAIL.PLAY' | translate"
+@@ -92,54 +83,52 @@
+                 />
+             }
+ 
+-            @if (offlineDetail.kind !== 'programme') {
+-                <span
+-                    class="offline-detail__portal-action"
+-                    [attr.tabindex]="providerUnavailable() ? 0 : null"
+-                    [attr.aria-describedby]="
++            <span
++                class="offline-detail__portal-action"
++                [attr.tabindex]="providerUnavailable() ? 0 : null"
++                [attr.aria-describedby]="
++                    providerUnavailable()
++                        ? 'offline-view-in-portal-unavailable'
++                        : null
++                "
++                [matTooltip]="
++                    providerUnavailable()
++                        ? ('DOWNLOADS.OFFLINE_DETAIL.VIEW_IN_PORTAL_UNAVAILABLE'
++                          | translate)
++                        : ''
++                "
++            >
++                <app-detail-action-button
++                    variant="secondary"
++                    icon="open_in_new"
++                    testId="view-in-portal"
++                    [label]="
++                        'DOWNLOADS.OFFLINE_DETAIL.VIEW_IN_PORTAL' | translate
++                    "
++                    [disabled]="!canOpenInPortal() || providerPending()"
++                    [busy]="providerLoading() || providerPending()"
++                    [describedBy]="
+                         providerUnavailable()
+                             ? 'offline-view-in-portal-unavailable'
+                             : null
+                     "
+-                    [matTooltip]="
+-                        providerUnavailable()
+-                            ? ('DOWNLOADS.OFFLINE_DETAIL.VIEW_IN_PORTAL_UNAVAILABLE'
+-                              | translate)
+-                            : ''
+-                    "
++                    appSheetPrefetch
++                    (sheetPrefetch)="askPortalAhead($event.urgent)"
++                    (pressed)="viewInPortal()"
++                />
++            </span>
++            @if (providerUnavailable()) {
++                <span
++                    id="offline-view-in-portal-unavailable"
++                    class="offline-detail__visually-hidden"
+                 >
+-                    <app-detail-action-button
+-                        variant="secondary"
+-                        icon="open_in_new"
+-                        testId="view-in-portal"
+-                        [label]="
+-                            'DOWNLOADS.OFFLINE_DETAIL.VIEW_IN_PORTAL'
+-                                | translate
+-                        "
+-                        [disabled]="!canOpenInPortal() || providerPending()"
+-                        [busy]="providerLoading() || providerPending()"
+-                        [describedBy]="
+-                            providerUnavailable()
+-                                ? 'offline-view-in-portal-unavailable'
+-                                : null
+-                        "
+-                        appSheetPrefetch
+-                        (sheetPrefetch)="askPortalAhead($event.urgent)"
+-                        (pressed)="viewInPortal()"
+-                    />
++                    {{
++                        'DOWNLOADS.OFFLINE_DETAIL.VIEW_IN_PORTAL_UNAVAILABLE'
++                            | translate
++                    }}
+                 </span>
+-                @if (providerUnavailable()) {
+-                    <span
+-                        id="offline-view-in-portal-unavailable"
+-                        class="offline-detail__visually-hidden"
+-                    >
+-                        {{
+-                            'DOWNLOADS.OFFLINE_DETAIL.VIEW_IN_PORTAL_UNAVAILABLE'
+-                                | translate
+-                        }}
+-                    </span>
+-                }
+             }
++
+             @if (offlineDetail.kind === 'movie') {
+                 @if (movieMenu().length) {
+                     <app-vod-more-menu
+diff --git a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.ts b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.ts
+index 2c76e4498..de30dd560 100644
+--- a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.ts
++++ b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.ts
+@@ -77,7 +77,7 @@ import {
+ import { DownloadOfflineProviderCoordinatorService } from './download-offline-provider-coordinator.service';
+ import { createDownloadOfflineRouteContext } from './download-offline-route-context';
+ import { DownloadOfflineSeasonSelectionService } from './download-offline-season-selection.service';
+-import { injectOfflineHeading, injectReplayAiring } from './offline-heading';
++import { injectOfflineHeading } from './offline-heading';
+ import { injectOfflineQuality } from './offline-quality';
+ 
+ @Component({
+@@ -274,7 +274,12 @@ export class DownloadOfflineDetailComponent {
+         this.detail,
+         this.resolvedMetadata
+     );
+-    readonly aired = injectReplayAiring(this.detail);
++    readonly movieFileSize = computed(() => {
++        const detail = this.detail();
++        return detail?.kind === 'movie'
++            ? this.formatItemBytes(detail.item)
++            : undefined;
++    });
+     readonly movieMenu = computed(() => {
+         const detail = this.detail();
+         return detail?.kind === 'movie'
+diff --git a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.presentation.ts b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.presentation.ts
+index 0483aab72..09871d860 100644
+--- a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.presentation.ts
++++ b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.presentation.ts
+@@ -33,7 +33,7 @@ export function offlineDetailRepresentative(
+     detail: DownloadOfflineDetail | undefined
+ ): OfflineDetailItem | undefined {
+     if (!detail) return undefined;
+-    return detail.kind === 'series' ? detail.representative : detail.item;
++    return detail.kind === 'movie' ? detail.item : detail.representative;
+ }
+ 
+ /** The film's « ⋯ », as on its sheet; on the phone it would hold nothing. */
+diff --git a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.viewmodel.spec.ts b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.viewmodel.spec.ts
+index 5e176e8b9..609e81292 100644
+--- a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.viewmodel.spec.ts
++++ b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.viewmodel.spec.ts
+@@ -232,27 +232,6 @@ describe('buildDownloadOfflineDetail', () => {
+         });
+     });
+ 
+-    // 6.5: the PC gives it to the system's player, the phone has none.
+-    it('has a sheet for a replay on the phone alone, never the one of a film', () => {
+-        const replay = download(4, {
+-            contentType: 'catchup',
+-            filePath: '/downloads/4.ts',
+-        });
+-        const gone = { ...replay, id: 5, fileAvailability: 'missing' as const };
+-        expect(build(4, [replay])).toBeUndefined();
+-        const app = globalThis as { AuroraPhone?: unknown };
+-        app.AuroraPhone = { tell: jest.fn(), downloads: {} };
+-        try {
+-            expect(build(4, [replay])).toEqual({
+-                kind: 'programme',
+-                item: replay,
+-            });
+-            expect(build(5, [gone])).toBeUndefined();
+-        } finally {
+-            delete app.AuroraPhone;
+-        }
+-    });
+-
+     it('uses only a movie snapshot for a movie detail', () => {
+         const wrongKind = snapshot('series', 'Not movie metadata');
+         const movie = download(9, {
+diff --git a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.viewmodel.ts b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.viewmodel.ts
+index d0c13d4f4..2ae48ebc2 100644
+--- a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.viewmodel.ts
++++ b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.viewmodel.ts
+@@ -1,8 +1,7 @@
+ import type { DownloadItem } from '@iptvnator/services';
+-import {
+-    playsOnItsSheet,
+-    type DownloadEpisodeMetadata,
+-    type DownloadMetadataSnapshot,
++import type {
++    DownloadEpisodeMetadata,
++    DownloadMetadataSnapshot,
+ } from '@iptvnator/shared/interfaces';
+ 
+ type DeepReadonlyAtomic =
+@@ -61,19 +60,8 @@ export interface DownloadOfflineSeriesDetail {
+     readonly seasons: readonly DownloadOfflineSeason[];
+ }
+ 
+-/** A replay kept on the phone: its row says all there is of it. */
+-export interface DownloadOfflineProgrammeDetail {
+-    readonly kind: 'programme';
+-    readonly item: DeepReadonly<DownloadItem>;
+-    readonly snapshot?: undefined;
+-}
+-
+-/** What its account and TMDB know: never a replay, whose number is its channel's. */
+-export type DownloadOfflineTitleDetail =
+-    DownloadOfflineMovieDetail | DownloadOfflineSeriesDetail;
+-
+ export type DownloadOfflineDetail =
+-    DownloadOfflineTitleDetail | DownloadOfflineProgrammeDetail;
++    DownloadOfflineMovieDetail | DownloadOfflineSeriesDetail;
+ 
+ export interface BuildDownloadOfflineDetailInput {
+     readonly downloadId: number;
+@@ -393,16 +381,14 @@ export function buildDownloadOfflineDetail({
+     }
+ 
+     const representative = downloads.find(({ id }) => id === downloadId);
+-    if (!representative || !isLocallyAvailable(representative)) {
++    if (
++        !representative ||
++        representative.contentType === 'catchup' ||
++        !isLocallyAvailable(representative)
++    ) {
+         return undefined;
+     }
+ 
+-    if (representative.contentType === 'catchup') {
+-        return playsOnItsSheet(representative)
+-            ? { kind: 'programme', item: representative }
+-            : undefined;
+-    }
+-
+     if (representative.contentType === 'vod') {
+         const snapshot = snapshotForKind(representative, 'movie');
+         return {
+diff --git a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-metadata-resolution.service.ts b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-metadata-resolution.service.ts
+index cc08c2ed6..77b5b6bc1 100644
+--- a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-metadata-resolution.service.ts
++++ b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-metadata-resolution.service.ts
+@@ -8,10 +8,7 @@ import {
+     untracked,
+ } from '@angular/core';
+ import type { DownloadMetadataSnapshot } from '@iptvnator/shared/interfaces';
+-import type {
+-    DownloadOfflineDetail,
+-    DownloadOfflineTitleDetail,
+-} from './download-offline-detail.viewmodel';
++import type { DownloadOfflineDetail } from './download-offline-detail.viewmodel';
+ import { DownloadOfflineMetadataService } from './download-offline-metadata.service';
+ 
+ export interface OfflineMetadataResolution {
+@@ -45,9 +42,7 @@ export class DownloadOfflineMetadataResolutionService {
+                 const generation = ++this.generation;
+                 this.state.set({ generation, key: currentKey });
+                 const detail = untracked(currentDetail);
+-                if (!currentKey || !detail || detail.kind === 'programme') {
+-                    return;
+-                }
++                if (!detail || !currentKey) return;
+                 void this.resolveOnce(currentKey, detail)
+                     .then((snapshot) => {
+                         this.clearRequest(currentKey);
+@@ -70,7 +65,7 @@ export class DownloadOfflineMetadataResolutionService {
+ 
+     private resolveOnce(
+         key: string,
+-        detail: DownloadOfflineTitleDetail
++        detail: DownloadOfflineDetail
+     ): Promise<DownloadMetadataSnapshot> {
+         const active = this.inFlight.get(key);
+         if (active) return active;
+diff --git a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-metadata.service.spec.ts b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-metadata.service.spec.ts
+index 9ae4073c6..dcb21ce71 100644
+--- a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-metadata.service.spec.ts
++++ b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-metadata.service.spec.ts
+@@ -17,7 +17,7 @@ import type {
+     StalkerPortalItem,
+ } from '@iptvnator/shared/interfaces';
+ import type { DownloadItem } from '@iptvnator/services';
+-import type { DownloadOfflineTitleDetail } from './download-offline-detail.viewmodel';
++import type { DownloadOfflineDetail } from './download-offline-detail.viewmodel';
+ import { DownloadOfflineMetadataService } from './download-offline-metadata.service';
+ 
+ const PLAYLIST_ID = 'playlist-a';
+@@ -115,7 +115,7 @@ function snapshot(
+ function movieDetail(
+     itemOverrides: Partial<DownloadItem> = {},
+     snapshotOverride?: DownloadMetadataSnapshot
+-): DownloadOfflineTitleDetail {
++): DownloadOfflineDetail {
+     const item = download({
+         ...itemOverrides,
+         ...(snapshotOverride === undefined
+@@ -134,7 +134,7 @@ function movieDetail(
+ function seriesDetail(
+     seriesSnapshot: DownloadMetadataSnapshot,
+     itemOverrides: Partial<DownloadItem> = {}
+-): DownloadOfflineTitleDetail {
++): DownloadOfflineDetail {
+     const representative = download({
+         contentType: 'episode',
+         xtreamId: 501,
+@@ -770,7 +770,7 @@ describe('DownloadOfflineMetadataService', () => {
+             seriesXtreamId: 93,
+             title: 'Legacy series episode',
+         });
+-        const detail: DownloadOfflineTitleDetail = {
++        const detail: DownloadOfflineDetail = {
+             kind: 'series',
+             representative,
+             seasons: [
+diff --git a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-metadata.service.ts b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-metadata.service.ts
+index ca44a3343..f113673ea 100644
+--- a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-metadata.service.ts
++++ b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-metadata.service.ts
+@@ -27,7 +27,7 @@ import {
+     type TmdbRefreshResult,
+     withoutMetadataFreshness,
+ } from './download-metadata-refresh';
+-import type { DownloadOfflineTitleDetail } from './download-offline-detail.viewmodel';
++import type { DownloadOfflineDetail } from './download-offline-detail.viewmodel';
+ import { findMatchingStalkerDownloadRecent } from '../stalker-download-recent.matcher';
+ 
+ interface ProviderContext {
+@@ -35,20 +35,20 @@ interface ProviderContext {
+     provider?: unknown;
+ }
+ 
+-function representative(detail: DownloadOfflineTitleDetail): DownloadItem {
++function representative(detail: DownloadOfflineDetail): DownloadItem {
+     return (
+         detail.kind === 'movie' ? detail.item : detail.representative
+     ) as DownloadItem;
+ }
+ 
+-function targetId(detail: DownloadOfflineTitleDetail): number {
++function targetId(detail: DownloadOfflineDetail): number {
+     const item = representative(detail);
+     return detail.kind === 'series'
+         ? (item.seriesXtreamId ?? item.xtreamId)
+         : item.xtreamId;
+ }
+ 
+-function metadataWriteKey(detail: DownloadOfflineTitleDetail): string {
++function metadataWriteKey(detail: DownloadOfflineDetail): string {
+     const item = representative(detail);
+     if (
+         detail.kind === 'series' &&
+@@ -70,7 +70,7 @@ function seriesTitle(item: DownloadItem): string {
+ }
+ 
+ function fallbackSnapshot(
+-    detail: DownloadOfflineTitleDetail,
++    detail: DownloadOfflineDetail,
+     language: string
+ ): DownloadMetadataSnapshot {
+     const item = representative(detail);
+@@ -116,7 +116,7 @@ function fallbackSnapshot(
+ }
+ 
+ function existingSnapshot(
+-    detail: DownloadOfflineTitleDetail
++    detail: DownloadOfflineDetail
+ ): DownloadMetadataSnapshot | undefined {
+     const snapshot = detail.snapshot as DownloadMetadataSnapshot | undefined;
+     const expectedKind = detail.kind === 'movie' ? 'movie' : 'series';
+@@ -135,7 +135,7 @@ export class DownloadOfflineMetadataService {
+     private readonly refreshes = new MetadataRefreshCoordinator();
+ 
+     async resolve(
+-        detail: DownloadOfflineTitleDetail
++        detail: DownloadOfflineDetail
+     ): Promise<DownloadMetadataSnapshot> {
+         const writeKey = metadataWriteKey(detail);
+         const generation = this.refreshes.begin(writeKey);
+@@ -147,7 +147,7 @@ export class DownloadOfflineMetadataService {
+     }
+ 
+     private async resolveGeneration(
+-        detail: DownloadOfflineTitleDetail,
++        detail: DownloadOfflineDetail,
+         writeKey: string,
+         generation: number
+     ): Promise<DownloadMetadataSnapshot> {
+@@ -212,7 +212,7 @@ export class DownloadOfflineMetadataService {
+     }
+ 
+     private async loadProviderContext(
+-        detail: DownloadOfflineTitleDetail
++        detail: DownloadOfflineDetail
+     ): Promise<ProviderContext> {
+         const item = representative(detail);
+         let source: DownloadMetadataProviderSource;
+diff --git a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-playback.service.ts b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-playback.service.ts
+index cc16960d1..d6e97e8c2 100644
+--- a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-playback.service.ts
++++ b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-playback.service.ts
+@@ -227,8 +227,7 @@ function follows(
+  * The player keeps what he chose (the sound, the subtitles, the speed, the
+  * format) under it: the key of the title's sheet on its account, so a choice
+  * made on either serves both, and the next episode. The file's address would
+- * lose it: each file has its own, another at each launch. A replay has the
+- * number of its channel, which a film of the account may have too.
++ * lose it: each file has its own, another at each launch.
+  */
+ function sessionKeyOf(item: OfflineDetailItem): string {
+     const own = { contentId: item.xtreamId, sourceId: item.playlistId };
+@@ -241,13 +240,7 @@ function sessionKeyOf(item: OfflineDetailItem): string {
+                   seasonNumber: item.seasonNumber,
+                   seriesId: item.seriesXtreamId,
+               }
+-            : {
+-                  ...own,
+-                  kind: 'vod',
+-                  contentId: item.catchup
+-                      ? `${item.xtreamId}@${item.catchup.startTimestamp}`
+-                      : item.xtreamId,
+-              }
++            : { ...own, kind: 'vod' }
+     );
+ }
+ 
+diff --git a/libs/portal/downloads/feature/src/lib/offline-detail/offline-heading.spec.ts b/libs/portal/downloads/feature/src/lib/offline-detail/offline-heading.spec.ts
+index 9665711ad..178f629c3 100644
+--- a/libs/portal/downloads/feature/src/lib/offline-detail/offline-heading.spec.ts
++++ b/libs/portal/downloads/feature/src/lib/offline-detail/offline-heading.spec.ts
+@@ -31,17 +31,12 @@ describe('injectOfflineHeading', () => {
+         window.electron = electron;
+     });
+ 
+-    const heading = (
+-        playlistId: string,
+-        title: string,
+-        year?: number,
+-        kind: 'programme' | 'series' = 'series'
+-    ) =>
++    const heading = (playlistId: string, title: string, year?: number) =>
+         TestBed.runInInjectionContext(() =>
+             injectOfflineHeading(
+                 signal({ title, year }),
+-                signal({ id: 1, playlistId, title: 'UK - row' } as never),
+-                signal(kind)
++                signal({ id: 1, playlistId, title: 'row' } as never),
++                signal('series' as const)
+             )
+         )();
+ 
+@@ -60,10 +55,5 @@ describe('injectOfflineHeading', () => {
+ 
+     it("falls back on the download's own name", () => {
+         expect(heading('playlist-a', '  ').title).toBe('row');
+-        // A replay's is the guide's: « UK » is what it is about (6.5).
+-        expect(heading('playlist-a', '', undefined, 'programme')).toEqual({
+-            title: 'UK - row',
+-            language: null,
+-        });
+     });
+ });
+diff --git a/libs/portal/downloads/feature/src/lib/offline-detail/offline-heading.ts b/libs/portal/downloads/feature/src/lib/offline-detail/offline-heading.ts
+index a00a3e891..47467917c 100644
+--- a/libs/portal/downloads/feature/src/lib/offline-detail/offline-heading.ts
++++ b/libs/portal/downloads/feature/src/lib/offline-detail/offline-heading.ts
+@@ -1,4 +1,3 @@
+-import { formatDate } from '@angular/common';
+ import { computed, inject, type Signal } from '@angular/core';
+ import { Store } from '@ngrx/store';
+ import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
+@@ -11,36 +10,19 @@ import {
+ import { contentLanguageRevision, injectDateLocale } from '@iptvnator/services';
+ import type { TitleCountries } from '@iptvnator/shared/interfaces';
+ import type { OfflineDetailItem } from './download-offline-detail.presentation';
+-import type { DownloadOfflineDetail } from './download-offline-detail.viewmodel';
+-
+-/** The channel of a replay, and when it was on air: never to the second. */
+-export function injectReplayAiring(
+-    detail: Signal<DownloadOfflineDetail | undefined>
+-): Signal<string | null> {
+-    const language = injectDateLocale();
+-    return computed(() => {
+-        const shown = detail();
+-        const archive = shown?.kind === 'programme' ? shown.item.catchup : null;
+-        if (!archive) return null;
+-        const [day, hour] = ['mediumDate', 'shortTime'].map((format) =>
+-            formatDate(archive.startTimestamp * 1000, format, language())
+-        );
+-        return `${archive.channelName} · ${day}, ${hour}`;
+-    });
+-}
+ 
+ /**
+  * A downloaded title named as its own sheet names it (`sheetHeading`): « FR -
+  * L'Homme à la Hotte (2026) » reads « L'Homme à la Hotte », its language and
+  * its year in their chips, the closing country only where it tells two titles
+- * of the account apart. A replay has its name from the guide: all of it stays.
++ * of the account apart.
+  */
+ export function injectOfflineHeading(
+     metadata: Signal<
+         { readonly title?: string; readonly year?: number } | undefined
+     >,
+     item: Signal<OfflineDetailItem | undefined>,
+-    kind: Signal<DownloadOfflineDetail['kind'] | undefined>
++    kind: Signal<'movie' | 'series' | undefined>
+ ): Signal<SheetHeading> {
+     const index = inject(AccountTitleCountriesService);
+     const accounts = inject(Store).selectSignal(selectAllPlaylistsMeta);
+@@ -49,7 +31,7 @@ export function injectOfflineHeading(
+         const id = item()?.playlistId;
+         const type = kind();
+         const account = accounts().find(({ _id }) => _id === id);
+-        if (!id || !type || type === 'programme' || !account) return null;
++        if (!id || !type || !account) return null;
+         const apart = index.apart(
+             id,
+             titleCountriesListing(account, contentLanguageRevision()),
+@@ -58,9 +40,6 @@ export function injectOfflineHeading(
+         return apart && { apart, language: language() };
+     });
+     return computed(() => {
+-        if (kind() === 'programme') {
+-            return { title: item()?.title, language: null };
+-        }
+         const year = metadata()?.year;
+         return sheetHeading(
+             metadata()?.title?.trim() || item()?.title || '',
+diff --git a/libs/portal/downloads/feature/src/lib/testing/downloads-opening.cases.ts b/libs/portal/downloads/feature/src/lib/testing/downloads-opening.cases.ts
+index 9af8e4246..46a2fcdb0 100644
+--- a/libs/portal/downloads/feature/src/lib/testing/downloads-opening.cases.ts
++++ b/libs/portal/downloads/feature/src/lib/testing/downloads-opening.cases.ts
+@@ -397,9 +397,11 @@ export function registerOpeningCases(state: () => DownloadsOpeningState) {
+         queryParams.next(convertToParamMap({ view: 'disk' }));
+         await fixture.whenStable();
+         fixture.detectChanges();
+-        fixture.nativeElement
+-            .querySelector('.download-library__title-button')
+-            .click();
++        (
++            fixture.nativeElement.querySelector(
++                '.download-library__title-button'
++            ) as HTMLButtonElement
++        ).click();
+         await fixture.whenStable();
+         expect(router.navigate).toHaveBeenCalledWith(['23'], {
+             relativeTo: activatedRoute,
+@@ -422,8 +424,7 @@ export function registerOpeningCases(state: () => DownloadsOpeningState) {
+     });
+ 
+     it('plays a finished file from its row, like the old « Lire »', async () => {
+-        const { component, downloads, downloadsService, fixture, router } =
+-            state();
++        const { downloads, downloadsService, fixture, router } = state();
+         // « Sur le disque », in its list: the row's round « Lire ».
+         localStorage.setItem(LIBRARY_VIEW_STORAGE_KEY, 'list');
+         // A format the app does not read (idea 130): Windows, as before.
+@@ -435,29 +436,17 @@ export function registerOpeningCases(state: () => DownloadsOpeningState) {
+         await fixture.whenStable();
+         fixture.detectChanges();
+ 
+-        fixture.nativeElement
+-            .querySelector('button[aria-label="Play: Signal"]')
+-            .click();
++        (
++            fixture.nativeElement.querySelector(
++                'button[aria-label="Play: Signal"]'
++            ) as HTMLButtonElement
++        ).click();
+         localStorage.removeItem(LIBRARY_VIEW_STORAGE_KEY);
+         await fixture.whenStable();
+ 
+         expect(downloadsService.playDownload).toHaveBeenCalledWith(
+             item.filePath
+         );
+-
+-        // A replay too; the phone has no other player, and opens its sheet (6.5).
+-        const replay = download(26, {
+-            contentType: 'catchup',
+-            filePath: '/downloads/26.ts',
+-        });
+-        const play = () => component.runAction({ type: 'play', item: replay });
+-        await play();
+         expect(router.navigate).not.toHaveBeenCalled();
+-        const app = globalThis as { AuroraPhone?: unknown };
+-        app.AuroraPhone = { tell: jest.fn(), downloads: {} };
+-        await play();
+-        delete app.AuroraPhone;
+-        expect(downloadsService.playDownload).toHaveBeenCalledTimes(2);
+-        expect(router.navigate).toHaveBeenCalledWith(['26'], expect.anything());
+     });
+ }
+diff --git a/libs/portal/downloads/feature/src/lib/testing/offline-playback.cases.ts b/libs/portal/downloads/feature/src/lib/testing/offline-playback.cases.ts
+index 412ad04c5..94d482d8b 100644
+--- a/libs/portal/downloads/feature/src/lib/testing/offline-playback.cases.ts
++++ b/libs/portal/downloads/feature/src/lib/testing/offline-playback.cases.ts
+@@ -84,7 +84,6 @@ export interface OfflinePlaybackState {
+     readonly button: (testId: string) => HTMLButtonElement;
+     readonly downloads: { readonly downloads: WritableSignal<DownloadItem[]> };
+     readonly fixture: ComponentFixture<DownloadOfflineDetailComponent>;
+-    readonly metadata: { readonly resolve: jest.Mock };
+     readonly navigation: { readonly resolveProviderTarget: jest.Mock };
+     readonly render: (items: DownloadItem[]) => Promise<void>;
+     readonly router: { readonly navigate: jest.Mock };
+@@ -289,66 +288,6 @@ export function registerOfflinePlaybackCases(
+             }
          });
  
-         // 3R-FILMS-CATEGORIE-OUVERTE-AU-MILIEU-F5: « Tout » and a category
-@@ -261,8 +252,11 @@ export function registerInfiniteScrollCases({
-                         value: (to: ScrollToOptions) => (top = to.top ?? top),
-                     },
+-        // 6.5: the phone keeps a programme watched again, and has no other
+-        // player for it. Its number is its channel's: a film may have it too.
+-        it('plays a replay on the phone, on a sheet that asks nothing of a film', async () => {
+-            const app = globalThis as { AuroraPhone?: unknown };
+-            app.AuroraPhone = { tell: jest.fn(), downloads: {} };
+-            try {
+-                await open([
+-                    download(17, {
+-                        contentType: 'catchup',
+-                        title: 'UK - the election (2026)',
+-                        filePath: '17/UK - the election (2026).ts',
+-                        catchup: {
+-                            channelName: 'Channel One',
+-                            startTimestamp: 1_800_000_000,
+-                            stopTimestamp: 1_800_003_600,
+-                        },
+-                    }),
+-                ]);
+-                const sheet: HTMLElement = state().fixture.nativeElement;
+-                expect(sheet.querySelector('h1')?.textContent).toContain(
+-                    'UK - the election (2026)'
+-                );
+-                expect(
+-                    sheet.querySelector('[data-test-id="offline-aired"]')
+-                        ?.textContent
+-                ).toMatch(
+-                    /Channel One ·\s+Jan 15, 2027,\s+\d+:\d\d\s[AP]M\s*$/
+-                );
+-                expect(
+-                    sheet.querySelector('[data-test-id="offline-file-size"]')
+-                ).not.toBeNull();
+-                expect(
+-                    sheet.querySelector(
+-                        '[data-testid="view-in-portal"], [data-test-id="view-in-portal"]'
+-                    )
+-                ).toBeNull();
+-                expect(state().metadata.resolve).not.toHaveBeenCalled();
+-
+-                await press('offline-play');
+-                expect(playDownload).not.toHaveBeenCalled();
+-                expect(positions.getPlaybackPosition).not.toHaveBeenCalled();
+-                expect(player()?.playback()).toEqual(
+-                    expect.objectContaining({
+-                        localFile: '17/UK - the election (2026).ts',
+-                        title: 'UK - the election (2026)',
+-                    })
+-                );
+-                expect(player()?.playback()?.contentInfo).toBeUndefined();
+-                expect(player()?.playbackSessionKey()).toBe(
+-                    createPlaybackSessionKey({
+-                        kind: 'vod',
+-                        sourceId: 'playlist-a',
+-                        contentId: '1017@1800000000',
+-                    })
+-                );
+-            } finally {
+-                delete app.AuroraPhone;
+-            }
+-        });
+-
+         it('goes on to the next episode by its number, never over one not on the disk', async () => {
+             const episode = (id: number, episodeNumber: number) =>
+                 download(id, {
+diff --git a/libs/portal/xtream/data-access/src/lib/services/xtream-url.service.spec.ts b/libs/portal/xtream/data-access/src/lib/services/xtream-url.service.spec.ts
+index ecddd5e2e..65fb4e789 100644
+--- a/libs/portal/xtream/data-access/src/lib/services/xtream-url.service.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/services/xtream-url.service.spec.ts
+@@ -392,16 +392,15 @@ describe('XtreamUrlService', () => {
+         window.electron = {
+             xtreamProbeUrl,
+         } as unknown as typeof window.electron;
+-        const programme: Parameters<typeof service.startCatchup> = [
+-            'playlist-replay',
+-            { ...credentials, allowedOutputFormats: ['m3u8', 'ts'] },
+-            45,
+-            1782532800,
+-            1782534600,
+-            'UTC',
+-        ];
+-        const replay = () => service.startCatchup(...programme);
+-        const toKeep = () => service.catchupDownloadUrls(...programme);
++        const replay = () =>
++            service.startCatchup(
++                'playlist-replay',
++                { ...credentials, allowedOutputFormats: ['m3u8', 'ts'] },
++                45,
++                1782532800,
++                1782534600,
++                'UTC'
++            );
+ 
+         const forms: ReplayTry[] = [];
+         let form: ReplayTry | null = await replay();
+@@ -417,10 +416,6 @@ describe('XtreamUrlService', () => {
+             expect.stringMatching(/timeshift\.php\?.+&duration=30$/),
+             forms[0].url,
+         ]);
+-        // The phone downloads a file, never a playlist (6.5).
+-        expect(await toKeep()).toEqual(
+-            [forms[0], forms[1], forms[4]].map(({ url }) => url)
+-        );
+         expect(databaseService.setAppState).not.toHaveBeenCalled();
+ 
+         forms[1].seen();
+@@ -432,7 +427,6 @@ describe('XtreamUrlService', () => {
+         const kept = await replay();
+         expect(kept.url).toBe(forms[1].url);
+         expect(kept.next()).toBeNull();
+-        expect(await toKeep()).toEqual([forms[1].url]);
+         expect(xtreamProbeUrl).not.toHaveBeenCalled();
+     });
+ 
+diff --git a/libs/portal/xtream/data-access/src/lib/services/xtream-url.service.ts b/libs/portal/xtream/data-access/src/lib/services/xtream-url.service.ts
+index c650a86a3..4bfc8e9cd 100644
+--- a/libs/portal/xtream/data-access/src/lib/services/xtream-url.service.ts
++++ b/libs/portal/xtream/data-access/src/lib/services/xtream-url.service.ts
+@@ -31,13 +31,6 @@ const XTREAM_CATCHUP_VARIANT = {
+ type XtreamCatchupVariant =
+     (typeof XTREAM_CATCHUP_VARIANT)[keyof typeof XTREAM_CATCHUP_VARIANT];
+ 
+-/** Those that give a replay in one file; the others give a playlist. */
+-const WHOLE_FILE_VARIANTS: readonly XtreamCatchupVariant[] = [
+-    XTREAM_CATCHUP_VARIANT.REST_TS,
+-    XTREAM_CATCHUP_VARIANT.LEGACY_TS,
+-    XTREAM_CATCHUP_VARIANT.LEGACY,
+-];
+-
+ const XTREAM_CATCHUP_EXTENSIONS = {
+     M3U8: 'm3u8',
+     TS: 'ts',
+@@ -228,35 +221,6 @@ export class XtreamUrlService {
+         );
+     }
+ 
+-    /**
+-     * What the phone downloads a replay from: the form known already, alone,
+-     * else each one that gives a file. Nothing is asked here, he may still be
+-     * watching the channel on the account's only place: its downloader tries
+-     * them, once that place is free (`FilmDownloads.java`).
+-     */
+-    async catchupDownloadUrls(
+-        playlistId: string,
+-        credentials: XtreamCredentials,
+-        streamId: number,
+-        startTimestamp: number,
+-        stopTimestamp: number,
+-        serverTimezone?: string
+-    ): Promise<string[]> {
+-        const kept = await this.keptCatchupVariant(
+-            this.getCatchupVariantCacheKey(playlistId, credentials)
+-        );
+-        return (kept ? [kept] : WHOLE_FILE_VARIANTS).map((form) =>
+-            this.constructCatchupUrl(
+-                credentials,
+-                streamId,
+-                startTimestamp,
+-                stopTimestamp,
+-                form,
+-                serverTimezone
+-            )
+-        );
+-    }
+-
+     /**
+      * A replay to play: nothing is asked here, its picture tells which form
+      * is the provider's (`ReplayTries`). Known already, that one alone; else
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-native.test-fixture.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-native.test-fixture.ts
+index 0606a47aa..cd2fe362f 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-native.test-fixture.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-native.test-fixture.ts
+@@ -199,9 +199,6 @@ export function setupLiveStreamLayoutNativeFixture() {
+                     provide: XtreamUrlService,
+                     useValue: {
+                         constructAutoLiveTsUrl: jest.fn(() => undefined),
+-                        catchupDownloadUrls: jest.fn(async () => [
+-                            'https://example.com/timeshift.ts',
+-                        ]),
+                         startCatchup: jest.fn(async () =>
+                             replayForms(['https://example.com/timeshift.ts'])
+                         ),
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.catchup-timeline.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.catchup-timeline.spec.ts
+index 5f30d81e2..a4ed10e25 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.catchup-timeline.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.catchup-timeline.spec.ts
+@@ -6,13 +6,11 @@ import {
+ } from '@iptvnator/portal/shared/util';
+ import { XtreamUrlService } from '@iptvnator/portal/xtream/data-access';
+ import type { EpgProgram } from '@iptvnator/shared/interfaces';
+-import { EpgArchiveDownloadService } from '@iptvnator/ui/epg';
+ import { LiveStreamLayoutComponent } from './live-stream-layout.component';
+ import { setupLiveStreamLayoutNativeFixture } from './live-stream-layout-native.test-fixture';
+ import {
+     epgItem,
+     HOUR,
+-    playlist,
+     sampleChannel,
+     StubWebPlayerViewComponent,
+ } from './live-stream-layout-stubs.spec-data';
+@@ -80,12 +78,12 @@ describe('LiveStreamLayoutComponent catch-up timeline segments', () => {
+         }
+     });
+ 
+-    it('offers archive playback where provider catch-up can play', async () => {
++    it('offers archive playback where provider catch-up can play', () => {
+         expect(component.archivePlaybackAvailable()).toBe(true);
+         expect(component.archiveDownloadsAvailable()).toBe(true);
+ 
+-        // The phone keeps them too (6.5). Read once: a new layout, asked in
+-        // the app.
++        // The phone keeps films and episodes alone (6.3). Read once: a new
++        // layout, asked in the app.
+         fixture.destroy();
+         fixture = TestBed.createComponent(LiveStreamLayoutComponent);
+         component = fixture.componentInstance;
+@@ -93,35 +91,7 @@ describe('LiveStreamLayoutComponent catch-up timeline segments', () => {
+         app.AuroraPhone = { tell: jest.fn(), downloads: {} };
+         try {
+             expect(component.archivePlaybackAvailable()).toBe(true);
+-            expect(component.archiveDownloadsAvailable()).toBe(true);
+-
+-            // Nothing is asked of the provider while he watches: its
+-            // downloader has each address the programme may be at.
+-            epgItems.set([epgItem('Archived Show', 0, 1)]);
+-            component.playLive(sampleChannel, true);
+-            fixture.detectChanges();
+-            const [program] = component.controlledEpgPrograms();
+-            await component.onProgramActivated({
+-                type: 'download-catchup',
+-                program: { ...program },
+-            });
+-            const { start } = TestBed.inject(EpgArchiveDownloadService);
+-            const [[input, addresses]] = (start as jest.Mock).mock.calls;
+-            expect(await addresses()).toEqual([
+-                'https://example.com/timeshift.ts',
+-            ]);
+-            const { startTimestamp, stopTimestamp } = input.catchup;
+-            expect(stopTimestamp - startTimestamp).toBe(HOUR);
+-            expect(
+-                TestBed.inject(XtreamUrlService).catchupDownloadUrls
+-            ).toHaveBeenCalledWith(
+-                playlist.id,
+-                playlist,
+-                sampleChannel.xtream_id,
+-                startTimestamp,
+-                stopTimestamp,
+-                undefined
+-            );
++            expect(component.archiveDownloadsAvailable()).toBe(false);
+         } finally {
+             delete app.AuroraPhone;
+         }
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+index 244ae82f8..85df0d82a 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+@@ -126,6 +126,7 @@ import {
+ } from '../portal-channels-list/portal-channels-list.component';
+ import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
+ import {
++    downloadsOnPhone,
+     EpgPreferencesService,
+     EpgSourceSettingsService,
+     RuntimeCapabilitiesService,
+@@ -293,7 +294,11 @@ export class LiveStreamLayoutComponent
+     );
+     private readonly archiveDownloads = inject(EpgArchiveDownloadService);
+     readonly archiveDownloadsAvailable = computed(
+-        () => this.runtime.supportsDownloads && this.archivePlaybackAvailable()
++        () =>
++            this.runtime.supportsDownloads &&
++            // The phone keeps films and episodes alone, for now (6.5).
++            !downloadsOnPhone() &&
++            this.archivePlaybackAvailable()
+     );
+     private readonly archiveCopy = inject(EpgArchiveCopyService);
+     private readonly xtreamUrlService = inject(XtreamUrlService);
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-archive-actions.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-archive-actions.ts
+index 14d17c21c..c99778bab 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-archive-actions.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-archive-actions.ts
+@@ -3,7 +3,6 @@ import {
+     XtreamPlaylistData,
+     XtreamUrlService,
+ } from '@iptvnator/portal/xtream/data-access';
+-import { downloadsOnPhone } from '@iptvnator/services';
+ import {
+     EpgProgram,
+     epgProviderClockMs,
+@@ -212,14 +211,6 @@ export async function activateXtreamArchiveAction(
+     )
+         return;
+     const days = Number(item.tv_archive_duration ?? 0);
+-    const programme = [
+-        playlist.id,
+-        playlist,
+-        item.xtream_id,
+-        start,
+-        stop,
+-        playlist.serverTimezone,
+-    ] as const;
+     await services.downloads.start(
+         {
+             playlistId: playlist.id,
+@@ -244,9 +235,14 @@ export async function activateXtreamArchiveAction(
+             },
+         },
+         () =>
+-            downloadsOnPhone()
+-                ? services.urls.catchupDownloadUrls(...programme)
+-                : services.urls.resolveCatchupUrl(...programme)
++            services.urls.resolveCatchupUrl(
++                playlist.id,
++                playlist,
++                item.xtream_id,
++                start,
++                stop,
++                playlist.serverTimezone
++            )
+     );
+ }
+ 
+diff --git a/libs/services/src/lib/download-retries.ts b/libs/services/src/lib/download-retries.ts
+index 5ee8eb018..0325a58af 100644
+--- a/libs/services/src/lib/download-retries.ts
++++ b/libs/services/src/lib/download-retries.ts
+@@ -1,5 +1,4 @@
+ import { hasJustFailed, RETRY_WHEN_POSSIBLE } from './download-waits';
+-import { downloadsOnPhone } from './downloader';
+ import type { DownloadItem } from './downloads.models';
+ 
+ const MINUTE_MS = 60_000;
+@@ -116,11 +115,10 @@ export class DownloadRetries {
+         const tries = again?.tries ?? 0;
+         const delay = RETRY_DELAYS_MS[tries];
+         this.retries.delete(item.id);
+-        // An archive starts over from nothing: a click decides that. The phone
+-        // goes on with its own.
++        // An archive starts over from nothing: a click decides that.
+         if (
+             delay === undefined ||
+-            (item.contentType === 'catchup' && !downloadsOnPhone()) ||
++            item.contentType === 'catchup' ||
+             !PASSING.test(item.errorMessage ?? '')
+         ) {
+             return;
+diff --git a/libs/services/src/lib/downloads.service.spec.ts b/libs/services/src/lib/downloads.service.spec.ts
+index fbbaa65b1..6a2f79b74 100644
+--- a/libs/services/src/lib/downloads.service.spec.ts
++++ b/libs/services/src/lib/downloads.service.spec.ts
+@@ -944,20 +944,6 @@ describe('DownloadsService', () => {
+                 // Tried by hand meanwhile: the app no longer has to.
+                 await t.show([failed(1), failed(2), running(5)]);
+                 expect(t.times()).toEqual([]);
+-
+-                // The phone goes on with what it has of an archive (6.5).
+-                const app = globalThis as { AuroraPhone?: unknown };
+-                app.AuroraPhone = {
+-                    tell: jest.fn(),
+-                    downloads: testWindow.electron,
+-                };
+-                try {
+-                    await t.show([running(4)]);
+-                    await t.show([failed(4, { contentType: 'catchup' })]);
+-                    expect(t.times()).toEqual([[4, now + MINUTE]]);
+-                } finally {
+-                    delete app.AuroraPhone;
+-                }
+             });
+         });
+     });
+diff --git a/libs/shared/interfaces/src/lib/electron-api.interface.ts b/libs/shared/interfaces/src/lib/electron-api.interface.ts
+index dfc09b224..e8ee54547 100644
+--- a/libs/shared/interfaces/src/lib/electron-api.interface.ts
++++ b/libs/shared/interfaces/src/lib/electron-api.interface.ts
+@@ -700,11 +700,6 @@ export interface ElectronBridgeDownloadStartPayload {
+     catchup?: CatchupDownloadMetadata | null;
+     title: string;
+     url: string;
+-    /**
+-     * The phone alone (`FilmDownloads.java`): the other addresses a replay may
+-     * be at, each asked in its turn when the one before gives nothing.
+-     */
+-    otherUrls?: readonly string[];
+     posterUrl?: string;
+     metadataSnapshot?: DownloadMetadataSnapshot;
+     subtitles?: readonly ElectronBridgeDownloadSubtitle[];
+diff --git a/libs/shared/interfaces/src/lib/local-film.util.ts b/libs/shared/interfaces/src/lib/local-film.util.ts
+index 34c3f745f..240610fb1 100644
+--- a/libs/shared/interfaces/src/lib/local-film.util.ts
++++ b/libs/shared/interfaces/src/lib/local-film.util.ts
+@@ -96,15 +96,12 @@ export function playsInApp(filePath: string | null | undefined): boolean {
+ 
+ /**
+  * Whether « Lire » on a download opens its offline sheet, where the app's
+- * own player is: a replay has one on the phone alone, which has no other
+- * player, and the formats this player does not read stay with the system's.
++ * own player is: a replay has none, and the formats this player does not
++ * read stay with the system's.
+  */
+ export function playsOnItsSheet(item: {
+     readonly contentType: string;
+     readonly filePath?: string | null;
+ }): boolean {
+-    return (
+-        (item.contentType !== 'catchup' || !!phoneApp()?.downloads) &&
+-        playsInApp(item.filePath)
+-    );
++    return item.contentType !== 'catchup' && playsInApp(item.filePath);
+ }
+diff --git a/libs/shared/interfaces/src/lib/phone-app.spec.ts b/libs/shared/interfaces/src/lib/phone-app.spec.ts
+index 38649d93a..a7c39de18 100644
+--- a/libs/shared/interfaces/src/lib/phone-app.spec.ts
++++ b/libs/shared/interfaces/src/lib/phone-app.spec.ts
+@@ -1,4 +1,4 @@
+-import { isLocalFilmUrl, playsInApp, playsOnItsSheet } from './local-film.util';
++import { isLocalFilmUrl, playsInApp } from './local-film.util';
+ import {
+     phoneApp,
+     phoneFilmAddress,
+@@ -68,16 +68,12 @@ describe('phoneApp', () => {
+             false,
+             false,
+         ]);
+-        const replay = { contentType: 'catchup', filePath: '1/a.ts' };
+-        expect(playsOnItsSheet(replay)).toBe(false);
+         page.AuroraPhone = { tell: jest.fn(), downloads: {} };
+         expect(['1/a.mkv', '1/a.avi', '1/a'].map(playsInApp)).toEqual([
+             true,
+             true,
+             false,
+         ]);
+-        // It has no other player for a replay either (6.5).
+-        expect(playsOnItsSheet(replay)).toBe(true);
+     });
+ 
+     it('leaves « Copié » to Android from its version 13, and to us elsewhere', () => {
+diff --git a/libs/ui/epg/src/lib/epg-archive-download.service.spec.ts b/libs/ui/epg/src/lib/epg-archive-download.service.spec.ts
+index 674d70410..56104e18d 100644
+--- a/libs/ui/epg/src/lib/epg-archive-download.service.spec.ts
++++ b/libs/ui/epg/src/lib/epg-archive-download.service.spec.ts
+@@ -50,21 +50,6 @@ describe('archive download feedback', () => {
+             undefined,
+             { duration: 5000 }
+         );
+-
+-        // The phone asks each address it may be at by itself (6.5).
+-        const app = globalThis as { AuroraPhone?: unknown };
+-        app.AuroraPhone = { tell: jest.fn(), downloads: {} };
+-        await service.start(input, async () => [
+-            'https://host/archive.ts',
+-            'https://host/archive.php?id=1',
+-        ]);
+-        delete app.AuroraPhone;
+-        expect(startDownload).toHaveBeenLastCalledWith({
+-            ...input,
+-            url: 'https://host/archive.ts',
+-            otherUrls: ['https://host/archive.php?id=1'],
+-            contentType: 'catchup',
+-        });
+     });
+     it('does not offer browser downloads or enqueue HLS', async () => {
+         await service.start(input, async () => 'https://host/archive.m3u8');
+@@ -78,6 +63,17 @@ describe('archive download feedback', () => {
+         const resolve = jest.fn();
+         await service.start(input, resolve);
+         expect(resolve).not.toHaveBeenCalled();
++
++        // Nor on the phone, which keeps films and episodes alone (6.3).
++        isAvailable.mockReturnValue(true);
++        const app = globalThis as { AuroraPhone?: unknown };
++        app.AuroraPhone = { tell: jest.fn(), downloads: {} };
++        try {
++            await service.start(input, resolve);
++            expect(resolve).not.toHaveBeenCalled();
++        } finally {
++            delete app.AuroraPhone;
++        }
+     });
+     it('allows distinct programmes to resolve independently', async () => {
+         let finish!: (url: string) => void;
+diff --git a/libs/ui/epg/src/lib/epg-archive-download.service.ts b/libs/ui/epg/src/lib/epg-archive-download.service.ts
+index fa27b7a18..065662630 100644
+--- a/libs/ui/epg/src/lib/epg-archive-download.service.ts
++++ b/libs/ui/epg/src/lib/epg-archive-download.service.ts
+@@ -1,6 +1,10 @@
+ import { inject, Injectable } from '@angular/core';
+ import { MatSnackBar } from '@angular/material/snack-bar';
+-import { DownloadsService, type DownloadStartInput } from '@iptvnator/services';
++import {
++    downloadsOnPhone,
++    DownloadsService,
++    type DownloadStartInput,
++} from '@iptvnator/services';
+ import { TranslateService } from '@ngx-translate/core';
+ 
+ @Injectable({ providedIn: 'root' })
+@@ -10,12 +14,12 @@ export class EpgArchiveDownloadService {
+     private readonly translate = inject(TranslateService);
+     private readonly pending = new Set<string>();
+ 
+-    /** `resolve`: its address, or on the phone each one it may be at. */
+     async start(
+-        input: Omit<DownloadStartInput, 'url' | 'otherUrls' | 'contentType'>,
+-        resolve: () => Promise<string | readonly string[]>
++        input: Omit<DownloadStartInput, 'url' | 'contentType'>,
++        resolve: () => Promise<string>
+     ): Promise<void> {
+-        if (!this.downloads.isAvailable()) return;
++        // The phone keeps films and episodes alone, for now (6.5).
++        if (!this.downloads.isAvailable() || downloadsOnPhone()) return;
+         const key = JSON.stringify([
+             input.playlistId,
+             input.xtreamId,
+@@ -26,9 +30,7 @@ export class EpgArchiveDownloadService {
+         this.pending.add(key);
+         let message = 'ARCHIVE_DOWNLOAD_FAILED';
+         try {
+-            const found = await resolve();
+-            const [url, ...otherUrls] =
+-                typeof found === 'string' ? [found] : found;
++            const url = await resolve();
+             const parsed = new URL(url);
+             let hls = false;
+             parsed.searchParams.forEach((value) => {
+@@ -40,7 +42,6 @@ export class EpgArchiveDownloadService {
+                 const result = await this.downloads.startDownload({
+                     ...input,
+                     url,
+-                    ...(otherUrls.length ? { otherUrls } : {}),
+                     contentType: 'catchup',
                  });
--                leadOf(grid).getBoundingClientRect = () =>
-+                const lead = document.createElement('div');
-+                lead.setAttribute('data-test-id', 'catalog-showcase-lead');
-+                lead.getBoundingClientRect = () =>
-                     ({ bottom: 559 - top }) as DOMRect;
-+                grid.append(lead);
-                 return grid;
-             };
-             catalog.saveScrollPosition.mockClear();
+                 if (result.success) message = 'ARCHIVE_DOWNLOAD_QUEUED';
+diff --git a/libs/ui/playback/src/lib/phone-player/phone-films.spec.ts b/libs/ui/playback/src/lib/phone-player/phone-films.spec.ts
+index 5088092dd..bf62c5884 100644
+--- a/libs/ui/playback/src/lib/phone-player/phone-films.spec.ts
++++ b/libs/ui/playback/src/lib/phone-player/phone-films.spec.ts
+@@ -218,18 +218,6 @@ describe('PhoneFilms: which films Android’s player takes (4.19)', () => {
+         // Dragon Ball Z.
+         videoNalLengthSize = 3;
+         expect(films.takes()).toBe(true);
+-        videoNalLengthSize = null;
+-
+-        // A programme kept on the phone (6.5): the page jumps nowhere in it.
+-        const kept = `http://127.0.0.1:41000/kept/${'0a'.repeat(16)}/17`;
+-        for (const [url, isAndroids] of [
+-            [`${kept}.mkv`, false],
+-            [`${kept}.ts`, true],
+-            ['http://provider.test/movie/film.ts', false],
+-        ] as const) {
+-            film = url;
+-            expect([url, films.takes()]).toEqual([url, isAndroids]);
+-        }
+     });
+ 
+     it.each([
+diff --git a/libs/ui/playback/src/lib/phone-player/phone-films.ts b/libs/ui/playback/src/lib/phone-player/phone-films.ts
+index 883202b14..9c4b9513f 100644
+--- a/libs/ui/playback/src/lib/phone-player/phone-films.ts
++++ b/libs/ui/playback/src/lib/phone-player/phone-films.ts
+@@ -2,15 +2,9 @@ import {
+     MpegTsPlaybackStage,
+     PlaybackDiagnosticCode,
+     type PlaybackDiagnostic,
+-    PlaybackSourceKind,
+-    resolvePlaybackUrlSourceKind,
+     SHAKA_ERROR_CODE,
+ } from '@iptvnator/playback/util';
+-import {
+-    type Channel,
+-    isLocalFilmUrl,
+-    phoneApp,
+-} from '@iptvnator/shared/interfaces';
++import { type Channel, phoneApp } from '@iptvnator/shared/interfaces';
+ import {
+     announcedSoundIsDropped,
+     forgetSoundlessFilm,
+@@ -169,17 +163,6 @@ export interface FilmCounted {
+     readonly address?: string;
+ }
+ 
+-/**
+- * A programme kept on the phone (6.5): one stream, « .ts ». The page would play
+- * it from its start and jump nowhere in it (mpegts.js); Android's player jumps.
+- */
+-function isKeptStream(url: string): boolean {
+-    return (
+-        isLocalFilmUrl(url) &&
+-        resolvePlaybackUrlSourceKind(url) === PlaybackSourceKind.MpegTs
+-    );
+-}
+-
+ /** The page cannot ask for it, read it, or not whole: its sounds, its picture. */
+ function pageFailsOn(film: FilmToOpen, video: HTMLVideoElement): boolean {
+     const { url, headers, audioCodec, videoNalLengthSize } = film;
+@@ -189,7 +172,6 @@ function pageFailsOn(film: FilmToOpen, video: HTMLVideoElement): boolean {
+         isSoundlessFilm(url) ||
+         isNoPictureFilm(url) ||
+         unlisted.has(url) ||
+-        isKeptStream(url) ||
+         pictureNeedsRewrap(videoNalLengthSize) ||
+         announcedSoundIsDropped(audioCodec, video)
+     );
+@@ -233,8 +215,7 @@ export interface PhoneFilmsHost {
+  * their picture, or whose other sounds and subtitles it lists nowhere (Hugo,
+  * 29 Dec 2026). Every other film stays with the page. A channel too (4.24),
+  * but only once it was seen so: what its provider announces is not read.
+- * And at once, either of them, when its provider wants headers (4.22); a
+- * programme kept on the phone, too (6.5).
++ * And at once, either of them, when its provider wants headers (4.22).
+  *
+  * A film changes hands at the second it had reached, once each way at most:
+  * what one player could not do is remembered for the session.
