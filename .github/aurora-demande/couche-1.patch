@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.html b/libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.html
+index 596900f06..b9039bcc7 100644
+--- a/libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.html
++++ b/libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.html
+@@ -204,7 +204,6 @@
+                     player.phone.chrome().cornerButtons
+                 "
+             >
+-                <ng-container [ngTemplateOutlet]="names" />
+                 <div class="player-shell__phone-corner">
+                     <ng-container [ngTemplateOutlet]="lockButton" />
+                 </div>

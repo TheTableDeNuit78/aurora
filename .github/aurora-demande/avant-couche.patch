@@ -1,0 +1,187 @@
+diff --git a/libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.html b/libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.html
+index 596900f064..af5a5912a2 100644
+--- a/libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.html
++++ b/libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.html
+@@ -42,9 +42,48 @@
+             >
+                 <mat-icon svgIcon="chevron_left" />
+             </button>
+-            @if (!fullscreen.host()) {
+-                <ng-container [ngTemplateOutlet]="names" />
+-            }
++            <div class="live-player-phone__name">
++                <div class="live-player-phone__title">{{ player.title() }}</div>
++                <!-- What is on, then what comes next (3.35): two lines, no
++                     guide on a phone. The error card takes the room. -->
++                @if (
++                    player.phone.chrome().diagnostic ? null : player.onAir();
++                    as onAir
++                ) {
++                    <div
++                        class="live-player-phone__guide"
++                        data-testid="live-player-phone-guide"
++                    >
++                        <!-- 4.58: a name touched opens its sheet, the PC's. -->
++                        <button
++                            type="button"
++                            class="live-player-phone__programme"
++                            data-testid="live-player-phone-now"
++                            aria-haspopup="dialog"
++                            (click)="openSheet(onAir)"
++                        >
++                            <span class="live-player-phone__now">{{
++                                onAir.title
++                            }}</span>
++                        </button>
++                        @if (player.next(); as next) {
++                            <button
++                                type="button"
++                                class="live-player-phone__programme"
++                                data-testid="live-player-phone-next"
++                                aria-haspopup="dialog"
++                                (click)="openSheet(next)"
++                            >
++                                <span class="live-player-phone__next"
++                                    >{{ 'EPG.GUIDE.NEXT_UP' | translate }}
++                                    {{ next.startMs | date: 'HH:mm' }} ·
++                                    {{ next.title }}</span
++                                >
++                            </button>
++                        }
++                    </div>
++                }
++            </div>
+             <!-- The corner always holds its place (its margin clears the
+                  controls' own); in fullscreen the lock is in the fullscreen
+                  element, and none under the error card. -->
+@@ -63,54 +102,6 @@
+     }
+ }
+ 
+-<!-- The channel's name and its programmes: in the top row or, in fullscreen,
+-     inside the fullscreen element, as the lock (Hugo, 30 Dec 2026,
+-     DEFAUT-TELEPHONE-DIRECT-EMISSION-ABSENTE-COUCHE-F1). -->
+-<ng-template #names>
+-    <div class="live-player-phone__name">
+-        <div class="live-player-phone__title">{{ player.title() }}</div>
+-        <!-- What is on, then what comes next (3.35): two lines, no guide on a
+-             phone. The error card takes the room. -->
+-        @if (
+-            player.phone.chrome().diagnostic ? null : player.onAir();
+-            as onAir
+-        ) {
+-            <div
+-                class="live-player-phone__guide"
+-                data-testid="live-player-phone-guide"
+-            >
+-                <!-- 4.58: a name touched opens its sheet, the PC's. -->
+-                <button
+-                    type="button"
+-                    class="live-player-phone__programme"
+-                    data-testid="live-player-phone-now"
+-                    aria-haspopup="dialog"
+-                    (click)="openSheet(onAir)"
+-                >
+-                    <span class="live-player-phone__now">{{
+-                        onAir.title
+-                    }}</span>
+-                </button>
+-                @if (player.next(); as next) {
+-                    <button
+-                        type="button"
+-                        class="live-player-phone__programme"
+-                        data-testid="live-player-phone-next"
+-                        aria-haspopup="dialog"
+-                        (click)="openSheet(next)"
+-                    >
+-                        <span class="live-player-phone__next"
+-                            >{{ 'EPG.GUIDE.NEXT_UP' | translate }}
+-                            {{ next.startMs | date: 'HH:mm' }} ·
+-                            {{ next.title }}</span
+-                        >
+-                    </button>
+-                }
+-            </div>
+-        }
+-    </div>
+-</ng-template>
+-
+ <!-- The lock's two faces, as the fiches' (3R-TEL-LECTEUR-VERROU,
+      portal-inline-player.component.html): in the corner and over the
+      player — or, in fullscreen, inside the fullscreen element. -->
+@@ -184,9 +175,8 @@
+ 
+ <!-- In fullscreen on a phone (inline-player-fullscreen.ts): made in
+      #lockAnchor, laid into the fullscreen element. One root, so whatever
+-     changes inside stays inside. Unlocked: the names, then the button by the
+-     controls' corner, fading with them; locked: the layer and its round.
+-     Under the error card, nothing. -->
++     changes inside stays inside. Unlocked: the button by the controls'
++     corner, fading with them; locked: the layer and its round. -->
+ <ng-template #fullscreenLock>
+     <div
+         class="player-shell__fullscreen-lock"
+@@ -204,7 +194,6 @@
+                     player.phone.chrome().cornerButtons
+                 "
+             >
+-                <ng-container [ngTemplateOutlet]="names" />
+                 <div class="player-shell__phone-corner">
+                     <ng-container [ngTemplateOutlet]="lockButton" />
+                 </div>
+diff --git a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss
+index f02f3ac06d..e0372e9ea5 100644
+--- a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss
++++ b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss
+@@ -386,51 +386,3 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
+ .live-player-phone {
+     @include lock.fullscreen-lock($phone-upright, $phone-turned);
+ }
+-
+-// The channel's name and its programmes beside that lock, as out of fullscreen
+-// (DEFAUT-TELEPHONE-DIRECT-EMISSION-ABSENTE-COUCHE-F1): its row goes to the
+-// left edge. The controls' own fullscreen title, the same name alone, gives
+-// way while they stand there.
+-.live-player-phone {
+-    @media #{$phone-upright}, #{$phone-turned} {
+-        &:has(.player-shell__fullscreen-top) .player-controls__title {
+-            display: none;
+-        }
+-
+-        .player-shell__fullscreen-top {
+-            left: 0;
+-            gap: 12px;
+-        }
+-
+-        .player-shell__fullscreen-top .live-player-phone__name {
+-            flex: 1 1 0;
+-        }
+-
+-        .player-shell__fullscreen-top--hidden .live-player-phone__programme {
+-            pointer-events: none;
+-        }
+-    }
+-
+-    // Upright: the name level with the lock, the programmes under it.
+-    @media #{$phone-upright} {
+-        .player-shell__fullscreen-top {
+-            align-items: flex-start;
+-        }
+-
+-        .player-shell__fullscreen-top .live-player-phone__name {
+-            margin-top: 11px;
+-        }
+-    }
+-
+-    // Turned: all on the lock's line, out of the camera's hole.
+-    @media #{$phone-turned} {
+-        .player-shell__fullscreen-top {
+-            align-items: center;
+-            padding-left: notch.clear(left, 20px);
+-        }
+-
+-        .player-shell__fullscreen-top .live-player-phone__name {
+-            margin-top: 0;
+-        }
+-    }
+-}

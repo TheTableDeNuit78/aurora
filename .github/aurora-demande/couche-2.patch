@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.html b/libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.html
+index 596900f06..687a1baa4 100644
+--- a/libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.html
++++ b/libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.html
+@@ -42,7 +42,7 @@
+             >
+                 <mat-icon svgIcon="chevron_left" />
+             </button>
+-            @if (!fullscreen.host()) {
++            @if (player.active()) {
+                 <ng-container [ngTemplateOutlet]="names" />
+             }
+             <!-- The corner always holds its place (its margin clears the

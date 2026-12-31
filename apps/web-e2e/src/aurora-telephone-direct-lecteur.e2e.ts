@@ -522,6 +522,43 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
                 path: test.info().outputPath('direct-couche-emission.png'),
             });
             await laFiche(page, 'next', 'tel-direct-fiche-suivante');
+
+            // En plein écran, les commandes montraient le nom seul : le nom,
+            // l'émission et « Ensuite » y sont, sur la ligne du cadenas, et la
+            // fiche s'ouvre au-dessus
+            // (DEFAUT-TELEPHONE-DIRECT-EMISSION-ABSENTE-COUCHE-F1).
+            await expect(async () => {
+                await rangeeDuHaut(page);
+                await lecteur(page)
+                    .getByRole('button', {
+                        name: 'Passer en plein écran',
+                        exact: true,
+                    })
+                    .tap({ timeout: 1_500 });
+            }).toPass({ timeout: 15_000 });
+            await expect
+                .poll(() => page.evaluate(() => !!document.fullscreenElement))
+                .toBe(true);
+            await rangeeDuHaut(page);
+            await pictureForCase(page, 'tel-direct-plein-ecran');
+            await laFiche(page, 'next', 'tel-direct-plein-ecran-fiche');
+            const enGrand = page.locator(':fullscreen');
+            const nomEnGrand = enGrand.locator('.live-player-phone__title');
+            await expect(nomEnGrand).toHaveText(jouee);
+            await expect(
+                enGrand.locator('.player-controls__title')
+            ).toBeHidden();
+            const [n1, e1, c1] = await Promise.all([
+                boite(nomEnGrand),
+                boite(enGrand.locator('.live-player-phone__guide')),
+                boite(enGrand.locator('[data-testid="live-player-lock"]')),
+            ]);
+            expect(n1.x).toBeGreaterThanOrEqual(0);
+            expect(e1.x).toBeGreaterThan(n1.x + n1.width);
+            expect(c1.x).toBeGreaterThanOrEqual(e1.x + e1.width);
+            const milieu = c1.y + c1.height / 2;
+            expect(Math.abs(n1.y + n1.height / 2 - milieu)).toBeLessThan(4);
+            expect(Math.abs(e1.y + e1.height / 2 - milieu)).toBeLessThan(4);
         });
 
         // DEFAUT-LISTE-CHAINES-PERDUE-AU-RETOUR (24 déc. 2026) : les chaînes
