@@ -1,36 +1,45 @@
 {
- "source": "667eece4cdcb6f3db87185a01ddd8def9e4e8115",
+ "source": "6f4bb876d3fab56e60c615f1f8c3cfb5bf41f132",
  "lots": [
   "commit",
-  "telephone-passages.test.cjs",
-  "telephone-d263fa42c3.json"
+  "category-management-dialog.component.spec.ts",
+  "workspace-context-panel.shown-count.spec.ts",
+  "e2e.json"
  ],
- "base": "6f4bb876d3fab56e60c615f1f8c3cfb5bf41f132",
+ "base": "d263fa42c3873ada71e6ca96158eaef27670e8fe",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-telephone-compte-normal.e2e.ts",
-   "sorte": "electron",
+   "e2e": "apps/web-e2e/src/aurora-telephone-categories-gerer.e2e.ts",
+   "sorte": "web",
    "telephone": false,
-   "images": []
+   "images": [],
+   "machine": 1
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-telephone-compte-reduit.e2e.ts",
-   "sorte": "electron",
+   "e2e": "apps/web-e2e/src/aurora-categories-autre-langue.e2e.ts",
+   "sorte": "web",
    "telephone": false,
    "images": [],
    "machine": 2
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-telephone-reste-normal.e2e.ts",
-   "sorte": "electron",
+   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "sorte": "web",
    "telephone": false,
    "images": [],
    "machine": 3
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-telephone-reste-reduit.e2e.ts",
-   "sorte": "electron",
+   "e2e": "apps/web-e2e/src/aurora-colonne-limite-telephone.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [],
+   "machine": 3
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-films-liste-neuve.e2e.ts",
+   "sorte": "web",
    "telephone": false,
    "images": [],
    "machine": 4
@@ -39,9 +48,19 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "tools/aurora-speed/telephone-passages.test.cjs"
+   "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts"
   ],
   "fausses": [],
-  "formes": []
+  "formes": [
+   "libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts",
+   "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.ts",
+   "libs/portal/xtream/feature/src/lib/category-management-dialog/category-pc-list.ts",
+   "libs/portal/xtream/feature/src/lib/category-management-dialog/category-rows.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/every-xtream-category.service.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts"
+  ]
  }
 }

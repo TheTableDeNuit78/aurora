@@ -1,0 +1,416 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts b/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
+index c9cdceb1c..9b647c429 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
+@@ -201,15 +201,6 @@ export interface XtreamPcCategoryLists {
+     ): Promise<boolean>;
+ }
+ 
+-/**
+- * What the manage dialog lists on a phone: the PC's categories, or the phone's
+- * own choices (`pc`); the provider's raw ones (`all`) where neither says.
+- */
+-export interface XtreamPhoneCategoryList {
+-    readonly pc: readonly XtreamPcCategory[] | null;
+-    readonly all: readonly XtreamCategoryFromDb[];
+-}
+-
+ /**
+  * Database category type mapping (differs from API type)
+  */
+diff --git a/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts b/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts
+index 5414684d9..3e441d314 100644
+--- a/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts
+@@ -100,7 +100,6 @@ describe('CategoryManagementDialogComponent', () => {
+         settings.showFrenchContentOnly.set(false);
+         data.contentType = 'live';
+         data.known = null;
+-        data.phoneList = null;
+         await createDialog(true);
+     });
+ 
+@@ -852,40 +851,6 @@ describe('CategoryManagementDialogComponent', () => {
+             expect(bulkButtons()).toHaveLength(2);
+         });
+ 
+-        // 5-TEL-FILMS-BOITE-CATEGORIES-177MS-F6: it opened on a spinner,
+-        // read a list already in memory, then drew itself again.
+-        it.each([
+-            ['the PC’s list, with its boxes', { pc: pcList, all: [] }, 5, 5],
+-            ['the provider’s, without', { pc: null, all: categories }, 4, 0],
+-        ])(
+-            'its first image has the list its page has just read: %s',
+-            async (_name, phoneList, listed, boxes) => {
+-                await createPhoneDialog(true);
+-                const read = rows();
+-                pcLists.read.mockClear();
+-                dataSource.getAllCategories.mockClear();
+-
+-                data.phoneList = phoneList;
+-                fixture = TestBed.createComponent(
+-                    CategoryManagementDialogComponent
+-                );
+-                component = fixture.componentInstance;
+-                fixture.detectChanges();
+-                const count = (selector: string) =>
+-                    fixture.nativeElement.querySelectorAll(selector).length;
+-                expect(count('mat-spinner')).toBe(0);
+-                expect(count('.category-item')).toBe(listed);
+-                expect(count('.category-item mat-checkbox')).toBe(boxes);
+-                if (phoneList.pc) expect(rows()).toEqual(read);
+-
+-                await settle();
+-                expect(pcLists.read).not.toHaveBeenCalled();
+-                expect(dataSource.getAllCategories).not.toHaveBeenCalled();
+-                await component.save();
+-                expect(pcLists.save).toHaveBeenCalledTimes(boxes ? 1 : 0);
+-            }
+-        );
+-
+         it('says no count of a category whose titles are not loaded, never « (0) »', async () => {
+             // Shown by hand, 303 is loaded; the hidden and the foreign, not.
+             data.itemCounts.set(303, 12);
+diff --git a/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.ts b/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.ts
+index f0bdec0cc..dec1a1c14 100644
+--- a/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.ts
++++ b/libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.ts
+@@ -19,7 +19,6 @@ import { TranslatePipe } from '@ngx-translate/core';
+ import {
+     XTREAM_DATA_SOURCE,
+     type XtreamPcCategory,
+-    type XtreamPhoneCategoryList,
+ } from '@iptvnator/portal/xtream/data-access';
+ import {
+     announceContentLanguageChange,
+@@ -44,13 +43,13 @@ import {
+ import { ForeignLeftNote } from './category-foreign-left';
+ import {
+     pcCategoryChange,
+-    writeVisibility,
++    pcCategoryRows,
++    visibilityChange,
+     type CategoryWithSelection,
+ } from './category-pc-list';
+ import {
+     categoryRows,
+     confirmedRows,
+-    phoneCategoryRows,
+     waitForCategories,
+     type KnownCategories,
+ } from './category-rows';
+@@ -69,8 +68,6 @@ export interface CategoryManagementDialogData {
+      * drawn at once, then the base has the last word. None: read first.
+      */
+     known?: KnownCategories | null;
+-    /** On a phone, the list itself, just read: drawn at once, read no more. */
+-    phoneList?: XtreamPhoneCategoryList | null;
+ }
+ 
+ @Component({
+@@ -197,12 +194,6 @@ export class CategoryManagementDialogComponent implements OnInit {
+     private loaded: Promise<void> = Promise.resolve();
+ 
+     async ngOnInit(): Promise<void> {
+-        const { phoneList } = this.data;
+-        if (phoneList) {
+-            this.drawPhoneList(phoneList);
+-            this.isLoading.set(false);
+-            return;
+-        }
+         this.drawKnown();
+         this.loaded = this.loadCategories();
+         await this.loaded;
+@@ -236,8 +227,16 @@ export class CategoryManagementDialogComponent implements OnInit {
+             const pcList = this.runtime.supportsXtreamSqliteDataSource
+                 ? null
+                 : await this.readPcList(type);
++            this.pcList.set(pcList);
+             if (pcList) {
+-                this.drawPhoneList({ pc: pcList, all: [] });
++                this.categories.set(
++                    pcCategoryRows(
++                        pcList,
++                        this.data.playlistId,
++                        type,
++                        this.filtersLanguage()
++                    )
++                );
+                 return;
+             }
+             const allCategories = await waitForCategories(
+@@ -267,18 +266,6 @@ export class CategoryManagementDialogComponent implements OnInit {
+         }
+     }
+ 
+-    private drawPhoneList(list: XtreamPhoneCategoryList): void {
+-        this.pcList.set(list.pc);
+-        this.categories.set(
+-            phoneCategoryRows(
+-                list,
+-                this.data.playlistId,
+-                this.getDbType(),
+-                this.filtersLanguage()
+-            )
+-        );
+-    }
+-
+     /** On a phone its PC feeds, the PC's list; null anywhere else. */
+     private async readPcList(
+         type: 'live' | 'movies' | 'series'
+@@ -410,7 +397,7 @@ export class CategoryManagementDialogComponent implements OnInit {
+                 shownByHandChanged =
+                     await this.saveLanguageExceptions(categories);
+             }
+-            await writeVisibility(this.dbService, categories);
++            await this.saveExplicitVisibility(categories);
+         } finally {
+             // The database worker applies a category shown by hand at once:
+             // the rows a store keeps and the home page's country index were
+@@ -422,6 +409,34 @@ export class CategoryManagementDialogComponent implements OnInit {
+         }
+     }
+ 
++    private async saveExplicitVisibility(
++        categories: CategoryWithSelection[]
++    ): Promise<void> {
++        const { hide, show } = visibilityChange(categories);
++        const toHide = hide.map((c) => c.id);
++        const toShow = show.map((c) => c.id);
++        if (toHide.length > 0) {
++            if (
++                !(await this.dbService.updateCategoryVisibility(
++                    toHide,
++                    true,
++                    true
++                ))
++            )
++                throw new Error('Saving explicit category visibility failed.');
++        }
++        if (toShow.length > 0) {
++            if (
++                !(await this.dbService.updateCategoryVisibility(
++                    toShow,
++                    false,
++                    true
++                ))
++            )
++                throw new Error('Saving explicit category visibility failed.');
++        }
++    }
++
+     /** "Show French content only", on unless Hugo turned it off. */
+     private filtersLanguage(): boolean {
+         return (
+diff --git a/libs/portal/xtream/feature/src/lib/category-management-dialog/category-pc-list.ts b/libs/portal/xtream/feature/src/lib/category-management-dialog/category-pc-list.ts
+index 2f8d5693c..8cbb23585 100644
+--- a/libs/portal/xtream/feature/src/lib/category-management-dialog/category-pc-list.ts
++++ b/libs/portal/xtream/feature/src/lib/category-management-dialog/category-pc-list.ts
+@@ -2,7 +2,7 @@ import type {
+     XtreamPcCategory,
+     XtreamPcCategoryChange,
+ } from '@iptvnator/portal/xtream/data-access';
+-import type { DatabaseService, XCategoryFromDb } from '@iptvnator/services';
++import type { XCategoryFromDb } from '@iptvnator/services';
+ import {
+     isForeignLanguageCategory,
+     PC_CATALOG_FRENCH,
+@@ -36,25 +36,6 @@ export function visibilityChange(
+     };
+ }
+ 
+-/** Writes it in the PC's base: the ones to hide, then the ones to show. */
+-export async function writeVisibility(
+-    base: Pick<DatabaseService, 'updateCategoryVisibility'>,
+-    categories: readonly CategoryWithSelection[]
+-): Promise<void> {
+-    const { hide, show } = visibilityChange(categories);
+-    for (const [rows, hidden] of [
+-        [hide, true],
+-        [show, false],
+-    ] as const) {
+-        const ids = rows.map((c) => c.id);
+-        if (
+-            ids.length > 0 &&
+-            !(await base.updateCategoryVisibility(ids, hidden, true))
+-        )
+-            throw new Error('Saving explicit category visibility failed.');
+-    }
+-}
+-
+ /**
+  * 3R-TEL-CATEGORIES-GERER-F5 (Hugo, 8 Dec 2026: « j'aimerais comme avoir sur
+  * pc cache nimporte quelle cate dans direct pareil pour film et serie »;
+diff --git a/libs/portal/xtream/feature/src/lib/category-management-dialog/category-rows.ts b/libs/portal/xtream/feature/src/lib/category-management-dialog/category-rows.ts
+index af9d93d2d..6412c446c 100644
+--- a/libs/portal/xtream/feature/src/lib/category-management-dialog/category-rows.ts
++++ b/libs/portal/xtream/feature/src/lib/category-management-dialog/category-rows.ts
+@@ -1,7 +1,6 @@
+-import type { XtreamPhoneCategoryList } from '@iptvnator/portal/xtream/data-access';
+ import type { XCategoryFromDb } from '@iptvnator/services';
+ import { isForeignLanguageCategory } from '@iptvnator/shared/interfaces';
+-import { pcCategoryRows, type CategoryWithSelection } from './category-pc-list';
++import type { CategoryWithSelection } from './category-pc-list';
+ 
+ /**
+  * The list as the page under the dialog last read it, and its categories on
+@@ -52,18 +51,6 @@ export function categoryRows(
+     });
+ }
+ 
+-/** A phone's list as the dialog checks it: its PC's, or the provider's raw one. */
+-export function phoneCategoryRows(
+-    { pc, all }: XtreamPhoneCategoryList,
+-    playlistId: string,
+-    type: XCategoryFromDb['type'],
+-    frenchOnly: boolean
+-): CategoryWithSelection[] {
+-    return pc
+-        ? pcCategoryRows(pc, playlistId, type, frenchOnly)
+-        : categoryRows(all, frenchOnly, () => false);
+-}
+-
+ /**
+  * The rows the base gives, over those drawn before it answered: a box changed
+  * meanwhile stays as Hugo left it, every other one is the base's.
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-context-panel/every-xtream-category.service.ts b/libs/workspace/shell/feature/src/lib/workspace-context-panel/every-xtream-category.service.ts
+index db2d04458..ea6b706ea 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-context-panel/every-xtream-category.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-context-panel/every-xtream-category.service.ts
+@@ -11,7 +11,6 @@ import {
+     type IXtreamDataSource,
+     XTREAM_DATA_SOURCE,
+     type XtreamCategoryFromDb,
+-    type XtreamPhoneCategoryList,
+ } from '@iptvnator/portal/xtream/data-access';
+ import { RuntimeCapabilitiesService } from '@iptvnator/services';
+ 
+@@ -20,9 +19,6 @@ export const FOREIGN_HIDDEN_KEY = 'aurora:categories:foreign-hidden';
+ /** And how many categories it has in all, the hidden ones too. */
+ export const EVERY_COUNT_KEY = 'aurora:categories:every';
+ 
+-/** What a phone's manage dialog waits for its list, before it opens on a wait. */
+-const PHONE_LIST_LATE_MS = 100;
+-
+ /** An account's films, series or channels. */
+ export interface CategoryListRequest {
+     readonly key: string;
+@@ -155,36 +151,6 @@ export class EveryXtreamCategoryService {
+         return categories;
+     }
+ 
+-    /**
+-     * 5-TEL-FILMS-BOITE-CATEGORIES-177MS-F6: on a phone, the manage dialog's
+-     * list, read while its code loads — both are in memory. It opened on a
+-     * spinner, read the list, then drew itself again. Null on the PC, whose
+-     * dialog opens on `known`; and for a list that is empty, late or refused:
+-     * the dialog then reads it itself, as before.
+-     */
+-    phoneList({
+-        playlistId,
+-        type,
+-    }: CategoryListRequest): Promise<XtreamPhoneCategoryList | null> {
+-        const { dataSource } = this;
+-        if (!dataSource || this.runtime.supportsXtreamSqliteDataSource)
+-            return Promise.resolve(null);
+-        const read = async () => {
+-            const lists = await dataSource.pcCategoryLists?.();
+-            const pc = (await lists?.read(playlistId, type)) ?? null;
+-            const all = pc
+-                ? []
+-                : await dataSource.getAllCategories(playlistId, type);
+-            return (pc ?? all).length ? { pc, all } : null;
+-        };
+-        return Promise.race([
+-            read().catch(() => null),
+-            new Promise<null>((resolve) =>
+-                setTimeout(() => resolve(null), PHONE_LIST_LATE_MS)
+-            ),
+-        ]);
+-    }
+-
+     /** How many categories this list had at its last read, in any launch. */
+     total(key: string): number | null {
+         return this.totals()[key] ?? null;
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts
+index 964bde2fe..81c2e90a6 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts
+@@ -708,11 +708,7 @@ export class WorkspaceContextPanelComponent {
+                 : section === 'live'
+                   ? 'live'
+                   : 'vod';
+-        const request = categoryListRequest(context.playlistId, section);
+-        const [dialogComponent, phoneList] = await Promise.all([
+-            this.loadXtreamCategoryDialog(),
+-            request && this.everyXtreamCategory.phoneList(request),
+-        ]);
++        const dialogComponent = await this.loadXtreamCategoryDialog();
+         if (!unchanged()) {
+             return;
+         }
+@@ -723,7 +719,6 @@ export class WorkspaceContextPanelComponent {
+                 contentType,
+                 itemCounts: this.xtreamStore.getCategoryItemCounts(),
+                 known: this.knownXtreamCategories(),
+-                phoneList,
+             },
+             // The old `.modalBox` (films.md § 5.5).
+             width: '480px',
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts
+index 6993821a2..911d8b1c7 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts
+@@ -369,52 +369,6 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
+         expect(await known()).toBeNull();
+     });
+ 
+-    // 5-TEL-FILMS-BOITE-CATEGORIES-177MS-F6: on a phone the dialog opened on
+-    // a spinner, then read a list already in memory.
+-    it('on a phone, reads the dialog its list while its code loads; empty, late or refused, the dialog reads it', async () => {
+-        open();
+-        const panel = fixture.componentInstance;
+-        panel.loadXtreamCategoryDialog = async () => class DialogStub {};
+-        const dialog = TestBed.inject(MatDialog).open as jest.Mock;
+-        const phoneList = async () => {
+-            dialog.mockClear();
+-            dialog.mockReturnValueOnce({ afterClosed: () => of(false) });
+-            await panel.openManageCategories();
+-            expect(dialog).toHaveBeenCalledTimes(1);
+-            return dialog.mock.lastCall?.[1].data.phoneList;
+-        };
+-        const all = [{ id: 1 }, { id: 2 }];
+-        everyCategory.mockResolvedValue(all);
+-        expect(await phoneList()).toEqual({ pc: null, all });
+-        expect(everyCategory).toHaveBeenLastCalledWith('playlist-1', 'movies');
+-
+-        // Its PC's list, or its own choices: never the provider's beside it.
+-        everyCategory.mockClear();
+-        const pc = [{ xtreamId: 1, name: 'FR', hidden: false, fr: 1 }];
+-        const read = jest.fn().mockResolvedValue(pc);
+-        Object.assign(TestBed.inject(XTREAM_DATA_SOURCE), {
+-            pcCategoryLists: async () => ({ read }),
+-        });
+-        expect(await phoneList()).toEqual({ pc, all: [] });
+-        expect(read).toHaveBeenCalledWith('playlist-1', 'movies');
+-        expect(everyCategory).not.toHaveBeenCalled();
+-
+-        for (const answer of [
+-            () => Promise.resolve([]),
+-            () => new Promise(() => undefined),
+-            () => Promise.reject(new Error('offline')),
+-        ]) {
+-            read.mockImplementation(answer);
+-            expect(await phoneList()).toBeNull();
+-        }
+-
+-        // The PC's dialog opens on `known`, then its base speaks.
+-        read.mockClear();
+-        runtime.supportsXtreamSqliteDataSource = true;
+-        expect(await phoneList()).toBeNull();
+-        expect(read).not.toHaveBeenCalled();
+-    });
+-
+     // 5-CATEGORIES-LIGNE-AUTRE-LANGUE-TARD-F3: at each visit the button came
+     // without its number, and the dialog read its list, until the base spoke.
+     it('has its number, and the dialog its list, from the first image of another visit', async () => {
