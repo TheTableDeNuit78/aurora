@@ -45,14 +45,6 @@ handleWorkerRequest(
     })
 );
 
-handleWorkerRequest(
-    'DB_GET_RECENT_PLAYBACK_POSITIONS',
-    (playlistId: string, limit?: number) => ({
-        playlistId,
-        limit,
-    })
-);
-
 handleWorkerRequest('DB_GET_ALL_PLAYBACK_POSITIONS', (playlistId: string) => ({
     playlistId,
 }));

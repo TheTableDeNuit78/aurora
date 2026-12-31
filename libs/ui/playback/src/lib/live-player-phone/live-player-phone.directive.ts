@@ -101,6 +101,8 @@ export class LivePlayerPhoneDirective implements PlayerLiveProgrammeHost {
     readonly stream = input('', { alias: 'appLivePlayerPhone' });
     /** The channel's name, on top of the big player. */
     readonly title = input('', { alias: 'livePlayerTitle' });
+    /** Its logo, before its name in a programme's sheet (4.58). */
+    readonly logo = input('', { alias: 'livePlayerLogo' });
     /** Direct's guide docks the player in its strip: never full screen. */
     readonly off = input(false, { alias: 'livePlayerPhoneOff' });
     /** 4b-1 — what is on now (the guide), for the PC's mini; null: none. */

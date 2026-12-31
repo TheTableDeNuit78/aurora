@@ -6,6 +6,12 @@
  * quit asked during the wait ends at once: he insists, and each wait is
  * bounded anyway.
  *
+ * The quit starts again in a task of its own, never in the reaction of the
+ * wait: Electron ignores a quit asked before the one under way has returned,
+ * and the reactions of a wait already over run before that. With nothing left
+ * to send, « Quit » closed the window and Aurora stayed in memory for good
+ * (Hugo, 29 Dec 2026: « il ferme la page mais pas completement l'app »).
+ *
  * Meanwhile the process lives on without a window, and opening Aurora again
  * comes back to it (one instance): its window is a new session, not the end
  * of the old one (3R-FERMETURE-INTERROMPUE-2E-SANS-ATTENTE-F5). The quit that
@@ -53,8 +59,9 @@ export function holdQuitUntilSettled(
             const quitAgain = () => {
                 if (!ended && held === waiting) app.quit();
             };
+            const later = () => void setImmediate(quitAgain);
             // A failed wait is its own reporter; the quit goes on.
-            void waiting.then(quitAgain, quitAgain);
+            void waiting.then(later, later);
             return;
         }
         ended = true;

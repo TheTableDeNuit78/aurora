@@ -9,6 +9,7 @@ import {
     StreamProbeService,
     VodSourcePinService,
 } from '@iptvnator/services';
+import { FreePlaceService } from '../account-full/free-place.service';
 import { VodMultiSourceHostService } from './vod-multi-source-host.service';
 /**
  * Shared fixtures for the multi-source host specs, extracted so the
@@ -52,9 +53,14 @@ export const API_LANG_ENG: VodSourceField = {
 };
 export const PROBE_OK = { status: 'ok', httpStatus: 200, latencyMs: 42 };
 
+/** The real one asks the account its places: no host spec opens a film. */
+export const FREE_PLACE_STUB = {
+    provide: FreePlaceService,
+    useValue: { whenFree: () => undefined },
+};
+
 export type DiscoveryResult = {
     sources: VodSourceCandidate[];
-    matchKind: string;
 };
 /**
  * What a resolve should state about the audio.
@@ -153,7 +159,6 @@ export function setupVodMultiSourceHost() {
             discovery.isAvailable = true;
             discovery.discover.mockResolvedValue({
                 sources: [],
-                matchKind: 'title-year',
             });
             resolver.resolve.mockImplementation(resolveWith());
             pins.get.mockResolvedValue(null);
@@ -168,6 +173,7 @@ export function setupVodMultiSourceHost() {
                     { provide: VodSourceResolverService, useValue: resolver },
                     { provide: VodSourcePinService, useValue: pins },
                     { provide: StreamProbeService, useValue: probes },
+                    FREE_PLACE_STUB,
                     { provide: SettingsStore, useValue: { vodAutoFailover } },
                 ],
             });
@@ -190,7 +196,6 @@ export function setupVodMultiSourceHost() {
         ): Promise<void> {
             discovery.discover.mockResolvedValue({
                 sources,
-                matchKind: 'title-year',
             });
             await harness.service.load(target);
         },

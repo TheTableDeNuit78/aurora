@@ -103,9 +103,13 @@ export const HIDDEN_TITLES_SHOWN = 12;
             color: var(--app-muted-color);
         }
 
+        /* Never wider than its box, which cuts what overflows. */
         .hidden-titles__list {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+            grid-template-columns: repeat(
+                auto-fill,
+                minmax(min(380px, 100%), 1fr)
+            );
             gap: 2px 12px;
             margin: 10px 0 0;
             padding: 0;
@@ -160,6 +164,37 @@ export const HIDDEN_TITLES_SHOWN = 12;
 
         .hidden-titles__more {
             margin-top: 6px;
+        }
+
+        /* A phone held upright (settings-phone.scss), some 300px for a row:
+           its screen above the name, which wraps instead of being cut
+           (C473 A); « Réafficher » beside both, drawn the same but as tall
+           as a finger (3.31). */
+        @media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+            .hidden-titles__row {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) auto;
+                gap: 0 10px;
+            }
+
+            .hidden-titles__family {
+                align-self: end;
+                width: auto;
+            }
+
+            .hidden-titles__name {
+                grid-row: 2;
+                align-self: start;
+                overflow-wrap: anywhere;
+                white-space: normal;
+            }
+
+            .hidden-titles__button {
+                grid-row: 1 / span 2;
+                grid-column: 2;
+                min-width: 48px;
+                min-height: 48px;
+            }
         }
     `,
     changeDetection: ChangeDetectionStrategy.OnPush,

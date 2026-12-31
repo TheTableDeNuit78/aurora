@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
+import { pictureForCase } from './case-picture.helpers';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
 import { importFini, importRetenu } from './telephone-import.fixture';
@@ -102,6 +103,87 @@ async function reduire(page: Page): Promise<void> {
         }
         await retour(page).click({ timeout: 1_500 });
     }).toPass({ timeout: 15_000 });
+}
+
+/** ✕ du mini le ferme ; caché, un toucher sur le mini le montre d'abord. */
+async function fermerLeMini(page: Page): Promise<void> {
+    const mini = page.locator('[data-testid="mini-player"]');
+    const fermer = page.locator('[data-testid="mini-close"]');
+    await expect(mini).toBeVisible();
+    if (!(await fermer.isVisible())) {
+        await mini.click();
+    }
+    await fermer.click();
+    await expect(lecteur(page)).toHaveCount(0);
+}
+
+/**
+ * 4.49 : les boutons partis, le film avance de 3 s sans que la page change ni
+ * refasse un style ou une mise en page ; avant, la barre cachée la redessinait
+ * 4 fois par seconde. Ce qui a bougé est nommé dans l'échec.
+ */
+async function pageImmobile(page: Page): Promise<void> {
+    await expect(page.locator('.player-controls__bar--visible')).toHaveCount(
+        0,
+        { timeout: 10_000 }
+    );
+    // Le fondu des boutons (220 ms), fini.
+    await expect
+        .poll(() =>
+            page.evaluate(
+                () =>
+                    document
+                        .getAnimations()
+                        .filter((a) => a instanceof CSSTransition).length
+            )
+        )
+        .toBe(0);
+    const film = page.locator('video').first();
+    const temps = () =>
+        film.evaluate((video: HTMLVideoElement) => video.currentTime);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Performance.enable');
+    const compter = async () => {
+        const { metrics } = await cdp.send('Performance.getMetrics');
+        const de = (nom: string) =>
+            metrics.find((mesure) => mesure.name === nom)?.value ?? NaN;
+        return [de('RecalcStyleCount'), de('LayoutCount')];
+    };
+    const guet = await page.evaluateHandle(() => {
+        const vus: string[] = [];
+        const observateur = new MutationObserver((changements) => {
+            for (const { target, attributeName } of changements) {
+                const element =
+                    target instanceof Element ? target : target.parentElement;
+                vus.push(
+                    `${element?.tagName} .${element?.getAttribute('class')} ${attributeName ?? 'contenu'}`
+                );
+            }
+        });
+        observateur.observe(document, {
+            attributes: true,
+            characterData: true,
+            childList: true,
+            subtree: true,
+        });
+        return { observateur, vus };
+    });
+    const debut = await temps();
+    const [styles, pages] = await compter();
+    // eslint-disable-next-line playwright/no-wait-for-timeout -- on compte ce que la page refait pendant ce temps-là
+    await page.waitForTimeout(3_000);
+    const [stylesApres, pagesApres] = await compter();
+    const changes = await guet.evaluate(({ observateur, vus }) => {
+        observateur.disconnect();
+        return vus;
+    });
+    expect((await temps()) - debut).toBeGreaterThan(2);
+    expect({
+        changes,
+        styles: stylesApres - styles,
+        pages: pagesApres - pages,
+    }).toEqual({ changes: [], styles: 0, pages: 0 });
+    await cdp.detach();
 }
 
 /** Le lecteur couvre tout l'écran, à (0, 0), en noir. */
@@ -398,7 +480,7 @@ test.beforeEach(async ({ page, request }) => {
     await request.post(
         `${MOCK_SERVER}/reset?username=${COMPTE.username}&password=${COMPTE.password}`
     );
-    await page.route('https://**', (route) => route.abort());
+    await page.route(/^https:\/\//, (route) => route.abort());
     await configureMockProviderBackend(page);
     await routeMovieClip(page);
     await ficheEnMp4(page);
@@ -447,8 +529,7 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
         expect((await boite(titre)).y).toBeGreaterThanOrEqual(52);
 
         // Les boutons des commandes à 44 px, la lecture à 64 px. Les commandes
-        // arrivent après l'en-tête du lecteur (`@defer` de web-player-view) :
-        // attendues d'abord, sinon la liste se lit vide sous la charge.
+        // sont attendues d'abord : sinon la liste se lit vide sous la charge.
         const lecture = page.locator('.player-controls__play').first();
         await expect(lecture).toBeVisible();
         const tailles = await page
@@ -515,6 +596,10 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
         // Le lecteur n'a jamais été fermé en route.
         await expect(lecteur(page)).toBeVisible();
 
+        await page.setViewportSize(DEBOUT);
+        await reprendreAuDebut(page);
+        await pageImmobile(page);
+
         // T-TEL-MINI-LECTEUR : le ‹ laisse le film jouer, en petit.
         // 3R-TEL-VERTICAL-F5 (Hugo, 8 déc. 2026 à 13:04 : « verrouiller qu'il
         // soit en vertical, pas d'horizontal, sauf pour le lecteur ») : en mini,
@@ -539,12 +624,7 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
         await expect(mini).toBeVisible();
 
         // ✕ du mini le ferme ; « Lire » le rouvre en plein écran.
-        const fermer = page.locator('[data-testid="mini-close"]');
-        if (!(await fermer.isVisible())) {
-            await mini.click();
-        }
-        await fermer.click();
-        await expect(lecteur(page)).toHaveCount(0);
+        await fermerLeMini(page);
         const lire = page.locator('[data-testid="vod-primary-action"]');
         await expect(lire).toBeVisible();
         await lire.click();
@@ -697,6 +777,59 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
         await erreurSousLaBarre(page, TOURNE);
         await page.setViewportSize(DEBOUT);
         await erreurSousLaBarre(page, DEBOUT);
+
+        // 4.50 : dans l'app du téléphone, ni navigateur ni adresse à copier
+        // (elle porte le mot de passe) : la vidéo part à un autre lecteur.
+        await page.addInitScript(() => {
+            const dits: unknown[][] = [];
+            const tell = (...dit: unknown[]) => void dits.push(dit);
+            Object.assign(window, { AuroraPhone: { tell }, dits });
+        });
+        await page.reload();
+        await expect(lire).toBeVisible({ timeout: 20_000 });
+        await lire.click();
+        const erreur = page.getByTestId('playback-diagnostic-banner');
+        await expect(erreur).toBeVisible({ timeout: 20_000 });
+        await erreurSousLaBarre(page, DEBOUT);
+        await pictureForCase(page, 'tel-lecteur-refus');
+        await expect(erreur).toContainText('Ton téléphone n’a pas pu l’ouvrir');
+        await expect(erreur).not.toContainText(/navigateur|CORS|URL/);
+        await expect(page.getByTestId('playback-copy-url')).toHaveCount(0);
+        await page.getByTestId('playback-other-player').tap();
+        const dits = await page.evaluate(
+            () => (window as unknown as { dits: unknown[][] }).dits
+        );
+        const partis = dits.filter(([ordre]) => ordre === 'openExternal');
+        expect(partis).toEqual([
+            [
+                'openExternal',
+                expect.stringContaining('/movie/'),
+                expect.any(String),
+                expect.any(Number),
+                expect.any(String),
+            ],
+        ]);
+
+        // C745 B (Hugo, 29 déc. 2026 à 19:31) : VLC fermé, Aurora reprend sa
+        // place. L'app la dit à la page qui l'écoute ; notre lecteur fermé (le
+        // ‹ le met en mini, ✕ le ferme), la fiche la montre : 50 min vues sur
+        // 2 h.
+        expect(dits.map(([ordre]) => ordre)).toContain('hearsOtherPlayer');
+        await page.evaluate(
+            ([film, at]) =>
+                window.dispatchEvent(
+                    new CustomEvent('aurora:app', {
+                        detail: {
+                            order: 'otherPlayerClosed',
+                            args: [film, 3000, 7200, at, at],
+                        },
+                    })
+                ),
+            [partis[0][4], Date.now()] as const
+        );
+        await retour(page).tap();
+        await fermerLeMini(page);
+        await expect(lire).toContainText('il reste 1 h 10 min');
     });
 
     // La 5, 8 déc. 2026 à 06:36 : la liste des épisodes de la fiche passait

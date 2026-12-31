@@ -61,14 +61,31 @@ export const XTREAM_UPDATE_PERIODS: readonly XtreamUpdatePeriod[] = [
     '24h',
 ];
 
+const HOUR_MS = 60 * 60 * 1000;
+
+export const XTREAM_UPDATE_PERIOD_MS: Readonly<
+    Record<XtreamUpdatePeriod, number>
+> = {
+    '1h': HOUR_MS,
+    '6h': 6 * HOUR_MS,
+    '12h': 12 * HOUR_MS,
+    '24h': 24 * HOUR_MS,
+};
+
 /** Anything else — missing, an older or hand-edited value — is the hour. */
 export function normalizeXtreamUpdatePeriod(
-    value: unknown
+    value: unknown,
+    otherwise: XtreamUpdatePeriod = '1h'
 ): XtreamUpdatePeriod {
     return XTREAM_UPDATE_PERIODS.includes(value as XtreamUpdatePeriod)
         ? (value as XtreamUpdatePeriod)
-        : '1h';
+        : otherwise;
 }
+
+/** The phone app's own (`phoneUpdatePeriod`): anything else is the day. */
+export const normalizePhoneUpdatePeriod = (
+    value: unknown
+): XtreamUpdatePeriod => normalizeXtreamUpdatePeriod(value, '24h');
 
 /**
  * Idea 4 (4-20; Hugo, 9 Dec 2026 at 20:29: « Numéro 4. Je le veux. »): the
@@ -359,6 +376,13 @@ export interface Settings {
      * choice applies without a restart.
      */
     xtreamUpdatePeriod?: XtreamUpdatePeriod;
+    /**
+     * The same choice in the phone app (the mobile app, 4.43; Hugo, 23 Dec
+     * 2026 at 23:30: « je valide »), apart: each phone already holds the
+     * PC's `'1h'`, its default, that he never chose there, and each update
+     * reads 83 MB again. Default and any unknown value: `'24h'`.
+     */
+    phoneUpdatePeriod?: XtreamUpdatePeriod;
     /**
      * Show Direct's section titles, the « ##### SPORT ##### » rows a provider
      * files among its channels with nothing to play (idea 7, C104 B; Hugo,

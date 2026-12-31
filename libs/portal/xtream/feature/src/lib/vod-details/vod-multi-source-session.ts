@@ -2,7 +2,6 @@ import type { VodMultiSourceController } from '@iptvnator/portal/shared/data-acc
 import type {
     ResolvedPortalPlayback,
     VodSourceCandidate,
-    VodSourceMatchKind,
     VodSourcePin,
 } from '@iptvnator/shared/interfaces';
 import {
@@ -38,8 +37,7 @@ export type SwitchOutcome = 'switched' | 'unresolvable' | 'superseded';
 export function applyDiscoveredSources(
     controller: VodMultiSourceController,
     current: VodSourceCandidate,
-    allDiscovered: VodSourceCandidate[],
-    matchKind: VodSourceMatchKind
+    allDiscovered: VodSourceCandidate[]
 ): void {
     // The kept-copy exception can return the route's OWN row when the pin
     // points at it, and prepending `current` again would list one stream
@@ -58,7 +56,7 @@ export function applyDiscoveredSources(
             : null;
 
     if (!switchedTo) {
-        controller.setSources([current, ...discovered], matchKind);
+        controller.setSources([current, ...discovered]);
         controller.setActiveSource(current.id);
         return;
     }
@@ -81,7 +79,7 @@ export function applyDiscoveredSources(
           )
         : [...discovered, switchedTo];
 
-    controller.setSources([current, ...sources], matchKind);
+    controller.setSources([current, ...sources]);
     controller.markPlaying(switchedTo.id);
 }
 
@@ -237,7 +235,6 @@ export interface DiscoveryRunDeps {
     applyPin: (pin: VodSourcePin) => void;
     discover: (keepContentId: number | null) => Promise<{
         sources: VodSourceCandidate[];
-        matchKind: VodSourceMatchKind;
     }>;
     routeSource: VodSourceCandidate;
     publish: () => void;
@@ -269,11 +266,6 @@ export async function runDiscovery(deps: DiscoveryRunDeps): Promise<void> {
         return;
     }
 
-    applyDiscoveredSources(
-        deps.controller,
-        deps.routeSource,
-        result.sources,
-        result.matchKind
-    );
+    applyDiscoveredSources(deps.controller, deps.routeSource, result.sources);
     deps.publish();
 }

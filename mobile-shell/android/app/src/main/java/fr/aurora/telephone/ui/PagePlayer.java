@@ -76,6 +76,7 @@ final class PagePlayer extends SimpleBasePlayer {
         moveTo(position());
         hidden = now;
         if (hidden) playing = false;
+        else there = true; // gone after ten minutes hidden, it is back with the app
         invalidateState();
     }
 

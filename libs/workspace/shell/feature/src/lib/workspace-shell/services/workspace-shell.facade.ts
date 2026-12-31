@@ -25,12 +25,10 @@ export class WorkspaceShellFacade {
     // commands having its door in the app; ⌘P opened the account switcher of
     // « ⋯ », gone with it (Hugo, 29 Nov 2026 at 20:42, C215 a).
 
-    readonly playlists = this.routeState.playlists;
     readonly hasNoPlaylists = this.routeState.hasNoPlaylists;
     /** What the bar's field shows: on Films and Series, its own (C61 1 B). */
     readonly searchQuery = this.search.barQuery;
     readonly currentUrl = this.routeState.currentUrl;
-    readonly showDashboard = this.routeState.showDashboard;
     readonly currentContext = this.routeState.currentContext;
     readonly currentSection = this.routeState.currentSection;
     readonly isDashboardRoute = this.routeState.isDashboardRoute;
@@ -75,10 +73,6 @@ export class WorkspaceShellFacade {
 
     onSearchEnter(value: string): void {
         this.search.onSearchEnter(value);
-    }
-
-    openAddPlaylistDialog(): void {
-        this.header.openAddPlaylistDialog();
     }
 
     openLoadingScreen(): void {

@@ -32,13 +32,19 @@ import {
     SettingsFirebasePasswordComponent,
 } from './settings-firebase-password.component';
 import {
+    type FirebaseForgottenStep,
+    SettingsFirebaseForgottenComponent,
+} from './settings-firebase-forgotten.component';
+import {
     type FirebaseCardBridge,
     firebaseCardBridge,
 } from './settings-firebase-backup.bridge';
 import {
     CANCELLED_KEY,
+    errorKeyOf,
+    failedReasonKeyOf,
     importNoteKeyOf,
-    KNOWN_ERRORS,
+    stateKeyOf,
 } from './settings-firebase-backup.words';
 import { SettingsLastStatus } from './settings-last-status.service';
 
@@ -122,6 +128,7 @@ import { SettingsLastStatus } from './settings-last-status.service';
         MatIconModule,
         MatInputModule,
         MatProgressSpinnerModule,
+        SettingsFirebaseForgottenComponent,
         SettingsFirebasePasswordComponent,
         TranslateModule,
     ],
@@ -146,8 +153,11 @@ export class SettingsFirebaseBackupComponent implements OnInit {
     readonly error = signal<string | null>(null);
     /** The last command's success, a translation key; `null`: none. */
     readonly done = signal<string | null>(null);
-    /** The « Changer le mot de passe » box is open (closed: it forgets). */
-    readonly changingPassword = signal(false);
+    /**
+     * The box open in the card, « Changer le mot de passe » or « Mot de passe
+     * oublié ? » (closed: it forgets what was typed).
+     */
+    readonly passwordBox = signal<'change' | 'forgotten' | null>(null);
     /**
      * The sign-out dialog is loading (its chunk loads on demand): the
      * card's buttons wait, a second click is dropped.
@@ -157,6 +167,12 @@ export class SettingsFirebaseBackupComponent implements OnInit {
     readonly sendingNow = signal(false);
     /** « Annuler » asked, its answer not back: a 2nd click is dropped. */
     readonly cancelling = signal(false);
+    /**
+     * The error shown is « Envoyer maintenant »'s: the next send that goes
+     * through takes it away. « Pas de connexion » stayed in red under
+     * « À jour » once the app had sent everything by itself.
+     */
+    private sendRefused = false;
 
     /**
      * 3R-FIREBASE-COMPTE-ENVOI-AUTO-F1: the file import of the section above
@@ -249,44 +265,23 @@ export class SettingsFirebaseBackupComponent implements OnInit {
             this.status()?.configured === true
     );
 
-    readonly stateKey = computed(() => {
-        const status = this.status();
-        if (status === null) return null;
-        const base = 'SETTINGS.FIREBASE_BACKUP.';
-        if (status.state === 'needs-sign-in')
-            return `${base}STATE_NEEDS_SIGN_IN`;
-        if (status.state === 'needs-backup-key')
-            return `${base}STATE_NEEDS_KEY`;
-        if (status.lastError === 'offline' || status.lastError === 'timeout')
-            return `${base}STATE_OFFLINE`;
-        if (status.state === 'sending') return `${base}STATE_SENDING`;
-        if (status.state === 'restoring') return `${base}STATE_RESTORING`;
-        if (status.state === 'ready') return `${base}STATE_READY`;
-        // The app's base did not open: the backup is set, not signed out.
-        if (
-            status.state === 'off' &&
-            status.configured === true &&
-            status.lastError === 'local'
-        )
-            return `${base}STATE_LOCAL`;
-        return `${base}STATE_OFF`;
-    });
+    readonly stateKey = computed(() => stateKeyOf(this.status()));
 
-    readonly errorKey = computed(() => {
-        const code = this.error();
-        if (code === null) return null;
-        const name = KNOWN_ERRORS.indexOf(code) >= 0 ? code : 'unknown';
-        return `SETTINGS.FIREBASE_BACKUP.ERROR_${name
-            .toUpperCase()
-            .replace(/-/g, '_')}`;
-    });
+    /** Why the last automatic send failed, under the state that says so. */
+    readonly failedReasonKey = computed(() => failedReasonKeyOf(this.status()));
+
+    readonly errorKey = computed(() => errorKeyOf(this.error()));
 
     ngOnInit(): void {
         const bridge = this.bridge;
         if (bridge === null) return;
-        const stop = bridge.onFirebaseBackupStatus?.((status) =>
-            this.show(status)
-        );
+        const stop = bridge.onFirebaseBackupStatus?.((status) => {
+            const lastSuccessAt = this.status()?.lastSuccessAt;
+            this.show(status);
+            // The app tried again by itself and it went through.
+            if (this.sendRefused && status.lastSuccessAt !== lastSuccessAt)
+                this.forgetAnswer();
+        });
         if (stop) this.destroyRef.onDestroy(stop);
         if (this.last.backup) this.show(this.last.backup);
         void bridge.firebaseBackupStatus().then(
@@ -357,6 +352,7 @@ export class SettingsFirebaseBackupComponent implements OnInit {
                 (bridge) => bridge.firebaseBackupSendNow(),
                 'SETTINGS.FIREBASE_BACKUP.SENT'
             );
+            this.sendRefused = this.error() !== null;
         } finally {
             this.sendingNow.set(false);
         }
@@ -392,24 +388,47 @@ export class SettingsFirebaseBackupComponent implements OnInit {
     }
 
     /**
-     * « Changer le mot de passe » opens its box in the card (the cursor in
-     * « Mot de passe actuel »); dropped while a command runs or the
-     * sign-out dialog loads.
+     * « Changer le mot de passe » (the cursor in « Mot de passe actuel ») or
+     * « Mot de passe oublié ? » opens its box in the card, one at a time;
+     * dropped while a command runs or the sign-out dialog loads.
      */
-    askChangePassword(): void {
+    askPassword(box: 'change' | 'forgotten'): void {
         if (this.busy() || this.askingSignOut()) return;
-        this.done.set(null);
-        this.error.set(null);
-        this.changingPassword.set(true);
+        this.forgetAnswer();
+        this.passwordBox.set(box);
+    }
+
+    /**
+     * « Changer le mot de passe » asked under this card (« Téléphone perdu ? »):
+     * the cursor in the box, already open or not, which brings it into view.
+     */
+    leadToPassword(): void {
+        this.askPassword('change');
+        this.afterNextRenderOn('old-password', (field) => field.focus());
     }
 
     /**
      * Closed by « Annuler », Échap (both greyed during a command) or a change
-     * done: the focus back on « Changer le mot de passe », unless elsewhere.
+     * done: the focus back on « Changer le mot de passe » — « Mot de passe
+     * oublié ? » when the fields are back —, unless elsewhere.
      */
-    cancelChangePassword(): void {
-        this.changingPassword.set(false);
-        this.focusUnlessElsewhere('change-password');
+    closePasswordBox(): void {
+        const forgotten = this.passwordBox() === 'forgotten';
+        this.passwordBox.set(null);
+        this.focusUnlessElsewhere(
+            forgotten && this.showFields()
+                ? 'forgot-password'
+                : 'change-password'
+        );
+    }
+
+    /** A step of « Mot de passe oublié ? »; its last one closes the box. */
+    forgottenStep(step: FirebaseForgottenStep): Promise<void> {
+        return this.run(step.command, step.done, () =>
+            step.last
+                ? this.closePasswordBox()
+                : this.focusUnlessElsewhere('forgotten-password')
+        );
     }
 
     /**
@@ -422,7 +441,7 @@ export class SettingsFirebaseBackupComponent implements OnInit {
         return this.run(
             () => change(input).then(asChangeAnswer),
             'SETTINGS.FIREBASE_BACKUP.PASSWORD_CHANGED',
-            () => this.cancelChangePassword()
+            () => this.closePasswordBox()
         );
     }
 
@@ -452,8 +471,7 @@ export class SettingsFirebaseBackupComponent implements OnInit {
         const bridge = this.bridge;
         if (bridge === null || this.busy()) return;
         this.busy.set(true);
-        this.done.set(null);
-        this.error.set(null);
+        this.forgetAnswer();
         try {
             const answer = await command(bridge);
             this.show(answer.status);
@@ -472,6 +490,13 @@ export class SettingsFirebaseBackupComponent implements OnInit {
             this.busy.set(false);
             if (this.error() !== null) this.revealError();
         }
+    }
+
+    /** The last command's answer, good or bad, is over. */
+    private forgetAnswer(): void {
+        this.done.set(null);
+        this.error.set(null);
+        this.sendRefused = false;
     }
 
     /**
@@ -543,7 +568,7 @@ export class SettingsFirebaseBackupComponent implements OnInit {
             }
         }
         // Signed out meanwhile: the box goes with its button.
-        if (!this.canChangePassword()) this.changingPassword.set(false);
+        if (!this.canChangePassword()) this.passwordBox.set(null);
         if (!this.apiKey() && status.apiKey) this.apiKey.set(status.apiKey);
         if (!this.databaseUrl() && status.databaseUrl)
             this.databaseUrl.set(status.databaseUrl);

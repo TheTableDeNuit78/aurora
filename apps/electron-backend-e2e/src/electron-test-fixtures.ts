@@ -1040,6 +1040,17 @@ export async function openSettings(page: Page): Promise<void> {
 }
 
 /**
+ * From a section of the Settings back to the page before them, by Back alone:
+ * a section goes back to the summary first (Hugo, 29 Dec 2026, #3217), and the
+ * summary to the page the Settings were opened from.
+ */
+export async function leaveSettings(page: Page): Promise<void> {
+    await page.goBack();
+    await page.waitForURL(/\/workspace\/settings\/overview$/);
+    await page.goBack();
+}
+
+/**
  * Settings render one section page at a time (`/workspace/settings/:section`),
  * so a control can only be interacted with after its section page is open.
  */
@@ -2190,10 +2201,12 @@ export async function refreshSource(
  * applied (« … is up to date. », or « … is up to date: 1 new movie » when
  * the lists brought titles, C322 A — `hasText` matches what both begin
  * with); `not-read`, an empty list or an HTTP failure kept the catalog as it
- * was (« … a list could not be read »); `nothing-selected`, every type is
- * unticked: nothing is read (C597 B).
+ * was (« … a list could not be read »); `not-read-partly`, only that list
+ * did, the others are updated; `nothing-selected`, every type is unticked:
+ * nothing is read (C597 B).
  */
-export type RefreshInPlaceEnd = 'updated' | 'not-read' | 'nothing-selected';
+export type RefreshInPlaceEnd =
+    'updated' | 'not-read' | 'not-read-partly' | 'nothing-selected';
 
 const REFRESH_IN_PLACE_END: Record<
     RefreshInPlaceEnd,
@@ -2201,6 +2214,8 @@ const REFRESH_IN_PLACE_END: Record<
 > = {
     updated: (title) => `${title} is up to date`,
     'not-read': (title) => `${title}: a list could not be read`,
+    'not-read-partly': (title) =>
+        `${title}: some lists could not be read and stay as they were`,
     'nothing-selected': (title) => `${title}: no content is selected`,
 };
 
@@ -2442,8 +2457,8 @@ export async function openInApp(page: Page, path: string): Promise<void> {
 }
 
 /**
- * An old address the router leads elsewhere (R3, C215 a: `/workspace/search`,
- * the global search page that left the app): the same router move, without
+ * An address the router leads elsewhere (`/workspace/search`, the global
+ * search page that left the app: R3, C215 a): the same router move, without
  * waiting on its own path — the test checks where it lands.
  */
 export async function openOldAddress(page: Page, path: string): Promise<void> {

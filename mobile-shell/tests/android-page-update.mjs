@@ -29,7 +29,7 @@ const APP = 'aurora.app';
 const MAIN = `${APP}/fr.aurora.telephone.ui.MainActivity`;
 /** Where the trial app looks (build.gradle), and the same place seen from here. */
 const PORT = 43390;
-const ADDRESS = `http://10.0.2.2:${PORT}/`;
+const ADDRESS = `http://127.0.0.1:${PORT}/`;
 const KEPT = `/data/data/${APP}/files/page`;
 const PREFS = `/data/data/${APP}/shared_prefs/tvshell.xml`;
 const SCREEN = '/data/local/tmp/page-update.xml';
@@ -165,6 +165,8 @@ try {
     adb('root');
     await wait(1500);
     adb('wait-for-device');
+    // After « root », which forgets it.
+    adb('reverse', `tcp:${PORT}`, `tcp:${PORT}`);
     adb('shell', 'am', 'force-stop', APP);
     adb('shell', 'rm', '-rf', KEPT);
     // Never offered yet. Written in place: the file stays the app's.
@@ -287,7 +289,7 @@ try {
         ...[`${(left + right) / 2}`, `${(top + bottom) / 2}`]
     );
     await until('The browser was not asked', () =>
-        /START u0 \{act=android\.intent\.action\.VIEW dat=http:\/\/10\.0\.2\.2/.test(
+        /START u0 \{act=android\.intent\.action\.VIEW dat=http:\/\/127\.0\.0\.1/.test(
             adb('logcat', '-d', '-s', 'ActivityTaskManager')
         )
     );
@@ -332,6 +334,7 @@ try {
 } finally {
     github.closeAllConnections();
     github.close();
+    adb('reverse', '--remove-all');
     adb('shell', 'am', 'force-stop', APP);
     // The next test finds the app's own page.
     adb('shell', 'rm', '-rf', KEPT);

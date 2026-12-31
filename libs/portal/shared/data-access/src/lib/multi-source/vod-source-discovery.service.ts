@@ -1,9 +1,10 @@
-import { Injectable } from '@angular/core';
+import { inject, Injectable, Injector } from '@angular/core';
+import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
 import {
+    phoneApp,
     unambiguousCategoryLanguage,
     type VodSourceCandidate,
     type VodSourceCandidateRow,
-    type VodSourceMatchKind,
 } from '@iptvnator/shared/interfaces';
 import { createLogger } from '@iptvnator/portal/shared/util';
 import { parseTitleMetadata } from './vod-source-metadata.util';
@@ -11,8 +12,9 @@ import { parseTitleMetadata } from './vod-source-metadata.util';
 /**
  * Finds the same movie in the user's other playlists.
  *
- * Electron-only, and deliberately lazy: it runs when a detail page opens, not
- * as a background index. Discovery returns rows the `content` table can prove
+ * On the PC by its database, in the phone app by the lists it keeps (4.34),
+ * nowhere else; deliberately lazy: it runs when a detail page opens, not as a
+ * background index. Discovery returns rows the `content` table can prove
  * — title, ids, poster — and NOTHING about container, codec or audio, because
  * those columns do not exist. Everything a row shows at this stage is either a
  * hard id or a guess parsed off the title and marked as one.
@@ -37,19 +39,24 @@ export interface VodSourceDiscoveryRequest {
 }
 
 export interface VodSourceDiscoveryResult {
-    sources: VodSourceCandidate[];
     /**
-     * How the set was matched. v1 matches on normalized title + year — a TMDB
-     * id is not stored in the `content` table, so it cannot drive the SQL.
+     * Matched on normalized title + year: a TMDB id is not stored in the
+     * `content` table, so it cannot drive the SQL.
      */
-    matchKind: VodSourceMatchKind;
+    sources: VodSourceCandidate[];
 }
 
 @Injectable({ providedIn: 'root' })
 export class VodSourceDiscoveryService {
     private readonly logger = createLogger('VodSourceDiscovery');
+    /** Lazily, as `VodSourceResolverService` does and for its reason. */
+    private readonly injector = inject(Injector);
 
     get isAvailable(): boolean {
+        return this.hasDatabase || phoneApp() !== null;
+    }
+
+    private get hasDatabase(): boolean {
         return (
             typeof window !== 'undefined' &&
             typeof window.electron?.dbFindTitleSources === 'function'
@@ -61,7 +68,6 @@ export class VodSourceDiscoveryService {
     ): Promise<VodSourceDiscoveryResult> {
         const empty: VodSourceDiscoveryResult = {
             sources: [],
-            matchKind: 'title-year',
         };
 
         if (!this.isAvailable || !request.title?.trim()) {
@@ -69,17 +75,20 @@ export class VodSourceDiscoveryService {
         }
 
         try {
-            const rows = await window.electron.dbFindTitleSources({
-                title: request.title,
-                year: request.year ?? null,
-                excludePlaylistId: request.currentPlaylistId,
-                keepContentId: request.keepContentId ?? null,
-                currentContentId: request.currentContentId ?? null,
-            });
+            const rows = this.hasDatabase
+                ? await window.electron.dbFindTitleSources({
+                      title: request.title,
+                      year: request.year ?? null,
+                      excludePlaylistId: request.currentPlaylistId,
+                      keepContentId: request.keepContentId ?? null,
+                      currentContentId: request.currentContentId ?? null,
+                  })
+                : await this.injector
+                      .get(XTREAM_DATA_SOURCE, null, { optional: true })
+                      ?.findFilmSources?.(request);
 
             return {
                 sources: (rows ?? []).map(toCandidate),
-                matchKind: 'title-year',
             };
         } catch (error) {
             this.logger.warn('VOD source discovery failed:', error);

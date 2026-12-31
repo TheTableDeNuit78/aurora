@@ -1,0 +1,673 @@
+package fr.aurora.telephone.backend;
+
+import fr.aurora.telephone.backend.FilmDownload.End;
+
+import java.io.File;
+import java.io.IOException;
+import java.net.URL;
+import java.net.URLConnection;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * The films asked for on this phone, and the one that comes: one at a time, an account often has a single place.
+ *
+ * <p>The folder is the list. Each film has its own in it, named by its number, which is also when it was asked: the
+ * film, and a small card that says what the page asked. How far it came is never written, its file says it. A card
+ * lost or damaged loses no film: its file still tells its title.
+ *
+ * <p>Pure Java. The phone gives a thread for each film that waits: for Android, a transfer the user asked for is one job
+ * for each title. It runs some ten of them at once, whichever it likes: no thread is a film's own, each takes the first
+ * of the line.
+ */
+public final class FilmDownloads {
+
+    /** What it needs of the phone. */
+    public interface Phone {
+        long freeBytes();
+
+        /** By the network of the transfers. */
+        default URLConnection open(URL place) throws IOException {
+            return place.openConnection();
+        }
+
+        /** The list changed, or a film needs a thread. Said from any thread, the list held: to be passed on. */
+        void changed();
+    }
+
+    /** The tests do not wait as long as he does. */
+    interface Maker {
+        FilmDownload of(String url, String userAgent, File part, File film, long total, FilmDownload.Phone phone);
+    }
+
+    private static final String QUEUED = "queued";
+    private static final String DOWNLOADING = "downloading";
+    private static final String PAUSED = "paused";
+    private static final String COMPLETED = "completed";
+    private static final String FAILED = "failed";
+    private static final String CANCELED = "canceled";
+
+    private static final String CARD = "card.json";
+    private static final String PART = ".part";
+    private static final String GONE = ".gone";
+    /** A name longer than 255 bytes is refused by the phone; the rest is for its ends. */
+    private static final int NAME_BYTES = 200;
+    private static final Pattern FORBIDDEN = Pattern.compile("[<>:\"/\\\\|?*\\p{Cntrl}]");
+    private static final Pattern EXTENSION =
+        Pattern.compile("[^?#]*\\.(mkv|mp4|avi|ts|m4v|mov|webm|mpg|mpeg|wmv|flv|m2ts|3gp)(?:[?#].*)?", Pattern.CASE_INSENSITIVE);
+
+    /** Given back to the page as it asked them: it shows a film from the phone as it does one from the PC. */
+    private static final String[] SHOWN = {
+        "playlistId", "xtreamId", "contentType", "catchup", "seriesXtreamId", "seasonNumber", "episodeNumber",
+        "episodeIdentityScope", "title", "url", "posterUrl", "metadataSnapshot"
+    };
+
+    private static final Comparator<Item> ORDER = Comparator.<Item>comparingDouble(item -> item.place).thenComparingLong(item -> item.id);
+
+    private static final class Item {
+        final long id;
+        final File folder;
+        /** Word for word. */
+        Map<String, Object> asked = Json.object();
+        String name;
+        String status = QUEUED;
+        /** Why it failed, in the words the page knows. */
+        String reason;
+        /** 0 as long as the provider has not said it. */
+        long total;
+        double place;
+        long changed;
+        /** While it comes. */
+        FilmDownload download;
+
+        Item(long id, File folder) {
+            this.id = id;
+            this.folder = folder;
+        }
+
+        File film() {
+            return new File(folder, name);
+        }
+
+        File part() {
+            return new File(folder, name + PART);
+        }
+
+        boolean is(String... statuses) {
+            for (String one : statuses) if (one.equals(status)) return true;
+            return false;
+        }
+
+        String url() {
+            return Json.optString(asked, "url");
+        }
+    }
+
+    private final File root;
+    private final Phone phone;
+    private final Maker maker;
+    private final TreeMap<Long, Item> items = new TreeMap<>();
+    /** No number is given twice, even once its film is gone. */
+    private long last;
+    /** The threads given, and not wanted back. */
+    private final Set<Object> hands = new HashSet<>();
+    private Item coming;
+    /** The thread that brings it. */
+    private Object carrier;
+    /** The accounts whose last place is taken by what he watches himself. */
+    private Set<String> watched = new HashSet<>();
+
+    /** @param root on the storage of the app, for nothing else; it is made when it is not there. */
+    public FilmDownloads(File root, Phone phone) {
+        this(root, phone, FilmDownload::new);
+    }
+
+    FilmDownloads(File root, Phone phone, Maker maker) {
+        this.root = root;
+        this.phone = phone;
+        this.maker = maker;
+        root.mkdirs();
+        for (File folder : files(root)) {
+            if (folder.getName().endsWith(GONE)) erase(folder);
+            if (!folder.getName().matches("\\d{1,18}")) continue;
+            Item item = read(folder);
+            if (item != null) items.put(item.id, item);
+        }
+        if (!items.isEmpty()) last = items.lastKey();
+    }
+
+    // ---------------------------------------------------------------- the page
+    /** Every film, the oldest first, each as the PC says its own. */
+    public synchronized List<Map<String, Object>> list() {
+        List<Item> line = line();
+        List<Map<String, Object>> all = new ArrayList<>();
+        for (Item item : items.values()) {
+            Map<String, Object> said = Json.object();
+            said.put("id", item.id);
+            for (String name : SHOWN) if (item.asked.get(name) != null) said.put(name, item.asked.get(name));
+            boolean whole = item.is(COMPLETED);
+            File file = whole ? item.film() : item.part();
+            said.put("fileName", item.name);
+            said.put("filePath", item.id + "/" + item.name);
+            said.put("status", item.status);
+            said.put("fileAvailability", !whole ? "not-applicable" : file.isFile() ? "available" : "missing");
+            said.put("bytesDownloaded", item.is(CANCELED) ? 0 : item.download != null ? item.download.kept() : file.length());
+            if (item.total > 0) said.put("totalBytes", item.total);
+            String reason = item.is(QUEUED) && waitsForPlace(item) ? "DOWNLOAD_WAITS_FOR_PLACE" : item.reason;
+            if (reason != null) said.put("errorMessage", reason);
+            int rank = line.indexOf(item);
+            said.put("queuePosition", rank < 0 ? null : rank + 1);
+            said.put("createdAt", Instant.ofEpochMilli(item.id).toString());
+            said.put("updatedAt", Instant.ofEpochMilli(item.changed).toString());
+            all.add(said);
+        }
+        return all;
+    }
+
+    /** A film as the page asks it. One that failed, or whose file is gone, goes on with what is here of it. */
+    public synchronized Map<String, Object> start(Map<String, Object> asked) {
+        String url = Json.optString(asked, "url");
+        String title = Json.optString(asked, "title");
+        if (url == null || title == null) return failed("No film asked");
+        Item same = same(asked);
+        if (same != null && same.is(QUEUED, DOWNLOADING, PAUSED)) return known(same, "already-in-progress", "Download already in progress");
+        if (same != null && isHere(same)) return known(same, "already-downloaded", "Download already completed");
+
+        long id = Math.max(last + 1, System.currentTimeMillis());
+        Item item = same != null ? same : new Item(id, new File(root, Long.toString(id)));
+        item.asked = asked;
+        // What is here of it goes on under the name it has.
+        if (same == null || !item.part().isFile()) {
+            item.name = nameOf(title, url);
+            item.total = 0;
+        }
+        toTheEnd(item);
+        if (same == null) {
+            // Without its card, nobody would know at the next start what this file was.
+            if (!item.folder.mkdirs() || !keep(item)) {
+                erase(item.folder);
+                return failed("DOWNLOAD_DISK_WRITE_FAILED");
+            }
+            last = item.id;
+            items.put(item.id, item);
+        }
+        becomes(item, QUEUED);
+        return done(item.id);
+    }
+
+    /** From any thread but the screen's, as all those that may cut the film that comes. */
+    public Map<String, Object> pause(long id) {
+        FilmDownload cut;
+        synchronized (this) {
+            Item item = items.get(id);
+            if (item == null || !item.is(QUEUED, DOWNLOADING)) return failed("Download is not in the queue");
+            becomes(item, PAUSED);
+            cut = item.download;
+        }
+        if (cut != null) cut.stop();
+        return done(id);
+    }
+
+    /** All those that come or wait: what is here of them stays. */
+    public void pauseAll() {
+        FilmDownload cut;
+        synchronized (this) {
+            cut = coming != null ? coming.download : null;
+            for (Item item : line()) if (!item.is(PAUSED)) becomes(item, PAUSED);
+        }
+        if (cut != null) cut.stop();
+    }
+
+    /** It keeps the place it had. */
+    public synchronized Map<String, Object> resume(long id) {
+        Item item = items.get(id);
+        if (item == null || !item.is(PAUSED)) return failed("Download is not paused");
+        becomes(item, QUEUED);
+        return done(id);
+    }
+
+    /** One that failed, was canceled, or whose file is gone: after all the others. */
+    public synchronized Map<String, Object> retry(long id) {
+        Item item = items.get(id);
+        if (item == null || item.is(QUEUED, DOWNLOADING, PAUSED) || isHere(item)) return failed("Download cannot be retried");
+        if (item.url() == null) return failed("DOWNLOAD_UNREACHABLE");
+        if (!item.part().isFile()) item.total = 0;
+        toTheEnd(item);
+        becomes(item, QUEUED);
+        return done(id);
+    }
+
+    /** What came of it is erased; it stays in the list. */
+    public Map<String, Object> cancel(long id) {
+        FilmDownload cut;
+        synchronized (this) {
+            Item item = items.get(id);
+            if (item == null || !item.is(QUEUED, DOWNLOADING, PAUSED)) return failed("Download is not in the queue");
+            cut = item.download;
+            // Still written, it goes in settle().
+            if (cut == null) item.part().delete();
+            item.total = 0;
+            becomes(item, CANCELED);
+        }
+        if (cut != null) cut.stop();
+        return done(id);
+    }
+
+    /** Out of the list, and its film out of the phone. */
+    public Map<String, Object> remove(long id) {
+        File gone = new File(root, id + GONE);
+        FilmDownload cut;
+        synchronized (this) {
+            Item item = items.get(id);
+            if (item == null) return failed("Download not found");
+            cut = item.download;
+            // Still written, it goes in settle(): not every system moves a folder whose file is open.
+            // Otherwise at once, and for good: whatever is not erased now is at the next start.
+            if (cut == null && item.folder.exists() && !item.folder.renameTo(gone)) return failed("DOWNLOAD_DISK_WRITE_FAILED");
+            items.remove(id);
+            item.status = CANCELED;
+            // The app killed before settle(), its next start erases what came.
+            if (cut != null) keep(item);
+            told();
+        }
+        if (cut != null) cut.stop();
+        else erase(gone);
+        return done(id);
+    }
+
+    /**
+     * Another place for one that waits.
+     *
+     * @param position « first »: it comes now, paused or not, and the one that comes gives way; « before » or « after »
+     *     the one that waits as {@code target}.
+     * @return with « startsAfterActive » when the one that comes stays: cut, it would come from its start again.
+     */
+    public Map<String, Object> move(long id, String position, long target) {
+        FilmDownload cut = null;
+        Map<String, Object> said = done(id);
+        synchronized (this) {
+            Item item = items.get(id);
+            if (item == null || !item.is(QUEUED, PAUSED)) return failed("Download is not waiting in the queue");
+            List<Item> line = line();
+            line.remove(item);
+            int at;
+            if (position.equals("first")) {
+                boolean stays = coming != null && (waitsForPlace(item) || !coming.download.resumes());
+                if (coming != null && !stays) cut = coming.download;
+                if (stays) said.put("startsAfterActive", true);
+                at = stays ? 1 : 0;
+                item.status = QUEUED;
+            } else {
+                at = line.indexOf(items.get(target));
+                if (at < 0 || line.get(at) == coming) return failed("Download is not waiting in the queue");
+                if (position.equals("after")) at++;
+            }
+            place(item, line, at);
+            becomes(item, item.status);
+        }
+        if (cut != null) cut.stop();
+        return said;
+    }
+
+    /**
+     * He starts to watch something, or stops: the film that comes gives its place, or takes it back.
+     *
+     * @param accounts all those that have no place left for a film.
+     */
+    public void watches(Collection<String> accounts) {
+        FilmDownload cut;
+        synchronized (this) {
+            Set<String> now = new HashSet<>(accounts);
+            if (now.equals(watched)) return;
+            watched = now;
+            cut = coming != null && waitsForPlace(coming) ? coming.download : null;
+            told();
+        }
+        if (cut != null) cut.stop();
+    }
+
+    // --------------------------------------------------------------- the phone
+    /** How many more threads they need. */
+    public synchronized int missing() {
+        return Math.max(0, wanted() - hands.size());
+    }
+
+    /** A thread is given: {@link #bring} is to be called on it, and until then it counts already. */
+    public synchronized Object hand() {
+        Object hand = new Object();
+        hands.add(hand);
+        return hand;
+    }
+
+    /** On the thread given: the first film of the line, then others as long as they are no fewer than the threads. */
+    public void bring(Object hand) {
+        Item item = turn(hand);
+        while (item != null) {
+            End end = item.download.bring();
+            synchronized (this) {
+                settle(item, end);
+                // Before those that wait: Android counts the hours of each, the one that worked leaves first.
+                item = turn(hand);
+            }
+        }
+    }
+
+    /** The phone wants this thread back: the film it brings stays in the queue, for another one. */
+    public void dismiss(Object hand) {
+        FilmDownload cut;
+        synchronized (this) {
+            hands.remove(hand);
+            cut = hand == carrier ? coming.download : null;
+            notifyAll();
+        }
+        if (cut != null) cut.stop();
+    }
+
+    // ---------------------------------------------------------------- its turn
+    private int wanted() {
+        int films = 0;
+        for (Item item : items.values()) if (item.is(QUEUED, DOWNLOADING)) films++;
+        return films;
+    }
+
+    /** Waits for the film this thread is to bring. null: it is one too many, or wanted back, and counts no more. */
+    private synchronized Item turn(Object hand) {
+        while (hands.contains(hand) && hands.size() <= wanted()) {
+            Item next = coming == null ? next() : null;
+            if (next != null) {
+                carrier = hand;
+                comes(next);
+                return next;
+            }
+            if (!waited()) hands.remove(hand);
+        }
+        hands.remove(hand);
+        return null;
+    }
+
+    /** The first of those whose account has a place free. */
+    private Item next() {
+        for (Item item : line()) if (item.is(QUEUED) && !waitsForPlace(item)) return item;
+        return null;
+    }
+
+    private void comes(Item item) {
+        // The next start of the app finds the order he sees now.
+        List<Item> line = line();
+        if (line.get(0) != item) place(item, line, 0);
+        coming = item;
+        item.download = maker.of(item.url(), agentOf(item), item.part(), item.film(), item.total, phoneOf(item));
+        becomes(item, DOWNLOADING);
+    }
+
+    private void settle(Item item, End end) {
+        FilmDownload download = item.download;
+        item.download = null;
+        coming = null;
+        carrier = null;
+        if (items.get(item.id) != item) {
+            erase(item.folder);
+            told();
+            return;
+        }
+        String status = item.status;
+        String reason = null;
+        if (item.is(CANCELED)) {
+            item.part().delete();
+            item.film().delete();
+            item.total = 0;
+        } else {
+            item.total = download.total();
+            if (end == End.DONE) {
+                status = COMPLETED;
+            } else if (item.is(DOWNLOADING)) {
+                // Otherwise he paused it, or asked it again meanwhile: it is as he said last.
+                status = end == End.STOPPED ? QUEUED : FAILED;
+                if (end != End.STOPPED) reason = why(end, download);
+            }
+        }
+        becomes(item, status, reason);
+    }
+
+    private static String why(End end, FilmDownload download) {
+        switch (end) {
+            case REFUSED:
+                return "DOWNLOAD_REFUSED (" + download.refusal() + ")";
+            case NOT_A_FILM:
+                return "DOWNLOAD_NOT_A_FILM";
+            case ANOTHER_FILE:
+                return "DOWNLOAD_ANOTHER_FILE";
+            case NO_ROOM:
+                return "DOWNLOAD_DISK_FULL (" + download.needed() + ")";
+            case DISK:
+                return "DOWNLOAD_DISK_WRITE_FAILED";
+            default:
+                return download.kept() > 0 ? "DOWNLOAD_NETWORK_INTERRUPTED" : "DOWNLOAD_UNREACHABLE";
+        }
+    }
+
+    private FilmDownload.Phone phoneOf(Item item) {
+        return new FilmDownload.Phone() {
+            @Override
+            public long freeBytes() {
+                return phone.freeBytes();
+            }
+
+            @Override
+            public URLConnection open(URL place) throws IOException {
+                return phone.open(place);
+            }
+
+            @Override
+            public void sizeKnown(long bytes) throws IOException {
+                synchronized (FilmDownloads.this) {
+                    item.total = bytes;
+                    write(item);
+                    phone.changed();
+                }
+            }
+        };
+    }
+
+    private boolean waitsForPlace(Item item) {
+        return watched.contains(Json.optString(item.asked, "playlistId"));
+    }
+
+    private boolean waited() {
+        try {
+            wait();
+            return true;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+    }
+
+    // ---------------------------------------------------------------- the line
+    /** The one that comes, then those that wait or are paused. */
+    private List<Item> line() {
+        List<Item> line = new ArrayList<>();
+        for (Item item : items.values()) if (item.is(QUEUED, DOWNLOADING, PAUSED)) line.add(item);
+        line.sort(ORDER);
+        return line;
+    }
+
+    private void toTheEnd(Item item) {
+        List<Item> line = line();
+        place(item, line, line.size());
+    }
+
+    /** Between two others: only its own card is written again. */
+    private static void place(Item item, List<Item> line, int at) {
+        if (line.isEmpty()) return;
+        double before = at > 0 ? line.get(at - 1).place : line.get(0).place - 2;
+        double after = at < line.size() ? line.get(at).place : before + 2;
+        item.place = (before + after) / 2;
+    }
+
+    // ---------------------------------------------------------------- the card
+    private void becomes(Item item, String status) {
+        becomes(item, status, null);
+    }
+
+    private void becomes(Item item, String status, String reason) {
+        item.status = status;
+        item.reason = reason;
+        item.changed = System.currentTimeMillis();
+        keep(item);
+        told();
+    }
+
+    private void told() {
+        notifyAll();
+        phone.changed();
+    }
+
+    /** Not written, the list is still right as long as the app lives, and the file says the rest at its next start. */
+    private static boolean keep(Item item) {
+        try {
+            write(item);
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    private static void write(Item item) throws IOException {
+        Map<String, Object> card = Json.object();
+        card.put("asked", item.asked);
+        card.put("name", item.name);
+        card.put("status", item.status);
+        card.put("reason", item.reason);
+        card.put("total", item.total);
+        card.put("place", item.place);
+        card.put("changed", item.changed);
+        JsonFile.write(new File(item.folder, CARD), card);
+    }
+
+    /** At the start of the app, which may have been killed at any time; null when nothing is left of it. */
+    @SuppressWarnings("unchecked")
+    private static Item read(File folder) {
+        Item item = new Item(Long.parseLong(folder.getName()), folder);
+        Map<String, Object> card = JsonFile.read(new File(folder, CARD));
+        item.name = Json.optString(card, "name");
+        item.status = Json.optString(card, "status");
+        if (item.name == null || item.status == null || !(card.get("asked") instanceof Map)) return fromItsFile(item);
+        item.asked = (Map<String, Object>) card.get("asked");
+        item.reason = Json.optString(card, "reason");
+        item.total = (long) number(card, "total");
+        item.place = number(card, "place");
+        item.changed = (long) number(card, "changed");
+        if (item.is(CANCELED)) {
+            item.part().delete();
+            item.film().delete();
+        } else if (item.film().isFile()) {
+            item.status = COMPLETED;
+            item.reason = null;
+        } else if (item.is(DOWNLOADING)) {
+            item.status = QUEUED;
+        }
+        return item;
+    }
+
+    private static Item fromItsFile(Item item) {
+        for (File file : files(item.folder)) {
+            String name = file.getName();
+            if (name.startsWith(CARD)) continue;
+            boolean whole = !name.endsWith(PART);
+            item.name = whole ? name : name.substring(0, name.length() - PART.length());
+            item.asked.put("playlistId", "");
+            item.asked.put("xtreamId", 0);
+            item.asked.put("contentType", "vod");
+            item.asked.put("title", item.name.replaceFirst("\\.[^.]*$", ""));
+            item.status = whole ? COMPLETED : FAILED;
+            item.reason = whole ? null : "DOWNLOAD_UNREACHABLE";
+            item.total = whole ? file.length() : 0;
+            item.changed = file.lastModified();
+            return item;
+        }
+        erase(item.folder);
+        return null;
+    }
+
+    private static double number(Map<?, ?> map, String name) {
+        Object value = map.get(name);
+        return value instanceof Number ? ((Number) value).doubleValue() : 0;
+    }
+
+    // ---------------------------------------------------------------- the film
+    /** The same account, the same kind, the same number; of a channel, the same programme. */
+    private Item same(Map<String, Object> asked) {
+        for (Item item : items.values()) {
+            if (item.url() != null && identity(item.asked).equals(identity(asked))) return item;
+        }
+        return null;
+    }
+
+    private static String identity(Map<String, Object> asked) {
+        Object programme = asked.get("catchup");
+        double start = programme instanceof Map ? number((Map<?, ?>) programme, "startTimestamp") : 0;
+        return asked.get("playlistId") + " " + asked.get("contentType") + " " + number(asked, "xtreamId") + " " + start;
+    }
+
+    private static boolean isHere(Item item) {
+        return item.is(COMPLETED) && item.film().isFile();
+    }
+
+    private static String agentOf(Item item) {
+        Object headers = item.asked.get("headers");
+        Object agent = headers instanceof Map ? ((Map<?, ?>) headers).get("userAgent") : null;
+        return agent instanceof String ? (String) agent : null;
+    }
+
+    static String nameOf(String title, String url) {
+        String name = FORBIDDEN.matcher(title).replaceAll("_").trim();
+        while (name.getBytes(StandardCharsets.UTF_8).length > NAME_BYTES) name = name.substring(0, name.offsetByCodePoints(name.length(), -1));
+        Matcher extension = EXTENSION.matcher(url);
+        return (name.isEmpty() ? "_" : name) + "." + (extension.matches() ? extension.group(1).toLowerCase(Locale.ROOT) : "mp4");
+    }
+
+    // --------------------------------------------------------------- the files
+    private static File[] files(File folder) {
+        File[] files = folder.listFiles();
+        return files == null ? new File[0] : files;
+    }
+
+    private static void erase(File folder) {
+        for (File file : files(folder)) file.delete();
+        folder.delete();
+    }
+
+    // ------------------------------------------------------------- the answers
+    private static Map<String, Object> done(long id) {
+        Map<String, Object> said = Json.object();
+        said.put("success", true);
+        said.put("id", id);
+        return said;
+    }
+
+    private static Map<String, Object> failed(String error) {
+        Map<String, Object> said = Json.object();
+        said.put("success", false);
+        said.put("error", error);
+        return said;
+    }
+
+    private static Map<String, Object> known(Item item, String reason, String error) {
+        Map<String, Object> said = failed(error);
+        said.put("id", item.id);
+        said.put("reason", reason);
+        return said;
+    }
+}

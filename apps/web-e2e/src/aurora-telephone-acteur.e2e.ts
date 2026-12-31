@@ -2,6 +2,12 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { setSwitch } from './e2e-helpers';
 import { configureMockProviderBackend } from './provider-target-route';
+import {
+    donnerHeure,
+    HEURE,
+    paysage,
+    photoHeure,
+} from './telephone-heure.fixture';
 import { tropPetits } from './touch-target.fixture';
 import {
     addXtreamPortal,
@@ -34,7 +40,7 @@ const PERSONNE = 7000;
 /** Le 1er film du compte : la fiche d'où l'on vient. */
 const ORIGINE = 9001;
 const IMAGE = `<svg xmlns="http://www.w3.org/2000/svg" width="500" height="750"><rect width="500" height="750" fill="#2b3a5c"/></svg>`;
-const FOND = `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><rect width="1280" height="720" fill="#7a5a2a"/></svg>`;
+const FOND = paysage(1280, 720, 30);
 const BIO =
     'Mara Venn est une actrice et réalisatrice. Elle a joué dans des films et des séries, ' +
     'au cinéma comme à la télévision, et a fondé un studio qui a reçu plusieurs prix. ' +
@@ -244,6 +250,30 @@ async function chercherParSonNom(
     });
 }
 
+/** Combien de fiches TMDB l'app garde dans ce téléphone (4.9). */
+async function fichesGardees(page: Page): Promise<number> {
+    return page.evaluate(async () => {
+        // Jamais ouverte avant l'app : elle la créerait vide à sa place.
+        const bases = await indexedDB.databases();
+        if (!bases.some((base) => base.name === 'aurora-tmdb')) return 0;
+        return new Promise<number>((resolve) => {
+            const ouverture = indexedDB.open('aurora-tmdb');
+            ouverture.onerror = () => resolve(0);
+            ouverture.onsuccess = () => {
+                const base = ouverture.result;
+                const nombre = base
+                    .transaction('sheets')
+                    .objectStore('sheets')
+                    .count();
+                nombre.onsuccess = () => {
+                    base.close();
+                    resolve(nombre.result);
+                };
+            };
+        });
+    });
+}
+
 /** La capture de la case (avant : sur l'ancien code ; après : le neuf). */
 async function capture(page: Page, rangee: Locator): Promise<void> {
     const dir = process.env['CAPTURE_DIR'];
@@ -261,7 +291,7 @@ test.beforeEach(async ({ page, request }) => {
     await request.post(
         `${MOCK_SERVER}/reset?username=${COMPTE.username}&password=${COMPTE.password}`
     );
-    await page.route('https://**', (route) => route.abort());
+    await page.route(/^https:\/\//, (route) => route.abort());
     await configureMockProviderBackend(page);
     await page.goto('/');
     await interceptXtreamRequests(page);
@@ -350,6 +380,27 @@ test.describe('@telephone la fiche d’un acteur au téléphone tenu debout', ()
             expect(
                 await page.evaluate(() => document.documentElement.scrollWidth)
             ).toBeLessThanOrEqual(TELEPHONE.width);
+        });
+
+        await test.step('l’heure du téléphone au-dessus : l’image monte derrière elle, le reste descend d’autant (l’app mobile, 6.7)', async () => {
+            const places = async () => {
+                const image = await boite(
+                    vue.locator('.actor-view__origin-art')
+                );
+                return [
+                    image.y,
+                    image.height,
+                    (await boite(vue.locator('.actor-view__origin-note'))).y,
+                    (await boite(vue.locator('.actor-view__photo'))).y,
+                ];
+            };
+            await donnerHeure(page);
+            await expect
+                .poll(places)
+                .toEqual([0, 230 + HEURE, 58 + HEURE, 154 + HEURE]);
+            await photoHeure(page, 'acteur');
+            await donnerHeure(page, 0);
+            await expect.poll(places).toEqual([0, 230, 58, 154]);
         });
 
         await test.step('défilée, la barre prend son voile quand le portrait arrive sous elle', async () => {
@@ -446,6 +497,38 @@ test.describe('@telephone la fiche d’un acteur au téléphone tenu debout', ()
         await test.step('son nom tapé dans la Recherche : sa photo au-dessus des titres, puis sa fiche', async () => {
             await chercherParSonNom(page, 0, 'telephone');
         });
+    });
+
+    test("dans l'app, sans PC : sa fiche demandée à TMDB une fois, gardée par le téléphone à l'ouverture suivante (l'app mobile, 4.9)", async ({
+        page,
+    }) => {
+        test.setTimeout(90_000);
+        const vue = await ouvrirActeur(page, TELEPHONE);
+        const demandes: string[] = [];
+        page.on('request', (demande) => {
+            const { host, pathname } = new URL(demande.url());
+            if (host === 'api.themoviedb.org') demandes.push(pathname);
+        });
+        const rouvrir = async () => {
+            demandes.length = 0;
+            await page.reload();
+            await expect(vue.locator('h1')).toHaveText('Mara Venn', {
+                timeout: 20_000,
+            });
+            await expect(
+                vue.locator('.actor-view__row--iptv .actor-card')
+            ).toHaveCount(3, { timeout: 20_000 });
+            return demandes.filter((chemin) => chemin.includes('/person/'));
+        };
+
+        await page.addInitScript(() => {
+            Object.assign(window, { AuroraPhone: { tell: () => undefined } });
+        });
+        // read once: rouvrir recharge la page et attend sa fiche, déjà demandée
+        expect(await rouvrir()).toEqual([`/3/person/${PERSONNE}`]);
+        await expect.poll(() => fichesGardees(page)).toBeGreaterThan(0);
+        // read once: rouvrir attend la fiche entière, et rien n'a été demandé
+        expect(await rouvrir()).toEqual([]);
     });
 });
 

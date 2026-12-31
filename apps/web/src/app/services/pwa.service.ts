@@ -60,7 +60,6 @@ interface ProviderTargetRegistration {
     providedIn: 'root',
 })
 export class PwaService extends DataService {
-    private messageListeners = new Map<string, EventListener>();
     private readonly http = inject(HttpClient);
     private readonly snackBar = inject(LazySnackBar);
     private readonly store = inject(Store);
@@ -402,6 +401,7 @@ export class PwaService extends DataService {
         return forwardPwaXtreamRequest(
             {
                 http: this.http,
+                send: (url, init) => this.backendFetch(url, init),
                 proxyUrl: this.corsProxyUrl,
                 providerTargets: this.providerTargets,
                 logger: this.logger,
@@ -412,6 +412,11 @@ export class PwaService extends DataService {
             payload,
             signal
         );
+    }
+
+    override async sayXtreamFailure(failure: unknown): Promise<void> {
+        const { sayPwaXtreamFailure } = await import('./pwa-xtream-request');
+        sayPwaXtreamFailure(this.snackBar, this.translateService, failure);
     }
 
     private getErrorDetails(error: unknown): ErrorStatus | null {
@@ -607,39 +612,6 @@ export class PwaService extends DataService {
                 },
             })
         );
-    }
-
-    removeAllListeners(type: string): void {
-        if (type === 'all') {
-            this.messageListeners.forEach((listener) =>
-                window.removeEventListener('message', listener)
-            );
-            this.messageListeners.clear();
-            return;
-        }
-
-        const messageListener = this.messageListeners.get(type);
-        if (messageListener) {
-            window.removeEventListener('message', messageListener);
-            this.messageListeners.delete(type);
-        }
-    }
-
-    listenOn(command: string, callback: (...args: unknown[]) => void): void {
-        // Drop any existing listener for this command so calling listenOn()
-        // again rebinds rather than accumulating duplicates.
-        const existing = this.messageListeners.get(command);
-        if (existing) {
-            window.removeEventListener('message', existing);
-        }
-
-        const listener = callback as EventListener;
-        window.addEventListener('message', listener);
-        this.messageListeners.set(command, listener);
-    }
-
-    getAppEnvironment(): string {
-        return 'pwa';
     }
 
     /**

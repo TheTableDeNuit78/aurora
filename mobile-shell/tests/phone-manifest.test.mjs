@@ -51,7 +51,7 @@ test('declares a phone app, not a TV app', () => {
     assert.match(manifest, /android\.intent\.category\.LAUNCHER/);
 });
 
-test('asks for the network and its media buttons, and stays able to sleep', () => {
+test('asks for the network, its media buttons and his films, and stays able to sleep', () => {
     const rights = [...manifest.matchAll(/<uses-permission\s[^>]*>/g)].map(
         ([tag]) => ({
             name: /android:name="([^"]+)"/.exec(tag)[1],
@@ -68,9 +68,24 @@ test('asks for the network and its media buttons, and stays able to sleep', () =
         'FOREGROUND_SERVICE',
         'FOREGROUND_SERVICE_MEDIA_PLAYBACK',
         'INTERNET',
+        'POST_NOTIFICATIONS',
+        'RECEIVE_BOOT_COMPLETED',
+        'RUN_USER_INITIATED_JOBS',
     ]);
     // Media3's player brings it along.
     assert.deepEqual(names(true), ['WAKE_LOCK']);
+    // Nor what makes Play Protect block an app from outside the Play Store (check-apk.mjs, BLOCKED).
+    const manifests = files(ANDROID).filter((file) =>
+        /\/src\/\w+\/AndroidManifest\.xml$/.test(file)
+    );
+    assert.ok(manifests.length >= 3, manifests.join(', '));
+    for (const file of manifests) {
+        assert.doesNotMatch(
+            read(file),
+            /RECEIVE_SMS|READ_SMS|NOTIFICATION_?LISTENER|ACCESSIBILITY/i,
+            file
+        );
+    }
 });
 
 /** The one tag of this name: `<service … android:name=".ui.X" … >`. */
@@ -82,15 +97,44 @@ const declared = (tag, name) => {
     return found[0][0];
 };
 
-test('opens to other apps by its icon alone', () => {
+test('opens to other apps by its icon and « Partager » alone', () => {
     const open = [
         ...manifest.matchAll(/<[\w-]+\s[^>]*android:exported="true"/g),
     ];
     assert.equal(open.length, 1);
     assert.match(declared('activity', '.ui.MainActivity'), /exported="true"/);
+    // Shared (6.6): a text or a list, never any file at all.
+    const heard = [
+        ...manifest.matchAll(/<intent-filter>([\s\S]*?)<\/intent-filter>/g),
+    ].map(([, filter]) =>
+        [...filter.matchAll(/<(?:action|data) android:\w+="([^"]+)"/g)].map(
+            ([, said]) => said
+        )
+    );
+    assert.deepEqual(heard, [
+        ['android.intent.action.MAIN'],
+        [
+            'android.intent.action.SEND',
+            'text/plain',
+            'audio/mpegurl',
+            'audio/x-mpegurl',
+            'application/x-mpegurl',
+            'application/x-mpegURL',
+            'application/vnd.apple.mpegurl',
+        ],
+    ]);
 
     const service = declared('service', '.ui.MediaButtonsService');
     assert.match(service, /android:foregroundServiceType="mediaPlayback"/);
+    assert.match(
+        declared('service', '.FilmTransfer'),
+        /android:exported="false"\s+android:permission="android\.permission\.BIND_JOB_SERVICE"/
+    );
+    // Android refuses a job whose service others could start.
+    assert.match(
+        declared('service', '.ui.NightUpdate'),
+        /android:permission="android\.permission\.BIND_JOB_SERVICE"/
+    );
     const space = declared('activity-alias', '.ui.ManageSpace');
     assert.match(space, /android:targetActivity="\.ui\.MainActivity"/);
     // In full: the build leaves this one as it is, and Android reads « .ui » under APP_ID.
@@ -163,8 +207,8 @@ test('looks for a newer one on GitHub; the public trial key alone, elsewhere', (
         said('releaseAddress'),
         /^'https:\/\/github\.com\/\w+\/aurora\/releases\/latest\/download\/aurora\.json'$/
     );
-    // What a simulated phone calls the computer that runs it.
-    assert.match(said('trialAddress'), /^'http:\/\/10\.0\.2\.2:43390\//);
+    // The computer that runs the simulated phone, through adb: no right to ask for.
+    assert.match(said('trialAddress'), /^'http:\/\/127\.0\.0\.1:43390\//);
     assert.equal(
         said('trialKey'),
         "testKey || (keystorePath && file(keystorePath).canonicalFile == file('debug.keystore').canonicalFile)"
@@ -191,7 +235,7 @@ test('the trial app alone closes when its screen waits, from its first moment', 
     // Once a crash is written down, and before anything else is started.
     assert.match(
         created,
-        /Crashes\.watch\(this\);\s+if \(BuildConfig\.TRIAL\) ScreenThread\.watch\(\);\s+beside\./
+        /Crashes\.watch\(this\);\s+if \(BuildConfig\.TRIAL\) ScreenThread\.watch\(\);\s+diesAtStart = /
     );
 });
 
@@ -218,12 +262,12 @@ test('one identifier, the same everywhere, and nothing says what the app is', ()
         assert.ok(file.includes(`${folder}/`), file);
         assert.doesNotMatch(source, /org\.tvshell/, file);
         assert.doesNotMatch(source, /setUserAgentString/, file);
-        // The classes and packages of ours it imports exist.
-        for (const [, member, name] of source.matchAll(
-            /^import (static )?(fr\.aurora\.telephone\.[\w.]+);/gm
+        // The classes and packages of ours it imports exist; one inside another is in the file of that one.
+        for (const [, name] of source.matchAll(
+            /^import (?:static )?(fr\.aurora\.telephone\.[\w.]+);/gm
         )) {
             if (name.endsWith('.R')) continue;
-            const type = member ? name.slice(0, name.lastIndexOf('.')) : name;
+            const type = /^[a-z\d.]+\.[A-Z]\w*/.exec(name)?.[0] ?? name;
             const path = type.replaceAll('.', '/');
             assert.ok(
                 sources.some((other) => other.endsWith(`/${path}.java`)),
@@ -263,14 +307,33 @@ test('no account leaves by a backup, and Android asks before erasing', () => {
     );
 });
 
-test('made for Android 16, one chip, without the code nothing calls', () => {
+test('built with the tools of Android 17, made for 16, one chip, without the code nothing calls', () => {
     const gradle = read(`${ANDROID}app/build.gradle`);
-    assert.match(gradle, /^\s*compileSdk 36\s*$/m);
+    assert.match(gradle, /^\s*compileSdk 37\s*$/m);
     assert.match(gradle, /^\s*targetSdk 36\s*$/m);
     assert.match(gradle, /^\s*minSdk 34\s*$/m);
     assert.match(gradle, /^\s*abiFilters 'arm64-v8a'\s*$/m);
     assert.match(gradle, /^\s*minifyEnabled true\s*$/m);
     assert.match(gradle, /^\s*shrinkResources true\s*$/m);
+});
+
+test('the local network: the trial app alone may ask for it', () => {
+    assert.doesNotMatch(manifest, /ACCESS_LOCAL_NETWORK/);
+    const trial = read(`${ANDROID}app/src/trial/AndroidManifest.xml`);
+    assert.deepEqual(
+        [...trial.matchAll(/<uses-permission[^>]+"([^"]+)"/g)].map(
+            ([, name]) => name
+        ),
+        ['android.permission.ACCESS_LOCAL_NETWORK']
+    );
+    const gradle = read(`${ANDROID}app/build.gradle`);
+    assert.deepEqual(
+        gradle.match(/^.*src\/trial\/.*$/gm).map((line) => line.trim()),
+        [
+            "debug { manifest.srcFile 'src/trial/AndroidManifest.xml' }",
+            "if (trialKey) release { manifest.srcFile 'src/trial/AndroidManifest.xml' }",
+        ]
+    );
 });
 
 test('nothing of the TV is left: its width, its remote, its keys', () => {

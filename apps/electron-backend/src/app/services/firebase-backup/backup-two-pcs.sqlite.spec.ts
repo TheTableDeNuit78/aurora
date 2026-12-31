@@ -4,6 +4,12 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
+import {
+    phoneHashedSegment,
+    sendPhoneMarks,
+    type PhoneMark,
+} from '@iptvnator/shared/firebase-backup/phone';
+import { FirebaseRestClient } from './firebase-rest-client';
 import { startFakeFirebase, type FakeFirebase } from './testing/fake-firebase';
 import { stepsInOrder } from './testing/steps-in-order.test-helpers';
 
@@ -31,6 +37,9 @@ const STEP_LIMIT_MS = 120_000;
 const ESSAY_LIMIT_MS = 150_000;
 const SERVER = 'http://provider.test:8080';
 const USER = 'hugo-user';
+/** The backup's own sign-in, as the harness has it. */
+const EMAIL = 'hugo.two.pcs@example.test';
+const PASSWORD = 'Deux-PC-Sauvegarde-42';
 /** A's account and its 7 things, by their branch under `users/<uid>`. */
 const BRANCHES = [
     'accounts',
@@ -249,6 +258,60 @@ describe('Two PCs, one Firebase backup, each PC with its real SQLite base (3R-FI
             expect(b.favorites).toHaveLength(1);
             expect(b.heard).toHaveLength(1);
             expect(b.position).toBe(1234);
+        },
+        ESSAY_LIMIT_MS
+    );
+
+    step(
+        '5 bis. what he does on his phone is in A’s own base at its next start (the mobile app, 5.1)',
+        async () => {
+            const client = new FirebaseRestClient(fake.config);
+            const signedIn = await client.signIn(EMAIL, PASSWORD);
+            const account = await phoneHashedSegment(a.accounts[0].id);
+            const at = Date.now();
+            // As SQLite writes it, and `phone-values` after it.
+            const date = new Date(at).toISOString().slice(0, 19);
+            const added_at = date.replace('T', ' ');
+            const film = { type: 'movie', xtream_id: 801, title: 'Fear' };
+            const stop = { content_type: 'vod', content_xtream_id: 901 };
+            const values: Record<string, Record<string, unknown>> = {
+                put: { ...film, identity_conflict: 0, added_at, position: 0 },
+                place: {
+                    ...stop,
+                    position_seconds: 4321,
+                    duration_seconds: 7000,
+                    updated_at: added_at,
+                },
+            };
+            const mark = (
+                key: string,
+                kind: PhoneMark['kind'],
+                type: string,
+                id: string
+            ): Omit<PhoneMark, 'seq'> => ({
+                ...{ key, kind, account, type, id, changedAt: at },
+                op: key === 'off' ? 'delete' : 'put',
+            });
+            const marks = [
+                mark('off', 'favorite', 'movie', '901'),
+                mark('put', 'favorite', 'movie', '801'),
+                mark('place', 'position', 'vod', '901'),
+            ].map((one, i) => ({ ...one, seq: i + 1 }));
+            const sent = await sendPhoneMarks({
+                client,
+                session: signedIn,
+                deviceId: 'phone-1',
+                marks: () => marks.slice(),
+                valueOf: ({ key }) => values[key],
+                clearMarks: (gone) => void marks.splice(0, gone.length),
+            });
+            expect(sent).toMatchObject({ sent: 3, skipped: 0, error: null });
+
+            const restored = await session(pcA, 'a-restores');
+            expect(restored.favorites).toEqual([
+                { type: 'movie', xtreamId: 801 },
+            ]);
+            expect(restored.position).toBe(4321);
         },
         ESSAY_LIMIT_MS
     );

@@ -1,7 +1,9 @@
 import type Database from 'better-sqlite3';
 import type { AuroraBackupLists } from '@iptvnator/shared/interfaces';
 import {
+    AURORA_OWN_LIST_NAMES,
     auroraTitleListsText,
+    mergeAuroraOwnList,
     mergeAuroraTitleLists,
     parseAuroraTitleLists,
 } from '@iptvnator/shared/interfaces/aurora-sync';
@@ -25,7 +27,9 @@ import { BACKUP_SETTING_PREFIX } from './backup-settings';
  *
  * Idea 122 (22 Dec 2026): his own lists of films and series too. Those the
  * window gives merge into the ones kept, never over them: a window that hands
- * its lists before it read another PC's back loses none of them.
+ * its lists before it read another PC's back loses none of them. The titles
+ * hidden, the versions chosen and the searches waited for merge the same way
+ * since DEFAUT-TELEPHONE-CHAINE-MASQUEE-AU-PC-RESTE-F1 (`aurora-own-lists.ts`).
  */
 export const BACKUP_LISTS_SCOPE = 'lists.';
 /** The text of the Home page's key (`aurora:dashboard-hidden-from-home`). */
@@ -93,6 +97,10 @@ export function keepBackupLists(
                 )
             );
         }
+        const own = AURORA_OWN_LIST_NAMES.find((one) => one === name);
+        const kept = own && readList(sqliteDb, own);
+        if (own && kept !== undefined)
+            text = mergeAuroraOwnList(own, kept, text as string).text ?? kept;
         changed += sqliteDb
             .prepare(UPSERT_SQL)
             .run(listKey(name), JSON.stringify(text)).changes;

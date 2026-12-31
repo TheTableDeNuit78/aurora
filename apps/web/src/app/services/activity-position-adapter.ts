@@ -19,7 +19,6 @@ const positionMethods = new Set([
     'getPlaybackPosition',
     'getSeriesPlaybackPositions',
     'getAllPlaybackPositions',
-    'getRecentPlaybackPositions',
     'clearPlaybackPosition',
     'savePlaybackPositionsBatch',
     'clearPlaybackPositionsBatch',
@@ -160,16 +159,6 @@ export class ActivityPositionAdapter {
                 (p) =>
                     p.contentType === 'episode' && p.seriesXtreamId === args[1]
             );
-        if (method === 'getRecentPlaybackPositions') {
-            positions.sort(
-                (a, b) =>
-                    Date.parse(b.updatedAt ?? '') -
-                    Date.parse(a.updatedAt ?? '')
-            );
-            return args[1] === undefined
-                ? positions
-                : positions.slice(0, args[1] as number);
-        }
         return positions;
     }
 

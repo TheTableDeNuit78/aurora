@@ -16,6 +16,7 @@ import { WorkspaceShellContextDrawerService } from '@iptvnator/workspace/shell/u
 import {
     type CategoryListRequest,
     categoryListRequest,
+    EVERY_COUNT_KEY,
     EveryXtreamCategoryService,
     FOREIGN_HIDDEN_KEY,
 } from './every-xtream-category.service';
@@ -39,6 +40,8 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
     const everyCategory = jest.fn();
     const ready = signal('ready');
     const loadingCategories = signal(false);
+    /** The section the store shows: told after the page has opened. */
+    const storeSection = signal('vod');
     const frenchOnly = signal(true);
     /** The PC, which has its own base, or a page without one. */
     const runtime = { supportsXtreamSqliteDataSource: false };
@@ -60,9 +63,11 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
         everyCategory.mockResolvedValue(new Array(5).fill({}));
         ready.set('ready');
         loadingCategories.set(false);
+        storeSection.set('vod');
         frenchOnly.set(true);
         runtime.supportsXtreamSqliteDataSource = false;
         localStorage.removeItem(FOREIGN_HIDDEN_KEY);
+        localStorage.removeItem(EVERY_COUNT_KEY);
         await TestBed.configureTestingModule({
             imports: [WorkspaceContextPanelComponent, NoopAnimationsModule],
             providers: [
@@ -87,6 +92,7 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
                     provide: XtreamStore,
                     useValue: {
                         getCategoriesBySelectedType: shown,
+                        selectedContentType: storeSection,
                         liveStreams: signal([]),
                         getCategoryItemCounts: signal(new Map()),
                         selectedCategoryId: signal(null),
@@ -173,6 +179,28 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
         expect(seen()).toEqual([true, false]);
         await settle();
         expect(seen()).toEqual([true, true]);
+
+        // 5-FILMS-1ER-CLIC-PROFIL-NEUF-F7: its file there, it came 41 to 58 ms
+        // after the list all the same. With it from the first image now, as
+        // the notice at the top, and its click still opens the categories.
+        fixture.destroy();
+        open();
+        fixture.componentRef.setInput('showcase', true);
+        const opened = jest
+            .spyOn(fixture.componentInstance, 'openManageCategories')
+            .mockResolvedValue(undefined);
+        fixture.detectChanges();
+        expect(seen()).toEqual([true, true]);
+        const column: HTMLElement = fixture.nativeElement;
+        expect(
+            column.querySelector('app-context-french-hidden-notice')
+        ).not.toBeNull();
+        column
+            .querySelector<HTMLElement>(
+                '[data-test-id="context-foreign-hidden-chip"]'
+            )
+            ?.click();
+        expect(opened).toHaveBeenCalledTimes(1);
 
         // None hidden any more: nothing is left empty above the list.
         keep.mockRestore();
@@ -356,6 +384,59 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
         // Another list on screen: kept beside it, the total may be wrong.
         shown.update((list) => [...list]);
         expect(reopen().xtreamShownCategoryCount()).toBeNull();
+    });
+
+    // 5-FILMS-1ER-CLIC-PROFIL-NEUF-F7: at the first click of every launch
+    // the button came without its number, the last thing to change on Films.
+    it('has its number from the first image of the next launch, before the base speaks', async () => {
+        /** A launch: what the app keeps in memory is gone. */
+        const launch = (section = 'vod') => {
+            fixture.destroy();
+            const next = TestBed.runInInjectionContext(
+                () => new EveryXtreamCategoryService()
+            );
+            const every = TestBed.inject(EveryXtreamCategoryService);
+            Object.assign(every, next);
+            open();
+            fixture.componentRef.setInput('showcase', true);
+            fixture.componentRef.setInput('section', section);
+            fixture.detectChanges();
+            return fixture.componentInstance;
+        };
+        launch();
+        await settle();
+        everyCategory.mockReturnValue(new Promise(() => undefined));
+
+        expect(launch().xtreamShownCategoryCount()).toBe(3);
+        // The number is the list's, whatever was kept: one more, hidden since.
+        const four = { id: 4, category_id: 4, name: 'Music' };
+        shown.update((list) => [...list, four]);
+        expect(fixture.componentInstance.xtreamShownCategoryCount()).toBe(4);
+        // All shown now: none is masked, and nothing says so.
+        const five = { id: 5, category_id: 5, name: 'Local' };
+        shown.update((list) => [...list, five]);
+        expect(fixture.componentInstance.xtreamShownCategoryCount()).toBeNull();
+
+        // The list not there yet: never « Catégories (0) ».
+        shown.set([]);
+        expect(launch().xtreamShownCategoryCount()).toBeNull();
+
+        // Séries just opened, the store still on Films: not Films' number.
+        localStorage.setItem(
+            EVERY_COUNT_KEY,
+            JSON.stringify({ 'playlist-1\nseries': 9 })
+        );
+        shown.set([{ id: 1, category_id: 1, name: 'News' }]);
+        const series = launch('series');
+        expect(series.xtreamShownCategoryCount()).toBeNull();
+        storeSection.set('series');
+        expect(series.xtreamShownCategoryCount()).toBe(1);
+
+        // « Mettre à jour les listes » empties the base first: kept all along.
+        everyCategory.mockResolvedValue([]);
+        shown.update((list) => [...list]);
+        await settle();
+        expect(launch('series').xtreamShownCategoryCount()).toBe(1);
     });
 
     it('shares its read with the line and the notice; the last one asked has the last word', async () => {

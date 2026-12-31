@@ -2,6 +2,7 @@ import type {
     PlaybackPositionData,
     XtreamSerieEpisode,
 } from '@iptvnator/shared/interfaces';
+import { sheetEpisodes } from '@iptvnator/shared/interfaces/replaced-titles';
 
 /** The series on screen: its number, and its episodes by season. */
 export interface SeriesEpisodes {
@@ -12,25 +13,17 @@ export interface SeriesEpisodes {
 /**
  * Ideas 126 and 159: the positions of a series found again under another
  * number still name its old episodes. Shown on the episode of the same season
- * and number from the first opening; the PC writes the new numbers once the
- * sheet is kept (`series-episode-renumber.ts`). The same map when every
- * position has its episode: nothing is drawn again.
+ * and number from the first opening; the new numbers are written once the
+ * fresh sheet is here (`keepDetailAnswer`: the PC's base, the phone's
+ * storage). The same map when every position has its episode: nothing is
+ * drawn again.
  */
 export function positionsOnEpisodes(
     positions: Map<number, PlaybackPositionData>,
     series: SeriesEpisodes | null | undefined
 ): Map<number, PlaybackPositionData> {
     if (positions.size === 0 || !series?.episodes) return positions;
-    const ids = new Set<number>();
-    const byNumber = new Map<string, number | null>();
-    for (const episodes of Object.values(series.episodes)) {
-        for (const episode of episodes) {
-            const id = Number(episode.id);
-            const key = `${Number(episode.season)}:${Number(episode.episode_num)}`;
-            ids.add(id);
-            byNumber.set(key, byNumber.has(key) ? null : id);
-        }
-    }
+    const { ids, byNumber } = sheetEpisodes(series.episodes);
 
     let shown = positions;
     for (const [id, position] of positions) {

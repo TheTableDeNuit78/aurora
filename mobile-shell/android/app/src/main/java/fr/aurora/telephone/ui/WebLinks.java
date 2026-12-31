@@ -84,7 +84,9 @@ final class WebLinks extends PhonePart {
             youtube.setReadTimeout(ANSWER_LIMIT_MS);
             youtube.setRequestProperty("User-Agent", A_PHONE);
             try (InputStream page = youtube.getInputStream()) {
-                return YouTubeVideo.playsNowhere(page, until);
+                String said = YouTubeVideo.status(page, until);
+                Log.i(ShellApp.TAG, "YouTube says of the trailer: " + said);
+                return YouTubeVideo.playsNowhere(said);
             }
         } catch (IOException | RuntimeException e) {
             Log.w(ShellApp.TAG, "YouTube does not say if it plays the trailer: " + e.getClass().getSimpleName());

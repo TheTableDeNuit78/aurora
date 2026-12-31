@@ -37,7 +37,7 @@ import {
 import { VodSourceDiscoveryService } from '@iptvnator/portal/shared/data-access';
 import { dialogSize } from '@iptvnator/ui/components/dialog-size';
 import { MiniPlayerKeepClearDirective } from '@iptvnator/ui/components/mini-player-keep-clear';
-import { Language, StreamFormat } from '@iptvnator/shared/interfaces';
+import { Language, phoneApp, StreamFormat } from '@iptvnator/shared/interfaces';
 import { firstValueFrom } from 'rxjs';
 import { SettingsBackupSectionComponent } from './settings-backup-section.component';
 import {
@@ -220,6 +220,8 @@ export class SettingsComponent
     readonly supportsPortalConnectivityGuard =
         this.runtime.supportsPortalConnectivityGuard;
     readonly supportsWaitDuringGames = this.runtime.supportsWaitDuringGames;
+    /** Who asks the provider itself: the app on the PC, the phone's (4.43). */
+    readonly supportsXtreamUpdatePeriod = this.isDesktop || phoneApp() !== null;
 
     /** Settings form object */
     readonly settingsForm = this.form.form;
@@ -304,7 +306,8 @@ export class SettingsComponent
         buildSettingsOverview(
             this.sectionNav,
             this.sectionSizes(),
-            this.form.defaultChangedPaths()
+            this.form.defaultChangedPaths(),
+            this.search.shownRows()
         )
     );
 
@@ -391,6 +394,7 @@ export class SettingsComponent
         await this.form.loadSettings();
         this.form.hydrateFromStore();
         this.form.bindDashboardControlsEnabledState();
+        this.form.phoneDraft.restore();
         this.formReady.set(true);
         // No app version and no update status: Aurora has no automatic
         // updates (Hugo #434) and shows no version (17 Nov 2026 at 03:51).

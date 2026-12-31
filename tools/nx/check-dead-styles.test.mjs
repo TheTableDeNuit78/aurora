@@ -155,6 +155,15 @@ test('a kept class passes, and leaves the list once named again or gone', () => 
         ).stale,
         ['light-theme']
     );
+    // An id built from the same start (`phone-${id}`) names no kept class.
+    assert.deepEqual(
+        deadClasses(
+            sheets,
+            [{ file: 'a.ts', source: 'const id = `light-${random()}`;' }],
+            kept
+        ),
+        { dead: [], stale: [] }
+    );
 });
 
 test('unusedCallables reports the mixins and functions nothing uses', () => {

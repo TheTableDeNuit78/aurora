@@ -3,7 +3,10 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, type Route } from '@angular/router';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { CATALOG_SHOWCASE } from '@iptvnator/portal/shared/util/tokens';
-import { TOUCH_PHONE_MEDIA } from '@iptvnator/workspace/shell/util';
+import {
+    TOUCH_PHONE_MEDIA,
+    WorkspaceStartupPreferencesService,
+} from '@iptvnator/workspace/shell/util';
 
 type AppRoutesModule = typeof import('./app.routes');
 
@@ -23,7 +26,6 @@ describe('app routes', () => {
         path?: string;
         redirectTo?: unknown;
     }> = [];
-    let resolveGlobalSearchAddress: AppRoutesModule['resolveGlobalSearchAddress'];
     let resolveCatalogShowcase: AppRoutesModule['resolveCatalogShowcase'];
     let resolveBarPageAhead: AppRoutesModule['resolveBarPageAhead'];
 
@@ -71,7 +73,6 @@ describe('app routes', () => {
         topLevelRoutes = routes;
         workspaceRoute = routes.find((route) => route.path === 'workspace');
         workspaceChildren = workspaceRoute?.children ?? [];
-        resolveGlobalSearchAddress = appRoutes.resolveGlobalSearchAddress;
         resolveCatalogShowcase = appRoutes.resolveCatalogShowcase;
         resolveBarPageAhead = appRoutes.resolveBarPageAhead;
     });
@@ -169,78 +170,6 @@ describe('app routes', () => {
         expect(typeof globalRecentRoute?.loadComponent).toBe('function');
     });
 
-    it('keeps /workspace/search only as an old address: no page behind it (R3, C215 a)', async () => {
-        const oldSearchRoute = workspaceChildren.find(
-            (route) => route.path === 'search'
-        );
-
-        expect(oldSearchRoute?.canActivate).toHaveLength(1);
-        expect(oldSearchRoute?.loadComponent).toBeUndefined();
-        expect(oldSearchRoute?.data).toBeUndefined();
-    });
-
-    it('leads the old global search address to the open account search, the term kept (R3, C215 a)', async () => {
-        const createUrlTree = jest.fn(
-            (commands: unknown[], extras?: unknown) => ({
-                commands,
-                extras,
-            })
-        );
-
-        expect(
-            resolveGlobalSearchAddress(
-                { provider: 'xtreams', playlistId: 'xt' },
-                'Claws',
-                { createUrlTree } as never
-            )
-        ).toEqual({
-            commands: ['/workspace', 'xtreams', 'xt', 'search'],
-            extras: { queryParams: { q: 'Claws' } },
-        });
-        expect(
-            resolveGlobalSearchAddress(
-                { provider: 'stalker', playlistId: 'st' },
-                null,
-                { createUrlTree } as never
-            )
-        ).toEqual({
-            commands: ['/workspace', 'stalker', 'st', 'search'],
-            extras: {},
-        });
-        // An M3U playlist has no search page, and no open account none.
-        for (const active of [
-            { provider: 'playlists', playlistId: 'm3u' },
-            { provider: null, playlistId: null },
-        ]) {
-            expect(
-                resolveGlobalSearchAddress(active, 'Claws', {
-                    createUrlTree,
-                } as never)
-            ).toEqual({
-                commands: ['/workspace/dashboard'],
-                extras: undefined,
-            });
-        }
-    });
-
-    // C125 (Hugo, 24 Nov 2026 at 18:32): the recordings are gone; both old
-    // addresses of one lead to Downloads, ahead of `downloads/:downloadId`.
-    it('sends the old recording addresses to Downloads and loads no page for them', () => {
-        const paths = workspaceChildren.map((route) => route.path);
-        for (const path of [
-            'downloads/recording/:recordingId',
-            'downloads/recording',
-        ]) {
-            const route = workspaceChildren.find((r) => r.path === path);
-            expect(route?.redirectTo).toBe('downloads');
-            expect(route?.loadComponent).toBeUndefined();
-            expect(route?.canActivate).toBeUndefined();
-            expect(paths.indexOf(path)).toBeLessThan(
-                paths.indexOf('downloads/:downloadId')
-            );
-        }
-    });
-
     // « Mes fichiers » (Hugo, 25 Dec 2026 at 16:08): its sheets, and their
     // list, a tab of Downloads; never taken for the sheet of a download.
     it('opens the sheet of a file of the PC, and its list in Downloads', async () => {
@@ -254,14 +183,18 @@ describe('app routes', () => {
         expect(asked.slice(1)).toEqual(['page « downloads »']);
     });
 
-    // C531 (Hugo, 16 Dec 2026 at 17:58: « 531 fait tes avis » — « Jeton
-    // d'accès requis » → « Remplacer par la case du code »).
-    it('leads IPTVnator’s sign-in address to the code field and loads no page for it', () => {
-        const route = topLevelRoutes.find((r) => r.path === 'server-sign-in');
-        expect(route?.redirectTo).toBe('/workspace/settings/server');
-        expect(route?.pathMatch).toBe('full');
+    // 6.4 (C633): in the phone app alone; elsewhere, an address like any
+    // other the app does not have.
+    it('opens an empty page for the night, outside the shell', () => {
+        const route = topLevelRoutes.find((r) => r.path === 'night');
+        expect(route?.children).toEqual([]);
         expect(route?.loadComponent).toBeUndefined();
-        expect(route?.canActivate).toBeUndefined();
+        const [inPhoneApp] = (route?.canMatch ?? []) as (() => boolean)[];
+        const page = window as { AuroraPhone?: unknown };
+        expect(inPhoneApp()).toBe(false);
+        page.AuroraPhone = {};
+        expect(inPhoneApp()).toBe(true);
+        delete page.AuroraPhone;
     });
 
     // The old Aurora's Films showcase (Hugo, 17 Nov 2026 at 13:22: "films
@@ -423,11 +356,42 @@ describe('app routes', () => {
         expect(catchAll?.redirectTo).toBe('/workspace');
     });
 
+    // Hugo, 30 Dec 2026 at 14:50 (« des trucs qui servent à rien »): the
+    // global search, a recording and IPTVnator's sign-in page left the app
+    // long ago, and nothing opens their addresses any more.
+    it.each([
+        '/workspace/search?q=Claws',
+        '/workspace/downloads/recording/42',
+        '/server-sign-in',
+    ])('takes %s, a page long gone, for an unknown address', async (old) => {
+        TestBed.configureTestingModule({
+            providers: [
+                {
+                    provide: WorkspaceStartupPreferencesService,
+                    useValue: {
+                        resolveInitialWorkspacePath: async () =>
+                            '/workspace/dashboard',
+                    },
+                },
+            ],
+        });
+        const { asked, router } = standInRouter(
+            topLevelRoutes.filter((route) => route.path !== 'workspace')
+        );
+
+        await router.navigateByUrl(old);
+
+        expect(router.url).toBe('/workspace/dashboard');
+        expect(asked.filter((said) => said.startsWith('page'))).toEqual([
+            'page « dashboard »',
+        ]);
+    });
+
     /**
      * The app's own routes in their order, each loader replaced by one that
      * says it was asked.
      */
-    function standInRouter() {
+    function standInRouter(others: Route[] = []) {
         const asked: string[] = [];
         const withStandIns = (route: Route): Route => ({
             ...route,
@@ -454,6 +418,7 @@ describe('app routes', () => {
                         path: 'workspace',
                         children: workspaceRoute?.children?.map(withStandIns),
                     },
+                    ...others.map(withStandIns),
                 ]),
             ],
         });

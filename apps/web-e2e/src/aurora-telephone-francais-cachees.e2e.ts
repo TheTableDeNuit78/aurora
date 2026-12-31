@@ -1,5 +1,6 @@
 import { gzipSync } from 'node:zlib';
 import type { APIRequestContext, Browser, Page, Route } from '@playwright/test';
+import { pictureForCase } from './case-picture.helpers';
 import { expect, startInEnglish, test } from './fixtures';
 import { AURORA_STORAGE_BACKEND_URL } from './aurora-storage-backend.helpers';
 import { MOCK_SERVER } from './xtream-series-playback.fixture';
@@ -138,7 +139,7 @@ async function newPhone(browser: Browser): Promise<Page> {
         })
     );
     // Rien vers Internet : ni TMDB ni affiches.
-    await page.route('https://**', (route) => route.abort());
+    await page.route(/^https:\/\//, (route) => route.abort());
     // Ce téléphone ne voit que le compte de l'essai (`GET /v1/sources`, sa
     // liste des comptes) : la base du serveur est commune aux e2e qui tournent
     // en même temps, et la bascule vaut pour chaque compte (celui
@@ -246,11 +247,16 @@ async function pastilles(page: Page): Promise<string[]> {
         );
 }
 
-/** Le téléphone rejoint son PC, puis ouvre les Films du compte. */
-async function ouvrirFilms(page: Page): Promise<void> {
+/** Le téléphone rejoint son PC, puis va aux Films du compte. */
+async function allerAuxFilms(page: Page): Promise<void> {
     await page.goto(`/#c=${CODE}`);
     await expect.poll(() => new URL(page.url()).hash).toBe('');
     await page.goto(`/workspace/xtreams/${PORTAL.id}/vod`);
+}
+
+/** Les Films, leurs pastilles là. */
+async function ouvrirFilms(page: Page): Promise<void> {
+    await allerAuxFilms(page);
     // Coché (par défaut) : ni les deux cachées, ni l'anglaise.
     await expect
         .poll(() => pastilles(page), { timeout: 30_000 })
@@ -397,6 +403,82 @@ test.describe('@telephone « Français seul » remontre les catégories cachées
 
             // Recachées : décochée, il ne reste que les deux autres.
             await revenirAuxFilms(page, ['201', '202']);
+        } finally {
+            await page.context().close();
+        }
+    });
+
+    // Le mobile, 4.64 : tout le français caché, les Films étaient vides sans
+    // un mot ; au PC, la colonne le dit en haut (C406 C), et ce téléphone,
+    // tenu debout, ne la montre pas.
+    test('tout le français caché : les Films le disent, « Show them » les remontre, « Undo » les recache', async ({
+        browser,
+        request,
+    }) => {
+        test.setTimeout(120_000);
+        await putCatalog(request, instanceId, 'v1-4', [201, 202, 203, 204]);
+        const page = await newPhone(browser);
+        const pc = await fauxPc(page);
+        try {
+            await allerAuxFilms(page);
+            const rangee = page.getByTestId('catalog-category-pills');
+            await expect(rangee).toBeVisible({ timeout: 30_000 });
+            await expect.poll(() => pastilles(page)).toEqual([]);
+            const avis = page
+                .locator('app-context-french-hidden-notice.is-on-page')
+                .getByTestId('context-french-hidden-notice');
+            await expect(avis).toContainText(
+                'Your 3 French categories are hidden',
+                { timeout: 30_000 }
+            );
+            // Une ligne à lui, sous les pastilles et avant les outils.
+            const [haut, mot, bas] = await Promise.all(
+                [rangee, avis, page.getByTestId('catalog-toolbar-tools')].map(
+                    (e) => e.boundingBox()
+                )
+            );
+            if (!haut || !mot || !bas) throw new Error('Pas à l’écran');
+            expect(mot.y).toBeGreaterThanOrEqual(haut.y + haut.height);
+            expect(bas.y).toBeGreaterThanOrEqual(mot.y + mot.height);
+            expect(mot.x).toBeGreaterThanOrEqual(0);
+            expect(mot.x + mot.width).toBeLessThanOrEqual(TELEPHONE.width);
+            await pictureForCase(page, 'tel-francais-cachees');
+
+            await avis.getByRole('button', { name: 'Show them' }).tap();
+            const demande = await pc.demande(1);
+            expect(demande).toMatchObject({
+                account: PORTAL.id,
+                type: 'movies',
+                hide: [],
+                show: [201, 202, 203],
+            });
+            expect(demande).not.toHaveProperty('shownByHand');
+            await putCatalog(request, instanceId, 'v2-4', [204]);
+            pc.repond(demande, true);
+            await expect
+                .poll(() => pastilles(page), { timeout: 30_000 })
+                .toEqual(['201', '202', '203']);
+            await expect(avis).toHaveCount(0);
+
+            await page
+                .locator('mat-snack-bar-container', {
+                    hasText: '3 categories shown again',
+                })
+                .getByRole('button', { name: 'Undo' })
+                .tap({ timeout: 30_000 });
+            const annulee = await pc.demande(2);
+            expect(annulee).toMatchObject({
+                account: PORTAL.id,
+                type: 'movies',
+                hide: [201, 202, 203],
+                show: [],
+            });
+            await putCatalog(request, instanceId, 'v3-4', [201, 202, 203, 204]);
+            pc.repond(annulee, true);
+            await expect(avis).toBeVisible({ timeout: 30_000 });
+            await expect
+                .poll(() => pastilles(page), { timeout: 30_000 })
+                .toEqual([]);
         } finally {
             await page.context().close();
         }

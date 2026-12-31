@@ -137,9 +137,9 @@
                 }
                 <!-- In the showcase, Films' toolbar holds it ("Categories",
                      T7a F4): the old column's field had no icon for it. On a
-                     phone held upright the toolbar's is hidden, and the
-                     pills' « Catégories (N) » opens this column: it keeps it
-                     (T-CATEGORIES-PASTILLES). -->
+                     phone held upright this column is Direct's page alone
+                     (Films and Series open the box from their pills), and
+                     keeps it. -->
                 @if (isXtreamCategories() && (!showcase() || phone())) {
                     <button
                         type="button"
@@ -179,14 +179,8 @@
     <!-- Every French category hidden while "French only" is on: Films and
          Séries say so, under the header (3R-CATEGORIES-FR-CACHEES C). Its
          own file, loaded with an Xtream list only: none at startup. -->
-    @if (isXtreamCategories()) {
-        @defer (on immediate) {
-            <app-context-french-hidden-notice
-                [provider]="context().provider"
-                [playlistId]="context().playlistId"
-                [section]="section()"
-            />
-        }
+    @if (isXtreamCategories() && columnLines(); as lines) {
+        <ng-container *ngComponentOutlet="lines.french; inputs: lineInputs()" />
     }
 
     @if (showcase()) {
@@ -258,18 +252,19 @@
         } @else {
             <!-- 4-3: under « Tout », how many "French only" keeps off the
                  list; a click opens « Catégories à afficher ». Its own file,
-                 as the notice above: it comes once the list is painted, its
-                 height kept around it, or it pushes the list down. -->
+                 as the notice above: it comes with the list, or once read
+                 the first time, its height kept around it, or it pushes the
+                 list down. -->
             <div
                 class="context-foreign-place"
                 [class.is-kept]="keepsForeignLine()"
             >
-                @defer (on immediate) {
-                    <app-context-foreign-hidden-chip
-                        [provider]="context().provider"
-                        [playlistId]="context().playlistId"
-                        [section]="section()"
-                        (choose)="openManageCategories()"
+                @if (columnLines(); as lines) {
+                    <ng-container
+                        *ngComponentOutlet="
+                            lines.foreign;
+                            inputs: foreignLineInputs()
+                        "
                     />
                 }
             </div>
@@ -305,7 +300,6 @@
             <app-workspace-context-error-view
                 [title]="'WORKSPACE.CONTEXT.LOAD_CATEGORIES_ERROR' | translate"
                 [description]="stalkerCategoryErrorDescription()"
-                [showActionButtons]="false"
             />
         } @else {
             <app-workspace-context-category-view

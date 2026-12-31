@@ -345,6 +345,19 @@ function gesteDansLaPage({
         };
         const guet = new MutationObserver((liste) => {
             for (const m of liste) {
+                // Une boîte que personne ne voit (un dessin, une police, un lecteur préparés d'avance) quitte la page : rien ne bouge à l'œil.
+                if (
+                    m.target === document.body &&
+                    !m.addedNodes.length &&
+                    m.removedNodes.length &&
+                    [...m.removedNodes].every(
+                        (n) =>
+                            n.hasAttribute?.('inert') ||
+                            (n.getAttribute?.('aria-hidden') === 'true' &&
+                                n.style.left === '-9999px')
+                    )
+                )
+                    continue;
                 if (m.type !== 'childList') noter(m.target);
                 for (const n of m.addedNodes)
                     if (n.nodeType === 1 || (n.nodeType === 3 && n.data.trim()))
@@ -408,7 +421,7 @@ function gesteDansLaPage({
             });
         if (appui) {
             // Comme à la main : la souris sur le bouton, enfoncé, puis relâché. L'app demande la liste ou lit le programme à l'appui ; le temps part du clic.
-            for (const nom of ['pointerover', 'pointerdown'])
+            const souris = (nom) =>
                 element.dispatchEvent(
                     new PointerEvent(nom, {
                         bubbles: true,
@@ -417,6 +430,8 @@ function gesteDansLaPage({
                         pointerType: 'mouse',
                     })
                 );
+            souris('pointerover');
+            souris('pointerdown');
             setTimeout(() => {
                 dernier = 0;
                 r.changements = 0;

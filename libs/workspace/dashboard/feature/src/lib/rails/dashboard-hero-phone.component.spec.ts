@@ -62,7 +62,6 @@ const slide = (
     progress: null,
     accentHue: 200,
     backdropSource: 'fallback',
-    hasBackdrop: false,
     primaryAction: {
         labelKey: 'WORKSPACE.DASHBOARD.HERO_CONTINUE',
         icon: 'play_arrow',
@@ -119,10 +118,15 @@ describe('DashboardHeroPhoneComponent', () => {
     // Hugo's choice C120 1: touching a title opens its page, never playing;
     // on the phone the whole card is the title's, off its buttons.
     it("opens the title's page from its card, and a channel's card stays still", () => {
+        const first = slide('a', 'First');
         render(
             [
                 {
-                    ...slide('a', 'First'),
+                    ...first,
+                    primaryAction: {
+                        ...first.primaryAction,
+                        state: { play: true },
+                    },
                     detailLink: {
                         link: ['/workspace', 'a', 'details'],
                         state: { fav: true },
@@ -153,6 +157,25 @@ describe('DashboardHeroPhoneComponent', () => {
         expect(navigate.mock.calls[0][1]).toMatchObject({
             state: { fav: true },
         });
+
+        // 5-VITRINE-PLACE-DEMANDEE-AVANT-LE-CLIC-F5: its button alone says
+        // that it starts the title. Both hand over the state they open with:
+        // a favourite names its film there alone.
+        const asked = jest.fn();
+        fixture.componentInstance.prefetched.subscribe(asked);
+        for (const selector of ['.hero-phone__open', '.hero-phone__primary'])
+            cards[0].querySelector(selector)?.dispatchEvent(
+                Object.assign(new Event('pointerdown'), {
+                    button: 0,
+                    isPrimary: true,
+                })
+            );
+        expect(
+            asked.mock.calls.map(([{ plays, state }]) => [plays, state])
+        ).toEqual([
+            [undefined, { fav: true }],
+            [true, { play: true }],
+        ]);
     });
 
     it('finds the card whose left edge is nearest to where the track rests', () => {
@@ -221,6 +244,48 @@ describe('DashboardHeroPhoneComponent', () => {
         const cards = [...host.querySelectorAll('.hero-phone__card')];
         expect(cards[0].querySelector('.hero-phone__star')).toBeNull();
         expect(cards[1].querySelector('.hero-phone__star')).not.toBeNull();
+    });
+
+    // The mobile app, 6.7 (C631: the picture behind the phone's time).
+    it("lays the shown title's picture behind the bar, none for a channel nor without one", () => {
+        const pictured = (id: string): DashboardHeroSlide => ({
+            ...slide(id, id),
+            backdropUrl: `https://images.test/${id}.jpg`,
+        });
+        render(
+            [
+                pictured('a'),
+                pictured('b'),
+                { ...pictured('live'), contentType: 'live' },
+                slide('none', 'None'),
+            ],
+            0
+        );
+        /** Each picture there, « * » on the one that shows. */
+        const washes = () =>
+            [...host.querySelectorAll('.hero-phone__wash img')].map(
+                (image) =>
+                    `${/(\w+)\.jpg$/.exec(image.getAttribute('src') ?? '')?.[1]}${image.classList.contains('is-shown') ? '*' : ''}`
+            );
+        const show = (index: number) => {
+            fixture.componentRef.setInput('activeIndex', index);
+            fixture.detectChanges();
+        };
+
+        // The next title's is not asked for before its turn.
+        expect(washes()).toEqual(['a*']);
+        show(1);
+        // The one before stays, for the fade.
+        expect(washes()).toEqual(['a', 'b*']);
+        show(2);
+        expect(washes()).toEqual(['a', 'b']);
+        show(3);
+        expect(washes()).toEqual(['a', 'b']);
+        show(0);
+        expect(washes()).toEqual(['a*', 'b']);
+        expect(
+            host.querySelector('.hero-phone__wash')?.getAttribute('aria-hidden')
+        ).toBe('true');
     });
 });
 

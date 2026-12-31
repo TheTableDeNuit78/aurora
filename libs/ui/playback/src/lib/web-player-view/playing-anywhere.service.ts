@@ -8,6 +8,7 @@ import {
     untracked,
     type Signal,
 } from '@angular/core';
+import { LIVE_ELSEWHERE, type LiveElsewhere } from '@iptvnator/services';
 import {
     AURORA_ELSEWHERE_LOST_GLOBAL,
     AURORA_ELSEWHERE_PLAYING_EVENT,
@@ -17,7 +18,7 @@ import {
     parseAuroraPlayingUrls,
     type AuroraElsewhereStop,
 } from '@iptvnator/shared/interfaces';
-import { firstValueFrom, timeout } from 'rxjs';
+import { firstValueFrom, from, map, timeout } from 'rxjs';
 import {
     readElsewhereSeen,
     readElsewhereStops,
@@ -59,6 +60,7 @@ export class PlayingAnywhereService {
     private readonly othersSeen = inject(SeenThisEveningService);
     /** The phone's read of its PC's stops, signed by the source interceptor. */
     private readonly http = inject(HttpClient);
+    private readonly liveElsewhere = inject(LIVE_ELSEWHERE);
     private readonly elsewhere = signal<readonly string[]>(
         readElsewhereUrls(AURORA_ELSEWHERE_PLAYING_GLOBAL)
     );
@@ -157,39 +159,52 @@ export class PlayingAnywhereService {
      * answer, nothing — a PC not heard is never named. And the places the PC
      * lost (3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1): this phone's stops from
      * before go, so it is asked too when they alone would let a start go.
+     * The mobile app, 5.1: the phone's app asks his backup instead
+     * ({@link LIVE_ELSEWHERE}), and hears each of his devices.
      */
     async refreshElsewhereStops(nowMs: () => number = Date.now): Promise<void> {
         if (typeof window === 'undefined' || window.electron) return;
         const url = pcStopsUrl();
-        if (!url) return;
+        const asked = url
+            ? this.http
+                  .get<unknown>(url)
+                  .pipe(map((body) => saidByPc(body, nowMs())))
+            : this.liveElsewhere && from(this.liveElsewhere());
+        if (!asked) return;
         try {
-            const body = await firstValueFrom(
-                this.http
-                    .get<unknown>(url)
-                    .pipe(timeout(PC_STOPS_READ_TIMEOUT_MS))
+            const said = await firstValueFrom(
+                asked.pipe(timeout(PC_STOPS_READ_TIMEOUT_MS))
             );
-            const at = nowMs();
-            const answer = body as {
-                stopped?: unknown;
-                pc?: unknown;
-                pcLost?: unknown;
-                othersSeen?: unknown;
-            } | null;
-            this.elsewhereStops.set(
-                parseAuroraPlayingStopped(answer?.stopped).map(
-                    ({ url, agoMs }) => ({ url, at: at - agoMs })
-                )
-            );
-            this.pcReading.set(parseAuroraPlayingUrls(answer?.pc));
-            for (const { url, agoMs } of parseAuroraPlayingStopped(
-                answer?.pcLost
-            ))
-                this.streams.noteLoss(url, at - agoMs);
-            this.othersSeen.learn(hearOthersSeen(answer?.othersSeen, at), at);
+            this.elsewhereStops.set(said?.stopped ?? []);
+            this.pcReading.set(said?.pcPlaying ?? []);
+            for (const { url, at } of said?.pcLost ?? [])
+                this.streams.noteLoss(url, at);
+            this.othersSeen.learn(said?.seen ?? [], nowMs());
         } catch {
             // No answer in time, or a failure: what was read before stays;
             // the PC's reading, never guessed, goes.
             this.pcReading.set([]);
         }
     }
+}
+
+/** Its server's answer, « how long ago » on its clock, on this one's. */
+function saidByPc(body: unknown, at: number): LiveElsewhere {
+    const answer = body as {
+        stopped?: unknown;
+        pc?: unknown;
+        pcLost?: unknown;
+        othersSeen?: unknown;
+    } | null;
+    const stops = (said: unknown) =>
+        parseAuroraPlayingStopped(said).map(({ url, agoMs }) => ({
+            url,
+            at: at - agoMs,
+        }));
+    return {
+        stopped: stops(answer?.stopped),
+        pcPlaying: parseAuroraPlayingUrls(answer?.pc),
+        pcLost: stops(answer?.pcLost),
+        seen: hearOthersSeen(answer?.othersSeen, at),
+    };
 }

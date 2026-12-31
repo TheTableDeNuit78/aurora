@@ -8,19 +8,22 @@ import {
     WorkspaceHeaderAction,
     WorkspaceHeaderContextService,
 } from '@iptvnator/portal/shared/util';
-import { WORKSPACE_SHELL_ACTIONS } from '@iptvnator/workspace/shell/util';
+import {
+    PhonePrepareService,
+    phonePrepares,
+} from '../../workspace-sources/phone-prepare.service';
 import { WorkspaceHeaderSidebarToggle } from './helpers/workspace-shell-constants';
 import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
 
 @Injectable()
 export class WorkspaceShellHeaderService {
-    private readonly workspaceActions = inject(WORKSPACE_SHELL_ACTIONS);
     private readonly translate = inject(TranslateService);
     private readonly routeState = inject(WorkspaceShellRouteStateService);
     private readonly headerContext = inject(WorkspaceHeaderContextService);
     private readonly playlistRefreshAction = inject(
         PlaylistRefreshActionService
     );
+    private readonly phonePrepare = inject(PhonePrepareService);
     private readonly liveSidebar = inject(LiveLayoutSidebarStateService);
 
     private readonly languageTick = injectTranslationTick();
@@ -73,17 +76,31 @@ export class WorkspaceShellHeaderService {
                 ),
             };
         });
-    readonly canRefreshPlaylist = computed(() =>
-        this.playlistRefreshAction.canRefresh(this.routeState.activePlaylist())
-    );
+    /**
+     * The account the phone app updates itself, without a PC: its
+     * « Rafraîchir » is « Préparer » of « Comptes » (Hugo, 28 Dec 2026, #3070:
+     * « remet rafraichir dans le tel serie et films stp »). `null`: the PC's way.
+     */
+    private readonly phoneAccount = computed(() => {
+        const playlist = this.routeState.activePlaylist();
+        return playlist && phonePrepares(playlist) ? playlist : null;
+    });
+    readonly canRefreshPlaylist = computed(() => {
+        const phone = this.phoneAccount();
+        return phone
+            ? !this.phonePrepare.isPreparing(phone._id) &&
+                  !this.playlistRefreshAction.isBlocked(phone._id)
+            : this.playlistRefreshAction.canRefresh(
+                  this.routeState.activePlaylist()
+              );
+    });
     /** True while a playlist refresh runs (Films' "Refresh" spins). */
-    readonly isRefreshingPlaylist = computed(() =>
-        this.playlistRefreshAction.isRefreshing()
-    );
-
-    openAddPlaylistDialog(): void {
-        this.workspaceActions.openAddPlaylistDialog();
-    }
+    readonly isRefreshingPlaylist = computed(() => {
+        const phone = this.phoneAccount();
+        return phone
+            ? this.phonePrepare.isPreparing(phone._id)
+            : this.playlistRefreshAction.isRefreshing();
+    });
 
     toggleLiveSidebar(): void {
         const surface = this.liveSidebarSurface();
@@ -103,7 +120,8 @@ export class WorkspaceShellHeaderService {
             return;
         }
 
-        this.playlistRefreshAction.refresh(playlist);
+        if (this.phoneAccount()) void this.phonePrepare.prepare(playlist);
+        else this.playlistRefreshAction.refresh(playlist);
     }
 
     private translateText(

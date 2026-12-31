@@ -57,6 +57,10 @@ export function findPwaCachedContent(
     return null;
 }
 
+/** The name a provider's row gives its title. */
+export const providerTitle = (item: XtreamCachedContentItem): string =>
+    item.title ?? item.name ?? item.stream_display_name ?? '';
+
 /** Provider rows are normalized only when a catalog is fetched or saved. */
 export function normalizePwaCatalogContent(
     items: readonly XtreamCachedContentItem[],
@@ -64,7 +68,7 @@ export function normalizePwaCatalogContent(
 ): XtreamContentItem[] {
     return items.map((item) => {
         const xtreamId = cachedContentIdentity(item, type);
-        const title = item.title ?? item.name ?? item.stream_display_name ?? '';
+        const title = providerTitle(item);
         const posterUrl =
             item.poster_url ??
             item.stream_icon ??

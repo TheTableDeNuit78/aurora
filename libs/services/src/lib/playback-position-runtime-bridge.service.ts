@@ -19,10 +19,6 @@ type PlaybackPositionElectronBridge = Partial<{
         playlistId: string,
         seriesXtreamId: number
     ) => Promise<PlaybackPositionData[]>;
-    dbGetRecentPlaybackPositions: (
-        playlistId: string,
-        limit?: number
-    ) => Promise<PlaybackPositionData[]>;
     dbGetAllPlaybackPositions: (
         playlistId: string
     ) => Promise<PlaybackPositionData[]>;
@@ -134,20 +130,6 @@ export class PlaybackPositionRuntimeBridgeService {
                 playlistId,
                 seriesXtreamId
             ) ?? Promise.resolve([])
-        );
-    }
-
-    getRecentPlaybackPositions(
-        playlistId: string,
-        limit?: number
-    ): Promise<PlaybackPositionData[]> {
-        if (!this.supportsStorage) {
-            return Promise.resolve([]);
-        }
-
-        return (
-            this.bridge?.dbGetRecentPlaybackPositions?.(playlistId, limit) ??
-            Promise.resolve([])
         );
     }
 

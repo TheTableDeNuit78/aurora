@@ -99,6 +99,7 @@ import {
     PLAYER_CHANNEL_ZAP,
     PLAYER_LIVE_PROGRAMME,
     type PlayerChannelZapHost,
+    type PlayerChannelZapTarget,
     programmeOnClock,
     SidebarComponent,
     WebPlayerViewComponent,
@@ -339,9 +340,7 @@ export class VideoPlayerComponent
     /**
      * Programme shown in the docked strip (catch-up selection wins). The
      * live fallback is derived from the ACTIVE channel's own schedule and the
-     * 30 s clock — the NgRx
-     * `currentEpgProgram` keeps its last value across a channel switch and
-     * through EPG gaps, so reading it here left the strip advertising the
+     * 30 s clock, never kept: a kept one left the strip advertising the
      * previous channel's programme.
      */
     readonly guideNowPlayingProgram = computed<EpgProgram | null>(
@@ -738,17 +737,12 @@ export class VideoPlayerComponent
             onCleanup(stopTicks);
         });
 
-        // Mirror the legacy uncontrolled epg-list store side effects so the
-        // toolbar, summary and diagnostics keep reflecting the live programme.
+        // Clears a programme picked earlier once nothing is on air.
         effect(() => {
             const channel = this.activeChannel();
             const nowMs = this.epgNowMs();
 
-            // The old uncontrolled <app-epg-list> only existed (and only
-            // dispatched these) while a channel was active and EPG was
-            // supported. Outside that window it dispatched nothing, so the
-            // flag/current-program held their last value. Preserve that to
-            // avoid clobbering EPG state with no channel.
+            // Without a channel, or without EPG, the EPG state is left alone.
             if (!channel || !this.supportsEpg) {
                 return;
             }
@@ -760,11 +754,7 @@ export class VideoPlayerComponent
                 programs,
                 epgProviderClockMs(nowMs, this.epgOffsetMinutes())
             );
-            if (currentProgram) {
-                this.store.dispatch(
-                    EpgActions.setCurrentEpgProgram({ program: currentProgram })
-                );
-            } else if (!this.activePlaybackUrl()) {
+            if (!currentProgram && !this.activePlaybackUrl()) {
                 // No live programme right now. Only clear stale EPG state when
                 // NOT in catch-up/timeshift: resetActiveEpgProgram also nulls
                 // activePlaybackUrl, so firing it on every 30s tick would knock
@@ -916,17 +906,27 @@ export class VideoPlayerComponent
      * fewer than two channels, or when the playing one is not in the list.
      */
     zapChannel(direction: 'next' | 'previous'): boolean {
-        const next = this.channelBeside(
-            this.isLivePlayerFullscreen()
-                ? this.fullscreenPanelChannels()
-                : this.channels(),
-            direction
-        );
+        const next = this.zappedChannel(direction);
         if (!next) {
             return false;
         }
         this.store.dispatch(createM3uChannelPlaybackRequest(next));
         return true;
+    }
+
+    /** The channel `zapChannel` would play, for a finger that slides (4.25). */
+    zapTarget(direction: 'next' | 'previous'): PlayerChannelZapTarget | null {
+        const next = this.zappedChannel(direction);
+        return next && { name: next.name };
+    }
+
+    private zappedChannel(direction: 'next' | 'previous'): Channel | null {
+        return this.channelBeside(
+            this.isLivePlayerFullscreen()
+                ? this.fullscreenPanelChannels()
+                : this.channels(),
+            direction
+        );
     }
 
     /** ⏭ has a channel to play (idea 2: read from outside fullscreen only). */

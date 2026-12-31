@@ -6,12 +6,14 @@ import type {
 /**
  * 3R-FICHE-HORS-LIGNE-F5: a sheet's own retry, by itself (offline, the PC or
  * the provider silent) — its failure has no toast; the sheet's line says why.
+ * DEFAUT-FICHE-D-AVANCE-MESSAGE-ERREUR-F3: and a sheet asked ahead — a card
+ * hovered, or pressed by a finger that only scrolls: nobody opened it.
  */
 export const QUIET_DETAIL_REQUEST = { suppressErrorLog: true } as const;
 
 type DetailApi = Pick<XtreamApiService, 'getVodInfo' | 'getSeriesInfo'>;
 
-/** A film's detail: asked quietly for the sheet's own retry, else as always. */
+/** A film's detail: asked quietly for a retry or ahead, else as always. */
 export function askVodInfo(
     api: DetailApi,
     credentials: XtreamCredentials,
@@ -22,7 +24,7 @@ export function askVodInfo(
         : api.getVodInfo(credentials, params.vodId);
 }
 
-/** A series' detail: asked quietly for the sheet's own retry, else as always. */
+/** A series' detail: asked quietly for a retry or ahead, else as always. */
 export function askSeriesInfo(
     api: DetailApi,
     credentials: XtreamCredentials,

@@ -154,6 +154,10 @@ describe('provideXtreamDailyUpdate (R5, C207 b)', () => {
         expect(config).toMatch(
             /\{\s*provide:\s*PWA_CATALOG_RELOAD_GATE,\s*useFactory:\s*catalogReloadGate\s*\}/
         );
+        // 4.47: and what looks at the lists it updated itself.
+        expect(config).toMatch(
+            /\{\s*provide:\s*PHONE_ARRIVALS,\s*useFactory:\s*phoneArrivals\s*\}/
+        );
     });
 
     it('the startup files carry the delay alone: the rest waits in the chunk (R-octets-initiaux)', () => {

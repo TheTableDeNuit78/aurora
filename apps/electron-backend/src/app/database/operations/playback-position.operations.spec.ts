@@ -13,7 +13,6 @@ import {
     clearPlaybackPositionsBatch,
     getAllPlaybackPositions,
     getPlaybackPosition,
-    getRecentPlaybackPositions,
     getSeriesPlaybackPositions,
     savePlaybackPosition,
     savePlaybackPositionsBatch,
@@ -354,28 +353,6 @@ describe('playback-position.operations', () => {
                 'episode'
             );
             expect(queries[0].limit).not.toHaveBeenCalled();
-        });
-
-        it('returns recent positions newest-first with the default limit of 20', async () => {
-            const rows = [{ id: 3 }];
-            const { db, queries } = createDbMock([rows]);
-
-            await expect(
-                getRecentPlaybackPositions(db, 'playlist-1')
-            ).resolves.toEqual(rows);
-
-            expect(mockDrizzle.desc).toHaveBeenCalledWith(
-                schema.playbackPositions.updatedAt
-            );
-            expect(queries[0].limit).toHaveBeenCalledWith(20);
-        });
-
-        it('passes a custom limit through to the recent positions query', async () => {
-            const { db, queries } = createDbMock([[]]);
-
-            await getRecentPlaybackPositions(db, 'playlist-1', 5);
-
-            expect(queries[0].limit).toHaveBeenCalledWith(5);
         });
 
         it('returns all playlist positions without ordering or limits', async () => {

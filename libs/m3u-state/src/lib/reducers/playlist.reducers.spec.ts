@@ -779,13 +779,8 @@ describe('playlistReducers', () => {
         expect(refreshed.playlists.entities['p1']?.count).toBe(1);
         expect(payloadOf(refreshed)).toEqual([undefined, undefined, undefined]);
 
-        const many = reducer(
-            initialState,
-            PlaylistActions.addManyPlaylists({ playlists: [full] })
-        );
-        expect(payloadOf(many)).toEqual([undefined, undefined, undefined]);
         const updatedMany = reducer(
-            many,
+            added,
             PlaylistActions.updateManyPlaylists({ playlists: [full] })
         );
         expect(payloadOf(updatedMany)).toEqual([

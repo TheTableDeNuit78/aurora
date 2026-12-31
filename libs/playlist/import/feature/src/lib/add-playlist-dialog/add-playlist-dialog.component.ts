@@ -43,6 +43,7 @@ import {
     StalkerPortalsShownService,
 } from '@iptvnator/m3u-state';
 import { EpgPreferencesService } from '@iptvnator/services';
+import { phoneApp } from '@iptvnator/shared/interfaces';
 import { AutoImportComponent } from '../auto-import/auto-import.component';
 import { FileUploadComponent } from '../file-upload/file-upload.component';
 import { StalkerPortalImportComponent } from '../stalker-portal-import/stalker-portal-import.component';
@@ -86,9 +87,12 @@ export class AddPlaylistDialogComponent {
     private store = inject(Store);
     private snackBar = inject(MatSnackBar);
     private translateService = inject(TranslateService);
-    private data = inject<{ type?: PlaylistType } | null>(MAT_DIALOG_DATA, {
-        optional: true,
-    });
+    /** `text`, `file`: what the phone was given to share (6.6). */
+    private data = inject<{
+        type?: PlaylistType;
+        text?: string;
+        file?: File;
+    } | null>(MAT_DIALOG_DATA, { optional: true });
 
     readonly urlUpload = viewChild(UrlUploadComponent);
     readonly fileUpload = viewChild(FileUploadComponent);
@@ -106,7 +110,11 @@ export class AddPlaylistDialogComponent {
 
     readonly method = signal<PlaylistType>('url');
     readonly autoImportEpg = signal(true);
-    readonly epgEnabled = inject(EpgPreferencesService).enabled;
+    private readonly epgEnabled = inject(EpgPreferencesService).enabled;
+    /** The phone app has no guide for a playlist: no choice there (4.54). */
+    readonly offersGuide = computed(
+        () => phoneApp() === null && this.epgEnabled()
+    );
     readonly isM3uImport = computed(() =>
         ['url', 'file', 'text'].includes(this.method())
     );
@@ -181,6 +189,9 @@ export class AddPlaylistDialogComponent {
         ) {
             this.method.set(this.data.type);
         }
+        this.autoDetectText.set(this.data?.text ?? '');
+        const file = this.data?.file;
+        if (file) afterNextRender(() => this.fileUpload()?.setFile(file));
         effect(() => {
             this.drafts.restore();
             this.applyPendingPrefill();

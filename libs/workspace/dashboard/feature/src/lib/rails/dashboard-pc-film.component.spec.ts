@@ -58,7 +58,7 @@ describe('DashboardPcFilmComponent (idea 174 — « Sur ton PC », the phone’s
         document.dispatchEvent(new Event('visibilitychange'));
     };
 
-    function render(available = true): void {
+    function render(available = true, told = false): void {
         TestBed.configureTestingModule({
             imports: [DashboardPcFilmComponent, TranslateModule.forRoot()],
             providers: [
@@ -66,6 +66,7 @@ describe('DashboardPcFilmComponent (idea 174 — « Sur ton PC », the phone’s
                     provide: PcPlayingFilmService,
                     useValue: {
                         available,
+                        told,
                         film,
                         refresh,
                         take,
@@ -286,5 +287,24 @@ describe('DashboardPcFilmComponent (idea 174 — « Sur ton PC », the phone’s
         expect(refresh).toHaveBeenCalledTimes(4);
         fixture.destroy();
         expect(checked).toBeNull();
+    });
+
+    it('told of each change by his backup: read then and on its return, never every 15 s but unheard (the phone’s app)', async () => {
+        render(true, true);
+        await wait(60_000);
+        expect(refresh).toHaveBeenCalledTimes(1);
+        refresh.mockResolvedValueOnce(false);
+        checked?.();
+        expect(refresh).toHaveBeenCalledTimes(2);
+        // No internet: asked again until it is heard.
+        await wait(15_000);
+        expect(refresh).toHaveBeenCalledTimes(3);
+        await wait(60_000);
+        expect(refresh).toHaveBeenCalledTimes(3);
+        look('hidden');
+        checked?.();
+        expect(refresh).toHaveBeenCalledTimes(3);
+        look('visible');
+        expect(refresh).toHaveBeenCalledTimes(4);
     });
 });

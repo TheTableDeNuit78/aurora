@@ -161,7 +161,6 @@ export class SerialDetailsComponent implements OnDestroy {
             tmdbId: item.info.tmdb_id,
         };
     });
-    readonly selectedContentType = this.xtreamStore.selectedContentType;
     readonly isFavorite = this.xtreamStore.isFavorite;
     readonly isLoadingDetails = this.xtreamStore.isLoadingDetails;
     /** Idea 9: the provider's furthest episode, for « Prochain épisode ». */
@@ -207,6 +206,7 @@ export class SerialDetailsComponent implements OnDestroy {
     readonly titleFailure = injectTitleFailureCheck(this.inlinePlayback);
     /** 3R-EPISODE-ROND-DEMARRAGE-F4: the episode whose start waits, spinning on its row. */
     readonly startingEpisodeId = this.playback.startingEpisodeId;
+    readonly pictureAwaited = this.playback.pictureAwaited;
     readonly episodePlaybackPositions = this.playback.episodePlaybackPositions;
     readonly episodePositionsRead = this.playback.episodePositionsRead;
     readonly seasonWatchBatchRunning = this.playback.seasonWatchBatchRunning;

@@ -31,9 +31,6 @@ export interface VodSourceField<T = string> {
 /** How confidently this source was matched to the movie being viewed. */
 export type VodSourceMatchConfidence = 'exact' | 'fuzzy';
 
-/** How the whole source list was matched — drives the popover header text. */
-export type VodSourceMatchKind = 'tmdb' | 'title-year';
-
 export type VodSourcePortalType = 'xtream' | 'stalker' | 'm3u';
 
 /** Outcome of an on-demand availability probe. */
@@ -84,6 +81,7 @@ export interface AudioRelayOpenPayload extends StreamProbeHeaders {
      * C367 C: the player saw the film arrive without a single frame decoded
      * (an H.264 Baseline picture Chromium's D3D11 decoder never gives back):
      * the relay converts the picture to H.264 Main too. Absent: copied.
+     * With `live`, a channel in MPEG-2, which no engine of the page reads.
      */
     convertVideo?: boolean;
     /**
@@ -265,6 +263,12 @@ export interface VodSourceProbeResult {
      * (3R-PC-REPRENDRE-CONTENEUR-F5) — the provider is down, not the title.
      */
     unreachable?: true;
+    /**
+     * With « unknown » only: the server answers nothing without opening the
+     * film, and it was not opened — a place of its account is in use, or not
+     * given back yet (DEFAUT-VERIFIER-VERSIONS-PREND-LA-PLACE-F1).
+     */
+    placeTaken?: true;
 }
 
 /**

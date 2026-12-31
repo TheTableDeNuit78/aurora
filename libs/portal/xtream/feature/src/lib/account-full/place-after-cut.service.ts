@@ -21,7 +21,7 @@ import {
 } from '@iptvnator/ui/playback';
 import { AccountOthersService } from './account-others.service';
 import { readAccountUserInfo } from './account-user-info';
-import { OthersSeenService } from './others-seen.service';
+import { JUST_STOPPED_MS, OthersSeenService } from './others-seen.service';
 
 /**
  * 3R-FILM-COUPE-REPART-SEUL-F1 (C647 B, Hugo, 22 Dec 2026 at 21:35): whether
@@ -38,7 +38,9 @@ import { OthersSeenService } from './others-seen.service';
  * A channel the phone app closed itself (`letGo`, APK-MOBILE.md 3.19) is
  * weighed as a start of his is (`AccountFullCheckService`): this app's stops
  * of the last minutes are taken out, those of his PC too before « full » is
- * said — else each look at a phone put down would read « Compte plein ».
+ * said — else each look at a phone put down would read « Compte plein ». On an
+ * evening somebody else was there, only what stopped seconds ago (4.70): a
+ * parent who came after passed for that channel, and it cut them coming back.
  *
  * Told « Compte plein », he is asked before his next starts too (C655 = 3): on
  * a doubt, nobody is cut. Not when his own phone or PC cut the film
@@ -66,12 +68,17 @@ export class PlaceAfterCutService {
                     item.status === 'downloading' &&
                     isXtreamAccountStreamUrl(item.url, account)
             ).length;
-        const weigh = (elsewhere = 0) =>
+        const ownMs = () =>
+            this.othersSeen.lately(account)
+                ? JUST_STOPPED_MS
+                : RELEASED_STREAM_GRACE_MS;
+        const weigh = (withinMs = ownMs(), elsewhere = 0) =>
             xtreamConnectionState(userInfo, {
                 ...NOTHING_HELD,
                 downloads: pulling,
                 recentlyReleased:
-                    elsewhere + (stream.letGo ? this.ownStops(account) : 0),
+                    elsewhere +
+                    (stream.letGo ? this.ownStops(account, withinMs) : 0),
             });
         let state = weigh();
         if (stream.letGo && state?.full) {
@@ -83,10 +90,13 @@ export class PlaceAfterCutService {
         if (!state.full) return 'free';
         // Not waited for: « Compte plein » shows as fast as before.
         const cut = !stream.letGo;
+        const others = (withinMs?: number) =>
+            !!weigh(withinMs, this.elsewhere(account, cut))?.others;
         void this.noteWho(
             account,
             cut,
-            () => !!weigh(this.elsewhere(account, cut))?.others
+            () => others(RELEASED_STREAM_GRACE_MS),
+            others
         );
         return 'full';
     }
@@ -94,16 +104,19 @@ export class PlaceAfterCutService {
     /**
      * Somebody else has the place, unless his phone or his PC explains it. On
      * the phone, a film cut has not asked its PC yet: what was noted meanwhile
-     * is taken back.
+     * is taken back. The channel he let go may explain it too: nobody new is
+     * noted, and whoever was in doubt stays so (`perhaps`) — or the next look,
+     * 30 s later, would take the place from them.
      */
     private async noteWho(
         account: StreamAccount,
         cut: boolean,
-        somebody: () => boolean
+        somebody: () => boolean,
+        perhaps: () => boolean
     ): Promise<void> {
         if (somebody()) this.others.note(account, cut);
         if (cut) await this.anywhere.refreshElsewhereStops();
-        if (!somebody()) this.othersSeen.nobody(account);
+        if (!perhaps()) this.othersSeen.nobody(account);
     }
 
     /**
@@ -123,15 +136,15 @@ export class PlaceAfterCutService {
         ].filter((url) => isXtreamAccountStreamUrl(url, account)).length;
     }
 
-    /** What this app, and his others, stopped there a moment ago. */
-    private ownStops(account: StreamAccount): number {
+    /**
+     * What this app, and his others, stopped there less than `withinMs` ago.
+     * Never `stoppedWithin`: asked for seconds, it forgets the older stops.
+     */
+    private ownStops(account: StreamAccount, withinMs: number): number {
         const nowMs = Date.now();
         return [
-            ...this.streams.stoppedWithin(RELEASED_STREAM_GRACE_MS, nowMs),
-            ...this.anywhere.elsewhereStoppedWithin(
-                RELEASED_STREAM_GRACE_MS,
-                nowMs
-            ),
+            ...this.streams.stopsWithin(withinMs, nowMs).map(({ url }) => url),
+            ...this.anywhere.elsewhereStoppedWithin(withinMs, nowMs),
         ].filter((url) => isXtreamAccountStreamUrl(url, account)).length;
     }
 }
