@@ -1,83 +1,60 @@
 {
- "source": "b00d8a30d57a7e25d72d7f10fdd50c3b872921ea",
+ "source": "c1187957edf56c0578675a63a11de9c3c120367d",
  "lots": [
   "commit",
-  "fausses-mini-github.cjs",
-  "e2e-mini.json"
+  "fausses-github.cjs",
+  "html-video-player.component.shared-controls.spec.ts",
+  "html-video-player.component.mpegts-recovery.spec.ts",
+  "html-video-player.component.hls-recovery.spec.ts",
+  "html-video-player.component.shared-controls.phone-hidden.spec.ts",
+  "phone-films.spec.ts",
+  "phone-video.spec.ts"
  ],
- "base": "154d21648de387275f6a8028e7ec43daa32289fb",
+ "base": "476175fa3df92dfd665ea90c5eab5056b4940721",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-mini.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 1,
-   "captures": "apres",
-   "images": [
-    "tel-mini-enregistrer-apres.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-mini-pc.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  }
- ],
- "fausses": [
-  {
-   "id": "mini-enregistrer-avant",
-   "e2e": "apps/web-e2e/src/aurora-telephone-mini.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 1,
-   "captures": "avant",
-   "images": [
-    "tel-mini-enregistrer-avant.png"
-   ],
-   "nom": "le petit lecteur sur « Enregistrer », comme avant (l’image d’avant)",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-mini.e2e.ts",
-    "de": 281,
-    "a": 287
-   }
-  }
- ],
+ "verts": [],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/components/src/lib/mini-player-keep-clear/mini-player-keep-clear.directive.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/mini-player.service.spec.ts"
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.phone-hidden.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts",
+   "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-films.spec.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-video.spec.ts"
   ],
   "fausses": [
    {
-    "id": "mini-enregistrer-1",
+    "id": "film-pause-zero-1",
     "specs": [
-     "libs/ui/playback/src/lib/portal-inline-player/mini-player.service.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
     ],
-    "tombe": "stands over the bar with",
-    "dit": "le petit lecteur s’écarterait sous le doigt"
+    "tombe": "gives it a film the page reads without a sound",
+    "dit": "la vidéo de la page garderait le film sous celui d’Android"
    },
    {
-    "id": "mini-enregistrer-2",
+    "id": "film-pause-zero-2",
     "specs": [
-     "libs/ui/components/src/lib/mini-player-keep-clear/mini-player-keep-clear.directive.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
     ],
-    "tombe": "gives a phone the bars alone",
-    "dit": "il éviterait aussi les boutons d’une fiche"
+    "tombe": "gives it a film the page reads without a sound",
+    "dit": "le film passé à Android perdrait sa vitesse"
+   },
+   {
+    "id": "film-pause-zero-3",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
+    ],
+    "tombe": "stopped, or its source gone: nothing more is heard, the element is a plain one",
+    "dit": "un film demandé au clic serait rechargé par la page"
    }
   ],
   "formes": [
-   "apps/web-e2e/src/aurora-telephone-mini.e2e.ts",
-   "apps/web/src/app/settings/settings-trial-panel.component.html",
-   "apps/web/src/app/settings/settings-trial-panel.component.spec.ts",
-   "apps/web/src/app/settings/settings.component.html",
-   "libs/ui/components/src/lib/mini-player-keep-clear/mini-player-keep-clear.directive.spec.ts",
-   "libs/ui/components/src/lib/mini-player-keep-clear/mini-player-keep-clear.directive.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/mini-player-obstacle-watch.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/mini-player-obstacle-watch.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/mini-player-phone-place.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/mini-player.service.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts"
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
+   "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts",
+   "libs/ui/playback/src/lib/phone-player/html-video-phone.ts"
   ]
  }
 }

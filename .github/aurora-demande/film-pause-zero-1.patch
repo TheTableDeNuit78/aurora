@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/phone-player/html-video-phone.ts b/libs/ui/playback/src/lib/phone-player/html-video-phone.ts
+index 1e4b4aa6a..d537c7752 100644
+--- a/libs/ui/playback/src/lib/phone-player/html-video-phone.ts
++++ b/libs/ui/playback/src/lib/phone-player/html-video-phone.ts
+@@ -26,7 +26,7 @@ function letGoOfFilm(video: HTMLVideoElement): void {
+     const { playbackRate } = video;
+     // Asked in the click (`FilmAhead`), it still has its address.
+     clearNativeVideoSources(video);
+-    loadElement(video);
++    
+     video.playbackRate = playbackRate;
+ }
+ 

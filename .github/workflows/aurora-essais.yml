@@ -1057,15 +1057,17 @@ jobs:
 
     # Un essai Node ou Java rouge n'empêche pas de voir l'app s'ouvrir : seule l'app pas construite arrête ce job (rien à prendre).
     mobile-essais:
-        name: App mobile, Android ${{ matrix.android }}
+        name: App mobile, Android ${{ matrix.android }}, moitié ${{ matrix.moitie }}
         needs: mobile-app
         if: ${{ !cancelled() && startsWith(github.event.head_commit.message, 'Releve mobile') }}
         runs-on: ubuntu-latest
-        timeout-minutes: 40
+        # deux machines par Android : seule, elle était coupée à 40 min, et les essais justes ne se disent qu'à la fin (31 déc. 2026, run 53028067567)
+        timeout-minutes: 60
         strategy:
             fail-fast: false
             matrix:
                 android: ['36', '37.0']
+                moitie: [1, 2]
         env:
             ANDROID_USER_HOME: /home/runner/.android
             ANDROID_AVD_HOME: /home/runner/.android/avd
@@ -1126,10 +1128,10 @@ jobs:
               # l'essai des mises à jour (android-page-update.mjs) fabrique ses versions avec le JDK 17
               run: |
                   export JAVA_HOME="${JAVA_HOME_17_X64:-$JAVA_HOME}"
-                  node .github/scripts/aurora-mobile.mjs essais emulator-5554
+                  node .github/scripts/aurora-mobile.mjs essais emulator-5554 ${{ matrix.moitie }}/2
 
             - name: La mettre à jour, ses données gardées
-              if: ${{ !cancelled() && steps.essayer.conclusion != 'skipped' }}
+              if: ${{ !cancelled() && steps.essayer.conclusion != 'skipped' && matrix.moitie == 1 }}
               run: node .github/scripts/aurora-mobile.mjs mises-a-jour emulator-5554
 
             - name: Les écrans, 1 sur 4
@@ -1150,7 +1152,7 @@ jobs:
 
             # à la demande (--releve=mobile-mesures) : cinq minutes de plus, qui ne refusent rien
             - name: Les mesures
-              if: ${{ !cancelled() && steps.essayer.conclusion != 'skipped' && startsWith(github.event.head_commit.message, 'Releve mobile avec mesures') }}
+              if: ${{ !cancelled() && steps.essayer.conclusion != 'skipped' && matrix.moitie == 1 && startsWith(github.event.head_commit.message, 'Releve mobile avec mesures') }}
               run: node .github/scripts/aurora-mobile.mjs mesures emulator-5554
 
     # L'ANALYSE DE GOOGLE (1.11 ; --releve=mobile-google) : le téléphone qui a Google Play ne se met pas en root, il ne sert qu'à poser l'app.

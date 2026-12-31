@@ -2,7 +2,7 @@
 //
 //   node .github/scripts/aurora-mobile.mjs batir                 la page, les suites Java, trois versions de l'app (N, N+1, N+2) → dist/mobile/
 //   node .github/scripts/aurora-mobile.mjs essayer <série>       sur le téléphone simulé déjà ouvert : l'ouverture, l'écran d'erreur, et leurs images
-//   node .github/scripts/aurora-mobile.mjs essais <série>        ensuite, les essais écrits dans mobile-shell/tests/android-*.mjs
+//   node .github/scripts/aurora-mobile.mjs essais <série> [1/2]  ensuite, les essais écrits dans mobile-shell/tests/android-*.mjs (ou leur moitié)
 //   node .github/scripts/aurora-mobile.mjs mises-a-jour <série>  la mise à jour par-dessus, la marche arrière refusée, la version ratée réparée
 //   node .github/scripts/aurora-mobile.mjs images <1 à 4>        la planche des écrans, en morceaux que lire-image.cjs recolle
 //
@@ -500,16 +500,54 @@ async function essayer(serie) {
     return tombes ? 1 : 0;
 }
 
+/** Ce que prend chaque essai, en secondes (Android 16, run 53028067567, et la place de VLC en plus), pour couper en parts égales. Un absent compte 100. */
+const DUREES = {
+    'android-asleep.mjs': 100,
+    'android-back.mjs': 70,
+    'android-background-media.mjs': 140,
+    'android-bridge.mjs': 20,
+    'android-calm.mjs': 49,
+    'android-copy.mjs': 91,
+    'android-counts.mjs': 211,
+    'android-decodertest.mjs': 151,
+    'android-file-input.mjs': 66,
+    'android-film.mjs': 440,
+    'android-films.mjs': 380,
+    'android-media-buttons.mjs': 116,
+    'android-page-key.mjs': 64,
+    'android-page-update.mjs': 145,
+    'android-poster-cache.mjs': 35,
+    'android-protocol-discovery.mjs': 9,
+    'android-reopen.mjs': 143,
+    'android-screen.mjs': 52,
+    'android-trailer.mjs': 37,
+};
+
+/** La part « 1/2 » des essais : le plus long d'abord, à la part la moins chargée ; chacune garde l'ordre d'avant. Sans part : tous. */
+export function partDe(noms, part = '1/1') {
+    const [rang, de] = /^([1-9])\/([1-9])$/.exec(part)?.slice(1).map(Number) ?? [];
+    if (!rang || rang > de) throw new Error(`une part d'essais s'écrit « 1/2 », pas « ${part} »`);
+    const duree = (f) => DUREES[f] ?? 100;
+    const parts = Array.from({ length: de }, () => ({ total: 0, noms: [] }));
+    for (const f of [...noms].sort((a, b) => duree(b) - duree(a) || (a < b ? -1 : 1))) {
+        const p = parts.reduce((a, b) => (b.total < a.total ? b : a));
+        p.total += duree(f);
+        p.noms.push(f);
+    }
+    return parts[rang - 1].noms.sort();
+}
+
 /**
  * Les essais écrits dans le dossier de l'app (mobile-shell/tests/android-*.mjs), après « essayer ». GitHub garde 10 annotations par étape et
  * par genre, 50 par job : les justes se disent ensemble, un tombé garde la sienne, entière.
  */
-async function essaisDeLApp(serie) {
+async function essaisDeLApp(serie, part) {
     const { fermer, photo } = await telephone(serie);
     const faux = path.join(APP, 'devserver/mock-provider.mjs');
     if (existsSync(faux)) spawnSync('bash', ['-c', `nohup node ${faux} --port 43331 > faux-fournisseur.txt 2>&1 &`]);
     await attendre(1500);
-    const noms = readdirSync(path.join(APP, 'tests')).filter((x) => /^android-.*\.mjs$/.test(x)).sort();
+    const tous = readdirSync(path.join(APP, 'tests')).filter((x) => /^android-.*\.mjs$/.test(x));
+    const noms = partDe(tous, part);
     const justes = [];
     for (const f of noms) {
         fermer();
@@ -522,7 +560,7 @@ async function essaisDeLApp(serie) {
         else justes.push(`${f} : JUSTE (${((Date.now() - t) / 1000).toFixed(0)} s)\n${lignes(/^(PASS|SEEN)/)(sortie)}`);
     }
     const paquets = regrouper(justes);
-    paquets.forEach((p, i) => dire('notice', `Mobile les essais de l’app : ${justes.length} JUSTES sur ${noms.length} (${i + 1} de ${paquets.length})`, p));
+    paquets.forEach((p, i) => dire('notice', `Mobile les essais de l’app${part ? `, moitié ${part}` : ''} : ${justes.length} JUSTES sur ${noms.length}${part ? `, ${tous.length} en tout` : ''} (${i + 1} de ${paquets.length})`, p));
     return tombes ? 1 : 0;
 }
 
@@ -831,11 +869,11 @@ async function images(rang) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-    const [ordre, quoi] = process.argv.slice(2);
+    const [ordre, quoi, part] = process.argv.slice(2);
     try {
         if (ordre === 'batir') process.exitCode = await batir();
         else if (ordre === 'essayer') process.exitCode = await essayer(quoi);
-        else if (ordre === 'essais') process.exitCode = await essaisDeLApp(quoi);
+        else if (ordre === 'essais') process.exitCode = await essaisDeLApp(quoi, part);
         else if (ordre === 'mises-a-jour') process.exitCode = await misesAJour(quoi);
         else if (ordre === 'images') await images(Number(quoi));
         else if (ordre === 'mesures') process.exitCode = await mesures(quoi);

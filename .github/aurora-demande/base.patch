@@ -1,549 +1,121 @@
-diff --git a/apps/web-e2e/src/aurora-telephone-mini.e2e.ts b/apps/web-e2e/src/aurora-telephone-mini.e2e.ts
-index 559962729..ef8b5a1cb 100644
---- a/apps/web-e2e/src/aurora-telephone-mini.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-mini.e2e.ts
-@@ -15,10 +15,9 @@ import {
-  * en plein écran le met en petit, en bas à droite, sans couper le film ; le
-  * 2e retour quitte la fiche et le mini reste ; « en grand » ramène la fiche
-  * gardée telle quelle, même après une autre fiche ouverte entre-temps ; ✕
-- * ferme. Il se pose au-dessus de la barre qui porte « Enregistrer ». L'image
-- * tirée vers le bas fait comme ‹ (idée 179). ‹ touché téléphone tourné :
-- * redressé, le mini est à sa place de debout. Sur le PC, rien ne change :
-- * « Fermer le lecteur » ferme.
-+ * ferme. L'image tirée vers le bas fait comme ‹ (idée 179). ‹ touché
-+ * téléphone tourné : redressé, le mini est à sa place de debout. Sur le PC,
-+ * rien ne change : « Fermer le lecteur » ferme.
-  *
-  * Lancer : `pnpm nx run web-e2e:e2e -- --project=chromium aurora-telephone-mini`
-  * (avec `PLAYWRIGHT_BROWSERS_PATH=.outils/ms-playwright` sur ce PC).
-@@ -264,34 +263,6 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
-         await expect(page.locator('.mini-parking video')).toHaveCount(1);
-         await expect(page.locator('video')).toHaveCount(1);
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts
+index e7fc3d567..8a2ccaec3 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts
+@@ -975,23 +975,12 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
+             const url = `${film}.mkv`;
+             const { source, video } = open(url, 'aac');
+             expect(source()).toBe(url);
+-            /** What the page still had of it, and Android was asked, by then. */
+-            const emptied: unknown[] = [];
+-            jest.spyOn(video, 'load').mockImplementation(() => {
+-                emptied.push([source(), asked()]);
+-                // What a load() does to the element.
+-                video.playbackRate = 1;
+-            });
+-            video.playbackRate = 1.5;
  
--        // « Enregistrer » n'est jamais sous lui
--        // (DEFAUT-TELEPHONE-MINI-COUVRE-ENREGISTRER-F5) : il se pose à 12 px
--        // au-dessus de sa barre, et revient à sa place quand elle part.
--        await auDebut(page);
--        const liste = page.url();
--        await page.getByTestId('bar-settings').tap();
--        await page.getByTestId('settings-section-playback').tap();
--        const barre = page.getByTestId('settings-unsaved-bar');
--        await page
--            .locator('[data-setting-id="show-captions"]')
--            .getByRole('switch')
--            .tap();
--        await expect(barre).toBeVisible();
--        await pictureForCase(page, 'tel-mini-enregistrer');
--        await expect
--            .poll(async () => {
--                const m = await mini(page).boundingBox();
--                const b = await barre.boundingBox();
--                return m && b ? Math.round(b.y - m.y - m.height) : null;
--            })
--            .toBe(12);
--        await page.getByTestId('discard-settings').tap();
--        await expect(barre).toHaveCount(0);
--        await expect.poll(() => placeDuMini(page)).toEqual([212, 12, 12]);
--        await page.goBack();
--        await page.goBack();
--        await expect.poll(() => page.url()).toBe(liste);
--
-         await (await boutonDuMini(page, 'mini-expand')).click();
-         await page.waitForURL(adresse, { timeout: 15_000 });
-         await expect(mini(page)).toHaveCount(0);
-diff --git a/apps/web/src/app/settings/settings-trial-panel.component.html b/apps/web/src/app/settings/settings-trial-panel.component.html
-index a1f47fc91..4ae511b5a 100644
---- a/apps/web/src/app/settings/settings-trial-panel.component.html
-+++ b/apps/web/src/app/settings/settings-trial-panel.component.html
-@@ -62,7 +62,7 @@
+             // jsdom lists no sound of it.
+             expect(video).toHaveProperty('audioTracks.length', 0);
+             video.dispatchEvent(new Event('loadedmetadata'));
+             expect(asked()).toEqual([['open', url, 42, 'fr'], 'play']);
+             expect(source()).toBeNull();
+-            // Never two at once: two places, and the sound taken from Android's.
+-            expect(emptied).toEqual([[null, []]]);
+-            expect(video.playbackRate).toBe(1.5);
+         });
  
-     <!-- « Essai : X » — Keep saves (the same button as the bar's Save),
-          « Revenir à Y » discards. -->
--    <div class="settings-trial__box" appMiniPlayerKeepClear="bar">
-+    <div class="settings-trial__box" appMiniPlayerKeepClear>
-         <div class="settings-trial__name">
-             <span class="settings-trial__swatch" aria-hidden="true"></span>
-             <span id="settings-trial-title" data-test-id="settings-trial-title"
-diff --git a/apps/web/src/app/settings/settings-trial-panel.component.spec.ts b/apps/web/src/app/settings/settings-trial-panel.component.spec.ts
-index 50e18b99a..394835294 100644
---- a/apps/web/src/app/settings/settings-trial-panel.component.spec.ts
-+++ b/apps/web/src/app/settings/settings-trial-panel.component.spec.ts
-@@ -2,7 +2,6 @@ import { TestBed } from '@angular/core/testing';
- import { FormControl, FormGroup } from '@angular/forms';
- import { TranslateModule, TranslateService } from '@ngx-translate/core';
- import { CoverSize } from '@iptvnator/shared/interfaces';
--import { MiniPlayerObstacles } from '@iptvnator/ui/components/mini-player-keep-clear';
- import type { SettingsLook } from './settings-form.facade';
- import { SETTINGS_COVER_SIZE_OPTIONS } from './settings-options';
+         it.each([
+diff --git a/libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts b/libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts
+index 3353f4ec3..8182c1741 100644
+--- a/libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts
++++ b/libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts
+@@ -44,7 +44,6 @@ describe('HtmlVideoPhone: the phone app’s player, and its tracks in our menus
+     const lang = document.documentElement.lang;
+     const observer = globalThis.ResizeObserver;
+     let tell: jest.Mock;
+-    let load: jest.SpyInstance;
+     /** The phone's player, as it is laid out: its box, its stage, its video. */
+     let shell: HTMLElement;
+     let stage: HTMLElement;
+@@ -75,10 +74,6 @@ describe('HtmlVideoPhone: the phone app’s player, and its tracks in our menus
+         document.documentElement.lang = 'fr';
+         tell = jest.fn();
+         page.AuroraPhone = { tell, player: true };
+-        // jsdom has none.
+-        load = jest
+-            .spyOn(HTMLMediaElement.prototype, 'load')
+-            .mockImplementation(() => undefined);
+         globalThis.ResizeObserver = class {
+             observe = () => undefined;
+             unobserve = () => undefined;
+@@ -129,7 +124,6 @@ describe('HtmlVideoPhone: the phone app’s player, and its tracks in our menus
+     afterEach(() => {
+         menus.destroy();
+         phone.stop();
+-        load.mockRestore();
+         delete page.AuroraPhone;
+         document.documentElement.lang = lang;
+         document.body.replaceChildren();
+@@ -138,12 +132,9 @@ describe('HtmlVideoPhone: the phone app’s player, and its tracks in our menus
+ 
+     function start(): void {
+         const film = { url: FILM, at: 0, length: 0, language: 'fr' };
+-        // As one asked in the click, which no player emptied (`FilmAhead`).
+-        video.append(document.createElement('source'));
+         phone.start(film, (session) => {
+-            // Before anything is asked of Android, nor left to the page.
++            // Before anything is asked of Android.
+             expect(tell).not.toHaveBeenCalled();
+-            expect(video.childElementCount).toBe(0);
+             menus.setSource({ kind: 'phone', session });
+         });
+         asked();
+diff --git a/libs/ui/playback/src/lib/phone-player/html-video-phone.ts b/libs/ui/playback/src/lib/phone-player/html-video-phone.ts
+index 1e4b4aa6a..270aa3247 100644
+--- a/libs/ui/playback/src/lib/phone-player/html-video-phone.ts
++++ b/libs/ui/playback/src/lib/phone-player/html-video-phone.ts
+@@ -1,7 +1,5 @@
+ import { phoneApp } from '@iptvnator/shared/interfaces';
+-import { loadElement } from '../html-video-player/html-video-audio-relay-element';
+ import type { HtmlVideoMpegTsConfig } from '../html-video-player/html-video-mpegts';
+-import { clearNativeVideoSources } from '../web-video-support/web-video-native-source.util';
+ import { PhoneLiveRecovery } from './phone-live-recovery';
+ import { PhoneVideo } from './phone-video';
  import {
-@@ -90,12 +89,12 @@ describe('SettingsTrialPanelComponent (T20 R3)', () => {
-         );
-         expect(text('save-settings')).toBe('Garder');
-         expect(text('discard-settings')).toBe('Revenir à Petite');
--        // Keep is the form's submit, as the bar's Save was; as that bar, it
--        // is never under the mini-player, a phone's neither.
--        const keep = root.querySelector('[data-test-id="save-settings"]');
--        expect(keep?.getAttribute('type')).toBe('submit');
--        const [box] = TestBed.inject(MiniPlayerObstacles).bars.elements();
--        expect(box?.contains(keep)).toBe(true);
-+        // Keep is the form's submit, as the bar's Save was.
-+        expect(
-+            root
-+                .querySelector('[data-test-id="save-settings"]')
-+                ?.getAttribute('type')
-+        ).toBe('submit');
-     });
- 
-     it('draws as many covers as the staged size puts in a row, with their titles', async () => {
-diff --git a/apps/web/src/app/settings/settings.component.html b/apps/web/src/app/settings/settings.component.html
-index 1e9391409..9d969baab 100644
---- a/apps/web/src/app/settings/settings.component.html
-+++ b/apps/web/src/app/settings/settings.component.html
-@@ -207,13 +207,12 @@
-              whichever section page — and vanishes once saved or discarded.
-              It floats over the content column and counts the staged
-              changes; the navigation marks the pages they are on. On
--             Appearance, a trial panel takes its place (`showsTrial`). The
--             mini-player stands over it, never on « Enregistrer » (4b-1), on a
--             phone too (`bar`). -->
-+             Appearance, a trial panel takes its place (`showsTrial`). The PC's
-+             mini-player stands over it, never on « Enregistrer » (4b-1). -->
-         @if (!settingsForm.pristine && !showsTrial()) {
-             <footer
-                 class="unsaved-bar"
--                appMiniPlayerKeepClear="bar"
-+                appMiniPlayerKeepClear
-                 data-test-id="settings-unsaved-bar"
-             >
-                 <span class="unsaved-bar__dot" aria-hidden="true"></span>
-diff --git a/libs/ui/components/src/lib/mini-player-keep-clear/mini-player-keep-clear.directive.spec.ts b/libs/ui/components/src/lib/mini-player-keep-clear/mini-player-keep-clear.directive.spec.ts
-index 94a55b6c9..75b2d605f 100644
---- a/libs/ui/components/src/lib/mini-player-keep-clear/mini-player-keep-clear.directive.spec.ts
-+++ b/libs/ui/components/src/lib/mini-player-keep-clear/mini-player-keep-clear.directive.spec.ts
-@@ -9,9 +9,8 @@ import {
-     imports: [MiniPlayerKeepClearDirective],
-     template: `
-         @if (bar()) {
--            <footer appMiniPlayerKeepClear="bar"></footer>
-+            <footer appMiniPlayerKeepClear></footer>
-         }
--        <p class="card" appMiniPlayerKeepClear></p>
-         <div class="row" appMiniPlayerKeepClear="parts">
-             <button class="play">Play</button>
-             @if (trailer()) {
-@@ -44,28 +43,18 @@ describe('MiniPlayerKeepClearDirective (4b-1, the PC mini stands clear of it)',
-             .sort();
- 
-     it('marks the element, or what it holds with `parts`, read at the moment it is asked', () => {
--        expect(names()).toEqual(['card', 'footer', 'play']);
-+        expect(names()).toEqual(['footer', 'play']);
-         expect(obstacles.rows().map((row) => row.className)).toEqual(['row']);
- 
-         fixture.componentInstance.trailer.set(true);
-         fixture.detectChanges();
--        expect(names()).toEqual(['card', 'footer', 'play', 'trailer']);
--    });
--
--    it('gives a phone the bars alone, whatever else is marked', () => {
--        const { bars } = obstacles;
--        expect(bars.elements().map((bar) => bar.localName)).toEqual(['footer']);
--        expect(bars.rows()).toEqual([]);
--
--        fixture.componentInstance.bar.set(false);
--        fixture.detectChanges();
--        expect(bars.elements()).toEqual([]);
-+        expect(names()).toEqual(['footer', 'play', 'trailer']);
-     });
- 
-     it('forgets it once it is gone, and the whole page with it', () => {
-         fixture.componentInstance.bar.set(false);
-         fixture.detectChanges();
--        expect(names()).toEqual(['card', 'play']);
-+        expect(names()).toEqual(['play']);
- 
-         fixture.destroy();
-         expect(obstacles.elements()).toEqual([]);
-diff --git a/libs/ui/components/src/lib/mini-player-keep-clear/mini-player-keep-clear.directive.ts b/libs/ui/components/src/lib/mini-player-keep-clear/mini-player-keep-clear.directive.ts
-index aaea245b4..7e70f222f 100644
---- a/libs/ui/components/src/lib/mini-player-keep-clear/mini-player-keep-clear.directive.ts
-+++ b/libs/ui/components/src/lib/mini-player-keep-clear/mini-player-keep-clear.directive.ts
-@@ -8,19 +8,6 @@ import {
-     input,
- } from '@angular/core';
+@@ -15,21 +13,6 @@ import {
+ import { PhoneVideoLines } from './phone-video-lines';
+ import { PhoneVideoWindow } from './phone-video-window';
  
 -/**
-- * How an element is kept clear: its own box; `parts`, what it holds, one by
-- * one (a row as wide as its column, whose buttons are not); `bar`, its own
-- * box, which a phone's mini keeps clear of too: the one with « Enregistrer ».
+- * What the page itself still has of a film, before Android's player covers its
+- * `load` and its `pause`. Without its address alone, Chromium plays on under
+- * it: its provider counts two places, and both players ask Android for the
+- * sound, which it takes back from the first (a film in pause at 0:00).
 - */
--export type MiniPlayerMark = '' | 'parts' | 'bar';
--
--/** The marks, as a mini-player follows them. */
--export type MiniPlayerMarks = Pick<
--    MiniPlayerObstacles,
--    'elements' | 'rows' | 'watch'
-->;
+-function letGoOfFilm(video: HTMLVideoElement): void {
+-    // load() puts the rate back to its default.
+-    const { playbackRate } = video;
+-    // Asked in the click (`FilmAhead`), it still has its address.
+-    clearNativeVideoSources(video);
+-    loadElement(video);
+-    video.playbackRate = playbackRate;
+-}
 -
  /**
-  * 4b-1 — what the PC's mini-player must never cover while it shows. The
-  * marks are kept here, below the player's library: the sheets and the
-@@ -29,24 +16,16 @@ export type MiniPlayerMarks = Pick<
-  */
- @Injectable({ providedIn: 'root' })
- export class MiniPlayerObstacles {
--    private readonly marked = new Map<HTMLElement, MiniPlayerMark>();
-+    private readonly marked = new Map<HTMLElement, boolean>();
-     private readonly watchers = new Set<() => void>();
-     private telling = false;
- 
-     /**
--     * For a phone's mini, the bars alone: it stays where a finger puts it,
--     * and a phone's page scrolls all the time. Kept clear of every button of
--     * a sheet, it would never hold still.
-+     * `element` is kept clear until the answer is called; with `parts`, its
-+     * children are (a row as wide as its column, whose buttons are not).
-      */
--    readonly bars: MiniPlayerMarks = {
--        elements: () => this.markedAs('bar'),
--        rows: () => [],
--        watch: (changed) => this.watch(changed),
--    };
--
--    /** `element` is kept clear until the answer is called. */
--    add(element: HTMLElement, mark: MiniPlayerMark = ''): () => void {
--        this.marked.set(element, mark);
-+    add(element: HTMLElement, parts = false): () => void {
-+        this.marked.set(element, parts);
-         this.tell();
-         return () => {
-             this.marked.delete(element);
-@@ -57,8 +36,8 @@ export class MiniPlayerObstacles {
-     /** What to keep clear now: each mark, or its children. */
-     elements(): HTMLElement[] {
-         const all: HTMLElement[] = [];
--        for (const [element, mark] of Array.from(this.marked)) {
--            if (mark === 'parts') {
-+        for (const [element, parts] of Array.from(this.marked)) {
-+            if (parts) {
-                 all.push(...(Array.from(element.children) as HTMLElement[]));
-             } else {
-                 all.push(element);
-@@ -69,7 +48,9 @@ export class MiniPlayerObstacles {
- 
-     /** The marks whose children come and go (« Bande-annonce » arrives late). */
-     rows(): HTMLElement[] {
--        return this.markedAs('parts');
-+        return Array.from(this.marked.keys()).filter((element) =>
-+            this.marked.get(element)
-+        );
-     }
- 
-     /** `changed` at each mark that comes or goes, until the answer is called. */
-@@ -80,12 +61,6 @@ export class MiniPlayerObstacles {
-         };
-     }
- 
--    private markedAs(mark: MiniPlayerMark): HTMLElement[] {
--        return Array.from(this.marked.keys()).filter(
--            (element) => this.marked.get(element) === mark
--        );
--    }
--
-     /**
-      * Once for a whole page of marks, and never inside the change detection
-      * that is drawing them or taking them away.
-@@ -109,12 +84,12 @@ export class MiniPlayerObstacles {
-  * over it, its corner and width kept, and comes back once it is gone. On the
-  * Settings' save bar (18 Dec 2026: « Enregistrer » was under it, and the mini
-  * took the click), on the cards of their summary and, with `parts`, on the
-- * rows of buttons of a film's and a series' sheet. With `bar`, the phone's
-- * mini stands over it too (31 Dec 2026: the same, under a finger).
-+ * rows of buttons of a film's and a series' sheet.
-  */
- @Directive({ selector: '[appMiniPlayerKeepClear]' })
- export class MiniPlayerKeepClearDirective implements OnInit {
--    readonly appMiniPlayerKeepClear = input<MiniPlayerMark>('');
-+    /** `parts`: what it holds, one by one, not its own box. */
-+    readonly appMiniPlayerKeepClear = input<'' | 'parts'>('');
- 
-     private readonly element =
-         inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-@@ -123,7 +98,10 @@ export class MiniPlayerKeepClearDirective implements OnInit {
- 
-     ngOnInit(): void {
-         this.destroyRef.onDestroy(
--            this.obstacles.add(this.element, this.appMiniPlayerKeepClear())
-+            this.obstacles.add(
-+                this.element,
-+                this.appMiniPlayerKeepClear() === 'parts'
-+            )
-         );
-     }
- }
-diff --git a/libs/ui/playback/src/lib/portal-inline-player/mini-player-obstacle-watch.spec.ts b/libs/ui/playback/src/lib/portal-inline-player/mini-player-obstacle-watch.spec.ts
-index 9a0fb2aaf..bf2343beb 100644
---- a/libs/ui/playback/src/lib/portal-inline-player/mini-player-obstacle-watch.spec.ts
-+++ b/libs/ui/playback/src/lib/portal-inline-player/mini-player-obstacle-watch.spec.ts
-@@ -75,7 +75,7 @@ describe('watchMiniObstacles (4b-1, what the PC mini must not cover moves)', ()
-     it('follows a mark that comes later, and the buttons that come and go in a row', async () => {
-         const sizes = start();
-         const row = child(page);
--        obstacles.add(row, 'parts');
-+        obstacles.add(row, true);
-         await Promise.resolve();
-         expect(changed).toHaveBeenCalledTimes(1);
- 
-@@ -121,7 +121,7 @@ describe('watchMiniObstacles (4b-1, what the PC mini must not cover moves)', ()
- 
-     it('lets go of everything once the mini is gone', async () => {
-         const row = child(page);
--        obstacles.add(row, 'parts');
-+        obstacles.add(row, true);
-         const sizes = start();
-         stop?.();
- 
-diff --git a/libs/ui/playback/src/lib/portal-inline-player/mini-player-obstacle-watch.ts b/libs/ui/playback/src/lib/portal-inline-player/mini-player-obstacle-watch.ts
-index c0dc5a8db..3b028c9fb 100644
---- a/libs/ui/playback/src/lib/portal-inline-player/mini-player-obstacle-watch.ts
-+++ b/libs/ui/playback/src/lib/portal-inline-player/mini-player-obstacle-watch.ts
-@@ -1,9 +1,9 @@
--import type { MiniPlayerMarks } from '@iptvnator/ui/components/mini-player-keep-clear';
-+import type { MiniPlayerObstacles } from '@iptvnator/ui/components/mini-player-keep-clear';
- 
- const SCROLLED = { capture: true, passive: true };
- 
- /**
-- * 4b-1 — `changed` each time what the mini must not cover may have
-+ * 4b-1 — `changed` each time what the PC's mini must not cover may have
-  * moved, until the answer is called: a mark that comes or goes, its own size
-  * or that of anything around it (a summary that arrives pushes a sheet's
-  * buttons down), a scroll (a sticky bar moves too), and the end of what was
-@@ -12,7 +12,7 @@ const SCROLLED = { capture: true, passive: true };
-  */
- export function watchMiniObstacles(
-     doc: Document,
--    obstacles: MiniPlayerMarks,
-+    obstacles: MiniPlayerObstacles,
-     changed: () => void
- ): () => void {
-     const view = doc.defaultView;
-diff --git a/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.spec.ts b/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.spec.ts
-index 0948998b1..02ade4978 100644
---- a/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.spec.ts
-+++ b/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.spec.ts
-@@ -2,7 +2,6 @@ import { ApplicationRef } from '@angular/core';
- import { TestBed } from '@angular/core/testing';
- import { Router, provideRouter } from '@angular/router';
- import { OpenPlayerService } from '@iptvnator/services';
--import { MiniPlayerObstacles } from '@iptvnator/ui/components/mini-player-keep-clear';
- import { historySettled } from './history.spec-helpers';
- import {
-     MINI_PLAYER_STORAGE_KEY,
-@@ -441,86 +440,6 @@ describe('MiniPlayerService (T-TEL-MINI-LECTEUR)', () => {
-         bar.remove();
-     });
- 
--    it('stands over the bar with « Enregistrer », and goes back to its kept place once it is gone; a finger that holds it is left alone', async () => {
--        const kept = { x: 100, y: 700, width: 192 };
--        localStorage.setItem(MINI_PLAYER_STORAGE_KEY, JSON.stringify(kept));
--        const marks = TestBed.inject(MiniPlayerObstacles);
--        const marked = (y: number, mark: '' | 'bar') => {
--            const element = sheet.appendChild(document.createElement('div'));
--            const read = jest
--                .spyOn(element, 'getBoundingClientRect')
--                .mockReturnValue({
--                    x: 8,
--                    y,
--                    width: 374,
--                    height: 110,
--                } as DOMRect);
--            return { read, release: marks.add(element, mark) };
--        };
--        const scrolls = () => sheet.dispatchEvent(new Event('scroll'));
--        // A button of a page, which scrolls under it: never in its way.
--        const button = marked(690, '');
--        const small = async () => {
--            const done = popped();
--            service.shrink();
--            await done;
--        };
--        service.open(player);
--        await small();
--        expect(service.box()).toEqual(kept);
--
--        // 192 px wide, 108 high: 12 px over the bar.
--        const bar = marked(640, 'bar');
--        await Promise.resolve();
--        expect(service.box()).toEqual({ ...kept, y: 640 - 12 - 108 });
--        expect(readMiniBox(localStorage)).toEqual(kept);
--
--        // Sticky: the page scrolled to its end lifts it.
--        const lifted = { x: 8, y: 600, width: 374, height: 110 } as DOMRect;
--        bar.read.mockReturnValue(lifted);
--        scrolls();
--        expect(service.box()).toEqual({ ...kept, y: 600 - 12 - 108 });
--
--        // Under the finger, over the bar; let go there, it stands clear.
--        const held = { ...kept, y: 650 };
--        service.moveTo(held);
--        scrolls();
--        expect(service.box()).toEqual(held);
--        service.moveTo(held, true);
--        expect(service.box()).toEqual({ ...held, y: 600 - 12 - 108 });
--
--        bar.release();
--        await Promise.resolve();
--        expect(service.box()).toEqual(held);
--
--        // Without a bar, nothing is read; big again, nor with one.
--        const stored = jest.spyOn(Storage.prototype, 'getItem');
--        scrolls();
--        expect(stored).not.toHaveBeenCalled();
--        stored.mockRestore();
--        service.expand();
--        const later = marked(640, 'bar');
--        await Promise.resolve();
--        scrolls();
--        expect(later.read).not.toHaveBeenCalled();
--
--        // A finger still on it as it goes big is forgotten; closed, nothing
--        // is read.
--        await small();
--        service.moveTo(held);
--        service.expand();
--        await small();
--        later.read.mockReturnValue(lifted);
--        scrolls();
--        expect(service.box()).toEqual({ ...held, y: 600 - 12 - 108 });
--        service.release(player);
--        later.read.mockClear();
--        scrolls();
--        expect(later.read).not.toHaveBeenCalled();
--        later.release();
--        button.release();
--    });
--
-     it('falls back to the default place when the kept one cannot be read', async () => {
-         localStorage.setItem(MINI_PLAYER_STORAGE_KEY, '{pas du json');
-         service.open(player);
-diff --git a/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts b/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts
-index 8df8e834f..338ea39a4 100644
---- a/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts
-+++ b/libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts
-@@ -12,7 +12,14 @@ import { OpenPlayerService } from '@iptvnator/services';
- import { MiniPlayerObstacles } from '@iptvnator/ui/components/mini-player-keep-clear';
- import type { Subscription } from 'rxjs';
- import { MiniPlayerBackHold } from './mini-player-back-hold';
--import { MiniPlayerBox, readMiniStorage } from './mini-player-box';
-+import {
-+    MiniPlayerBox,
-+    clampMiniBox,
-+    placedMiniBox,
-+    readMiniStorage,
-+    readMiniViewport,
-+    saveMiniBox,
-+} from './mini-player-box';
- import { MiniDesktopPlace, goesOnSmall } from './mini-player-desktop-place';
- import {
-     addFullEntry,
-@@ -22,7 +29,6 @@ import {
- } from './mini-player-full-entry';
- import { createMiniParking } from './mini-player-parking';
- import { tellPhoneApp } from './mini-player-phone-app';
--import { MiniPhonePlace } from './mini-player-phone-place';
- 
- export { MINI_PARKING_CLASS } from './mini-player-parking';
- 
-@@ -106,7 +112,6 @@ export function leaveSheet(
- export class MiniPlayerService {
-     private readonly document = inject(DOCUMENT);
-     private readonly injector = inject(Injector);
--    private readonly obstacles = inject(MiniPlayerObstacles);
-     private readonly stateSignal = signal<MiniPlayerState>('off');
-     private readonly clientSignal = signal<MiniPlayerClient | null>(null);
-     private readonly urlSignal = signal<string | null>(null);
-@@ -144,12 +149,7 @@ export class MiniPlayerService {
-         () => readMiniStorage(this.document),
-         (box) => this.boxSignal.set(box),
-         () => this.desktop && this.stateSignal() === 'mini',
--        this.obstacles
--    );
--    private readonly phone = new MiniPhonePlace(
--        this.document,
--        this.obstacles.bars,
--        (box) => this.boxSignal.set(box)
-+        inject(MiniPlayerObstacles)
-     );
- 
-     constructor() {
-@@ -276,7 +276,6 @@ export class MiniPlayerService {
-         this.stateSignal.set('off');
-         this.urlSignal.set(null);
-         this.pc.clear();
--        this.phone.stop();
-         const wasDesktop = this.desktop;
-         this.desktop = false;
-         this.desktopHome = null;
-@@ -301,7 +300,7 @@ export class MiniPlayerService {
-         if (this.desktop) {
-             this.pc.open();
-         } else {
--            this.phone.open();
-+            this.placeOnPhone();
-         }
-         this.stateSignal.set('mini');
-         this.park();
-@@ -318,7 +317,6 @@ export class MiniPlayerService {
-             return;
-         }
-         this.pc.stop();
--        this.phone.stop();
-         this.stateSignal.set('full');
-         if (this.sheetBack?.()) {
-             return;
-@@ -381,9 +379,13 @@ export class MiniPlayerService {
-         this.clientSignal()?.togglePlay();
-     }
- 
--    /** The phone's box moved or resized (kept on `save`, at the end of a gesture). */
-+    /** The box moved or resized (kept on `save`, at the end of a gesture). */
-     moveTo(box: MiniPlayerBox, save = false): void {
--        this.phone.move(box, save);
-+        const placed = clampMiniBox(box, readMiniViewport(this.document));
-+        this.boxSignal.set(placed);
-+        if (save) {
-+            saveMiniBox(readMiniStorage(this.document), placed);
-+        }
-     }
- 
-     /**
-@@ -525,17 +527,27 @@ export class MiniPlayerService {
-             return;
-         }
-         if (this.boxSignal() && !this.desktop) {
--            this.phone.put();
-+            this.placeOnPhone();
-             // The bottom bar comes back just after an upright turn: the
-             // frame that shows it places the mini above it.
-             this.document.defaultView?.requestAnimationFrame(() => {
-                 if (this.boxSignal() && !this.desktop) {
--                    this.phone.put();
-+                    this.placeOnPhone();
-                 }
-             });
-         }
-     };
- 
-+    /**
-+     * The phone's mini where it belongs on this screen: its kept place, else
-+     * bottom right. Worked out again at every turn: left from the full
-+     * screen, it opens on a phone still turned, and that place (240 px,
-+     * halfway up once upright) must not stay.
-+     */
-+    private placeOnPhone(): void {
-+        this.boxSignal.set(placedMiniBox(this.document));
-+    }
-+
-     /** Another film, episode or channel starts: it replaces the mini. */
-     private readonly onPlay = (event: Event): void => {
-         const target = event.target;
+  * The HTML5 player's engine in the phone app: Android's own player (4.19),
+  * which reads what Chromium cannot (DTS, TrueHD, AC-3), under the page's
+@@ -74,12 +57,10 @@ export class HtmlVideoPhone implements PhoneVideoSession {
+         handedOver = false
+     ): void {
+         this.stop();
+-        const video = this.config.video();
+-        letGoOfFilm(video);
+         const stopped = (why: PhoneVideoFailure | null) =>
+             this.live?.stopped(why) ?? false;
+         const playing = new PhoneVideo({
+-            video,
++            video: this.config.video(),
+             tell: (order, details) =>
+                 phoneApp()?.tell('engine', order, details),
+             tracksChanged: () =>
