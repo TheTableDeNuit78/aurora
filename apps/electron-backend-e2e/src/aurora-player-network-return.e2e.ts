@@ -42,7 +42,7 @@ test.describe('Aurora: the network that comes back restarts playback (idea 37)',
         const page = app.mainWindow;
         const streamRequests: string[] = [];
         page.on('request', (sent) => {
-            if (new URL(sent.url()).pathname.startsWith('/live/debut/'))
+            if (new URL(sent.url()).pathname.startsWith('/live/ts.debut/'))
                 streamRequests.push(sent.url());
         });
         try {

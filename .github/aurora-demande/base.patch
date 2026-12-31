@@ -1,466 +1,95 @@
-diff --git a/libs/portal/shared/util/src/lib/navigation/portal-rail-links.spec.ts b/libs/portal/shared/util/src/lib/navigation/portal-rail-links.spec.ts
-index 863d4ce2f..18e8d6d28 100644
---- a/libs/portal/shared/util/src/lib/navigation/portal-rail-links.spec.ts
-+++ b/libs/portal/shared/util/src/lib/navigation/portal-rail-links.spec.ts
-@@ -1,24 +1,25 @@
- import { buildPortalRailLinks } from './portal-rail-links';
- 
- describe('buildPortalRailLinks', () => {
--    it('builds Xtream links with scoped tooltip labels', () => {
-+    it('builds Xtream links with scoped tooltip labels when downloads are supported', () => {
-         const links = buildPortalRailLinks({
-             provider: 'xtreams',
-             playlistId: 'xtream-1',
-+            supportsDownloads: true,
-+            workspace: false,
+diff --git a/apps/electron-backend-e2e/src/aurora-live-playing-speed.e2e.ts b/apps/electron-backend-e2e/src/aurora-live-playing-speed.e2e.ts
+index b5f66413c..87ff84b8f 100644
+--- a/apps/electron-backend-e2e/src/aurora-live-playing-speed.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-live-playing-speed.e2e.ts
+@@ -96,7 +96,7 @@ async function startPlayablePortal() {
+                 hostname: upstream.hostname,
+                 method: request.method,
+                 path: (request.url ?? '/').replace(
+-                    '/ts.user1/pass1/',
++                    '/user1/pass1/',
+                     '/debut/debut/'
+                 ),
+                 port: upstream.port,
+diff --git a/apps/electron-backend-e2e/src/aurora-live-start-over.e2e.ts b/apps/electron-backend-e2e/src/aurora-live-start-over.e2e.ts
+index 4279f47a4..183d6a0fb 100644
+--- a/apps/electron-backend-e2e/src/aurora-live-start-over.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-live-start-over.e2e.ts
+@@ -223,7 +223,7 @@ test.describe('Aurora: Direct replays the programme on air (idea 17)', () => {
+                     ),
+                 });
+                 const archive = page.waitForRequest((sent) =>
+-                    sent.url().includes('/timeshift/ts.debut/debut/')
++                    sent.url().includes('/timeshift/debut/debut/')
+                 );
+                 await guideStartOver.click();
+                 await archive;
+@@ -297,7 +297,7 @@ test.describe('Aurora: Direct replays the programme on air (idea 17)', () => {
+                 // It replays out of the archive; the button goes, the focus
+                 // stays in the sheet, on « Fermer le guide ».
+                 const archive = page.waitForRequest((sent) =>
+-                    sent.url().includes('/timeshift/ts.debut/debut/')
++                    sent.url().includes('/timeshift/debut/debut/')
+                 );
+                 await guideStartOver.click();
+                 await archive;
+diff --git a/apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts b/apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts
+index 3ea317e56..747078583 100644
+--- a/apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts
+@@ -148,7 +148,7 @@ test.describe('Aurora: a channel sent twice under one name (idea 3)', () => {
+             const streams: { id: string; status: number }[] = [];
+             page.on('response', (response) => {
+                 const path = new URL(response.url()).pathname;
+-                if (path.startsWith('/live/ts.jumelles/jumelles/'))
++                if (path.startsWith('/live/jumelles/jumelles/'))
+                     streams.push({
+                         id: path.split('/').pop()?.split('.')[0] ?? '',
+                         status: response.status(),
+diff --git a/apps/electron-backend-e2e/src/aurora-player-network-return.e2e.ts b/apps/electron-backend-e2e/src/aurora-player-network-return.e2e.ts
+index 326746fcf..4062e4b3c 100644
+--- a/apps/electron-backend-e2e/src/aurora-player-network-return.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-player-network-return.e2e.ts
+@@ -42,7 +42,7 @@ test.describe('Aurora: the network that comes back restarts playback (idea 37)',
+         const page = app.mainWindow;
+         const streamRequests: string[] = [];
+         page.on('request', (sent) => {
+-            if (new URL(sent.url()).pathname.startsWith('/live/ts.debut/'))
++            if (new URL(sent.url()).pathname.startsWith('/live/debut/'))
+                 streamRequests.push(sent.url());
          });
- 
--        expect(links.map((link) => link.section)).toEqual([
-+        expect(links.primary.map((link) => link.section)).toEqual([
-             'vod',
-             'live',
-             'series',
-         ]);
--        expect(links.map((link) => link.path.join('/'))).toEqual([
--            '/workspace/xtreams/xtream-1/vod',
--            '/workspace/xtreams/xtream-1/live',
--            '/workspace/xtreams/xtream-1/series',
-+        expect(links.secondary.map((link) => link.section)).toEqual([
-+            'downloads',
-         ]);
- 
--        expect(links[0]?.tooltip).toBe('Movies (this playlist)');
-+        expect(links.primary[0]?.tooltip).toBe('Movies (this playlist)');
-+        expect(links.secondary[0]?.tooltip).toBe('Downloads (this playlist)');
-     });
- 
-     // Hugo, 29 Nov 2026 at 20:42 (C215 a): « je veux complètement qu'ils
-@@ -26,46 +27,69 @@ describe('buildPortalRailLinks', () => {
-     it.each(['xtreams', 'stalker', 'playlists'] as const)(
-         'offers no door to « Récemment ajoutés » or the account search (%s)',
-         (provider) => {
--            const sections = buildPortalRailLinks({
--                provider,
--                playlistId: 'p-1',
--            }).map((link) => link.section);
--            expect(sections).not.toContain('recently-added');
--            expect(sections).not.toContain('search');
--            // R3: the Xtream « Library » section left with them.
--            expect(sections).not.toContain('library');
--            // A tab of the bar itself, never listed a second time.
--            expect(sections).not.toContain('downloads');
-+            for (const supportsDownloads of [false, true]) {
-+                const { primary, secondary } = buildPortalRailLinks({
-+                    provider,
-+                    playlistId: 'p-1',
-+                    supportsDownloads,
-+                    workspace: true,
-+                });
-+                const sections = [...primary, ...secondary].map(
-+                    (link) => link.section
-+                );
-+                expect(sections).not.toContain('recently-added');
-+                expect(sections).not.toContain('search');
-+                // R3: the Xtream « Library » section left with them.
-+                expect(sections).not.toContain('library');
-+            }
-         }
-     );
- 
--    it('builds Stalker links with scoped tooltip labels', () => {
-+    it('builds workspace Xtream content links on web without downloads', () => {
-+        const links = buildPortalRailLinks({
-+            provider: 'xtreams',
-+            playlistId: 'xtream-web',
-+            supportsDownloads: false,
-+            workspace: true,
-+        });
-+
-+        expect(links.primary.map((link) => link.section)).toEqual([
-+            'vod',
-+            'live',
-+            'series',
-+        ]);
-+        expect(links.secondary).toEqual([]);
-+    });
-+
-+    it('builds workspace Stalker links with scoped tooltip labels on web', () => {
-         const links = buildPortalRailLinks({
-             provider: 'stalker',
-             playlistId: 'portal-1',
-+            supportsDownloads: false,
-+            workspace: true,
+         try {
+diff --git a/apps/electron-backend-e2e/src/aurora-player-server-busy.e2e.ts b/apps/electron-backend-e2e/src/aurora-player-server-busy.e2e.ts
+index 3182afaaa..5347eef8f 100644
+--- a/apps/electron-backend-e2e/src/aurora-player-server-busy.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-player-server-busy.e2e.ts
+@@ -33,7 +33,7 @@ test.describe('Aurora: the player names a busy server (idea 11)', () => {
+         const page = app.mainWindow;
+         const refused: number[] = [];
+         page.on('response', (response) => {
+-            if (new URL(response.url()).pathname.startsWith('/live/ts.occupe/'))
++            if (new URL(response.url()).pathname.startsWith('/live/occupe/'))
+                 refused.push(response.status());
          });
- 
-         // Aurora has no radio (Hugo, 17 Nov 2026 at 03:28): no Radio link.
--        expect(links.map((link) => link.section)).toEqual([
-+        expect(links.primary.map((link) => link.section)).toEqual([
-             'vod',
-             'itv',
-             'series',
-         ]);
--        expect(links[1]?.path.join('/')).toBe(
--            '/workspace/stalker/portal-1/itv'
--        );
-+        expect(links.secondary).toEqual([]);
- 
--        expect(links[1]?.tooltip).toBe('Live TV (this playlist)');
--        expect(links[2]?.tooltip).toBe('Series (this playlist)');
-+        expect(links.primary[1]?.tooltip).toBe('Live TV (this playlist)');
-+        expect(links.primary[2]?.tooltip).toBe('Series (this playlist)');
-     });
- 
-     it('builds M3U playlist links with scoped tooltip labels', () => {
-         const links = buildPortalRailLinks({
-             provider: 'playlists',
-             playlistId: 'm3u-1',
-+            supportsDownloads: true,
-+            workspace: true,
-         });
- 
--        expect(links).toEqual([
-+        expect(links.primary).toEqual([
-             {
-                 icon: 'tv',
-                 tooltip: 'All channels (this playlist)',
-@@ -81,5 +105,6 @@ describe('buildPortalRailLinks', () => {
-                 section: 'groups',
-             },
-         ]);
-+        expect(links.secondary).toEqual([]);
-     });
- });
-diff --git a/libs/portal/shared/util/src/lib/navigation/portal-rail-links.ts b/libs/portal/shared/util/src/lib/navigation/portal-rail-links.ts
-index a2e2024cb..d87e811a7 100644
---- a/libs/portal/shared/util/src/lib/navigation/portal-rail-links.ts
-+++ b/libs/portal/shared/util/src/lib/navigation/portal-rail-links.ts
-@@ -22,23 +22,103 @@ export interface PortalRailLink {
- interface BuildPortalRailLinksOptions {
-     provider: PortalProvider;
-     playlistId: string;
-+    supportsDownloads: boolean;
-+    workspace: boolean;
- }
- 
--/**
-- * An account's own pages, for the bar to place. « Récemment ajoutés » and
-- * « Recherche avancée » left them for good (Hugo, 29 Nov 2026 at 19:47 and
-- * 20:42, C206 a, C215 a): the home page shows the new films and series, and
-- * the search box opens the account's search on Enter. « Téléchargements » is
-- * a tab of the bar itself.
-- */
--export function buildPortalRailLinks({
--    provider,
--    playlistId,
--}: BuildPortalRailLinksOptions): PortalRailLink[] {
--    const root = ['/workspace', provider, playlistId];
-+interface PortalRailLinkGroups {
-+    primary: PortalRailLink[];
-+    secondary: PortalRailLink[];
-+}
-+
-+export function buildPortalRailLinks(
-+    options: BuildPortalRailLinksOptions
-+): PortalRailLinkGroups {
-+    const { provider, playlistId, supportsDownloads, workspace } = options;
-+    const root = workspace
-+        ? ['/workspace', provider, playlistId]
-+        : [`/${provider}`, playlistId];
-+
-+    if (provider === 'xtreams') {
-+        const primary: PortalRailLink[] = [];
-+        const secondary: PortalRailLink[] = [];
-+
-+        primary.push(
-+            {
-+                icon: 'movie',
-+                tooltip: 'Movies (this playlist)',
-+                path: [...root, 'vod'],
-+                section: 'vod',
-+            },
-+            {
-+                icon: 'live_tv',
-+                tooltip: 'Live TV (this playlist)',
-+                path: [...root, 'live'],
-+                section: 'live',
-+            },
-+            {
-+                icon: 'tv',
-+                tooltip: 'Series (this playlist)',
-+                path: [...root, 'series'],
-+                section: 'series',
-+            }
-+        );
-+
-+        // Hugo, 29 Nov 2026 at 19:47 and 20:42 (C206 a, C215 a): « Récemment
-+        // ajoutés » and « Recherche avancée » leave « ⋯ » for good — the home
-+        // page shows the new films and series, and the search box opens the
-+        // account's search on Enter.
-+        if (supportsDownloads) {
-+            secondary.push({
-+                icon: 'download',
-+                tooltip: 'Downloads (this playlist)',
-+                path: [...root, 'downloads'],
-+                section: 'downloads',
-+            });
-+        }
-+
-+        return { primary, secondary };
-+    }
-+
-+    if (provider === 'stalker') {
-+        const primary: PortalRailLink[] = [
-+            {
-+                icon: 'movie',
-+                tooltip: 'Movies (this playlist)',
-+                path: [...root, 'vod'],
-+                section: 'vod',
-+            },
-+            {
-+                icon: 'live_tv',
-+                tooltip: 'Live TV (this playlist)',
-+                path: [...root, 'itv'],
-+                section: 'itv',
-+            },
-+            {
-+                icon: 'tv',
-+                tooltip: 'Series (this playlist)',
-+                path: [...root, 'series'],
-+                section: 'series',
-+            },
-+        ];
-+
-+        // « Recherche avancée » left « ⋯ » (C206 a): the search box opens it.
-+        const secondary: PortalRailLink[] = [];
-+
-+        if (supportsDownloads) {
-+            secondary.push({
-+                icon: 'download',
-+                tooltip: 'Downloads (this playlist)',
-+                path: [...root, 'downloads'],
-+                section: 'downloads',
-+            });
-+        }
-+
-+        return { primary, secondary };
-+    }
- 
-     if (provider === 'playlists') {
--        return [
-+        const primary: PortalRailLink[] = [
-             {
-                 icon: 'tv',
-                 tooltip: 'All channels (this playlist)',
-@@ -54,27 +134,12 @@ export function buildPortalRailLinks({
-                 section: 'groups',
-             },
-         ];
-+
-+        return {
-+            primary,
-+            secondary: [],
-+        };
-     }
- 
--    const live = provider === 'stalker' ? 'itv' : 'live';
--    return [
--        {
--            icon: 'movie',
--            tooltip: 'Movies (this playlist)',
--            path: [...root, 'vod'],
--            section: 'vod',
--        },
--        {
--            icon: 'live_tv',
--            tooltip: 'Live TV (this playlist)',
--            path: [...root, live],
--            section: live,
--        },
--        {
--            icon: 'tv',
--            tooltip: 'Series (this playlist)',
--            path: [...root, 'series'],
--            section: 'series',
--        },
--    ];
-+    return { primary: [], secondary: [] };
- }
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.phone-title.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.phone-title.spec.ts
-index 988e1bbf2..fa48bd954 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.phone-title.spec.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.phone-title.spec.ts
-@@ -88,7 +88,8 @@ describe('WorkspaceBarService on a phone held upright', () => {
-                         noAccount: signal(false),
-                         barOrder: signal(undefined),
-                         restoresLastView: signal(false),
--                        contextLinks: signal([]),
-+                        primaryContextLinks: signal([]),
-+                        secondaryContextLinks: signal([]),
-                     },
-                 },
-                 {
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts
-index a98000c22..998e27a0a 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts
-@@ -47,7 +47,8 @@ describe('WorkspaceBarService', () => {
-     let toTop: jest.SpyInstance;
-     const url = signal('/workspace/dashboard');
-     const context = signal<WorkspacePortalContext | null>(XTREAM);
--    const links = signal<PortalRailLink[]>([]);
-+    const primary = signal<PortalRailLink[]>([]);
-+    const secondary = signal<PortalRailLink[]>([]);
-     const shortcut = signal<WorkspaceHeaderAction | null>(null);
-     const back = signal<WorkspaceBackTarget | null>(null);
-     const noAccount = signal(false);
-@@ -84,7 +85,8 @@ describe('WorkspaceBarService', () => {
-         localStorage.clear();
-         url.set('/workspace/dashboard');
-         context.set(XTREAM);
--        links.set([]);
-+        primary.set([]);
-+        secondary.set([]);
-         shortcut.set(null);
-         back.set(null);
-         noAccount.set(false);
-@@ -110,7 +112,8 @@ describe('WorkspaceBarService', () => {
-                         noAccount,
-                         barOrder,
-                         restoresLastView,
--                        contextLinks: links,
-+                        primaryContextLinks: primary,
-+                        secondaryContextLinks: secondary,
-                     },
-                 },
-                 {
-@@ -528,7 +531,7 @@ describe('WorkspaceBarService', () => {
-     });
- 
-     it('lists under "More" the account pages without a tab', () => {
--        links.set([
-+        primary.set([
-             {
-                 icon: 'tv',
-                 tooltip: 'All channels',
-@@ -553,7 +556,7 @@ describe('WorkspaceBarService', () => {
-         'offers no door to the global search (Electron: %s)',
-         (isElectron) => {
-             runtime.isElectron = isElectron;
--            links.set([
-+            primary.set([
-                 {
-                     icon: 'movie',
-                     tooltip: 'Movies',
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts
-index 2e4c93c82..2373cc0cb 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts
-@@ -67,6 +67,7 @@ const SECTIONS_IN_BAR: ReadonlySet<PortalRailSection> = new Set([
-     'live',
-     'itv',
-     'all',
-+    'downloads',
- ]);
- 
- /**
-@@ -268,11 +269,10 @@ export class WorkspaceBarService {
-      * 20:42, C206 a, C215 a): the search box at the top replaces it.
-      */
-     readonly moreLinks = computed<PortalRailLink[]>(() =>
--        this.routeState
--            .contextLinks()
--            .filter(
--                (link) => !link.section || !SECTIONS_IN_BAR.has(link.section)
+         try {
+diff --git a/apps/web-e2e/src/xtream-favorites-availability.e2e.ts b/apps/web-e2e/src/xtream-favorites-availability.e2e.ts
+index 21e2def5f..641e00466 100644
+--- a/apps/web-e2e/src/xtream-favorites-availability.e2e.ts
++++ b/apps/web-e2e/src/xtream-favorites-availability.e2e.ts
+@@ -901,16 +901,6 @@ test('@xtream @collections cold shared live playback records the selected favori
+         .pop();
+     if (!rawId) throw new Error('Missing playlist ID');
+     const id = decodeURIComponent(rawId);
+-    // Favoris reads there the formats the account said: left before it said
+-    // them, the channel would be asked as a list, which this account refuses.
+-    await expect
+-        .poll(() =>
+-            page.evaluate(
+-                (id) => localStorage.getItem(`xtream-live-formats:v1:${id}`),
+-                id
 -            )
-+        [
-+            ...this.routeState.primaryContextLinks(),
-+            ...this.routeState.secondaryContextLinks(),
-+        ].filter((link) => !link.section || !SECTIONS_IN_BAR.has(link.section))
-     );
- 
-     /**
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-route-state.service.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-route-state.service.spec.ts
-index f3bc349c7..0c05f7de1 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-route-state.service.spec.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-route-state.service.spec.ts
-@@ -7,6 +7,7 @@ import { EMPTY, Subject } from 'rxjs';
- import { selectPlaylistsLoadingFlag } from '@iptvnator/m3u-state';
- import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
- import { CatalogSheetService } from '@iptvnator/portal/shared/util';
-+import { RuntimeCapabilitiesService } from '@iptvnator/services';
- import { StartupBehavior } from '@iptvnator/shared/interfaces';
- import { WorkspaceStartupPreferencesService } from '@iptvnator/workspace/shell/util';
- import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
-@@ -56,6 +57,10 @@ function setup(
-                     onTranslationChange: EMPTY,
-                 },
-             },
-+            {
-+                provide: RuntimeCapabilitiesService,
-+                useValue: { isElectron: true },
-+            },
-         ],
-     });
-     const service = TestBed.inject(WorkspaceShellRouteStateService);
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-route-state.service.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-route-state.service.ts
-index 7c9686afa..32cd6dccd 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-route-state.service.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-route-state.service.ts
-@@ -20,7 +20,10 @@ import {
-     selectAllPlaylistsMeta,
-     selectPlaylistsLoadingFlag,
- } from '@iptvnator/m3u-state';
--import { injectTranslationTick } from '@iptvnator/services';
-+import {
-+    injectTranslationTick,
-+    RuntimeCapabilitiesService,
-+} from '@iptvnator/services';
- import { StartupBehavior } from '@iptvnator/shared/interfaces';
- import {
-     parseWorkspaceShellRoute,
-@@ -40,6 +43,7 @@ export class WorkspaceShellRouteStateService {
-     );
-     private readonly translate = inject(TranslateService);
-     private readonly destroyRef = inject(DestroyRef);
-+    private readonly runtime = inject(RuntimeCapabilitiesService);
-     private readonly catalogSheet = inject(CatalogSheetService);
- 
-     private readonly languageTick = injectTranslationTick();
-@@ -150,7 +154,25 @@ export class WorkspaceShellRouteStateService {
-             this.currentContext() !== null &&
-             this.currentSection() !== null
-     );
--    readonly contextLinks = computed<PortalRailLink[]>(() => {
-+    readonly primaryContextLinks = computed<PortalRailLink[]>(() => {
-+        this.languageTick();
-+
-+        const context = this.railContext();
-+        if (!context) {
-+            return [];
-+        }
-+
-+        return translateRailLinks(
-+            buildPortalRailLinks({
-+                provider: context.provider,
-+                playlistId: context.playlistId,
-+                supportsDownloads: this.runtime.supportsDownloads,
-+                workspace: true,
-+            }).primary,
-+            (key, params) => this.translateText(key, params)
-+        );
-+    });
-+    readonly secondaryContextLinks = computed<PortalRailLink[]>(() => {
-         this.languageTick();
- 
-         const context = this.railContext();
-@@ -162,7 +184,9 @@ export class WorkspaceShellRouteStateService {
-             buildPortalRailLinks({
-                 provider: context.provider,
-                 playlistId: context.playlistId,
--            }),
-+                supportsDownloads: this.runtime.supportsDownloads,
-+                workspace: true,
-+            }).secondary.filter((link) => link.section !== 'downloads'),
-             (key, params) => this.translateText(key, params)
-         );
-     });
+-        )
+-        .toContain('["ts"]');
+     await page.goto('/workspace/global-favorites');
+     await page.evaluate((id) => {
+         const played = {

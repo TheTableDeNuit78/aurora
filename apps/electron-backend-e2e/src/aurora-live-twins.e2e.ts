@@ -148,7 +148,7 @@ test.describe('Aurora: a channel sent twice under one name (idea 3)', () => {
             const streams: { id: string; status: number }[] = [];
             page.on('response', (response) => {
                 const path = new URL(response.url()).pathname;
-                if (path.startsWith('/live/jumelles/jumelles/'))
+                if (path.startsWith('/live/ts.jumelles/jumelles/'))
                     streams.push({
                         id: path.split('/').pop()?.split('.')[0] ?? '',
                         status: response.status(),

@@ -1,72 +1,79 @@
 {
- "source": "07173c21f011c1f5de2eff3555e450500a483d3e",
+ "source": "cc89ccfa4042335ff3a86eb41e2b0bb76710f045",
  "lots": [
   "commit",
-  "fausses-secondaires.cjs",
-  "e2e-secondaires.json"
+  "fausses-essais-ts.cjs",
+  "e2e-essais-ts.json"
  ],
- "base": "ea5de0876c74a0d2da2b1138c634fa7720ce7554",
+ "base": "07173c21f011c1f5de2eff3555e450500a483d3e",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-top-bar.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/live-sidebar-collapse.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-player-server-busy.e2e.ts",
    "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-player-network-return.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-start-over.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-playing-speed.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/xtream-favorites-availability.e2e.ts",
+   "sorte": "web",
    "telephone": false
   }
  ],
- "fausses": [],
+ "fausses": [
+  {
+   "id": "occupe-sans-ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-player-server-busy.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "l'essai cherche encore l'adresse du compte sans « ts. »",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-player-server-busy.e2e.ts",
+    "de": 67,
+    "a": 70
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "libs/portal/shared/util/src/lib/navigation/portal-rail-links.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.phone-title.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-route-state.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.spec.ts"
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-portal.feature.spec.ts"
   ],
   "fausses": [
    {
-    "id": "secondaires-1",
+    "id": "essais-ts-1",
     "specs": [
-     "libs/portal/shared/util/src/lib/navigation/portal-rail-links.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-portal.feature.spec.ts"
     ],
-    "tombe": "offers no door to",
-    "dit": "« Téléchargements » revient parmi les liens du compte"
-   },
-   {
-    "id": "secondaires-2",
-    "specs": [
-     "libs/portal/shared/util/src/lib/navigation/portal-rail-links.spec.ts"
-    ],
-    "tombe": "builds Stalker links",
-    "dit": "le Direct de Stalker prend l’adresse d’Xtream"
-   },
-   {
-    "id": "secondaires-3",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts",
-     "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.phone-title.spec.ts",
-     "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-route-state.service.spec.ts",
-     "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.spec.ts",
-     "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.spec.ts"
-    ],
-    "tombe": "lists under \"More\" the account pages without a tab",
-    "dit": "« ⋯ » perd les groupes d’une playlist M3U"
+    "tombe": "stores allowed output formats from account info",
+    "dit": "les formats dits par le compte ne sont pas notés"
    }
   ],
   "formes": [
-   "libs/portal/shared/util/src/lib/navigation/portal-rail-links.spec.ts",
-   "libs/portal/shared/util/src/lib/navigation/portal-rail-links.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.phone-title.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-route-state.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-route-state.service.ts"
+   "apps/electron-backend-e2e/src/aurora-live-playing-speed.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-live-start-over.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-player-network-return.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-player-server-busy.e2e.ts",
+   "apps/web-e2e/src/xtream-favorites-availability.e2e.ts"
   ]
  }
 }

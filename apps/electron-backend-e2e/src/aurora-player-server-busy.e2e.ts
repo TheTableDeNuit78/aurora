@@ -33,7 +33,7 @@ test.describe('Aurora: the player names a busy server (idea 11)', () => {
         const page = app.mainWindow;
         const refused: number[] = [];
         page.on('response', (response) => {
-            if (new URL(response.url()).pathname.startsWith('/live/occupe/'))
+            if (new URL(response.url()).pathname.startsWith('/live/ts.occupe/'))
                 refused.push(response.status());
         });
         try {
