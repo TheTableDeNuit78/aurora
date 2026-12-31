@@ -133,25 +133,11 @@ for (const clearScope of ['none', 'source', 'global'] as const)
                         ? [watched[0], watched[watched.length - 1]]
                         : watched;
                     if (postClear) {
-                        if (clearScope === 'source') {
-                            // The page's hidden titles stay: their ids go
-                            // through the real worker, which no unit test sees.
+                        if (clearScope === 'source')
                             await window.electron.dbClearPlaylistRecentItems(
-                                source._id,
-                                [active[0].id]
+                                source._id
                             );
-                            const kept = await window.electron.dbGetRecentItems(
-                                source._id,
-                                { all: true }
-                            );
-                            if (
-                                kept.map((row) => row.id).join() !==
-                                String(active[0].id)
-                            )
-                                throw new Error(
-                                    `Expected only the kept title, got ${kept.length} rows`
-                                );
-                        } else await window.electron.dbClearRecentlyViewed();
+                        else await window.electron.dbClearRecentlyViewed();
                         for (const row of active)
                             await window.electron.dbAddRecentItem(
                                 row.id,

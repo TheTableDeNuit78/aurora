@@ -331,35 +331,28 @@ function readChildren(
     childrenOf: Map<string, BackupChild[]>,
     count: Count
 ): void {
+    const [typeField, idField] = BACKUP_KEY_FIELDS[kind];
     for (const [segment, byType] of children(tree)) {
         const own = childrenOf.get(segment) ?? [];
         childrenOf.set(segment, own);
         for (const [typeSegment, byId] of children(byType)) {
             for (const [idSegment, raw] of children(byId)) {
-                const child = childAt(kind, typeSegment, idSegment, raw);
-                if (child === null) count.damaged += 1;
-                else own.push(child);
+                const place = placeOf(raw);
+                const value =
+                    place !== null && isRecord(place.v) ? place.v : null;
+                const type = segmentText(typeSegment, value, typeField);
+                const id = segmentText(idSegment, value, idField);
+                if (
+                    place === null ||
+                    (value === null && !place.deleted) ||
+                    type === null ||
+                    id === null
+                ) {
+                    count.damaged += 1;
+                    continue;
+                }
+                own.push({ kind, type, id, at: place.at, value });
             }
         }
     }
-}
-
-/** What `<type>/<id>` holds under an account; `null`: it cannot be read. */
-export function childAt(
-    kind: BackupChildKind,
-    typeSegment: string,
-    idSegment: string,
-    raw: unknown
-): BackupChild | null {
-    const [typeField, idField] = BACKUP_KEY_FIELDS[kind];
-    const place = placeOf(raw);
-    const value = place !== null && isRecord(place.v) ? place.v : null;
-    const type = segmentText(typeSegment, value, typeField);
-    const id = segmentText(idSegment, value, idField);
-    return place === null ||
-        (value === null && !place.deleted) ||
-        type === null ||
-        id === null
-        ? null
-        : { kind, type, id, at: place.at, value };
 }

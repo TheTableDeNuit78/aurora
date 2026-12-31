@@ -8,7 +8,6 @@ import {
     CATALOG_LIST_SEARCH,
     UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
-import { SettingsStore } from '@iptvnator/services';
 import { DialogService } from '@iptvnator/ui/components';
 import { createHistoryActions, HISTORY_PILLS } from './unified-history-actions';
 
@@ -25,7 +24,7 @@ describe('createHistoryActions', () => {
         load: jest.Mock;
         loadedRequest: ReturnType<typeof signal>;
         dropContentType: jest.Mock;
-        clearHistory: jest.Mock;
+        removeRecentItemsBatch: jest.Mock;
     };
 
     function setup(
@@ -39,7 +38,7 @@ describe('createHistoryActions', () => {
             load: jest.fn().mockResolvedValue(null),
             loadedRequest: signal({ scope: 'playlist' }),
             dropContentType: jest.fn(),
-            clearHistory: jest.fn().mockResolvedValue(undefined),
+            removeRecentItemsBatch: jest.fn().mockResolvedValue(undefined),
         };
         TestBed.configureTestingModule({
             providers: [
@@ -48,10 +47,6 @@ describe('createHistoryActions', () => {
                 { provide: CATALOG_LIST_SEARCH, useValue: listSearch },
                 { provide: DialogService, useValue: dialog },
                 { provide: MatSnackBar, useValue: snackBar },
-                {
-                    provide: SettingsStore,
-                    useValue: { showFrenchContentOnly: signal(true) },
-                },
                 { provide: UnifiedCollectionDataService, useValue: data },
                 {
                     provide: TranslateService,
@@ -64,9 +59,7 @@ describe('createHistoryActions', () => {
         );
     }
 
-    // DEFAUT-HISTORIQUE-TOUT-EFFACER-EN-LAISSE-F6: only the rows the page
-    // had read left the database, a hundred at most.
-    it('empties the whole history once confirmed, in IPTVnator’s dialog, but the hidden titles', () => {
+    it('empties every shown row once confirmed, in IPTVnator’s dialog', () => {
         const rows = [row('a', 'movie'), row('b', 'live'), row('c', 'series')];
         const actions = setup(rows);
 
@@ -78,17 +71,10 @@ describe('createHistoryActions', () => {
             confirmLabel: 'WORKSPACE.HISTORY.CLEAR_ALL',
             tone: 'destructive',
         });
-        expect(data.clearHistory).not.toHaveBeenCalled();
+        expect(data.removeRecentItemsBatch).not.toHaveBeenCalled();
 
         config.onConfirm();
-        expect(data.clearHistory.mock.calls).toEqual([
-            [{ scope: 'playlist' }, expect.any(Function)],
-        ]);
-        const [, shown] = data.clearHistory.mock.calls[0];
-        const french = row('FR - Lupin (2021)', 'series');
-        expect(
-            shown([french, row('AR - Bab El Hara (2026)', 'series')])
-        ).toEqual([french]);
+        expect(data.removeRecentItemsBatch).toHaveBeenCalledWith(rows);
         expect(data.dropContentType.mock.calls.map(([kind]) => kind)).toEqual([
             'live',
             'movie',
@@ -109,7 +95,7 @@ describe('createHistoryActions', () => {
         expect(snackBar.open).not.toHaveBeenCalled();
         expect(data.load).not.toHaveBeenCalled();
 
-        data.clearHistory.mockRejectedValueOnce(
+        data.removeRecentItemsBatch.mockRejectedValueOnce(
             new Error('SQLite write failed')
         );
         await onConfirm();

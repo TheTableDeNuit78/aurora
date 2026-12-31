@@ -1,44 +1,102 @@
 {
- "source": "fc23a947dbc0afba9ffcf44e2675b1caae72a691",
+ "source": "9ac7c68ef3ea46631d26f9cc1833e8184034f7d1",
  "lots": [
   "commit",
-  "telephone-passages.test.cjs",
-  "e2e.json"
+  "actor-view.component.spec.ts",
+  "xtream-actor-route.component.spec.ts",
+  "xtream-detail-navigation.spec.ts",
+  "search-results-slots.spec.ts",
+  "apres.json"
  ],
- "base": "8a7f22f6a09db67d52a78d11c4fb66913fd5b88c",
+ "base": "55900eb93f2d62dad93f6b61ae95c18a3c046f5a",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-   "sorte": "web",
+   "e2e": "apps/electron-backend-e2e/src/aurora-actor-look.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
+   "images": [
+    "actor-asked-1280.png"
+   ],
    "machine": 1
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f6-acteur-photos.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [
+    "acteur-attend-1280.png",
+    "acteur-arrive-1280.png"
+   ],
+   "machine": 2
   }
  ],
  "fausses": [
   {
-   "id": "avant-instant",
-   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-   "sorte": "web",
+   "id": "sans-la-personne",
+   "e2e": "apps/electron-backend-e2e/src/aurora-actor-look.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
-   "machine": 2,
-   "patch": "avant-instant.patch",
-   "nom": "le code d'avant : la place d'un film avancé sur son PC attend qu'il ne touche plus à rien",
+   "machine": 3,
+   "patch": "sans-la-personne.patch",
+   "nom": "la page ne reçoit plus la personne cliquée",
    "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-    "de": 970,
-    "a": 971
+    "fichier": "apps/electron-backend-e2e/src/aurora-actor-look.e2e.ts",
+    "de": 215,
+    "a": 218
+   }
+  },
+  {
+   "id": "nom-qui-descend",
+   "e2e": "apps/electron-backend-e2e/src/aurora-actor-look.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 4,
+   "patch": "nom-qui-descend.patch",
+   "nom": "la place de la carrière n’est plus gardée : le nom descend quand TMDB répond",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-actor-look.e2e.ts",
+    "de": 269,
+    "a": 273
+   }
+  },
+  {
+   "id": "exposant-dans-la-place",
+   "e2e": "apps/electron-backend-e2e/src/aurora-actor-look.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 5,
+   "patch": "exposant-dans-la-place.patch",
+   "nom": "la place gardée porte un exposant : la photo et le nom remontent de 2 px",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-actor-look.e2e.ts",
+    "de": 269,
+    "a": 273
+   }
+  },
+  {
+   "id": "exposant-qui-pousse",
+   "e2e": "apps/electron-backend-e2e/src/aurora-actor-look.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 6,
+   "patch": "exposant-qui-pousse.patch",
+   "nom": "en français, « 2ᵉ » grandit sa ligne",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-actor-look.e2e.ts",
+    "de": 367,
+    "a": 378
    }
   }
  ],
  "petits": {
   "verts": [
-   "tools/aurora-speed/telephone-passages.test.cjs"
+   "libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-detail-navigation.spec.ts",
+   "libs/ui/shared-portals/src/lib/actor-view/actor-view.component.spec.ts"
   ],
   "fausses": [],
-  "formes": [
-   "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
-   "apps/web-e2e/src/phone-firebase.fixture.ts"
-  ]
+  "formes": []
  }
 }

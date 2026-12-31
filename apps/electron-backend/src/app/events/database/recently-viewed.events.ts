@@ -41,9 +41,8 @@ handleWorkerRequest(
 
 handleWorkerRequest(
     'DB_CLEAR_PLAYLIST_RECENT_ITEMS',
-    (playlistId: string, keep?: number[]) => ({
+    (playlistId: string) => ({
         playlistId,
-        ...(keep?.length ? { keep } : {}),
     }),
     flushDeferredHistory,
     pcActivityChanged

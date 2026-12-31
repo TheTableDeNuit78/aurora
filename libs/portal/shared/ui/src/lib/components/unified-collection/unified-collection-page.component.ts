@@ -280,7 +280,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
         mode: this.mode,
         items: this.currentTypeItems,
         typeLabelKey: this.currentTypeLabelKey,
-        request: this.mutationRequest,
+        isPlaylistScope: () => this.mutationRequest().scope === 'playlist',
         data: this.data,
         dropCurrentType: () => this.dropCurrentContentType(),
         reload: () => this.reload(),

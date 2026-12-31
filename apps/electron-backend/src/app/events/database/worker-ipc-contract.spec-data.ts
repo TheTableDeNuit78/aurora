@@ -443,11 +443,6 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         payload: { playlistId },
     },
     {
-        operation: 'DB_CLEAR_PLAYLIST_RECENT_ITEMS',
-        args: [playlistId, [13, 14]],
-        payload: { playlistId, keep: [13, 14] },
-    },
-    {
         operation: 'DB_REMOVE_RECENT_ITEM',
         args: [13, playlistId],
         payload: { contentId: 13, playlistId },

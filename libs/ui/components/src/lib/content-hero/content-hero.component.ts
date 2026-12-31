@@ -29,12 +29,12 @@ import { PosterTwins } from './poster-twins.service';
 export type ContentHeroLayout = 'stage' | 'compact';
 
 /**
- * The loading hero's shape. `default`: a title, its category's line, its
- * chips, the summary, the button row and the credits (a movie). `series`: no
- * button row (it sits under the seasons) and no credits. `plain`: a movie's,
- * for a sheet that names no category (a download, a file of the PC, Stalker).
+ * The loading hero's shape. `default`: a title, its chips, the summary, the
+ * button row and the credits (a movie). `series`: the old series sheet's
+ * head — the star under the title, no button row (it sits under the
+ * seasons) and no credits.
  */
-export type ContentHeroSkeleton = 'default' | 'series' | 'plain';
+export type ContentHeroSkeleton = 'default' | 'series';
 
 const NO_BROKEN_POSTER: ReadonlySet<string> = new Set<string>();
 

@@ -86,7 +86,6 @@ import {
         } @else {
             <app-portal-detail-shell
                 [isLoading]="true"
-                skeleton="plain"
                 [backAvailable]="false"
             />
         }

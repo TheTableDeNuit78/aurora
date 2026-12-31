@@ -1,0 +1,13 @@
+diff --git a/libs/ui/shared-portals/src/lib/actor-view/actor-view.component.html b/libs/ui/shared-portals/src/lib/actor-view/actor-view.component.html
+index 971fdff..2811cdc 100644
+--- a/libs/ui/shared-portals/src/lib/actor-view/actor-view.component.html
++++ b/libs/ui/shared-portals/src/lib/actor-view/actor-view.component.html
+@@ -95,7 +95,7 @@
+                             }
+                         }
+                     </p>
+-                } @else if (!person()) {
++                } @else if (false) {
+                     <p class="actor-view__career" aria-hidden="true">&nbsp;</p>
+                 }
+                 <h1>{{ face.name }}</h1>

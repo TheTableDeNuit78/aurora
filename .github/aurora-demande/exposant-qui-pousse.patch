@@ -1,0 +1,13 @@
+diff --git a/libs/ui/shared-portals/src/lib/actor-view/actor-view.component.scss b/libs/ui/shared-portals/src/lib/actor-view/actor-view.component.scss
+index a40e295..75437f1 100644
+--- a/libs/ui/shared-portals/src/lib/actor-view/actor-view.component.scss
++++ b/libs/ui/shared-portals/src/lib/actor-view/actor-view.component.scss
+@@ -223,7 +223,7 @@
+     // sheet's reach, and made its line 2px taller than the place kept for it.
+     // The line keeps its own height, whatever this part holds.
+     &__billing {
+-        line-height: 0;
++        line-height: inherit;
+     }
+ 
+     // Over the sheet the viewer came from.

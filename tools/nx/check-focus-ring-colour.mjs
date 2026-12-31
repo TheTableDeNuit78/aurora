@@ -53,6 +53,7 @@ function isAppRing(colour) {
 const NEUTRAL_TOKENS = new Set([
     '--app-separator',
     '--app-widget-border',
+    '--app-rail-border',
     '--app-search-border',
 ]);
 
@@ -203,10 +204,7 @@ export function indicatorColours(declaration) {
  * ring of a listed colour in a listed file is still reported.
  */
 const AURORA_RING_EXCEPTIONS = JSON.parse(
-    readFileSync(
-        new URL('./focus-ring-exceptions.json', import.meta.url),
-        'utf8'
-    )
+    readFileSync(new URL('./focus-ring-exceptions.json', import.meta.url), 'utf8')
 ).entries;
 for (const { file, value, count } of AURORA_RING_EXCEPTIONS) {
     if (!Number.isInteger(count) || count < 1) {

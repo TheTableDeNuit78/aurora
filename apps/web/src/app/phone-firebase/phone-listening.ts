@@ -1,19 +1,16 @@
 /**
  * When what his PCs and his tablet change is taken by the phone (the mobile
- * app, 5.1): while the app is on screen, `PhoneListen` hears it, and the app
- * holds it a moment later, whatever he does (`phone-take-now`; Hugo, 30 Dec
- * 2026 at 15:34: « faudrait l’avoir instant comme entre 2 pc »).
+ * app, 5.1): while the app is on screen, `PhoneListen` hears it; the service
+ * then reads again, from what was heard, at a quiet moment
+ * (`PhoneFirebaseService.takeQuietly`).
  *
- * What cannot be taken that way (an account the last reading did not know):
- * the service reads again, from what was heard, at a quiet moment
- * (`PhoneFirebaseService.takeQuietly`), seconds apart, a minute for a place in
- * a film: a PC writes it every 30 s as it plays, and each reading compares all
- * his titles.
+ * A favourite, a title watched, a category: a second later. A place in a film:
+ * a PC writes it every 30 s as it plays, and each reading compares all his
+ * titles; once a minute is enough, and the app coming back takes it at once.
  *
  * Loaded after the start, once the app is connected: the launch never waits
  * for it.
  */
-import type { Injector } from '@angular/core';
 import { LIVE_PC_FILM_EVENT } from '@iptvnator/services';
 import {
     FirebaseBackupError,
@@ -31,10 +28,8 @@ import type {
     PhoneFirebaseConnection,
 } from './phone-firebase';
 import { phoneDeviceId } from './phone-outgoing';
-import { takeNow, type PhoneNewsOf } from './phone-take-now';
 
-/** What he does goes by several changes, on several streams: taken together. */
-const NOW_MS = 200;
+/** What he does goes by several changes: one reading for them all. */
 const SOON_MS = 1_000;
 const APART_MS = 5_000;
 const PLACES_APART_MS = 60_000;
@@ -52,12 +47,7 @@ export interface PhoneListeningHost {
     readonly onSession: (session: FirebaseSession) => void;
     /** Only signing in again ends it: nothing is heard any more. */
     readonly onRefused: (error: string) => void;
-    /** Where it puts them; `reading`: a whole reading replaces its lists. */
-    readonly app: {
-        readonly injector: Injector;
-        readonly reading: () => boolean;
-    };
-    /** The rest, to take once the moment is quiet (`reading`, `kept`). */
+    /** To take now, if the moment is quiet (`reading`, `kept`). */
     readonly onNews: () => void;
 }
 
@@ -65,10 +55,6 @@ export class PhoneListening {
     private readonly listen: PhoneListen;
     /** The app is on screen: what comes is taken. */
     private on = false;
-    /** What came is taken at its end (`takeNow`). */
-    private soon: ReturnType<typeof setTimeout> | null = null;
-    /** Between two readings, for what `takeNow` left. */
-    private apart = PLACES_APART_MS;
     private timer: ReturnType<typeof setTimeout> | null = null;
     private due = 0;
     /** When the last reading ended. */
@@ -98,7 +84,7 @@ export class PhoneListening {
                 const place = branch === PHONE_BACKUP_BRANCHES.position;
                 // A film plays on one of his PCs, or just closed there.
                 if (place) window.dispatchEvent(new Event(LIVE_PC_FILM_EVENT));
-                this.takeSoon(place ? PLACES_APART_MS : APART_MS);
+                this.later(place ? PLACES_APART_MS : APART_MS);
             },
         });
     }
@@ -122,7 +108,7 @@ export class PhoneListening {
         this.on = true;
         this.listen.start();
         // Heard before they closed: they will not say it twice.
-        if (this.hasNews) this.takeSoon(APART_MS);
+        if (this.hasNews) this.later(APART_MS);
     }
 
     /** It is behind: nothing is taken any more, and they close if it stays. */
@@ -151,36 +137,7 @@ export class PhoneListening {
      */
     readingEnded(taken: boolean): void {
         this.last = Date.now();
-        this.apart = PLACES_APART_MS;
-        if (this.hasNews) this.takeSoon(taken ? APART_MS : PLACES_APART_MS);
-    }
-
-    /** @param apartMs between two readings, if one has to take it. */
-    private takeSoon(apartMs: number): void {
-        this.apart = Math.min(this.apart, apartMs);
-        if (!this.on || this.soon !== null) return;
-        this.soon = setTimeout(async () => {
-            this.soon = null;
-            if (!(await this.takesNow())) this.later(this.apart);
-        }, NOW_MS);
-    }
-
-    /** Whether nothing is left to take. */
-    private async takesNow(): Promise<boolean> {
-        const { injector } = this.host.app;
-        const taken =
-            !this.hasNews ||
-            (await takeNow(injector, () => this.news()).catch(() => false));
-        if (taken) this.apart = PLACES_APART_MS;
-        return taken;
-    }
-
-    /** `null`: he left this backup, or a reading is at work: asked again after. */
-    private news(): PhoneNewsOf | null {
-        const uid = this.host.connection()?.session.uid;
-        return uid === undefined || this.host.app.reading()
-            ? null
-            : { uid, owner: this.owner, news: this.listen.news() };
+        if (this.hasNews) this.later(taken ? APART_MS : PLACES_APART_MS);
     }
 
     private later(apartMs: number): void {
@@ -192,18 +149,15 @@ export class PhoneListening {
             clearTimeout(this.timer);
         }
         this.due = at;
-        this.timer = setTimeout(async () => {
+        this.timer = setTimeout(() => {
             this.timer = null;
-            // A reading may have been at work the first time.
-            if (!(await this.takesNow()) && this.on) this.host.onNews();
+            if (this.hasNews) this.host.onNews();
         }, at - now);
     }
 
     private forgetTimer(): void {
         this.on = false;
-        for (const timer of [this.soon, this.timer])
-            if (timer !== null) clearTimeout(timer);
-        this.soon = null;
+        if (this.timer !== null) clearTimeout(this.timer);
         this.timer = null;
     }
 

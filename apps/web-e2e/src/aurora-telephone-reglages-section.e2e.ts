@@ -936,40 +936,6 @@ test.describe('au téléphone tenu debout', () => {
             expect(octets).toBeLessThan(30_000);
         });
 
-        // Hugo, 30 déc. 2026 à 15:34 : « faudrait l’avoir instant comme entre
-        // 2 pc ».
-        await test.step('un film avancé sur son PC : sa place est là aussitôt, le doigt sur la page (DEFAUT-TELEPHONE-REPRENDRE-A-ZERO-F1)', async () => {
-            const places = () =>
-                page.evaluate((id) => {
-                    const cle = 'xtream-playback-positions';
-                    const kept = localStorage.getItem(cle) ?? '{}';
-                    const siennes: { positionSeconds: number }[] =
-                        JSON.parse(kept)[id] ?? [];
-                    return siennes.map((une) => une.positionSeconds);
-                }, compte[0]);
-            // L'instant calme qu'attend une lecture entière ne vient jamais.
-            await page.evaluate(() => {
-                setInterval(
-                    () => document.dispatchEvent(new Event('touchmove')),
-                    500
-                );
-            });
-            // read once: rien n'est gardé ici tant que son PC n'a rien dit.
-            expect(await places()).toEqual([]);
-            await firebase.says('positions', 'vod/%3101', {
-                v: {
-                    content_type: 'vod',
-                    content_xtream_id: 101,
-                    position_seconds: 641,
-                    duration_seconds: 5_400,
-                    updated_at: '2026-12-20 10:30:00',
-                },
-                at: Date.parse('2026-12-20T10:30:00Z'),
-                by: 'pc-1',
-            });
-            await expect.poll(places, { timeout: 4_000 }).toEqual([641]);
-        });
-
         // L'app rouverte, par le sommaire : toujours connectée (4.3), rien à
         // retaper pour relire ; relue, la catégorie montrée ici le reste.
         await page.goto('/workspace/settings/overview');
@@ -1059,7 +1025,6 @@ test.describe('au téléphone tenu debout', () => {
                 timeout: 30_000,
             });
         });
-
         // Rien d'autre n'y est écrit : ses gestes, et l'heure qui les date.
         const branches = firebase.writes.map((place) => place.split('/')[0]);
         expect([...new Set(branches)].sort()).toEqual(['categories', 'clock']);

@@ -24,10 +24,7 @@ import {
 } from './collection-request';
 import { injectCollectionRows } from './collection-rows';
 import { UnifiedFavoritesDataService } from './unified-favorites-data.service';
-import {
-    type ShownCollectionRows,
-    UnifiedRecentDataService,
-} from './unified-recent-data.service';
+import { UnifiedRecentDataService } from './unified-recent-data.service';
 
 /**
  * Reads and writes the rows of one unified collection (a favorites or a
@@ -408,15 +405,10 @@ export class UnifiedCollectionDataService {
         );
     }
 
-    /** The whole history of `request`, or one `kind` of it, `shown` only. */
-    clearHistory(
-        request: CollectionLoadRequest,
-        shown: ShownCollectionRows,
-        kind?: CollectionContentType
-    ): Promise<void> {
+    removeRecentItemsBatch(items: UnifiedCollectionItem[]): Promise<void> {
         return this.saved(
             'recent',
-            this.recentData.clearHistory(request, shown, kind)
+            this.recentData.removeRecentItemsBatch(items)
         );
     }
 

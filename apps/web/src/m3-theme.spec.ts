@@ -5,11 +5,15 @@ import { pathToFileURL } from 'node:url';
 
 /**
  * The colour contexts the stylesheet still draws (4 b, C38 point 8: « il faut
- * enlever »): the dark mode boundary and Aurora, the only preset the app puts
- * (C99 A). IPTVnator's light base, Cream, Mocha, Night Owl, Black OLED and
- * the settings samples left it.
+ * enlever »): html's light base, the dark mode boundary and Aurora, the only
+ * preset the app puts (C99 A). Cream, Mocha, Night Owl, Black OLED and the
+ * settings samples left it.
  */
-const DRAWN = ['dark', 'aurora'] as const;
+const DRAWN = [
+    { id: 'light', mode: 'light' },
+    { id: 'dark', mode: 'dark' },
+    { id: 'aurora', mode: 'dark' },
+] as const;
 
 // A custom property that reads another one is resolved where it is declared,
 // so a token derived from a per-theme colour has to be declared again inside
@@ -64,9 +68,12 @@ function themeContexts(theme = THEME): Record<string, string> {
             .join('\n');
 
     return Object.fromEntries(
-        DRAWN.map((id) => [
+        DRAWN.map(({ id, mode }) => [
             id,
-            declarations('html .dark-theme', `html [data-app-theme=${id}]`),
+            declarations(
+                mode === 'dark' ? 'html .dark-theme' : 'html',
+                `html [data-app-theme=${id}]`
+            ),
         ])
     );
 }
@@ -81,8 +88,6 @@ describe('the presets drawn', () => {
         expect(css).not.toMatch(/cream|mocha|night-owl|black-oled/);
         // The class of the light mode, which nothing puts any more.
         expect(css).not.toContain('light-theme');
-        // IPTVnator's light page: the body gave each of its colours again.
-        expect(css).not.toContain('--app-shell-bg: #eef0f3');
     });
 });
 
@@ -105,7 +110,7 @@ describe('theme context extraction', () => {
 describe('m3-theme watch-progress token', () => {
     it('declares --app-progress-color from the selection colour in every preset', () => {
         const contexts = themeContexts();
-        const { dark, aurora } = contexts;
+        const { light, dark } = contexts;
         const progress =
             /--app-progress-color:\s*var\(--app-selection-color\);/;
         const selection = /--app-selection-color:\s*#[0-9a-f]{6};/i;
@@ -114,7 +119,7 @@ describe('m3-theme watch-progress token', () => {
             expect(context).toMatch(selection);
             expect(context).toMatch(progress);
         }
-        expect(aurora.match(new RegExp(selection, 'gi'))?.at(-1)).not.toBe(
+        expect(light.match(selection)?.[0]).not.toBe(
             dark.match(selection)?.[0]
         );
     });
@@ -163,6 +168,7 @@ describe('m3-theme focus ring token', () => {
     const surfaces = [
         '--app-shell-bg',
         '--app-rail-bg',
+        '--app-header-bg',
         '--app-content-bg',
         '--app-widget-bg',
         '--app-widget-header-bg',
@@ -336,8 +342,16 @@ describe('theme preset text palettes', () => {
         }
     });
 
-    it('preserves the dark and Aurora surface and selection colors', () => {
+    it('preserves the light, dark and Aurora surface and selection colors', () => {
         const contexts = themeContexts();
+        expect(
+            [
+                '--app-shell-bg',
+                '--app-content-bg',
+                '--app-widget-bg',
+                '--app-selection-color',
+            ].map((name) => hexToken(contexts['light'], name))
+        ).toEqual(['#eef0f3', '#f5f6f8', '#ffffff', '#2f7bff']);
         expect(
             [
                 '--app-shell-bg',

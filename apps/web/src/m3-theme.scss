@@ -18,8 +18,6 @@ $app-font-stack: var(--app-font-family);
 
 html {
     --app-font-family: #{$app-font-stack-value};
-    --app-font-mono:
-        'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
 }
 
 $my-typography: mat.m2-define-typography-config(
@@ -136,6 +134,11 @@ html {
 
         @include palettes.dark;
     }
+}
+
+// The roles html carries, outside the body's dark mode.
+html {
+    @include palettes.light;
 }
 
 // Preset identity is separate from the compatibility light/dark mode class.

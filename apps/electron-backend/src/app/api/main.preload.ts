@@ -1034,12 +1034,8 @@ const electronApi: ElectronBridgeApi = {
             playlistId,
             backdropUrl
         ),
-    dbClearPlaylistRecentItems: (playlistId: string, keep?: number[]) =>
-        ipcRenderer.invoke(
-            'DB_CLEAR_PLAYLIST_RECENT_ITEMS',
-            playlistId,
-            ...(keep ? [keep] : [])
-        ),
+    dbClearPlaylistRecentItems: (playlistId: string) =>
+        ipcRenderer.invoke('DB_CLEAR_PLAYLIST_RECENT_ITEMS', playlistId),
     dbRemoveRecentItem: (contentId: number, playlistId: string) =>
         ipcRenderer.invoke('DB_REMOVE_RECENT_ITEM', contentId, playlistId),
     dbRemoveRecentItemsBatch: (

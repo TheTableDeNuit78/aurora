@@ -990,22 +990,16 @@ export class DatabaseService {
     }
 
     /**
-     * Clear recently viewed for a specific playlist, the history that waits
-     * for its catalog included; the rows of the `keep` content ids stay.
+     * Clear recently viewed for a specific playlist
      */
-    async clearPlaylistRecentItems(
-        playlistId: string,
-        keep: number[] = []
-    ): Promise<boolean> {
+    async clearPlaylistRecentItems(playlistId: string): Promise<boolean> {
         if (typeof this.db?.dbClearPlaylistRecentItems !== 'function') {
             return false;
         }
 
         try {
             await this.clearDeferredCatalogHistory(playlistId);
-            await (keep.length > 0
-                ? this.db.dbClearPlaylistRecentItems(playlistId, keep)
-                : this.db.dbClearPlaylistRecentItems(playlistId));
+            await this.db.dbClearPlaylistRecentItems(playlistId);
             return true;
         } catch (error) {
             console.error('Error clearing playlist recent items:', error);

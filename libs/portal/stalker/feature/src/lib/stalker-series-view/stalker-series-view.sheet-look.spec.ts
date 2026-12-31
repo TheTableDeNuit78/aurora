@@ -94,7 +94,7 @@ describe('StalkerSeriesViewComponent, the old sheet', () => {
     // pas »): the title star left the head for « ☆ Favoris » in the row.
     it('puts « Favoris » in the row under the seasons, not under the title', () => {
         expect(
-            host().querySelector('app-content-hero app-favorites-button')
+            host().querySelector('.details__title-after app-favorites-button')
         ).toBeNull();
         expect(
             host().querySelector(

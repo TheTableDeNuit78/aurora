@@ -7,7 +7,6 @@ import {
     UnifiedCollectionDataService,
 } from '@iptvnator/portal/shared/data-access';
 import { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
-import { SettingsStore } from '@iptvnator/services';
 import { ConfirmDialogData, DialogService } from '@iptvnator/ui/components';
 import { createClearCollectionAction } from './unified-collection-clear-action';
 
@@ -25,9 +24,8 @@ describe('createClearCollectionAction', () => {
     const openConfirmDialog = jest.fn();
     const data = {
         clearFavorites: jest.fn().mockResolvedValue(undefined),
-        clearHistory: jest.fn().mockResolvedValue(undefined),
+        removeRecentItemsBatch: jest.fn().mockResolvedValue(undefined),
     };
-    const request = { scope: 'playlist', playlistId: 'playlist-1' } as const;
     const dropCurrentType = jest.fn();
     const reload = jest.fn().mockResolvedValue(undefined);
     const snackBar = { open: jest.fn() };
@@ -41,10 +39,6 @@ describe('createClearCollectionAction', () => {
                 { provide: DialogService, useValue: { openConfirmDialog } },
                 { provide: MatSnackBar, useValue: snackBar },
                 {
-                    provide: SettingsStore,
-                    useValue: { showFrenchContentOnly: signal(true) },
-                },
-                {
                     provide: TranslateService,
                     useValue: { instant: (key: string) => key },
                 },
@@ -55,7 +49,7 @@ describe('createClearCollectionAction', () => {
                 mode: signal(mode),
                 items: signal(items),
                 typeLabelKey: signal('PORTALS.LIVE_TV'),
-                request: signal(request),
+                isPlaylistScope: () => true,
                 data: data as unknown as UnifiedCollectionDataService,
                 dropCurrentType,
                 reload,
@@ -83,26 +77,20 @@ describe('createClearCollectionAction', () => {
             tone: 'destructive',
         });
         expect(dropCurrentType).not.toHaveBeenCalled();
-        expect(data.clearHistory).not.toHaveBeenCalled();
+        expect(data.removeRecentItemsBatch).not.toHaveBeenCalled();
 
         lastDialog().onConfirm();
 
         expect(dropCurrentType).toHaveBeenCalledTimes(1);
-        // Every channel of the history, not only the rows on screen.
-        expect(data.clearHistory.mock.calls).toEqual([
-            [request, expect.any(Function), 'live'],
-        ]);
-        const [, shown] = data.clearHistory.mock.calls[0];
-        expect(
-            shown([recentItem, { ...recentItem, name: '|DE| Das Erste' }])
-        ).toEqual([recentItem]);
+        expect(data.removeRecentItemsBatch).toHaveBeenCalledTimes(1);
+        expect(data.removeRecentItemsBatch).toHaveBeenCalledWith([recentItem]);
         expect(data.clearFavorites).not.toHaveBeenCalled();
     });
 
     // 3R-COLLECTION-ECRITURE-RATEE-MUETTE-F6
     it.each([
         ['favorites', data.clearFavorites],
-        ['recent', data.clearHistory],
+        ['recent', data.removeRecentItemsBatch],
     ] as const)(
         'puts the %s rows back when the database refuses, and says so',
         async (mode, write) => {
@@ -127,6 +115,6 @@ describe('createClearCollectionAction', () => {
         createAction('recent', []).run();
 
         expect(openConfirmDialog).not.toHaveBeenCalled();
-        expect(data.clearHistory).not.toHaveBeenCalled();
+        expect(data.removeRecentItemsBatch).not.toHaveBeenCalled();
     });
 });

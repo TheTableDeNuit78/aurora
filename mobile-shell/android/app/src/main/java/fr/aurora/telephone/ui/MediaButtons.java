@@ -30,12 +30,8 @@ final class MediaButtons extends PhonePart {
     static final String RESUME = "fr.aurora.telephone.RESUME";
     static final long LONGEST_PAUSE_MS = 10 * 60_000;
 
-    /** Android refused to start the service: asked again after this long. */
-    private static final long AGAIN_MS = 100;
-
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable rest = this::rest;
-    private final Runnable start = this::start;
     /** The headphones just went: nothing goes on out loud. Plugged in again, nothing plays by itself. */
     private final BroadcastReceiver unplugged = new BroadcastReceiver() {
         @Override
@@ -96,17 +92,13 @@ final class MediaButtons extends PhonePart {
     }
 
     private void start() {
-        handler.removeCallbacks(start);
         if (player == null || MediaButtonsService.running()) return;
         MediaButtonsService.player = player;
         try {
             app.startService(service());
         } catch (IllegalStateException e) {
-            // Android starts nothing for an app out of sight: hidden just before, and the page is being cut; or
-            // seen again after a long sleep, and Android does not count it as seen yet. Asked once, the small
-            // window would stay without its buttons.
+            // Hidden just before: Android starts nothing for an app out of sight, and the page is being cut.
             Log.w(ShellApp.TAG, "media buttons not started: " + e.getMessage());
-            if (visible) handler.postDelayed(start, AGAIN_MS);
         }
     }
 
@@ -168,7 +160,6 @@ final class MediaButtons extends PhonePart {
     @Override
     void onStop() {
         visible = false;
-        handler.removeCallbacks(start);
         app.unregisterReceiver(unplugged);
         app.getSystemService(AudioManager.class).removeOnModeChangedListener(calls);
         if (player != null) player.hide(true);

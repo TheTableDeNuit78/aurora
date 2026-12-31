@@ -33,8 +33,6 @@ describe('UnifiedRecentDataService', () => {
     let dbService: {
         getGlobalRecentlyViewed: jest.Mock;
         getRecentItems: jest.Mock;
-        getRecentItemsOrThrow: jest.Mock;
-        clearPlaylistRecentItems: jest.Mock;
         removeRecentItem: jest.Mock;
         removeRecentItemsBatch: jest.Mock;
         addRecentItem: jest.Mock;
@@ -165,8 +163,6 @@ describe('UnifiedRecentDataService', () => {
         dbService = {
             getGlobalRecentlyViewed: jest.fn().mockResolvedValue([]),
             getRecentItems: jest.fn().mockResolvedValue([]),
-            getRecentItemsOrThrow: jest.fn().mockResolvedValue([]),
-            clearPlaylistRecentItems: jest.fn().mockResolvedValue(true),
             removeRecentItem: jest.fn().mockResolvedValue(true),
             removeRecentItemsBatch: jest.fn().mockResolvedValue(true),
             addRecentItem: jest.fn().mockResolvedValue(true),
@@ -805,123 +801,6 @@ describe('UnifiedRecentDataService', () => {
 
         await expect(service.removeRecentItem(item)).rejects.toThrow();
         await expect(service.removeRecentItemsBatch([item])).rejects.toThrow();
-    });
-
-    // DEFAUT-HISTORIQUE-TOUT-EFFACER-EN-LAISSE-F6: the page reads a hundred
-    // titles, and « Tout vider » took those alone out of the database.
-    describe('clearHistory', () => {
-        const stored = (id: number, type: string, title = `Title ${id}`) => ({
-            id,
-            xtream_id: id + 1000,
-            type,
-            title,
-            category_id: 7,
-            poster_url: '',
-            viewed_at: '2026-12-31 12:00:00',
-        });
-        /** The page's own filter (C56 B): it hides this one. */
-        const shown = (rows: readonly UnifiedCollectionItem[]) =>
-            rows.filter((row) => row.name !== 'Hidden');
-        const account = (id: string) => ({
-            _id: id,
-            title: id,
-            serverUrl: 'https://portal.example',
-        });
-
-        beforeEach(() => {
-            store.select.mockReturnValue(
-                of([account('p'), account('q'), playlistMeta])
-            );
-            const films = Array.from({ length: 150 }, (_, id) =>
-                stored(id, 'movie', id === 120 ? 'Hidden' : undefined)
-            );
-            const rows: Record<string, unknown[]> = {
-                p: [...films, stored(500, 'live')],
-                q: [stored(900, 'series')],
-            };
-            dbService.getRecentItemsOrThrow.mockImplementation(
-                async (id: string) => rows[id]
-            );
-        });
-
-        it('empties every account whole, and keeps what the page hides', async () => {
-            await service.clearHistory({ scope: 'all' }, shown);
-
-            expect(dbService.clearPlaylistRecentItems.mock.calls).toEqual([
-                ['p', [120]],
-                ['q', []],
-            ]);
-            expect(
-                playlistsService.removeFromPlaylistRecentlyViewedBatch.mock
-                    .calls
-            ).toEqual([['m3u-1', ['https://example.com/2.m3u8']]]);
-            expect(dbService.removeRecentItemsBatch).not.toHaveBeenCalled();
-        });
-
-        it('empties one kind of one account whole, the others untouched', async () => {
-            await service.clearHistory(
-                { scope: 'playlist', playlistId: 'p', portalType: 'xtream' },
-                shown,
-                'movie'
-            );
-
-            const [[batch]] = dbService.removeRecentItemsBatch.mock.calls;
-            expect(batch).toHaveLength(149);
-            expect(batch).not.toContainEqual({
-                contentId: 120,
-                playlistId: 'p',
-            });
-            expect(batch).not.toContainEqual({
-                contentId: 500,
-                playlistId: 'p',
-            });
-            expect(dbService.clearPlaylistRecentItems).not.toHaveBeenCalled();
-            expect(
-                playlistsService.removeFromPlaylistRecentlyViewedBatch
-            ).not.toHaveBeenCalled();
-        });
-
-        it('fails when the history cannot be read or emptied', async () => {
-            dbService.clearPlaylistRecentItems.mockResolvedValue(false);
-            await expect(
-                service.clearHistory({ scope: 'all' }, shown)
-            ).rejects.toThrow();
-
-            dbService.clearPlaylistRecentItems.mockClear();
-            dbService.getRecentItemsOrThrow.mockRejectedValue(
-                new Error('SQLite read failed')
-            );
-            await expect(
-                service.clearHistory({ scope: 'all' }, shown)
-            ).rejects.toThrow('SQLite read failed');
-            expect(dbService.clearPlaylistRecentItems).not.toHaveBeenCalled();
-        });
-
-        it('takes each title off the browser’s own storage without the database', async () => {
-            const storage = jest
-                .spyOn(
-                    TestBed.inject(RuntimeCapabilitiesService),
-                    'supportsPortalActivityStorage',
-                    'get'
-                )
-                .mockReturnValue(false);
-            try {
-                xtreamDataSource.getRecentItems.mockImplementation(
-                    async (id: string) =>
-                        id === 'p'
-                            ? [stored(1, 'movie'), stored(2, 'movie', 'Hidden')]
-                            : []
-                );
-                await service.clearHistory({ scope: 'all' }, shown);
-
-                expect(xtreamDataSource.removeRecentItem.mock.calls).toEqual([
-                    [{ id: 1, type: 'movie', providerId: 1001 }, 'p'],
-                ]);
-                expect(dbService.getRecentItemsOrThrow).not.toHaveBeenCalled();
-            } finally {
-                storage.mockRestore();
-            }
-        });
     });
 
     it('normalizes SQLite-style Xtream recent timestamps to ISO before exposing them', async () => {

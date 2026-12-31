@@ -1577,15 +1577,8 @@ async function executeRequest(
         }
 
         case 'DB_CLEAR_PLAYLIST_RECENT_ITEMS': {
-            const payload = message.payload as {
-                playlistId: string;
-                keep?: number[];
-            };
-            return clearPlaylistRecentItems(
-                db,
-                payload.playlistId,
-                payload.keep
-            );
+            const payload = message.payload as { playlistId: string };
+            return clearPlaylistRecentItems(db, payload.playlistId);
         }
 
         case 'DB_REMOVE_RECENT_ITEM': {
