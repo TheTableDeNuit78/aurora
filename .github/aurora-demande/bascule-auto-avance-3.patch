@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+index e2774629d..464d24034 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+@@ -426,6 +426,7 @@ export class WebPlayerCutRestart {
+     /** Cut during his pause: nothing said, his « Lecture » starts it. */
+     private hold(issue: PlaybackDiagnostic): void {
+         this.held = { issue, at: Date.now() };
++        this.deps.filmCut();
+         this.taken = false;
+         this.finish('paused');
+     }

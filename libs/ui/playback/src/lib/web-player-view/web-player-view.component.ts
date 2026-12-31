@@ -163,6 +163,8 @@ export class WebPlayerViewComponent implements OnDestroy {
     readonly playbackStarted = output<ResolvedPortalPlayback>();
     /** HTML5 starts the stopped stream again on the same URL. */
     readonly playbackReconnecting = output<void>();
+    /** A cut film is about to start again: what would follow it can be readied. */
+    readonly filmCut = output<void>();
     readonly playbackEnded = output<void>();
     readonly previousEpisodeRequested = output<void>();
     readonly nextEpisodeRequested = output<void>();
@@ -254,6 +256,7 @@ export class WebPlayerViewComponent implements OnDestroy {
         letGo: () => this.player()?.letGoOfCutFilm(),
         networkBack: () => this.networkBack(),
         giveUp: (issue) => this.recovery.showFailure(issue),
+        filmCut: () => this.filmCut.emit(),
     });
     private readonly cutRestart = this.cuts.film;
     private readonly liveReturn = this.cuts.channel;

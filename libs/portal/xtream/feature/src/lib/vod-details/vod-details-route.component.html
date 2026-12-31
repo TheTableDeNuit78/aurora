@@ -374,6 +374,7 @@
                 (sourcePinRequested)="pinSource($event)"
                 (sourceCheckRequested)="checkSource($event)"
                 (playbackFailed)="onPlaybackFailed()"
+                (filmCut)="multiSource.askNextAhead()"
                 [hearTime]="handleInlineTimeUpdate"
                 (playbackEnded)="handleInlinePlaybackEnded()"
                 (closed)="closeInlinePlayer()"

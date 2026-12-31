@@ -45,7 +45,7 @@ describe('VodMultiSourceHostService', () => {
     const autoFailover = signal(false);
     const startPlayback = jest.fn();
     const discovery = { isAvailable: true, discover: jest.fn() };
-    const resolver = { resolve: jest.fn() };
+    const resolver = { resolve: jest.fn(), askAhead: jest.fn() };
     const pins = { get: jest.fn(), set: jest.fn(), clear: jest.fn() };
     const probes = { probe: jest.fn() };
     const places = { whenFree: jest.fn() };
@@ -349,14 +349,23 @@ describe('VodMultiSourceHostService', () => {
         expect(startPlayback.mock.calls[0][2]).toBe(true);
     });
 
-    it('says whether another copy would follow a film that sends nothing', async () => {
+    it('says whether another copy would follow a film that sends nothing, and asks for its page once cut', async () => {
         await loadMovie([ALT_TWO]);
         expect(service.anotherCopyFollows()).toBe(false);
+        service.askNextAhead();
+        expect(resolver.askAhead).not.toHaveBeenCalled();
         autoFailover.set(true);
         expect(service.anotherCopyFollows()).toBe(true);
+        service.askNextAhead();
+        expect(resolver.askAhead.mock.calls).toEqual([
+            [expect.objectContaining({ id: ALT_TWO.id })],
+        ]);
+        expect(startPlayback).not.toHaveBeenCalled();
         // The other one plays, the first is spent: none is left.
         await service.failover();
         expect(service.anotherCopyFollows()).toBe(false);
+        service.askNextAhead();
+        expect(resolver.askAhead).toHaveBeenCalledTimes(1);
     });
 
     it('never visits a source twice while failing over', async () => {

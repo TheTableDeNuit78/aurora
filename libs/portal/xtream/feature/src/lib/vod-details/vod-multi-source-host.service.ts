@@ -532,6 +532,17 @@ export class VodMultiSourceHostService {
         this.controller.pickFailoverTarget() !== null;
 
     /**
+     * BASCULE-AUTO-6: a cut film is about to start again. Should it not, the
+     * copy that follows starts sooner: its page is asked now, never its
+     * stream, which would take the account's place.
+     */
+    askNextAhead(): void {
+        const next =
+            this.autoFailoverEnabled() && this.controller.pickFailoverTarget();
+        if (next) this.askAhead(next.id);
+    }
+
+    /**
      * Move to the best untried source after a playback failure. Null when
      * auto-failover is off or every source has been tried, and the caller
      * shows the honest error screen instead.

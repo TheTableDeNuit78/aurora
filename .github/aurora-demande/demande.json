@@ -1,11 +1,11 @@
 {
- "source": "70cc51e79f6c63902122e9573c8368d59a1e1276",
+ "source": "73d5aaf392c5b0db1df8c17ad3e018514daab316",
  "lots": [
   "commit",
-  "fausses-5.cjs",
-  "ecran-5.json"
+  "fausses-7.cjs",
+  "ecran-7.json"
  ],
- "base": "34bc0bda6b2a0ab291bd2b5fe94a04db4d69bed2",
+ "base": "f833f8a262f84671fa30f061caa663cb9f1c7414",
  "copie": null,
  "verts": [
   {
@@ -18,120 +18,91 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback-start.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-auto-failover.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-caption.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-playback.spec.ts",
    "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
    "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.spec.ts"
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-format.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.network-return.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.recovery.spec.ts"
   ],
   "fausses": [
    {
-    "id": "bascule-auto-pour-rien-1",
+    "id": "bascule-auto-avance-1",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts"
+    ],
+    "tombe": "owns native video events and detaches them idempotently",
+    "dit": "le lecteur fermé écoute encore le départ"
+   },
+   {
+    "id": "bascule-auto-avance-2",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts",
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.recovery.spec.ts",
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.network-return.spec.ts",
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts",
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-format.spec.ts"
+    ],
+    "tombe": "starts again at the same second once the account has a place",
+    "dit": "la coupure ne se dit pas"
+   },
+   {
+    "id": "bascule-auto-avance-3",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts",
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.recovery.spec.ts",
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.network-return.spec.ts",
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts",
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-format.spec.ts"
+    ],
+    "tombe": "says nothing; his « Lecture » asks for the place, then starts it at the same second",
+    "dit": "une coupure en pause se dit aussi"
+   },
+   {
+    "id": "bascule-auto-avance-4",
+    "specs": [
+     "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.spec.ts"
+    ],
+    "tombe": "relays the first picture with the exact playback that started",
+    "dit": "le lecteur de la fiche ne la passe pas"
+   },
+   {
+    "id": "bascule-auto-avance-5",
     "specs": [
      "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback-start.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-auto-failover.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-caption.spec.ts",
      "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-playback.spec.ts",
      "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.spec.ts"
     ],
-    "tombe": "spends no copy while the network is gone (online: false)",
-    "dit": "hors ligne, la bascule part quand même"
+    "tombe": "hands the inline player the summary and the year of the film",
+    "dit": "la fiche ne l’entend pas"
    },
    {
-    "id": "bascule-auto-pour-rien-2",
+    "id": "bascule-auto-avance-6",
     "specs": [
      "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback-start.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-auto-failover.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-caption.spec.ts",
      "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-playback.spec.ts",
      "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.spec.ts"
     ],
-    "tombe": "spends no copy while the network is gone (online: true)",
-    "dit": "en ligne, plus rien ne bascule"
-   },
-   {
-    "id": "bascule-auto-pour-rien-3",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts"
-    ],
-    "tombe": "opens no sheet for a copy that follows a failure: a free place, or no start",
-    "dit": "« Compte plein » s’ouvre tout seul"
-   },
-   {
-    "id": "bascule-auto-pour-rien-4",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts"
-    ],
-    "tombe": "opens no sheet for a copy that follows a failure: a free place, or no start",
-    "dit": "une copie qui suit ne prend plus une place libre"
-   },
-   {
-    "id": "bascule-auto-pour-rien-5",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback-start.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-auto-failover.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-caption.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-playback.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.spec.ts"
-    ],
-    "tombe": "fails over and announces it once auto-failover is enabled",
-    "dit": "la bascule ne dit pas que personne ne l’a demandée"
-   },
-   {
-    "id": "bascule-auto-pour-rien-6",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback-start.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-auto-failover.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-caption.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-playback.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.spec.ts"
-    ],
-    "tombe": "drops a start whose owner moved on while « Compte plein » asked",
-    "dit": "le départ du film ne le dit pas à « Compte plein »"
-   },
-   {
-    "id": "bascule-auto-pour-rien-7",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback-start.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-auto-failover.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-caption.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-playback.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.spec.ts"
-    ],
-    "tombe": "waits again after a manual source switch",
-    "dit": "la fiche ne le dit pas au départ"
+    "tombe": "says whether another copy would follow a film that sends nothing, and asks for its page once cut",
+    "dit": "demandée aussi quand le réglage est éteint"
    }
   ],
   "formes": [
-   "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-multi-source-ui.service.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback-start.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-auto-failover.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-caption.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html",
    "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts"
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.html",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.deps.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts"
   ]
  }
 }

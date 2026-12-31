@@ -1,301 +1,233 @@
-diff --git a/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts b/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts
-index d53f34e5e..863ac60f1 100644
---- a/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts
-@@ -231,20 +231,6 @@ describe('AccountFullCheckService (compte plein)', () => {
-         );
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts
+index 2eb0f9945..e9c9c6591 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts
+@@ -74,7 +74,6 @@ class StubPortalInlinePlayerComponent {
+     readonly sourcePinRequested = output<string>();
+     readonly sourceCheckRequested = output<string>();
+     readonly playbackFailed = output<unknown>();
+-    readonly filmCut = output<void>();
+     readonly hearTime = input<
+         ((event: { currentTime: number; duration: number }) => void) | null
+     >(null);
+@@ -751,14 +750,6 @@ describe('VodDetailsRouteComponent fallback actions', () => {
+         ).componentInstance as StubPortalInlinePlayerComponent;
+         expect(inlinePlayer.overview()).toBe('A populated description');
+         expect(inlinePlayer.year()).toBe('2025');
+-
+-        // BASCULE-AUTO-6: a cut told by the player asks for the next copy.
+-        const ask = jest.spyOn(
+-            fixture.componentInstance.multiSource,
+-            'askNextAhead'
+-        );
+-        inlinePlayer.filmCut.emit();
+-        expect(ask).toHaveBeenCalledTimes(1);
      });
  
--    it('opens no sheet for a copy that follows a failure: a free place, or no start', async () => {
--        const unasked = { still: () => true, unasked: true };
--        const full = setup(FULL, true);
--        await expect(full.service.confirmStart(ACCOUNT, unasked)).resolves.toBe(
--            false
--        );
--        expect(full.open).not.toHaveBeenCalled();
--        TestBed.resetTestingModule();
--        const free = setup({ active_cons: '0', max_connections: '1' });
--        await expect(free.service.confirmStart(ACCOUNT, unasked)).resolves.toBe(
--            true
--        );
--    });
--
-     it('names this app’s download that holds a place', async () => {
-         const { service, open } = setup(
-             { active_cons: '2', max_connections: '2' },
-diff --git a/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.ts b/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.ts
-index 9e2c735d1..f6e3ad81c 100644
---- a/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.ts
-+++ b/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.ts
-@@ -44,11 +44,6 @@ export interface StartWanted {
-     readonly still: () => boolean;
-     /** Aborted when the caller drops the start. */
-     readonly dropped?: AbortSignal;
--    /**
--     * Nobody asked for this start (another copy that follows a failure): it
--     * takes a free place, and opens no sheet when there is none.
--     */
--    readonly unasked?: boolean;
- }
- 
- /**
-@@ -314,7 +309,6 @@ export class AccountFullCheckService {
-             ({ sheet, others } = this.weigh(account, userInfo));
-         }
-         if (!sheet) return this.goes(account, userInfo, others);
--        if (wanted?.unasked) return false;
-         const ref = this.dialog.open(
-             AccountFullSheetComponent,
-             accountFullDialogConfig(sheet)
-diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-multi-source-ui.service.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-multi-source-ui.service.ts
-index 845c6c490..29eaa29b3 100644
---- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-multi-source-ui.service.ts
-+++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-multi-source-ui.service.ts
-@@ -5,7 +5,7 @@ import {
-     PORTAL_PLAYBACK_POSITIONS,
- } from '@iptvnator/portal/shared/util';
- import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
--import { NetworkStatusService, SettingsStore } from '@iptvnator/services';
-+import { SettingsStore } from '@iptvnator/services';
- import {
-     PlaybackPositionData,
-     PlayerContentInfo,
-@@ -41,7 +41,6 @@ export class VodDetailsMultiSourceUiService {
-     private readonly playbackPositions = inject(PORTAL_PLAYBACK_POSITIONS);
-     private readonly xtreamStore = inject(XtreamStore);
-     private readonly settingsStore = inject(SettingsStore);
--    private readonly network = inject(NetworkStatusService);
-     private readonly snackBar = inject(MatSnackBar);
-     private readonly translateService = inject(TranslateService);
- 
-@@ -287,11 +286,6 @@ export class VodDetailsMultiSourceUiService {
-         // The error screen is up: nothing is playing from anywhere until a
-         // source actually starts again.
-         this.playbackFailed.set(true);
--        // Offline, no copy would do better: each would only be spent. The
--        // player starts this very film again once the network is back.
--        if (!this.network.check()) {
--            return;
--        }
-         const notice = await this.multiSource.failover();
-         if (!notice) {
-             return;
-diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback-start.spec.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback-start.spec.ts
-index 06c63992e..992904fa5 100644
---- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback-start.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback-start.spec.ts
-@@ -242,11 +242,8 @@ describe('VodDetailsPlaybackService — the start handoff', () => {
-                 streamUrl: 'https://example.com/alt.mkv',
-                 title: 'Example Movie',
-             },
--            () => ownsSwitch,
--            true
-+            () => ownsSwitch
-         );
--        // A copy that follows a failure says so: no sheet for it.
--        expect(beforeStart.mock.calls[0][2].unasked).toBe(true);
-         ownsSwitch = false;
-         answer(true);
- 
-diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.ts
-index 8b090665c..317a1fe59 100644
---- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.ts
-+++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.ts
-@@ -431,13 +431,10 @@ export class VodDetailsPlaybackService {
-      * A switch is a single `.set()` on a signal the host template already
-      * renders through `@if`, so the player component and its engine survive
-      * and simply re-seek to `playback.startTime`.
--     *
--     * `unasked`: see `StartWanted`.
-      */
-     async startResolvedPlayback(
-         playback: ResolvedPortalPlayback,
--        isCurrent: () => boolean = () => true,
--        unasked?: boolean
-+        isCurrent: () => boolean = () => true
-     ): Promise<boolean> {
-         if (this.resetPending()) {
-             return false;
-@@ -457,7 +454,7 @@ export class VodDetailsPlaybackService {
-             const place = this.accountFull.beforeStart(
-                 this.xtreamStore.currentPlaylist(),
-                 playback.streamUrl,
--                { still: stands, unasked }
-+                { still: stands }
-             );
-             if (place !== true && !(await place)) {
-                 return false;
-diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-auto-failover.spec.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-auto-failover.spec.ts
-index 857cc4184..2f1bc6639 100644
---- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-auto-failover.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-auto-failover.spec.ts
-@@ -1,5 +1,4 @@
- import { ComponentFixture, TestBed } from '@angular/core/testing';
--import { NetworkStatusService } from '@iptvnator/services';
- import { EMPTY } from 'rxjs';
- import { VodDetailsRouteComponent } from './vod-details-route.component';
- import {
-@@ -102,29 +101,4 @@ describe('VodDetailsRouteComponent — auto-failover', () => {
-             expect.anything()
-         );
-     });
--
--    it.each([
--        [false, 0],
--        [true, 1],
--    ])(
--        'spends no copy while the network is gone (online: %s)',
--        async (online, asked) => {
--            jest.spyOn(
--                TestBed.inject(NetworkStatusService),
--                'check'
--            ).mockReturnValue(online);
--            const failover = jest
--                .spyOn(
--                    fixture.debugElement.injector.get(
--                        VodMultiSourceHostService
--                    ),
--                    'failover'
--                )
--                .mockResolvedValue(null);
--
--            await fixture.componentInstance.onPlaybackFailed();
--
--            expect(failover).toHaveBeenCalledTimes(asked);
--        }
--    );
- });
-diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-caption.spec.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-caption.spec.ts
-index bcc593e9d..0994f8b6e 100644
---- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-caption.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-caption.spec.ts
-@@ -1,4 +1,5 @@
- import { ComponentFixture, TestBed } from '@angular/core/testing';
-+import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
- import { VodDetailsPlaybackService } from './vod-details-playback.service';
- import { VodDetailsRouteComponent } from './vod-details-route.component';
- import {
-@@ -7,7 +8,6 @@ import {
-     resetVodDetailsRouteStubs,
-     silenceRouteLogging,
- } from './vod-details-route.harness';
--import type { VodMultiSourceBindings } from './vod-multi-source-host.service';
- 
- /**
-  * What the page CLAIMS is playing.
-@@ -159,23 +159,19 @@ describe('VodDetailsRouteComponent — source caption', () => {
-         // The exact callback `switchToSource` invokes once it has resolved a
-         // new source. Standing up the resolver here would test the host, not
-         // the route's half of the seam.
--        const start = jest.spyOn(playback, 'startResolvedPlayback');
--        const isCurrent = () => true;
-         await (
-             component.multiSource as unknown as {
--                bindings: VodMultiSourceBindings;
-+                bindings: {
-+                    startPlayback: (
-+                        playback: ResolvedPortalPlayback
-+                    ) => Promise<boolean>;
-+                };
-             }
--        ).bindings.startPlayback(
--            {
--                streamUrl: 'http://example.com/alt.mkv',
--                title: 'Example',
--                startTime: 3,
--            },
--            isCurrent,
--            true
--        );
--        // Whether somebody asked for it goes through too.
--        expect(start).toHaveBeenCalledWith(expect.anything(), isCurrent, true);
-+        ).bindings.startPlayback({
-+            streamUrl: 'http://example.com/alt.mkv',
-+            title: 'Example',
-+            startTime: 3,
-+        });
- 
-         expect(playback.inlinePlayback()?.streamUrl).toBe(
-             'http://example.com/alt.mkv'
-diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts
-index c68dd4d73..4ca1c5b5b 100644
---- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts
-+++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts
-@@ -405,11 +405,10 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
-         this.multiSource.bind({
-             // Route every switch through the same start path a normal Play
-             // uses, so the two paths cannot drift apart.
--            startPlayback: async (playback, isCurrent, unasked) => {
-+            startPlayback: async (playback, isCurrent) => {
-                 const started = await this.playback.startResolvedPlayback(
-                     playback,
--                    isCurrent,
--                    unasked
-+                    isCurrent
-                 );
-                 if (started) {
-                     // A switch mounts a DIFFERENT stream in the same host, so
+     it('binds the detail heart to the displayed metadata identity', async () => {
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html
+index d1a7cff67..913d2148d 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html
+@@ -374,7 +374,6 @@
+                 (sourcePinRequested)="pinSource($event)"
+                 (sourceCheckRequested)="checkSource($event)"
+                 (playbackFailed)="onPlaybackFailed()"
+-                (filmCut)="multiSource.askNextAhead()"
+                 [hearTime]="handleInlineTimeUpdate"
+                 (playbackEnded)="handleInlinePlaybackEnded()"
+                 (closed)="closeInlinePlayer()"
 diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.spec.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.spec.ts
-index 3847e76bc..177b9b439 100644
+index e8bbab922..3847e76bc 100644
 --- a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.spec.ts
 +++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.spec.ts
-@@ -345,8 +345,6 @@ describe('VodMultiSourceHostService', () => {
-         );
-         expect(rowFor(ALT_TWO.id)?.isActive).toBe(true);
-         expect(startPlayback).toHaveBeenCalledTimes(1);
--        // Nobody clicked it: « Compte plein » must not open for it.
--        expect(startPlayback.mock.calls[0][2]).toBe(true);
+@@ -45,7 +45,7 @@ describe('VodMultiSourceHostService', () => {
+     const autoFailover = signal(false);
+     const startPlayback = jest.fn();
+     const discovery = { isAvailable: true, discover: jest.fn() };
+-    const resolver = { resolve: jest.fn(), askAhead: jest.fn() };
++    const resolver = { resolve: jest.fn() };
+     const pins = { get: jest.fn(), set: jest.fn(), clear: jest.fn() };
+     const probes = { probe: jest.fn() };
+     const places = { whenFree: jest.fn() };
+@@ -349,23 +349,14 @@ describe('VodMultiSourceHostService', () => {
+         expect(startPlayback.mock.calls[0][2]).toBe(true);
      });
  
-     it('says whether another copy would follow a film that sends nothing', async () => {
+-    it('says whether another copy would follow a film that sends nothing, and asks for its page once cut', async () => {
++    it('says whether another copy would follow a film that sends nothing', async () => {
+         await loadMovie([ALT_TWO]);
+         expect(service.anotherCopyFollows()).toBe(false);
+-        service.askNextAhead();
+-        expect(resolver.askAhead).not.toHaveBeenCalled();
+         autoFailover.set(true);
+         expect(service.anotherCopyFollows()).toBe(true);
+-        service.askNextAhead();
+-        expect(resolver.askAhead.mock.calls).toEqual([
+-            [expect.objectContaining({ id: ALT_TWO.id })],
+-        ]);
+-        expect(startPlayback).not.toHaveBeenCalled();
+         // The other one plays, the first is spent: none is left.
+         await service.failover();
+         expect(service.anotherCopyFollows()).toBe(false);
+-        service.askNextAhead();
+-        expect(resolver.askAhead).toHaveBeenCalledTimes(1);
+     });
+ 
+     it('never visits a source twice while failing over', async () => {
 diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts
-index 2b0f50ebe..4b1120f97 100644
+index 9c7755d26..2b0f50ebe 100644
 --- a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts
 +++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts
-@@ -80,12 +80,11 @@ export interface VodMultiSourceBindings {
+@@ -531,17 +531,6 @@ export class VodMultiSourceHostService {
+         this.autoFailoverEnabled() &&
+         this.controller.pickFailoverTarget() !== null;
+ 
+-    /**
+-     * BASCULE-AUTO-6: a cut film is about to start again. Should it not, the
+-     * copy that follows starts sooner: its page is asked now, never its
+-     * stream, which would take the account's place.
+-     */
+-    askNextAhead(): void {
+-        const next =
+-            this.autoFailoverEnabled() && this.controller.pickFailoverTarget();
+-        if (next) this.askAhead(next.id);
+-    }
+-
      /**
-      * Applies a playback in the app's player. False leaves the controller
-      * on its current source. (U1: no `player` argument forces MPV or VLC
--     * any more.) `unasked`: a failover, that nobody clicked.
-+     * any more.)
-      */
-     startPlayback: (
-         playback: ResolvedPortalPlayback,
--        isCurrent: () => boolean,
--        unasked?: boolean
-+        isCurrent: () => boolean
-     ) => Promise<boolean>;
-     /** The movie on screen, or null while its identity is not yet knowable. */
-     movie: Signal<VodMultiSourceMovie | null>;
-@@ -560,7 +559,7 @@ export class VodMultiSourceHostService {
-         }
+      * Move to the best untried source after a playback failure. Null when
+      * auto-failover is off or every source has been tried, and the caller
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.html b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.html
+index e1e87967b..440b268bf 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.html
++++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.html
+@@ -126,7 +126,6 @@
+                 "
+                 (sourceCheckRequested)="sourceCheckRequested.emit($event)"
+                 (playbackFailed)="playbackFailed.emit($event)"
+-                (filmCut)="filmCut.emit()"
+                 (playbackStarted)="playbackStarted.emit($event)"
+                 [hearTime]="onTimeUpdate"
+                 (playbackEnded)="onPlaybackEnded()"
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.spec.ts b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.spec.ts
+index 0d170fa15..c57002213 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.spec.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.spec.ts
+@@ -44,7 +44,6 @@ class StubWebPlayerViewComponent {
+     // U1, with its PlaybackFallbackRequest type).
+     readonly alternativeSourceRequested = output<string>();
+     readonly playbackFailed = output<unknown>();
+-    readonly filmCut = output<void>();
+     readonly playbackStarted = output<ResolvedPortalPlayback>();
+     readonly playbackEnded = output<void>();
+     readonly previousEpisodeRequested = output<void>();
+@@ -313,10 +312,6 @@ describe('PortalInlinePlayerComponent', () => {
+             By.directive(StubWebPlayerViewComponent)
+         ).componentInstance as StubWebPlayerViewComponent;
+         webPlayer.playbackStarted.emit(playback);
+-        const cut = jest.fn();
+-        component.filmCut.subscribe(cut);
+-        webPlayer.filmCut.emit();
+-        expect(cut).toHaveBeenCalledTimes(1);
  
-         const switched = await runFailover(this.controller, (candidate) =>
--            this.switchTo(candidate, true)
-+            this.switchTo(candidate)
-         );
-         return switched ? this._lastSwitch() : null;
-     }
-@@ -602,10 +601,7 @@ export class VodMultiSourceHostService {
-         this.controller.seedResumeSeconds(seconds);
-     }
+         expect(started).toHaveLength(1);
+         expect(started[0]).toBe(playback);
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts
+index 3b1a764df..5f32f6f6f 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/portal-inline-player.component.ts
+@@ -382,8 +382,6 @@ export class PortalInlinePlayerComponent {
+     readonly alternativeSourceRequested = output<string>();
+     /** Relayed playback failure, so hosts can offer/auto-pick a source. */
+     readonly playbackFailed = output<PlaybackDiagnosticCode>();
+-    /** {@link WebPlayerViewComponent.filmCut}. */
+-    readonly filmCut = output<void>();
+     /**
+      * Relayed first picture (3R-EPISODE-ROND-DEMARRAGE-F4): the playback
+      * whose time first moved, so a host ends the start it shows on its own
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.deps.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.deps.ts
+index f2e18dd5a..df726225b 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.deps.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.deps.ts
+@@ -35,8 +35,6 @@ export interface WebPlayerCutRestartDeps {
+     readonly letGo: () => void;
+     /** Shows the failure, as if it had just come. */
+     readonly giveUp: (issue: PlaybackDiagnostic) => void;
+-    /** A try is about to start: what would follow it can be readied. */
+-    readonly filmCut: () => void;
+ }
  
--    private switchTo(
--        candidate: VodSourceCandidate,
--        unasked = false
--    ): Promise<SwitchOutcome> {
-+    private switchTo(candidate: VodSourceCandidate): Promise<SwitchOutcome> {
-         const bindings = this.bindings;
-         if (!bindings || bindings.playbackStartBlocked()) {
-             return Promise.resolve('superseded');
-@@ -619,9 +615,7 @@ export class VodMultiSourceHostService {
-             resolve: (target, options) =>
-                 this.resolver.resolve(target, options),
-             startPlayback: (playback, isCurrent) =>
--                unasked
--                    ? bindings.startPlayback(playback, isCurrent, true)
--                    : bindings.startPlayback(playback, isCurrent),
-+                bindings.startPlayback(playback, isCurrent),
-             isCurrent: () => this.isCurrentSwitch(session, attempt),
-             setPreviousSource: (id) => this._previousSourceId.set(id),
-             setNotice: (notice) => this._lastSwitch.set(notice),
+ /** The second a cut is noted at; null: the player gave none. */
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+index e2774629d..cffc343ca 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+@@ -451,7 +451,6 @@ export class WebPlayerCutRestart {
+         this.attempts += 1;
+         this.awaited = issue;
+         this.phaseState.set('waiting');
+-        this.deps.filmCut();
+         this.later(delay, (ticket) => this.tryAgain(issue, ticket));
+         return true;
+     }
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts
+index e4d34605c..8fe99dc9a 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.cut-restart.spec.ts
+@@ -50,13 +50,8 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
+     });
+ 
+     it('starts again at the same second once the account has a place', async () => {
+-        // BASCULE-AUTO-6: told at once, for its host to ready what follows.
+-        const told = jest.fn();
+-        component.filmCut.subscribe(told);
+         plays(2918);
+-        expect(told).not.toHaveBeenCalled();
+         cut();
+-        expect(told).toHaveBeenCalledTimes(1);
+         expect(shown()).toEqual({ round: true, panel: false });
+         expect(component.playbackInteractionEnabled()).toBe(false);
+         // The player knows why, and keeps the full screen.
+@@ -595,8 +590,6 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
+     // « Lecture » — the same second, never an error.
+     describe('a film cut while he had it paused', () => {
+         it('says nothing; his « Lecture » asks for the place, then starts it at the same second', async () => {
+-            const told = jest.fn();
+-            component.filmCut.subscribe(told);
+             plays(60);
+             cutInPause();
+             expect(shown()).toEqual({ round: false, panel: false });
+@@ -604,12 +597,10 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
+             expect(ends()).toEqual([['paused', null, 0]]);
+             await after(3_600_000);
+             expect(ask).not.toHaveBeenCalled();
+-            expect(told).not.toHaveBeenCalled();
+             expect(component.reloadToken()).toBe(0);
+ 
+             pressPlay();
+             expect(shown()).toEqual({ round: true, panel: false });
+-            expect(told).toHaveBeenCalledTimes(1);
+             await after(0);
+             expect(ask).toHaveBeenCalledTimes(1);
+             expect(component.reloadToken()).toBe(1);
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
+index 56798d7d0..7f1aae7a0 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
+@@ -163,8 +163,6 @@ export class WebPlayerViewComponent implements OnDestroy {
+     readonly playbackStarted = output<ResolvedPortalPlayback>();
+     /** HTML5 starts the stopped stream again on the same URL. */
+     readonly playbackReconnecting = output<void>();
+-    /** A cut film is about to start again: what would follow it can be readied. */
+-    readonly filmCut = output<void>();
+     readonly playbackEnded = output<void>();
+     readonly previousEpisodeRequested = output<void>();
+     readonly nextEpisodeRequested = output<void>();
+@@ -256,7 +254,6 @@ export class WebPlayerViewComponent implements OnDestroy {
+         letGo: () => this.player()?.letGoOfCutFilm(),
+         networkBack: () => this.networkBack(),
+         giveUp: (issue) => this.recovery.showFailure(issue),
+-        filmCut: () => this.filmCut.emit(),
+     });
+     private readonly cutRestart = this.cuts.film;
+     private readonly liveReturn = this.cuts.channel;

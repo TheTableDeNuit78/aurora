@@ -451,6 +451,7 @@ export class WebPlayerCutRestart {
         this.attempts += 1;
         this.awaited = issue;
         this.phaseState.set('waiting');
+        this.deps.filmCut();
         this.later(delay, (ticket) => this.tryAgain(issue, ticket));
         return true;
     }

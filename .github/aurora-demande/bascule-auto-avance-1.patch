@@ -1,0 +1,14 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
+index 63b9abc38..fd49729c8 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
+@@ -556,7 +556,8 @@ export class HtmlVideoElementSession {
+         this.cutWatch.destroy();
+         this.rest.woken();
+         for (const [event, listener] of this.listeners) {
+-            this.config.video.removeEventListener(event, listener);
++            if (event !== 'loadstart')
++                this.config.video.removeEventListener(event, listener);
+         }
+         this.config.video.removeEventListener(
+             'error',

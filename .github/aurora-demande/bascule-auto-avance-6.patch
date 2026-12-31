@@ -1,13 +1,13 @@
 diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts
-index 2b0f50ebe..f39594603 100644
+index 9c7755d26..1176e5be1 100644
 --- a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts
 +++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts
-@@ -560,7 +560,7 @@ export class VodMultiSourceHostService {
-         }
- 
-         const switched = await runFailover(this.controller, (candidate) =>
--            this.switchTo(candidate, true)
-+            this.switchTo(candidate)
-         );
-         return switched ? this._lastSwitch() : null;
+@@ -538,7 +538,7 @@ export class VodMultiSourceHostService {
+      */
+     askNextAhead(): void {
+         const next =
+-            this.autoFailoverEnabled() && this.controller.pickFailoverTarget();
++            this.controller.pickFailoverTarget();
+         if (next) this.askAhead(next.id);
      }
+ 

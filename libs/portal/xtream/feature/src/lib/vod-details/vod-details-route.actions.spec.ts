@@ -74,6 +74,7 @@ class StubPortalInlinePlayerComponent {
     readonly sourcePinRequested = output<string>();
     readonly sourceCheckRequested = output<string>();
     readonly playbackFailed = output<unknown>();
+    readonly filmCut = output<void>();
     readonly hearTime = input<
         ((event: { currentTime: number; duration: number }) => void) | null
     >(null);
@@ -750,6 +751,14 @@ describe('VodDetailsRouteComponent fallback actions', () => {
         ).componentInstance as StubPortalInlinePlayerComponent;
         expect(inlinePlayer.overview()).toBe('A populated description');
         expect(inlinePlayer.year()).toBe('2025');
+
+        // BASCULE-AUTO-6: a cut told by the player asks for the next copy.
+        const ask = jest.spyOn(
+            fixture.componentInstance.multiSource,
+            'askNextAhead'
+        );
+        inlinePlayer.filmCut.emit();
+        expect(ask).toHaveBeenCalledTimes(1);
     });
 
     it('binds the detail heart to the displayed metadata identity', async () => {

@@ -44,6 +44,7 @@ class StubWebPlayerViewComponent {
     // U1, with its PlaybackFallbackRequest type).
     readonly alternativeSourceRequested = output<string>();
     readonly playbackFailed = output<unknown>();
+    readonly filmCut = output<void>();
     readonly playbackStarted = output<ResolvedPortalPlayback>();
     readonly playbackEnded = output<void>();
     readonly previousEpisodeRequested = output<void>();
@@ -312,6 +313,10 @@ describe('PortalInlinePlayerComponent', () => {
             By.directive(StubWebPlayerViewComponent)
         ).componentInstance as StubWebPlayerViewComponent;
         webPlayer.playbackStarted.emit(playback);
+        const cut = jest.fn();
+        component.filmCut.subscribe(cut);
+        webPlayer.filmCut.emit();
+        expect(cut).toHaveBeenCalledTimes(1);
 
         expect(started).toHaveLength(1);
         expect(started[0]).toBe(playback);

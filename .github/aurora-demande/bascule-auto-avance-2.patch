@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+index e2774629d..cffc343ca 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+@@ -451,7 +451,6 @@ export class WebPlayerCutRestart {
+         this.attempts += 1;
+         this.awaited = issue;
+         this.phaseState.set('waiting');
+-        this.deps.filmCut();
+         this.later(delay, (ticket) => this.tryAgain(issue, ticket));
+         return true;
+     }
