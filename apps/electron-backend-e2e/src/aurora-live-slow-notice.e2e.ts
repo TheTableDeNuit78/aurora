@@ -11,7 +11,6 @@ import {
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
-import { configureLiveFormat } from './xtream-live-format.fixture';
 
 // ---------------------------------------------------------------------------
 // 3R-DIRECT-ATTENTE-MOT (Hugo, 7 Dec 2026 at 16:17: « defois ile st long le
@@ -58,7 +57,6 @@ test.describe('Aurora: a word while a channel of Direct is slow to start (3R-DIR
         try {
             await page.setViewportSize({ width: 1600, height: 900 });
             // The built-in player, its format left on « auto », as Hugo's.
-            await configureLiveFormat(page, 'html5');
             await addXtreamPortal(page, {
                 username: 'mortes',
                 password: 'mortes',

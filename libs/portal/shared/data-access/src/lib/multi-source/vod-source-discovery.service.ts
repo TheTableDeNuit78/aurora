@@ -7,7 +7,7 @@ import {
     type VodSourceCandidateRow,
 } from '@iptvnator/shared/interfaces';
 import { createLogger } from '@iptvnator/portal/shared/util';
-import { parseTitleMetadata } from './vod-source-metadata.util';
+import { listedQuality, parseTitleMetadata } from './vod-source-metadata.util';
 
 /**
  * Finds the same movie in the user's other playlists.
@@ -98,8 +98,9 @@ export class VodSourceDiscoveryService {
 }
 
 function toCandidate(row: VodSourceCandidateRow): VodSourceCandidate {
-    // Everything inferable at this point comes from the title string, so it is
-    // all `provenance: 'parsed'`. Facts arrive later, from `get_vod_info`.
+    // Everything inferable at this point comes from the title string and the
+    // names of its categories, so it is all `provenance: 'parsed'`. Facts
+    // arrive later, from `get_vod_info`.
     const parsed = parseTitleMetadata(row.title);
 
     return {
@@ -112,7 +113,7 @@ function toCandidate(row: VodSourceCandidateRow): VodSourceCandidate {
         matchConfidence: row.matchConfidence,
         year: row.year,
         posterUrl: row.posterUrl,
-        quality: parsed.quality,
+        quality: listedQuality(row.title, row.categoryNames),
         codec: parsed.codec,
         audio: parsed.audio,
         // A guess like everything else here: the language the stream's

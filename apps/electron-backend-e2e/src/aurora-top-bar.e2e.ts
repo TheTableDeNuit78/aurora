@@ -9,7 +9,7 @@ import {
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
 import type { Page } from '@playwright/test';
-import { openBarMore } from './workspace-bar.helpers';
+import { openBarMore, showM3uPlaylists } from './workspace-bar.helpers';
 
 /**
  * The narrowest desktop bar: at 640 px it turns mobile
@@ -48,13 +48,14 @@ const drawsTooltip = ([, , opacity, visibility]: MoreFrame): boolean =>
  * either —, and the page's old address opens « Sur le disque », the bar on
  * « Téléchargements ». Before any account « ⋯ » would be empty (the keyboard
  * list, always in it, left the app: 3R-ENLEVER-RACCOURCIS-ET-TOUCHES-F4), so
- * it is not drawn; an account brings « Playlists M3U » into it, at any width.
+ * it is not drawn; with one, « Playlists M3U » switched on in Settings (#3309)
+ * is in it, at any width.
  *
  * R3-bulle-plus (seen on the case captures of 30 Nov 2026 at 01:10, wide and
  * narrow): the « ⋯ » button's tooltip, « Les autres écrans », was drawn under
  * its open menu. From the frame the menu opens until it closes, no frame
- * draws the tooltip. With an account: « Playlists M3U », which comes with it,
- * lives under « ⋯ » at any width, and an empty « ⋯ » is not drawn.
+ * draws the tooltip. With « Playlists M3U » shown: it lives under « ⋯ » at any
+ * width, and an empty « ⋯ » is not drawn.
  *
  * 3B-PETITES-CHOSES, the focus after « ⋯ » (seen by the 5 on 29 Nov 2026 at
  * 09:16: « focus":"body" » once « Plus » closed, so the keyboard needed one
@@ -113,9 +114,11 @@ test('@electron @downloads no « Bibliothèque » tab is left, « ⋯ » hides i
             }
         });
 
-        // An account: « ⋯ » is drawn, « Playlists M3U » in it at any width.
+        // An account, M3U shown: « ⋯ » is drawn, « Playlists M3U » in it at
+        // any width.
         await addXtreamPortal(page);
         await waitForXtreamWorkspaceReady(page);
+        await showM3uPlaylists(page);
 
         // The window's own widths first: once a viewport is emulated
         // (NARROW_DESKTOP, below), it stays so.

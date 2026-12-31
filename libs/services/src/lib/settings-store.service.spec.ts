@@ -9,7 +9,6 @@ import {
     Settings,
     StartupBehavior,
     STORE_KEY,
-    StreamFormat,
     VideoPlayer,
 } from '@iptvnator/shared/interfaces';
 import { SettingsStore } from './settings-store.service';
@@ -347,7 +346,7 @@ describe('SettingsStore dashboard rail settings', () => {
         expect(store.language()).toBe(Language.FRENCH);
         expect(store.getSettings().coverSize).toBe('large');
         expect(store.epgUrl()).toEqual(['saved-guide']);
-        await store.updateSettings({ showDashboard: false });
+        await store.updateSettings({ showCaptions: true });
         expect(storage.set).toHaveBeenLastCalledWith(
             STORE_KEY.Settings,
             expect.objectContaining({
@@ -366,33 +365,46 @@ describe('SettingsStore dashboard rail settings', () => {
     // supprime »): Aurora is the only theme (C99 A) and nothing is drawn
     // behind the player (C181 a), so neither is a setting any more. What an
     // older version saved goes at load, and the next save writes without it.
+    // So do the options Hugo had removed on 30 Dec 2026 (#3332).
+    const GONE = {
+        playerAmbientMode: true,
+        portalConnectivityGuard: false,
+        streamFormat: 'ts',
+        showDashboard: false,
+        // « Change source by itself » is on under a new name (#3297): the form
+        // had written this « off » by itself.
+        vodAutoFailover: false,
+    };
     it.each([
         'SYSTEM_THEME',
         'LIGHT_THEME',
         'AURORA_THEME',
         'UNKNOWN_THEME',
         null,
-    ])('drops a saved theme %p and a saved ambient fill', async (theme) => {
+    ])('drops a saved theme %p and the options gone', async (theme) => {
         storedSettings = {
             theme,
-            playerAmbientMode: true,
+            ...GONE,
             coverSize: 'large',
         } as Partial<Settings>;
         const store = injector.get(SettingsStore);
         await store.loadSettings();
 
         expect(store.getSettings().coverSize).toBe('large');
-        for (const name of ['theme', 'playerAmbientMode'])
+        for (const name of ['theme', ...Object.keys(GONE)])
             expect(store.getSettings()).not.toHaveProperty(name);
+        expect(store.getSettings().autoFailover).toBe(true);
 
-        await store.updateSettings({ showCaptions: true });
+        // An « off » chosen since is written, and stays.
+        await store.updateSettings({ showCaptions: true, autoFailover: false });
 
         const written = storage.set.mock.lastCall?.[1];
         expect(written).toMatchObject({
             coverSize: 'large',
             showCaptions: true,
+            autoFailover: false,
         });
-        for (const name of ['theme', 'playerAmbientMode'])
+        for (const name of ['theme', ...Object.keys(GONE)])
             expect(written).not.toHaveProperty(name);
     });
 
@@ -506,25 +518,6 @@ describe('SettingsStore dashboard rail settings', () => {
         reconcile.mockResolvedValue(undefined);
         await store.updateSettings({ epgUrl: [] }, { retryEpgCleanup: true });
         expect(reconcile).toHaveBeenCalledTimes(2);
-    });
-
-    it('defaults portal request pauses on and persists an explicit opt-out', async () => {
-        const store = injector.get(SettingsStore);
-        expect(store.getSettings().portalConnectivityGuard).toBe(true);
-        await store.updateSettings({ portalConnectivityGuard: false });
-        expect(store.getSettings().portalConnectivityGuard).toBe(false);
-    });
-
-    it('restores a portal pause opt-out and keeps it through partial updates', async () => {
-        storedSettings = { portalConnectivityGuard: false };
-        const store = injector.get(SettingsStore);
-        await store.loadSettings();
-        await store.updateSettings({ showCaptions: true });
-        expect(store.getSettings().portalConnectivityGuard).toBe(false);
-        expect(storage.set).toHaveBeenLastCalledWith(
-            STORE_KEY.Settings,
-            expect.objectContaining({ portalConnectivityGuard: false })
-        );
     });
 
     // Hugo, 17 Nov 2026: « Français seul, coché d'office ».
@@ -694,8 +687,13 @@ describe('SettingsStore dashboard rail settings', () => {
         );
     });
 
-    it('C316 b: a backup that kept Video.js comes back as HTML5, MPV as HTML5', async () => {
+    it('C316 b: a backup that kept Video.js comes back as HTML5, MPV as HTML5; one of options gone alone changes nothing', async () => {
         const store = injector.get(SettingsStore);
+        await expect(store.applyRestoredSettings({ ...GONE })).resolves.toBe(
+            false
+        );
+        expect(storage.set).not.toHaveBeenCalled();
+
         await expect(
             store.applyRestoredSettings({
                 player: 'videojs' as unknown as VideoPlayer,
@@ -797,7 +795,6 @@ describe('SettingsStore dashboard rail settings', () => {
 
         await store.loadSettings();
 
-        expect(store.getSettings().streamFormat).toBe('auto');
         expect(store.getSettings().dashboardRails).toEqual(
             expectedDashboardRails()
         );
@@ -1079,11 +1076,9 @@ describe('SettingsStore dashboard rail settings', () => {
     it('deep-merges partial stored dashboard rail settings with enabled defaults', async () => {
         storedSettings = {
             player: VideoPlayer.Html5Player,
-            streamFormat: StreamFormat.M3u8StreamFormat,
             openStreamOnDoubleClick: false,
             language: Language.ENGLISH,
             showCaptions: false,
-            showDashboard: true,
             startupBehavior: StartupBehavior.FirstView,
             epgUrl: [],
             dashboardRails: {

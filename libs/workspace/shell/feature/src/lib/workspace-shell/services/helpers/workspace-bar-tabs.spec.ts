@@ -14,7 +14,6 @@ describe('buildWorkspaceBarTabs', () => {
     // a pas d'ecrna dedie a lui »).
     it('writes the old Aurora bar in its order, without « Guide TV »', () => {
         const tabs = buildWorkspaceBarTabs({
-            showDashboard: true,
             context: { provider: 'xtreams', playlistId: 'acc-1' },
             supportsDownloads: true,
             translate,
@@ -46,7 +45,6 @@ describe('buildWorkspaceBarTabs', () => {
 
         it('ranges every screen, « Comptes » always last', () => {
             const tabs = buildWorkspaceBarTabs({
-                showDashboard: true,
                 context: { provider: 'xtreams', playlistId: 'acc-1' },
                 supportsDownloads: true,
                 order,
@@ -65,10 +63,9 @@ describe('buildWorkspaceBarTabs', () => {
         });
 
         it('skips the screens a bar lacks, the others in their order', () => {
-            // An M3U playlist (no films, no series), no dashboard, no
-            // downloads (the browser).
+            // An M3U playlist (no films, no series), no downloads
+            // (the browser).
             const tabs = buildWorkspaceBarTabs({
-                showDashboard: false,
                 context: { provider: 'playlists', playlistId: 'm' },
                 supportsDownloads: false,
                 order,
@@ -78,12 +75,12 @@ describe('buildWorkspaceBarTabs', () => {
                 'history',
                 'live',
                 'favorites',
+                'home',
                 'accounts',
             ]);
             // Without an account: the same places (greyed screens included).
             expect(
                 buildWorkspaceBarTabs({
-                    showDashboard: true,
                     context: null,
                     supportsDownloads: true,
                     noAccount: true,
@@ -95,7 +92,6 @@ describe('buildWorkspaceBarTabs', () => {
 
         it('reads a broken order as the nearest whole one', () => {
             const tabs = buildWorkspaceBarTabs({
-                showDashboard: true,
                 context: { provider: 'xtreams', playlistId: 'acc-1' },
                 supportsDownloads: true,
                 order: ['live', 'live', 'accounts'] as never,
@@ -116,7 +112,6 @@ describe('buildWorkspaceBarTabs', () => {
 
     it('opens the IPTVnator page that does each job', () => {
         const tabs = buildWorkspaceBarTabs({
-            showDashboard: true,
             context: { provider: 'xtreams', playlistId: 'acc-1' },
             supportsDownloads: true,
             translate,
@@ -142,7 +137,6 @@ describe('buildWorkspaceBarTabs', () => {
 
     it('plays live channels where each provider does, with no guide tab for any', () => {
         const stalker = buildWorkspaceBarTabs({
-            showDashboard: true,
             context: { provider: 'stalker', playlistId: 'p' },
             supportsDownloads: true,
             translate,
@@ -155,14 +149,12 @@ describe('buildWorkspaceBarTabs', () => {
         ]);
 
         const m3u = buildWorkspaceBarTabs({
-            showDashboard: true,
             context: { provider: 'playlists', playlistId: 'm' },
             supportsDownloads: true,
             translate,
         });
         for (const provider of ['xtreams', 'stalker', 'playlists'] as const) {
             const labels = buildWorkspaceBarTabs({
-                showDashboard: true,
                 context: { provider, playlistId: 'p' },
                 supportsDownloads: true,
                 translate,
@@ -192,7 +184,6 @@ describe('buildWorkspaceBarTabs', () => {
         ] as const) {
             for (const supportsDownloads of [true, false]) {
                 const tabs = buildWorkspaceBarTabs({
-                    showDashboard: true,
                     context,
                     supportsDownloads,
                     translate,
@@ -209,13 +200,13 @@ describe('buildWorkspaceBarTabs', () => {
 
     it('keeps the account screens out without an account, and downloads out of the browser', () => {
         const tabs = buildWorkspaceBarTabs({
-            showDashboard: false,
             context: null,
             supportsDownloads: false,
             translate,
         });
 
         expect(tabs.map((tab) => tab.key)).toEqual([
+            'home',
             'favorites',
             'history',
             'accounts',
@@ -226,7 +217,6 @@ describe('buildWorkspaceBarTabs', () => {
     // and Direct greyed, Downloads alone leads somewhere, the rest hidden.
     it('greys what an account brings and keeps Downloads alone, with no account', () => {
         const tabs = buildWorkspaceBarTabs({
-            showDashboard: true,
             context: null,
             supportsDownloads: true,
             noAccount: true,
@@ -248,7 +238,6 @@ describe('buildWorkspaceBarTabs', () => {
         );
 
         const browser = buildWorkspaceBarTabs({
-            showDashboard: true,
             context: null,
             supportsDownloads: false,
             noAccount: true,
@@ -264,12 +253,10 @@ describe('buildWorkspaceBarTabs', () => {
 
     // (17) The guard: `noAccount` false or absent changes nothing.
     it.each([
-        { showDashboard: true, context: null },
+        { context: null },
         {
-            showDashboard: true,
             context: { provider: 'xtreams' as const, playlistId: 'acc-1' },
         },
-        { showDashboard: false, context: null },
     ])('draws the usual bar when noAccount is false or absent (%o)', (base) => {
         const absent = buildWorkspaceBarTabs({
             ...base,
@@ -292,13 +279,11 @@ describe('buildWorkspaceBarTabs', () => {
 // "Comptes" toujours visible, "Playlists M3U" passe sous "⋯" »).
 describe('« Comptes » ends the bar, « Playlists M3U » lives under « ⋯ »', () => {
     const avecCompte: WorkspaceBarTabsInput = {
-        showDashboard: true,
         context: { provider: 'xtreams', playlistId: 'acc-1' },
         supportsDownloads: true,
         translate,
     };
     const sansCompte: WorkspaceBarTabsInput = {
-        showDashboard: true,
         context: null,
         supportsDownloads: true,
         noAccount: true,
@@ -370,6 +355,14 @@ describe('« Comptes » ends the bar, « Playlists M3U » lives under « ⋯ »'
                 translate: (key) => key,
             }).map((t) => t.label)
         ).toEqual(['WORKSPACE.SHELL.BAR.M3U']);
+    });
+
+    it('gives « ⋯ » no « Playlists M3U » entry while M3U is hidden (#3309), the bar unchanged', () => {
+        const hidden = { ...avecCompte, showsM3u: false };
+        expect(buildWorkspaceMoreTabs(hidden)).toEqual([]);
+        expect(buildWorkspaceBarTabs(hidden)).toEqual(
+            buildWorkspaceBarTabs(avecCompte)
+        );
     });
 
     it('gives « ⋯ » no « Playlists M3U » entry before an account', () => {

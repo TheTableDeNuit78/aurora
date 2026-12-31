@@ -395,9 +395,14 @@ test('@web a live channel whose playlist is refused: for a few seconds while it 
     });
 
     await test.step('down for longer, it says so, and comes back by itself once the provider answers (IDEE-46)', async () => {
-        await page.evaluate(() =>
-            localStorage.setItem('iptvnator:preferred-language', 'fr')
-        );
+        // By Settings, as Hugo would: they were saved to show M3U (#3309),
+        // and the language saved with them wins over the start's hint.
+        await page.goto('/workspace/settings/general');
+        await page.locator('[data-test-id="select-language"]').click();
+        await page.locator('mat-option[data-test-id="fr"]').click();
+        const save = page.locator('[data-test-id="save-settings"]');
+        await save.click();
+        await expect(save).toBeHidden();
         await page.goto(listUrl);
         await m3uChannels(page).first().click();
         await expect

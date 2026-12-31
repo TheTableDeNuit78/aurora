@@ -38,7 +38,6 @@ import {
 } from './electron-test-fixtures';
 
 import {
-    configureLiveFormat,
     expectLiveFormatPlaying,
     liveChannels,
     liveFormatMock,
@@ -81,7 +80,6 @@ test.describe('Electron Sources View', () => {
             '#xtream-http-test-notice, #xtream-edit-http-test-notice, [aria-describedby*="http-test"]';
         try {
             let page = app.mainWindow;
-            await configureLiveFormat(page, 'html5', 'ts');
             await openAddPlaylistDialog(page);
             let dialog = page.getByRole('dialog');
             await dialog
@@ -89,7 +87,7 @@ test.describe('Electron Sources View', () => {
                 .click();
             await dialog.locator('#title').fill(title);
             await dialog.locator('#serverUrl').fill(liveFormatMock);
-            await dialog.locator('#username').fill('live-fallback');
+            await dialog.locator('#username').fill('ts.live-fallback');
             await dialog.locator('#password').fill('live-fallback');
             // No connection test to click, and the address stays as typed.
             await expect(
