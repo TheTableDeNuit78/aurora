@@ -1,0 +1,13 @@
+diff --git a/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.ts b/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.ts
+index 6cdff87..048f380 100644
+--- a/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.ts
++++ b/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.ts
+@@ -110,7 +110,7 @@ export class EpgItemDescriptionComponent {
+     /** The sheet of the programme beside, in this one's place, from its top. */
+     protected turnTo(beside: EpgSheetNeighbour): void {
+         this.show(beside.open());
+-        for (const part of [this.body(), this.desc()]) {
++        for (const part of [this.body()]) {
+             if (part) part.nativeElement.scrollTop = 0;
+         }
+     }

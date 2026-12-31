@@ -1,994 +1,198 @@
 diff --git a/apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts b/apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts
-index 922a9c80a..4a6ca188a 100644
+index b0f74241b..922a9c80a 100644
 --- a/apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts
 +++ b/apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts
-@@ -327,54 +327,6 @@ async function laFiche(
+@@ -327,32 +327,6 @@ async function laFiche(
      await expect(page.locator('video[data-avant-la-fiche]')).toHaveCount(1);
  }
  
--/** Ce que l'app du téléphone reçoit de « Télécharger ». */
--interface Demande {
--    readonly contentType: string;
--    readonly title: string;
--    readonly url: string;
--    readonly otherUrls?: readonly string[];
--    readonly catchup: { startTimestamp: number; stopTimestamp: number };
--}
+-/** 600 lettres : plus que la fiche n'en montre d'un coup. */
+-const LONG_RESUME = Array(5)
+-    .fill(
+-        'Dans un village de montagne que la neige coupe du monde, trois voisins que tout oppose tiennent ensemble tout un hiver.'
+-    )
+-    .join(' ');
 -
--/** L'app du téléphone autour de la page (`phone.js`) ; rend ses demandes. */
--async function dansLApp(page: Page): Promise<() => Promise<Demande[]>> {
--    await page.addInitScript(() => {
--        const demandes: unknown[] = [];
--        Object.assign(window, {
--            demandes,
--            AuroraPhone: {
--                tell: () => undefined,
--                player: true,
--                network: {
--                    state: 'internet',
--                    counted: false,
--                    abroad: false,
--                    saving: false,
--                    waits: false,
--                },
--                downloads: {
--                    downloadsGetList: async () => [],
--                    downloadsGetDefaultFolder: async () => 'phone',
--                    downloadsDiskSpace: async () => ({
--                        freeBytes: 6 * 1024 ** 3,
--                        ready: [],
--                    }),
--                    downloadsWatches: async () => undefined,
--                    onDownloadsUpdate: () => () => undefined,
--                    downloadsStart: async (demande: unknown) => {
--                        demandes.push(demande);
--                        return { success: true, id: 1 };
--                    },
--                },
--            },
+-/** Le guide du faux fournisseur, sa première émission au long résumé. */
+-async function premierResumeLong(page: Page): Promise<void> {
+-    await page.route('**/localhost:3000/xtream**', async (route) => {
+-        const demandee = new URL(route.request().url());
+-        if (demandee.searchParams.get('action') !== 'get_simple_data_table') {
+-            return route.fallback();
+-        }
+-        const url = new URL(`${MOCK_SERVER}/xtream`);
+-        demandee.searchParams.forEach((valeur, cle) => {
+-            if (cle !== 'targetId') url.searchParams.set(cle, valeur);
 -        });
+-        const response = await route.fetch({ url: url.toString() });
+-        const json = await response.json();
+-        json.payload.epg_listings[0].description =
+-            Buffer.from(LONG_RESUME).toString('base64');
+-        await route.fulfill({ response, json });
 -    });
--    return () =>
--        page.evaluate(
--            () => (window as unknown as { demandes: Demande[] }).demandes
--        );
 -}
 -
- /** Le lecteur couvre tout l'écran, barres comprises. */
- async function toutLEcran(
-     page: Page,
-@@ -638,81 +590,6 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
-             expect(Math.abs(e1.y + e1.height / 2 - milieu)).toBeLessThan(4);
-         });
+ /** Ce que l'app du téléphone reçoit de « Télécharger ». */
+ interface Demande {
+     readonly contentType: string;
+@@ -671,7 +645,6 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
+         }) => {
+             test.setTimeout(90_000);
+             await chainesQuiJouent(page);
+-            await premierResumeLong(page);
+             const demandes = await dansLApp(page);
+             await leDirect(page);
+             await jouer(page, 0);
+@@ -707,26 +680,6 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
+             await pictureForCase(page, 'tel-emission-avant');
+             expect(await boite(rangee)).toEqual(place);
  
--        // 6.5 : aucune vue du guide au téléphone. La fiche de l'émission en
--        // cours y mène à celle d'avant : revue, ou téléchargée.
--        test('dans l’app, la fiche de l’émission en cours mène à celle d’avant, sans que rien bouge sous le doigt ; « Télécharger » la demande au téléphone', async ({
--            page,
--        }) => {
--            test.setTimeout(90_000);
--            await chainesQuiJouent(page);
--            const demandes = await dansLApp(page);
--            await leDirect(page);
--            await jouer(page, 0);
--            const nom = page.locator('[data-testid="live-player-phone-now"]');
--            const fiche = page.locator('.epg-programme-dialog-panel');
--            const titre = fiche.locator('.epg-dialog__title');
--            const rangee = fiche.locator('.epg-dialog__around');
--            const vers = (cote: 'before' | 'after') =>
--                fiche.locator(`[data-testid="programme-${cote}"]`);
--            const telecharger = fiche.locator(
--                '[data-testid="download-catchup"]'
--            );
--            await expect(async () => {
--                await rangeeDuHaut(page);
--                await nom.tap({ timeout: 1_500 });
--                await expect(fiche).toBeVisible({ timeout: 1_500 });
--            }).toPass({ timeout: 15_000 });
--            await expect(titre).toHaveText(/\S/);
--            const enCours = (await titre.innerText()).trim();
--            await pictureForCase(page, 'tel-emission-en-cours');
--            await expect(telecharger).toHaveCount(0);
--
--            const nomAvant = vers('before').locator('.epg-dialog__step-name');
--            await expect(nomAvant).toHaveText(/\S/);
--            const avant = (await nomAvant.innerText()).trim();
--            // « trial » attend que la fiche ait fini de s'ouvrir.
--            await vers('before').tap({ trial: true });
--            const place = await boite(rangee);
+-            // Un long résumé défile seul : les boutons ne bougent pas non plus.
+-            const resume = fiche.locator('.epg-dialog__desc');
+-            const revoir = fiche.locator('.epg-dialog__btn--primary');
+-            const places = [await boite(telecharger), await boite(revoir)];
 -            await vers('before').tap();
--            await expect(titre).toHaveText(avant);
--            await expect(vers('after')).toContainText(enCours);
--            await expect(telecharger).toBeVisible();
--            await pictureForCase(page, 'tel-emission-avant');
--            expect(await boite(rangee)).toEqual(place);
--
--            // Couchée, la rangée reste tout entière à l'écran.
--            await page.setViewportSize(COUCHE);
--            await expect(rangee).toBeInViewport({ ratio: 1 });
--            await pictureForCase(page, 'tel-emission-avant-couche');
--            await page.setViewportSize(DEBOUT);
--
--            await telecharger.tap();
--            await expect(fiche).toHaveCount(0);
--            await expect.poll(demandes).toHaveLength(1);
--            const [demande] = await demandes();
--            expect(demande).toMatchObject({
--                contentType: 'catchup',
--                title: avant,
--            });
--            const { startTimestamp, stopTimestamp } = demande.catchup;
--            expect(stopTimestamp - startTimestamp).toBe(30 * 60);
--            expect(stopTimestamp * 1000).toBeLessThanOrEqual(Date.now());
--            expect(Date.now() - stopTimestamp * 1000).toBeLessThan(31 * 60_000);
--            // Le téléphone les essaie l'une après l'autre, la place libre.
--            const adresses = [demande.url, ...(demande.otherUrls ?? [])];
--            expect(new Set(adresses).size).toBe(3);
--            for (const adresse of adresses) {
--                expect(adresse.startsWith(MOCK_SERVER)).toBe(true);
--            }
--            // La chaîne joue encore, en grand.
--            await expect(lecteur(page)).not.toHaveClass(
--                /live-player-phone--mini/
+-            await expect(resume).toHaveText(LONG_RESUME);
+-            await pictureForCase(page, 'tel-emission-long-resume');
+-            await expect(telecharger).toBeInViewport({ ratio: 1 });
+-            await expect(revoir).toBeInViewport({ ratio: 1 });
+-            expect([await boite(telecharger), await boite(revoir)]).toEqual(
+-                places
 -            );
--            await expect(
--                page.locator('video[data-marque="chaine-0"]')
--            ).toHaveCount(1);
--        });
+-            expect(await boite(rangee)).toEqual(place);
+-            await resume.evaluate((p) => p.scrollBy(0, p.scrollHeight));
+-            expect(await resume.evaluate((p) => p.scrollTop)).toBeGreaterThan(
+-                0
+-            );
+-            await vers('after').tap();
+-            await expect(titre).toHaveText(avant);
 -
-         // DEFAUT-LISTE-CHAINES-PERDUE-AU-RETOUR (24 déc. 2026) : les chaînes
-         // revenaient en haut ; et Films ne rendait que les 50 premières.
-         test('une longue catégorie de chaînes, la dernière joue en petit ; un tour à l’Accueil, puis dans Films, « en grand » : les chaînes sont là où on les a laissées', async ({
-diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
-index fafff09e5..61f33cf3d 100644
---- a/apps/web/src/assets/i18n/en.json
-+++ b/apps/web/src/assets/i18n/en.json
-@@ -1258,9 +1258,7 @@
-             "ARCHIVE_DOWNLOAD_QUEUED": "Programme added to Downloads",
-             "ARCHIVE_DOWNLOAD_FAILED": "Could not download this programme. It may no longer be available.",
-             "ARCHIVE_DOWNLOAD_TS_ONLY": "Archive downloads currently support TS streams only.",
--            "ARCHIVE_DOWNLOAD_EXISTS": "This programme is already in Downloads.",
--            "BEFORE": "Programme before: {{title}}",
--            "AFTER": "Programme after: {{title}}"
-+            "ARCHIVE_DOWNLOAD_EXISTS": "This programme is already in Downloads."
-         },
-         "FETCH_SUCCESS": "EPG was fetched successfully",
-         "LOADING": "Loading",
+             // Couchée, la rangée reste tout entière à l'écran.
+             await page.setViewportSize(COUCHE);
+             await expect(rangee).toBeInViewport({ ratio: 1 });
 diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
-index 695b5fc1f..6b58681c9 100644
+index 199ecddb0..695b5fc1f 100644
 --- a/apps/web/src/assets/i18n/fr.json
 +++ b/apps/web/src/assets/i18n/fr.json
-@@ -1258,9 +1258,7 @@
-             "ARCHIVE_DOWNLOAD_QUEUED": "Émission ajoutée aux téléchargements",
+@@ -1259,8 +1259,8 @@
              "ARCHIVE_DOWNLOAD_FAILED": "Impossible de télécharger cette émission. Elle n’est peut-être plus disponible.",
              "ARCHIVE_DOWNLOAD_TS_ONLY": "Seuls les flux TS sont pris en charge pour le téléchargement des archives.",
--            "ARCHIVE_DOWNLOAD_EXISTS": "Cette émission figure déjà dans les téléchargements.",
--            "BEFORE": "Émission d’avant : {{title}}",
--            "AFTER": "Émission d’après : {{title}}"
-+            "ARCHIVE_DOWNLOAD_EXISTS": "Cette émission figure déjà dans les téléchargements."
+             "ARCHIVE_DOWNLOAD_EXISTS": "Cette émission figure déjà dans les téléchargements.",
+-            "BEFORE": "Émission d’avant : {{title}}",
+-            "AFTER": "Émission d’après : {{title}}"
++            "BEFORE": "Émission d’avant : {{title}}",
++            "AFTER": "Émission d’après : {{title}}"
          },
          "FETCH_SUCCESS": "L'EPG a été récupéré avec succès",
          "LOADING": "Chargement",
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
-index 207ab4cdb..f3e766ce4 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
-@@ -211,11 +211,6 @@
-             [livePlayerEpgOffset]="epgOffsetMinutes()"
-             [livePlayerArchive]="showReturnToLive()"
-             [livePlayerSegments]="catchupTimelineSegments()"
--            [livePlayerArchiveDays]="
--                archivePlaybackAvailable() ? controlledArchiveDays() : 0
--            "
--            [livePlayerArchiveDownloads]="archiveDownloadsAvailable()"
--            (livePlayerProgrammeAsked)="onProgramActivated($event)"
-             [livePlayerPhoneOff]="guide.isOpen()"
-             (livePlayerClosed)="stopInlinePlayback()"
-             [attr.data-player-shortcuts-suspended]="guide.isOpen() ? '' : null"
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
-index fc617cfee..244ae82f8 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
-@@ -821,7 +821,6 @@ export class LiveStreamLayoutComponent
-             play: (program, channel) => void this.playCatchup(program, channel),
-             ahead: this.replayAhead,
-             backToLive: () => this.returnToLivePlayback(),
--            alone: () => this.phonePlayer(),
-         });
-         // Back from Films by the mini: the store's selection is Direct's
-         // again, before the tiles look whether they start over.
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.spec.ts
-index a711c84dd..48d2c9b90 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.spec.ts
-@@ -49,7 +49,6 @@ describe('XtreamLiveStartOver (idea 17)', () => {
-     const ahead = jest.fn();
-     const backToLive = jest.fn();
-     let host: XtreamLiveStartOver;
--    let source: XtreamLiveStartOverSource;
- 
-     beforeEach(() => {
-         jest.spyOn(Date, 'now').mockReturnValue(NOW_MS);
-@@ -62,7 +61,7 @@ describe('XtreamLiveStartOver (idea 17)', () => {
-         ahead.mockClear();
-         backToLive.mockClear();
-         host = new XtreamLiveStartOver();
--        source = {
-+        const source: XtreamLiveStartOverSource = {
-             liveChannel,
-             programOnAir,
-             archiveProgram,
-@@ -174,13 +173,5 @@ describe('XtreamLiveStartOver (idea 17)', () => {
-         expect(host.replaying()).toBe(false);
-         host.backToLive();
-         expect(backToLive).not.toHaveBeenCalled();
--
--        // On a phone, nothing else goes back to the broadcast (6.5).
--        host.bind({ ...source, alone: () => true });
--        expect(host.replaying()).toBe(true);
--        host.backToLive();
--        expect(backToLive).toHaveBeenCalledTimes(1);
--        archiveProgram.set(null);
--        expect(host.replaying()).toBe(false);
-     });
- });
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.ts
-index 1f049a8e1..7974697eb 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.ts
-@@ -33,11 +33,6 @@ export interface XtreamLiveStartOverSource {
-     readonly ahead: XtreamReplayAhead;
-     /** Direct's « Retour au direct ». */
-     readonly backToLive: () => void;
--    /**
--     * Nothing else on screen goes back to the broadcast (a phone, without the
--     * PC's ribbon): the corner does, from any programme (the mobile app, 6.5).
--     */
--    readonly alone?: () => boolean;
- }
- 
- /**
-@@ -78,7 +73,6 @@ export class XtreamLiveStartOver implements PlayerStartOverHost {
-         const source = this.source();
-         const program = source?.archiveProgram() ?? null;
-         if (!source || !program) return false;
--        if (source.alone?.()) return true;
-         if (this.judged?.program !== program) {
-             const now = epgProviderClockMs(Date.now(), source.offsetMinutes());
-             const start = getProgramTimestampSeconds(
 diff --git a/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.html b/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.html
-index bbf9ab78f..dd4cb3312 100644
+index 2f33297a8..bbf9ab78f 100644
 --- a/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.html
 +++ b/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.html
-@@ -1,9 +1,5 @@
--<div
--    class="epg-dialog"
--    [class.epg-dialog--around]="dialogData.before || dialogData.after"
-->
-+<div class="epg-dialog">
-     <div
--        #body
-         class="epg-dialog__body"
-         tabindex="0"
-         role="region"
-@@ -35,13 +31,7 @@
-             }
-         </div>
+@@ -73,7 +73,7 @@
+         }
  
--        <h2
--            mat-dialog-title
--            class="epg-dialog__title"
--            [attr.aria-live]="
--                dialogData.before || dialogData.after ? 'polite' : null
--            "
--        >
-+        <h2 mat-dialog-title class="epg-dialog__title">
-             {{ epgProgram.title }}
-         </h2>
+         @if (epgProgram.desc) {
+-            <p #desc class="epg-dialog__desc">{{ epgProgram.desc }}</p>
++            <p class="epg-dialog__desc">{{ epgProgram.desc }}</p>
+         }
  
-@@ -170,54 +160,4 @@
-             }
-         </div>
-     </div>
--    @if (dialogData.before || dialogData.after) {
--        <!-- A phone has no view of the guide: the channel's programmes go by
--             here, one by one, under a thumb that never has to move. -->
--        <div class="epg-dialog__around">
--            @if (dialogData.before; as before) {
--                <button
--                    type="button"
--                    class="epg-dialog__step epg-dialog__step--before"
--                    data-testid="programme-before"
--                    [attr.aria-label]="
--                        'EPG.PROGRAM_DIALOG.BEFORE'
--                            | translate: { title: before.title }
--                    "
--                    (click)="turnTo(before)"
--                >
--                    <mat-icon svgIcon="chevron_left" />
--                    <span class="epg-dialog__step-words">
--                        <span class="epg-dialog__step-time">{{
--                            before.startMs | date: 'HH:mm'
--                        }}</span>
--                        <span class="epg-dialog__step-name">{{
--                            before.title
--                        }}</span>
--                    </span>
--                </button>
--            }
--            @if (dialogData.after; as after) {
--                <button
--                    type="button"
--                    class="epg-dialog__step epg-dialog__step--after"
--                    data-testid="programme-after"
--                    [attr.aria-label]="
--                        'EPG.PROGRAM_DIALOG.AFTER'
--                            | translate: { title: after.title }
--                    "
--                    (click)="turnTo(after)"
--                >
--                    <span class="epg-dialog__step-words">
--                        <span class="epg-dialog__step-time">{{
--                            after.startMs | date: 'HH:mm'
--                        }}</span>
--                        <span class="epg-dialog__step-name">{{
--                            after.title
--                        }}</span>
--                    </span>
--                    <mat-icon svgIcon="chevron_right" />
--                </button>
--            }
--        </div>
--    }
- </div>
+         @if (
 diff --git a/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.scss b/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.scss
-index 9031fb540..a31992fae 100644
+index 26f2243d9..9031fb540 100644
 --- a/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.scss
 +++ b/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.scss
-@@ -156,96 +156,6 @@ $second-ink: var(--app-body-color, #{$text-secondary});
-     @include controls.button-primary;
- }
+@@ -160,7 +160,7 @@ $second-ink: var(--app-body-color, #{$text-secondary});
+ // that keeps its size whatever the programme says: neither they nor the
+ // actions move from one to the next.
+ .epg-dialog--around {
+-    height: 600px;
++    height: 460px;
  
--// The programmes on either side (the mobile app, 6.5), at the foot of a sheet
--// that keeps its size whatever the programme says: neither they nor the
--// actions move from one to the next.
--.epg-dialog--around {
--    height: 460px;
+     .epg-dialog__body {
+         display: flex;
+@@ -172,35 +172,10 @@ $second-ink: var(--app-body-color, #{$text-secondary});
+         }
+     }
+ 
+-    .epg-dialog__archive,
+     .epg-dialog__actions {
+         margin-top: auto;
+-    }
 -
--    .epg-dialog__body {
--        display: flex;
--        flex: 1 1 auto;
--        flex-direction: column;
+-    .epg-dialog__archive {
+-        padding-top: 16px;
 -
--        > * {
--            flex: none;
+-        ~ .epg-dialog__actions {
+-            margin-top: 0;
 -        }
 -    }
 -
 -    .epg-dialog__actions {
--        margin-top: auto;
--        padding-top: 18px;
+         padding-top: 18px;
+     }
+-
+-    // Upright, a long summary scrolls alone, above actions always in sight;
+-    // the fade says there is more, over the padding once all is read. On its
+-    // side, a phone has no room for that: the whole sheet scrolls.
+-    @media (min-height: 481px) {
+-        .epg-dialog__body > .epg-dialog__desc {
+-            flex: 1 1 0;
+-            min-height: 84px;
+-            overflow-y: auto;
+-            padding-bottom: 20px;
+-            mask-image: linear-gradient(#000 calc(100% - 20px), transparent);
+-        }
 -    }
--}
--
--.epg-dialog__around {
--    display: grid;
--    flex: none;
--    grid-template-columns: repeat(2, minmax(0, 1fr));
--    gap: 8px;
--    padding: 8px;
--    border-top: 1px solid var(--app-dialog-edge, #{$line-strong});
--}
--
--.epg-dialog__step {
--    display: flex;
--    align-items: center;
--    gap: 6px;
--    min-width: 0;
--    min-height: 52px;
--    margin: 0;
--    padding: 6px 8px;
--    border: 0;
--    border-radius: 9px;
--    background: none;
--    color: $text-primary;
--    font: inherit;
--    text-align: start;
--    cursor: pointer;
--
--    &:active {
--        background: $surface-2;
--    }
--
--    &:focus-visible {
--        outline: 2px solid var(--app-focus-ring);
--        outline-offset: -2px;
--    }
--
--    mat-icon {
--        flex: none;
--        width: 20px;
--        height: 20px;
--        font-size: 20px;
--    }
--}
--
--.epg-dialog__step--after {
--    grid-column: 2;
--    justify-content: flex-end;
--    text-align: end;
--}
--
--.epg-dialog__step-words {
--    display: grid;
--    min-width: 0;
--}
--
--.epg-dialog__step-time {
--    color: $second-ink;
--    font-size: 12px;
--    font-variant-numeric: tabular-nums;
--    line-height: 1.35;
--}
--
--.epg-dialog__step-name {
--    overflow: hidden;
--    font-size: 14px;
--    line-height: 1.35;
--    text-overflow: ellipsis;
--    white-space: nowrap;
--}
--
- // Phone breakpoint: the viewport caps the dialog, so actions stack one per
- // row at full width, in DOM order (dismiss above the primary). A long
- // translated label wraps inside its button instead of being clipped.
+ }
+ 
+ .epg-dialog__around {
 diff --git a/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.spec.ts b/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.spec.ts
-index 64280cae0..caab99447 100644
+index 8be857b84..64280cae0 100644
 --- a/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.spec.ts
 +++ b/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.spec.ts
-@@ -10,10 +10,7 @@ import { TranslateModule } from '@ngx-translate/core';
- import { MockModule } from 'ng-mocks';
- import { SettingsStore } from '@iptvnator/services';
- import { EpgProgram } from '@iptvnator/shared/interfaces';
--import {
--    EpgItemDescriptionComponent,
--    type EpgItemDialogData,
--} from './epg-item-description.component';
-+import { EpgItemDescriptionComponent } from './epg-item-description.component';
+@@ -325,18 +325,11 @@ describe('EpgItemDescriptionComponent', () => {
+         ]);
+         expect(words('[data-testid="download-catchup"]')).toEqual([]);
  
- describe('EpgItemDescriptionComponent', () => {
-     let component: EpgItemDescriptionComponent;
-@@ -272,82 +269,6 @@ describe('EpgItemDescriptionComponent', () => {
-         expect(startOver()).toBeNull();
-     });
- 
--    // The mobile app, 6.5: a phone has no view of the guide. Its player's sheet
--    // goes from one programme to the next, and stays the same sheet.
--    it('goes to the programme before, then back, when its host gives them; the PC has none', () => {
--        const root: HTMLElement = fixture.nativeElement;
--        const words = (selector: string) =>
--            Array.from(root.querySelectorAll(selector), (element) =>
--                (element.textContent ?? '').replace(/\s+/g, ' ').trim()
--            );
--        const go = (side: 'before' | 'after') => {
--            root.querySelector<HTMLElement>(
--                `[data-testid="programme-${side}"]`
--            )?.click();
--            fixture.detectChanges();
--        };
--        expect(words('.epg-dialog__step')).toEqual([]);
--        expect(root.querySelector('.epg-dialog--around')).toBeNull();
--
--        // The provider's hours; the sheet's own are an hour later.
--        const at = (hour: number) => new Date(2026, 11, 23, hour);
--        const programme = (
--            title: string,
--            hour: number,
--            rest: Partial<EpgItemDialogData>
--        ): EpgItemDialogData => ({
--            ...{ channel: '', category: null, title, desc: `${title}.` },
--            start: at(hour).toISOString(),
--            stop: at(hour + 1).toISOString(),
--            ...rest,
--        });
--        const game: EpgItemDialogData = programme('Jeu', 18, {
--            primaryAction: 'timeshift',
--            archiveDownloadAvailable: true,
--            after: {
--                title: 'Journal',
--                startMs: at(20).getTime(),
--                open: () => programme('Journal', 19, {}),
--            },
--        });
--        Object.assign(component.dialogData, {
--            before: {
--                title: 'Jeu',
--                startMs: at(19).getTime(),
--                open: () => game,
--            },
--        });
--        fixture.debugElement.injector.get(ChangeDetectorRef).markForCheck();
--        fixture.detectChanges();
--        expect(words('.epg-dialog__step-words > span')).toEqual([
--            '19:00',
--            'Jeu',
--        ]);
--        expect(words('[data-testid="download-catchup"]')).toEqual([]);
--
--        const body = root.querySelector<HTMLElement>('.epg-dialog__body');
--        if (body) body.scrollTop = 40;
--        go('before');
--        expect(root.querySelector('.epg-dialog__body')).toBe(body);
--        expect(body?.scrollTop).toBe(0);
--        expect(words('.epg-dialog__title')).toEqual(['Jeu']);
--        expect(words('.epg-dialog__desc')).toEqual(['Jeu.']);
--        expect(words('.epg-dialog__meta > span')).toContain('19:00 – 20:00');
--        expect(words('[data-testid="download-catchup"]')).toHaveLength(1);
--        expect(words('.epg-dialog__btn--primary')).toEqual([
--            'EPG.TIMELINE.WATCH_FROM_START',
--        ]);
--        expect(words('.epg-dialog__step-words > span')).toEqual([
--            '20:00',
--            'Journal',
--        ]);
--
--        go('after');
--        expect(words('.epg-dialog__title')).toEqual(['Journal']);
--        expect(words('.epg-dialog__btn--primary')).toEqual([]);
--        expect(words('.epg-dialog__step')).toEqual([]);
--    });
--
-     it('applies the stored EPG display offset to the dialog timestamps', () => {
-         const start = Date.parse('2026-04-05T11:30:00.000Z');
-         const stop = Date.parse('2026-04-05T12:30:00.000Z');
+-        // Upright the summary scrolls, on its side the whole sheet.
+-        for (const scrolled of ['.epg-dialog__body', '.epg-dialog__desc']) {
+-            const part = root.querySelector<HTMLElement>(scrolled);
+-            if (part) part.scrollTop = 40;
+-        }
+-        const [body, desc] = ['.epg-dialog__body', '.epg-dialog__desc'].map(
+-            (selector) => root.querySelector(selector)
+-        );
++        const body = root.querySelector<HTMLElement>('.epg-dialog__body');
++        if (body) body.scrollTop = 40;
+         go('before');
+         expect(root.querySelector('.epg-dialog__body')).toBe(body);
+-        expect(root.querySelector('.epg-dialog__desc')).toBe(desc);
+-        expect([body?.scrollTop, desc?.scrollTop]).toEqual([0, 0]);
++        expect(body?.scrollTop).toBe(0);
+         expect(words('.epg-dialog__title')).toEqual(['Jeu']);
+         expect(words('.epg-dialog__desc')).toEqual(['Jeu.']);
+         expect(words('.epg-dialog__meta > span')).toContain('19:00 – 20:00');
 diff --git a/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.ts b/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.ts
-index 1bde8db51..e3d8a1170 100644
+index 6cdff87e8..1bde8db51 100644
 --- a/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.ts
 +++ b/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.ts
-@@ -2,10 +2,8 @@ import { DatePipe } from '@angular/common';
- import {
-     Component,
-     computed,
--    ElementRef,
-     inject,
-     ChangeDetectionStrategy,
--    viewChild,
- } from '@angular/core';
- import { MatIcon } from '@angular/material/icon';
- import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
-@@ -27,18 +25,6 @@ export type EpgItemDialogAction =
-  */
- export type EpgGuideDialogAction = EpgItemDialogAction | 'start-over';
- 
--/**
-- * The programme before or after the one shown, for a host without any view of
-- * the guide (a phone: the mobile app, 6.5). Touched, its own sheet takes this
-- * one's place: the dialog stays, and answers for the programme shown last.
-- */
--export interface EpgSheetNeighbour {
--    readonly title: string;
--    /** In display time, the guide's offset applied. */
--    readonly startMs: number;
--    readonly open: () => EpgItemDialogData;
--}
--
- export type EpgItemDialogData = EpgProgram & {
-     /** Host can resolve an archive URL without starting playback. */
-     archiveUrlAvailable?: boolean;
-@@ -62,9 +48,6 @@ export type EpgItemDialogData = EpgProgram & {
-      * (`EpgGuideCatchUp.ahead`); only the guide sets it.
-      */
-     ahead?: (event: PointerEvent) => void;
--    /** The programmes on either side; only a phone's player sets them. */
--    before?: EpgSheetNeighbour | null;
--    after?: EpgSheetNeighbour | null;
- };
- 
- @Component({
-@@ -79,9 +62,8 @@ export class EpgItemDescriptionComponent {
-     private readonly translate = inject(TranslateService);
+@@ -80,7 +80,6 @@ export class EpgItemDescriptionComponent {
      private readonly settingsStore = inject(SettingsStore);
      private readonly languageTick = injectTranslationTick();
--    private readonly body = viewChild.required<ElementRef<HTMLElement>>('body');
+     private readonly body = viewChild.required<ElementRef<HTMLElement>>('body');
+-    private readonly desc = viewChild<ElementRef<HTMLElement>>('desc');
  
--    epgProgram: EpgProgram = this.dialogData;
-+    epgProgram: EpgProgram;
+     epgProgram: EpgProgram = this.dialogData;
      channelName: string | null = null;
-     channelLogo: string | null = null;
-     /** Set when the logo image fails to load: it leaves the line. */
-@@ -103,18 +85,7 @@ export class EpgItemDescriptionComponent {
-     });
- 
-     constructor() {
--        this.show(this.dialogData);
--    }
--
--    /** The sheet of the programme beside, in this one's place, from its top. */
--    protected turnTo(beside: EpgSheetNeighbour): void {
--        this.show(beside.open());
--        this.body().nativeElement.scrollTop = 0;
--    }
--
--    private show(data: EpgItemDialogData): void {
--        this.dialogData = data;
--        this.epgProgram = data;
-+        this.epgProgram = this.dialogData;
-         // Check multiple possible field names for channel name
-         this.channelName =
-             this.dialogData.channelName ||
-diff --git a/libs/ui/playback/src/lib/live-player-phone/live-player-desktop.ts b/libs/ui/playback/src/lib/live-player-phone/live-player-desktop.ts
-index 4dea4f3ee..c45fcf5c3 100644
---- a/libs/ui/playback/src/lib/live-player-phone/live-player-desktop.ts
-+++ b/libs/ui/playback/src/lib/live-player-phone/live-player-desktop.ts
-@@ -54,7 +54,6 @@ export function programmeAfter(
-         const shown = programmeOnClock(programme, offsetMinutes);
-         if (
-             shown &&
--            shown.startMs > onAir.startMs &&
-             shown.startMs >= onAir.stopMs - OVERLAP_MS &&
-             (!next || shown.startMs < next.startMs)
-         ) {
-@@ -64,39 +63,6 @@ export function programmeAfter(
-     return next;
- }
- 
--/** The one before `shown`, as `programmeAfter` gives the one after. */
--export function programmeBefore(
--    schedule: readonly LivePlayerProgramme[],
--    shown: PlayerLiveProgramme,
--    offsetMinutes: number
--): PlayerLiveProgramme | null {
--    let before: PlayerLiveProgramme | null = null;
--    for (const programme of schedule) {
--        const told = programmeOnClock(programme, offsetMinutes);
--        if (
--            told &&
--            told.startMs < shown.startMs &&
--            told.stopMs <= shown.startMs + OVERLAP_MS &&
--            (!before || told.startMs > before.startMs)
--        ) {
--            before = told;
+@@ -110,9 +109,7 @@ export class EpgItemDescriptionComponent {
+     /** The sheet of the programme beside, in this one's place, from its top. */
+     protected turnTo(beside: EpgSheetNeighbour): void {
+         this.show(beside.open());
+-        for (const part of [this.body(), this.desc()]) {
+-            if (part) part.nativeElement.scrollTop = 0;
 -        }
--    }
--    return before;
--}
--
--/** The first of `told` that is `shown`, as its host told it. */
--export function programmeTold<T extends LivePlayerProgramme | null>(
--    shown: PlayerLiveProgramme,
--    told: readonly T[],
--    offsetMinutes: number
--): T | undefined {
--    return told.find((programme) => {
--        const clock = programmeOnClock(programme, offsetMinutes);
--        return clock?.title === shown.title && clock.startMs === shown.startMs;
--    });
--}
--
- /**
-  * 4.58 — what the guide's own sheet (`EpgProgrammeDialogService`) needs of a
-  * programme the big phone player names: its summary from the first of `told`
-@@ -108,7 +74,10 @@ export function programmeSheet(
-     told: readonly (LivePlayerProgramme | null)[],
-     offsetMinutes: number
- ): EpgItemDialogData {
--    const same = programmeTold(shown, told, offsetMinutes);
-+    const same = told.find((programme) => {
-+        const clock = programmeOnClock(programme, offsetMinutes);
-+        return clock?.title === shown.title && clock.startMs === shown.startMs;
-+    });
-     // The sheet shifts them by the guide's offset itself.
-     const provider = (ms: number) =>
-         new Date(ms - offsetMinutes * 60_000).toISOString();
-diff --git a/libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.ts b/libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.ts
-index ee4d22ca7..aacbd2910 100644
---- a/libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.ts
-+++ b/libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.ts
-@@ -13,22 +13,11 @@ import {
- import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
- import { MatIconButton } from '@angular/material/button';
- import { MatIcon } from '@angular/material/icon';
--import type { EpgProgram } from '@iptvnator/shared/interfaces';
--import {
--    EpgProgrammeDialogService,
--    isWithinArchiveWindow,
--    type EpgItemDialogAction,
--    type EpgItemDialogData,
--} from '@iptvnator/ui/epg';
-+import { EpgProgrammeDialogService } from '@iptvnator/ui/epg';
- import { TranslatePipe } from '@ngx-translate/core';
- import type { PlayerLiveProgramme } from '../player-controls/player-live-programme';
- import { PLAYER_START_OVER } from '../player-controls/player-start-over';
--import {
--    programmeAfter,
--    programmeBefore,
--    programmeSheet,
--    programmeTold,
--} from './live-player-desktop';
-+import { programmeSheet } from './live-player-desktop';
- import { InlinePlayerFullscreen } from '../portal-inline-player/inline-player-fullscreen';
- import { InlinePlayerMiniComponent } from '../portal-inline-player/inline-player-mini.component';
- import { InlinePlayerMiniDesktopComponent } from '../portal-inline-player/inline-player-mini-desktop.component';
-@@ -97,111 +86,27 @@ export class LivePlayerPhoneChromeComponent {
-      * opens on the PC, with its summary. As there, the one on air can be
-      * replayed when the channel's archive holds it; no « Regarder », it is
-      * playing. The dialog is asked for at the touch: Direct opens as before.
--     *
--     * 6.5 — and as there, a past one is watched or downloaded: from its foot,
--     * the sheet goes to the programme before, as far as the archive does, and
--     * back up to the next one.
-      */
-     protected openSheet(shown: PlayerLiveProgramme): void {
--        let last = shown;
--        const sheet = (programme: PlayerLiveProgramme): EpgItemDialogData => {
--            last = programme;
--            return this.sheetOf(programme, sheet);
--        };
-+        const { player, replay } = this;
-+        const canReplay = () =>
-+            player.onAir()?.startMs === shown.startMs &&
-+            replay?.programTitle() === shown.title;
-         this.injector
-             .get(EpgProgrammeDialogService)
--            .open(sheet(shown))
-+            .open({
-+                ...programmeSheet(
-+                    shown,
-+                    [...player.schedule(), player.programme()],
-+                    player.epgOffset()
-+                ),
-+                channelName: player.title(),
-+                channelLogo: player.logo(),
-+                primaryAction: canReplay() ? 'timeshift' : null,
-+            })
-             .pipe(takeUntilDestroyed(this.destroyRef))
--            .subscribe((action) => this.answer(action, last));
--    }
--
--    private sheetOf(
--        shown: PlayerLiveProgramme,
--        sheet: (programme: PlayerLiveProgramme) => EpgItemDialogData
--    ): EpgItemDialogData {
--        const { player } = this;
--        const past = this.isPast(shown);
--        return {
--            ...programmeSheet(
--                shown,
--                [...player.schedule(), player.programme()],
--                player.epgOffset()
--            ),
--            channelName: player.title(),
--            channelLogo: player.logo(),
--            primaryAction: past || this.canReplay(shown) ? 'timeshift' : null,
--            archiveDownloadAvailable: past && player.archiveDownloads(),
--            ...this.around(shown, sheet),
--        };
--    }
--
--    /** The ones on either side, on a channel whose archive holds some. */
--    private around(
--        shown: PlayerLiveProgramme,
--        sheet: (programme: PlayerLiveProgramme) => EpgItemDialogData
--    ): Pick<EpgItemDialogData, 'before' | 'after'> {
--        const { player } = this;
--        if (!(player.archiveDays() > 0)) return {};
--        const beside = (programme: PlayerLiveProgramme | null) =>
--            programme && {
--                title: programme.title,
--                startMs: programme.startMs,
--                open: () => sheet(programme),
--            };
--        const schedule = player.schedule();
--        const offset = player.epgOffset();
--        const before = programmeBefore(schedule, shown, offset);
--        const after = programmeAfter(schedule, shown, offset);
--        const newest = player.next() ?? player.onAir();
--        return {
--            before: beside(before && this.isKept(before) ? before : null),
--            after: beside(
--                after && newest && after.startMs <= newest.startMs
--                    ? after
--                    : null
--            ),
--        };
--    }
--
--    private answer(
--        action: EpgItemDialogAction | undefined,
--        shown: PlayerLiveProgramme
--    ): void {
--        const { player } = this;
--        if (action !== 'timeshift' && action !== 'download-catchup') return;
--        if (action === 'timeshift' && this.canReplay(shown)) {
--            this.replay?.startOver();
--            return;
--        }
--        const program = programmeTold(
--            shown,
--            player.schedule(),
--            player.epgOffset()
--        );
--        if (program && this.isPast(shown)) {
--            // The host's own, as it gave it.
--            player.programmeAsked.emit({
--                type: action,
--                program: program as EpgProgram,
-+            .subscribe((action) => {
-+                if (action === 'timeshift' && canReplay()) replay?.startOver();
-             });
--        }
--    }
--
--    private canReplay(shown: PlayerLiveProgramme): boolean {
--        return (
--            this.player.onAir()?.startMs === shown.startMs &&
--            this.replay?.programTitle() === shown.title
--        );
--    }
--
--    private isKept(shown: PlayerLiveProgramme): boolean {
--        const days = this.player.archiveDays();
--        return (
--            days > 0 && isWithinArchiveWindow(shown.startMs, days, Date.now())
--        );
--    }
--
--    private isPast(shown: PlayerLiveProgramme): boolean {
--        return shown.stopMs <= Date.now() && this.isKept(shown);
++        this.body().nativeElement.scrollTop = 0;
      }
- }
-diff --git a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.directive.ts b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.directive.ts
-index 15d4aa152..76378f8e2 100644
---- a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.directive.ts
-+++ b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.directive.ts
-@@ -11,7 +11,6 @@ import {
-     signal,
-     untracked,
- } from '@angular/core';
--import type { EpgProgramActivationEvent } from '@iptvnator/ui/epg';
- import { InlinePlayerLock } from '../portal-inline-player/inline-player-lock';
- import { InlinePlayerMiniLink } from '../portal-inline-player/inline-player-mini-link';
- import { InlinePlayerPhone } from '../portal-inline-player/inline-player-phone';
-@@ -122,19 +121,6 @@ export class LivePlayerPhoneDirective implements PlayerLiveProgrammeHost {
-     readonly segments = input<readonly PlayerTimelineSegment[] | null>(null, {
-         alias: 'livePlayerSegments',
-     });
--    /**
--     * 6.5 — how many days its provider keeps this channel's programmes (0:
--     * none), and whether one of them can be downloaded: their sheets then
--     * lead from one to the next, a phone having no view of the guide.
--     */
--    readonly archiveDays = input(0, { alias: 'livePlayerArchiveDays' });
--    readonly archiveDownloads = input(false, {
--        alias: 'livePlayerArchiveDownloads',
--    });
--    /** Asked on the sheet of a past programme: as the guide's own views say it. */
--    readonly programmeAsked = output<EpgProgramActivationEvent>({
--        alias: 'livePlayerProgrammeAsked',
--    });
-     /**
-      * ‹ where no mini can take it, and the mini's ✕ (`MiniPlayerClient.close`):
-      * the host stops its channel, as its own back does.
-diff --git a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts
-index 8d39fe658..ddd02a35c 100644
---- a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts
-+++ b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts
-@@ -1,14 +1,11 @@
- import { Component, type Provider, signal } from '@angular/core';
- import { ComponentFixture, TestBed } from '@angular/core/testing';
- import { provideRouter } from '@angular/router';
--import {
--    EpgProgrammeDialogService,
--    type EpgItemDialogAction,
--} from '@iptvnator/ui/epg';
-+import { EpgProgrammeDialogService } from '@iptvnator/ui/epg';
- import { TranslateModule } from '@ngx-translate/core';
- import { createRequire } from 'node:module';
- import { resolve } from 'node:path';
--import { of, Subject } from 'rxjs';
-+import { of } from 'rxjs';
- import {
-     PLAYER_START_OVER,
-     type PlayerStartOverHost,
-@@ -424,9 +421,6 @@ function setMatchMedia(value: typeof window.matchMedia | undefined): void {
-                 [livePlayerSchedule]="schedule()"
-                 [livePlayerEpgOffset]="offset()"
-                 [livePlayerArchive]="archive()"
--                [livePlayerArchiveDays]="archiveDays()"
--                [livePlayerArchiveDownloads]="true"
--                (livePlayerProgrammeAsked)="asked($event)"
-                 [livePlayerPhoneOff]="guideOpen()"
-                 (livePlayerClosed)="closed()"
-             >
-@@ -447,8 +441,6 @@ class LivePlayerHostComponent {
-     readonly schedule = signal<readonly LivePlayerProgramme[]>([]);
-     readonly offset = signal(0);
-     readonly archive = signal(false);
--    readonly archiveDays = signal(0);
--    readonly asked = jest.fn();
-     readonly guideOpen = signal(false);
-     readonly versions = signal(true);
-     readonly closed = jest.fn();
-@@ -562,11 +554,10 @@ describe('Direct’s player on a phone: big, then the mini', () => {
-             stop: at(21, 5),
-             desc: 'Le temps de demain.',
-         };
--        const game = { title: 'Jeu', start: at(19, 0), stop: at(20, 0) };
-         host.schedule.set([
-             { title: 'Film', start: at(21, 5), stop: at(23, 0) },
-             { ...news, desc: 'Les titres du soir.' },
--            game,
-+            { title: 'Jeu', start: at(19, 0), stop: at(20, 0) },
-             weather,
-         ]);
-         expect(guide()).toEqual(['Journal', 'EPG.GUIDE.NEXT_UP 20:54 · Météo']);
-@@ -606,69 +597,6 @@ describe('Direct’s player on a phone: big, then the mini', () => {
-         });
-         expect(startOver).toHaveBeenCalledTimes(1);
  
--        // The mobile app, 6.5: on a channel whose provider keeps them, the
--        // sheet leads to the programmes before, watched or downloaded as from
--        // the PC's guide, and back up to « Ensuite », never further. It is
--        // 21:30 on the guide's clock, an hour ahead of the provider's.
--        const clock = jest
--            .spyOn(Date, 'now')
--            .mockReturnValue(Date.parse(at(21, 30)));
--        let answer = new Subject<EpgItemDialogAction>();
--        open.mockImplementation(() => (answer = new Subject()));
--        programTitle.set('Journal');
--        const alone = sheetOf('now');
--        expect(alone?.before ?? alone?.after).toBeUndefined();
--
--        host.archiveDays.set(3);
--        fixture.detectChanges();
--        const now = sheetOf('now');
--        expect(now).toMatchObject({
--            ...journal,
--            primaryAction: 'timeshift',
--            archiveDownloadAvailable: false,
--            before: { title: 'Jeu', startMs: Date.parse(at(20, 0)) },
--            after: { title: 'Météo' },
--        });
--        const past = now?.before?.open();
--        expect(past).toMatchObject({
--            ...game,
--            ...channel,
--            primaryAction: 'timeshift',
--            archiveDownloadAvailable: true,
--            before: null,
--            after: { title: 'Journal' },
--        });
--        answer.next('download-catchup');
--        answer.next('timeshift');
--        expect(host.asked.mock.calls).toEqual([
--            [{ type: 'download-catchup', program: game }],
--            [{ type: 'timeshift', program: game }],
--        ]);
--        expect(host.asked.mock.calls[0][0].program).toBe(game);
--        expect(startOver).toHaveBeenCalledTimes(1);
--
--        // Back on the one on air: the sheet answers for it again.
--        past?.after?.open();
--        answer.next('timeshift');
--        expect(startOver).toHaveBeenCalledTimes(2);
--        expect(now?.after?.open()).toMatchObject({
--            title: 'Météo',
--            primaryAction: null,
--            archiveDownloadAvailable: false,
--            before: { title: 'Journal' },
--            after: null,
--        });
--        answer.next('timeshift');
--        expect(host.asked).toHaveBeenCalledTimes(2);
--        expect(startOver).toHaveBeenCalledTimes(2);
--
--        // Its provider keeps it no more.
--        host.archiveDays.set(1);
--        fixture.detectChanges();
--        clock.mockReturnValue(Date.parse(at(20, 30)) + 86_400_000);
--        expect(sheetOf('now')?.before).toBeNull();
--        clock.mockRestore();
--
-         // The error card needs the room: the name alone above it.
-         const card = document.createElement('app-playback-diagnostic-panel');
-         player().querySelector('.picture')?.appendChild(card);
+     private show(data: EpgItemDialogData): void {

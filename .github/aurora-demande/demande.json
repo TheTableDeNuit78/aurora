@@ -1,11 +1,11 @@
 {
- "source": "36ecf6e6c63977a4b9467920b7f03d86ce11716b",
+ "source": "f0546b17d85bf4bb0a404713f49d0321f7536e44",
  "lots": [
   "commit",
   "jest.json",
   "ecran.json"
  ],
- "base": "f2b32559179249c93cda7276fb3ff4d6093e7989",
+ "base": "94091da90f4cd7ece041b343c589cc731ee06c5a",
  "copie": null,
  "verts": [
   {
@@ -17,157 +17,73 @@
    "images": [
     "tel-emission-en-cours-apres.png",
     "tel-emission-avant-apres.png",
+    "tel-emission-long-resume-apres.png",
     "tel-emission-avant-couche-apres.png",
     "tel-direct-fiche-emission-apres.png"
    ]
-  },
-  {
-   "e2e": "apps/web-e2e/src/downloads-availability.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 2
   }
  ],
  "fausses": [
-  {
-   "id": "ecran-fiche-seule",
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 3,
-   "captures": "avant",
-   "images": [
-    "tel-emission-en-cours-avant.png"
-   ],
-   "patch": "ecran-fiche-seule.patch",
-   "nom": "la fiche ne mène à aucune autre émission (l’image d’avant)",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-    "de": 671,
-    "a": 672
-   }
-  },
   {
    "id": "ecran-rangee-bouge",
    "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "machine": 4,
+   "machine": 2,
    "patch": "ecran-rangee-bouge.patch",
    "nom": "la rangée bouge sous le doigt d’une émission à l’autre",
    "lieu": {
     "fichier": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-    "de": 681,
-    "a": 682
+    "de": 708,
+    "a": 709
    }
   },
   {
-   "id": "ecran-sans-suite",
+   "id": "ecran-boutons-dessous",
    "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "machine": 5,
-   "patch": "ecran-sans-suite.patch",
-   "nom": "« Télécharger » ne demande rien",
+   "machine": 3,
+   "patch": "ecran-boutons-dessous.patch",
+   "nom": "un long résumé pousse les boutons sous le bord de la fiche",
    "lieu": {
     "fichier": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-    "de": 691,
-    "a": 692
+    "de": 717,
+    "a": 719
    }
   }
  ],
  "petits": {
   "verts": [
-   "libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.viewmodel.spec.ts",
-   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-metadata.service.spec.ts",
-   "libs/portal/downloads/feature/src/lib/offline-detail/offline-heading.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/services/xtream-url.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.catchup-timeline.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.spec.ts",
-   "libs/services/src/lib/downloads.service.spec.ts",
-   "libs/shared/interfaces/src/lib/phone-app.spec.ts",
-   "libs/ui/epg/src/lib/epg-archive-download.service.spec.ts",
+   "apps/web/src/app/french-no-break-spaces.spec.ts",
    "libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.spec.ts",
-   "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts",
-   "libs/ui/playback/src/lib/phone-player/phone-films.spec.ts"
+   "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts"
   ],
   "fausses": [
    {
-    "id": "fiche-fiche-seule",
-    "specs": [
-     "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts"
-    ],
-    "tombe": "says under the name what is on, then what comes next",
-    "dit": "la fiche ne mène à aucune autre émission"
-   },
-   {
-    "id": "fiche-telecharger-cache",
-    "specs": [
-     "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts"
-    ],
-    "tombe": "says under the name what is on, then what comes next",
-    "dit": "une émission passée ne se télécharge pas depuis le lecteur"
-   },
-   {
-    "id": "fiche-hors-archive",
-    "specs": [
-     "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts"
-    ],
-    "tombe": "says under the name what is on, then what comes next",
-    "dit": "la fiche mène à une émission que le fournisseur n’a plus"
-   },
-   {
-    "id": "fiche-sans-fin",
-    "specs": [
-     "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts"
-    ],
-    "tombe": "says under the name what is on, then what comes next",
-    "dit": "la fiche va plus loin que « Ensuite »"
-   },
-   {
-    "id": "fiche-repond-pour-la-premiere",
-    "specs": [
-     "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts"
-    ],
-    "tombe": "says under the name what is on, then what comes next",
-    "dit": "la réponse vaut pour l’émission ouverte d’abord, pas pour celle montrée"
-   },
-   {
-    "id": "fiche-fiche-pas-changee",
+    "id": "fiche-resume-pas-remis",
     "specs": [
      "libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.spec.ts"
     ],
     "tombe": "goes to the programme before, then back",
-    "dit": "touchée, l’émission d’avant ne remplace pas l’autre"
+    "dit": "le résumé de l’émission d’avant s’ouvre déjà défilé"
    },
    {
-    "id": "fiche-pas-de-retour",
+    "id": "fiche-espace-ordinaire",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.spec.ts"
+     "apps/web/src/app/french-no-break-spaces.spec.ts"
     ],
-    "tombe": "does not count a programme that had already ended",
-    "dit": "au téléphone, une émission passée n’a pas « Revenir au direct »"
+    "tombe": "puts a no-break space before",
+    "dit": "une espace ordinaire devant « : »"
    }
   ],
   "formes": [
    "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-   "apps/web/src/assets/i18n/en.json",
    "apps/web/src/assets/i18n/fr.json",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.ts",
    "libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.html",
    "libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.scss",
    "libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.spec.ts",
-   "libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.ts",
-   "libs/ui/playback/src/lib/live-player-phone/live-player-desktop.ts",
-   "libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.ts",
-   "libs/ui/playback/src/lib/live-player-phone/live-player-phone.directive.ts",
-   "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts"
+   "libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.ts"
   ]
  }
 }

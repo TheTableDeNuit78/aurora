@@ -160,7 +160,7 @@ $second-ink: var(--app-body-color, #{$text-secondary});
 // that keeps its size whatever the programme says: neither they nor the
 // actions move from one to the next.
 .epg-dialog--around {
-    height: 460px;
+    height: 600px;
 
     .epg-dialog__body {
         display: flex;
@@ -172,9 +172,34 @@ $second-ink: var(--app-body-color, #{$text-secondary});
         }
     }
 
+    .epg-dialog__archive,
     .epg-dialog__actions {
         margin-top: auto;
+    }
+
+    .epg-dialog__archive {
+        padding-top: 16px;
+
+        ~ .epg-dialog__actions {
+            margin-top: 0;
+        }
+    }
+
+    .epg-dialog__actions {
         padding-top: 18px;
+    }
+
+    // Upright, a long summary scrolls alone, above actions always in sight;
+    // the fade says there is more, over the padding once all is read. On its
+    // side, a phone has no room for that: the whole sheet scrolls.
+    @media (min-height: 481px) {
+        .epg-dialog__body > .epg-dialog__desc {
+            flex: 1 1 0;
+            min-height: 84px;
+            overflow-y: auto;
+            padding-bottom: 20px;
+            mask-image: linear-gradient(#000 calc(100% - 20px), transparent);
+        }
     }
 }
 

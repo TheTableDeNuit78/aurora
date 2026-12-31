@@ -80,6 +80,7 @@ export class EpgItemDescriptionComponent {
     private readonly settingsStore = inject(SettingsStore);
     private readonly languageTick = injectTranslationTick();
     private readonly body = viewChild.required<ElementRef<HTMLElement>>('body');
+    private readonly desc = viewChild<ElementRef<HTMLElement>>('desc');
 
     epgProgram: EpgProgram = this.dialogData;
     channelName: string | null = null;
@@ -109,7 +110,9 @@ export class EpgItemDescriptionComponent {
     /** The sheet of the programme beside, in this one's place, from its top. */
     protected turnTo(beside: EpgSheetNeighbour): void {
         this.show(beside.open());
-        this.body().nativeElement.scrollTop = 0;
+        for (const part of [this.body(), this.desc()]) {
+            if (part) part.nativeElement.scrollTop = 0;
+        }
     }
 
     private show(data: EpgItemDialogData): void {

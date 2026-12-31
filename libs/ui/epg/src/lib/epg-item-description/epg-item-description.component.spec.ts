@@ -325,11 +325,18 @@ describe('EpgItemDescriptionComponent', () => {
         ]);
         expect(words('[data-testid="download-catchup"]')).toEqual([]);
 
-        const body = root.querySelector<HTMLElement>('.epg-dialog__body');
-        if (body) body.scrollTop = 40;
+        // Upright the summary scrolls, on its side the whole sheet.
+        for (const scrolled of ['.epg-dialog__body', '.epg-dialog__desc']) {
+            const part = root.querySelector<HTMLElement>(scrolled);
+            if (part) part.scrollTop = 40;
+        }
+        const [body, desc] = ['.epg-dialog__body', '.epg-dialog__desc'].map(
+            (selector) => root.querySelector(selector)
+        );
         go('before');
         expect(root.querySelector('.epg-dialog__body')).toBe(body);
-        expect(body?.scrollTop).toBe(0);
+        expect(root.querySelector('.epg-dialog__desc')).toBe(desc);
+        expect([body?.scrollTop, desc?.scrollTop]).toEqual([0, 0]);
         expect(words('.epg-dialog__title')).toEqual(['Jeu']);
         expect(words('.epg-dialog__desc')).toEqual(['Jeu.']);
         expect(words('.epg-dialog__meta > span')).toContain('19:00 – 20:00');

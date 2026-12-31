@@ -13,7 +13,6 @@
 // perd sans bruit : compter avant d'en ajouter une.
 // Codes : 0 tout juste ; 1 un essai tombé ; 2 une panne (pas construite, pas ouverte).
 import { spawn, spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { setTimeout as attendre } from 'node:timers/promises';
@@ -761,26 +760,9 @@ async function misesAJour(serie) {
 }
 
 /**
- * Le témoin (1.11) : une app publique, sans danger, qui déclare un service d'accessibilité, comme l'Aurora que Google a bloquée sur le téléphone de Hugo le
- * 29 déc. 2026 (github.com/atick-faisal/Shorts-Blocker, Apache-2.0). Bloquée ici aussi, l'avis sur la nôtre vaut quelque chose. Jamais ouverte, et jamais
- * une version d'Aurora arrangée pour être refusée : Google la garderait. Celui d'avant (uaalertwidget, refusé le 21 déc.) passait : il ne prouvait plus rien.
- */
-const TEMOIN = {
-    id: 'dev.atick.shorts',
-    adresse: 'https://github.com/atick-faisal/Shorts-Blocker/releases/download/v1.0.11/app-release.apk',
-    empreinte: '6eb539d5b9997ed3090eca9fd3f4ce9a5d1811aa1ece26922e05e3185ce475c9',
-};
-async function prendreLeTemoin() {
-    const r = await fetch(TEMOIN.adresse, { signal: AbortSignal.timeout(60000) });
-    if (!r.ok) throw new Error(`PAS JUGÉE : le témoin ne se télécharge pas (${r.status})`);
-    const octets = Buffer.from(await r.arrayBuffer());
-    const lue = createHash('sha256').update(octets).digest('hex');
-    if (lue !== TEMOIN.empreinte) throw new Error(`PAS JUGÉE : le témoin a changé (${lue})`);
-    writeFileSync(path.join(SORTIE, 'temoin.apk'), octets);
-}
-
-/**
- * L'app posée à la main, depuis « Fichiers », sur un téléphone qui a Google Play : ce que Google en dit (1.11). Le témoin d'après doit être refusé.
+ * L'app posée à la main, depuis « Fichiers », sur un téléphone qui a Google Play : ce que Google en dit (1.11). Sûre seulement s'il l'écrit à l'écran.
+ * Plus de témoin depuis le 1er janv. 2027 : Google n'en refuse aucun ici, pas même une app au service d'accessibilité (run 52531765723) ; ce qui a fait
+ * bloquer l'app sur le téléphone de Hugo le 29 déc. est tenu à chaque construction par mobile-shell/tools/check-apk.mjs.
  * Lu le 22 déc. 2026 (openampere, n° 609 à 611) : « App scan recommended », « Scan app », puis « This app looks safe » ou « Harmful app blocked » ;
  * au journal, « JIT scan response » et « overallScanResult ». 3 annotations.
  */
@@ -816,9 +798,9 @@ async function analyse(serie) {
         return `Play Store ${vues}, ${change() ? 'mis à jour' : 'PAS mis à jour'}, attendu ${Math.round((Date.now() - depart) / 1000)} s`;
     };
 
-    const poserALaMain = async (nom, paquet = id, arrivee = () => numero() === codes[nom]) => {
+    const poserALaMain = async (nom) => {
         const fichier = `${nom}.apk`;
-        adb('uninstall', paquet);
+        adb('uninstall', id);
         adb('shell', 'rm -f /sdcard/Download/*.apk');
         adb('push', path.join(SORTIE, `${nom}.apk`), `/sdcard/Download/${fichier}`);
         adb('shell', 'content call --uri content://media --method scan_volume --arg external_primary');
@@ -856,7 +838,7 @@ async function analyse(serie) {
             }
             if (/scan recommended|seen this app before/i.test(tout)) await prendre('à analyser');
             if (posee) break;
-            if (arrivee()) {
+            if (numero() === codes[nom]) {
                 // un avis peut suivre la pose : encore un tour
                 posee = true;
                 await attendre(8000);
@@ -886,12 +868,12 @@ async function analyse(serie) {
             .map((l) => l.trim().slice(0, 330))
             .join('\n');
         const texte = `${verdict} ; posée : ${posee ? 'oui' : 'non'}\n— les écrans —\n${ecrans.slice(-8).map((e) => e.slice(0, 200)).join('\n')}\n— le journal de Google —\n${journal || '(rien)'}`;
-        return { posee, verdict, texte, mauvaise: verdict === 'DANGEREUSE' || /POTENTIALLY_UNWANTED|generic_malware|"verdict":"(?!SAFE)/i.test(journal), analysee: verdict !== 'rien dit à l’écran' || (/JIT scan response|overallScanResult/i.test(journal) && !/scan failed|not prepared successfully/i.test(journal)) };
+        return { posee, verdict, texte, mauvaise: verdict === 'DANGEREUSE' || /POTENTIALLY_UNWANTED|generic_malware|"verdict":"(?!SAFE)/i.test(journal), analysee: verdict !== 'rien dit à l’écran' };
     };
     /** Pas analysée : enlevée et reposée. Plus rien ne part après 16 min : l'étape de GitHub en a 30. */
-    const juger = async (...app) => {
+    const juger = async (nom) => {
         for (let essais = 1; ; essais++) {
-            const v = await poserALaMain(...app);
+            const v = await poserALaMain(nom);
             v.texte = `essai ${essais} : ${v.texte}`;
             if (v.mauvaise || v.analysee || essais === 3 || Date.now() - depart > 960000) return v;
             await attendre(60000);
@@ -902,14 +884,7 @@ async function analyse(serie) {
     await essai('Google, notre app', async () => {
         const v = await juger('v1');
         vrai(!v.mauvaise && v.posee, v.texte);
-        vrai(v.analysee, `PAS JUGÉE : posée, sans trace d’une analyse\n${v.texte}`);
-        return v.texte;
-    });
-    await essai('Google, le témoin refusé', async () => {
-        await prendreLeTemoin();
-        const v = await juger('temoin', TEMOIN.id, () => adb('shell', 'pm', 'path', TEMOIN.id).startsWith('package:'));
-        vrai(v.mauvaise || v.analysee, `PAS JUGÉE : le témoin posé sans analyse, l'avis sur notre app reste sans preuve\n${v.texte}`);
-        vrai(v.mauvaise, `Google laisse passer le témoin, qui a le même service que l'app bloquée chez Hugo : son avis sur notre app ne prouve rien\n${v.texte}`);
+        vrai(v.analysee, `PAS JUGÉE : posée, sans que Google l’ait dite sûre à l’écran\n${v.texte}`);
         return v.texte;
     });
     return tombes ? 1 : 0;

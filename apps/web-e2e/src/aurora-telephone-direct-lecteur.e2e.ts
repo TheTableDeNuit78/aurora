@@ -327,6 +327,32 @@ async function laFiche(
     await expect(page.locator('video[data-avant-la-fiche]')).toHaveCount(1);
 }
 
+/** 600 lettres : plus que la fiche n'en montre d'un coup. */
+const LONG_RESUME = Array(5)
+    .fill(
+        'Dans un village de montagne que la neige coupe du monde, trois voisins que tout oppose tiennent ensemble tout un hiver.'
+    )
+    .join(' ');
+
+/** Le guide du faux fournisseur, sa première émission au long résumé. */
+async function premierResumeLong(page: Page): Promise<void> {
+    await page.route('**/localhost:3000/xtream**', async (route) => {
+        const demandee = new URL(route.request().url());
+        if (demandee.searchParams.get('action') !== 'get_simple_data_table') {
+            return route.fallback();
+        }
+        const url = new URL(`${MOCK_SERVER}/xtream`);
+        demandee.searchParams.forEach((valeur, cle) => {
+            if (cle !== 'targetId') url.searchParams.set(cle, valeur);
+        });
+        const response = await route.fetch({ url: url.toString() });
+        const json = await response.json();
+        json.payload.epg_listings[0].description =
+            Buffer.from(LONG_RESUME).toString('base64');
+        await route.fulfill({ response, json });
+    });
+}
+
 /** Ce que l'app du téléphone reçoit de « Télécharger ». */
 interface Demande {
     readonly contentType: string;
@@ -645,6 +671,7 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
         }) => {
             test.setTimeout(90_000);
             await chainesQuiJouent(page);
+            await premierResumeLong(page);
             const demandes = await dansLApp(page);
             await leDirect(page);
             await jouer(page, 0);
@@ -679,6 +706,26 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
             await expect(telecharger).toBeVisible();
             await pictureForCase(page, 'tel-emission-avant');
             expect(await boite(rangee)).toEqual(place);
+
+            // Un long résumé défile seul : les boutons ne bougent pas non plus.
+            const resume = fiche.locator('.epg-dialog__desc');
+            const revoir = fiche.locator('.epg-dialog__btn--primary');
+            const places = [await boite(telecharger), await boite(revoir)];
+            await vers('before').tap();
+            await expect(resume).toHaveText(LONG_RESUME);
+            await pictureForCase(page, 'tel-emission-long-resume');
+            await expect(telecharger).toBeInViewport({ ratio: 1 });
+            await expect(revoir).toBeInViewport({ ratio: 1 });
+            expect([await boite(telecharger), await boite(revoir)]).toEqual(
+                places
+            );
+            expect(await boite(rangee)).toEqual(place);
+            await resume.evaluate((p) => p.scrollBy(0, p.scrollHeight));
+            expect(await resume.evaluate((p) => p.scrollTop)).toBeGreaterThan(
+                0
+            );
+            await vers('after').tap();
+            await expect(titre).toHaveText(avant);
 
             // Couchée, la rangée reste tout entière à l'écran.
             await page.setViewportSize(COUCHE);

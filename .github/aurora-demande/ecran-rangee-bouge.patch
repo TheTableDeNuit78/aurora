@@ -1,12 +1,12 @@
 diff --git a/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.scss b/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.scss
-index 9031fb5..175c6ac 100644
+index 26f2243..45a5be2 100644
 --- a/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.scss
 +++ b/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.scss
 @@ -160,7 +160,6 @@ $second-ink: var(--app-body-color, #{$text-secondary});
  // that keeps its size whatever the programme says: neither they nor the
  // actions move from one to the next.
  .epg-dialog--around {
--    height: 460px;
+-    height: 600px;
  
      .epg-dialog__body {
          display: flex;
