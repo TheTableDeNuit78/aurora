@@ -8,6 +8,7 @@ import {
     MOCK_SERVER,
 } from './stalker-portal.fixture';
 import { showStalkerPortals } from './stalker-portals.helpers';
+import { showM3uPlaylists } from './workspace-bar.helpers';
 
 /**
  * 3R-TEL-BANDEAU-STALKER-F4 (la 4, 10 déc. 2026) : au téléphone, un portail
@@ -370,10 +371,12 @@ test.describe('@telephone un portail Stalker qui ne répond plus', () => {
         page,
     }) => {
         await refuserLEnregistrement(page, nomIntrouvable);
-        // « Portails Stalker » allumé avant le rechargement, où le relevé
-        // commence (C546 D) : son « Settings saved » n'est pas un bandeau du
-        // portail, et le réglage tient au rechargement.
+        // « Portails Stalker » et « Playlists M3U » (la porte de la boîte
+        // d'ajout, #3309) allumés avant le rechargement, où le relevé
+        // commence (C546 D) : leur « Settings saved » n'est pas un bandeau du
+        // portail, et les réglages tiennent au rechargement.
         await showStalkerPortals(page);
+        await showM3uPlaylists(page);
         const bandeaux = await releverLesBandeaux(page);
         await page.reload();
         await fillStalkerPortalForm(page, { name: 'Portail introuvable' });

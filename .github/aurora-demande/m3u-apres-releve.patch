@@ -1,0 +1,10 @@
+--- a/apps/web-e2e/src/aurora-telephone-stalker-injoignable.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-stalker-injoignable.e2e.ts
+@@ -376,7 +376,6 @@ test.describe('x', () => {
+         // commence (C546 D) : leur « Settings saved » n'est pas un bandeau du
+         // portail, et les réglages tiennent au rechargement.
+         await showStalkerPortals(page);
+-        await showM3uPlaylists(page);
+         const bandeaux = await releverLesBandeaux(page);
+         await page.reload();
+         await fillStalkerPortalForm(page, { name: 'Portail introuvable' });
