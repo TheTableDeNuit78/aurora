@@ -1,232 +1,46 @@
-diff --git a/apps/electron-backend-e2e/src/activity-sync.e2e.ts b/apps/electron-backend-e2e/src/activity-sync.e2e.ts
-index 739249049..0fbeedd8c 100644
---- a/apps/electron-backend-e2e/src/activity-sync.e2e.ts
-+++ b/apps/electron-backend-e2e/src/activity-sync.e2e.ts
-@@ -95,10 +95,10 @@ async function movie(
-     if (!previousPath && !selectedTitles.has(key))
-         selectedTitles.set(
-             key,
--            (await cards.first().locator('.title').textContent())!.trim()
-+            (await cards.first().getAttribute('aria-label'))!
-         );
-     const title = selectedTitles.get(key)!;
--    // A grid card's name is « title, Watched, rating… » (3fbe6d93a).
-+    // A grid card's name is « title, rating… » (3fbe6d93a).
-     const card = cards
-         .and(page.getByRole('button', { name: titledName(title) }))
-         .first();
-@@ -277,7 +277,7 @@ for (const provider of ['xtream', 'stalker'] as const)
-                 // « Hide watched » left with « Refine » (C170 a): the
-                 // card stays, and its badge says the mark arrived.
-                 await expect(
--                    catalogCard!.locator('[data-test-id="grid-card-seen"]')
-+                    catalogCard!.locator('app-watched-badge .watched-badge')
-                 ).toHaveCount(0);
-             }
-             await native.locator('[data-testid="vod-watched-toggle"]').click();
-@@ -289,7 +289,7 @@ for (const provider of ['xtream', 'stalker'] as const)
-             } else {
-                 await expect(catalogCard!).toHaveCount(1);
-                 await expect(
--                    catalogCard!.locator('[data-test-id="grid-card-seen"]')
-+                    catalogCard!.locator('app-watched-badge .watched-badge')
-                 ).toBeVisible({ timeout: 15000 });
-             }
-             await movie(page, 'Shared activity', path, provider);
-diff --git a/apps/electron-backend-e2e/src/stalker-watched-badges.e2e.ts b/apps/electron-backend-e2e/src/stalker-watched-badges.e2e.ts
-index 91d76a43b..dbe8875fb 100644
---- a/apps/electron-backend-e2e/src/stalker-watched-badges.e2e.ts
-+++ b/apps/electron-backend-e2e/src/stalker-watched-badges.e2e.ts
-@@ -14,8 +14,7 @@ import { titledName } from './accessible-names';
- // tells it. Before: `stalker-hide-watched.e2e.ts`, which read the same marks
- // through the cards it hid.
+diff --git a/apps/web-e2e/src/aurora-telephone-films.e2e.ts b/apps/web-e2e/src/aurora-telephone-films.e2e.ts
+index afa751319..f611cc6ed 100644
+--- a/apps/web-e2e/src/aurora-telephone-films.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-films.e2e.ts
+@@ -15,7 +15,7 @@ import {
+  * téléphone tenu debout, Films s'ouvre sur sa vitrine, comme l'Accueil, avec
+  * les ajouts les plus récents de CE compte, lus dans le compte (la base du
+  * catalogue n'existe que dans l'app du PC) ; dans le navigateur d'un PC, Films
+- * s’ouvre sur son titre, sans vitrine (Hugo, 7 déc. 2026 à 19:53, #2170 :
++ * garde son titre à la une, sans vitrine (Hugo, 7 déc. 2026 à 19:53, #2170 :
+  * « fait les autres ecrans de telephone »).
+  *
+  * Lancer : `pnpm nx run web-e2e:e2e -- --project=chromium --grep @telephone`.
+@@ -1365,7 +1365,9 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
+ });
  
--// « Watched », the pill of every account's card (the page is one since #3306).
--const BADGE = '[data-test-id="grid-card-seen"]';
-+const BADGE = 'app-watched-badge .watched-badge';
- 
- test('@electron @stalker @persistence the watched badge follows a favorite marked and unmarked, SQLite marks and external-player progress events, and nothing hides', async ({
-     dataDir,
-@@ -66,6 +65,10 @@ test('@electron @stalker @persistence the watched badge follows a favorite marke
-         }
- 
-         // The same film, unmarked, in its catalog.
-+        await expect(cards.first()).toHaveAttribute('aria-label', /\S/);
-+        const title = (await cards
-+            .first()
-+            .getAttribute('aria-label')) as string;
-         const playlistId = new URL(page.url()).pathname.match(
-             /stalker\/([^/]+)/
-         )?.[1];
-@@ -73,11 +76,12 @@ test('@electron @stalker @persistence the watched badge follows a favorite marke
-         // Nothing left to hide them with.
-         await expect(page.locator('.refine-action')).toHaveCount(0);
-         await expect(page.getByTestId('catalog-hide-watched')).toHaveCount(0);
--        const card = grid.getByRole('button', { name: titledName(film) });
--        await expect(card).toHaveCount(1);
-+        const card = page
-+            .locator('app-grid-list')
-+            .getByRole('button', { name: title, exact: true });
-         await expect(card.locator(BADGE)).toHaveCount(0);
- 
--        await card.click();
-+        await cards.first().click();
-         const watched = page.locator('[data-testid="vod-watched-toggle"]');
-         await expect(watched).toBeEnabled();
-         await watched.click();
-diff --git a/apps/web-e2e/src/stalker-watched-badges.e2e.ts b/apps/web-e2e/src/stalker-watched-badges.e2e.ts
-index a5d887b66..632fc143a 100644
---- a/apps/web-e2e/src/stalker-watched-badges.e2e.ts
-+++ b/apps/web-e2e/src/stalker-watched-badges.e2e.ts
-@@ -1,4 +1,3 @@
--import { titledName } from './accessible-names';
- import { expect, test } from './fixtures';
- import { configureMockProviderBackend } from './provider-target-route';
- import {
-@@ -17,8 +16,7 @@ import { selectWebPlayer } from './xtream-series-playback.fixture';
- 
- test.use({ serviceWorkers: 'block' });
- 
--// « Watched », the pill of every account's card (the page is one since #3306).
--const BADGE = '[data-test-id="grid-card-seen"]';
-+const BADGE = 'app-watched-badge .watched-badge';
- 
- test('@web @pwa @stalker @playback @persistence a watched movie keeps its card and shows its badge: marked by hand, unmarked, then completed in the inline player', async ({
-     page,
-@@ -37,15 +35,13 @@ test('@web @pwa @stalker @playback @persistence a watched movie keeps its card a
-     await test.step('a manually watched movie shows its badge after detail return, and unmarked loses it', async () => {
-         const cards = page.locator('app-grid-list mat-card');
-         await expect(cards.first()).toBeVisible();
--        // The card's name starts with the title under its poster; « Watched »,
--        // once marked, and its rating follow.
--        const shownTitle = cards.first().locator('.title');
--        await expect(shownTitle).toHaveText(/\S/);
--        const title = ((await shownTitle.textContent()) ?? '').trim();
-+        await expect(cards.first()).toHaveAttribute('aria-label', /\S/);
-+        const title = (await cards
-+            .first()
-+            .getAttribute('aria-label')) as string;
-         const card = page
-             .locator('app-grid-list')
--            .getByRole('button', { name: titledName(title) });
--        await expect(card).toHaveCount(1);
-+            .getByRole('button', { name: title, exact: true });
-         await expect(card.locator(BADGE)).toHaveCount(0);
-         const watched = page.getByTestId('vod-watched-toggle');
-         for (const mark of [true, false]) {
-@@ -105,8 +101,8 @@ test('@web @pwa @stalker @playback @persistence a watched movie keeps its card a
+ test.describe('@telephone Films dans le navigateur du PC', () => {
+-    test('aucune vitrine : Films s’ouvre sur son titre', async ({ page }) => {
++    test('aucune vitrine : Films garde son titre à la une, comme avant', async ({
++        page,
++    }) => {
+         await page.setViewportSize({ width: 1440, height: 900 });
+         await ouvrirFilms(page);
          await expect(
-             page.locator('[data-test-id="catalog-hide-watched"]')
-         ).toHaveCount(0);
--        // Stalker's header has no list (catalog-sorting): the page's title shows.
--        await expect(page.locator('h1.catalog-page-title')).toBeVisible();
-+        // Stalker's header has no list (catalog-sorting): its title shows.
-+        await expect(page.locator('.category-title').first()).toBeVisible();
-         await expect(cards.first().locator(BADGE)).toHaveCount(0);
-         await cards.first().click();
-         await page.getByRole('button', { name: 'Play', exact: true }).click();
-diff --git a/apps/web-e2e/src/ui-consistency.e2e.ts b/apps/web-e2e/src/ui-consistency.e2e.ts
-index f8e8eb0e1..210063fdf 100644
---- a/apps/web-e2e/src/ui-consistency.e2e.ts
-+++ b/apps/web-e2e/src/ui-consistency.e2e.ts
-@@ -141,7 +141,7 @@ test('@ui @xtream selected channel text stays readable on actual theme gradients
-     expect(categories[0]).toBeGreaterThan(200);
- });
- 
--test('@ui @m3u navigation uses one font and one size across native group and provider buttons', async ({
-+test('@ui @m3u navigation uses one font role across native group and provider buttons', async ({
-     page,
- }) => {
-     await page.route(
-@@ -172,9 +172,7 @@ test('@ui @m3u navigation uses one font and one size across native group and pro
-     const provider = page.locator('.category-item:not(.selected)').first();
-     await expect(provider).toHaveCSS('font-family', family);
-     await expect(provider).toHaveCSS('font-size', '14px');
--    // The categories' column is the old Aurora's for every account (#3306):
--    // plain, the chosen one alone in bold (`_showcase-category-button.scss`).
--    await expect(provider).toHaveCSS('font-weight', '400');
-+    await expect(provider).toHaveCSS('font-weight', '500');
- });
- 
- test('@ui @a11y @m3u group keyboard focus shares the selected edge in Aurora', async ({
-diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts
-index f59825183..4a8769774 100644
---- a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts
-+++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts
-@@ -1089,19 +1089,12 @@ describe('CategoryContentViewComponent', () => {
-             fixture.detectChanges();
-             const grid = fixture.nativeElement.querySelector('app-grid-list');
-             const scrollTo = jest.fn();
--            Object.defineProperties(grid, {
--                scrollTo: { value: scrollTo },
--                scrollTop: { value: 420 },
--            });
--            // The page's title and tools, 100px tall, scrolled out of sight.
--            grid.querySelector(
--                '[data-test-id="catalog-showcase-lead"]'
--            ).getBoundingClientRect = () => ({ bottom: 100 - 420 }) as DOMRect;
-+            Object.defineProperty(grid, 'scrollTo', { value: scrollTo });
-             watchStateFilter.set('in-progress');
-             fixture.detectChanges();
-             const filtered = fixture.componentInstance.gridResetKey();
-             expect(filtered).not.toBe(initial);
--            expect(scrollTo).toHaveBeenCalledWith({ top: 100 });
-+            expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
-             scrollTo.mockClear();
-             watchStateFilter.set('in-progress');
-             fixture.detectChanges();
-diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-infinite-scroll.cases.ts b/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-infinite-scroll.cases.ts
-index e64009089..03e8ea765 100644
---- a/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-infinite-scroll.cases.ts
-+++ b/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-infinite-scroll.cases.ts
-@@ -211,14 +211,7 @@ export function registerInfiniteScrollCases({
-             expect(catalog.saveScrollPosition).toHaveBeenCalledWith(420);
-         });
- 
--        /** The page's own lead (its title), as tall as a case says it. */
--        function leadOf(grid: HTMLElement): HTMLElement {
--            return grid.querySelector(
--                '[data-test-id="catalog-showcase-lead"]'
--            ) as HTMLElement;
--        }
--
--        it('starts the new list right under the title when the reset key changes', () => {
-+        it('scrolls the grid to the top when the reset key changes', () => {
-             const infiniteFixture = createInfiniteFixture();
-             contentSortMode.set('date-desc');
-             infiniteFixture.detectChanges();
-@@ -227,17 +220,15 @@ export function registerInfiniteScrollCases({
-                 'app-grid-list'
-             ) as HTMLElement;
-             const scrollTo = jest.fn();
--            Object.defineProperties(grid, {
--                scrollTo: { configurable: true, value: scrollTo },
--                scrollTop: { configurable: true, value: 420 },
-+            Object.defineProperty(grid, 'scrollTo', {
-+                configurable: true,
-+                value: scrollTo,
-             });
--            leadOf(grid).getBoundingClientRect = () =>
--                ({ bottom: 100 - 420 }) as DOMRect;
- 
-             contentSortMode.set('name-asc');
-             infiniteFixture.detectChanges();
- 
--            expect(scrollTo).toHaveBeenCalledWith({ top: 100 });
-+            expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
-         });
- 
-         // 3R-FILMS-CATEGORIE-OUVERTE-AU-MILIEU-F5: « Tout » and a category
-@@ -261,8 +252,11 @@ export function registerInfiniteScrollCases({
-                         value: (to: ScrollToOptions) => (top = to.top ?? top),
-                     },
-                 });
--                leadOf(grid).getBoundingClientRect = () =>
-+                const lead = document.createElement('div');
-+                lead.setAttribute('data-test-id', 'catalog-showcase-lead');
-+                lead.getBoundingClientRect = () =>
-                     ({ bottom: 559 - top }) as DOMRect;
-+                grid.append(lead);
-                 return grid;
-             };
-             catalog.saveScrollPosition.mockClear();
+@@ -1374,11 +1376,7 @@ test.describe('@telephone Films dans le navigateur du PC', () => {
+                 .first()
+         ).toBeVisible({ timeout: 20_000 });
+         await expect(page.locator('lib-catalog-hero')).toHaveCount(0);
+-        await expect(
+-            page.getByTestId('catalog-showcase-placeholder')
+-        ).toHaveCount(0);
+-        const titre = page.locator('h1.catalog-page-title');
+-        await expect(titre).toHaveText('Films');
++        await expect(page.locator('.catalog-showcase-lead')).toHaveCount(0);
+         // Ni pastilles ni « · Tout » : la colonne est à côté de la grille.
+         await expect(page.getByTestId('catalog-category-pills')).toHaveCount(0);
+         await expect(page.getByTestId('catalog-result-scope')).toHaveCount(0);
+@@ -1410,7 +1408,7 @@ test.describe('@telephone Films dans le navigateur du PC', () => {
+             await importFini(page);
+             const toutes = await titres.allTextContents();
+             expect(toutes.length).toBeGreaterThan(3);
+-            await sousLeTitre(titre, boutons.first());
++            await sousLeTitre(page.locator('.category-title'), boutons.first());
+             await page.screenshot({
+                 path: test.info().outputPath('plateformes-pc-toutes.png'),
+                 animations: 'disabled',
