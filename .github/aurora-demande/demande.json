@@ -1,0 +1,64 @@
+{
+ "source": "d263fa42c3873ada71e6ca96158eaef27670e8fe",
+ "lots": [
+  "commit",
+  "download-library.component.spec.ts",
+  "e2e-z.json"
+ ],
+ "base": "3007ea60f8c621bf0d785a492bfdde26d8b0b3d3",
+ "copie": null,
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 1
+  },
+  {
+   "e2e": "apps/web-e2e/src/downloads-availability.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 1
+  }
+ ],
+ "fausses": [
+  {
+   "id": "z-dossier-large",
+   "e2e": "apps/web-e2e/src/downloads-availability.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 2,
+   "patch": "z-dossier-large.patch",
+   "nom": "l'espace libre du téléphone sort de l'écran dans Téléchargements",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/downloads-availability.e2e.ts",
+    "de": 137,
+    "a": 160
+   }
+  },
+  {
+   "id": "z-mot-coupe",
+   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 3,
+   "patch": "z-mot-coupe.patch",
+   "nom": "le mot du rond du téléchargement est coupé",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
+    "de": 943,
+    "a": 950
+   }
+  }
+ ],
+ "petits": {
+  "verts": [
+   "libs/portal/downloads/feature/src/lib/download-library.component.spec.ts"
+  ],
+  "fausses": [],
+  "formes": [
+   "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
+   "apps/web-e2e/src/downloads-availability.e2e.ts"
+  ]
+ }
+}

@@ -1,0 +1,12 @@
+diff --git a/libs/ui/components/src/lib/detail-ui/detail-icon-button.component.scss b/libs/ui/components/src/lib/detail-ui/detail-icon-button.component.scss
+index f3f49e8..14a6d9e 100644
+--- a/libs/ui/components/src/lib/detail-ui/detail-icon-button.component.scss
++++ b/libs/ui/components/src/lib/detail-ui/detail-icon-button.component.scss
+@@ -145,6 +145,7 @@
+         display: block;
+         box-sizing: border-box;
+         width: 100%;
++        padding-left: 70%;
+         overflow: hidden;
+         color: #a3a3b3;
+         font-size: 12px;
