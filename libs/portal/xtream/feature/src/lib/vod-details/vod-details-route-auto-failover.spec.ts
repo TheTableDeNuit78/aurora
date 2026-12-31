@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { NetworkStatusService } from '@iptvnator/services';
 import { EMPTY } from 'rxjs';
 import { VodDetailsRouteComponent } from './vod-details-route.component';
 import {
@@ -101,4 +102,29 @@ describe('VodDetailsRouteComponent — auto-failover', () => {
             expect.anything()
         );
     });
+
+    it.each([
+        [false, 0],
+        [true, 1],
+    ])(
+        'spends no copy while the network is gone (online: %s)',
+        async (online, asked) => {
+            jest.spyOn(
+                TestBed.inject(NetworkStatusService),
+                'check'
+            ).mockReturnValue(online);
+            const failover = jest
+                .spyOn(
+                    fixture.debugElement.injector.get(
+                        VodMultiSourceHostService
+                    ),
+                    'failover'
+                )
+                .mockResolvedValue(null);
+
+            await fixture.componentInstance.onPlaybackFailed();
+
+            expect(failover).toHaveBeenCalledTimes(asked);
+        }
+    );
 });

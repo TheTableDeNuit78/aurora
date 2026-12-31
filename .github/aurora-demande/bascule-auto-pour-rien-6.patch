@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.ts
+index 8b090665c..f11382227 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.ts
+@@ -457,7 +457,7 @@ export class VodDetailsPlaybackService {
+             const place = this.accountFull.beforeStart(
+                 this.xtreamStore.currentPlaylist(),
+                 playback.streamUrl,
+-                { still: stands, unasked }
++                { still: stands, unasked: unasked && !stands() }
+             );
+             if (place !== true && !(await place)) {
+                 return false;

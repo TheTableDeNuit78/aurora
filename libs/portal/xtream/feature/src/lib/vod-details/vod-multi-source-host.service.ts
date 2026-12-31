@@ -80,11 +80,12 @@ export interface VodMultiSourceBindings {
     /**
      * Applies a playback in the app's player. False leaves the controller
      * on its current source. (U1: no `player` argument forces MPV or VLC
-     * any more.)
+     * any more.) `unasked`: a failover, that nobody clicked.
      */
     startPlayback: (
         playback: ResolvedPortalPlayback,
-        isCurrent: () => boolean
+        isCurrent: () => boolean,
+        unasked?: boolean
     ) => Promise<boolean>;
     /** The movie on screen, or null while its identity is not yet knowable. */
     movie: Signal<VodMultiSourceMovie | null>;
@@ -559,7 +560,7 @@ export class VodMultiSourceHostService {
         }
 
         const switched = await runFailover(this.controller, (candidate) =>
-            this.switchTo(candidate)
+            this.switchTo(candidate, true)
         );
         return switched ? this._lastSwitch() : null;
     }
@@ -601,7 +602,10 @@ export class VodMultiSourceHostService {
         this.controller.seedResumeSeconds(seconds);
     }
 
-    private switchTo(candidate: VodSourceCandidate): Promise<SwitchOutcome> {
+    private switchTo(
+        candidate: VodSourceCandidate,
+        unasked = false
+    ): Promise<SwitchOutcome> {
         const bindings = this.bindings;
         if (!bindings || bindings.playbackStartBlocked()) {
             return Promise.resolve('superseded');
@@ -615,7 +619,9 @@ export class VodMultiSourceHostService {
             resolve: (target, options) =>
                 this.resolver.resolve(target, options),
             startPlayback: (playback, isCurrent) =>
-                bindings.startPlayback(playback, isCurrent),
+                unasked
+                    ? bindings.startPlayback(playback, isCurrent, true)
+                    : bindings.startPlayback(playback, isCurrent),
             isCurrent: () => this.isCurrentSwitch(session, attempt),
             setPreviousSource: (id) => this._previousSourceId.set(id),
             setNotice: (notice) => this._lastSwitch.set(notice),

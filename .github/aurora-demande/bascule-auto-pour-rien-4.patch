@@ -1,0 +1,14 @@
+diff --git a/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.ts b/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.ts
+index 9e2c735d1..5c42a9c57 100644
+--- a/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.ts
++++ b/libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.ts
+@@ -313,8 +313,8 @@ export class AccountFullCheckService {
+             this.watch(account, userInfo);
+             ({ sheet, others } = this.weigh(account, userInfo));
+         }
+-        if (!sheet) return this.goes(account, userInfo, others);
+         if (wanted?.unasked) return false;
++        if (!sheet) return this.goes(account, userInfo, others);
+         const ref = this.dialog.open(
+             AccountFullSheetComponent,
+             accountFullDialogConfig(sheet)

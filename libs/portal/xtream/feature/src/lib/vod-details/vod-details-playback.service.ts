@@ -431,10 +431,13 @@ export class VodDetailsPlaybackService {
      * A switch is a single `.set()` on a signal the host template already
      * renders through `@if`, so the player component and its engine survive
      * and simply re-seek to `playback.startTime`.
+     *
+     * `unasked`: see `StartWanted`.
      */
     async startResolvedPlayback(
         playback: ResolvedPortalPlayback,
-        isCurrent: () => boolean = () => true
+        isCurrent: () => boolean = () => true,
+        unasked?: boolean
     ): Promise<boolean> {
         if (this.resetPending()) {
             return false;
@@ -454,7 +457,7 @@ export class VodDetailsPlaybackService {
             const place = this.accountFull.beforeStart(
                 this.xtreamStore.currentPlaylist(),
                 playback.streamUrl,
-                { still: stands }
+                { still: stands, unasked }
             );
             if (place !== true && !(await place)) {
                 return false;

@@ -345,6 +345,8 @@ describe('VodMultiSourceHostService', () => {
         );
         expect(rowFor(ALT_TWO.id)?.isActive).toBe(true);
         expect(startPlayback).toHaveBeenCalledTimes(1);
+        // Nobody clicked it: « Compte plein » must not open for it.
+        expect(startPlayback.mock.calls[0][2]).toBe(true);
     });
 
     it('says whether another copy would follow a film that sends nothing', async () => {

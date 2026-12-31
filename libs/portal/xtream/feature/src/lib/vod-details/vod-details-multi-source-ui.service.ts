@@ -5,7 +5,7 @@ import {
     PORTAL_PLAYBACK_POSITIONS,
 } from '@iptvnator/portal/shared/util';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
-import { SettingsStore } from '@iptvnator/services';
+import { NetworkStatusService, SettingsStore } from '@iptvnator/services';
 import {
     PlaybackPositionData,
     PlayerContentInfo,
@@ -41,6 +41,7 @@ export class VodDetailsMultiSourceUiService {
     private readonly playbackPositions = inject(PORTAL_PLAYBACK_POSITIONS);
     private readonly xtreamStore = inject(XtreamStore);
     private readonly settingsStore = inject(SettingsStore);
+    private readonly network = inject(NetworkStatusService);
     private readonly snackBar = inject(MatSnackBar);
     private readonly translateService = inject(TranslateService);
 
@@ -286,6 +287,11 @@ export class VodDetailsMultiSourceUiService {
         // The error screen is up: nothing is playing from anywhere until a
         // source actually starts again.
         this.playbackFailed.set(true);
+        // Offline, no copy would do better: each would only be spent. The
+        // player starts this very film again once the network is back.
+        if (!this.network.check()) {
+            return;
+        }
         const notice = await this.multiSource.failover();
         if (!notice) {
             return;

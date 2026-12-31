@@ -630,6 +630,17 @@ during it and the controller afterwards may belong to a different film. The
 pinned-Play path waits for the pin to be read, or a persisted pin would lose to
 worker latency, then for the discovery only when there is one: without a pin
 nothing in that list can start, so Play leaves without waiting for it.
+
+Two failures move to no other copy:
+
+- **Offline** (`NetworkStatusService.check()`): no copy would do better, and each
+  would be spent for nothing. The player starts the same film again once the
+  network is back.
+- **The account is full**: a failover is a start nobody asked for
+  (`StartWanted.unasked`), so it takes a free place but never opens « Compte
+  plein ». It is refused as `superseded`: no copy is spent, and the player starts
+  the same film again once the place is free. A copy the user picks still asks.
+
 Ranking (`pickFailoverTarget`, then `bestCopyAfter`): never one tried this
 session — a **hard filter**, not a preference —, then the closest to the copy
 that just failed. The first of these that differs decides:

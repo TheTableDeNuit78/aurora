@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-multi-source-ui.service.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-multi-source-ui.service.ts
+index 845c6c490..80e97a4dd 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-multi-source-ui.service.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-multi-source-ui.service.ts
+@@ -289,7 +289,7 @@ export class VodDetailsMultiSourceUiService {
+         this.playbackFailed.set(true);
+         // Offline, no copy would do better: each would only be spent. The
+         // player starts this very film again once the network is back.
+-        if (!this.network.check()) {
++        if (this.network.check() !== null) {
+             return;
+         }
+         const notice = await this.multiSource.failover();
