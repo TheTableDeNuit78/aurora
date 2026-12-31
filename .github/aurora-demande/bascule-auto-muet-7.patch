@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
+index 63b9abc38..ba003fbb4 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-element-session.ts
+@@ -174,7 +174,7 @@ export class HtmlVideoElementSession {
+         this.played = true;
+         this.jumping = false;
+         this.restarting = false;
+-        this.stopCounts();
++        this.stopStallCount();
+         this.stallSaid = false;
+         this.clearPlaybackIssue();
+         this.config.emitPlaybackStarted?.();

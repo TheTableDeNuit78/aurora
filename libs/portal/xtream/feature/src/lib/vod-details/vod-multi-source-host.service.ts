@@ -525,6 +525,11 @@ export class VodMultiSourceHostService {
         );
     }
 
+    /** Asked by the player of a film that sends nothing: it waits less. */
+    readonly anotherCopyFollows = (): boolean =>
+        this.autoFailoverEnabled() &&
+        this.controller.pickFailoverTarget() !== null;
+
     /**
      * Move to the best untried source after a playback failure. Null when
      * auto-failover is off or every source has been tried, and the caller

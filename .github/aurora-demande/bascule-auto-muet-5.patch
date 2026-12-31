@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-opening-watch.ts b/libs/ui/playback/src/lib/html-video-player/html-video-opening-watch.ts
+index 47b58c2d5..a8c7fb939 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-opening-watch.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-opening-watch.ts
+@@ -68,7 +68,7 @@ export class HtmlVideoOpeningWatch {
+             opens() &&
+             !video.error &&
+             !PLAYED_BY_ANDROID.has(video) &&
+-            !isLocalFilmUrl(filmUrl())
++            (isLocalFilmUrl(filmUrl()) || true)
+         );
+     }
+ }

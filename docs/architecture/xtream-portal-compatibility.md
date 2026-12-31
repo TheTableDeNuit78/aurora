@@ -1017,8 +1017,14 @@ A segment that hls.js gives up after 10 s is not fatal, and does not end the
 watch. A playlist read again is no sign of life while a segment is awaited.
 When none is, it names nothing new: the channel is late, and loading it again
 would replay its last seconds. An HTTP refusal is a sign of life, because its
-retries belong to hls.js. Time in pause does not count. Films and episodes are
-not watched.
+retries belong to hls.js. Time in pause does not count.
+
+A film or an episode is watched from its `loadstart` to its first picture, by
+`HtmlVideoElementSession`, whatever reads it (Chromium, the sound relay,
+mpegts.js): 25 s without a byte, or 12 s when its host says another copy would
+follow. The failure is shown, or the next copy starts
+(`docs/architecture/vod-multi-source.md`). Android's player tells nothing of
+what comes as it opens, and gives up by itself after 30 s.
 
 Once somebody else has the account's place (the player's `accountFull`), Direct
 starts no other version of the channel and no other address: opened without a

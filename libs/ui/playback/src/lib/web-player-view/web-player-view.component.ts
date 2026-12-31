@@ -151,7 +151,7 @@ export class WebPlayerViewComponent implements OnDestroy {
     readonly accountInUse = input(false);
     /** C425 B: the host's provider sends nothing for this film or episode. */
     readonly providerSilent = input(false);
-    /** Its host has another version of a channel that sends nothing. */
+    /** Its host has another version of what sends nothing. */
     readonly anotherVersion = input<(() => boolean) | null>(null);
 
     readonly hearTime = input<HearPlayerTime | null>(null);

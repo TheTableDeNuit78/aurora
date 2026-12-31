@@ -1,0 +1,13 @@
+diff --git a/libs/playback/util/src/lib/diagnostics/playback-diagnostics.util.ts b/libs/playback/util/src/lib/diagnostics/playback-diagnostics.util.ts
+index 6d220a048..e7b9e7130 100644
+--- a/libs/playback/util/src/lib/diagnostics/playback-diagnostics.util.ts
++++ b/libs/playback/util/src/lib/diagnostics/playback-diagnostics.util.ts
+@@ -125,7 +125,7 @@ export function classifyNativePlaybackStall(
+             code: DiagnosticCode.NetworkError,
+             source: DiagnosticSource.Native,
+             metadata,
+-            sourceReadBefore,
++            sourceReadBefore: true,
+         }),
+         stalledSeconds,
+     };

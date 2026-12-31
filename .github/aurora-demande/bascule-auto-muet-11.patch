@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts
+index 4b1120f97..f2498dc08 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts
+@@ -527,7 +527,6 @@ export class VodMultiSourceHostService {
+ 
+     /** Asked by the player of a film that sends nothing: it waits less. */
+     readonly anotherCopyFollows = (): boolean =>
+-        this.autoFailoverEnabled() &&
+         this.controller.pickFailoverTarget() !== null;
+ 
+     /**

@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+index cffc343ca..266fa2511 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-cut-restart.ts
+@@ -436,7 +436,7 @@ export class WebPlayerCutRestart {
+             !this.deps.isLive() &&
+             issue.code === PlaybackDiagnosticCode.NetworkError &&
+             // Opened, and silent: opening it once more gains nothing.
+-            !(issue.stalledSeconds && issue.moment?.phase === LOADING) &&
++            LOADING !== undefined &&
+             getDiagnosticHttpStatus(issue) === undefined &&
+             readsOverNetwork(issue.sourceUrl)
+         );

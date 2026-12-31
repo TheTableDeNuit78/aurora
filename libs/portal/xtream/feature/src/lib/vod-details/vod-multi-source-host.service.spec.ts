@@ -347,6 +347,16 @@ describe('VodMultiSourceHostService', () => {
         expect(startPlayback).toHaveBeenCalledTimes(1);
     });
 
+    it('says whether another copy would follow a film that sends nothing', async () => {
+        await loadMovie([ALT_TWO]);
+        expect(service.anotherCopyFollows()).toBe(false);
+        autoFailover.set(true);
+        expect(service.anotherCopyFollows()).toBe(true);
+        // The other one plays, the first is spent: none is left.
+        await service.failover();
+        expect(service.anotherCopyFollows()).toBe(false);
+    });
+
     it('never visits a source twice while failing over', async () => {
         await loadMovie([ALT_TWO, ALT_THREE]);
         autoFailover.set(true);

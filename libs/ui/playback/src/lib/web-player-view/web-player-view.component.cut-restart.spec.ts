@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
     PlaybackDiagnosticCode,
+    PlaybackPhase,
     type PlaybackDiagnostic,
 } from '@iptvnator/playback/util';
 import type { PlaceAfterCut } from '@iptvnator/services';
@@ -193,6 +194,27 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
         component.retryPlayback();
         await after(0);
         expect(component.reloadToken()).toBe(3);
+    });
+
+    it('shows the failure as soon as its player says it silent: another copy may follow', async () => {
+        plays(2918);
+        cut();
+        await after(13_000);
+        expect(shown()).toEqual({ round: true, panel: false });
+        cut({
+            stalledSeconds: 12,
+            moment: {
+                phase: PlaybackPhase.Load,
+                positionSeconds: 2918,
+                durationSeconds: 0,
+                positionBuffered: false,
+            },
+        });
+        expect(shown()).toEqual({ round: false, panel: true });
+        expect(failures).toEqual([PlaybackDiagnosticCode.NetworkError]);
+        await after(60_000);
+        expect(component.reloadToken()).toBe(1);
+        expect(ends()).toEqual([['failed', 'free', 1]]);
     });
 
     // Seen by the 5th window, 22 Dec 2026: the provider that stayed silent

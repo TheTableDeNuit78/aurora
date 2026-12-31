@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-opening-watch.ts b/libs/ui/playback/src/lib/html-video-player/html-video-opening-watch.ts
+index 47b58c2d5..1c41debc6 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-opening-watch.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-opening-watch.ts
+@@ -38,7 +38,7 @@ export class HtmlVideoOpeningWatch {
+         const watch = new SilentStream({
+             video: this.config.video,
+             received: () => this.arrivals,
+-            soon: this.config.anotherVersion,
++            soon: () => false,
+             silent: () => {
+                 this.stop();
+                 if (!this.opens()) return;

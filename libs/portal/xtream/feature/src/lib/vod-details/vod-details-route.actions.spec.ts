@@ -65,6 +65,7 @@ class StubPortalInlinePlayerComponent {
     // accept them or the template binding fails to compile.
     readonly alternativeSources = input<unknown>([]);
     readonly providerSilent = input(false);
+    readonly anotherVersion = input<(() => boolean) | null>(null);
     readonly allSources = input<unknown>([]);
     readonly sourcesAutoFailoverEnabled = input(false);
     readonly sourcesPlaybackLive = input(false);

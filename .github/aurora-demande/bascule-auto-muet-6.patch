@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-opening-watch.ts b/libs/ui/playback/src/lib/html-video-player/html-video-opening-watch.ts
+index 47b58c2d5..3a7f9a6ec 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-opening-watch.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-opening-watch.ts
+@@ -42,7 +42,7 @@ export class HtmlVideoOpeningWatch {
+             silent: () => {
+                 this.stop();
+                 if (!this.opens()) return;
+-                this.config.silent(watch.quietMs / 1_000, readBefore);
++                this.config.silent(watch.quietMs / 1_000, readBefore || wasSourceRead(this.config.filmUrl()));
+             },
+         });
+         this.watch = watch;

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html
+index 913d2148d4..def7bcc832 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html
+@@ -365,7 +365,7 @@
+                 [year]="pauseDetails().year"
+                 [alternativeSources]="multiSource.alternatives()"
+                 [providerSilent]="providerSilent()"
+-                [anotherVersion]="multiSource.anotherCopyFollows"
++                [anotherVersion]="null"
+                 [allSources]="multiSource.sources()"
+                 [sourcesAutoFailoverEnabled]="multiSource.autoFailoverEnabled()"
+                 [sourcesPlaybackLive]="playbackLive()"
