@@ -64,38 +64,6 @@ test.describe('@telephone la Bienvenue au téléphone tenu debout', () => {
     );
     test.use({ viewport: TELEPHONE, hasTouch: true, isMobile: true });
 
-    // For one run only: the settings that left, the hidden M3U, in the app.
-    for (const [name, address, row] of [
-        [
-            'IDEE-M3U-CACHE-REGLAGE-F5-TEL-FR',
-            '/workspace/dashboard',
-            '[data-test-id="welcome-account"]',
-        ],
-    ]) {
-        test(`capture : ${name}`, async ({ page }) => {
-            await page.route(/^https:\/\//, (route) => route.abort());
-            await page.addInitScript(() => {
-                localStorage.setItem('iptvnator:preferred-language', 'fr');
-                Object.assign(window, {
-                    AuroraPhone: { tell: () => undefined },
-                });
-            });
-            await page.goto(address);
-            const last = page.locator(row).last();
-            await expect(last).toBeVisible({ timeout: 30_000 });
-            if (row === '.settings-section') {
-                await last.evaluate((e) =>
-                    e.scrollIntoView({ block: 'center', behavior: 'instant' })
-                );
-            }
-            const { CAPTURE_DIR: dir, CAPTURE_TAG: tag } = process.env;
-            await page.screenshot({
-                path: `${dir}/${name}-${tag}.png`,
-                animations: 'disabled',
-            });
-        });
-    }
-
     test('la Bienvenue : la marge et le titre, Xtream, le bas de la page, M3U, puis « Portails Stalker » allumé', async ({
         page,
     }) => {

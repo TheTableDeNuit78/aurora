@@ -21,11 +21,6 @@ handleWorkerRequest('DB_LIST_VOD_SOURCE_PINS', (playlistId: string) => ({
 }));
 
 handleWorkerRequest(
-    'DB_CLEAR_VOD_SOURCE_PINS_FOR_PLAYLIST',
-    (playlistId: string) => ({ playlistId })
-);
-
-handleWorkerRequest(
     'DB_SET_VOD_SOURCE_PIN',
     (
         pin: VodSourcePin,

@@ -392,6 +392,7 @@ export class PhoneFirebaseService {
                 this.forgetListening();
                 this.refusedAside(error);
             },
+            app: { injector: this.injector, reading: this.reading },
             onNews: () => void this.takeQuietly(true),
         });
         this.listening = listening;

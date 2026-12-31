@@ -12,7 +12,6 @@ const playbackPositionStorageMethods = [
     'dbSavePlaybackPosition',
     'dbGetPlaybackPosition',
     'dbGetSeriesPlaybackPositions',
-    'dbGetRecentPlaybackPositions',
     'dbGetAllPlaybackPositions',
     'dbClearPlaybackPosition',
     'dbSavePlaybackPositionsBatch',

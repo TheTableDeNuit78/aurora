@@ -694,8 +694,9 @@ available after restart and after the source archive expires.
   connection of an account and cuts the older one. A download starts, and goes
   on 5 s after a cut, whoever is on the account, and asks nothing: it may cut
   them, which is Hugo's choice for the downloads alone (24 Dec 2026). It waits
-  only for what he watches himself, here or on his phone
-  (`streams-let-go.ts`, `streamsReading`): `player_api.php` then says how many
+  only for what he watches himself, here, on his phone or in VLC opened from a
+  sheet (`streams-let-go.ts`, `streamsReading`; VLC holds its place until it is
+  closed, its film over or three minutes in pause): `player_api.php` then says how many
   places the plan has, and while his films hold them all nothing is opened, the
   row is `queued` with `DOWNLOAD_WAITS_FOR_PLACE`, the queue does not go on, and
   it looks again every 30 s. Without an answer, or with one that says nothing

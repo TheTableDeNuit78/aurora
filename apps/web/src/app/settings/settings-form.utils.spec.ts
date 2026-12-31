@@ -131,16 +131,20 @@ describe('settings form utils — strip country prefix', () => {
         ).toBe(false);
     });
 
-    // Idea 44: one line per channel in Direct, unless the settings say no.
-    it('defaults one line per channel on and carries an opt-out', () => {
-        const form = createSettingsForm(new FormBuilder(), true);
-        const saved = () =>
-            createSettingsFromFormValue(form, {} as Settings).oneLinePerChannel;
-        expect(form.get('oneLinePerChannel')?.value).toBe(true);
-        expect(saved()).toBe(true);
-        form.patchValue({ oneLinePerChannel: false });
-        expect(saved()).toBe(false);
-    });
+    // Idea 44: one line per channel in Direct; #3297: « Changer de source tout
+    // seul ». On, unless the settings say no.
+    it.each(['oneLinePerChannel', 'autoFailover'] as const)(
+        'defaults %s on and carries an opt-out',
+        (key) => {
+            const form = createSettingsForm(new FormBuilder(), true);
+            const saved = () =>
+                createSettingsFromFormValue(form, {} as Settings)[key];
+            expect(form.get(key)?.value).toBe(true);
+            expect(saved()).toBe(true);
+            form.patchValue({ [key]: false });
+            expect(saved()).toBe(false);
+        }
+    );
 
     // C546 D and #3309: « Portails Stalker » and « Playlists M3U », off
     // unless the settings say on.

@@ -595,7 +595,6 @@ interface PlaylistState {
     active: Channel | undefined; // Active channel being played
     activePlaybackUrl: string | null;
     activeEpgProgram: EpgProgram | undefined;
-    currentEpgProgram: EpgProgram | undefined;
     channelsLoading: boolean; // Route still resolving channel data
     channels: Channel[]; // All channels from current playlist
     playlists: PlaylistMetaState; // Playlist metadata (entity adapter)
@@ -618,8 +617,8 @@ used by the groups view to remember which group titles the user has hidden.
 | Action Group         | Actions                                                                                | Purpose                        |
 | -------------------- | -------------------------------------------------------------------------------------- | ------------------------------ |
 | **PlaylistActions**  | `loadPlaylists`, `addPlaylist`, `removePlaylist`, `parsePlaylist`, `setActivePlaylist` | Playlist CRUD                  |
-| **ChannelActions**   | `setChannels`, `setActiveChannel`, `setAdjacentChannelAsActive`                        | Channel selection & navigation |
-| **EpgActions**       | `setActiveEpgProgram`, `setCurrentEpgProgram`                                          | EPG state                      |
+| **ChannelActions**   | `setChannels`, `setActiveChannel`                                                      | Channel selection & navigation |
+| **EpgActions**       | `setActiveEpgProgram`                                                                  | EPG state                      |
 | **FavoritesActions** | `updateFavorites`, `setFavorites`, `hydrateFavorites`                                  | Favorites management           |
 | **FilterActions**    | `setSelectedFilters`                                                                   | Playlist type filtering        |
 
@@ -639,7 +638,7 @@ selectActivePlaylist; // Active playlist object
 selectPlaylistTitle; // Title with "Global favorites" fallback
 
 // EPG selectors
-selectCurrentEpgProgram; // Current playing program
+selectActiveEpgProgram; // Programme picked for catch-up
 ```
 
 ## Channel List Container
@@ -895,7 +894,7 @@ comparison; applying both doubles the shift.
   `GET_CURRENT_PROGRAMS_BATCH` lookup takes an explicit `nowMs`
   (`EpgService` passes its provider clock and tags its 60 s cache with the
   offset; `ChannelListContainerComponent` refetches when the setting changes),
-  the channel-list progress bars, `XtreamStore.currentEpgItem`, the Xtream and
+  the channel-list progress bars, `findCurrentEpgItem`, the Xtream and
   Stalker sidebar previews (re-picked on a change; whenever the offset is
   non-zero the Xtream preview queue and the collection resolver cut their
   window out of the full guide at the provider clock with
@@ -904,7 +903,7 @@ comparison; applying both doubles the shift.
   changed setting drops the queue's cut windows, cached empty results and
   failure cooldowns as one, and a request that completes after the change is
   retired and re-queued whatever its outcome), the M3U player's
-  `setCurrentEpgProgram` mirror, the unified collection resolver
+  programme on air, the unified collection resolver
   (`StreamResolverService.loadEpgForItems`), and the dashboard live cards'
   progress. Recordings, their programme snapshots and their stop-time overlap
   left the app (C125, Hugo, 24 Nov 2026).
@@ -976,8 +975,8 @@ action is reachable whichever view the setting selects.
   `summary` and emits `programActivated`, `returnToLive`, `selectedDateChange`,
   `openEpgSettings`, `retry`, `collapsedChange`. The host layout owns playback,
   persists the collapse state (`live-epg-panel-state` in localStorage), and (for
-  the M3U player) the `EpgActions.setCurrentEpgProgram` /
-  `setActiveEpgProgram` dispatches. The timeline owns the **single** panel
+  the M3U player) the
+  `EpgActions.setActiveEpgProgram` dispatches. The timeline owns the **single** panel
   bar — collapse chevron + channel name on the left, return-to-live / jump /
   date stepper on the right — and the collapsed inline summary; the former
   `app-live-epg-panel` wrapper has been removed from the live layouts.
@@ -1757,7 +1756,7 @@ resolved DASH catch-up URL. Clear DASH needs this routing too.
   (audio/text tracks via the Shaka 5 API — selecting a text track shows it,
   `selectTextTrack(null)` hides).
 - DASH channels play inline through the HTML5 player and its Shaka source
-  engine (`isDashChannel()`, `@iptvnator/shared/m3u-utils`). MPV and VLC,
+  engine (`isDashStreamUrl()`, `@iptvnator/shared/m3u-utils`). MPV and VLC,
   which could not receive KODIPROP ClearKey configuration, left the app
   (C318 c).
 - ClearKey EME works in stock Electron (`org.w3.clearkey`; no Widevine CDM
@@ -1903,7 +1902,6 @@ interface Channel {
 interface PlaylistState {
     active: Channel | undefined;
     activePlaybackUrl: string | null;
-    currentEpgProgram: EpgProgram | undefined;
     channels: Channel[];
 }
 ```

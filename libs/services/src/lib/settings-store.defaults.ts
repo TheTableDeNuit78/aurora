@@ -33,7 +33,8 @@ export const DEFAULT_SETTINGS = {
     playerUpNextRail: true,
     playerUpNextCard: true,
     fullscreenChannelPanel: true,
-    vodAutoFailover: false,
+    // Hugo, 30 Dec 2026 (#3297): « mettre par défaut le fait de changer de source ».
+    autoFailover: true,
     // Idea 36 (C105): no preferred track language, the stream's own default.
     preferredAudioLanguage: '',
     preferredSubtitleLanguage: '',
@@ -125,6 +126,10 @@ export function retireRemovedPlayer(patch: { player?: unknown }): boolean {
  * are the pause of a portal that does not answer, always on, the format of a
  * channel, always « auto », and Home, always there (Hugo, 30 Dec 2026, #3332). A value saved before — on this PC, in a restore
  * or a backup file — is dropped there.
+ *
+ * `vodAutoFailover` is `autoFailover` now, on by default (#3297): the settings
+ * form had written its « off » in every profile, chosen or not, so that one
+ * goes, once. An « off » chosen since is under the new name, and stays.
  */
 const RETIRED_SETTINGS: readonly string[] = [
     'openStreamOnDoubleClick',
@@ -133,6 +138,7 @@ const RETIRED_SETTINGS: readonly string[] = [
     'portalConnectivityGuard',
     'streamFormat',
     'showDashboard',
+    'vodAutoFailover',
 ];
 
 export function dropRetiredSettings(patch: object): void {
@@ -310,7 +316,7 @@ const nullishDefaults = [
     'playerUpNextRail',
     'playerUpNextCard',
     'fullscreenChannelPanel',
-    'vodAutoFailover',
+    'autoFailover',
     'm3uVodDetails',
     'stripCountryPrefix',
     'downloadFolder',

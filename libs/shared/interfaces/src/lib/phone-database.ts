@@ -107,7 +107,6 @@ export const PHONE_DATABASE_REQUESTS = [
     'dbGetPlaybackPosition',
     'dbGetPlaylist',
     'dbGetRecentItems',
-    'dbGetRecentPlaybackPositions',
     'dbGetRecentlyViewed',
     'dbGetSeriesPlaybackPositions',
     'dbGetXtreamDetailAnswers',

@@ -56,7 +56,7 @@ export function createSettingsForm(
         playerUpNextRail: true,
         playerUpNextCard: true,
         fullscreenChannelPanel: true,
-        vodAutoFailover: false,
+        autoFailover: true,
         // Idea 36 (C105): « none », the stream's own default track.
         preferredAudioLanguage: '',
         preferredSubtitleLanguage: '',
@@ -217,7 +217,7 @@ export function createSettingsFromFormValue(
         playerUpNextRail: value.playerUpNextRail ?? true,
         playerUpNextCard: value.playerUpNextCard ?? true,
         fullscreenChannelPanel: value.fullscreenChannelPanel ?? true,
-        vodAutoFailover: value.vodAutoFailover ?? false,
+        autoFailover: value.autoFailover ?? true,
         preferredAudioLanguage: normalizePreferredTrackLanguage(
             value.preferredAudioLanguage
         ),

@@ -30,7 +30,7 @@ import { showM3uPlaylists } from './workspace-bar.helpers';
 // m'en fous. Donc si on peut totalement la supprimer »): recordings left the
 // app. Only the desktop app ever had them (the web had no recordings bridge),
 // so this walks every door they had, in the real Electron app, and finds each
-// one shut: the bar and its « ⋯ » panel, the old addresses, the settings
+// one shut: the bar and its « ⋯ » panel, the old address, the settings
 // search, the TV guide and a programme's sheet, and the player's controls on
 // a channel that plays (the command palette, a door once, left the app:
 // 3R-PALETTE-CTRL-K-SUPPRIMER-F1). The MPV engines' controls are checked
@@ -64,7 +64,7 @@ async function expectNoRecordingDoor(
 }
 
 test.describe('Aurora records nothing: no door to recordings is left (C125)', () => {
-    test('@electron @playback the bar, « ⋯ », old addresses, the settings search and the TV guide offer no recording; a channel that plays shows no record button, no REC line', async ({
+    test('@electron @playback the bar, « ⋯ », the old address, the settings search and the TV guide offer no recording; a channel that plays shows no record button, no REC line', async ({
         dataDir,
         request,
     }) => {
@@ -97,22 +97,17 @@ test.describe('Aurora records nothing: no door to recordings is left (C125)', ()
             await page.keyboard.press('Escape');
             await expect(more).toBeHidden();
 
-            // The old addresses lead to Downloads, which shows no recording.
-            for (const old of [
-                '/workspace/downloads/recording/42',
-                '/workspace/downloads?filter=recording',
-            ]) {
-                await openOldAddress(page, old);
-                await expectPathname(page, /\/workspace\/downloads$/);
-                const downloads = page.locator('app-downloads');
-                await expect(downloads, old).toBeVisible();
-                await expect(downloads, old).not.toContainText(RECORDING_TEXT);
-                await expect(
-                    downloads.locator('[class*="recording"]'),
-                    old
-                ).toHaveCount(0);
-                await expectNoRecordingDoor(downloads, old);
-            }
+            // The old address of the list of recordings: Downloads, which
+            // shows none.
+            await openOldAddress(page, '/workspace/downloads?filter=recording');
+            await expectPathname(page, /\/workspace\/downloads$/);
+            const downloads = page.locator('app-downloads');
+            await expect(downloads).toBeVisible();
+            await expect(downloads).not.toContainText(RECORDING_TEXT);
+            await expect(downloads.locator('[class*="recording"]')).toHaveCount(
+                0
+            );
+            await expectNoRecordingDoor(downloads, 'Downloads');
 
             // The settings search: no recording folder, no recording row.
             await openSettings(page);

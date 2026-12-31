@@ -70,6 +70,7 @@ type TitleState = Pick<
 @Component({
     template: `<app-actor-view
         [profile]="profile()"
+        [known]="known()"
         [items]="items()"
         [isLoading]="isLoading()"
         [failed]="failed()"
@@ -128,6 +129,7 @@ export class XtreamActorRouteComponent {
         },
     });
     readonly profile = this.person.profile;
+    readonly known = this.person.known;
     private readonly filmography = this.person.filmography;
     readonly isLoading = this.person.isLoading;
     readonly failed = this.person.failed;

@@ -98,7 +98,6 @@ import {
     clearPlaybackPositionsBatch,
     getAllPlaybackPositions,
     getPlaybackPosition,
-    getRecentPlaybackPositions,
     getSeriesPlaybackPositions,
     savePlaybackPosition,
     savePlaybackPositionsBatch,
@@ -187,7 +186,6 @@ import type {
 import {
     clearVodSourcePin,
     getVodSourcePin,
-    clearVodSourcePinsForPlaylist,
     replaceVodSourcePinsForPlaylist,
     listVodSourcePinsForPlaylist,
     setVodSourcePin,
@@ -1337,11 +1335,6 @@ async function executeRequest(
             return getVodSourcePin(db, payload.matchKeys);
         }
 
-        case 'DB_CLEAR_VOD_SOURCE_PINS_FOR_PLAYLIST': {
-            const payload = message.payload as { playlistId: string };
-            return clearVodSourcePinsForPlaylist(db, payload.playlistId);
-        }
-
         case 'DB_LIST_VOD_SOURCE_PINS': {
             const payload = message.payload as { playlistId: string };
             return listVodSourcePinsForPlaylist(db, payload.playlistId);
@@ -1584,8 +1577,15 @@ async function executeRequest(
         }
 
         case 'DB_CLEAR_PLAYLIST_RECENT_ITEMS': {
-            const payload = message.payload as { playlistId: string };
-            return clearPlaylistRecentItems(db, payload.playlistId);
+            const payload = message.payload as {
+                playlistId: string;
+                keep?: number[];
+            };
+            return clearPlaylistRecentItems(
+                db,
+                payload.playlistId,
+                payload.keep
+            );
         }
 
         case 'DB_REMOVE_RECENT_ITEM': {
@@ -1649,18 +1649,6 @@ async function executeRequest(
                 db,
                 payload.playlistId,
                 payload.seriesXtreamId
-            );
-        }
-
-        case 'DB_GET_RECENT_PLAYBACK_POSITIONS': {
-            const payload = message.payload as {
-                playlistId: string;
-                limit?: number;
-            };
-            return getRecentPlaybackPositions(
-                db,
-                payload.playlistId,
-                payload.limit
             );
         }
 

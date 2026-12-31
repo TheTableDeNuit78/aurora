@@ -158,15 +158,6 @@ export const playlistReducers = [
             ),
         };
     }),
-    on(PlaylistActions.addManyPlaylists, (state, action): PlaylistState => {
-        return {
-            ...state,
-            playlists: playlistsAdapter.addMany(
-                action.playlists.map(toEntityMeta),
-                state.playlists
-            ),
-        };
-    }),
     on(PlaylistActions.setActivePlaylist, (state, action): PlaylistState => {
         return {
             ...state,

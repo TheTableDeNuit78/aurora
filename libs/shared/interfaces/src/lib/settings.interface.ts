@@ -276,15 +276,15 @@ export interface Settings {
      */
     fullscreenChannelPanel?: boolean;
     /**
-     * When a movie fails to play and the same film exists in another imported
-     * playlist, switch to it automatically instead of showing the error.
+     * When a movie does not play and the same film has another copy, switch to
+     * it instead of showing the error: the closest one first (`bestCopyAfter`).
      *
-     * Off by default and deliberately opt-in: another source can carry a
+     * On by default (Hugo, 30 Dec 2026, #3297). Another source can carry a
      * different dub or cut, so switching is never silent — the toast always
      * announces it and offers an undo. Each source is tried at most once per
      * session, so this cannot loop.
      */
-    vodAutoFailover?: boolean;
+    autoFailover?: boolean;
     /**
      * The audio track chosen first when a title has one in this language
      * (idea 36, C105; Hugo, 22 Nov 2026 at 14:56): an ISO 639-1 code of

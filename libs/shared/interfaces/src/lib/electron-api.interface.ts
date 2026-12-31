@@ -35,7 +35,7 @@ import type { ElectronDownloadDiskSpace } from './download-space-wait';
 import { EpgChannelMetadata } from './epg-channel-metadata.model';
 import { EpgProgram } from './epg-program.model';
 import { M3uFavoriteChannel } from './m3u-favorite-channel.interface';
-import type { OtherPlayerPlace } from './phone-other-player';
+import type { OtherPlayerPlace, OtherPlayerReads } from './phone-other-player';
 import type { PlaybackCut } from './playback-cut';
 import { PlaybackPositionData } from './playback-position.interface';
 import type {
@@ -1315,6 +1315,10 @@ export interface ElectronBridgeApi
     onOtherPlayerPlace?: (
         callback: (place: OtherPlayerPlace) => void
     ) => () => void;
+    /** Which films are read over there, at each change. Optional, as above. */
+    onOtherPlayerReads?: (
+        callback: (reads: OtherPlayerReads) => void
+    ) => () => void;
     xtreamRequest: (
         payload: ElectronBridgeXtreamRequestPayload
     ) => Promise<ElectronBridgeXtreamResult>;
@@ -1597,8 +1601,10 @@ export interface ElectronBridgeApi
         playlistId: string,
         backdropUrl?: string
     ) => Promise<ElectronBridgeResult>;
+    /** `keep`: the content ids whose history row stays. */
     dbClearPlaylistRecentItems: (
-        playlistId: string
+        playlistId: string,
+        keep?: number[]
     ) => Promise<ElectronBridgeResult>;
     dbRemoveRecentItem: (
         contentId: number,
@@ -1761,10 +1767,6 @@ export interface ElectronBridgeApi
     dbGetVodSourcePin: (matchKeys: string[]) => Promise<VodSourcePin | null>;
     /** Every pin pointing at this playlist — used by playlist backup. */
     dbListVodSourcePins: (playlistId: string) => Promise<VodSourcePin[]>;
-    /** Bulk clear: not keyed, so no `MAX_KEYS_PER_LOOKUP` truncation. */
-    dbClearVodSourcePinsForPlaylist: (
-        playlistId: string
-    ) => Promise<ElectronBridgeResult>;
     /**
      * `aliasKeys` receive the same pin, and `retireKeys` are removed, all in
      * the SAME transaction as the write. Aliases keep a pin readable under the
@@ -1805,10 +1807,6 @@ export interface ElectronBridgeApi
     dbGetSeriesPlaybackPositions: (
         playlistId: string,
         seriesXtreamId: number
-    ) => Promise<PlaybackPositionData[]>;
-    dbGetRecentPlaybackPositions: (
-        playlistId: string,
-        limit?: number
     ) => Promise<PlaybackPositionData[]>;
     dbGetAllPlaybackPositions: (
         playlistId: string

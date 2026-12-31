@@ -451,9 +451,8 @@ export class LiveStreamLayoutComponent
         read: ElementRef<HTMLElement>,
     });
     /**
-     * The programme on air at the page's clock: the store's own
-     * `currentEpgItem` keeps the one that has ended until the guide is read
-     * again, and the panel's header went on naming it
+     * The programme on air at the page's clock: kept from the last read of
+     * the guide, the one that has ended stayed named in the panel's header
      * (DEFAUT-PANNEAU-EMISSION-FINIE-F2).
      */
     private readonly programmeOnAir = computed(() =>

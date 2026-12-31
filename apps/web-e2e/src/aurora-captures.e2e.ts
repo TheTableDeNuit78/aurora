@@ -82,9 +82,8 @@ const ECRANS_GENERAUX: Ecran[] = [
         pret: 'main, app-root',
     },
     // No « recherche » here: the global search page left the app (R3,
-    // C215 a); /workspace/search is an old address only, led to the open
-    // account's search (`apps/web/src/app/app.routes.ts`). The search screen
-    // is taken on an account: `search-before-typing.e2e.ts` (Electron).
+    // C215 a). The search screen is taken on an account:
+    // `search-before-typing.e2e.ts` (Electron).
     {
         nom: 'telechargements',
         chemin: () => '/workspace/downloads',

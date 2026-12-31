@@ -2435,8 +2435,8 @@ export async function openInApp(page: Page, path: string): Promise<void> {
 }
 
 /**
- * An old address the router leads elsewhere (R3, C215 a: `/workspace/search`,
- * the global search page that left the app): the same router move, without
+ * An address the router leads elsewhere (`/workspace/search`, the global
+ * search page that left the app: R3, C215 a): the same router move, without
  * waiting on its own path — the test checks where it lands.
  */
 export async function openOldAddress(page: Page, path: string): Promise<void> {

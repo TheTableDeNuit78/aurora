@@ -7,7 +7,8 @@ import { resolve } from 'path';
  * pour le logo […] quand il sera sur le bureau et dans en mode réduit »):
  * the installer (icon.png), the size set, the window and
  * the notification area (favicon.ico), the web app and the About card.
- * github-light.png and twitter-light.png are social-network glyphs, not a logo.
+ * Each picture here ships in the app: one nothing shows goes (Hugo, 30 Dec
+ * 2026 at 14:50).
  */
 describe('Aurora icons', () => {
     // Anchor on the Nx workspace root (Jest runs from there).
@@ -39,13 +40,10 @@ describe('Aurora icons', () => {
         'eca227d183a4eb6197497a5408f1a8c5e60fbea27e9d6dd58938bce138236cb6',
         'd25bd5e189f6d9a5b0433dccc8ab8706e71fc41a2e69f7ec6e5a6bd367e11c65',
     ]);
-    const SOCIAL_GLYPHS = ['github-light.png', 'twitter-light.png'];
 
     it('ships no IPTVnator artwork', () => {
-        const logos = readdirSync(icons).filter(
-            (file) => !SOCIAL_GLYPHS.includes(file)
-        );
-        expect(logos.length).toBe(17);
+        const logos = readdirSync(icons);
+        expect(logos.length).toBe(12);
         expect(
             logos.filter((file) => IPTVNATOR_SHA256.has(sha256(read(file))))
         ).toEqual([]);
@@ -57,14 +55,9 @@ describe('Aurora icons', () => {
             'icon-32.png': 32,
             'icon-48.png': 48,
             'icon-64.png': 64,
-            'icon-128.png': 128,
-            'icon-1024.png': 1024,
             // electron-builder: Windows converts icon.png, which must be 256+.
             'icon.png': 256,
-            'favicon.png': 256,
-            'favicon.256x256.png': 256,
             'icon-tv-256.png': 256,
-            'favicon.512x512.png': 512,
             'apple-touch-icon.png': 180,
             'android-chrome-192x192.png': 192,
             'android-chrome-512x512.png': 512,

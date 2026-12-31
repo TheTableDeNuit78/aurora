@@ -1,43 +1,308 @@
-diff --git a/apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts b/apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts
-index 285d0c4f4..b89cfa7f6 100644
---- a/apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts
-@@ -64,38 +64,6 @@ test.describe('@telephone la Bienvenue au téléphone tenu debout', () => {
-     );
-     test.use({ viewport: TELEPHONE, hasTouch: true, isMobile: true });
+diff --git a/apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts b/apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts
+index b9c34c517..6ca7fb641 100644
+--- a/apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts
+@@ -814,10 +814,7 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
+         // place. L'app la dit à la page qui l'écoute ; notre lecteur fermé (le
+         // ‹ le met en mini, ✕ le ferme), la fiche la montre : 50 min vues sur
+         // 2 h.
+-        // Et « Compte plein » sait que c'était lui : l'arrêt est gardé, à son
+-        // heure à lui (DEFAUT-TELEPHONE-COMPTE-PLEIN-APRES-VLC-F5).
+         expect(dits.map(([ordre]) => ordre)).toContain('hearsOtherPlayer');
+-        const ferme = Date.now() - 1234;
+         await page.evaluate(
+             ([film, at]) =>
+                 window.dispatchEvent(
+@@ -828,15 +825,8 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
+                         },
+                     })
+                 ),
+-            [partis[0][4], ferme] as const
++            [partis[0][4], Date.now()] as const
+         );
+-        await expect
+-            .poll(() =>
+-                page.evaluate(() =>
+-                    localStorage.getItem('aurora-stopped-streams')
+-                )
+-            )
+-            .toContain(JSON.stringify({ url: partis[0][1], at: ferme }));
+         await retour(page).tap();
+         await fermerLeMini(page);
+         await expect(lire).toContainText('il reste 1 h 10 min');
+diff --git a/apps/web/src/app/services/phone-app.lazy.ts b/apps/web/src/app/services/phone-app.lazy.ts
+index 84d49202f..407c934a4 100644
+--- a/apps/web/src/app/services/phone-app.lazy.ts
++++ b/apps/web/src/app/services/phone-app.lazy.ts
+@@ -13,11 +13,7 @@ import { hearSharedList } from './phone-shared-list';
+  */
+ export function hearPhoneApp(page: Window, injector: Injector): void {
+     // Where VLC left a film it was handed (`OtherPlayer.java`).
+-    hearOtherPlayer(page, injector, async (url, at) => {
+-        const { PlayingStreamsService } =
+-            await import('@iptvnator/ui/playback/playing-streams');
+-        injector.get(PlayingStreamsService).begin(url, () => at)();
+-    });
++    hearOtherPlayer(page, injector);
+     // « Partager » to Aurora (`SharedList.java`).
+     hearSharedList(page, injector);
+     // Its catalog asked again at night (6.4, `NightUpdate.java`).
+diff --git a/libs/portal/xtream/data-access/src/lib/phone-other-player-return.spec.ts b/libs/portal/xtream/data-access/src/lib/phone-other-player-return.spec.ts
+index 7f55e312e..246068643 100644
+--- a/libs/portal/xtream/data-access/src/lib/phone-other-player-return.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/phone-other-player-return.spec.ts
+@@ -38,10 +38,8 @@ const LEFT_AT = Date.parse('2026-12-30T20:00:00Z');
+ interface Closed {
+     seconds: number;
+     fileSeconds?: number;
+-    /** How long it was open, the phone's sleep left out. */
++    /** How long it was open. */
+     openSeconds?: number;
+-    /** And how long it slept meanwhile. */
+-    sleptSeconds?: number;
+ }
  
--    // For one run only: the settings that left, the hidden M3U, in the app.
--    for (const [name, address, row] of [
+ const phone = window as unknown as { AuroraPhone?: { tell: jest.Mock } };
+@@ -58,7 +56,6 @@ describe('hearOtherPlayer', () => {
+         getRecentItems: jest.Mock;
+     };
+     let confirm: jest.Mock;
+-    const stopped = jest.fn();
+     const announced: string[] = [];
+     const announces = (event: Event) => announced.push(event.type);
+     const ANNOUNCES = [
+@@ -78,18 +75,13 @@ describe('hearOtherPlayer', () => {
+                 { provide: PlaybackHistoryGate, useValue: { confirm } },
+             ],
+         });
+-    const hear = () => hearOtherPlayer(page as Window, injector(), stopped);
++    const hear = () => hearOtherPlayer(page as Window, injector());
+     const says = (order: string, args: unknown[]) =>
+         page.dispatchEvent(
+             new CustomEvent('aurora:app', { detail: { order, args } })
+         );
+     const closes = async (
+-        {
+-            seconds,
+-            fileSeconds = 0,
+-            openSeconds = 60,
+-            sleptSeconds = 0,
+-        }: Closed,
++        { seconds, fileSeconds = 0, openSeconds = 60 }: Closed,
+         {
+             content = FILM,
+             length = LENGTH,
+@@ -100,9 +92,6 @@ describe('hearOtherPlayer', () => {
+             seen?: unknown;
+         } = {}
+     ) => {
+-        jest.spyOn(Date, 'now').mockReturnValueOnce(
+-            LEFT_AT - sleptSeconds * 1000
+-        );
+         const film = phoneHandedFilm(
+             {
+                 streamUrl: ADDRESS,
+@@ -136,7 +125,6 @@ describe('hearOtherPlayer', () => {
+             getRecentItems: jest.fn().mockResolvedValue([]),
+         };
+         confirm = jest.fn();
+-        stopped.mockReset();
+         announced.length = 0;
+         ANNOUNCES.forEach((type) => window.addEventListener(type, announces));
+         hear();
+@@ -254,43 +242,6 @@ describe('hearOtherPlayer', () => {
+         expect(announced).toEqual([]);
+     });
+ 
+-    // DEFAUT-TELEPHONE-COMPTE-PLEIN-APRES-VLC-F5: his next film asked « Compte
+-    // plein » about another device, for the one he had just closed in VLC.
+-    it.each<[string, Closed, boolean]>([
 -        [
--            'IDEE-M3U-CACHE-REGLAGE-F5-TEL-FR',
--            '/workspace/dashboard',
--            '[data-test-id="welcome-account"]',
+-            'closed while it was read',
+-            { seconds: START + 2400, openSeconds: 2420 },
+-            true,
 -        ],
--    ]) {
--        test(`capture : ${name}`, async ({ page }) => {
--            await page.route(/^https:\/\//, (route) => route.abort());
--            await page.addInitScript(() => {
--                localStorage.setItem('iptvnator:preferred-language', 'fr');
--                Object.assign(window, {
--                    AuroraPhone: { tell: () => undefined },
--                });
--            });
--            await page.goto(address);
--            const last = page.locator(row).last();
--            await expect(last).toBeVisible({ timeout: 30_000 });
--            if (row === '.settings-section') {
--                await last.evaluate((e) =>
--                    e.scrollIntoView({ block: 'center', behavior: 'instant' })
--                );
--            }
--            const { CAPTURE_DIR: dir, CAPTURE_TAG: tag } = process.env;
--            await page.screenshot({
--                path: `${dir}/${name}-${tag}.png`,
--                animations: 'disabled',
--            });
--        });
--    }
+-        [
+-            'closed soon after a jump',
+-            { seconds: START + 2400, openSeconds: 170 },
+-            true,
+-        ],
+-        ['seen to its end', { seconds: 0, openSeconds: LENGTH - START }, true],
+-        [
+-            'closed after a long pause',
+-            { seconds: START + 2400, openSeconds: 2400 + 180 },
+-            false,
+-        ],
+-        [
+-            'closed after a pause the phone slept through',
+-            { seconds: START + 2400, openSeconds: 2400, sleptSeconds: 180 },
+-            false,
+-        ],
+-        [
+-            'closed after a jump that may hide a pause',
+-            { seconds: START + 2400, openSeconds: 600 },
+-            false,
+-        ],
+-        ['cut on the way', { seconds: 0, openSeconds: 2400 }, false],
+-        ['refused', { seconds: 20, fileSeconds: 20 }, false],
+-    ])('says whether its place is still his: %s', async (_, closed, his) => {
+-        await closes(closed);
+-        const at = LEFT_AT + (closed.openSeconds ?? 60) * 1000;
+-        expect(stopped.mock.calls).toEqual(his ? [[ADDRESS, at]] : []);
+-    });
 -
-     test('la Bienvenue : la marge et le titre, Xtream, le bas de la page, M3U, puis « Portails Stalker » allumé', async ({
-         page,
-     }) => {
+     it('leaves a newer place, and another order', async () => {
+         positions.getPlaybackPosition.mockResolvedValue({
+             positionSeconds: 4000,
+diff --git a/libs/portal/xtream/data-access/src/lib/phone-other-player-return.ts b/libs/portal/xtream/data-access/src/lib/phone-other-player-return.ts
+index 8409d3e23..4d238c572 100644
+--- a/libs/portal/xtream/data-access/src/lib/phone-other-player-return.ts
++++ b/libs/portal/xtream/data-access/src/lib/phone-other-player-return.ts
+@@ -29,20 +29,11 @@ type Seen = Pick<
+  * Hugo, 29 Dec 2026 at 19:31: Aurora takes its place again when VLC is closed.
+  * The app says where the film stopped there; it is written as our own player
+  * would, history included, and what is on screen reads it again.
+- *
+- * @param stopped told of a film read until then: his next one must not take it
+- * for another device's (« Compte plein »).
+  */
+-export function hearOtherPlayer(
+-    page: Window,
+-    injector: Injector,
+-    stopped: (url: string, at: number) => unknown
+-): void {
++export function hearOtherPlayer(page: Window, injector: Injector): void {
+     page.addEventListener('aurora:app', (event) => {
+         const back = phoneFilmBack(event);
+-        if (!back) return;
+-        if (back.wasRead) stopped(back.film.url, back.at);
+-        void keepWhereItStopped(injector, back);
++        if (back) void keepWhereItStopped(injector, back);
+     });
+     // Once heard: it may hold one from before this page was read again.
+     phoneApp()?.tell('hearsOtherPlayer');
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback-start.spec.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback-start.spec.ts
+index 90e09ebb0..5db833657 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback-start.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback-start.spec.ts
+@@ -313,7 +313,6 @@ describe('VodDetailsPlaybackService — the start handoff', () => {
+                 },
+                 startSeconds: 1980,
+                 durationSeconds: 7200,
+-                handedAt: expect.any(Number),
+                 seen: {
+                     backdropUrl: 'http://img/back.jpg',
+                     playedContent: expect.objectContaining({
+diff --git a/libs/shared/interfaces/src/lib/phone-other-player.ts b/libs/shared/interfaces/src/lib/phone-other-player.ts
+index 4a773aefa..95cbe8b70 100644
+--- a/libs/shared/interfaces/src/lib/phone-other-player.ts
++++ b/libs/shared/interfaces/src/lib/phone-other-player.ts
+@@ -8,9 +8,6 @@ import { isRefusalClip, leastTitleSeconds } from './refusal-clip';
+ /** Pauses and waits of a film watched to its end in another player. */
+ const PAUSES_MAX_SECONDS = 600;
+ 
+-/** A pause this long may have given the place away (`LONG_PAUSE_MS`). */
+-const LONG_PAUSE_SECONDS = 180;
+-
+ /**
+  * A title handed to the phone's other player (VLC), as the app keeps it until
+  * that player is closed, then says it again with where it stopped
+@@ -24,8 +21,6 @@ export interface PhoneHandedFilm {
+     readonly startSeconds: number;
+     /** Its length, by what is known before it plays; 0: nobody knows. */
+     readonly durationSeconds: number;
+-    /** When it was handed over: a phone's sleep is a pause too. */
+-    readonly handedAt?: number;
+     /**
+      * What the history keeps of it, by the sheet it left from. None from our
+      * own player: its start holds it (`PlaybackHistoryGate`).
+@@ -39,12 +34,6 @@ export interface PhoneFilmBack {
+     readonly position: PlaybackPositionData;
+     /** When the other player was closed (`Date.now()`). */
+     readonly at: number;
+-    /**
+-     * He closed it while it was read, or saw it to its end: its provider still
+-     * counts it for minutes, as one closed here. Not said of a film left in
+-     * pause for long: somebody may have taken its place.
+-     */
+-    readonly wasRead: boolean;
+ }
+ 
+ /**
+@@ -69,7 +58,6 @@ export function phoneHandedFilm(
+         content: contentInfo,
+         startSeconds: startTime ?? 0,
+         durationSeconds: knownDurationSeconds ?? 0,
+-        handedAt: Date.now(),
+         seen,
+     };
+     return JSON.stringify(film);
+@@ -150,12 +138,11 @@ export function handedFilmBack({
+             positionSeconds: seconds,
+             durationSeconds: fileSeconds || durationSeconds || undefined,
+         };
+-        return { film, position, at, wasRead: readUntil(film, seconds, at) };
++        return { film, position, at };
+     }
+     // VLC says zero of a film played to its end (it forgets both before it
+-    // closes), of one cut on the way, and of one closed before it began, or
+-    // began again after he had left it: open for as long as was left, and
+-    // hardly more, it was played.
++    // closes), and of one closed before it began, or began again after he had
++    // left it: open for as long as was left, and hardly more, it was played.
+     const left = durationSeconds - startSeconds;
+     const pauses = (at - since) / 1000 - left;
+     if (durationSeconds <= 0 || left <= 0) return null;
+@@ -165,19 +152,5 @@ export function handedFilmBack({
+         positionSeconds: durationSeconds,
+         durationSeconds,
+     };
+-    return { film, position, at, wasRead: true };
+-}
+-
+-/**
+- * Whether no long pause can hide between the two: open for less than one, or
+- * for about what the film moved by. A longer jump, either way, hides them.
+- */
+-function readUntil(
+-    { handedAt = NaN, startSeconds }: PhoneHandedFilm,
+-    seconds: number,
+-    at: number
+-): boolean {
+-    const open = (at - handedAt) / 1000;
+-    const moved = seconds - startSeconds;
+-    return Math.min(open, Math.abs(open - moved)) < LONG_PAUSE_SECONDS;
++    return { film, position, at };
+ }
+diff --git a/libs/ui/playback/src/lib/player-controls/player-controls.component.resume.spec.ts b/libs/ui/playback/src/lib/player-controls/player-controls.component.resume.spec.ts
+index 49d23740a..003794d92 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-controls.component.resume.spec.ts
++++ b/libs/ui/playback/src/lib/player-controls/player-controls.component.resume.spec.ts
+@@ -346,21 +346,16 @@ describe('PlayerControlsComponent — « Recommencer depuis le début » (C143 a
+             play();
+             find('player-open-elsewhere')?.click();
+             refresh();
+-            const sent = tell.mock.calls.filter(
+-                ([order]) => order === 'openExternal'
+-            );
+-            const said = sent[0][4] as string;
+-            const handed = JSON.parse(said);
+-            expect(sent).toEqual([
+-                ['openExternal', FILM, 'Fight Club', 5025, said],
+-            ]);
+-            expect(handed).toEqual({
++            const handed = {
+                 url: FILM,
+                 content: CONTENT,
+                 startSeconds: 5025,
+                 durationSeconds: 7200,
+-                handedAt: expect.any(Number),
+-            });
++            };
++            const said = JSON.stringify(handed);
++            expect(
++                tell.mock.calls.filter(([order]) => order === 'openExternal')
++            ).toEqual([['openExternal', FILM, 'Fight Club', 5025, said]]);
+             expect(find('player-sound-unread')).toBeNull();
+ 
+             const closed = (film: string, seconds: number, openMs = 0) =>

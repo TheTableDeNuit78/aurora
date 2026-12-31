@@ -29,11 +29,20 @@ type Seen = Pick<
  * Hugo, 29 Dec 2026 at 19:31: Aurora takes its place again when VLC is closed.
  * The app says where the film stopped there; it is written as our own player
  * would, history included, and what is on screen reads it again.
+ *
+ * @param stopped told of a film read until then: his next one must not take it
+ * for another device's (« Compte plein »).
  */
-export function hearOtherPlayer(page: Window, injector: Injector): void {
+export function hearOtherPlayer(
+    page: Window,
+    injector: Injector,
+    stopped: (url: string, at: number) => unknown
+): void {
     page.addEventListener('aurora:app', (event) => {
         const back = phoneFilmBack(event);
-        if (back) void keepWhereItStopped(injector, back);
+        if (!back) return;
+        if (back.wasRead) stopped(back.film.url, back.at);
+        void keepWhereItStopped(injector, back);
     });
     // Once heard: it may hold one from before this page was read again.
     phoneApp()?.tell('hearsOtherPlayer');

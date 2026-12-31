@@ -81,15 +81,14 @@ Current workspace routes:
 5. `/workspace/playlists/:id/:view` (plus `favorites` and `recent` siblings)
 6. `/workspace/global-favorites`
 7. `/workspace/global-recent`
-8. `/workspace/search`
-9. `/workspace/downloads`
-10. `/workspace/settings/:section` (`/workspace/settings` redirects to
-    `general`; the settings context panel links each section page; sections:
-    `general`, `playback`, `epg`, `dashboard`, `tmdb`,
-    `backup`, `reset`, `about`; the old `parental` URL opens `general` like
-    any unknown section — Aurora has no parental lock)
-11. `/workspace/xtreams/:id/...`
-12. `/workspace/stalker/:id/...`
+8. `/workspace/downloads`
+9. `/workspace/settings/:section` (`/workspace/settings` redirects to
+   `general`; the settings context panel links each section page; sections:
+   `general`, `playback`, `epg`, `dashboard`, `tmdb`,
+   `backup`, `reset`, `about`; the old `parental` URL opens `general` like
+   any unknown section — Aurora has no parental lock)
+10. `/workspace/xtreams/:id/...`
+11. `/workspace/stalker/:id/...`
 
 Compatibility redirect:
 
@@ -528,10 +527,8 @@ Search is shell-owned and route-aware:
    [Settings search](#settings-search)).
 2. Enabled on sources routes.
 3. `/workspace/search`, the routed global-search view, left the app (R3,
-   C215 a, 29 Nov 2026). Its old address leads to the open Xtream or Stalker
-   account's search page, the `q` term kept, or to the dashboard when no such
-   account is open (`resolveGlobalSearchAddress` in
-   `apps/web/src/app/app.routes.ts`). `Ctrl/Cmd+F` in Electron focuses and
+   C215 a, 29 Nov 2026). Its address is like any unknown one: it lands in
+   the workspace. `Ctrl/Cmd+F` in Electron focuses and
    selects the header search input of the page open; it no longer navigates.
 4. Enabled for supported Xtream and Stalker content/search views.
 5. Placeholder text and search handling vary by provider and section.

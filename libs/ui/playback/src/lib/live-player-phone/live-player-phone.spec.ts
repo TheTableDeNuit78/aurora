@@ -325,6 +325,26 @@ describe('Direct’s player on a phone: its sheet', () => {
                 '.live-player-phone .player-shell__fullscreen-lock--locked'
             )
         ).toBe('pointer-events: auto;');
+        // Its row goes to the left edge, for the names: out of the camera's
+        // hole turned, their touches gone with the controls. The controls'
+        // own title, the same name, gives way while the row is there.
+        const row = '.live-player-phone .player-shell__fullscreen-top';
+        expect(declarations(sheet.both, row)).toContain('left: 0; gap: 12px;');
+        expect(declarations(sheet.turned, row)).toContain(
+            'padding-left: max(20px, env(safe-area-inset-left, 0px))'
+        );
+        expect(
+            declarations(
+                sheet.both,
+                `${row}--hidden .live-player-phone__programme`
+            )
+        ).toBe('pointer-events: none;');
+        expect(
+            declarations(
+                sheet.both,
+                '.live-player-phone:has(.player-shell__fullscreen-top) .player-controls__title'
+            )
+        ).toBe('display: none;');
         // No lock rule loose in the page: every one under Direct's player.
         for (const part of [sheet.both, sheet.upright, sheet.turned]) {
             for (const [, selectors] of part.matchAll(/([^{}]+)\{/g)) {
@@ -997,8 +1017,13 @@ describe('Direct’s player on a phone: big, then the mini', () => {
             await historySettled();
         });
 
-        it('in fullscreen: the button, then the layer and its round, inside the fullscreen element, once', async () => {
+        it('in fullscreen: the names and the button, then the layer and its round, inside the fullscreen element, once', async () => {
             mount(true);
+            const at = (hour: number) =>
+                new Date(2026, 11, 23, hour).toISOString();
+            host.programme.set({ title: 'Film', start: at(20), stop: at(22) });
+            host.schedule.set([{ title: 'Jeu', start: at(22), stop: at(23) }]);
+            fixture.detectChanges();
             const stage = player().querySelector('.picture');
             fullscreen(stage);
 
@@ -1013,8 +1038,29 @@ describe('Direct’s player on a phone: big, then the mini', () => {
                     '.player-shell__fullscreen-top > .player-shell__phone-corner'
                 )
             ).not.toBeNull();
+            // DEFAUT-TELEPHONE-DIRECT-EMISSION-ABSENTE-COUCHE-F1: the
+            // channel's name, what is on and what comes next, beside it.
+            const names = '.live-player-phone__name';
+            const said = () =>
+                [
+                    '.live-player-phone__title',
+                    '[data-testid="live-player-phone-now"]',
+                    '[data-testid="live-player-phone-next"]',
+                ].map((selector) =>
+                    squash(inFullscreen(selector)?.textContent ?? '')
+                );
+            expect(
+                inFullscreen(`.player-shell__fullscreen-top > ${names}`)
+            ).not.toBeNull();
+            expect(said()).toEqual([
+                'TF1 HD',
+                'Film',
+                'EPG.GUIDE.NEXT_UP 22:00 · Jeu',
+            ]);
+            expect(count(names)).toBe(1);
 
             lock();
+            expect(count(names)).toBe(0);
             expect(locked()).toBe(true);
             expect(inFullscreen('[data-testid="live-player-lock-layer"]')).toBe(
                 layer()
@@ -1032,6 +1078,11 @@ describe('Direct’s player on a phone: big, then the mini', () => {
             expect(
                 stage?.querySelector('.player-shell__fullscreen-lock')
             ).toBeNull();
+            // Unlocked there: the names back in the row, once.
+            round()?.click();
+            fixture.detectChanges();
+            expect(count(`.live-player-phone__top > ${names}`)).toBe(1);
+            expect(count(names)).toBe(1);
             await historySettled();
         });
 

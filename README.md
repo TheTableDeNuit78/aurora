@@ -1,6 +1,6 @@
 # Aurora
 
-![L'icône d'Aurora](apps/web/src/assets/icons/favicon.256x256.png)
+![L'icône d'Aurora](apps/web/src/assets/icons/icon.png)
 
 Un lecteur IPTV pour Windows : tes playlists M3U, tes comptes Xtream Codes et
 tes portails Stalker / Ministra au même endroit, pour regarder le direct, les

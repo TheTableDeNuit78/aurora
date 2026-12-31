@@ -169,7 +169,7 @@ function runPlaylistDeleteScenarios(): PlaylistDeleteScenarios {
         const { BACKUP_KEY_SEPARATOR, ensureBackupOutbox, readBackupMarks } = await import(${databaseUrl('backup-outbox.ts')});
         const { applyBackupItems } = await import(${databaseUrl('backup-restore-items.ts')});
         const { deleteAllPlaylists, deletePlaylist, upsertAppPlaylist } = await import(${moduleUrl('playlist.operations.ts')});
-        const { getAllPlaybackPositions, getPlaybackPosition, getRecentPlaybackPositions, replaceAllPlaybackPositions, savePlaybackPosition } = await import(${moduleUrl('playback-position.operations.ts')});
+        const { getAllPlaybackPositions, getPlaybackPosition, replaceAllPlaybackPositions, savePlaybackPosition } = await import(${moduleUrl('playback-position.operations.ts')});
         const { readHistoryRecovery, replayRecoveredHistory } = await import(${moduleUrl('xtream-history-recovery.ts')});
         const { reconcileCompletedFavoriteCatalog } = await import(${moduleUrl('favorite-catalog.ts')});
         // [category, watched film, favorite film]: three categories for the
@@ -310,7 +310,7 @@ function runPlaylistDeleteScenarios(): PlaylistDeleteScenarios {
             .sort();
         await replaceAllPlaybackPositions(db, 'p', file);
         const restored = await positions();
-        const restoredDates = (await getRecentPlaybackPositions(db, 'p')).map((row) => [row.contentType, row.contentXtreamId, row.updatedAt]);
+        const restoredDates = (await getAllPlaybackPositions(db, 'p')).sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt))).map((row) => [row.contentType, row.contentXtreamId, row.updatedAt]);
         // The account never left since: the same file replaces everything.
         await replaceAllPlaybackPositions(db, 'p', file);
         const again = await positions();

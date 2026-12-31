@@ -56,10 +56,4 @@ export abstract class DataService {
         /** Renderer-local cancellation; never part of a serialized IPC payload. */
         signal?: AbortSignal
     ): T | Promise<T>;
-    abstract removeAllListeners(type: string): void;
-    abstract listenOn(
-        command: string,
-        callback: (...args: unknown[]) => void
-    ): void;
-    abstract getAppEnvironment(): string;
 }

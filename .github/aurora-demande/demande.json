@@ -1,63 +1,55 @@
 {
- "source": "2dfde5b153003513b245795dd3e7f72a73459916",
+ "source": "154d21648de387275f6a8028e7ec43daa32289fb",
  "lots": [
   "commit",
-  "fausses-essais-m3u.cjs",
-  "e2e-essais-m3u.json"
+  "fausses-tel-github.cjs",
+  "e2e-tel.json"
  ],
- "base": "3d16af43522ceb4364a380a01ac0bf54411201ba",
+ "base": "810d226608662bd61041fd6572b0b472fe5fdc76",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+   "e2e": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
    "sorte": "web",
    "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-stalker-injoignable.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "captures": "apres",
-   "images": [
-    "IDEE-M3U-CACHE-REGLAGE-F5-TEL-FR-apres.png"
-   ]
   }
  ],
  "fausses": [
   {
-   "id": "m3u-apres-releve",
-   "e2e": "apps/web-e2e/src/aurora-telephone-stalker-injoignable.e2e.ts",
+   "id": "vlc-tel-heure",
+   "e2e": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "« Playlists M3U » s'allume après le début du relevé",
+   "nom": "l'arrêt gardé à une autre heure que celle de VLC",
    "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-stalker-injoignable.e2e.ts",
-    "de": 399,
-    "a": 416
+    "fichier": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
+    "de": 833,
+    "a": 840
    }
   }
  ],
  "petits": {
   "verts": [
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-bar-tabs.spec.ts"
+   "libs/portal/xtream/data-access/src/lib/phone-other-player-return.spec.ts"
   ],
   "fausses": [
    {
-    "id": "essais-m3u-1",
+    "id": "vlc-tel-1",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-bar-tabs.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/phone-other-player-return.spec.ts"
     ],
-    "tombe": "while M3U is hidden (#3309), the bar unchanged",
-    "dit": "« ⋯ » garde « Playlists M3U » quand tout est caché"
+    "tombe": "its place is still his",
+    "dit": "un film coupé par VLC compterait comme fermé par lui"
    }
   ],
   "formes": [
-   "apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts"
+   "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
+   "apps/web/src/app/services/phone-app.lazy.ts",
+   "libs/portal/xtream/data-access/src/lib/phone-other-player-return.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/phone-other-player-return.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback-start.spec.ts",
+   "libs/shared/interfaces/src/lib/phone-other-player.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.resume.spec.ts"
   ]
  }
 }

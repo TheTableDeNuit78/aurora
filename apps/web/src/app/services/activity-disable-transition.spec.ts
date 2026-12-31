@@ -820,7 +820,7 @@ describe('retryable activity disable transition', () => {
         let done!: () => void;
         const raw = {
             addFavorite: () => new Promise<void>((resolve) => (done = resolve)),
-            clearRecentItems: async () => {
+            removeRecentItem: async () => {
                 throw new Error('Synthetic refused write');
             },
             getRecentItems: async () => [],
@@ -848,7 +848,10 @@ describe('retryable activity disable transition', () => {
         const added = collectionWriteStamp('recent');
         expect(added).not.toBe(before);
         await expect(
-            source.clearRecentItems('synthetic-source')
+            source.removeRecentItem(
+                { id: 42, providerId: 42, type: 'movie' },
+                'synthetic-source'
+            )
         ).rejects.toThrow('Synthetic refused write');
         expect(collectionWriteStamp('recent')).not.toBe(added);
     });

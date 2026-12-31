@@ -189,13 +189,7 @@ export class HistoryXtreamAdapter {
         method: string,
         args: unknown[]
     ): Promise<unknown> {
-        const id = String(
-            args[
-                method === 'getRecentItems' || method === 'clearRecentItems'
-                    ? 0
-                    : 1
-            ]
-        );
+        const id = String(args[method === 'getRecentItems' ? 0 : 1]);
         if (method === 'getRecentItems') return this.project(raw, id);
         const generation = this.client.options.consent();
         let scope;
@@ -205,12 +199,6 @@ export class HistoryXtreamAdapter {
             this.client.current();
             return Reflect.get(raw, method).apply(raw, args);
         }
-        if (method === 'clearRecentItems')
-            return this.client.command(
-                id,
-                { kind: 'clear' },
-                this.client.options.consent() !== generation
-            );
         const reference = await this.reference(
             raw,
             id,

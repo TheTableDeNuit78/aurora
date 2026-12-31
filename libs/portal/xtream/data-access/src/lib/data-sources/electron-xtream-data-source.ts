@@ -149,19 +149,6 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
         } as unknown as PlaylistMeta);
     }
 
-    async updatePlaylist(
-        playlistId: string,
-        updates: Partial<XtreamPlaylistData>
-    ): Promise<void> {
-        await this.dbService.updateXtreamPlaylistDetails({
-            id: playlistId,
-            title: updates.name,
-            username: updates.username,
-            password: updates.password,
-            serverUrl: updates.serverUrl,
-        });
-    }
-
     async rememberServerTimezone(
         playlistId: string,
         credentials: XtreamCredentials,
@@ -636,10 +623,6 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
         );
     }
 
-    async clearRecentItems(playlistId: string): Promise<void> {
-        await this.dbService.clearPlaylistRecentItems(playlistId);
-    }
-
     // =========================================================================
     // Content Lookup
     // =========================================================================
@@ -710,16 +693,6 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
         return this.playbackService.getSeriesPlaybackPositions(
             playlistId,
             seriesXtreamId
-        );
-    }
-
-    async getRecentPlaybackPositions(
-        playlistId: string,
-        limit?: number
-    ): Promise<PlaybackPositionData[]> {
-        return this.playbackService.getRecentPlaybackPositions(
-            playlistId,
-            limit
         );
     }
 

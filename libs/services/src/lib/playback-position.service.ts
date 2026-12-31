@@ -98,21 +98,6 @@ export class PlaybackPositionService {
         }
     }
 
-    async getRecentPlaybackPositions(
-        playlistId: string,
-        limit?: number
-    ): Promise<PlaybackPositionData[]> {
-        try {
-            return await this.playbackPositionBridge.getRecentPlaybackPositions(
-                playlistId,
-                limit
-            );
-        } catch (error) {
-            console.error('Error getting recent playback positions:', error);
-            return [];
-        }
-    }
-
     async getAllPlaybackPositions(
         playlistId: string
     ): Promise<PlaybackPositionData[]> {

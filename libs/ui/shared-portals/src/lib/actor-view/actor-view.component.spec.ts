@@ -360,9 +360,37 @@ describe('ActorViewComponent', () => {
         });
 
         // DEFAUT-ACTEUR-ROND-SANS-FIN: without a person the page was blank.
-        it('says the person did not come, once its spinner ends', () => {
-            const fixture = render({ profile: null, isLoading: true });
+        // 5-ACTEUR-PAGE-VIDE-ATTEND-INTERNET-F6: a spinner alone until TMDB
+        // answered, at each first visit.
+        it('draws whom was clicked on at once, says the person did not come once its spinner ends, and moves neither the photo nor the name when they do', () => {
+            const fixture = render({
+                profile: null,
+                items: [],
+                isLoading: true,
+                origin: { mediaType: 'movie', tmdbId: 3 },
+            });
             const root: Element = fixture.nativeElement;
+            /** The page's pieces, in their order. */
+            const pieces = () =>
+                Array.from(
+                    root.querySelectorAll(
+                        '.actor-view > *, .actor-view__meta > *'
+                    ),
+                    (piece) =>
+                        (piece.classList[0] ?? piece.localName).replace(
+                            'actor-view__',
+                            ''
+                        )
+                );
+            const face = () =>
+                [
+                    root.querySelector<HTMLImageElement>(
+                        'img.actor-view__photo'
+                    ),
+                    root.querySelector('h1'),
+                ] as const;
+            const busy = () =>
+                root.querySelector('.actor-view')?.getAttribute('aria-busy');
             const said = () => [
                 root.querySelectorAll('mat-spinner').length,
                 root.querySelector('.actor-view__failed')?.textContent?.trim(),
@@ -372,11 +400,42 @@ describe('ActorViewComponent', () => {
                     fixture.componentRef.setInput(name, value);
                 fixture.detectChanges();
             };
+            // Opened by its address: nobody is known yet.
             expect(said()).toEqual([1, undefined]);
+            expect(pieces()).toEqual(['bar-mark', 'loading']);
+
+            const photoUrl = 'https://image.tmdb.org/t/p/w185/mara.jpg';
+            set({ known: { name: mara.name, photoUrl } });
+            const [photo, name] = face();
+            expect(photo?.src).toBe(photoUrl);
+            expect(name?.textContent).toBe(mara.name);
+            expect(said()).toEqual([1, undefined]);
+            expect(busy()).toBe('true');
+            // The lines over the name keep their places.
+            const over = ['bar-mark', 'origin-art', 'from', 'header', 'career'];
+            expect(pieces()).toEqual([...over, 'h1', 'loading']);
+
             set({ isLoading: false, failed: true });
             expect(said()).toEqual([0, 'XTREAM.ACTOR_LOAD_FAILED']);
-            set({ profile: mara, failed: false });
+            expect(busy()).toBeNull();
+            expect(pieces()).toEqual([...over, 'h1', 'loading']);
+
+            const career = { since: 2004, roles: 3, directed: 0 };
+            set({ profile: { ...mara, photoUrl, career }, items });
+            set({ failed: false });
             expect(said()).toEqual([0, undefined]);
+            const laidOver = /^(origin-veil|origin-note)$/;
+            expect(pieces().filter((piece) => !laidOver.test(piece))).toEqual([
+                ...over,
+                'h1',
+                'bio',
+                'row',
+            ]);
+            // The very same photo and name: neither blinks.
+            expect(face().map((node, i) => node === [photo, name][i])).toEqual([
+                true,
+                true,
+            ]);
         });
 
         it('says nothing of the IPTV while it is not known', () => {

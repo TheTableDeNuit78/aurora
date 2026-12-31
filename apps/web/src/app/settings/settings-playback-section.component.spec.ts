@@ -309,7 +309,7 @@ function createForm(player = VideoPlayer.Html5Player): FormGroup {
         seriesAutoplay: new FormControl(true),
         playerUpNextCard: new FormControl(true),
         fullscreenChannelPanel: new FormControl(true),
-        vodAutoFailover: new FormControl(false),
+        autoFailover: new FormControl(true),
         preferredAudioLanguage: new FormControl(''),
         preferredSubtitleLanguage: new FormControl(''),
         filmPictureFormat: new FormControl('no'),

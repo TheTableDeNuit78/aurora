@@ -26,7 +26,6 @@ import {
     DetailCreditsTemplateDirective,
     DetailMetaTemplateDirective,
     DetailTagsTemplateDirective,
-    DetailTitleAfterTemplateDirective,
     DetailTitleSuffixTemplateDirective,
 } from './detail-template.directives';
 import type { ContentHeroSkeleton } from '../content-hero/content-hero.component';
@@ -144,9 +143,6 @@ export class PortalDetailShellComponent {
     );
     protected readonly titleSuffixTemplate = contentChild(
         DetailTitleSuffixTemplateDirective
-    );
-    protected readonly titleAfterTemplate = contentChild(
-        DetailTitleAfterTemplateDirective
     );
 
     readonly isWatch = computed(() => this.playbackActive());

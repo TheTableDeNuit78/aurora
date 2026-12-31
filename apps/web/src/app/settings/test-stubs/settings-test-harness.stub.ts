@@ -89,7 +89,7 @@ export const DEFAULT_SETTINGS = {
     seriesAutoplay: true,
     playerUpNextCard: true,
     fullscreenChannelPanel: true,
-    vodAutoFailover: false,
+    autoFailover: true,
     preferredAudioLanguage: '',
     preferredSubtitleLanguage: '',
     filmPictureFormat: 'no',

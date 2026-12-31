@@ -1,12 +1,5 @@
 import { inject, Injector, type Type } from '@angular/core';
-import { CanActivateFn, Router, Routes, UrlTree } from '@angular/router';
-import { Store } from '@ngrx/store';
-import { filter, firstValueFrom, of, timeout } from 'rxjs';
-import {
-    selectActivePlaylistId,
-    selectAllPlaylistsMeta,
-    selectPlaylistsLoadingFlag,
-} from '@iptvnator/m3u-state';
+import { Router, Routes } from '@angular/router';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import {
     CATALOG_SHOWCASE,
@@ -19,7 +12,6 @@ import {
     WORKSPACE_KEEP_SCROLL_ON_BACK,
     WorkspaceStartupPreferencesService,
 } from '@iptvnator/workspace/shell/util';
-import { CODE_FIELD_URL } from './code-field-redirect';
 import { settingsUnsavedChangesGuard } from './settings/settings-unsaved-changes.guard';
 
 // The workspace activates only once the settings are known.
@@ -32,67 +24,6 @@ const inPhoneApp = () => 'AuroraPhone' in window;
 
 const workspaceEntryRedirect = async () =>
     inject(WorkspaceStartupPreferencesService).resolveInitialWorkspacePath();
-
-/**
- * R3 (Hugo, 29 Nov 2026 at 20:42 and 20:48, C215 a): the « global search »
- * page left the app. Its old address leads to the search page of the open
- * account — Xtream or Stalker, the term kept —, or to the home page (an M3U
- * playlist has no search page).
- */
-export function resolveGlobalSearchAddress(
-    active: { provider: string | null; playlistId: string | null },
-    term: string | null,
-    router: Pick<Router, 'createUrlTree'>
-): UrlTree {
-    if (
-        active.playlistId &&
-        (active.provider === 'xtreams' || active.provider === 'stalker')
-    ) {
-        return router.createUrlTree(
-            ['/workspace', active.provider, active.playlistId, 'search'],
-            term ? { queryParams: { q: term } } : {}
-        );
-    }
-    return router.createUrlTree(['/workspace/dashboard']);
-}
-
-// The open account is read in the store, already in the first bundle (the
-// playlist facade lives in the workspace chunk), once the playlists are
-// loaded — 5 s at most, then the home page.
-const globalSearchAddressRedirect: CanActivateFn = async (route) => {
-    const store = inject(Store);
-    const router = inject(Router);
-    await firstValueFrom(
-        store
-            .select(selectPlaylistsLoadingFlag)
-            .pipe(
-                filter(Boolean),
-                timeout({ first: 5000, with: () => of(true) })
-            )
-    );
-    const activeId = (await firstValueFrom(
-        store.select(selectActivePlaylistId)
-    )) as string | null | undefined;
-    const playlists = await firstValueFrom(
-        store.select(selectAllPlaylistsMeta)
-    );
-    const playlist = activeId
-        ? playlists.find((item) => item._id === activeId)
-        : undefined;
-    // The same rule as PlaylistContextFacade.getProviderForPlaylist.
-    const provider = !playlist
-        ? null
-        : playlist.serverUrl
-          ? 'xtreams'
-          : playlist.macAddress
-            ? 'stalker'
-            : 'playlists';
-    return resolveGlobalSearchAddress(
-        { provider, playlistId: playlist?._id ?? null },
-        route.queryParamMap.get('q'),
-        router
-    );
-};
 
 /**
  * Films opens on the home page's showcase, as the old Aurora's did
@@ -245,24 +176,10 @@ export const routes: Routes = [
                         (c) => c.XtreamNewTitlesPageComponent
                     ),
             },
-            // R3, C215 a: an old address only, no page behind it.
-            {
-                path: 'search',
-                canActivate: [globalSearchAddressRedirect],
-                children: [],
-            },
-            // C125 (Hugo, 24 Nov 2026 at 18:32: « si on peut totalement la
-            // supprimer »): no page shows a recording any more. Its old
-            // addresses lead to Downloads, before `downloads/:downloadId`
-            // would take « recording » for a download's id.
-            {
-                path: 'downloads/recording/:recordingId',
-                redirectTo: 'downloads',
-            },
-            { path: 'downloads/recording', redirectTo: 'downloads' },
             // « Mes fichiers » (Hugo, 25 Dec 2026 at 16:08): the sheet of a
             // film or a series of the PC's disks, and its list, a tab of
-            // Downloads; ahead of `downloads/:downloadId` as well.
+            // Downloads; ahead of `downloads/:downloadId`, which would take
+            // « files » for a download's id.
             {
                 path: 'downloads/files/:key',
                 loadComponent: () =>
@@ -339,14 +256,6 @@ export const routes: Routes = [
                     ),
             },
         ],
-    },
-    // C531 (Hugo, 16 Dec 2026: « Jeton d'accès requis » → « Remplacer par
-    // la case du code »): IPTVnator's sign-in page gives way to the code
-    // field of Settings → Server, the one the phone already types its code in.
-    {
-        path: 'server-sign-in',
-        redirectTo: CODE_FIELD_URL,
-        pathMatch: 'full',
     },
     {
         path: 'settings',

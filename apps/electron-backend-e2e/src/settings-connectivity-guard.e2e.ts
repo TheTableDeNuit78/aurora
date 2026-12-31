@@ -134,6 +134,7 @@ async function expectPause(page: Page, origin: string): Promise<void> {
         expect(failure).not.toContain(new URL(origin).host);
     }
     for (const stalker of [false, true])
+        // read once: the very next request is the one the pause refuses.
         expect(await requestFailure(page, origin, stalker)).toContain(
             pausedMessage
         );
@@ -179,7 +180,7 @@ test('@settings @electron pauses a portal that does not answer at every start, w
             })
         );
         app = await launch();
-        expect(await kept()).not.toHaveProperty('PORTAL_CONNECTIVITY_GUARD');
+        await expect.poll(kept).not.toHaveProperty('PORTAL_CONNECTIVITY_GUARD');
         await openSettings(app.mainWindow);
         await openSettingsSection(app.mainWindow, 'general');
         if (onWindows)

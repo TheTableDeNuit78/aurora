@@ -935,7 +935,6 @@ describe('DashboardHeroComponent', () => {
                 ...slide('wide', 'Wide backdrop'),
                 backdropUrl: 'https://img.test/wide.jpg',
                 backdropSource: 'backdrop',
-                hasBackdrop: true,
                 posterUrl: 'https://img.test/poster-2.jpg',
             },
             {
@@ -1003,7 +1002,6 @@ describe('DashboardHeroComponent', () => {
                 ...slide('wide', 'Wide backdrop'),
                 backdropUrl: 'https://img.test/wide.jpg',
                 backdropSource: 'backdrop',
-                hasBackdrop: true,
             },
         ]);
         render();
@@ -1200,7 +1198,6 @@ describe('DashboardHeroComponent', () => {
                 ...slide('wide', 'Wide backdrop'),
                 backdropUrl: 'https://img.test/wide.jpg',
                 backdropSource: 'backdrop',
-                hasBackdrop: true,
             },
             {
                 ...slide('chan', 'A channel'),
@@ -1250,7 +1247,6 @@ describe('DashboardHeroComponent', () => {
                 ...slide('wide', 'Wide backdrop'),
                 backdropUrl: 'https://image.tmdb.org/t/p/original/abc.jpg',
                 backdropSource: 'backdrop',
-                hasBackdrop: true,
             },
             {
                 ...slide('poster', 'Poster only'),
@@ -1300,7 +1296,6 @@ describe('DashboardHeroComponent', () => {
                 ...slide('wide', 'Wide backdrop'),
                 backdropUrl: 'https://img.test/wide.jpg',
                 backdropSource: 'backdrop',
-                hasBackdrop: true,
             },
             {
                 ...slide('tall', 'Poster only'),

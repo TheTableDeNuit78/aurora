@@ -231,6 +231,20 @@ describe('AccountFullCheckService (compte plein)', () => {
         );
     });
 
+    it('opens no sheet for a copy that follows a failure: a free place, or no start', async () => {
+        const unasked = { still: () => true, unasked: true };
+        const full = setup(FULL, true);
+        await expect(full.service.confirmStart(ACCOUNT, unasked)).resolves.toBe(
+            false
+        );
+        expect(full.open).not.toHaveBeenCalled();
+        TestBed.resetTestingModule();
+        const free = setup({ active_cons: '0', max_connections: '1' });
+        await expect(free.service.confirmStart(ACCOUNT, unasked)).resolves.toBe(
+            true
+        );
+    });
+
     it('names this app’s download that holds a place', async () => {
         const { service, open } = setup(
             { active_cons: '2', max_connections: '2' },

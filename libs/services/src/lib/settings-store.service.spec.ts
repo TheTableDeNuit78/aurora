@@ -371,6 +371,9 @@ describe('SettingsStore dashboard rail settings', () => {
         portalConnectivityGuard: false,
         streamFormat: 'ts',
         showDashboard: false,
+        // « Change source by itself » is on under a new name (#3297): the form
+        // had written this « off » by itself.
+        vodAutoFailover: false,
     };
     it.each([
         'SYSTEM_THEME',
@@ -390,13 +393,16 @@ describe('SettingsStore dashboard rail settings', () => {
         expect(store.getSettings().coverSize).toBe('large');
         for (const name of ['theme', ...Object.keys(GONE)])
             expect(store.getSettings()).not.toHaveProperty(name);
+        expect(store.getSettings().autoFailover).toBe(true);
 
-        await store.updateSettings({ showCaptions: true });
+        // An « off » chosen since is written, and stays.
+        await store.updateSettings({ showCaptions: true, autoFailover: false });
 
         const written = storage.set.mock.lastCall?.[1];
         expect(written).toMatchObject({
             coverSize: 'large',
             showCaptions: true,
+            autoFailover: false,
         });
         for (const name of ['theme', ...Object.keys(GONE)])
             expect(written).not.toHaveProperty(name);

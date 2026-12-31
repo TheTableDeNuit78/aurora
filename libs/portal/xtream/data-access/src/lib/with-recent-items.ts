@@ -62,12 +62,7 @@ export const withRecentItems = function () {
                     })
                 )
             );
-            return {
-                loadRecentItems,
-                async prepareRecentActions(): Promise<void> {
-                    await recentOperations();
-                },
-            };
+            return { loadRecentItems };
         }),
         withMethods(
             (
@@ -132,31 +127,6 @@ export const withRecentItems = function () {
                         current
                     );
                 },
-                clearRecentItems: rxMethod<{ id: string }>(
-                    pipe(
-                        switchMap(async (playlist) => {
-                            await dataSource.clearRecentItems(playlist.id);
-                            patchState(store, { recentItems: [] });
-                        })
-                    )
-                ),
-                removeRecentItem: rxMethod<{
-                    itemId: number;
-                    contentType?: 'live' | 'movie' | 'series';
-                    playlistId: string;
-                }>(
-                    pipe(
-                        switchMap(async (item) => {
-                            const { removeXtreamRecent } =
-                                await recentOperations();
-                            const items = await removeXtreamRecent(
-                                dataSource,
-                                item
-                            );
-                            patchState(store, { recentItems: items });
-                        })
-                    )
-                ),
             })
         )
     );

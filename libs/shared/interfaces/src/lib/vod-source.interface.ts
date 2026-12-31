@@ -31,9 +31,6 @@ export interface VodSourceField<T = string> {
 /** How confidently this source was matched to the movie being viewed. */
 export type VodSourceMatchConfidence = 'exact' | 'fuzzy';
 
-/** How the whole source list was matched — drives the popover header text. */
-export type VodSourceMatchKind = 'tmdb' | 'title-year';
-
 export type VodSourcePortalType = 'xtream' | 'stalker' | 'm3u';
 
 /** Outcome of an on-demand availability probe. */
@@ -334,17 +331,16 @@ export interface VodSourceCandidate {
      * Kept apart from `audio` because that field holds a codec whenever the
      * fact came from the API, and a codec says nothing about which dub this
      * is: AAC and AC3 can carry the same language, and two AC3 tracks can
-     * carry different ones. This is the only field allowed to answer "would
-     * the dub change".
+     * carry different ones. This field answers "would the dub change"; what
+     * the names say stands in for it (`spokenLanguage`), a codec never does.
      */
     audioLanguage?: VodSourceField;
     /**
      * Language read off the stream's category names ("EN | Netflix"), when
      * every prefixed category agrees (`unambiguousCategoryLanguage`). A
      * guess by nature — it stands in for a missing title prefix in the
-     * browse filter and chips, and is never read by ranking, failover or
-     * the dub warning (`factualOnly` and `audioDiffersFactually` cannot
-     * reach it).
+     * browse filter, the chips, the order of the failover and the "dub may
+     * differ" warning.
      */
     categoryLanguage?: string | null;
 

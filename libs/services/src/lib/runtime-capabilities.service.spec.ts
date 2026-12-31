@@ -124,7 +124,6 @@ describe('RuntimeCapabilitiesService', () => {
             dbSavePlaybackPosition: jest.fn(),
             dbGetPlaybackPosition: jest.fn(),
             dbGetSeriesPlaybackPositions: jest.fn(),
-            dbGetRecentPlaybackPositions: jest.fn(),
             dbGetAllPlaybackPositions: jest.fn(),
             dbClearPlaybackPosition: jest.fn(),
             dbSavePlaybackPositionsBatch: jest.fn(),
@@ -626,7 +625,6 @@ describe('RuntimeCapabilitiesService', () => {
             dbSavePlaybackPosition: jest.fn(),
             dbGetPlaybackPosition: jest.fn(),
             dbGetSeriesPlaybackPositions: jest.fn(),
-            dbGetRecentPlaybackPositions: jest.fn(),
             dbGetAllPlaybackPositions: jest.fn(),
         };
 
@@ -743,7 +741,6 @@ function createXtreamSqliteBridge(): Record<string, jest.Mock> {
         dbGetPlaylist: jest.fn(),
         dbGetPlaybackPosition: jest.fn(),
         dbGetRecentItems: jest.fn(),
-        dbGetRecentPlaybackPositions: jest.fn(),
         dbGetSeriesPlaybackPositions: jest.fn(),
         dbHasCategories: jest.fn(),
         dbHasContent: jest.fn(),
