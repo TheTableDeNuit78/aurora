@@ -11,11 +11,7 @@ import {
     expectTextContrast,
     measureBackdropTextContrast,
 } from './theme-contrast';
-import {
-    openBarMore,
-    openBarTab,
-    showM3uPlaylists,
-} from './workspace-bar.helpers';
+import { openBarMore, openBarTab } from './workspace-bar.helpers';
 
 test('keeps compact navigation and source/category text legible in Aurora, the only theme', async ({
     dataDir,
@@ -67,8 +63,6 @@ test('keeps compact navigation and source/category text legible in Aurora, the o
         await expectTextContrast(label);
         await expectTextContrast(detail);
 
-        // « M3U playlists » under "More", with its setting on (#3309).
-        await showM3uPlaylists(page);
         for (const width of [768, 390]) {
             await page.setViewportSize({ width, height: 844 });
             // Narrow, « Sources » stays in the bar, pinned (3B-COMPTES-VISIBLE;

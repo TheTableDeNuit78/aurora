@@ -12,10 +12,7 @@ import {
     RuntimeCapabilitiesService,
 } from '@iptvnator/services';
 import { StalkerPortalDiscoveryService } from '@iptvnator/portal/stalker/data-access';
-import {
-    M3uPlaylistsShownService,
-    StalkerPortalsShownService,
-} from '@iptvnator/m3u-state';
+import { StalkerPortalsShownService } from '@iptvnator/m3u-state';
 import { AddPlaylistDialogComponent } from './add-playlist-dialog.component';
 
 /**
@@ -54,10 +51,6 @@ describe('AddPlaylistDialogComponent with the real URL form', () => {
                 // « Portails Stalker » (C546 D): every method drawn here.
                 {
                     provide: StalkerPortalsShownService,
-                    useValue: { shown: signal(true) },
-                },
-                {
-                    provide: M3uPlaylistsShownService,
                     useValue: { shown: signal(true) },
                 },
             ],

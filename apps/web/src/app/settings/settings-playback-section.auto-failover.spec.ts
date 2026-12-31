@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { VideoPlayer } from '@iptvnator/shared/interfaces';
+import { StreamFormat, VideoPlayer } from '@iptvnator/shared/interfaces';
 import { TranslateModule } from '@ngx-translate/core';
 import { SettingsPlaybackSectionComponent } from './settings-playback-section.component';
 
@@ -34,6 +34,7 @@ describe('SettingsPlaybackSectionComponent — VOD auto-failover', () => {
         }).compileComponents();
 
         fixture = TestBed.createComponent(SettingsPlaybackSectionComponent);
+        fixture.componentRef.setInput('streamFormatEnum', StreamFormat);
     });
 
     it('offers the toggle', () => {
@@ -60,7 +61,8 @@ function createForm(): FormGroup {
         seriesAutoplay: new FormControl(true),
         playerUpNextCard: new FormControl(true),
         fullscreenChannelPanel: new FormControl(true),
-        autoFailover: new FormControl(true),
+        streamFormat: new FormControl(StreamFormat.AutoStreamFormat),
+        vodAutoFailover: new FormControl(false),
         preferredAudioLanguage: new FormControl(''),
         preferredSubtitleLanguage: new FormControl(''),
         filmPictureFormat: new FormControl('no'),

@@ -37,8 +37,7 @@ import { createVodSourceCounts } from './vod-multi-source-counts';
 import { createCheckQueue } from './vod-multi-source-check-queue';
 import {
     currentSourceRow,
-    routeListedLanguage,
-    routeListedQuality,
+    routeCategoryLanguage,
 } from './vod-multi-source-current-row';
 import { probeSource } from './vod-multi-source-probe';
 import {
@@ -166,9 +165,9 @@ export class VodMultiSourceHostService {
     readonly alternativeCount = this.counts.alternativeCount;
     readonly alternativePlaylistCount = this.counts.alternativePlaylistCount;
 
-    /** On unless he turned it off; every switch is announced, never silent. */
+    /** Opt-in and off by default — a silent switch is never acceptable. */
     readonly autoFailoverEnabled = computed(
-        () => this.settingsStore.autoFailover?.() === true
+        () => this.settingsStore.vodAutoFailover?.() === true
     );
 
     /**
@@ -242,13 +241,9 @@ export class VodMultiSourceHostService {
 
         let next = existing;
 
-        const categoryLanguage = routeListedLanguage(movie);
+        const categoryLanguage = routeCategoryLanguage(movie);
         if ((existing.categoryLanguage ?? null) !== categoryLanguage) {
             next = { ...next, categoryLanguage };
-        }
-        const quality = existing.quality ?? routeListedQuality(movie);
-        if (quality !== existing.quality) {
-            next = { ...next, quality };
         }
 
         const facts = movie.metadata;

@@ -13,7 +13,6 @@ import {
 import { createCappedMetadataWait } from '@iptvnator/ui/components';
 import { askUntilBack } from '../detail-failure-watch';
 import { ActorPeopleKept, type ActorPerson } from './actor-people-kept';
-import { ActorsMet } from './actors-met';
 
 /** How long the spinner waits for TMDB, whose requests have no time limit. */
 export const ACTOR_WAIT_MS = 8000;
@@ -42,7 +41,6 @@ export function watchActorPerson(
     host: ActorPersonHost
 ) {
     const people = inject(ActorPeopleKept);
-    const met = inject(ActorsMet);
     const network = inject(NetworkStatusService);
     const person = signal<ActorPerson | null>(null);
     const asking = signal(true);
@@ -75,8 +73,6 @@ export function watchActorPerson(
     return {
         profile: computed(() => person()?.profile ?? null),
         filmography: computed(() => person()?.filmography ?? NO_CREDITS),
-        /** Their photo and name, as clicked; TMDB off, the page says nothing. */
-        known: computed(() => (people.canAsk() ? met.known(personId()) : null)),
         isLoading,
         failed,
     };

@@ -31,7 +31,10 @@ import {
     showRealWindowState,
 } from './real-window-state.fixture';
 import { makeFilmWithSound } from './sound-film.fixture';
-import { tsOnly, expectLiveFormatPlaying } from './xtream-live-format.fixture';
+import {
+    configureLiveFormat,
+    expectLiveFormatPlaying,
+} from './xtream-live-format.fixture';
 
 // 4b-1 a — the PC's mini-player (notes/maquettes-validees/mini.html, frame 1;
 // Hugo, 17 Nov 2026 at 13:22: « Idée 2 — Le mini qu'on pose où l'on veut »,
@@ -628,7 +631,8 @@ test.describe("The PC's mini-player (4b-1)", () => {
         try {
             const page = app.mainWindow;
             await page.setViewportSize({ width: 1600, height: 900 });
-            await addXtreamPortal(page, tsOnly(LIVE_CREDENTIALS));
+            await configureLiveFormat(page, 'html5', 'ts');
+            await addXtreamPortal(page, LIVE_CREDENTIALS);
             await waitForXtreamWorkspaceReady(page);
 
             await page.getByTestId('bar-tab-live').click();

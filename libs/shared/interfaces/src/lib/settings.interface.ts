@@ -1,5 +1,6 @@
 import { Language } from './language.enum';
 import type { StartPictureFormat } from './start-picture-format';
+import { StreamFormat } from './stream-format.enum';
 import { TmdbSettings } from './tmdb.interface';
 
 /**
@@ -276,15 +277,15 @@ export interface Settings {
      */
     fullscreenChannelPanel?: boolean;
     /**
-     * When a movie does not play and the same film has another copy, switch to
-     * it instead of showing the error: the closest one first (`bestCopyAfter`).
+     * When a movie fails to play and the same film exists in another imported
+     * playlist, switch to it automatically instead of showing the error.
      *
-     * On by default (Hugo, 30 Dec 2026, #3297). Another source can carry a
+     * Off by default and deliberately opt-in: another source can carry a
      * different dub or cut, so switching is never silent — the toast always
      * announces it and offers an undo. Each source is tried at most once per
      * session, so this cannot loop.
      */
-    autoFailover?: boolean;
+    vodAutoFailover?: boolean;
     /**
      * The audio track chosen first when a title has one in this language
      * (idea 36, C105; Hugo, 22 Nov 2026 at 14:56): an ISO 639-1 code of
@@ -318,6 +319,7 @@ export interface Settings {
     /** Global programme guide opt-out; missing means enabled. */
     epgEnabled?: boolean;
     epgUrl: string[];
+    streamFormat: StreamFormat;
     language: Language;
     showCaptions: boolean;
     /**
@@ -330,6 +332,7 @@ export interface Settings {
      * (idea 16). On by default; missing values mean enabled.
      */
     subtitlesAfterBack?: boolean;
+    showDashboard: boolean;
     startupBehavior: StartupBehavior;
     /**
      * Desktop window presentation at launch: normal (last size), maximized,
@@ -345,10 +348,11 @@ export interface Settings {
     // The remote control's switch and port too (3R-TELECOMMANDE-SUPPRIMER-F5),
     // and IPTVnator's update channel (3R-CODE-MORT-MAJ-DEBRANCHEES-F1). The
     // theme (Aurora alone, C99 A) and the fill behind the player (C181 a)
-    // too: the store drops a value saved before (`RETIRED_SETTINGS`). So it
-    // does for the switch of the portal pause (OPTION-SUSPENDRE-REQUETES-F5).
+    // too: the store drops a value saved before (`RETIRED_SETTINGS`).
     /** Custom download folder path (uses system Downloads folder if not set) */
     downloadFolder?: string;
+    /** Desktop Xtream/Stalker request cooldown. Default on; applies on Save. */
+    portalConnectivityGuard?: boolean;
     /** Idea 148, Windows only: downloads and updates wait while he plays. Default on. */
     waitDuringGames?: boolean;
     /**
@@ -395,12 +399,6 @@ export interface Settings {
      * code stays, and an account already there always shows.
      */
     showStalkerPortals?: boolean;
-    /**
-     * « Playlists M3U » (Hugo, 30 Dec 2026, #3309): everything of M3U shows.
-     * Default off: hidden while no M3U playlist is there
-     * (`m3uPlaylistsShown`); its code stays.
-     */
-    showM3uPlaylists?: boolean;
     /** Cover/poster sizing preset applied across grids and rails */
     coverSize?: CoverSize;
     /**

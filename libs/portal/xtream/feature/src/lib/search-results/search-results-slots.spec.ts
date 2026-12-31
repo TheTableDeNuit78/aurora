@@ -36,7 +36,6 @@ import {
     TmdbEnrichmentService,
 } from '@iptvnator/services';
 import { CastCrewRowComponent } from '@iptvnator/ui/components';
-import { ActorsMet } from '../actor/actors-met';
 import { SEARCH_HOLD_MS } from './search-held-answer';
 import { SearchResultsComponent } from './search-results.component';
 import { SearchWaitComponent } from './search-wait.component';
@@ -414,11 +413,6 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
                     'actor',
                     976,
                 ]);
-                // 5-ACTEUR-PAGE-VIDE-ATTEND-INTERNET-F6: they go with the click.
-                expect(TestBed.inject(ActorsMet).known(976)).toEqual({
-                    name: 'Jason Statham',
-                    photoUrl: 'https://image.tmdb.org/t/p/w185/jason.jpg',
-                });
             });
 
             it('keeps them from letter to letter, and lets them go with their name, without asking', async () => {

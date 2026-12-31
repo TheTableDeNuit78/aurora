@@ -8,11 +8,12 @@ describe('default-on settings coercion', () => {
         expect(
             resolveDefaultOnSettings({
                 webPlayerSharedControls: false,
-                waitDuringGames: 'false' as unknown as boolean,
+                portalConnectivityGuard: 'false' as unknown as boolean,
             })
         ).toEqual({
             epgEnabled: true,
             webPlayerSharedControls: false,
+            portalConnectivityGuard: true,
             waitDuringGames: true,
             seriesAutoplay: true,
             showCoverTitles: true,
