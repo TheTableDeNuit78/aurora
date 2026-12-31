@@ -53,6 +53,7 @@ describe('parseTitleMetadata', () => {
         ['Dune 4K', '2160p'],
         ['Dune UHD', '2160p'],
         ['Dune 1080i', '1080p'],
+        ['Dune FHD', '1080p'],
         ['Dune 720P', '720p'],
     ])('normalizes quality tag %s', (title, expected) => {
         expect(parseTitleMetadata(title).quality?.value).toBe(expected);
@@ -293,7 +294,7 @@ describe('applyApiMetadata', () => {
 });
 
 describe('factualOnly', () => {
-    it('hides guessed values from ranking decisions', () => {
+    it('keeps what the provider stated, never a guess', () => {
         const mixed = candidate({
             quality: { value: '2160p', provenance: 'parsed' },
             container: { value: 'mp4', provenance: 'api' },
@@ -301,8 +302,7 @@ describe('factualOnly', () => {
 
         const facts = factualOnly(mixed);
 
-        // The whole point: a filename claiming 4K must not outrank a source
-        // we actually verified.
+        // The whole point: a filename claiming 4K states nothing.
         expect(facts.quality).toBeUndefined();
         expect(facts.container).toEqual({ value: 'mp4', provenance: 'api' });
     });

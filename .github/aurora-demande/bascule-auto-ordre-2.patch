@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/data-access/src/lib/multi-source/vod-source-failover-order.ts b/libs/portal/shared/data-access/src/lib/multi-source/vod-source-failover-order.ts
+index 0fd6cde31..fb635d894 100644
+--- a/libs/portal/shared/data-access/src/lib/multi-source/vod-source-failover-order.ts
++++ b/libs/portal/shared/data-access/src/lib/multi-source/vod-source-failover-order.ts
+@@ -61,7 +61,7 @@ function spokenLanguage(source: VodSourceCandidate): string | null {
+  * foreign one (`content-language.util`) —, French, French subtitles, the others.
+  */
+ function languageRank(failed: string | null, other: string | null): number {
+-    if (other === failed) {
++    if (other !== 'x') {
+         return 0;
+     }
+     if (other === null || (failed === null && other === FRENCH)) {

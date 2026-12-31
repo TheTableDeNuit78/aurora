@@ -1,161 +1,193 @@
 {
- "source": "a13dc20ae85b7c0391fae0ff4b792da27825368d",
+ "source": "2fb68a474a71bdf9dcc09d6bd10b461b79b744bc",
  "lots": [
   "commit",
-  "fausses.cjs",
-  "ecran.json"
+  "fausses-1.cjs",
+  "ecran-1.json"
  ],
- "base": "425718aedbc275f2a52eda9964cc348f2170907a",
+ "base": "0fe10d44c66da0c0df39c49a828a5dc525ee4061",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/xtream-selection-retained-history.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/vod-multi-source.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/xtream-selection-history-clear.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-history-look.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/history-provider-sync.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4
   }
  ],
- "fausses": [
-  {
-   "id": "base-sans-les-titres-a-garder",
-   "e2e": "apps/electron-backend-e2e/src/xtream-selection-retained-history.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "patch": "base-sans-les-titres-a-garder.patch",
-   "nom": "le processus de la base oublie les titres à garder",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/xtream-selection-retained-history.e2e.ts",
-    "de": 72,
-    "a": 223
-   }
-  }
- ],
+ "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/api/main.preload.spec.ts",
-   "apps/electron-backend/src/app/database/operations/recently-viewed.operations.spec.ts",
-   "apps/electron-backend/src/app/database/operations/xtream-history-recovery.sqlite.spec.ts",
-   "apps/electron-backend/src/app/events/database/hosted-activity-signal.events.spec.ts",
-   "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts",
-   "libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-clear-action.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-screen.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-french-only.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-history.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.reload-feedback.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-actions.spec.ts",
-   "libs/services/src/lib/database-electron.deferred.spec.ts",
-   "libs/services/src/lib/database-electron.service.spec.ts"
+   "libs/portal/shared/data-access/src/lib/multi-source/vod-multi-source.controller.spec.ts",
+   "libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.spec.ts",
+   "libs/portal/shared/data-access/src/lib/multi-source/vod-source-metadata.util.spec.ts",
+   "libs/portal/shared/data-access/src/lib/multi-source/vod-source-probe-cache.service.spec.ts",
+   "libs/portal/shared/data-access/src/lib/multi-source/vod-source-resolver-stream-info.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/film-at-press.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-auto-failover.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-caption.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-playback.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-selection.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-check-queue.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-counts.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-current-row.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-pin-writes.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-pin.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-races.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-session.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-identity.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-primary-action-position.spec.ts",
+   "libs/shared/interfaces/src/lib/vod-source-language.util.spec.ts",
+   "libs/ui/components/src/lib/vod-sources/vod-source-filtering.util.spec.ts",
+   "libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "historique-tout-vider-1",
+    "id": "bascule-auto-ordre-1",
     "specs": [
-     "libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.spec.ts"
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-multi-source.controller.spec.ts",
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-metadata.util.spec.ts",
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.spec.ts",
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-probe-cache.service.spec.ts",
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-resolver-stream-info.spec.ts"
     ],
-    "tombe": "empties every account whole, and keeps what the page hides",
-    "dit": "l’historique relu par la lecture qui tait ses pannes"
+    "tombe": "the same picture, then the one under it, then the one over",
+    "dit": "la qualité au-dessus vaut celle en dessous"
    },
    {
-    "id": "historique-tout-vider-2",
+    "id": "bascule-auto-ordre-2",
     "specs": [
-     "libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.spec.ts"
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-multi-source.controller.spec.ts",
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-metadata.util.spec.ts",
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.spec.ts",
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-probe-cache.service.spec.ts",
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-resolver-stream-info.spec.ts"
     ],
-    "tombe": "empties every account whole, and keeps what the page hides",
-    "dit": "les titres cachés effacés avec les autres"
+    "tombe": "the language before the picture, however it is written",
+    "dit": "la langue ne compte plus"
    },
    {
-    "id": "historique-tout-vider-3",
+    "id": "bascule-auto-ordre-3",
     "specs": [
-     "libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.spec.ts"
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-multi-source.controller.spec.ts",
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-metadata.util.spec.ts",
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.spec.ts",
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-probe-cache.service.spec.ts",
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-resolver-stream-info.spec.ts"
     ],
-    "tombe": "empties one kind of one account whole, the others untouched",
-    "dit": "la corbeille d’un genre vide les autres genres"
+    "tombe": "after a foreign copy: French, its subtitles, then the rest",
+    "dit": "après une autre langue, le français n’est plus préféré"
    },
    {
-    "id": "historique-tout-vider-4",
+    "id": "bascule-auto-ordre-4",
     "specs": [
-     "libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.spec.ts"
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-multi-source.controller.spec.ts",
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-metadata.util.spec.ts",
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.spec.ts",
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-probe-cache.service.spec.ts",
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-resolver-stream-info.spec.ts"
     ],
-    "tombe": "fails when the history cannot be read or emptied",
-    "dit": "un effacement refusé par la base est tu"
+    "tombe": "one filmed in a cinema goes after every real copy",
+    "dit": "le cinéma en dessous, donc devant"
    },
    {
-    "id": "historique-tout-vider-5",
+    "id": "bascule-auto-ordre-5",
     "specs": [
-     "apps/electron-backend/src/app/database/operations/xtream-history-recovery.sqlite.spec.ts"
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-multi-source.controller.spec.ts",
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-metadata.util.spec.ts",
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.spec.ts",
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-probe-cache.service.spec.ts",
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-resolver-stream-info.spec.ts"
     ],
-    "tombe": "keeps live history mutations and clears through real SQLite replay, rollback, and source deletion",
-    "dit": "la base ne garde pas les titres cachés"
+    "tombe": "believes the language the provider states over the names",
+    "dit": "la langue prouvée par le fournisseur ignorée"
    },
    {
-    "id": "historique-tout-vider-6",
+    "id": "bascule-auto-ordre-6",
     "specs": [
-     "apps/electron-backend/src/app/api/main.preload.spec.ts"
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-multi-source.controller.spec.ts",
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-metadata.util.spec.ts",
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.spec.ts",
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-probe-cache.service.spec.ts",
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-resolver-stream-info.spec.ts"
     ],
-    "tombe": "dbClearPlaylistRecentItems",
-    "dit": "le pont oublie les titres à garder"
+    "tombe": "puts the pinned copy before the closest one",
+    "dit": "la copie épinglée ne passe plus devant"
    },
    {
-    "id": "historique-tout-vider-7",
+    "id": "bascule-auto-ordre-7",
     "specs": [
-     "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts"
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-multi-source.controller.spec.ts",
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-metadata.util.spec.ts",
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.spec.ts",
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-probe-cache.service.spec.ts",
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-resolver-stream-info.spec.ts"
     ],
-    "tombe": "DB_CLEAR_PLAYLIST_RECENT_ITEMS",
-    "dit": "le contrat oublie les titres à garder"
+    "tombe": "derives the category language and quality, leaving conflicts and noise empty",
+    "dit": "la qualité de la catégorie pas lue"
    },
    {
-    "id": "historique-tout-vider-8",
+    "id": "bascule-auto-ordre-8",
     "specs": [
-     "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-actions.spec.ts"
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-multi-source.controller.spec.ts",
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-metadata.util.spec.ts",
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.spec.ts",
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-probe-cache.service.spec.ts",
+     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-resolver-stream-info.spec.ts"
     ],
-    "tombe": "empties the whole history once confirmed, in IPTVnator’s dialog, but the hidden titles",
-    "dit": "« Tout vider » prend aussi les titres cachés"
+    "tombe": "normalizes quality tag Dune FHD",
+    "dit": "« FHD » pas lu"
+   },
+   {
+    "id": "bascule-auto-ordre-9",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-current-row.spec.ts",
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-identity.spec.ts",
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.spec.ts",
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-session.spec.ts",
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-pin.spec.ts",
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-pin-writes.spec.ts",
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-races.spec.ts",
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-counts.spec.ts",
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-check-queue.spec.ts"
+    ],
+    "tombe": "keeps what the list says once the sheet has dropped it",
+    "dit": "le nom de la liste oublié à l’arrivée de la fiche"
+   },
+   {
+    "id": "bascule-auto-ordre-10",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-current-row.spec.ts",
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-identity.spec.ts",
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.spec.ts",
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-session.spec.ts",
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-pin.spec.ts",
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-pin-writes.spec.ts",
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-races.spec.ts",
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-counts.spec.ts",
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-check-queue.spec.ts"
+    ],
+    "tombe": "overlays a late-arriving category language on the route row",
+    "dit": "la qualité arrivée tard pas posée"
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/xtream-selection-retained-history.e2e.ts",
-   "apps/electron-backend/src/app/api/main.preload.spec-data.ts",
-   "apps/electron-backend/src/app/api/main.preload.ts",
-   "apps/electron-backend/src/app/database/operations/recently-viewed.operations.ts",
-   "apps/electron-backend/src/app/database/operations/xtream-history-recovery.sqlite.spec.ts",
-   "apps/electron-backend/src/app/events/database/recently-viewed.events.ts",
-   "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts",
-   "apps/electron-backend/src/app/workers/database.worker.ts",
-   "libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts",
-   "libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.spec.ts",
-   "libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/testing/unified-collection-page.bed.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-clear-action.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-clear-action.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-screen.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-french-only.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-actions.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-actions.ts",
-   "libs/services/src/lib/database-electron.service.ts",
-   "libs/shared/interfaces/src/lib/electron-api.interface.ts"
+   "libs/portal/shared/data-access/src/lib/multi-source/vod-multi-source.controller.spec.ts",
+   "libs/portal/shared/data-access/src/lib/multi-source/vod-multi-source.controller.ts",
+   "libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.spec.ts",
+   "libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.ts",
+   "libs/portal/shared/data-access/src/lib/multi-source/vod-source-failover-order.ts",
+   "libs/portal/shared/data-access/src/lib/multi-source/vod-source-metadata.util.spec.ts",
+   "libs/portal/shared/data-access/src/lib/multi-source/vod-source-metadata.util.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-current-row.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-current-row.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-session.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-identity.ts",
+   "libs/shared/interfaces/src/lib/vod-source-language.util.ts",
+   "libs/shared/interfaces/src/lib/vod-source.interface.ts",
+   "libs/ui/components/src/lib/vod-sources/vod-source-filtering.util.ts"
   ]
  }
 }

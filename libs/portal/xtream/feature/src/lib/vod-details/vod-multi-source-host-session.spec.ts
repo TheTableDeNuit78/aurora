@@ -157,6 +157,14 @@ describe('VodMultiSourceHostService — session lifecycle', () => {
         movie.set({ ...MOVIE_A, categoryName: 'EN | Netflix' });
         await flushEffects();
         expect(rowFor(CURRENT_A_ID)?.categoryLanguage).toBe('EN');
+        expect(rowFor(CURRENT_A_ID)?.quality).toBeUndefined();
+        expect(discovery.discover).toHaveBeenCalledTimes(1);
+
+        // So does the list, with the name that says the quality.
+        movie.set({ ...MOVIE_A, catalogTitle: 'FR - The Matrix 4K' });
+        await flushEffects();
+        expect(rowFor(CURRENT_A_ID)?.categoryLanguage).toBe('FR');
+        expect(rowFor(CURRENT_A_ID)?.quality?.value).toBe('2160p');
         expect(discovery.discover).toHaveBeenCalledTimes(1);
 
         // A category that names no language never fabricates one.

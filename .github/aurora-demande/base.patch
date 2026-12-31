@@ -1,1013 +1,676 @@
-diff --git a/apps/electron-backend-e2e/src/xtream-selection-retained-history.e2e.ts b/apps/electron-backend-e2e/src/xtream-selection-retained-history.e2e.ts
-index d5026c6ad..86d4728bc 100644
---- a/apps/electron-backend-e2e/src/xtream-selection-retained-history.e2e.ts
-+++ b/apps/electron-backend-e2e/src/xtream-selection-retained-history.e2e.ts
-@@ -133,25 +133,11 @@ for (const clearScope of ['none', 'source', 'global'] as const)
-                         ? [watched[0], watched[watched.length - 1]]
-                         : watched;
-                     if (postClear) {
--                        if (clearScope === 'source') {
--                            // The page's hidden titles stay: their ids go
--                            // through the real worker, which no unit test sees.
-+                        if (clearScope === 'source')
-                             await window.electron.dbClearPlaylistRecentItems(
--                                source._id,
--                                [active[0].id]
--                            );
--                            const kept = await window.electron.dbGetRecentItems(
--                                source._id,
--                                { all: true }
-+                                source._id
-                             );
--                            if (
--                                kept.map((row) => row.id).join() !==
--                                String(active[0].id)
--                            )
--                                throw new Error(
--                                    `Expected only the kept title, got ${kept.length} rows`
--                                );
--                        } else await window.electron.dbClearRecentlyViewed();
-+                        else await window.electron.dbClearRecentlyViewed();
-                         for (const row of active)
-                             await window.electron.dbAddRecentItem(
-                                 row.id,
-diff --git a/apps/electron-backend/src/app/api/main.preload.spec-data.ts b/apps/electron-backend/src/app/api/main.preload.spec-data.ts
-index c655c0f8f..d96a7abdb 100644
---- a/apps/electron-backend/src/app/api/main.preload.spec-data.ts
-+++ b/apps/electron-backend/src/app/api/main.preload.spec-data.ts
-@@ -377,12 +377,6 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
-         channel: 'DB_CLEAR_PLAYLIST_RECENT_ITEMS',
-         forwardedArgs: [playlistId],
-     },
--    {
--        method: 'dbClearPlaylistRecentItems',
--        args: [playlistId, [13, 14]],
--        channel: 'DB_CLEAR_PLAYLIST_RECENT_ITEMS',
--        forwardedArgs: [playlistId, [13, 14]],
--    },
-     {
-         method: 'dbRemoveRecentItem',
-         args: [13, playlistId],
-diff --git a/apps/electron-backend/src/app/api/main.preload.ts b/apps/electron-backend/src/app/api/main.preload.ts
-index e19ac3d39..dd1e2e1ec 100644
---- a/apps/electron-backend/src/app/api/main.preload.ts
-+++ b/apps/electron-backend/src/app/api/main.preload.ts
-@@ -1034,12 +1034,8 @@ const electronApi: ElectronBridgeApi = {
-             playlistId,
-             backdropUrl
-         ),
--    dbClearPlaylistRecentItems: (playlistId: string, keep?: number[]) =>
--        ipcRenderer.invoke(
--            'DB_CLEAR_PLAYLIST_RECENT_ITEMS',
--            playlistId,
--            ...(keep ? [keep] : [])
--        ),
-+    dbClearPlaylistRecentItems: (playlistId: string) =>
-+        ipcRenderer.invoke('DB_CLEAR_PLAYLIST_RECENT_ITEMS', playlistId),
-     dbRemoveRecentItem: (contentId: number, playlistId: string) =>
-         ipcRenderer.invoke('DB_REMOVE_RECENT_ITEM', contentId, playlistId),
-     dbRemoveRecentItemsBatch: (
-diff --git a/apps/electron-backend/src/app/database/operations/recently-viewed.operations.ts b/apps/electron-backend/src/app/database/operations/recently-viewed.operations.ts
-index 016f84c54..40c3048c9 100644
---- a/apps/electron-backend/src/app/database/operations/recently-viewed.operations.ts
-+++ b/apps/electron-backend/src/app/database/operations/recently-viewed.operations.ts
-@@ -153,30 +153,11 @@ export async function addRecentItem(
-     return { success: true };
+diff --git a/libs/portal/shared/data-access/src/lib/multi-source/vod-multi-source.controller.spec.ts b/libs/portal/shared/data-access/src/lib/multi-source/vod-multi-source.controller.spec.ts
+index ba1acea1b..6f5c203af 100644
+--- a/libs/portal/shared/data-access/src/lib/multi-source/vod-multi-source.controller.spec.ts
++++ b/libs/portal/shared/data-access/src/lib/multi-source/vod-multi-source.controller.spec.ts
+@@ -1,6 +1,5 @@
+ import type { VodSourceCandidate } from '@iptvnator/shared/interfaces';
+ import { VodMultiSourceController } from './vod-multi-source.controller';
+-import { listedQuality } from './vod-source-metadata.util';
+ 
+ function source(
+     id: string,
+@@ -142,136 +141,18 @@ describe('VodMultiSourceController', () => {
+             expect(controller.pickFailoverTarget()!.id).toBe('b');
+         });
+ 
+-        /**
+-         * Hugo, 31 Dec 2026 at 19:12: « changer de source, donc d'avoir une
+-         * qualité inférieure si celle qu'on regarde ne marche pas ». Each row:
+-         * the copy that failed, the others in the list's order, and the order
+-         * they take over in when each one fails in turn.
+-         */
+-        it.each([
+-            [
+-                'the same picture, then the one under it, then the one over',
+-                'FR - Dune FHD',
+-                // The 1440p is the nearer of the two: still the last.
+-                ['FR - Dune 1440p', 'FR - Dune 480p', 'FR - Dune 1080p'],
+-                ['FR - Dune 1080p', 'FR - Dune 480p', 'FR - Dune 1440p'],
+-            ],
+-            [
+-                'a copy that writes no quality counts as full HD',
+-                'FR - Dune 4K',
+-                ['FR - Dune 480p', 'FR - Dune', 'FR - Dune 720p'],
+-                ['FR - Dune', 'FR - Dune 720p', 'FR - Dune 480p'],
+-            ],
+-            [
+-                'one filmed in a cinema goes after every real copy',
+-                'FR - Dune 480p',
+-                ['FR - Dune HDCAM', 'FR - Dune 1080p'],
+-                ['FR - Dune 1080p', 'FR - Dune HDCAM'],
+-            ],
+-            [
+-                'the language before the picture, however it is written',
+-                'FR - Dune 4K',
+-                [
+-                    'EN - Dune 4K',
+-                    'FR - Dune 4K (VOSTFR)',
+-                    'Dune 4K',
+-                    'VF - Dune 480p',
+-                ],
+-                [
+-                    'VF - Dune 480p',
+-                    'Dune 4K',
+-                    'FR - Dune 4K (VOSTFR)',
+-                    'EN - Dune 4K',
+-                ],
+-            ],
+-            [
+-                'a bouquet or « MULTI » names no other language',
+-                'FR - Dune',
+-                ['DE - Dune', 'NF - Dune', 'MULTI | Dune'],
+-                ['NF - Dune', 'MULTI | Dune', 'DE - Dune'],
+-            ],
+-            [
+-                'after a copy that says no language: such a one, then French',
+-                'Dune',
+-                ['EN - Dune', 'FR - Dune', 'Dune 720p'],
+-                ['Dune 720p', 'FR - Dune', 'EN - Dune'],
+-            ],
+-            [
+-                'after a foreign copy: French, its subtitles, then the rest',
+-                'EN - Dune',
+-                ['DE - Dune', 'FR - Dune VOSTFR', 'FR - Dune'],
+-                ['FR - Dune', 'FR - Dune VOSTFR', 'DE - Dune'],
+-            ],
+-        ])('%s', (_rule, failed, others, expected) => {
+-            const controller = new VodMultiSourceController();
+-            controller.setSources(
+-                [failed, ...others].map((rawTitle) =>
+-                    source(rawTitle, {
+-                        rawTitle,
+-                        quality: listedQuality(rawTitle, null),
+-                    })
+-                )
+-            );
+-            controller.markPlaying(failed);
+-
+-            const order: string[] = [];
+-            for (
+-                let next = controller.pickFailoverTarget();
+-                next;
+-                next = controller.pickFailoverTarget()
+-            ) {
+-                order.push(next.id);
+-                // Unusable: still the first copy that failed is compared to.
+-                controller.markTried(next.id);
+-            }
+-
+-            expect(order).toEqual(expected);
+-        });
+-
+-        it('compares with the copy that just failed, not the first one', () => {
+-            const controller = new VodMultiSourceController();
+-            controller.setSources(
+-                ['Dune 4K', 'Dune 2160p', 'Dune 1080p', 'Dune 720p'].map(
+-                    (rawTitle) =>
+-                        source(rawTitle, {
+-                            rawTitle,
+-                            quality: listedQuality(rawTitle, null),
+-                        })
+-                )
+-            );
+-            controller.markPlaying('Dune 4K');
+-            // Put there by hand: the 4K was too much for the line.
+-            controller.markPlaying('Dune 1080p');
+-
+-            expect(controller.pickFailoverTarget()!.id).toBe('Dune 720p');
+-        });
+-
+-        it('believes the language the provider states over the names', () => {
+-            const controller = new VodMultiSourceController();
+-            controller.setSources([
+-                source('a', { rawTitle: 'FR - Dune' }),
+-                source('named', {
+-                    rawTitle: 'FR - Dune',
+-                    audioLanguage: { value: 'en', provenance: 'api' },
+-                }),
+-                source('heard', {
+-                    rawTitle: 'EN - Dune',
+-                    audioLanguage: { value: 'fr', provenance: 'api' },
+-                }),
+-            ]);
+-            controller.setActiveSource('a');
+-
+-            expect(controller.pickFailoverTarget()!.id).toBe('heard');
+-        });
+-
+-        it('prefers the copy whose facts are known, all else equal', () => {
++        it('ignores guessed metadata when ranking', () => {
+             const controller = new VodMultiSourceController();
+             controller.setSources([
+                 source('a'),
++                // Rich-looking, but every value is a filename guess.
+                 source('guessy', {
++                    quality: { value: '2160p', provenance: 'parsed' },
+                     codec: { value: 'HEVC', provenance: 'parsed' },
+                     audio: { value: 'Дубляж', provenance: 'parsed' },
++                    container: { value: 'mkv', provenance: 'parsed' },
+                 }),
++                // One verified fact beats four guesses.
+                 source('factual', {
+                     container: { value: 'mp4', provenance: 'api' },
+                 }),
+@@ -281,19 +162,6 @@ describe('VodMultiSourceController', () => {
+             expect(controller.pickFailoverTarget()!.id).toBe('factual');
+         });
+ 
+-        it('puts the pinned copy before the closest one', () => {
+-            const controller = new VodMultiSourceController();
+-            controller.setSources([
+-                source('a', { rawTitle: 'FR - Dune' }),
+-                source('close', { rawTitle: 'FR - Dune' }),
+-                source('pinned', { rawTitle: 'EN - Dune' }),
+-            ]);
+-            controller.setActiveSource('a');
+-            controller.setPinnedSource('pinned');
+-
+-            expect(controller.pickFailoverTarget()!.id).toBe('pinned');
+-        });
+-
+         it('prefers an exact match over a fuzzy one, all else equal', () => {
+             const controller = new VodMultiSourceController();
+             controller.setSources([
+diff --git a/libs/portal/shared/data-access/src/lib/multi-source/vod-multi-source.controller.ts b/libs/portal/shared/data-access/src/lib/multi-source/vod-multi-source.controller.ts
+index 39558c22f..062e78b7c 100644
+--- a/libs/portal/shared/data-access/src/lib/multi-source/vod-multi-source.controller.ts
++++ b/libs/portal/shared/data-access/src/lib/multi-source/vod-multi-source.controller.ts
+@@ -4,7 +4,7 @@ import type {
+     VodSourceDescriptor,
+     VodSourceProbeResult,
+ } from '@iptvnator/shared/interfaces';
+-import { bestCopyAfter } from './vod-source-failover-order';
++import { factualOnly } from './vod-source-metadata.util';
+ 
+ /**
+  * Per-movie multi-source session state.
+@@ -150,17 +150,54 @@ export class VodMultiSourceController {
+     /**
+      * The best source to fail over to, or null when the options are exhausted.
+      *
+-     * Never one already tried this session: a hard filter, not a preference.
+-     * Among the others, the closest to the one on screen, which just failed:
+-     * `bestCopyAfter`.
++     * Ranking deliberately ignores guessed metadata — a filename claiming 4K
++     * must not outrank a source we actually reached. Order:
++     *   1. never tried this session (a hard filter, not a preference)
++     *   2. pinned by the user for this movie
++     *   3. probed reachable
++     *   4. not known to have failed recently
++     *   5. richer FACTUAL metadata
++     *   6. exact title match over fuzzy
+      */
+     pickFailoverTarget(): VodSourceDescriptor | null {
+         const untried = this.sources().filter(
+             (source) => !source.isActive && !source.isTried
+         );
+-        return bestCopyAfter(
+-            this.findSource(this._activeSourceId() ?? ''),
+-            untried
+-        );
++        if (untried.length === 0) {
++            return null;
++        }
++
++        return [...untried].sort((a, b) => score(b) - score(a))[0];
++    }
++}
++
++function score(source: VodSourceDescriptor): number {
++    let value = 0;
++
++    // An explicit user choice outranks anything we inferred about the others.
++    if (source.isPinned) {
++        value += 1000;
+     }
++
++    if (source.probe.status === 'ok') {
++        value += 100;
++    }
++    if (source.probe.status === 'fail') {
++        value -= 100;
++    }
++    if (source.lastFailedAt) {
++        value -= 50;
++    }
++    if (source.matchConfidence === 'exact') {
++        value += 10;
++    }
++
++    // Only verified metadata counts toward "richer". A parsed guess adds
++    // nothing here by construction — factualOnly() cannot return one.
++    const facts = factualOnly(source);
++    value += [facts.quality, facts.codec, facts.container, facts.audio].filter(
++        Boolean
++    ).length;
++
++    return value;
+ }
+diff --git a/libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.spec.ts b/libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.spec.ts
+index f146957eb..70daaff5f 100644
+--- a/libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.spec.ts
++++ b/libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.spec.ts
+@@ -83,12 +83,12 @@ describe('VodSourceDiscoveryService — candidate mapping', () => {
+         delete (window as { electron?: unknown }).electron;
+     });
+ 
+-    it('derives the category language and quality, leaving conflicts and noise empty', async () => {
++    it('derives the category language, leaving conflicts and noise empty', async () => {
+         (window as { electron?: unknown }).electron = {
+             dbFindTitleSources: jest
+                 .fn()
+                 .mockResolvedValue([
+-                    row(1, ['EN | Netflix', 'EN | 4K']),
++                    row(1, ['EN | Netflix', 'EN | Action']),
+                     row(2, ['EN | Netflix', 'DE | Cinema']),
+                     row(3, ['TOP | 250']),
+                     row(4, undefined),
+@@ -104,13 +104,6 @@ describe('VodSourceDiscoveryService — candidate mapping', () => {
+         expect(result.sources.map((source) => source.categoryLanguage)).toEqual(
+             ['EN', null, null, null]
+         );
+-        // « VOD - 4K » says it when the title does not: a guess, as from it.
+-        expect(result.sources.map((source) => source.quality)).toEqual([
+-            { value: '2160p', provenance: 'parsed' },
+-            undefined,
+-            undefined,
+-            undefined,
+-        ]);
+     });
+ 
+     function row(id: number, categoryNames: string[] | undefined) {
+diff --git a/libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.ts b/libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.ts
+index 6bb22329f..574b38127 100644
+--- a/libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.ts
++++ b/libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.ts
+@@ -7,7 +7,7 @@ import {
+     type VodSourceCandidateRow,
+ } from '@iptvnator/shared/interfaces';
+ import { createLogger } from '@iptvnator/portal/shared/util';
+-import { listedQuality, parseTitleMetadata } from './vod-source-metadata.util';
++import { parseTitleMetadata } from './vod-source-metadata.util';
+ 
+ /**
+  * Finds the same movie in the user's other playlists.
+@@ -98,9 +98,8 @@ export class VodSourceDiscoveryService {
+ }
+ 
+ function toCandidate(row: VodSourceCandidateRow): VodSourceCandidate {
+-    // Everything inferable at this point comes from the title string and the
+-    // names of its categories, so it is all `provenance: 'parsed'`. Facts
+-    // arrive later, from `get_vod_info`.
++    // Everything inferable at this point comes from the title string, so it is
++    // all `provenance: 'parsed'`. Facts arrive later, from `get_vod_info`.
+     const parsed = parseTitleMetadata(row.title);
+ 
+     return {
+@@ -113,7 +112,7 @@ function toCandidate(row: VodSourceCandidateRow): VodSourceCandidate {
+         matchConfidence: row.matchConfidence,
+         year: row.year,
+         posterUrl: row.posterUrl,
+-        quality: listedQuality(row.title, row.categoryNames),
++        quality: parsed.quality,
+         codec: parsed.codec,
+         audio: parsed.audio,
+         // A guess like everything else here: the language the stream's
+diff --git a/libs/portal/shared/data-access/src/lib/multi-source/vod-source-metadata.util.spec.ts b/libs/portal/shared/data-access/src/lib/multi-source/vod-source-metadata.util.spec.ts
+index cdd40ecd1..5168e7d21 100644
+--- a/libs/portal/shared/data-access/src/lib/multi-source/vod-source-metadata.util.spec.ts
++++ b/libs/portal/shared/data-access/src/lib/multi-source/vod-source-metadata.util.spec.ts
+@@ -53,7 +53,6 @@ describe('parseTitleMetadata', () => {
+         ['Dune 4K', '2160p'],
+         ['Dune UHD', '2160p'],
+         ['Dune 1080i', '1080p'],
+-        ['Dune FHD', '1080p'],
+         ['Dune 720P', '720p'],
+     ])('normalizes quality tag %s', (title, expected) => {
+         expect(parseTitleMetadata(title).quality?.value).toBe(expected);
+@@ -294,7 +293,7 @@ describe('applyApiMetadata', () => {
+ });
+ 
+ describe('factualOnly', () => {
+-    it('keeps what the provider stated, never a guess', () => {
++    it('hides guessed values from ranking decisions', () => {
+         const mixed = candidate({
+             quality: { value: '2160p', provenance: 'parsed' },
+             container: { value: 'mp4', provenance: 'api' },
+@@ -302,7 +301,8 @@ describe('factualOnly', () => {
+ 
+         const facts = factualOnly(mixed);
+ 
+-        // The whole point: a filename claiming 4K states nothing.
++        // The whole point: a filename claiming 4K must not outrank a source
++        // we actually verified.
+         expect(facts.quality).toBeUndefined();
+         expect(facts.container).toEqual({ value: 'mp4', provenance: 'api' });
+     });
+diff --git a/libs/portal/shared/data-access/src/lib/multi-source/vod-source-metadata.util.ts b/libs/portal/shared/data-access/src/lib/multi-source/vod-source-metadata.util.ts
+index 4f7481f87..bb186fa49 100644
+--- a/libs/portal/shared/data-access/src/lib/multi-source/vod-source-metadata.util.ts
++++ b/libs/portal/shared/data-access/src/lib/multi-source/vod-source-metadata.util.ts
+@@ -7,7 +7,8 @@ import type {
+  * Metadata extraction for VOD multi-source rows.
+  *
+  * The governing rule: a value inferred from a filename is a GUESS and must
+- * never be presented as though the provider had stated it. Everything here returns `provenance: 'parsed'`; facts come from
++ * never be presented, sorted, or acted on as though the provider had stated
++ * it. Everything here returns `provenance: 'parsed'`; facts come from
+  * `applyApiMetadata` below, and reachability from the probe.
+  *
+  * Empty beats wrong — when a pattern does not match, the field stays
+@@ -22,17 +23,14 @@ import type {
+  * matters most. Lookarounds over `\p{L}\p{N}` give a real boundary.
+  */
+ function bounded(source: string): RegExp {
+-    return new RegExp(
+-        `(?<![\\p{L}\\p{N}])(?:${source})(?![\\p{L}\\p{N}])`,
+-        'iu'
+-    );
++    return new RegExp(`(?<![\\p{L}\\p{N}])(?:${source})(?![\\p{L}\\p{N}])`, 'iu');
+ }
+ 
+ /** Release-quality tags, most specific first so "4K" wins over "1080p". */
+ const QUALITY_PATTERNS: ReadonlyArray<[RegExp, string]> = [
+     [bounded('2160p|4k|uhd'), '2160p'],
+     [bounded('1440p'), '1440p'],
+-    [bounded('1080[pi]|fhd'), '1080p'],
++    [bounded('1080[pi]'), '1080p'],
+     [bounded('720[pi]'), '720p'],
+     [bounded('576[pi]'), '576p'],
+     [bounded('480[pi]'), '480p'],
+@@ -105,24 +103,6 @@ export function parseTitleMetadata(
+     };
  }
  
 -/**
-- * Empties an account's history, what its journal keeps for titles out of the
-- * catalog included. `keep`: the content ids whose row stays, at its own time
-- * (the page's hidden titles, C56 B).
+- * The quality a catalog row says: its own name first, else the first of its
+- * categories that says one (« VOD - 4K [FR] »). A guess either way, and marked
+- * as one.
 - */
- export async function clearPlaylistRecentItems(
-     db: AppDatabase,
--    playlistId: string,
--    keep: readonly number[] = []
-+    playlistId: string
- ): Promise<{ success: boolean }> {
--    const keptIds = new Set(keep);
-     db.transaction((tx) => {
--        const kept =
--            keptIds.size === 0
--                ? []
--                : tx
--                      .select({
--                          contentId: schema.recentlyViewed.contentId,
--                          viewedAt: schema.recentlyViewed.viewedAt,
--                      })
--                      .from(schema.recentlyViewed)
--                      .where(eq(schema.recentlyViewed.playlistId, playlistId))
--                      .all()
--                      .filter((row) => keptIds.has(row.contentId));
-         const contentIds = tx
-             .select({ id: schema.content.id })
-             .from(schema.content)
-@@ -192,12 +173,6 @@ export async function clearPlaylistRecentItems(
-             .where(inArray(schema.recentlyViewed.contentId, contentIds))
-             .run();
-         clearRecoveredHistory(tx, playlistId);
--        for (const row of kept) {
--            tx.insert(schema.recentlyViewed)
--                .values({ ...row, playlistId })
--                .run();
--            recordRecoveredHistory(tx, playlistId, row.contentId);
+-export function listedQuality(
+-    rawTitle: string | null | undefined,
+-    categoryNames: readonly (string | null | undefined)[] | null | undefined
+-): VodSourceField | undefined {
+-    for (const name of [rawTitle, ...(categoryNames ?? [])]) {
+-        const quality = matchFirst(name ?? '', QUALITY_PATTERNS);
+-        if (quality) {
+-            return quality;
 -        }
-     });
- 
-     return { success: true };
-diff --git a/apps/electron-backend/src/app/database/operations/xtream-history-recovery.sqlite.spec.ts b/apps/electron-backend/src/app/database/operations/xtream-history-recovery.sqlite.spec.ts
-index 0104b9b2b..5e8cd06c5 100644
---- a/apps/electron-backend/src/app/database/operations/xtream-history-recovery.sqlite.spec.ts
-+++ b/apps/electron-backend/src/app/database/operations/xtream-history-recovery.sqlite.spec.ts
-@@ -90,17 +90,6 @@ it('keeps live history mutations and clears through real SQLite replay, rollback
-         await restoreXtreamUserData(db, 'p', [], stale);
-         await restoreXtreamUserData(db, 'q', [], stale);
-         const globalClear = (await getRecentItems(db, 'p', true)).length + (await getRecentItems(db, 'q', true)).length;
--        // DEFAUT-HISTORIQUE-TOUT-EFFACER-EN-LAISSE-F6: the page's hidden
--        // title stays, at its own time and through the next replay; the rest
--        // goes, and what waited for a title out of the catalog with it.
--        await setAppState(db, key('p'), JSON.stringify({ version: 1, contentTypes: ['live'], recentlyViewed: [{ contentType: 'movie', xtreamId: 777, viewedAt: '2026-03-03 00:00:00' }] }));
--        db.insert(schema.recentlyViewed).values([1,2].map(contentId => ({ contentId, playlistId: 'p', viewedAt: '2026-03-0' + contentId + ' 00:00:00' }))).run();
--        await clearPlaylistRecentItems(db, 'p', [2]);
--        const history = async () => (await getRecentItems(db, 'p', true)).map(row => row.xtream_id + ' ' + row.viewed_at);
--        const hiddenKept = await history();
--        db.insert(schema.content).values({ id: 7, categoryId: 3, xtreamId: 777, title: 'Back in the catalog', type: 'movie' }).run();
--        await restoreXtreamUserData(db, 'p', [], stale);
--        const hiddenReplayed = await history();
-         await deletePlaylist(db, 'p');
-         const deleted = await getAppState(db, key('p'));
-         const qJournal = await getAppState(db, key('q'));
-@@ -116,7 +105,7 @@ it('keeps live history mutations and clears through real SQLite replay, rollback
-         const accounts = db.select().from(schema.playlists).all().length;
-         const allDeleted = await getAppState(db, key('q'));
-         const setting = await getAppState(db, 'unrelated-setting');
--        console.log(JSON.stringify({ kept, currentTimestamp, returned, resolvedReplay, rejected, rollback, cleared, other, explicit, largeExplicit, lookupRejected, lookupPreserved, globalClear, hiddenKept, hiddenReplayed, deleted, qJournal: !!qJournal, allDeleted, setting, downloads, accounts }));
-+        console.log(JSON.stringify({ kept, currentTimestamp, returned, resolvedReplay, rejected, rollback, cleared, other, explicit, largeExplicit, lookupRejected, lookupPreserved, globalClear, deleted, qJournal: !!qJournal, allDeleted, setting, downloads, accounts }));
-         sqlite.close();
-     `;
-     const result = JSON.parse(
-@@ -151,8 +140,6 @@ it('keeps live history mutations and clears through real SQLite replay, rollback
-         lookupRejected: true,
-         lookupPreserved: true,
-         globalClear: 0,
--        hiddenKept: ['20 2026-03-02 00:00:00'],
--        hiddenReplayed: ['20 2026-03-02 00:00:00'],
-         deleted: null,
-         qJournal: true,
-         allDeleted: null,
-diff --git a/apps/electron-backend/src/app/events/database/recently-viewed.events.ts b/apps/electron-backend/src/app/events/database/recently-viewed.events.ts
-index a7cebe9f5..219c80a6e 100644
---- a/apps/electron-backend/src/app/events/database/recently-viewed.events.ts
-+++ b/apps/electron-backend/src/app/events/database/recently-viewed.events.ts
-@@ -41,9 +41,8 @@ handleWorkerRequest(
- 
- handleWorkerRequest(
-     'DB_CLEAR_PLAYLIST_RECENT_ITEMS',
--    (playlistId: string, keep?: number[]) => ({
-+    (playlistId: string) => ({
-         playlistId,
--        ...(keep?.length ? { keep } : {}),
-     }),
-     flushDeferredHistory,
-     pcActivityChanged
-diff --git a/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts b/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts
-index dc3e23a31..eae0d40f8 100644
---- a/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts
-+++ b/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec-data.ts
-@@ -442,11 +442,6 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
-         args: [playlistId],
-         payload: { playlistId },
-     },
--    {
--        operation: 'DB_CLEAR_PLAYLIST_RECENT_ITEMS',
--        args: [playlistId, [13, 14]],
--        payload: { playlistId, keep: [13, 14] },
--    },
-     {
-         operation: 'DB_REMOVE_RECENT_ITEM',
-         args: [13, playlistId],
-diff --git a/apps/electron-backend/src/app/workers/database.worker.ts b/apps/electron-backend/src/app/workers/database.worker.ts
-index f32540466..3e663c478 100644
---- a/apps/electron-backend/src/app/workers/database.worker.ts
-+++ b/apps/electron-backend/src/app/workers/database.worker.ts
-@@ -1577,15 +1577,8 @@ async function executeRequest(
-         }
- 
-         case 'DB_CLEAR_PLAYLIST_RECENT_ITEMS': {
--            const payload = message.payload as {
--                playlistId: string;
--                keep?: number[];
--            };
--            return clearPlaylistRecentItems(
--                db,
--                payload.playlistId,
--                payload.keep
--            );
-+            const payload = message.payload as { playlistId: string };
-+            return clearPlaylistRecentItems(db, payload.playlistId);
-         }
- 
-         case 'DB_REMOVE_RECENT_ITEM': {
-diff --git a/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts b/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts
-index 9306e628e..d2fcee546 100644
---- a/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts
-+++ b/libs/portal/shared/data-access/src/lib/collection/unified-collection-data.service.ts
-@@ -24,10 +24,7 @@ import {
- } from './collection-request';
- import { injectCollectionRows } from './collection-rows';
- import { UnifiedFavoritesDataService } from './unified-favorites-data.service';
--import {
--    type ShownCollectionRows,
--    UnifiedRecentDataService,
--} from './unified-recent-data.service';
-+import { UnifiedRecentDataService } from './unified-recent-data.service';
- 
- /**
-  * Reads and writes the rows of one unified collection (a favorites or a
-@@ -408,15 +405,10 @@ export class UnifiedCollectionDataService {
-         );
-     }
- 
--    /** The whole history of `request`, or one `kind` of it, `shown` only. */
--    clearHistory(
--        request: CollectionLoadRequest,
--        shown: ShownCollectionRows,
--        kind?: CollectionContentType
--    ): Promise<void> {
-+    removeRecentItemsBatch(items: UnifiedCollectionItem[]): Promise<void> {
-         return this.saved(
-             'recent',
--            this.recentData.clearHistory(request, shown, kind)
-+            this.recentData.removeRecentItemsBatch(items)
-         );
-     }
- 
-diff --git a/libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.spec.ts b/libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.spec.ts
-index c8377a3b6..a9406adbb 100644
---- a/libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.spec.ts
-+++ b/libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.spec.ts
-@@ -33,8 +33,6 @@ describe('UnifiedRecentDataService', () => {
-     let dbService: {
-         getGlobalRecentlyViewed: jest.Mock;
-         getRecentItems: jest.Mock;
--        getRecentItemsOrThrow: jest.Mock;
--        clearPlaylistRecentItems: jest.Mock;
-         removeRecentItem: jest.Mock;
-         removeRecentItemsBatch: jest.Mock;
-         addRecentItem: jest.Mock;
-@@ -165,8 +163,6 @@ describe('UnifiedRecentDataService', () => {
-         dbService = {
-             getGlobalRecentlyViewed: jest.fn().mockResolvedValue([]),
-             getRecentItems: jest.fn().mockResolvedValue([]),
--            getRecentItemsOrThrow: jest.fn().mockResolvedValue([]),
--            clearPlaylistRecentItems: jest.fn().mockResolvedValue(true),
-             removeRecentItem: jest.fn().mockResolvedValue(true),
-             removeRecentItemsBatch: jest.fn().mockResolvedValue(true),
-             addRecentItem: jest.fn().mockResolvedValue(true),
-@@ -807,123 +803,6 @@ describe('UnifiedRecentDataService', () => {
-         await expect(service.removeRecentItemsBatch([item])).rejects.toThrow();
-     });
- 
--    // DEFAUT-HISTORIQUE-TOUT-EFFACER-EN-LAISSE-F6: the page reads a hundred
--    // titles, and « Tout vider » took those alone out of the database.
--    describe('clearHistory', () => {
--        const stored = (id: number, type: string, title = `Title ${id}`) => ({
--            id,
--            xtream_id: id + 1000,
--            type,
--            title,
--            category_id: 7,
--            poster_url: '',
--            viewed_at: '2026-12-31 12:00:00',
--        });
--        /** The page's own filter (C56 B): it hides this one. */
--        const shown = (rows: readonly UnifiedCollectionItem[]) =>
--            rows.filter((row) => row.name !== 'Hidden');
--        const account = (id: string) => ({
--            _id: id,
--            title: id,
--            serverUrl: 'https://portal.example',
--        });
--
--        beforeEach(() => {
--            store.select.mockReturnValue(
--                of([account('p'), account('q'), playlistMeta])
--            );
--            const films = Array.from({ length: 150 }, (_, id) =>
--                stored(id, 'movie', id === 120 ? 'Hidden' : undefined)
--            );
--            const rows: Record<string, unknown[]> = {
--                p: [...films, stored(500, 'live')],
--                q: [stored(900, 'series')],
--            };
--            dbService.getRecentItemsOrThrow.mockImplementation(
--                async (id: string) => rows[id]
--            );
--        });
--
--        it('empties every account whole, and keeps what the page hides', async () => {
--            await service.clearHistory({ scope: 'all' }, shown);
--
--            expect(dbService.clearPlaylistRecentItems.mock.calls).toEqual([
--                ['p', [120]],
--                ['q', []],
--            ]);
--            expect(
--                playlistsService.removeFromPlaylistRecentlyViewedBatch.mock
--                    .calls
--            ).toEqual([['m3u-1', ['https://example.com/2.m3u8']]]);
--            expect(dbService.removeRecentItemsBatch).not.toHaveBeenCalled();
--        });
--
--        it('empties one kind of one account whole, the others untouched', async () => {
--            await service.clearHistory(
--                { scope: 'playlist', playlistId: 'p', portalType: 'xtream' },
--                shown,
--                'movie'
--            );
--
--            const [[batch]] = dbService.removeRecentItemsBatch.mock.calls;
--            expect(batch).toHaveLength(149);
--            expect(batch).not.toContainEqual({
--                contentId: 120,
--                playlistId: 'p',
--            });
--            expect(batch).not.toContainEqual({
--                contentId: 500,
--                playlistId: 'p',
--            });
--            expect(dbService.clearPlaylistRecentItems).not.toHaveBeenCalled();
--            expect(
--                playlistsService.removeFromPlaylistRecentlyViewedBatch
--            ).not.toHaveBeenCalled();
--        });
--
--        it('fails when the history cannot be read or emptied', async () => {
--            dbService.clearPlaylistRecentItems.mockResolvedValue(false);
--            await expect(
--                service.clearHistory({ scope: 'all' }, shown)
--            ).rejects.toThrow();
--
--            dbService.clearPlaylistRecentItems.mockClear();
--            dbService.getRecentItemsOrThrow.mockRejectedValue(
--                new Error('SQLite read failed')
--            );
--            await expect(
--                service.clearHistory({ scope: 'all' }, shown)
--            ).rejects.toThrow('SQLite read failed');
--            expect(dbService.clearPlaylistRecentItems).not.toHaveBeenCalled();
--        });
--
--        it('takes each title off the browser’s own storage without the database', async () => {
--            const storage = jest
--                .spyOn(
--                    TestBed.inject(RuntimeCapabilitiesService),
--                    'supportsPortalActivityStorage',
--                    'get'
--                )
--                .mockReturnValue(false);
--            try {
--                xtreamDataSource.getRecentItems.mockImplementation(
--                    async (id: string) =>
--                        id === 'p'
--                            ? [stored(1, 'movie'), stored(2, 'movie', 'Hidden')]
--                            : []
--                );
--                await service.clearHistory({ scope: 'all' }, shown);
--
--                expect(xtreamDataSource.removeRecentItem.mock.calls).toEqual([
--                    [{ id: 1, type: 'movie', providerId: 1001 }, 'p'],
--                ]);
--                expect(dbService.getRecentItemsOrThrow).not.toHaveBeenCalled();
--            } finally {
--                storage.mockRestore();
--            }
--        });
--    });
--
-     it('normalizes SQLite-style Xtream recent timestamps to ISO before exposing them', async () => {
-         store.select.mockReturnValue(
-             of([
-diff --git a/libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.ts b/libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.ts
-index eef07d76a..2fb3402b0 100644
---- a/libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.ts
-+++ b/libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.ts
-@@ -10,7 +10,6 @@ import {
-     DatabaseService,
-     PlaylistsService,
-     RuntimeCapabilitiesService,
--    type XtreamContent,
- } from '@iptvnator/services';
- import {
-     Channel,
-@@ -33,7 +32,6 @@ import {
- import {
-     buildCollectionUid,
-     buildXtreamCollectionUid,
--    CollectionContentType,
-     CollectionScope,
-     noteCollectionWrite,
-     UnifiedCollectionItem,
-@@ -43,12 +41,6 @@ import {
-     XTREAM_DATA_SOURCE,
-     XtreamRecentItem,
- } from '@iptvnator/portal/xtream/data-access';
--import type { CollectionLoadRequest } from './collection-request';
--
--/** Of some rows, those a page shows: a hidden one is never cleared (C56 B). */
--export type ShownCollectionRows = (
--    rows: readonly UnifiedCollectionItem[]
--) => readonly UnifiedCollectionItem[];
- 
- type PlaylistWithChannels = Omit<Playlist, 'playlist'> & {
-     readonly playlist?: { readonly items?: Channel[] };
-@@ -235,79 +227,6 @@ export class UnifiedRecentDataService {
-         await Promise.all(tasks);
-     }
- 
--    /**
--     * « Tout vider », or one kind of it. The page reads the hundred latest
--     * titles of the history; the database keeps them all, and those left came
--     * back one screen further (DEFAUT-HISTORIQUE-TOUT-EFFACER-EN-LAISSE-F6).
--     * So each account's whole history is read again here, and rejects when it
--     * cannot be. With no `kind`, what waits for a title out of the catalog
--     * goes too: it would come back with the title (C777).
--     */
--    async clearHistory(
--        { scope, playlistId, portalType }: CollectionLoadRequest,
--        shown: ShownCollectionRows,
--        kind?: CollectionContentType
--    ): Promise<void> {
--        const cleared = (rows: readonly UnifiedCollectionItem[]) =>
--            shown(rows).filter((row) => !kind || row.contentType === kind);
--        const oneAccount = scope === 'playlist' && !!playlistId;
--
--        // The browser's own storage has no such limit, nor M3U and Stalker.
--        if (
--            !this.hasPortalActivityStorage ||
--            (oneAccount && portalType !== 'xtream')
--        ) {
--            const rows = await this.getRecentItems(
--                scope,
--                playlistId,
--                portalType
--            );
--            return this.removeRecentItemsBatch(cleared(rows));
--        }
--
--        const accounts = oneAccount
--            ? [playlistId]
--            : (await this.getAllMeta())
--                  .filter((meta) => meta._id && this.isXtreamPlaylist(meta))
--                  .map((meta) => meta._id);
--        const others = oneAccount
--            ? []
--            : withoutRadioStations(
--                  (
--                      await Promise.all([
--                          this.getM3uGlobalRecent(),
--                          this.getStalkerGlobalRecent(),
--                      ])
--                  ).reduce((all, rows) => all.concat(rows), [])
--              );
--        await Promise.all([
--            this.removeRecentItemsBatch(cleared(others)),
--            ...accounts.map((id) => this.clearXtreamHistory(id, cleared, kind)),
--        ]);
 -    }
--
--    private async clearXtreamHistory(
--        playlistId: string,
--        cleared: (
--            rows: readonly UnifiedCollectionItem[]
--        ) => UnifiedCollectionItem[],
--        kind: CollectionContentType | undefined
--    ): Promise<void> {
--        const meta = await this.getPlaylistMeta(playlistId);
--        const rows = (
--            await this.dbService.getRecentItemsOrThrow(playlistId)
--        ).map((row) => this.mapStoredXtreamItem(row, playlistId, meta));
--        const leaving = cleared(rows);
--        if (kind) return this.removeRecentItemsBatch(leaving);
--        const ids = new Set(leaving.map((row) => row.contentId));
--        savedOrThrow(
--            await this.dbService.clearPlaylistRecentItems(
--                playlistId,
--                rows.map((row) => row.contentId).filter((id) => !ids.has(id))
--            )
--        );
--    }
--
-     async recordLivePlayback(
-         item: UnifiedCollectionItem
-     ): Promise<UnifiedCollectionItem> {
-@@ -513,49 +432,37 @@ export class UnifiedRecentDataService {
-             }
- 
-             const rows = await this.dbService.getRecentItems(playlistId);
--            return (rows || []).map((row) =>
--                this.mapStoredXtreamItem(row, playlistId, meta)
--            );
-+            return (rows || []).map((row) => ({
-+                catalogDisabled: !normalizeXtreamContentTypes(
-+                    meta?.xtreamContentTypes
-+                ).includes(xtreamContentType(row.type)),
-+                uid: buildXtreamCollectionUid(
-+                    playlistId,
-+                    xtreamContentType(row.type),
-+                    row.xtream_id
-+                ),
-+                name: row.title,
-+                contentType: xtreamContentType(row.type),
-+                sourceType: 'xtream' as const,
-+                playlistId,
-+                playlistName: meta?.title || 'Xtream',
-+                logo: row.type === 'live' ? (row.poster_url ?? null) : null,
-+                posterUrl:
-+                    row.type !== 'live' ? (row.poster_url ?? null) : null,
-+                xtreamId: row.xtream_id,
-+                epgChannelId: row.epg_channel_id ?? undefined,
-+                categoryId: row.category_id,
-+                tvgId: row.type === 'live' ? String(row.xtream_id) : undefined,
-+                tvArchive: row.tv_archive ?? null,
-+                tvArchiveDuration: row.tv_archive_duration ?? null,
-+                contentId: row.id,
-+                viewedAt: normalizeStalkerDate(row.viewed_at),
-+            }));
-         } catch {
-             return [];
-         }
-     }
- 
--    /** A row of the PC's or the phone's database. */
--    private mapStoredXtreamItem(
--        row: XtreamContent,
--        playlistId: string,
--        meta?: PlaylistMeta
--    ) {
--        const contentType = xtreamContentType(row.type);
--        const poster = row.poster_url ?? null;
--        return {
--            catalogDisabled: !normalizeXtreamContentTypes(
--                meta?.xtreamContentTypes
--            ).includes(contentType),
--            uid: buildXtreamCollectionUid(
--                playlistId,
--                contentType,
--                row.xtream_id
--            ),
--            name: row.title,
--            contentType,
--            sourceType: 'xtream',
--            playlistId,
--            playlistName: meta?.title || 'Xtream',
--            logo: contentType === 'live' ? poster : null,
--            posterUrl: contentType !== 'live' ? poster : null,
--            xtreamId: row.xtream_id,
--            epgChannelId: row.epg_channel_id ?? undefined,
--            categoryId: row.category_id,
--            tvgId: contentType === 'live' ? String(row.xtream_id) : undefined,
--            tvArchive: row.tv_archive ?? null,
--            tvArchiveDuration: row.tv_archive_duration ?? null,
--            contentId: row.id,
--            viewedAt: normalizeStalkerDate(row.viewed_at),
--        } satisfies UnifiedCollectionItem;
--    }
--
-     private async resolveXtreamContentId(
-         item: UnifiedCollectionItem
-     ): Promise<number | null> {
-diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/testing/unified-collection-page.bed.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/testing/unified-collection-page.bed.ts
-index 3a6de702b..69d082d85 100644
---- a/libs/portal/shared/ui/src/lib/components/unified-collection/testing/unified-collection-page.bed.ts
-+++ b/libs/portal/shared/ui/src/lib/components/unified-collection/testing/unified-collection-page.bed.ts
-@@ -90,7 +90,7 @@ export function unifiedCollectionPageBed(
-     const recentData = {
-         getRecentItems: jest.fn().mockResolvedValue([]),
-         removeRecentItem: jest.fn(),
--        clearHistory: jest.fn().mockResolvedValue(undefined),
-+        removeRecentItemsBatch: jest.fn(),
-     };
-     const dialogService = {
-         openConfirmDialog: jest.fn(),
-diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-clear-action.spec.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-clear-action.spec.ts
-index 0340415db..161b0a8cc 100644
---- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-clear-action.spec.ts
-+++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-clear-action.spec.ts
-@@ -7,7 +7,6 @@ import {
-     UnifiedCollectionDataService,
- } from '@iptvnator/portal/shared/data-access';
- import { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
--import { SettingsStore } from '@iptvnator/services';
- import { ConfirmDialogData, DialogService } from '@iptvnator/ui/components';
- import { createClearCollectionAction } from './unified-collection-clear-action';
- 
-@@ -25,9 +24,8 @@ describe('createClearCollectionAction', () => {
-     const openConfirmDialog = jest.fn();
-     const data = {
-         clearFavorites: jest.fn().mockResolvedValue(undefined),
--        clearHistory: jest.fn().mockResolvedValue(undefined),
-+        removeRecentItemsBatch: jest.fn().mockResolvedValue(undefined),
-     };
--    const request = { scope: 'playlist', playlistId: 'playlist-1' } as const;
-     const dropCurrentType = jest.fn();
-     const reload = jest.fn().mockResolvedValue(undefined);
-     const snackBar = { open: jest.fn() };
-@@ -40,10 +38,6 @@ describe('createClearCollectionAction', () => {
-             providers: [
-                 { provide: DialogService, useValue: { openConfirmDialog } },
-                 { provide: MatSnackBar, useValue: snackBar },
--                {
--                    provide: SettingsStore,
--                    useValue: { showFrenchContentOnly: signal(true) },
--                },
-                 {
-                     provide: TranslateService,
-                     useValue: { instant: (key: string) => key },
-@@ -55,7 +49,7 @@ describe('createClearCollectionAction', () => {
-                 mode: signal(mode),
-                 items: signal(items),
-                 typeLabelKey: signal('PORTALS.LIVE_TV'),
--                request: signal(request),
-+                isPlaylistScope: () => true,
-                 data: data as unknown as UnifiedCollectionDataService,
-                 dropCurrentType,
-                 reload,
-@@ -83,26 +77,20 @@ describe('createClearCollectionAction', () => {
-             tone: 'destructive',
-         });
-         expect(dropCurrentType).not.toHaveBeenCalled();
--        expect(data.clearHistory).not.toHaveBeenCalled();
-+        expect(data.removeRecentItemsBatch).not.toHaveBeenCalled();
- 
-         lastDialog().onConfirm();
- 
-         expect(dropCurrentType).toHaveBeenCalledTimes(1);
--        // Every channel of the history, not only the rows on screen.
--        expect(data.clearHistory.mock.calls).toEqual([
--            [request, expect.any(Function), 'live'],
--        ]);
--        const [, shown] = data.clearHistory.mock.calls[0];
--        expect(
--            shown([recentItem, { ...recentItem, name: '|DE| Das Erste' }])
--        ).toEqual([recentItem]);
-+        expect(data.removeRecentItemsBatch).toHaveBeenCalledTimes(1);
-+        expect(data.removeRecentItemsBatch).toHaveBeenCalledWith([recentItem]);
-         expect(data.clearFavorites).not.toHaveBeenCalled();
-     });
- 
-     // 3R-COLLECTION-ECRITURE-RATEE-MUETTE-F6
-     it.each([
-         ['favorites', data.clearFavorites],
--        ['recent', data.clearHistory],
-+        ['recent', data.removeRecentItemsBatch],
-     ] as const)(
-         'puts the %s rows back when the database refuses, and says so',
-         async (mode, write) => {
-@@ -127,6 +115,6 @@ describe('createClearCollectionAction', () => {
-         createAction('recent', []).run();
- 
-         expect(openConfirmDialog).not.toHaveBeenCalled();
--        expect(data.clearHistory).not.toHaveBeenCalled();
-+        expect(data.removeRecentItemsBatch).not.toHaveBeenCalled();
-     });
- });
-diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-clear-action.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-clear-action.ts
-index b49b2737a..73777a73a 100644
---- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-clear-action.ts
-+++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-clear-action.ts
-@@ -2,12 +2,10 @@ import { inject, Signal } from '@angular/core';
- import { TranslateService } from '@ngx-translate/core';
- import { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
- import {
--    CollectionLoadRequest,
-     CollectionMode,
-     UnifiedCollectionDataService,
- } from '@iptvnator/portal/shared/data-access';
- import { DialogService } from '@iptvnator/ui/components';
--import { shownCollectionRows } from './unified-collection-french-only';
- import { resolveClearCollectionDialogKeys } from './unified-collection-labels';
- import { createCollectionNotSaved } from './unified-collection-row-actions';
- 
-@@ -19,17 +17,15 @@ export interface ClearCollectionAction {
- /**
-  * "Clear this tab" for a unified collection. The rows leave the screen as
-  * soon as the user confirms; a write that then fails is said, and puts the
-- * collection back the way storage has it. The history goes further than the
-- * rows the page read: every one of the tab's kind. Must run in an injection
-- * context.
-+ * collection back the way storage has it. Must run in an injection context.
-  */
- export function createClearCollectionAction(options: {
-     mode: Signal<CollectionMode>;
-     /** Rows of the tab on screen — the ones this clears. */
-     items: Signal<UnifiedCollectionItem[]>;
-     typeLabelKey: Signal<string>;
--    /** What those rows were read for; a single playlist names the wording. */
--    request: Signal<CollectionLoadRequest>;
-+    /** Whether those rows came from a single playlist; names the wording. */
-+    isPlaylistScope: () => boolean;
-     data: UnifiedCollectionDataService;
-     /** Drop the cleared tab and move to one that still has rows. */
-     dropCurrentType: () => void;
-@@ -39,7 +35,6 @@ export function createClearCollectionAction(options: {
-     const dialogService = inject(DialogService);
-     const translate = inject(TranslateService);
-     const sayNotSaved = createCollectionNotSaved();
--    const shownRows = shownCollectionRows();
- 
-     return {
-         run(): void {
-@@ -49,12 +44,10 @@ export function createClearCollectionAction(options: {
-             }
- 
-             const isFavorites = options.mode() === 'favorites';
--            const request = options.request();
--            const kind = itemsToRemove[0].contentType;
-             const type = translate.instant(options.typeLabelKey());
-             const { titleKey, messageKey } = resolveClearCollectionDialogKeys(
-                 options.mode(),
--                request.scope === 'playlist'
-+                options.isPlaylistScope()
-             );
- 
-             dialogService.openConfirmDialog({
-@@ -67,10 +60,8 @@ export function createClearCollectionAction(options: {
-                     try {
-                         await (isFavorites
-                             ? options.data.clearFavorites(itemsToRemove)
--                            : options.data.clearHistory(
--                                  request,
--                                  shownRows,
--                                  kind
-+                            : options.data.removeRecentItemsBatch(
-+                                  itemsToRemove
-                               ));
-                     } catch {
-                         sayNotSaved();
-diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-screen.spec.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-screen.spec.ts
-index 743cd1fd7..c8bfa2644 100644
---- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-screen.spec.ts
-+++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-screen.spec.ts
-@@ -78,7 +78,7 @@ describe('UnifiedCollectionPageComponent — the end of T14 Favourites', () => {
-     const recentData = {
-         getRecentItems: jest.fn().mockResolvedValue([]),
-         removeRecentItem: jest.fn(),
--        clearHistory: jest.fn(),
-+        removeRecentItemsBatch: jest.fn(),
-     };
- 
-     /** The testing module every test renders the page in, compiled. */
-diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-french-only.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-french-only.ts
-index 73b2aa5a4..84b1d150b 100644
---- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-french-only.ts
-+++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-french-only.ts
-@@ -1,6 +1,5 @@
- import { computed, inject, Signal } from '@angular/core';
- import { HeardFrenchTitles, SettingsStore } from '@iptvnator/services';
--import type { ShownCollectionRows } from '@iptvnator/portal/shared/data-access';
- import { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
- import { withoutForeignLanguageTitles } from '@iptvnator/shared/interfaces';
- 
-@@ -17,17 +16,11 @@ import { withoutForeignLanguageTitles } from '@iptvnator/shared/interfaces';
- export function frenchOnlyCollectionItems(
-     items: Signal<readonly UnifiedCollectionItem[]>
- ): Signal<readonly UnifiedCollectionItem[]> {
--    const shown = shownCollectionRows();
--    return computed(() => shown(items()));
+-    return undefined;
 -}
 -
--/** The same on any rows: a Clear reads more of them than the page does. */
--export function shownCollectionRows(): ShownCollectionRows {
-     const settings = inject(SettingsStore);
-     const heard = inject(HeardFrenchTitles);
--    return (rows) =>
-+    return computed(() =>
-         withoutForeignLanguageTitles(
--            rows,
-+            items(),
-             settings.showFrenchContentOnly?.() !== false,
-             (item) => item.name,
-             (item) =>
-@@ -39,5 +32,6 @@ export function shownCollectionRows(): ShownCollectionRows {
-                     item.name,
-                     item.categoryId
-                 )
--        );
-+        )
-+    );
+ /** Metadata a provider actually stated, from `get_vod_info`. */
+ export interface ProviderVodMetadata {
+     containerExtension?: string | null;
+@@ -178,11 +158,12 @@ export function applyApiMetadata(
  }
-diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.spec.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.spec.ts
-index b5704a8ce..d8553a509 100644
---- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.spec.ts
-+++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.spec.ts
-@@ -209,7 +209,7 @@ describe('UnifiedCollectionPageComponent', () => {
-         await loaded();
-         const page = fixture.componentInstance;
-         page.selectedContentType.set('live');
--        recentData.clearHistory.mockRejectedValueOnce(
-+        recentData.removeRecentItemsBatch.mockRejectedValueOnce(
-             new Error('SQLite write failed')
-         );
- 
-diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.ts
-index 9668fe7f0..b399a2ff2 100644
---- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.ts
-+++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.ts
-@@ -280,7 +280,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
-         mode: this.mode,
-         items: this.currentTypeItems,
-         typeLabelKey: this.currentTypeLabelKey,
--        request: this.mutationRequest,
-+        isPlaylistScope: () => this.mutationRequest().scope === 'playlist',
-         data: this.data,
-         dropCurrentType: () => this.dropCurrentContentType(),
-         reload: () => this.reload(),
-diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-actions.spec.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-actions.spec.ts
-index dbc38259a..4dcbba684 100644
---- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-actions.spec.ts
-+++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-actions.spec.ts
-@@ -8,7 +8,6 @@ import {
-     CATALOG_LIST_SEARCH,
-     UnifiedCollectionItem,
- } from '@iptvnator/portal/shared/util';
--import { SettingsStore } from '@iptvnator/services';
- import { DialogService } from '@iptvnator/ui/components';
- import { createHistoryActions, HISTORY_PILLS } from './unified-history-actions';
- 
-@@ -25,7 +24,7 @@ describe('createHistoryActions', () => {
-         load: jest.Mock;
-         loadedRequest: ReturnType<typeof signal>;
-         dropContentType: jest.Mock;
--        clearHistory: jest.Mock;
-+        removeRecentItemsBatch: jest.Mock;
-     };
- 
-     function setup(
-@@ -39,7 +38,7 @@ describe('createHistoryActions', () => {
-             load: jest.fn().mockResolvedValue(null),
-             loadedRequest: signal({ scope: 'playlist' }),
-             dropContentType: jest.fn(),
--            clearHistory: jest.fn().mockResolvedValue(undefined),
-+            removeRecentItemsBatch: jest.fn().mockResolvedValue(undefined),
-         };
-         TestBed.configureTestingModule({
-             providers: [
-@@ -48,10 +47,6 @@ describe('createHistoryActions', () => {
-                 { provide: CATALOG_LIST_SEARCH, useValue: listSearch },
-                 { provide: DialogService, useValue: dialog },
-                 { provide: MatSnackBar, useValue: snackBar },
--                {
--                    provide: SettingsStore,
--                    useValue: { showFrenchContentOnly: signal(true) },
--                },
-                 { provide: UnifiedCollectionDataService, useValue: data },
-                 {
-                     provide: TranslateService,
-@@ -64,9 +59,7 @@ describe('createHistoryActions', () => {
-         );
-     }
- 
--    // DEFAUT-HISTORIQUE-TOUT-EFFACER-EN-LAISSE-F6: only the rows the page
--    // had read left the database, a hundred at most.
--    it('empties the whole history once confirmed, in IPTVnator’s dialog, but the hidden titles', () => {
-+    it('empties every shown row once confirmed, in IPTVnator’s dialog', () => {
-         const rows = [row('a', 'movie'), row('b', 'live'), row('c', 'series')];
-         const actions = setup(rows);
- 
-@@ -78,17 +71,10 @@ describe('createHistoryActions', () => {
-             confirmLabel: 'WORKSPACE.HISTORY.CLEAR_ALL',
-             tone: 'destructive',
-         });
--        expect(data.clearHistory).not.toHaveBeenCalled();
-+        expect(data.removeRecentItemsBatch).not.toHaveBeenCalled();
- 
-         config.onConfirm();
--        expect(data.clearHistory.mock.calls).toEqual([
--            [{ scope: 'playlist' }, expect.any(Function)],
--        ]);
--        const [, shown] = data.clearHistory.mock.calls[0];
--        const french = row('FR - Lupin (2021)', 'series');
--        expect(
--            shown([french, row('AR - Bab El Hara (2026)', 'series')])
--        ).toEqual([french]);
-+        expect(data.removeRecentItemsBatch).toHaveBeenCalledWith(rows);
-         expect(data.dropContentType.mock.calls.map(([kind]) => kind)).toEqual([
-             'live',
-             'movie',
-@@ -109,7 +95,7 @@ describe('createHistoryActions', () => {
-         expect(snackBar.open).not.toHaveBeenCalled();
-         expect(data.load).not.toHaveBeenCalled();
- 
--        data.clearHistory.mockRejectedValueOnce(
-+        data.removeRecentItemsBatch.mockRejectedValueOnce(
-             new Error('SQLite write failed')
-         );
-         await onConfirm();
-diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-actions.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-actions.ts
-index 2e7da5610..fd79c8632 100644
---- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-actions.ts
-+++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-actions.ts
-@@ -9,7 +9,6 @@ import {
- } from '@iptvnator/portal/shared/util';
- import { DialogService } from '@iptvnator/ui/components';
- import { FavoritesEmptyPillDef } from './unified-collection-favorites-empty';
--import { shownCollectionRows } from './unified-collection-french-only';
- import { createCollectionNotSaved } from './unified-collection-row-actions';
  
  /**
-@@ -43,25 +42,19 @@ export function createHistoryActions(
-     return {
-         /**
-          * Ask with IPTVnator's dialog, then take every shown row off the
--         * screen, and the whole history out of storage, further than the
--         * rows the page read. Refused by the database, it is said and the
--         * rows come back.
-+         * screen and out of storage (its `removeRecentItemsBatch`). Refused
-+         * by the database, it is said and the rows come back.
-          */
-         clearAll(): void {
-             const rows = [...items()];
-+            if (rows.length === 0) return;
-             const data = injector.get(UnifiedCollectionDataService);
--            const request = data.loadedRequest();
--            if (rows.length === 0 || !request) return;
-             const translate = injector.get(TranslateService);
-             const sayNotSaved = runInInjectionContext(
-                 injector,
-                 createCollectionNotSaved
-             );
--            const shownRows = runInInjectionContext(
--                injector,
--                shownCollectionRows
+- * What the provider stated, and nothing guessed off a name.
++ * The only sanctioned way to read metadata for ranking or automatic choices.
+  *
+- * Presentation code reads the fields directly, and marks a guess as one. The
+- * failover reads the names too, only to order the copies by how close they are
+- * to the one that failed (`vod-source-failover-order.ts`).
++ * Guessed values are structurally unreachable from here, which is what stops
++ * "~2160p parsed off a filename" from outranking a source we actually
++ * verified. Presentation code reads the fields directly; decision code must
++ * come through this.
+  */
+ export function factualOnly(
+     candidate: VodSourceCandidate
+@@ -246,9 +227,7 @@ function keepFactual(field?: VodSourceField): VodSourceField | undefined {
+  * code (`Russian` parses as the subtag `russian`), so the comparison is
+  * declined rather than guessed at.
+  */
+-export function canonicalLanguage(
+-    raw: string | null | undefined
+-): string | null {
++function canonicalLanguage(raw: string | null | undefined): string | null {
+     const value = cleanString(raw);
+     if (!value || !LocaleCtor) {
+         return null;
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-current-row.spec.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-current-row.spec.ts
+index 9cbbaa25f..1a605d9c5 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-current-row.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-current-row.spec.ts
+@@ -112,32 +112,6 @@ describe('currentSourceRow', () => {
+         ).toBeNull();
+     });
+ 
+-    it('keeps what the list says once the sheet has dropped it', () => {
+-        // The sheet's name is « Dune »: without the list's, the failover
+-        // compares the other copies to one that says nothing.
+-        const row = (metadata: object | null) =>
+-            currentSourceRow(
+-                resolveVodMultiSourceMovie({
+-                    ...MOVIE,
+-                    catalogItem: { title: 'FR - Dune 4K' },
+-                    vodInfo: metadata as never,
+-                    categoryName: 'VOD - ACTION [FR]',
+-                }) as never
 -            );
--            const oneAccount = request.scope === 'playlist';
-+            const oneAccount = data.loadedRequest()?.scope === 'playlist';
-             injector.get(DialogService).openConfirmDialog({
-                 title: translate.instant('WORKSPACE.HISTORY.CLEAR_ALL'),
-                 message: translate.instant(
-@@ -75,13 +68,12 @@ export function createHistoryActions(
-                     const shown = new Set(rows.map((row) => row.uid));
-                     for (const kind of KINDS) data.dropContentType(kind, shown);
-                     try {
--                        await data.clearHistory(request, shownRows);
-+                        await data.removeRecentItemsBatch(rows);
-                     } catch {
-                         sayNotSaved();
--                        await data.load({
--                            mode: 'recent',
--                            ...(data.loadedRequest() ?? request),
--                        });
-+                        const request = data.loadedRequest();
-+                        if (request)
-+                            await data.load({ mode: 'recent', ...request });
-                     }
-                 },
-             });
-diff --git a/libs/services/src/lib/database-electron.service.ts b/libs/services/src/lib/database-electron.service.ts
-index 0f0962f53..22bcb0872 100644
---- a/libs/services/src/lib/database-electron.service.ts
-+++ b/libs/services/src/lib/database-electron.service.ts
-@@ -990,22 +990,16 @@ export class DatabaseService {
+-
+-        expect(row({ name: 'Dune' })).toEqual(
+-            expect.objectContaining({
+-                rawTitle: 'Dune',
+-                categoryLanguage: 'FR',
+-                quality: { value: '2160p', provenance: 'parsed' },
+-            })
+-        );
+-        // The provider's own measure wins over the name.
+-        expect(
+-            row({ name: 'Dune', video: { width: 1920, height: 1080 } }).quality
+-        ).toEqual({ value: '1080p', provenance: 'api' });
+-    });
+-
+     it('does not call a codec change a dub change', () => {
+         const movie = resolveVodMultiSourceMovie({
+             ...MOVIE,
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-current-row.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-current-row.ts
+index f8b8c47fc..aaa640d15 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-current-row.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-current-row.ts
+@@ -1,12 +1,7 @@
++import { applyApiMetadata } from '@iptvnator/portal/shared/data-access';
+ import {
+-    applyApiMetadata,
+-    listedQuality,
+-} from '@iptvnator/portal/shared/data-access';
+-import {
+-    titleLanguagePrefix,
+     unambiguousCategoryLanguage,
+     type VodSourceCandidate,
+-    type VodSourceField,
+ } from '@iptvnator/shared/interfaces';
+ import type { VodMultiSourceMovie } from './vod-multi-source-identity';
+ 
+@@ -38,33 +33,23 @@ export function currentSourceRow(
+         rawTitle: movie.title,
+         matchConfidence: 'exact',
+         year: movie.year ?? null,
+-        categoryLanguage: routeListedLanguage(movie),
+-        quality: routeListedQuality(movie),
++        categoryLanguage: routeCategoryLanguage(movie),
+     };
+ 
+     return movie.metadata ? applyApiMetadata(row, movie.metadata) : row;
+ }
+ 
+ /**
+- * The language the route's copy says in the provider's list, for when the
+- * sheet's title says none: its name there, else the one category the route
+- * arrived through. Alternatives read this off every category the DB knows;
+- * the route only knows the visible one. Shared with the host's refresh path
+- * so the two cannot drift — the list and the category load late on
+- * cold/direct routes and arrive without changing the movie key.
++ * The route row's category-derived language: what the one category the route
++ * arrived through states, if that is a language. Alternatives read this off
++ * every category the DB knows; the route only knows the visible one. Shared
++ * with the host's refresh path so the two cannot drift — the category loads
++ * late on cold/direct routes and arrives without changing the movie key.
+  */
+-export function routeListedLanguage(movie: VodMultiSourceMovie): string | null {
+-    return (
+-        titleLanguagePrefix(movie.catalogTitle) ??
+-        unambiguousCategoryLanguage([movie.categoryName])
+-    );
+-}
+-
+-/** The quality it says there, a guess until the provider's facts land. */
+-export function routeListedQuality(
++export function routeCategoryLanguage(
+     movie: VodMultiSourceMovie
+-): VodSourceField | undefined {
+-    return listedQuality(movie.catalogTitle ?? movie.title, [
+-        movie.categoryName,
+-    ]);
++): string | null {
++    return unambiguousCategoryLanguage(
++        movie.categoryName ? [movie.categoryName] : null
++    );
+ }
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-session.spec.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-session.spec.ts
+index 9ecaee7d3..513a8cd32 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-session.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-session.spec.ts
+@@ -157,14 +157,6 @@ describe('VodMultiSourceHostService — session lifecycle', () => {
+         movie.set({ ...MOVIE_A, categoryName: 'EN | Netflix' });
+         await flushEffects();
+         expect(rowFor(CURRENT_A_ID)?.categoryLanguage).toBe('EN');
+-        expect(rowFor(CURRENT_A_ID)?.quality).toBeUndefined();
+-        expect(discovery.discover).toHaveBeenCalledTimes(1);
+-
+-        // So does the list, with the name that says the quality.
+-        movie.set({ ...MOVIE_A, catalogTitle: 'FR - The Matrix 4K' });
+-        await flushEffects();
+-        expect(rowFor(CURRENT_A_ID)?.categoryLanguage).toBe('FR');
+-        expect(rowFor(CURRENT_A_ID)?.quality?.value).toBe('2160p');
+         expect(discovery.discover).toHaveBeenCalledTimes(1);
+ 
+         // A category that names no language never fabricates one.
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts
+index 7ee33caba..f340b78e5 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts
+@@ -37,8 +37,7 @@ import { createVodSourceCounts } from './vod-multi-source-counts';
+ import { createCheckQueue } from './vod-multi-source-check-queue';
+ import {
+     currentSourceRow,
+-    routeListedLanguage,
+-    routeListedQuality,
++    routeCategoryLanguage,
+ } from './vod-multi-source-current-row';
+ import { probeSource } from './vod-multi-source-probe';
+ import {
+@@ -242,14 +241,10 @@ export class VodMultiSourceHostService {
+ 
+         let next = existing;
+ 
+-        const categoryLanguage = routeListedLanguage(movie);
++        const categoryLanguage = routeCategoryLanguage(movie);
+         if ((existing.categoryLanguage ?? null) !== categoryLanguage) {
+             next = { ...next, categoryLanguage };
+         }
+-        const quality = existing.quality ?? routeListedQuality(movie);
+-        if (quality !== existing.quality) {
+-            next = { ...next, quality };
+-        }
+ 
+         const facts = movie.metadata;
+         const factsKey = facts ? JSON.stringify(facts) : null;
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-identity.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-identity.ts
+index 6cc11458d..72718f1ce 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-identity.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-identity.ts
+@@ -36,12 +36,6 @@ export interface VodMultiSourceMovie {
+      * `metadata`: it describes presentation, not which film this is.
+      */
+     categoryName?: string | null;
+-    /**
+-     * The copy's name in the provider's list (« FR - Dune 4K »): `title` is
+-     * the sheet's as soon as it lands, and the sheet may drop the tags that
+-     * say the language and the quality. Outside the key too.
+-     */
+-    catalogTitle?: string | null;
+ }
+ 
+ type CatalogItem =
+@@ -72,9 +66,10 @@ export function resolveVodMultiSourceMovie(input: {
+         return null;
      }
  
-     /**
--     * Clear recently viewed for a specific playlist, the history that waits
--     * for its catalog included; the rows of the `keep` content ids stay.
-+     * Clear recently viewed for a specific playlist
+-    const catalogTitle =
+-        catalogItem?.title?.trim() || catalogItem?.name?.trim() || null;
+-    const title = vodInfo?.name?.trim() || catalogTitle;
++    const title =
++        vodInfo?.name?.trim() ||
++        catalogItem?.title?.trim() ||
++        catalogItem?.name?.trim();
+     if (!title) {
+         return null;
+     }
+@@ -92,7 +87,6 @@ export function resolveVodMultiSourceMovie(input: {
+         year: extractYear(vodInfo?.releasedate) ?? releaseTagYear(title),
+         tmdbId: vodInfo?.tmdb_id,
+         categoryName: input.categoryName ?? null,
+-        catalogTitle,
+         // Only once `get_vod_info` has landed. Before that the row simply
+         // states nothing, which is the honest reading of "not known yet".
+         metadata: vodInfo
+diff --git a/libs/shared/interfaces/src/lib/vod-source-language.util.ts b/libs/shared/interfaces/src/lib/vod-source-language.util.ts
+index c2e9c4cef..d79649949 100644
+--- a/libs/shared/interfaces/src/lib/vod-source-language.util.ts
++++ b/libs/shared/interfaces/src/lib/vod-source-language.util.ts
+@@ -10,8 +10,8 @@ import { PROVIDER_PIPE_CLASS } from './title-normalization.util';
+  * Panels rarely state a spoken language as a fact; what they do instead is
+  * prefix stream titles ("EN| Movie") and category names ("EN | Netflix") with
+  * a short tag. Everything here is therefore a GUESS by construction: it feeds
+- * the browse filter, the copy-row chips and the order the copies take over in
+- * when one fails (`vod-source-failover-order.ts`), never a stated fact.
++ * the browse filter and the copy-row chips, and is structurally excluded from
++ * ranking and failover (`factualOnly` never reads it).
+  *
+  * Three tiers of strictness, matched to each form's noise profile:
+  *
+@@ -294,8 +294,8 @@ export function unambiguousCategoryLanguage(
+  *
+  * The stream's own title prefix is the more specific signal and wins; the
+  * category-derived language stands in only when the title says nothing. Both
+- * are guesses — this feeds the filter select, the copy-row chip and the order
+- * of the failover, never a stated fact. A copy heard in French wears « FR » here too, as on its
++ * are guesses — this feeds the filter select and the copy-row chip, never a
++ * ranking decision. A copy heard in French wears « FR » here too, as on its
+  * card and its sheet (`isLabelledHeardFrench`, Hugo, 20 Dec 2026 at 01:55:
+  * « changer l'étiquette en français ») — the one « N'afficher que le
+  * français » hides beside the open film above all (C614 A).
+diff --git a/libs/shared/interfaces/src/lib/vod-source.interface.ts b/libs/shared/interfaces/src/lib/vod-source.interface.ts
+index 82d14c8a5..9268ca16a 100644
+--- a/libs/shared/interfaces/src/lib/vod-source.interface.ts
++++ b/libs/shared/interfaces/src/lib/vod-source.interface.ts
+@@ -339,8 +339,9 @@ export interface VodSourceCandidate {
+      * Language read off the stream's category names ("EN | Netflix"), when
+      * every prefixed category agrees (`unambiguousCategoryLanguage`). A
+      * guess by nature — it stands in for a missing title prefix in the
+-     * browse filter, the chips and the order of the failover, and the dub
+-     * warning never reads it (`audioDiffersFactually` cannot reach it).
++     * browse filter and chips, and is never read by ranking, failover or
++     * the dub warning (`factualOnly` and `audioDiffersFactually` cannot
++     * reach it).
       */
--    async clearPlaylistRecentItems(
--        playlistId: string,
--        keep: number[] = []
--    ): Promise<boolean> {
-+    async clearPlaylistRecentItems(playlistId: string): Promise<boolean> {
-         if (typeof this.db?.dbClearPlaylistRecentItems !== 'function') {
-             return false;
-         }
+     categoryLanguage?: string | null;
  
-         try {
-             await this.clearDeferredCatalogHistory(playlistId);
--            await (keep.length > 0
--                ? this.db.dbClearPlaylistRecentItems(playlistId, keep)
--                : this.db.dbClearPlaylistRecentItems(playlistId));
-+            await this.db.dbClearPlaylistRecentItems(playlistId);
-             return true;
-         } catch (error) {
-             console.error('Error clearing playlist recent items:', error);
-diff --git a/libs/shared/interfaces/src/lib/electron-api.interface.ts b/libs/shared/interfaces/src/lib/electron-api.interface.ts
-index a9977742d..4d4717844 100644
---- a/libs/shared/interfaces/src/lib/electron-api.interface.ts
-+++ b/libs/shared/interfaces/src/lib/electron-api.interface.ts
-@@ -1597,10 +1597,8 @@ export interface ElectronBridgeApi
-         playlistId: string,
-         backdropUrl?: string
-     ) => Promise<ElectronBridgeResult>;
--    /** `keep`: the content ids whose history row stays. */
-     dbClearPlaylistRecentItems: (
--        playlistId: string,
--        keep?: number[]
-+        playlistId: string
-     ) => Promise<ElectronBridgeResult>;
-     dbRemoveRecentItem: (
-         contentId: number,
+diff --git a/libs/ui/components/src/lib/vod-sources/vod-source-filtering.util.ts b/libs/ui/components/src/lib/vod-sources/vod-source-filtering.util.ts
+index 3f35c0276..cd9e11b50 100644
+--- a/libs/ui/components/src/lib/vod-sources/vod-source-filtering.util.ts
++++ b/libs/ui/components/src/lib/vod-sources/vod-source-filtering.util.ts
+@@ -13,7 +13,7 @@ import {
+  *
+  * The language a row filters on is `vodSourceLanguage`: the stream title's
+  * own prefix ("EN| Movie") when it has one, else the language its categories
+- * unambiguously carry ("EN | Netflix") — both parsed guesses.
++ * unambiguously carry ("EN | Netflix") — both parsed guesses, both browse-only.
+  */
+ 
+ export { titleLanguagePrefix, vodSourceLanguage };

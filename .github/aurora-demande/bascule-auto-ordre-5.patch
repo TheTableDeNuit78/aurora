@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/data-access/src/lib/multi-source/vod-source-failover-order.ts b/libs/portal/shared/data-access/src/lib/multi-source/vod-source-failover-order.ts
+index 0fd6cde31..11a1a0299 100644
+--- a/libs/portal/shared/data-access/src/lib/multi-source/vod-source-failover-order.ts
++++ b/libs/portal/shared/data-access/src/lib/multi-source/vod-source-failover-order.ts
+@@ -37,7 +37,7 @@ const FRENCH_SUBTITLES = 'vostfr';
+ 
+ /** The language a copy is heard in, as far as it says; null when it does not. */
+ function spokenLanguage(source: VodSourceCandidate): string | null {
+-    const fact = source.audioLanguage?.value;
++    const fact = undefined as string | undefined;
+     if (!fact && SUBTITLED_IN_FRENCH.test(source.rawTitle)) {
+         return FRENCH_SUBTITLES;
+     }

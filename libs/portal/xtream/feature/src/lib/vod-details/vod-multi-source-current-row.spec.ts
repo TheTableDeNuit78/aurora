@@ -112,6 +112,32 @@ describe('currentSourceRow', () => {
         ).toBeNull();
     });
 
+    it('keeps what the list says once the sheet has dropped it', () => {
+        // The sheet's name is « Dune »: without the list's, the failover
+        // compares the other copies to one that says nothing.
+        const row = (metadata: object | null) =>
+            currentSourceRow(
+                resolveVodMultiSourceMovie({
+                    ...MOVIE,
+                    catalogItem: { title: 'FR - Dune 4K' },
+                    vodInfo: metadata as never,
+                    categoryName: 'VOD - ACTION [FR]',
+                }) as never
+            );
+
+        expect(row({ name: 'Dune' })).toEqual(
+            expect.objectContaining({
+                rawTitle: 'Dune',
+                categoryLanguage: 'FR',
+                quality: { value: '2160p', provenance: 'parsed' },
+            })
+        );
+        // The provider's own measure wins over the name.
+        expect(
+            row({ name: 'Dune', video: { width: 1920, height: 1080 } }).quality
+        ).toEqual({ value: '1080p', provenance: 'api' });
+    });
+
     it('does not call a codec change a dub change', () => {
         const movie = resolveVodMultiSourceMovie({
             ...MOVIE,

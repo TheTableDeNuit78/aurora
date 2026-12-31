@@ -14,8 +14,8 @@
         </div>
     } @else if (isLoading()) {
         <!-- Placeholders at the loaded hero's geometry, bottom-aligned like
-             it: eyebrow, title, chips, two description lines, the action
-             row and the credits. -->
+             it: eyebrow, title, the category's line, chips, two description
+             lines, the action row and the credits. -->
         <div
             class="hero__content hero__content--skeleton"
             [class.hero__content--flown]="!!flight.arrival()"
@@ -40,12 +40,14 @@
             <div class="details">
                 <span class="skeleton skeleton--kind"></span>
                 <span class="skeleton skeleton--title"></span>
-                @if (skeleton() === 'series') {
-                    <span class="details__title-after">
-                        <span class="skeleton skeleton--title-star"></span>
-                    </span>
-                }
                 <span class="details__tags">
+                    @if (skeleton() !== 'plain') {
+                        <!-- « Séries › Drame »: the line the sheet opens its
+                             chips with (sheet-category-line.component.ts). -->
+                        <span class="skeleton-lines skeleton-lines--category">
+                            <span class="skeleton skeleton--line"></span>
+                        </span>
+                    }
                     <span class="skeleton skeleton--chip"></span>
                     <span class="skeleton skeleton--chip"></span>
                     <span class="skeleton skeleton--chip"></span>

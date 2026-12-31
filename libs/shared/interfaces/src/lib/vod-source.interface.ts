@@ -339,9 +339,8 @@ export interface VodSourceCandidate {
      * Language read off the stream's category names ("EN | Netflix"), when
      * every prefixed category agrees (`unambiguousCategoryLanguage`). A
      * guess by nature — it stands in for a missing title prefix in the
-     * browse filter and chips, and is never read by ranking, failover or
-     * the dub warning (`factualOnly` and `audioDiffersFactually` cannot
-     * reach it).
+     * browse filter, the chips and the order of the failover, and the dub
+     * warning never reads it (`audioDiffersFactually` cannot reach it).
      */
     categoryLanguage?: string | null;
 

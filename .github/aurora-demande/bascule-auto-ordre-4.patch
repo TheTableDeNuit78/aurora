@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/data-access/src/lib/multi-source/vod-source-failover-order.ts b/libs/portal/shared/data-access/src/lib/multi-source/vod-source-failover-order.ts
+index 0fd6cde31..17d7cc2fd 100644
+--- a/libs/portal/shared/data-access/src/lib/multi-source/vod-source-failover-order.ts
++++ b/libs/portal/shared/data-access/src/lib/multi-source/vod-source-failover-order.ts
+@@ -96,7 +96,7 @@ function ranksOf(
+         source.matchConfidence === 'exact' ? 0 : 1,
+         source.lastFailedAt ? 1 : 0,
+         // A real copy: the same picture, the nearest under it, then over it.
+-        lines === IN_CINEMA ? 1 : 0,
++        0,
+         lines <= failedLines ? 0 : 1,
+         Math.abs(failedLines - lines),
+         source.probe.status === 'ok' ? 0 : 1,

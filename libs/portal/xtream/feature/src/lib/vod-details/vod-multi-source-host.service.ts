@@ -37,7 +37,8 @@ import { createVodSourceCounts } from './vod-multi-source-counts';
 import { createCheckQueue } from './vod-multi-source-check-queue';
 import {
     currentSourceRow,
-    routeCategoryLanguage,
+    routeListedLanguage,
+    routeListedQuality,
 } from './vod-multi-source-current-row';
 import { probeSource } from './vod-multi-source-probe';
 import {
@@ -241,9 +242,13 @@ export class VodMultiSourceHostService {
 
         let next = existing;
 
-        const categoryLanguage = routeCategoryLanguage(movie);
+        const categoryLanguage = routeListedLanguage(movie);
         if ((existing.categoryLanguage ?? null) !== categoryLanguage) {
             next = { ...next, categoryLanguage };
+        }
+        const quality = existing.quality ?? routeListedQuality(movie);
+        if (quality !== existing.quality) {
+            next = { ...next, quality };
         }
 
         const facts = movie.metadata;

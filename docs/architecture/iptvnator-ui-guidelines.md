@@ -127,17 +127,16 @@ These tokens are the base for interactive emphasis:
 Use the app's own surface tokens for neutral surfaces (defined for both themes
 in `apps/web/src/m3-theme.scss`):
 
-- `--app-shell-bg` / `--app-rail-bg` / `--app-header-bg` / `--app-content-bg`
+- `--app-shell-bg` / `--app-rail-bg` / `--app-content-bg`
 - `--app-widget-bg` / `--app-widget-header-bg` — panels and popovers
 - `--app-card-hover-bg` — raised or hovered rows
 - `--app-focus-ring` — the keyboard focus ring (see Keyboard Focus)
-- `--app-widget-border` / `--app-rail-border` — hairlines
+- `--app-widget-border` — hairlines
 - `--app-on-surface` — primary text
 - `--app-eyebrow-color` — secondary/muted text
 - `--app-success-color` — done/watched status (episode watched toggle)
-- `--app-list-selected-bg` / `--app-list-selected-fg` /
-  `--app-list-selected-outline` — the chosen row of a side list and the
-  active source's row on Sources (see Selection Pattern)
+- `--app-list-selected-bg` / `--app-list-selected-fg` — the chosen row of
+  a side list and the active source's row on Sources (see Selection Pattern)
 - `--app-line-strong` — popover and menu borders, a step above
   `--app-widget-header-border`
 - `--app-danger-text` / `--app-danger-surface` — a failing source's tag,
@@ -1760,8 +1759,9 @@ them. Material component colors reference `--mat-sys-*` roles through one
 shared declaration block. The shared aliases are declared at each color
 boundary, since inheriting an alias from `html` would retain the light value.
 Aurora emits its app overrides over the shared `.dark-theme` defaults on the
-same body element, without repeating the full dark palette; `html` retains the
-light fallback. Do not introduce per-component preset conditions. Typography,
+same body element, without repeating the full dark palette; `html` keeps
+Material's light roles only, since the app's light palette left with the light
+mode. Do not introduce per-component preset conditions. Typography,
 spacing, media artwork and the fixed over-video control palette stay unchanged.
 
 ### Light Theme
