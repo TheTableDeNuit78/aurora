@@ -1,6 +1,7 @@
 import { installStreamsAsked } from './streams-asked.js';
 import { installTvFixtures } from './tv-fixtures.js';
 import { installTmdbFixtures } from './tmdb-fixtures.js';
+import { installTsOnlyAccounts } from './ts-only-accounts.js';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import cors from 'cors';
@@ -82,6 +83,7 @@ export function createXtreamMockApp(
         ? new XtreamPerformanceController()
         : undefined;
     app.shutdown = () => controller?.shutdown() ?? null;
+    installTsOnlyAccounts(app);
 
     if (controller && options.control) {
         installPerformanceControlRoutes(app, controller, options.control.token);

@@ -3,6 +3,7 @@ import type {
     ElectronDownloadMovePlacement,
     ElectronDownloadMoveResult,
 } from '@iptvnator/shared/interfaces';
+import { downloader } from './downloader';
 import { DownloadsService } from './downloads.service';
 
 /**
@@ -20,7 +21,7 @@ export class DownloadQueueOrderService {
     canMove(): boolean {
         return (
             this.downloads.isAvailable() &&
-            typeof window.electron?.downloadsMove === 'function'
+            typeof downloader()?.downloadsMove === 'function'
         );
     }
 
@@ -32,7 +33,7 @@ export class DownloadQueueOrderService {
         downloadId: number,
         placement: ElectronDownloadMovePlacement
     ): Promise<ElectronDownloadMoveResult> {
-        const move = this.canMove() ? window.electron.downloadsMove : undefined;
+        const move = this.canMove() ? downloader().downloadsMove : undefined;
         if (!move) {
             return { success: false, error: 'Downloads not available' };
         }

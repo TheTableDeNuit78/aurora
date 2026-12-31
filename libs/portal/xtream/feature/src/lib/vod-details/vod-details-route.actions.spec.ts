@@ -65,6 +65,7 @@ class StubPortalInlinePlayerComponent {
     // accept them or the template binding fails to compile.
     readonly alternativeSources = input<unknown>([]);
     readonly providerSilent = input(false);
+    readonly anotherVersion = input<(() => boolean) | null>(null);
     readonly allSources = input<unknown>([]);
     readonly sourcesAutoFailoverEnabled = input(false);
     readonly sourcesPlaybackLive = input(false);
@@ -73,6 +74,7 @@ class StubPortalInlinePlayerComponent {
     readonly sourcePinRequested = output<string>();
     readonly sourceCheckRequested = output<string>();
     readonly playbackFailed = output<unknown>();
+    readonly filmCut = output<void>();
     readonly hearTime = input<
         ((event: { currentTime: number; duration: number }) => void) | null
     >(null);
@@ -749,6 +751,14 @@ describe('VodDetailsRouteComponent fallback actions', () => {
         ).componentInstance as StubPortalInlinePlayerComponent;
         expect(inlinePlayer.overview()).toBe('A populated description');
         expect(inlinePlayer.year()).toBe('2025');
+
+        // BASCULE-AUTO-6: a cut told by the player asks for the next copy.
+        const ask = jest.spyOn(
+            fixture.componentInstance.multiSource,
+            'askNextAhead'
+        );
+        inlinePlayer.filmCut.emit();
+        expect(ask).toHaveBeenCalledTimes(1);
     });
 
     it('binds the detail heart to the displayed metadata identity', async () => {
@@ -942,6 +952,16 @@ describe('VodDetailsRouteComponent fallback actions', () => {
         expect(
             host.querySelector('[data-testid="vod-download-start"]')
         ).toBeNull();
+        // On a phone, no pointer says what a round does: its word is there.
+        const words = ['vod-download-done', 'vod-play-provider'].map((id) =>
+            host
+                .querySelector(`[data-testid="${id}"] .icon-btn__word`)
+                ?.textContent?.trim()
+        );
+        expect(words).toEqual([
+            'EMBEDDED_MPV.PLAYER.DOWNLOAD_DONE',
+            'PORTALS.MULTI_SOURCE.PLAY_FROM_SOURCE',
+        ]);
 
         primary?.click();
         await fixture.whenStable();
@@ -1187,6 +1207,26 @@ describe('VodDetailsRouteComponent fallback actions', () => {
         expect(revealFile).toHaveBeenCalledWith('/downloads/catalog-movie.mp4');
         expect(playDownload).not.toHaveBeenCalled();
         expect(constructVodStreamUrl).not.toHaveBeenCalled();
+
+        // The phone has no folder: the films it keeps, instead (6.3).
+        revealFile.mockClear();
+        const app = globalThis as { AuroraPhone?: unknown };
+        app.AuroraPhone = { tell: jest.fn(), downloads: {} };
+        try {
+            (fixture.nativeElement as HTMLElement)
+                .querySelector<HTMLButtonElement>(
+                    '[data-testid="vod-download-done"]'
+                )
+                ?.click();
+            await fixture.whenStable();
+            expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(
+                ['/workspace', 'downloads'],
+                { queryParams: { view: 'disk' } }
+            );
+            expect(revealFile).not.toHaveBeenCalled();
+        } finally {
+            delete app.AuroraPhone;
+        }
     });
 
     // An MPV session of this film (one left running before the update) no

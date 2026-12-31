@@ -49,7 +49,6 @@ async function boite(locator: Locator) {
     return b;
 }
 
-/** Le compte, l'app en français, les chaînes du Direct. */
 /**
  * Relève, image par image, les lignes de la page « Catégories » vues à l'écran.
  * À poser avant d'ouvrir l'app ; ce qui est rendu lit ce relevé et le vide.
@@ -79,6 +78,7 @@ async function lignesVues(page: Page): Promise<() => Promise<number[]>> {
         );
 }
 
+/** Le compte, l'app en français, les chaînes du Direct. */
 async function leDirect(page: Page, compte = COMPTE): Promise<void> {
     await addXtreamPortal(page, compte);
     await page.evaluate((cle) => localStorage.setItem(cle, 'fr'), LANGUE);
@@ -614,6 +614,7 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
                 'visibility',
                 'visible'
             );
+            // read once: lire vide le relevé, relire cacherait une ligne vue.
             expect(await vues(), 'en arrivant, rien ne traverse').toEqual([]);
             expect((await boite(colonne)).x).toBeGreaterThanOrEqual(
                 page.viewportSize()?.width ?? 0
@@ -682,6 +683,7 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
                 await reduire(page);
                 await expect(mini(page)).toBeVisible();
                 await expect(tuiles(page).first()).toBeAttached();
+                // read once: lire vide le relevé, relire cacherait une ligne.
                 expect(await vues(), par).toEqual([]);
                 await page.screenshot({
                     path: testInfo.outputPath(`chaines-retour-${par}.png`),

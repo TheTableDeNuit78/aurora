@@ -4,12 +4,17 @@ import {
     matchFilmSource,
     titleIndexWords,
     wantedFilm,
+    type TitleSourceKind,
     type VodSourceCandidateRow,
 } from '@iptvnator/shared/interfaces';
 import type { AppDatabase } from '../database.types';
 import { hiddenCopiesBeside } from './title-sources-hidden-copies';
 import { ownCopiesBeside } from './title-sources-own-copies';
-import { buildFtsMatchQuery, titleWordsCondition } from './title-sources-words';
+import {
+    buildFtsMatchQuery,
+    titleKindCondition,
+    titleWordsCondition,
+} from './title-sources-words';
 
 /**
  * VOD multi-source discovery: find the SAME movie in the user's other
@@ -76,6 +81,8 @@ function splitCategoryNames(aggregated: string | null): string[] {
 
 export interface FindTitleSourcesRequest {
     title: string;
+    /** A film's copies, or a series': a film when not said. */
+    kind?: TitleSourceKind;
     /** Known release year of the movie being viewed, when available. */
     year?: number | null;
     /** The playlist the user is already on — never returned as an alternative. */
@@ -168,7 +175,8 @@ async function mayBeElsewhere(
 function scanCandidateQuery(
     base: string,
     rawTitle: string,
-    excludePlaylist: SQL
+    excludePlaylist: SQL,
+    kind: TitleSourceKind | undefined
 ) {
     // Deliberately NOT grouped, unlike the FTS tier. `content` is unique per
     // (category, type, stream), so one stream sitting in several categories
@@ -192,7 +200,7 @@ function scanCandidateQuery(
         FROM content AS c
         INNER JOIN categories AS cat ON c.category_id = cat.id
         INNER JOIN playlists AS p ON cat.playlist_id = p.id
-        WHERE c.type = 'movie'
+        WHERE ${titleKindCondition(kind)}
         AND cat.hidden = 0
         AND p.type = 'xtream'
         AND ${titleWordsCondition(base, rawTitle)}
@@ -210,7 +218,11 @@ function scanCandidateQuery(
  * which cannot recover what the query never returned, so the collapse has to
  * happen first: one row per `(playlist_id, xtream_id)`, then the limit.
  */
-function ftsCandidateQuery(matchQuery: string, excludePlaylist: SQL) {
+function ftsCandidateQuery(
+    matchQuery: string,
+    excludePlaylist: SQL,
+    kind: TitleSourceKind | undefined
+) {
     return sql`
         SELECT
             c.id AS content_id,
@@ -226,7 +238,7 @@ function ftsCandidateQuery(matchQuery: string, excludePlaylist: SQL) {
         INNER JOIN categories AS cat ON c.category_id = cat.id
         INNER JOIN playlists AS p ON cat.playlist_id = p.id
         WHERE content_title_fts MATCH ${matchQuery}
-        AND c.type = 'movie'
+        AND ${titleKindCondition(kind)}
         AND cat.hidden = 0
         AND p.type = 'xtream'
         ${excludePlaylist}
@@ -266,8 +278,17 @@ export async function findTitleSources(
         if (await mayBeElsewhere(db, request)) {
             rows = (await db.all(
                 matchQuery
-                    ? ftsCandidateQuery(matchQuery, excludePlaylist)
-                    : scanCandidateQuery(words, rawTitle, excludePlaylist)
+                    ? ftsCandidateQuery(
+                          matchQuery,
+                          excludePlaylist,
+                          request.kind
+                      )
+                    : scanCandidateQuery(
+                          words,
+                          rawTitle,
+                          excludePlaylist,
+                          request.kind
+                      )
             )) as TitleSourceRow[];
         }
     } catch {
@@ -348,6 +369,7 @@ export async function findTitleSources(
     const openFilm = [
         request.excludePlaylistId,
         request.currentContentId,
+        request.kind,
     ] as const;
     for (const { row, categoryNames: names } of [
         ...(await hiddenCopiesBeside(db, ...openFilm)),

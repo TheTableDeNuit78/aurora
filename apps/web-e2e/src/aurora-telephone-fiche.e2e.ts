@@ -429,6 +429,64 @@ async function barreSurLImage(page: Page, tete: Locator): Promise<void> {
     await expect.poll(imageEtAffiche).toEqual([0, 280, 168]);
 }
 
+/** La file du téléphone (`phone.js`, 6.3) : un film à la fois, qui vient à 40 %. */
+function fileDuTelephone(): void {
+    const cle = 'essai-file-du-telephone';
+    const suivent = new Set<() => void>();
+    const lue = (): object[] => JSON.parse(sessionStorage.getItem(cle) ?? '[]');
+    const dire = (file: object[]) => {
+        sessionStorage.setItem(cle, JSON.stringify(file));
+        suivent.forEach((suit) => suit());
+    };
+    Object.assign(window, {
+        AuroraPhone: {
+            tell: () => undefined,
+            network: {
+                state: 'internet',
+                counted: false,
+                abroad: false,
+                saving: false,
+                waits: false,
+            },
+            downloads: {
+                downloadsGetList: async () => lue(),
+                downloadsGetDefaultFolder: async () => 'phone',
+                downloadsDiskSpace: async () => ({
+                    freeBytes: 6 * 1024 ** 3,
+                    ready: [],
+                }),
+                downloadsWatches: async () => undefined,
+                downloadsStart: async (film: object) => {
+                    dire([
+                        {
+                            id: 1,
+                            ...film,
+                            status: 'downloading',
+                            bytesDownloaded: 400_000_000,
+                            totalBytes: 1_000_000_000,
+                            fileAvailability: 'available',
+                            filePath: '1/film.mkv',
+                        },
+                    ]);
+                    return { id: 1, success: true };
+                },
+                onDownloadsUpdate: (suit: () => void) => {
+                    suivent.add(suit);
+                    return () => suivent.delete(suit);
+                },
+            },
+        },
+        filmArrive: () =>
+            dire(
+                lue().map((film) => ({
+                    ...film,
+                    status: 'completed',
+                    bytesDownloaded: 1_000_000_000,
+                }))
+            ),
+    });
+}
+
 test.use({ serviceWorkers: 'block', testIdAttribute: 'data-test-id' });
 
 test.beforeEach(async ({ page, request }) => {
@@ -836,6 +894,85 @@ test.describe('@telephone la fiche au téléphone tenu debout', () => {
             await expect(
                 menu.locator('.sources-menu__variants-toggle').first()
             ).toHaveText(/2 copies/);
+        });
+
+        // 6.3 : l'app télécharge elle-même, dans le téléphone.
+        await test.step('« Télécharger » : le film va au téléphone, sa fiche dit où il en est, puis mène à ceux qu’il garde', async () => {
+            const rond = (etat: 'start' | 'progress' | 'done') =>
+                page.locator(`[data-testid="vod-download-${etat}"]`);
+            await page.reload();
+            await waitForSheetHeadSettled(page);
+            await expect(rond('start')).toHaveCount(0);
+            await toutPose(page);
+            await pictureForCase(page, 'tel-fiche-sans-telecharger');
+
+            await page.addInitScript(fileDuTelephone);
+            await page.reload();
+            await waitForSheetHeadSettled(page);
+            await expect(rond('start')).toContainText('Télécharger');
+            await toutPose(page);
+            await pictureForCase(page, 'tel-fiche-telecharger');
+            const place = await boite(rond('start'));
+            expect(place.x).toBeGreaterThanOrEqual(0);
+            expect(place.x + place.width).toBeLessThanOrEqual(TELEPHONE.width);
+            expect(
+                await page.evaluate(() => document.documentElement.scrollWidth)
+            ).toBeLessThanOrEqual(TELEPHONE.width);
+
+            // Comme ses voisins de la rangée : un rond de 46 px, à leur
+            // hauteur, et son mot dessous, en entier.
+            const commeSesVoisins = async (bouton: Locator, mot: string) => {
+                const dessous = bouton.locator('.icon-btn__word');
+                await expect(dessous).toHaveText(mot);
+                await expect(dessous).toBeVisible();
+                const voisin = await boite(
+                    page.locator('[data-testid="vod-trailer"] .play-btn__icon')
+                );
+                const lui = await boite(bouton.locator('.icon-btn__round'));
+                expect(lui.width).toBeCloseTo(voisin.width, 0);
+                expect(lui.height).toBeCloseTo(voisin.height, 0);
+                expect(lui.y).toBeCloseTo(voisin.y, 0);
+                const nom = await boite(dessous);
+                expect(nom.y).toBeGreaterThanOrEqual(lui.y + lui.height);
+                expect(nom.x + nom.width / 2).toBeCloseTo(
+                    lui.x + lui.width / 2,
+                    0
+                );
+                expect(
+                    await dessous.evaluate(
+                        (el) => el.scrollWidth - el.clientWidth
+                    )
+                ).toBeLessThanOrEqual(0);
+            };
+            await rond('start').tap();
+            await expect(rond('progress')).toHaveAccessibleName(/40/);
+            await commeSesVoisins(rond('progress'), '40%');
+            await toutPose(page);
+            await pictureForCase(page, 'tel-fiche-en-cours');
+
+            await page.evaluate(() =>
+                (window as unknown as { filmArrive(): void }).filmArrive()
+            );
+            await expect(rond('done')).toHaveAccessibleName(
+                'Téléchargé — voir dans Téléchargements'
+            );
+            await commeSesVoisins(rond('done'), 'Téléchargé');
+            await commeSesVoisins(
+                page.locator('[data-testid="vod-play-provider"]'),
+                'Lire depuis cette source'
+            );
+            // « Ajouté à la file » parti, l'image montre les ronds et leurs mots.
+            await expect(page.locator('mat-snack-bar-container')).toHaveCount(
+                0,
+                { timeout: 15_000 }
+            );
+            await toutPose(page);
+            await pictureForCase(page, 'tel-fiche-telecharge');
+            await rond('done').tap();
+            await page.waitForURL(/\/workspace\/downloads\?view=disk/);
+            await expect(
+                page.getByTestId('downloads-library-section').locator('article')
+            ).toHaveCount(1);
         });
     });
 

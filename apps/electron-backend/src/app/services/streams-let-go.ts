@@ -13,28 +13,28 @@ import {
  * process's memory only.
  */
 let downloads: readonly DownloadEnd[] = [];
-/** What the players of the PC and of the phone read now. */
-const reading: Record<'pc' | 'phone', readonly string[]> = {
+/** What is read now: here, on the phone, in VLC opened from here. */
+const reading: Record<Reader, readonly string[]> = {
     pc: [],
     phone: [],
+    otherPlayer: [],
 };
+type Reader = 'pc' | 'phone' | 'otherPlayer';
 
 interface DownloadEnd extends AuroraElsewhereStop {
     /** Cut or refused by the provider: the place is whoever took it's. */
     lost: boolean;
 }
 
-export function noteReading(
-    device: 'pc' | 'phone',
-    urls: readonly string[]
-): void {
-    reading[device] = urls;
+export function noteReading(reader: Reader, urls: readonly string[]): void {
+    reading[reader] = urls;
 }
 
-/** How many places of the account this app's players hold now. */
+/** How many places of the account what he watches holds now. */
 export function streamsReading(account: Account): number {
-    return [...reading.pc, ...reading.phone].filter((url) => isOn(account, url))
-        .length;
+    return Object.values(reading)
+        .flat()
+        .filter((url) => isOn(account, url)).length;
 }
 
 export function noteDownloadStop(

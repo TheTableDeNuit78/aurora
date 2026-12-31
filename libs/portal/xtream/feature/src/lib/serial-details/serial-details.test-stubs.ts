@@ -70,6 +70,7 @@ export class StubPortalInlinePlayerComponent {
     /** 3R-EPISODE-ROND-DEMARRAGE-F4: its first picture, and a failure. */
     readonly playbackStarted = output<unknown>();
     readonly playbackFailed = output<unknown>();
+    readonly filmCut = output<void>();
     readonly closed = output<void>();
     readonly streamUrlCopied = output<void>();
     readonly playbackEnded = output<void>();
@@ -82,6 +83,7 @@ export class StubPortalInlinePlayerComponent {
     readonly castAvailable = input(false);
     readonly castBusy = input(false);
     readonly providerSilent = input(false);
+    readonly anotherVersion = input<(() => boolean) | null>(null);
     readonly castRequested = output<void>();
 }
 

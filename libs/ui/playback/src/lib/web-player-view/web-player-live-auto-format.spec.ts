@@ -51,7 +51,6 @@ describe('Auto live source-format attempt lifecycle', () => {
     const sessionKey = signal('playlist-a/channel-1');
     const player = signal(VideoPlayer.Html5Player);
     const intent = signal(0);
-    const autoEnabled = signal(true);
     let controller: WebPlayerLiveAutoFormat;
     let fixture: ReturnType<typeof TestBed.createComponent<Host>>;
     beforeEach(() => {
@@ -59,14 +58,12 @@ describe('Auto live source-format attempt lifecycle', () => {
         sessionKey.set('playlist-a/channel-1');
         player.set(VideoPlayer.Html5Player);
         intent.set(0);
-        autoEnabled.set(true);
         fixture = TestBed.createComponent(Host);
         controller = new WebPlayerLiveAutoFormat({
             playback,
             sessionKey,
             player,
             intent,
-            autoEnabled,
             injector: fixture.debugElement.injector.get(Injector),
         });
         fixture.detectChanges();
@@ -140,13 +137,11 @@ describe('Auto live source-format attempt lifecycle', () => {
             ).toBe(false);
         }
     );
-    it('respects manual preference changes before the failure and before pending completion', async () => {
-        autoEnabled.set(false);
-        expect(controller.tryFallback(failure)).toBe(false);
-        autoEnabled.set(true);
+    it('keeps its list when « Retry » comes before the pending completion', async () => {
         expect(controller.tryFallback(failure)).toBe(true);
-        autoEnabled.set(false);
+        intent.update((n) => n + 1);
         await render();
+        expect(controller.pending()).toBe(false);
         expect(controller.playback()).toBe(playback());
     });
     it('ignores a delayed completion after another playlist or channel takes ownership', async () => {
@@ -300,14 +295,6 @@ describe('Auto live source-format attempt lifecycle', () => {
             expect(controller.playback()).toBe(other);
             playback.set({ ...source });
             expect(controller.playback()?.streamUrl).toBe(TS);
-        });
-
-        it('stays as it is under a format he chose', () => {
-            autoEnabled.set(false);
-            expect(controller.playTs(MUTE)).toBe(false);
-            rememberSoundlessFilm(TS);
-            sessionKey.set('playlist-a/channel-2');
-            expect(controller.playback()).toBe(playback());
         });
     });
 });

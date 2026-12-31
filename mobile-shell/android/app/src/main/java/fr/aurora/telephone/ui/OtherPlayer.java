@@ -5,6 +5,9 @@ import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.webkit.WebView;
 
+import fr.aurora.telephone.Films;
+import fr.aurora.telephone.ShellApp;
+
 import java.util.List;
 
 /**
@@ -69,11 +72,13 @@ final class OtherPlayer extends PhonePart {
 
     /** @param film what the page wants back with where it stopped; null: nothing is awaited. */
     void open(String url, String title, double startSeconds, String preferredPackage, String film) {
+        Films films = ((ShellApp) app.getApplication()).films();
         if (film != null && film.length() <= MAX_FILM_LENGTH) {
+            films.lend();
             OtherPlayerActivity.open(app, url, title, startSeconds, preferredPackage, film);
-        } else {
-            ExternalPlayer.open(app, url, title, startSeconds, preferredPackage,
-                intent -> app.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
+        } else if (ExternalPlayer.open(app, url, title, startSeconds, preferredPackage,
+            intent -> app.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)))) {
+            films.lend();
         }
     }
 

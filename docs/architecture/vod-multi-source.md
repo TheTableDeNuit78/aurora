@@ -9,14 +9,14 @@ current source is dead, serves an unsupported codec, or buffers badly.
 
 ## Scope (v1)
 
-|               |                                                                                                   |
-| ------------- | ------------------------------------------------------------------------------------------------- |
-| Source types  | **Xtream ↔ Xtream only**                                                                          |
-| Content       | Movies only — series are not offered a source chip                                                |
-| Environment   | **Electron only** — the chip renders nothing in the PWA                                           |
-| Auto-failover | Opt-in, **off by default** (`Settings.vodAutoFailover`); offered only on the built-in web players |
-| Pin scope     | Per movie (a global portal priority is out of scope)                                              |
-| Stream probe  | HEAD → reachable + latency, sent with the playlist's own playback headers. **No codec probing**   |
+|               |                                                                                                 |
+| ------------- | ----------------------------------------------------------------------------------------------- |
+| Source types  | **Xtream ↔ Xtream only**                                                                        |
+| Content       | Movies; a series has no source chip, only the failover (« Series », under « Failover »)         |
+| Environment   | **Electron and the phone app** — nothing in a browser (« PWA »)                                 |
+| Auto-failover | **On by default** (`Settings.autoFailover`); offered only on the built-in web players           |
+| Pin scope     | Per movie (a global portal priority is out of scope)                                            |
+| Stream probe  | HEAD → reachable + latency, sent with the playlist's own playback headers. **No codec probing** |
 
 Stalker never reaches the `content` table (it would need a live authenticated
 `get_ordered_list&search=` per portal), and M3U playlists are stored as a JSON
@@ -48,11 +48,12 @@ Every metadata value carries **where it came from**:
 
 Three rules follow, and each is enforced in code rather than by convention:
 
-1. **A guess never ranks.** `factualOnly()`
-   (`libs/portal/shared/data-access/.../vod-source-metadata.util.ts`) is the only
-   sanctioned accessor for ranking and failover decisions, and `parsed` values
-   are structurally unreachable through it. A filename claiming 4K cannot
-   outrank a source that was actually reached.
+1. **A guess is never shown as a fact, and only orders the failover.** What a
+   name says (« FR », « 4K ») tells which copy is the closest to the one that
+   failed (`vod-source-failover-order.ts`): no copy states its language or its
+   quality as a fact before its sheet is asked for. `factualOnly()`
+   (`vod-source-metadata.util.ts`) stays the way to read what the provider
+   stated and nothing else.
 2. **Unknown is not "unavailable".** `VodSourceProbeStatus` separates `fail`
    (contacted and refused) from `unknown` (timed out, blocked by the redirect
    policy, or no probe capability). A probe returning HTTP status `0` maps to
@@ -117,7 +118,7 @@ and so its ranking logic is testable without TestBed.
 ### One picker, two places, two counts
 
 The chip on the action row and the chip in the inline player's now-playing bar
-are the same component, so both are handed the same `vodAutoFailover` value
+are the same component, so both are handed the same `autoFailover` value
 and both write the setting back. A copy that rendered
 the toggle off while it was on — and did nothing when flipped — would be worse
 than not offering it.
@@ -171,8 +172,8 @@ opens a radio menu) offers the languages actually present in the list. Two of th
   This is a deliberate, narrow exception to "guesses never drive decisions":
   the filter is a browse aid the user operates while looking at the `~`
   markers, not an automatic choice — and hiding a copy whose own title says
-  1080p would make the filter look broken. Ranking and failover still go
-  through `factualOnly()` and cannot see guesses.
+  1080p would make the filter look broken. The other exception is the order
+  of the failover (rule 1).
 
 When search or filters reduce the list, a muted "X of N" counter appears, and
 groups with no matching copy disappear entirely.
@@ -182,9 +183,8 @@ groups with no matching copy disappear entirely.
 The language the select and the copy chips read is `vodSourceLanguage`
 (`libs/shared/interfaces/src/lib/vod-source-language.util.ts`): the stream
 title's own prefix when it has one, else the language the stream's categories
-agree on. Both are parsed guesses — they feed browsing only, and neither
-ranking, failover nor the dub warning can reach them (`factualOnly` and
-`audioDiffersFactually` read other fields entirely).
+agree on. Both are parsed guesses — they feed browsing, the order of the
+failover and its dub warning (`spokenLanguage`), never a stated fact.
 
 `titleLanguagePrefix` accepts the three shapes panels actually write: a 2–4
 letter Latin or Cyrillic tag (plus the five-letter `MULTI` marker) before a
@@ -287,8 +287,8 @@ names are merged per stream in TypeScript.
 
 Either tier only ever sees the categories of rows the query MATCHED, so a
 stream also listed under a localized title in another category can look
-unanimous when it is not. Deliberate: the field is a guess feeding a chip and
-a browse filter, and completing it is expensive — on a 3.9 GB catalog,
+unanimous when it is not. Deliberate: the field is a guess feeding a chip, a
+browse filter and the order of the failover, and completing it is expensive — on a 3.9 GB catalog,
 resolving every category through a correlated subquery takes discovery from
 0.74 s to 2.0 s (a cost every detail-page open pays), and a second bounded
 lookup for the same 60 streams takes 19.7 s, to correct a cosmetic guess in a
@@ -618,7 +618,10 @@ serves both, because two would eventually disagree.
 
 ## Failover
 
-Only fires when `Settings.vodAutoFailover` is on, and it first awaits a
+Only fires when `Settings.autoFailover` is on, which it is by default since
+31 Dec 2026 (Hugo, #3297). It was `vodAutoFailover`, off by default: the settings
+form had written that `false` in every profile, so the old name is retired
+(`RETIRED_SETTINGS`) and the new one starts on. It first awaits a
 discovery still in flight — a stream can fail faster than SQLite answers, and
 concluding "nowhere to go" against an empty controller would strand the user on
 the error screen with alternatives landing a moment later. `stillOwnsScreen()`
@@ -627,13 +630,59 @@ during it and the controller afterwards may belong to a different film. The
 pinned-Play path waits for the pin to be read, or a persisted pin would lose to
 worker latency, then for the discovery only when there is one: without a pin
 nothing in that list can start, so Play leaves without waiting for it.
-Ranking (`pickFailoverTarget`):
 
-1. never tried this session — a **hard filter**, not a preference
-2. probed reachable; probed failing is penalised
-3. not known to have failed recently
-4. richer **factual** metadata (via `factualOnly`)
-5. exact title match over fuzzy
+Two failures move to no other copy:
+
+- **Offline** (`NetworkStatusService.check()`): no copy would do better, and each
+  would be spent for nothing. The player starts the same film again once the
+  network is back.
+- **The account is full**: a failover is a start nobody asked for
+  (`StartWanted.unasked`), so it takes a free place but never opens « Compte
+  plein ». It is refused as `superseded`: no copy is spent, and the player starts
+  the same film again once the place is free. A copy the user picks still asks.
+
+### Series
+
+An episode that does not play, or falls and does not come back, goes on in
+another copy of its series, at the same second (Hugo, 31 Dec 2026). There is no
+chip, no pin and no probe: `SerialDetailsOtherCopy` holds one
+`VodMultiSourceController` per episode the user starts, and the rules above and
+below are the films' own (`runFailover`, `switchToSource`).
+
+- **Looked for late.** The other copies are read in this device's own lists
+  (`VodSourceDiscoveryRequest.kind: 'series'`), once per visit: at the first
+  failure, or two seconds into a start still without a picture
+  (`LOOK_FOR_COPIES_AFTER_MS`), so that the player knows a copy follows and
+  waits less. A start that goes well asks nothing.
+- **One request per copy.** `VodSourceResolverService.series()` asks its account
+  for the series' page, never for a stream; the next episodes use that answer.
+  A cut episode asks for it at once (`filmCut`), while the player starts again.
+- **Never by guess.** The episode is found by its season and its number; two
+  under one number on either side, or none, and that copy is passed over. Two
+  series can share a name: TMDB's number tells them apart, else the first year
+  (`sameSeries`).
+- **The page stays on the series he opened.** Its place, its episodes seen and
+  its history are written there (`contentInfo`); `ResolvedPortalPlayback.readFrom`
+  says which file is read, for what belongs to the file: its sounds, its failure.
+- **The copy that showed a picture keeps the next episodes**, until the page is
+  left, « Undo », or an episode it does not have.
+
+Ranking (`pickFailoverTarget`, then `bestCopyAfter`): never one tried this
+session — a **hard filter**, not a preference —, then the closest to the copy
+that just failed. The first of these that differs decides:
+
+1. pinned by the user for this film
+2. not probed failing
+3. the same language, then a copy that states none, then French, then French
+   subtitles, then the others
+4. exact title match over fuzzy
+5. not known to have failed recently
+6. the same quality, then the nearest under it, then the nearest over it; a copy
+   that writes none counts as 1080p, one filmed in a cinema goes last
+7. probed reachable
+8. richer **factual** metadata (via `factualOnly`)
+
+Language and quality are read off the title, else off the categories.
 
 Termination is structural: `triedSourceIds` only ever grows within a session, so
 an N-source movie fails over at most N−1 times and then shows the honest error
@@ -665,9 +714,11 @@ above. Loading a pin that only decorated its row would mean "make this the main
 source" survived a restart as an icon and nothing else.
 
 The switch is **always announced** — another source can carry a different dub or
-cut. The toast offers Undo, and adds a dub warning when
-`audioDiffersFactually()` is true, which requires **both** sides to state an
-audio track as fact. Two guesses, or a guess against a fact, stay silent.
+cut. The toast names the account, or says « another version » inside the same
+one, then what the copy says it is (« FR · ~720p », the `~` for a guess). It
+offers Undo, and adds a dub warning when `dubMayDiffer()` is true: **both**
+sides say the language they are heard in, as a fact or in their name, and they
+differ. One side silent, no warning.
 
 The HTML5 player is the one engine (C318 c), so this holds for every
 playback.
@@ -722,6 +773,10 @@ than merely lacking a convenience.
 Every entry point is gated on a bridge `typeof` check (`isAvailable`), matching
 `CatalogTitleMatchService`. In the PWA the chip renders nothing and the
 auto-failover setting is hidden.
+
+The phone app is not that PWA (`phoneApp()`): it finds the copies of a film or
+of a series in the lists it keeps (`findKeptFilmSources`), shows the setting,
+and changes copy as the PC does.
 
 ## Resuming a pinned copy
 

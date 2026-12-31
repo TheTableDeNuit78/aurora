@@ -428,6 +428,101 @@
     white-space: nowrap;
 }
 
+// No finger hovers: the buttons stay in sight.
+@media (pointer: coarse) {
+    .library-list__actions {
+        opacity: 1;
+    }
+}
+
+// A phone's width (6.3): the six columns left the title nothing. It takes the
+// line with its buttons, the rest goes under it.
+@container (max-width: 640px) {
+    :host(.has-bar) {
+        padding-bottom: 124px;
+    }
+
+    .library-list__head {
+        display: flex;
+        gap: 16px;
+    }
+
+    .library-list__line {
+        grid-template-areas:
+            'check title title title actions'
+            '. kind size progress progress';
+        grid-template-columns: 20px auto auto minmax(0, 1fr) auto;
+        row-gap: 6px;
+        height: auto;
+        padding: 10px 12px;
+
+        > :nth-child(1) {
+            grid-area: check;
+        }
+
+        > :nth-child(2) {
+            grid-area: title;
+        }
+
+        // Under the title, past its poster.
+        > :nth-child(3) {
+            grid-area: kind;
+            margin-left: 40px;
+        }
+
+        > :nth-child(4) {
+            grid-area: size;
+        }
+
+        > :nth-child(5) {
+            grid-area: progress;
+        }
+
+        > :nth-child(6) {
+            grid-area: actions;
+        }
+    }
+
+    .library-list__title-cell {
+        display: grid;
+        grid-template-columns: 28px minmax(0, 1fr);
+        gap: 2px 12px;
+
+        .library-list__meta {
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+    }
+
+    .library-list__poster {
+        grid-row: span 2;
+    }
+
+    .library-list__title {
+        justify-self: start;
+        overflow-wrap: anywhere;
+        white-space: normal;
+    }
+
+    .library-list__track {
+        flex: 0 1 40px;
+    }
+
+    .library-list__bar {
+        right: 12px;
+        bottom: 12px;
+        left: 12px;
+        flex-wrap: wrap;
+        height: auto;
+        gap: 8px 12px;
+        padding: 12px 14px;
+    }
+
+    .library-list__bar-titles {
+        flex: 1 1 calc(100% - 180px);
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .library-list__line,
     .library-list__actions {

@@ -26,7 +26,7 @@ describe('VodMultiSourceHostService — pinning', () => {
         playbackLive,
         resolver,
         startPlayback,
-        vodAutoFailover,
+        autoFailover,
     } = harness;
     const loadMovie = harness.loadMovie;
     const rowFor = harness.rowFor;
@@ -400,7 +400,7 @@ describe('VodMultiSourceHostService — pinning', () => {
             portalType: 'xtream',
         });
         await loadMovie([ALT_TWO, ALT_THREE]);
-        vodAutoFailover.set(true);
+        autoFailover.set(true);
 
         await expect(service.failover()).resolves.not.toBeNull();
         expect(rowFor(ALT_THREE.id)?.isActive).toBe(true);

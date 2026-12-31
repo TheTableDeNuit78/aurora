@@ -1,7 +1,12 @@
-import { applyApiMetadata } from '@iptvnator/portal/shared/data-access';
 import {
+    applyApiMetadata,
+    listedQuality,
+} from '@iptvnator/portal/shared/data-access';
+import {
+    titleLanguagePrefix,
     unambiguousCategoryLanguage,
     type VodSourceCandidate,
+    type VodSourceField,
 } from '@iptvnator/shared/interfaces';
 import type { VodMultiSourceMovie } from './vod-multi-source-identity';
 
@@ -16,10 +21,9 @@ import type { VodMultiSourceMovie } from './vod-multi-source-identity';
  * alternative gets its facts from the resolve that precedes playing it, but
  * this row is never resolved — the film is already playing from it — so
  * without this it held no metadata at all. Everything comparing two sources
- * then had nothing on one side: `audioDiffersFactually` in particular returns
- * false whenever either side is silent, so the "dub may differ" warning could
- * not fire on a route-to-alternative switch, which is the commonest one there
- * is.
+ * then had nothing on one side: `dubMayDiffer` in particular returns false
+ * whenever either side is silent, so the "dub may differ" warning could not
+ * fire on a route-to-alternative switch, which is the commonest one there is.
  */
 export function currentSourceRow(
     movie: VodMultiSourceMovie
@@ -33,23 +37,33 @@ export function currentSourceRow(
         rawTitle: movie.title,
         matchConfidence: 'exact',
         year: movie.year ?? null,
-        categoryLanguage: routeCategoryLanguage(movie),
+        categoryLanguage: routeListedLanguage(movie),
+        quality: routeListedQuality(movie),
     };
 
     return movie.metadata ? applyApiMetadata(row, movie.metadata) : row;
 }
 
 /**
- * The route row's category-derived language: what the one category the route
- * arrived through states, if that is a language. Alternatives read this off
- * every category the DB knows; the route only knows the visible one. Shared
- * with the host's refresh path so the two cannot drift — the category loads
- * late on cold/direct routes and arrives without changing the movie key.
+ * The language the route's copy says in the provider's list, for when the
+ * sheet's title says none: its name there, else the one category the route
+ * arrived through. Alternatives read this off every category the DB knows;
+ * the route only knows the visible one. Shared with the host's refresh path
+ * so the two cannot drift — the list and the category load late on
+ * cold/direct routes and arrive without changing the movie key.
  */
-export function routeCategoryLanguage(
-    movie: VodMultiSourceMovie
-): string | null {
-    return unambiguousCategoryLanguage(
-        movie.categoryName ? [movie.categoryName] : null
+export function routeListedLanguage(movie: VodMultiSourceMovie): string | null {
+    return (
+        titleLanguagePrefix(movie.catalogTitle) ??
+        unambiguousCategoryLanguage([movie.categoryName])
     );
+}
+
+/** The quality it says there, a guess until the provider's facts land. */
+export function routeListedQuality(
+    movie: VodMultiSourceMovie
+): VodSourceField | undefined {
+    return listedQuality(movie.catalogTitle ?? movie.title, [
+        movie.categoryName,
+    ]);
 }

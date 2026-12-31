@@ -1,3 +1,4 @@
+import type { WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { convertToParamMap } from '@angular/router';
@@ -6,12 +7,57 @@ import { DownloadDiskTabComponent } from '../library/download-disk-tab.component
 import { deferred, download } from './download-item.fixture';
 import type { DownloadsOpeningState } from './downloads-opening.cases';
 
+interface FolderState extends DownloadsOpeningState {
+    readonly downloadsService: DownloadsOpeningState['downloadsService'] & {
+        readonly downloadFolder: WritableSignal<string>;
+    };
+}
+
 /**
- * Moving a download's file to another folder, and looking for a lost one, on
- * the manager suite's fixture: kept apart, as the opening cases, so the suite
- * stays under the file-length budget (eslint max-lines, 1200 for tests).
+ * Moving a download's file to another folder, and looking for a lost one; the
+ * phone, which has no folder. On the manager suite's fixture: kept apart, as
+ * the opening cases, so the suite stays under the file-length budget (eslint
+ * max-lines, 1200 for tests).
  */
-export function registerRelocationCases(state: () => DownloadsOpeningState) {
+export function registerRelocationCases(state: () => FolderState) {
+    it('says on the phone what is free there, with no folder nor speed test (6.3)', async () => {
+        const { downloadsService, fixture } = state();
+        const speedTest = ({ nativeElement }: typeof fixture) =>
+            nativeElement.querySelector('app-download-speed-test');
+        expect(speedTest(fixture)).not.toBeNull();
+        const bridge = window as unknown as { electron?: unknown };
+        const before = bridge.electron;
+        bridge.electron = undefined;
+        const app = globalThis as { AuroraPhone?: unknown };
+        app.AuroraPhone = {
+            tell: jest.fn(),
+            downloads: {
+                downloadsDiskSpace: async () => ({
+                    freeBytes: 20.5 * 1024 ** 3,
+                }),
+            },
+        };
+        try {
+            fixture.destroy();
+            downloadsService.downloadFolder.set('phone');
+            const page = TestBed.createComponent(DownloadsComponent);
+            page.detectChanges();
+            await new Promise((resolve) => setTimeout(resolve));
+            page.detectChanges();
+            const byTestId = (id: string) =>
+                page.nativeElement.querySelector(`[data-test-id="${id}"]`);
+            expect(byTestId('downloads-folder')?.textContent?.trim()).toMatch(
+                /^20\.5\s\S+ free$/
+            );
+            expect(byTestId('downloads-change-folder')).toBeNull();
+            expect(speedTest(page)).toBeNull();
+            page.destroy();
+        } finally {
+            bridge.electron = before;
+            delete app.AuroraPhone;
+        }
+    });
+
     it('moves files from « Sur le disque », the copy shown in both tabs, and looks for a lost one (idea 145)', async () => {
         const { downloads, fixture, queryParams, snackBar } = state();
         const bridge = window as unknown as { electron?: unknown };

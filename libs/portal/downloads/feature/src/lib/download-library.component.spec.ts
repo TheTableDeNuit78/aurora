@@ -476,6 +476,34 @@ describe('DownloadLibraryComponent', () => {
         ]);
     });
 
+    it('shows no folder on the phone, which has none (6.3)', async () => {
+        const app = globalThis as { AuroraPhone?: unknown };
+        app.AuroraPhone = { tell: jest.fn(), downloads: {} };
+        try {
+            fixture = TestBed.createComponent(DownloadLibraryComponent);
+            fixture.componentRef.setInput('entities', ENTITIES);
+            await fixture.whenStable();
+            await click(
+                button(
+                    byTestId('download-library-movie-9'),
+                    'More actions: Moonrise'
+                )
+            );
+            expect(
+                Array.from(
+                    document.querySelectorAll('[role="menuitem"]'),
+                    (choice) => choice.getAttribute('aria-label')
+                )
+            ).toEqual([
+                'Play: Moonrise',
+                'Copy download URL: Moonrise',
+                'Remove from disk: Moonrise',
+            ]);
+        } finally {
+            delete app.AuroraPhone;
+        }
+    });
+
     it('opens grouped-series details from both real navigation buttons', async () => {
         const card = byTestId('download-library-series-playlist-a-77');
         const opened: DownloadItem[] = [];

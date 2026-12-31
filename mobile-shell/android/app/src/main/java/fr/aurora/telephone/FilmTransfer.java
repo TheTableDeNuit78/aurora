@@ -9,6 +9,10 @@ public final class FilmTransfer extends JobService {
     @Override
     public boolean onStartJob(JobParameters job) {
         Films films = films();
+        if (job.getJobId() == Films.WAKE) {
+            films.rescue(() -> jobFinished(job, false));
+            return true;
+        }
         setNotification(job, Films.CARD, films.card(), JOB_END_NOTIFICATION_POLICY_REMOVE);
         films.goesBy(job.getNetwork());
         films.start(job.getJobId(), () -> jobFinished(job, false));

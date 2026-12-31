@@ -6,6 +6,7 @@ import {
 } from '@iptvnator/portal/xtream/data-access';
 import type {
     VodSourceCandidate,
+    XtreamSerieEpisode,
     XtreamVodDetails,
 } from '@iptvnator/shared/interfaces';
 import {
@@ -151,6 +152,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve));
 describe('VodSourceResolverService', () => {
     const getPlaylist = jest.fn();
     const getVodInfo = jest.fn();
+    const getSeriesInfo = jest.fn();
     let now = 0;
     let resolver: VodSourceResolverService;
 
@@ -162,7 +164,10 @@ describe('VodSourceResolverService', () => {
         TestBed.configureTestingModule({
             providers: [
                 { provide: XTREAM_DATA_SOURCE, useValue: { getPlaylist } },
-                { provide: XtreamApiService, useValue: { getVodInfo } },
+                {
+                    provide: XtreamApiService,
+                    useValue: { getVodInfo, getSeriesInfo },
+                },
                 {
                     provide: XtreamUrlService,
                     useValue: {
@@ -173,6 +178,11 @@ describe('VodSourceResolverService', () => {
                             file?.container_extension
                                 ? `http://synthetic.test/${file.stream_id}.${file.container_extension}`
                                 : '',
+                        constructEpisodeUrl: (
+                            { username }: { username: string },
+                            { id, container_extension }: XtreamSerieEpisode
+                        ) =>
+                            `http://synthetic.test/${username}/${id}.${container_extension}`,
                     },
                 },
             ],
@@ -274,6 +284,47 @@ describe('VodSourceResolverService', () => {
         expect(await resolver.stated(film)).toBeNull();
         getPlaylist.mockResolvedValueOnce(null);
         expect(await resolver.stated(film)).toBeNull();
+        expect(warn).not.toHaveBeenCalled();
+    });
+
+    // « Changer de source tout seul » for the series (Hugo, 31 Dec 2026).
+    it('gives the files of another copy of a series by their numbers, none by guess', async () => {
+        const file = (id: number, episode_num: string, extension = 'mkv') => ({
+            id: String(id),
+            season: '1',
+            episode_num,
+            container_extension: extension,
+        });
+        const info = { name: 'Synthetic series' };
+        getSeriesInfo.mockReset().mockResolvedValue({
+            info,
+            // Two under number 2; number 3 names no file.
+            episodes: {
+                '1': [file(71, '1'), file(72, '2'), file(73, '2')],
+                '2': null,
+                '3': [file(74, '3', '')],
+            },
+        });
+        const copy = await resolver.series(COPY);
+        expect(getSeriesInfo).toHaveBeenCalledWith(
+            expect.objectContaining({ username: 'user', password: 'old' }),
+            902,
+            { suppressErrorLog: true }
+        );
+        expect(copy).toMatchObject({ playlist: ACCOUNT, info });
+        expect(copy?.episodeAt(1, 1)).toEqual({
+            episode: file(71, '1'),
+            streamUrl: 'http://synthetic.test/user/71.mkv',
+        });
+        for (const number of [2, 3, 4])
+            expect(copy?.episodeAt(1, number)).toBeNull();
+
+        // Its account does not answer, or is no more: without a word.
+        const warn = jest.spyOn(console, 'warn').mockReturnValue(undefined);
+        getSeriesInfo.mockRejectedValueOnce(new Error('down'));
+        expect(await resolver.series(COPY)).toBeNull();
+        getPlaylist.mockResolvedValueOnce(null);
+        expect(await resolver.series(COPY)).toBeNull();
         expect(warn).not.toHaveBeenCalled();
     });
 });

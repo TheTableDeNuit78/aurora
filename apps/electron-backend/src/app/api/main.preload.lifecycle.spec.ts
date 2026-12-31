@@ -36,6 +36,12 @@ const subscriptions: Array<{
         forwardsPayload: true,
     },
     {
+        name: 'other player reads',
+        channel: 'OTHER_PLAYER:READS',
+        subscribe: (api, cb) => api.onOtherPlayerReads!(cb),
+        forwardsPayload: true,
+    },
+    {
         name: 'downloads update',
         channel: 'DOWNLOADS_UPDATE_EVENT',
         subscribe: (api, cb) => api.onDownloadsUpdate(cb),
