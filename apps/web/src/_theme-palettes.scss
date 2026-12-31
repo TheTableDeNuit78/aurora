@@ -1,127 +1,7 @@
-// The app's colour roles: the light base on html, the dark mode boundary and
-// Aurora's own, the only theme (C99 A). The other presets and the settings
+// The app's colour roles: the dark mode boundary and Aurora's own, the only
+// theme (C99 A), both on the body. IPTVnator's light base left html: the body
+// gave every one of its colours again. The other presets and the settings
 // samples left with them (4 b, C38 point 8: « il faut enlever »).
-
-@mixin light() {
-    --app-shell-bg: #eef0f3;
-    --app-rail-bg: #eef0f3;
-    --app-content-bg: #f5f6f8;
-    --app-widget-bg: #ffffff;
-    --app-heading-color: #1a1d23;
-    --app-muted-color: #535d6d;
-    --app-selection-color: #2f7bff;
-
-    // ── Light theme design tokens ─────────────────────────────────────────
-    --app-header-bg: #eef0f3;
-    --app-rail-border: transparent;
-    --app-on-surface: #1d1b1e;
-    --app-hover-overlay: rgba(0, 0, 0, 0.06);
-    --app-search-bg: rgba(255, 255, 255, 0.7);
-    --app-search-border: rgba(0, 0, 0, 0.1);
-    --app-selection-text-color: #164fa3;
-    --app-selection-on-color: #eef4ff;
-    --app-selection-surface: color-mix(
-        in srgb,
-        var(--app-selection-color) 14%,
-        transparent
-    );
-    --app-selection-surface-strong: color-mix(
-        in srgb,
-        var(--app-selection-color) 22%,
-        transparent
-    );
-    --app-selection-border: color-mix(
-        in srgb,
-        var(--app-selection-color) 52%,
-        transparent
-    );
-    --app-selection-glow: color-mix(
-        in srgb,
-        var(--app-selection-color) 34%,
-        transparent
-    );
-    // Watch progress in app chrome (rail cards, catalog capsules, the hero).
-    // Over video the player's fixed `--pc-progress` applies instead.
-    --app-progress-color: var(--app-selection-color);
-    // Keyboard focus ring (`libs/ui/styles/_focus-ring.scss`), drawn 2px
-    // outside the focused element. A deeper blue than the selection colour:
-    // at least 3.6:1 on every light surface and selection tint, where
-    // #2f7bff falls to 2.6:1 on the stronger tint.
-    --app-focus-ring: #1d63e0;
-
-    // Live / on-air accent (broadcast indicator)
-    --app-live-color: #d12c2c;
-
-    // Done / watched status (episode watched toggle)
-    --app-success-color: #15803d;
-    // What is written on it (« VU » on a card): white reads 5.02:1 here.
-    --app-on-success-color: #fff;
-
-    // Content area
-    --app-content-shadow: -2px 4px 12px rgba(0, 0, 0, 0.06);
-
-    // Widget surfaces — no borders, layered backgrounds
-    --app-widget-header-bg: #fafbfc;
-    --app-widget-border: transparent;
-    --app-widget-shadow:
-        0 1px 3px rgba(0, 0, 0, 0.06), 0 4px 12px rgba(0, 0, 0, 0.04);
-    --app-widget-header-border: rgba(0, 0, 0, 0.06);
-    --app-card-hover-bg: #f0f2f5;
-    --app-separator: rgba(0, 0, 0, 0.14);
-
-    // Typography — subdued, not pure black
-    --app-body-color: #4a5060;
-    --app-eyebrow-color: #535d6d;
-
-    // Provider accent colors
-    --app-provider-xtream: #2f7bff;
-    --app-provider-stalker: #10b981;
-    --app-provider-m3u: #d97706;
-
-    // Warning tone: the status notices, the Comptes tiles, the downloads
-    // warnings (the dashboard source cards it was made for are gone).
-    // Text/surface pairs are picked per theme to keep >= 4.5:1 small-text
-    // contrast against the composited background.
-    --app-expiry-warn-text: #8a5300;
-    --app-expiry-warn-surface: color-mix(in srgb, #d97706 16%, transparent);
-
-    // Hero
-    --app-accent-gradient: linear-gradient(
-        135deg,
-        rgba(47, 123, 255, 0.08) 0%,
-        rgba(92, 214, 255, 0.05) 100%
-    );
-    --app-hero-surface: rgba(47, 123, 255, 0.04);
-
-    // Detail / hero call to action. The dark theme's light primary (#f2f4f8
-    // on #0a0e14) inverts to a dark button on the light theme, so it reads as
-    // the one solid CTA on either page background.
-    --app-cta-bg: #1a1d23;
-    --app-cta-fg: #f5f6f8;
-    --app-cta-hover-bg: #2a2f3a;
-    --app-cta-meta-fg: rgba(245, 246, 248, 0.68);
-    // Star rating chip: a deep amber, since the chip's 12px text needs
-    // 4.5:1 over hero artwork under the light scrim (#a16207 measured 3.4:1).
-    --app-rating-color: #7a4a00;
-
-    // Source lists (the Comptes page) and their popovers.
-    --app-line-strong: rgba(0, 0, 0, 0.12);
-    --app-font-mono:
-        'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
-    // A failing source's tag and destructive menu items.
-    --app-danger-text: #b3261e;
-    --app-danger-surface: color-mix(in srgb, #d12c2c 12%, transparent);
-    --app-neutral-tag-surface: rgba(0, 0, 0, 0.06);
-    // One selected-row look for side lists and a list's current row:
-    // the Settings navigation's soft tint, plus an outline in light theme
-    // (selection reads as outline + tint here, not a solid slab). Light
-    // text stays the heading colour: the blue on its own tint is 3.3:1.
-    --app-list-selected-bg: var(--app-selection-surface);
-    --app-list-selected-fg: var(--app-heading-color);
-    --app-list-selected-outline: var(--app-selection-border);
-    --app-popover-shadow: 0 24px 70px rgba(15, 20, 28, 0.18);
-    --app-popover-backdrop: rgba(20, 24, 32, 0.28);
-}
 
 @mixin dark() {
     --app-shell-bg: #0d0f12;
@@ -138,8 +18,6 @@
     // Darkest → lightest: #0d0f12 → #141720 → #1c2030 → #222840
 
     // App shell & navigation
-    --app-header-bg: #111318;
-    --app-rail-border: transparent;
     --app-on-surface: #e6e1e5;
     --app-hover-overlay: rgba(255, 255, 255, 0.08);
     --app-search-bg: rgba(255, 255, 255, 0.05);
@@ -166,8 +44,6 @@
         var(--app-selection-color) 44%,
         transparent
     );
-    // Re-declared so it resolves against this context's selection colour
-    // rather than inheriting the light value computed on `html`.
     --app-progress-color: var(--app-selection-color);
     // Keyboard focus ring: at least 4.1:1 on every dark surface and
     // selection tint.
@@ -200,11 +76,6 @@
     // readable secondary metadata
     --app-eyebrow-color: #a1aabd; // eyebrow labels
 
-    // Provider accents (slightly brighter for dark bg)
-    --app-provider-xtream: #78adff;
-    --app-provider-stalker: #34d399;
-    --app-provider-m3u: #fbbf24;
-
     // Warning tone — brighter text for the dark surfaces.
     --app-expiry-warn-text: #fbbf24;
     --app-expiry-warn-surface: color-mix(in srgb, #fbbf24 16%, transparent);
@@ -215,7 +86,6 @@
         rgba(120, 173, 255, 0.12) 0%,
         rgba(92, 214, 255, 0.07) 100%
     );
-    --app-hero-surface: rgba(30, 35, 48, 0.9);
 
     // Detail / hero call to action (light primary) and rating accent
     --app-cta-bg: #f2f4f8;
@@ -224,16 +94,13 @@
     --app-cta-meta-fg: #5a6274;
     --app-rating-color: #ffcf5c;
 
-    // Source lists and popovers. The selected-row tokens are
-    // re-declared so they resolve against this context's selection
-    // colour, not the light values computed on `html`.
+    // Source lists and popovers.
     --app-line-strong: rgba(255, 255, 255, 0.1);
     --app-danger-text: #ff8d9b;
     --app-danger-surface: rgba(255, 91, 110, 0.14);
     --app-neutral-tag-surface: rgba(255, 255, 255, 0.08);
     --app-list-selected-bg: var(--app-selection-surface);
     --app-list-selected-fg: var(--app-selection-color);
-    --app-list-selected-outline: transparent;
     --app-popover-shadow: 0 24px 70px rgba(0, 0, 0, 0.6);
     --app-popover-backdrop: rgba(4, 6, 10, 0.5);
 }
@@ -256,7 +123,6 @@
     --app-muted-color: #9494a4;
     --app-selection-color: #957bff;
 
-    --app-header-bg: #0e0e12;
     --app-widget-header-bg: #1a1a22;
     --app-card-hover-bg: #24242e;
     --app-on-surface: #eeeef2;
@@ -277,9 +143,6 @@
     --app-widget-header-border: #24242e;
     --app-separator: #24242e;
     --app-line-strong: #3a3a47;
-    --app-provider-xtream: #957bff;
-    --app-provider-stalker: #38d18a;
-    --app-provider-m3u: #f2b34a;
     --app-expiry-warn-text: #f2b34a;
     --app-expiry-warn-surface: color-mix(in srgb, #f2b34a 16%, transparent);
     // The prism (#6a5cff → #9d5cff → #ff6cab), kept faint behind heroes.
@@ -289,7 +152,6 @@
         rgba(157, 92, 255, 0.08) 48%,
         rgba(255, 108, 171, 0.05) 100%
     );
-    --app-hero-surface: rgba(21, 21, 28, 0.9);
     // The showcase fades into the old page (#0e0e12), not the raised
     // #15151c of IPTVnator's content surface.
     --app-hero-page: #0e0e12;
@@ -463,10 +325,9 @@
     // No key strip under the maquette's grid (the keys still work).
     --app-guide-keys-display: none;
     // « Sur le disque » (`notes/maquettes-validees/telechargements.html`,
-    // `.pas`, `.pas.on`): its page, its pills' ink,
-    // their counts, the chosen pill's iris gradient, the filter's ink.
+    // `.pas`, `.pas.on`): its pills' ink, their counts, the chosen pill's iris
+    // gradient, the filter's ink.
     // Only Aurora declares them: the other themes keep their own.
-    --app-library-page-bg: #0e0e12;
     --app-library-pill-ink: #b6b6c4;
     --app-library-count-ink: #8b8b94;
     --app-library-chosen-bg: var(--app-chosen-bg);
@@ -529,7 +390,6 @@
     // halos run under it, one surface (C263 a); its panels keep theirs.
     --app-downloads-page-bg: transparent;
     --app-downloads-panel-bg: #15151c;
-    --app-downloads-frise: #131318;
     --app-downloads-line: #24242e;
     --app-downloads-line-strong: #3a3a47;
     --app-downloads-row-bg: #1a1a22;
@@ -539,7 +399,6 @@
     --app-downloads-faint: #8b8b94;
     --app-downloads-ok: #38d18a;
     --app-downloads-warn: #f2b34a;
-    --app-downloads-warn-soft: rgba(242, 179, 74, 0.14);
     --app-downloads-danger: #ff5d67;
     --app-downloads-danger-soft: rgba(255, 93, 103, 0.14);
     --app-downloads-running: #4ea8f5;

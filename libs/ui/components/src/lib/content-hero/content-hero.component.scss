@@ -20,6 +20,7 @@
 // The title's size, shared with its skeleton so both keep one height: the
 // old sheet's h1, 30px / 800 / 1.1.
 $title-size: 30px;
+$title-size-phone: 1.5rem;
 $title-leading: 1.1;
 
 :host {
@@ -388,19 +389,6 @@ $title-leading: 1.1;
         letter-spacing: inherit;
     }
 
-    // The old series `h1`'s star (`.favBtn.titleFav`, a flex box after the
-    // title text, so on a line of its own): 8 px in, right under the title;
-    // the chips keep their 12 px under it.
-    &__title-after {
-        display: flex;
-        align-items: center;
-        padding-left: 8px;
-
-        &:empty {
-            display: none;
-        }
-    }
-
     // The old `.chips` (8 px apart) and `.chip`: the raised ink, a 1 px
     // border, 3 × 10 px, 12 px of plain text at 1.5 in the text colour —
     // the rating too (CSS:4621-4633, fiche-film.md:142-149).
@@ -606,7 +594,7 @@ $title-leading: 1.1;
     }
 
     .details__heading {
-        font-size: 1.5rem;
+        font-size: $title-size-phone;
     }
 }
 
@@ -700,6 +688,10 @@ $title-leading: 1.1;
         width: min(60%, 420px);
         height: calc(#{$title-size} * #{$title-leading});
         border-radius: 6px;
+
+        @media (max-width: 640px) {
+            height: calc(#{$title-size-phone} * #{$title-leading});
+        }
     }
 
     // Meta chip: 22.8px pill.
@@ -708,7 +700,8 @@ $title-leading: 1.1;
         height: 22.8px;
         border-radius: 999px;
 
-        &:nth-child(2) {
+        // The middle one, whether or not the category's line leads them.
+        &:nth-last-child(2) {
             width: 88px;
         }
     }
@@ -724,13 +717,6 @@ $title-leading: 1.1;
     &--icon-button {
         width: 38px;
         height: 38px;
-        border-radius: 9px;
-    }
-
-    // A series' star under the title: the old 30 px square, radius 9.
-    &--title-star {
-        width: 30px;
-        height: 30px;
         border-radius: 9px;
     }
 }
@@ -782,5 +768,18 @@ $title-leading: 1.1;
     &--pending {
         max-width: 62ch;
         margin-top: 14px;
+    }
+
+    // « Séries › Drame », atop the chips: the line's own box and margins
+    // (sheet-category-line.component.ts), so the chips stay where they are.
+    &--category {
+        --line-box: calc(13px * 1.4);
+
+        flex-basis: 100%;
+        margin: -6px 0 4px;
+
+        .skeleton--line {
+            width: min(100%, 150px);
+        }
     }
 }

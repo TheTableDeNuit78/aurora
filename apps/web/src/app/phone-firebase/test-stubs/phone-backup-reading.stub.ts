@@ -30,9 +30,10 @@ import type {
 } from '../phone-firebase';
 
 /**
- * What `phone-firebase.spec.ts` starts from: a Firebase that answers, a
- * backup of one account, an app whose import and export are held here. To be
- * imported before the code it fakes, which its spec loads by `import()`.
+ * What `phone-firebase.spec.ts` and `phone-take-now.spec.ts` start from: a
+ * Firebase that answers, a backup of one account, an app whose import and
+ * export are held here. To be imported before the code it fakes, which its
+ * spec loads by `import()`.
  */
 
 export const readBackup = jest.fn<

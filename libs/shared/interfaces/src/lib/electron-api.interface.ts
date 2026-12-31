@@ -1597,8 +1597,10 @@ export interface ElectronBridgeApi
         playlistId: string,
         backdropUrl?: string
     ) => Promise<ElectronBridgeResult>;
+    /** `keep`: the content ids whose history row stays. */
     dbClearPlaylistRecentItems: (
-        playlistId: string
+        playlistId: string,
+        keep?: number[]
     ) => Promise<ElectronBridgeResult>;
     dbRemoveRecentItem: (
         contentId: number,

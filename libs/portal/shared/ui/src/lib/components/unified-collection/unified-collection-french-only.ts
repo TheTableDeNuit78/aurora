@@ -1,5 +1,6 @@
 import { computed, inject, Signal } from '@angular/core';
 import { HeardFrenchTitles, SettingsStore } from '@iptvnator/services';
+import type { ShownCollectionRows } from '@iptvnator/portal/shared/data-access';
 import { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
 import { withoutForeignLanguageTitles } from '@iptvnator/shared/interfaces';
 
@@ -16,11 +17,17 @@ import { withoutForeignLanguageTitles } from '@iptvnator/shared/interfaces';
 export function frenchOnlyCollectionItems(
     items: Signal<readonly UnifiedCollectionItem[]>
 ): Signal<readonly UnifiedCollectionItem[]> {
+    const shown = shownCollectionRows();
+    return computed(() => shown(items()));
+}
+
+/** The same on any rows: a Clear reads more of them than the page does. */
+export function shownCollectionRows(): ShownCollectionRows {
     const settings = inject(SettingsStore);
     const heard = inject(HeardFrenchTitles);
-    return computed(() =>
+    return (rows) =>
         withoutForeignLanguageTitles(
-            items(),
+            rows,
             settings.showFrenchContentOnly?.() !== false,
             (item) => item.name,
             (item) =>
@@ -32,6 +39,5 @@ export function frenchOnlyCollectionItems(
                     item.name,
                     item.categoryId
                 )
-        )
-    );
+        );
 }

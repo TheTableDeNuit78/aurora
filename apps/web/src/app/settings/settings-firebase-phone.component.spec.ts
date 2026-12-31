@@ -1139,6 +1139,11 @@ describe('SettingsFirebasePhoneComponent', () => {
                 expect(ear.start.mock.calls).toEqual([[false]]);
                 expect(ear.address).toMatchObject({ databaseUrl: ADDRESS });
                 expect(ear.host.connection()).toEqual(HELD);
+                // What it takes by itself goes in this app, never while a
+                // reading replaces its lists (`shown`, above, tells when).
+                const { app: into } = ear.host;
+                expect(into.injector.get(PhoneFirebaseService)).toBe(service());
+                expect(into.reading).toBe(service().reading);
 
                 // Read a moment ago, and nothing heard since: nothing to do.
                 await service().rereadQuietly();

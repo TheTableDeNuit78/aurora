@@ -90,6 +90,17 @@ it('keeps live history mutations and clears through real SQLite replay, rollback
         await restoreXtreamUserData(db, 'p', [], stale);
         await restoreXtreamUserData(db, 'q', [], stale);
         const globalClear = (await getRecentItems(db, 'p', true)).length + (await getRecentItems(db, 'q', true)).length;
+        // DEFAUT-HISTORIQUE-TOUT-EFFACER-EN-LAISSE-F6: the page's hidden
+        // title stays, at its own time and through the next replay; the rest
+        // goes, and what waited for a title out of the catalog with it.
+        await setAppState(db, key('p'), JSON.stringify({ version: 1, contentTypes: ['live'], recentlyViewed: [{ contentType: 'movie', xtreamId: 777, viewedAt: '2026-03-03 00:00:00' }] }));
+        db.insert(schema.recentlyViewed).values([1,2].map(contentId => ({ contentId, playlistId: 'p', viewedAt: '2026-03-0' + contentId + ' 00:00:00' }))).run();
+        await clearPlaylistRecentItems(db, 'p', [2]);
+        const history = async () => (await getRecentItems(db, 'p', true)).map(row => row.xtream_id + ' ' + row.viewed_at);
+        const hiddenKept = await history();
+        db.insert(schema.content).values({ id: 7, categoryId: 3, xtreamId: 777, title: 'Back in the catalog', type: 'movie' }).run();
+        await restoreXtreamUserData(db, 'p', [], stale);
+        const hiddenReplayed = await history();
         await deletePlaylist(db, 'p');
         const deleted = await getAppState(db, key('p'));
         const qJournal = await getAppState(db, key('q'));
@@ -105,7 +116,7 @@ it('keeps live history mutations and clears through real SQLite replay, rollback
         const accounts = db.select().from(schema.playlists).all().length;
         const allDeleted = await getAppState(db, key('q'));
         const setting = await getAppState(db, 'unrelated-setting');
-        console.log(JSON.stringify({ kept, currentTimestamp, returned, resolvedReplay, rejected, rollback, cleared, other, explicit, largeExplicit, lookupRejected, lookupPreserved, globalClear, deleted, qJournal: !!qJournal, allDeleted, setting, downloads, accounts }));
+        console.log(JSON.stringify({ kept, currentTimestamp, returned, resolvedReplay, rejected, rollback, cleared, other, explicit, largeExplicit, lookupRejected, lookupPreserved, globalClear, hiddenKept, hiddenReplayed, deleted, qJournal: !!qJournal, allDeleted, setting, downloads, accounts }));
         sqlite.close();
     `;
     const result = JSON.parse(
@@ -140,6 +151,8 @@ it('keeps live history mutations and clears through real SQLite replay, rollback
         lookupRejected: true,
         lookupPreserved: true,
         globalClear: 0,
+        hiddenKept: ['20 2026-03-02 00:00:00'],
+        hiddenReplayed: ['20 2026-03-02 00:00:00'],
         deleted: null,
         qJournal: true,
         allDeleted: null,

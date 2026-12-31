@@ -6,10 +6,10 @@
  * connections at most to one address; at the seventh nothing passes any more,
  * not even a send. The accounts and the settings are read at each opening.
  *
- * Nothing is applied from here. What the streams brought is held, and a
- * reading (`readPhoneBackup`) or a send (`sendPhoneMarks`) finds these four
- * branches there with no request (`reading`): one way to join a phone and a
- * backup, whatever brought the news.
+ * Nothing is applied from here. What the streams brought is held: the app takes
+ * each place that came by itself (`news`), and a reading (`readPhoneBackup`) or
+ * a send (`sendPhoneMarks`) finds these four branches there with no request
+ * (`reading`).
  */
 import { BACKUP_SEND_CATCH_UP_MS, BackupCatchUp } from '../backup-catchup';
 import {
@@ -21,15 +21,24 @@ import {
 import { isRecord, type Tree } from '../backup-tree';
 import { pathKey, type FirebaseRestClient } from '../firebase-rest-client';
 import { heardChange, treeOf, type HeardPlace } from '../stream-places';
-import { PHONE_BACKUP_BRANCHES } from './phone-read';
+import {
+    childAt,
+    PHONE_BACKUP_BRANCHES,
+    type BackupChild,
+    type BackupChildKind,
+} from './phone-read';
+
+const LISTENED_KINDS: readonly BackupChildKind[] = [
+    'favorite',
+    'recent',
+    'position',
+    'category',
+];
 
 /** The branches listened to, one stream each. */
-export const PHONE_LISTENED: readonly string[] = [
-    PHONE_BACKUP_BRANCHES.favorite,
-    PHONE_BACKUP_BRANCHES.recent,
-    PHONE_BACKUP_BRANCHES.position,
-    PHONE_BACKUP_BRANCHES.category,
-];
+export const PHONE_LISTENED: readonly string[] = LISTENED_KINDS.map(
+    (kind) => PHONE_BACKUP_BRANCHES[kind]
+);
 
 /** `<account>/<type>/<id>`, for the four of them. */
 const PLACE_DEPTH = 3;
@@ -56,9 +65,26 @@ export interface PhoneReading {
     readonly taken: () => void;
 }
 
+/** What other devices changed, that the app does not hold yet. */
+export interface PhoneNews {
+    /** The last word of each place, by account (its place in the backup). */
+    readonly children: ReadonlyMap<string, readonly BackupChild[]>;
+    /** More changed than these say: a whole reading alone tells it. */
+    readonly partly: boolean;
+    /** The app holds these: they are no news any more. */
+    readonly taken: () => void;
+}
+
 interface Heard {
     readonly trees: ReadonlyMap<string, Tree>;
     readonly upTo: number;
+}
+
+interface Came {
+    readonly kind: BackupChildKind;
+    readonly place: HeardPlace;
+    /** `heard`, as it came. */
+    readonly heard: number;
 }
 
 export class PhoneListen {
@@ -68,9 +94,13 @@ export class PhoneListen {
     private readonly held = new Map<string, Map<string, HeardPlace>>();
     /** The other branches, as the last reading found them. */
     private readonly others = new Map<string, unknown>();
+    /** What came since the last whole reading, by `<kind>/<place>`. */
+    private readonly came = new Map<string, Came>();
     /** Grows with each news. */
     private heard = 0;
     private taken = 0;
+    /** The last news no place tells: a branch it could not follow. */
+    private lost = 0;
 
     constructor(private readonly deps: PhoneListenDeps) {
         this.streams = new BackupStreams(
@@ -105,6 +135,29 @@ export class PhoneListen {
     /** Final. */
     stop(): void {
         this.streams.stop();
+    }
+
+    /** What the app can take by itself, place by place, with no reading. */
+    news(): PhoneNews {
+        const all = new Map<string, BackupChild[]>();
+        for (const { kind, place, heard } of this.came.values()) {
+            if (heard <= this.taken) continue;
+            const [account, type, id] = place.path;
+            const child = childAt(kind, type, id, place.raw);
+            // A whole reading leaves it out too.
+            if (child === null) continue;
+            const own = all.get(account);
+            if (own === undefined) all.set(account, [child]);
+            else own.push(child);
+        }
+        const upTo = this.heard;
+        return {
+            children: all,
+            partly: this.lost > this.taken,
+            taken: () => {
+                this.taken = Math.max(this.taken, upTo);
+            },
+        };
     }
 
     /**
@@ -146,7 +199,11 @@ export class PhoneListen {
             client: { read },
             kept,
             taken: () => {
-                this.taken = Math.max(this.taken, upTo);
+                // Not a word more: a place the app took by itself since this
+                // reading began, it may have put back as it was.
+                this.taken = upTo;
+                for (const [name, { heard: at }] of this.came)
+                    if (at <= upTo) this.came.delete(name);
             },
         };
     }
@@ -179,28 +236,27 @@ export class PhoneListen {
         ) {
             // Not one of our changes: read as it is, until it opens again.
             this.held.delete(name);
-            this.tell(name);
+            this.heard += 1;
+            this.lost = this.heard;
+            this.deps.news(name);
             return;
         }
-        let news = false;
+        const kind = LISTENED_KINDS[PHONE_LISTENED.indexOf(name)];
+        const heard = this.heard + 1;
         for (const place of change.places) {
             const id = place.path.join('/');
             // Opened again, a stream says its whole branch: a date it did not
             // have is what changed meanwhile.
-            if (
-                place.by !== this.deps.deviceId &&
-                before?.get(id)?.at !== place.at
-            )
-                news = true;
+            if (place.by === this.deps.deviceId)
+                this.came.delete(`${kind}/${id}`);
+            else if (before?.get(id)?.at !== place.at) {
+                this.came.set(`${kind}/${id}`, { kind, place, heard });
+                this.heard = heard;
+            }
             now.set(id, place);
         }
         this.held.set(name, now);
-        if (news) this.tell(name);
-    }
-
-    private tell(name: string): void {
-        this.heard += 1;
-        this.deps.news(name);
+        if (this.heard === heard) this.deps.news(name);
     }
 }
 

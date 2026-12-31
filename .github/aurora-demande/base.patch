@@ -1,0 +1,36 @@
+diff --git a/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts b/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts
+index c44e8ca97..0e1085fc0 100644
+--- a/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts
+@@ -954,7 +954,6 @@ test.describe('au téléphone tenu debout', () => {
+                     500
+                 );
+             });
+-            // read once: rien n'est gardé ici tant que son PC n'a rien dit.
+             expect(await places()).toEqual([]);
+             await firebase.says('positions', 'vod/%3101', {
+                 v: {
+diff --git a/apps/web-e2e/src/phone-firebase.fixture.ts b/apps/web-e2e/src/phone-firebase.fixture.ts
+index 5cf91ccf9..b9f7b4ba0 100644
+--- a/apps/web-e2e/src/phone-firebase.fixture.ts
++++ b/apps/web-e2e/src/phone-firebase.fixture.ts
+@@ -1,4 +1,4 @@
+-import { expect, type Page, type Request, type Route } from '@playwright/test';
++import type { Page, Request, Route } from '@playwright/test';
+ import { readFileSync } from 'node:fs';
+ import { join } from 'node:path';
+ 
+@@ -92,12 +92,7 @@ export async function servePhoneFirebase(
+         notYet: new Set(notYet),
+         says: async (branch, inside, place) => {
+             write(backup, { [`${branch}/${account}/${inside}`]: place });
+-            await expect
+-                .poll(() => streams.has(branch), {
+-                    intervals: [50],
+-                    timeout: 30_000,
+-                })
+-                .toBe(true);
++            while (!streams.has(branch)) await page.waitForTimeout(50);
+             const stream = streams.get(branch);
+             streams.delete(branch);
+             const data = JSON.stringify({ path: '/', data: backup[branch] });

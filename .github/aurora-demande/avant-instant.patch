@@ -1,0 +1,942 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-backup-gestures.ts b/apps/web/src/app/phone-firebase/phone-backup-gestures.ts
+index 95a0c1836f..49faed4e73 100644
+--- a/apps/web/src/app/phone-firebase/phone-backup-gestures.ts
++++ b/apps/web/src/app/phone-firebase/phone-backup-gestures.ts
+@@ -36,11 +36,9 @@ type DatedKind = Exclude<PhoneMarkKind, 'category'>;
+ /** An account of this phone, and the same one as each PC made it. */
+ export interface PhoneTwins {
+     readonly own: XtreamPlaylistBackupEntry;
+-    readonly accounts: readonly PhoneTwin[];
++    readonly accounts: readonly PhoneBackupAccount[];
+ }
+ 
+-type PhoneTwin = Pick<PhoneBackupAccount, 'id' | 'children'>;
+-
+ export function phoneTwins(
+     accounts: readonly PhoneBackupAccount[],
+     here: readonly PlaylistBackupEntry[]
+@@ -162,7 +160,7 @@ export function comparePhoneTitles(
+ 
+ /** Two accounts of the PC may be one here: the last word of both. */
+ function newestPlaces(
+-    accounts: readonly PhoneTwin[]
++    accounts: readonly PhoneBackupAccount[]
+ ): ReadonlyMap<string, BackupChild> {
+     const places = new Map<string, BackupChild>();
+     for (const { children } of accounts)
+diff --git a/apps/web/src/app/phone-firebase/phone-firebase.service.ts b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+index 0c7d9b643b..e1138e8dd2 100644
+--- a/apps/web/src/app/phone-firebase/phone-firebase.service.ts
++++ b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+@@ -392,7 +392,6 @@ export class PhoneFirebaseService {
+                 this.forgetListening();
+                 this.refusedAside(error);
+             },
+-            app: { injector: this.injector, reading: this.reading },
+             onNews: () => void this.takeQuietly(true),
+         });
+         this.listening = listening;
+diff --git a/apps/web/src/app/phone-firebase/phone-listening.ts b/apps/web/src/app/phone-firebase/phone-listening.ts
+index 2e25b41b26..6ea6145e9f 100644
+--- a/apps/web/src/app/phone-firebase/phone-listening.ts
++++ b/apps/web/src/app/phone-firebase/phone-listening.ts
+@@ -1,19 +1,16 @@
+ /**
+  * When what his PCs and his tablet change is taken by the phone (the mobile
+- * app, 5.1): while the app is on screen, `PhoneListen` hears it, and the app
+- * holds it a moment later, whatever he does (`phone-take-now`; Hugo, 30 Dec
+- * 2026 at 15:34: « faudrait l’avoir instant comme entre 2 pc »).
++ * app, 5.1): while the app is on screen, `PhoneListen` hears it; the service
++ * then reads again, from what was heard, at a quiet moment
++ * (`PhoneFirebaseService.takeQuietly`).
+  *
+- * What cannot be taken that way (an account the last reading did not know):
+- * the service reads again, from what was heard, at a quiet moment
+- * (`PhoneFirebaseService.takeQuietly`), seconds apart, a minute for a place in
+- * a film: a PC writes it every 30 s as it plays, and each reading compares all
+- * his titles.
++ * A favourite, a title watched, a category: a second later. A place in a film:
++ * a PC writes it every 30 s as it plays, and each reading compares all his
++ * titles; once a minute is enough, and the app coming back takes it at once.
+  *
+  * Loaded after the start, once the app is connected: the launch never waits
+  * for it.
+  */
+-import type { Injector } from '@angular/core';
+ import { LIVE_PC_FILM_EVENT } from '@iptvnator/services';
+ import {
+     FirebaseBackupError,
+@@ -31,10 +28,8 @@ import type {
+     PhoneFirebaseConnection,
+ } from './phone-firebase';
+ import { phoneDeviceId } from './phone-outgoing';
+-import { takeNow, type PhoneNewsOf } from './phone-take-now';
+ 
+-/** What he does goes by several changes, on several streams: taken together. */
+-const NOW_MS = 200;
++/** What he does goes by several changes: one reading for them all. */
+ const SOON_MS = 1_000;
+ const APART_MS = 5_000;
+ const PLACES_APART_MS = 60_000;
+@@ -52,12 +47,7 @@ export interface PhoneListeningHost {
+     readonly onSession: (session: FirebaseSession) => void;
+     /** Only signing in again ends it: nothing is heard any more. */
+     readonly onRefused: (error: string) => void;
+-    /** Where it puts them; `reading`: a whole reading replaces its lists. */
+-    readonly app: {
+-        readonly injector: Injector;
+-        readonly reading: () => boolean;
+-    };
+-    /** The rest, to take once the moment is quiet (`reading`, `kept`). */
++    /** To take now, if the moment is quiet (`reading`, `kept`). */
+     readonly onNews: () => void;
+ }
+ 
+@@ -65,10 +55,6 @@ export class PhoneListening {
+     private readonly listen: PhoneListen;
+     /** The app is on screen: what comes is taken. */
+     private on = false;
+-    /** What came is taken at its end (`takeNow`). */
+-    private soon: ReturnType<typeof setTimeout> | null = null;
+-    /** Between two readings, for what `takeNow` left. */
+-    private apart = PLACES_APART_MS;
+     private timer: ReturnType<typeof setTimeout> | null = null;
+     private due = 0;
+     /** When the last reading ended. */
+@@ -98,7 +84,7 @@ export class PhoneListening {
+                 const place = branch === PHONE_BACKUP_BRANCHES.position;
+                 // A film plays on one of his PCs, or just closed there.
+                 if (place) window.dispatchEvent(new Event(LIVE_PC_FILM_EVENT));
+-                this.takeSoon(place ? PLACES_APART_MS : APART_MS);
++                this.later(place ? PLACES_APART_MS : APART_MS);
+             },
+         });
+     }
+@@ -122,7 +108,7 @@ export class PhoneListening {
+         this.on = true;
+         this.listen.start();
+         // Heard before they closed: they will not say it twice.
+-        if (this.hasNews) this.takeSoon(APART_MS);
++        if (this.hasNews) this.later(APART_MS);
+     }
+ 
+     /** It is behind: nothing is taken any more, and they close if it stays. */
+@@ -151,36 +137,7 @@ export class PhoneListening {
+      */
+     readingEnded(taken: boolean): void {
+         this.last = Date.now();
+-        this.apart = PLACES_APART_MS;
+-        if (this.hasNews) this.takeSoon(taken ? APART_MS : PLACES_APART_MS);
+-    }
+-
+-    /** @param apartMs between two readings, if one has to take it. */
+-    private takeSoon(apartMs: number): void {
+-        this.apart = Math.min(this.apart, apartMs);
+-        if (!this.on || this.soon !== null) return;
+-        this.soon = setTimeout(async () => {
+-            this.soon = null;
+-            if (!(await this.takesNow())) this.later(this.apart);
+-        }, NOW_MS);
+-    }
+-
+-    /** Whether nothing is left to take. */
+-    private async takesNow(): Promise<boolean> {
+-        const { injector } = this.host.app;
+-        const taken =
+-            !this.hasNews ||
+-            (await takeNow(injector, () => this.news()).catch(() => false));
+-        if (taken) this.apart = PLACES_APART_MS;
+-        return taken;
+-    }
+-
+-    /** `null`: he left this backup, or a reading is at work: asked again after. */
+-    private news(): PhoneNewsOf | null {
+-        const uid = this.host.connection()?.session.uid;
+-        return uid === undefined || this.host.app.reading()
+-            ? null
+-            : { uid, owner: this.owner, news: this.listen.news() };
++        if (this.hasNews) this.later(taken ? APART_MS : PLACES_APART_MS);
+     }
+ 
+     private later(apartMs: number): void {
+@@ -192,18 +149,15 @@ export class PhoneListening {
+             clearTimeout(this.timer);
+         }
+         this.due = at;
+-        this.timer = setTimeout(async () => {
++        this.timer = setTimeout(() => {
+             this.timer = null;
+-            // A reading may have been at work the first time.
+-            if (!(await this.takesNow()) && this.on) this.host.onNews();
++            if (this.hasNews) this.host.onNews();
+         }, at - now);
+     }
+ 
+     private forgetTimer(): void {
+         this.on = false;
+-        for (const timer of [this.soon, this.timer])
+-            if (timer !== null) clearTimeout(timer);
+-        this.soon = null;
++        if (this.timer !== null) clearTimeout(this.timer);
+         this.timer = null;
+     }
+ 
+diff --git a/apps/web/src/app/phone-firebase/phone-take-now.ts b/apps/web/src/app/phone-firebase/phone-take-now.ts
+deleted file mode 100644
+index 5d6d793366..0000000000
+--- a/apps/web/src/app/phone-firebase/phone-take-now.ts
++++ /dev/null
+@@ -1,136 +0,0 @@
+-/**
+- * What Hugo's PCs and his tablet just did, put in the phone at once (the mobile
+- * app, 5.1; Hugo, 30 Dec 2026 at 15:34: « faudrait l’avoir instant comme entre
+- * 2 pc »): each place heard by itself, as on the PC (`backup-listen-apply`).
+- *
+- * A whole reading (`phone-firebase`) waits for a quiet moment, for its import
+- * replaces lists read seconds before. Here nothing is waited for between what
+- * is read and what is written: what he does on this phone at that very moment,
+- * a film that plays or a finger on the page, is in what is read.
+- *
+- * It asks Firebase for nothing. What it cannot place (an account the last
+- * reading did not know, a restore still waiting) is left to a whole reading.
+- */
+-import type { Injector } from '@angular/core';
+-import {
+-    PlaylistsService,
+-    USER_DATA_STORAGE,
+-    XtreamPendingRestoreService,
+-} from '@iptvnator/services';
+-import { xtreamBackupEntry } from '@iptvnator/services/playlist-backup';
+-import { PwaXtreamBackupStorage } from '@iptvnator/services/pwa-xtream-backup-storage';
+-import type { PhoneNews } from '@iptvnator/shared/firebase-backup/phone';
+-import type {
+-    Playlist,
+-    XtreamPlaylistBackupEntry,
+-} from '@iptvnator/shared/interfaces';
+-import { firstValueFrom } from 'rxjs';
+-import { announceHostedMirrorWatched } from '../services/hosted-mirror-incoming.service';
+-import { withTakenOff } from './phone-backup-gestures';
+-import { accountSeenKey, type SeenAccounts } from './phone-backup-manifest';
+-import { keepPhoneMemory, readPhoneMemory } from './phone-backup-memory';
+-import { seenKey, seenPlaces, unitedUserState } from './phone-backup-union';
+-import { datedFavorites, waitingGestures } from './phone-gestures';
+-import { accountMark, readHeardPlaces } from './phone-heard-places';
+-
+-/** The backup these news are of. */
+-export interface PhoneNewsOf {
+-    readonly uid: string;
+-    /** `gesturesOwner`. */
+-    readonly owner: string;
+-    readonly news: PhoneNews;
+-}
+-
+-/**
+- * @param now asked right before the writing; `null`: not at this moment.
+- * @returns whether the app holds it all.
+- */
+-export async function takeNow(
+-    injector: Injector,
+-    now: () => PhoneNewsOf | null
+-): Promise<boolean> {
+-    const playlists = (await firstValueFrom(
+-        injector.get(PlaylistsService).getAllPlaylists()
+-    )) as readonly Playlist[];
+-    // From here on, nothing is waited for.
+-    const heard = now();
+-    if (heard === null) return false;
+-    const { uid, owner, news } = heard;
+-    const known = readHeardPlaces(uid);
+-    const memory = readPhoneMemory(localStorage, uid);
+-    const seen: Record<string, SeenAccounts[string]> = { ...memory.accounts };
+-    const left = new Set(news.children.keys());
+-    const changed = { favorites: false, history: false, positions: false };
+-    let learned = false;
+-    for (const playlist of playlists) {
+-        const mark = accountMark(playlist);
+-        if (mark === null) continue;
+-        // Two accounts of the PC may be one here.
+-        (known.places[mark] ?? []).forEach((place, i) => {
+-            const id = known.ids[mark]?.[i];
+-            const key = id === undefined ? '' : accountSeenKey(id);
+-            const before = seen[key];
+-            if (id === undefined || before === undefined) return;
+-            const children = (news.children.get(place) ?? []).filter(
+-                (child) => before[seenKey(child)] !== child.at
+-            );
+-            if (children.length > 0) {
+-                try {
+-                    const lists = join(injector, owner, playlist, seen, {
+-                        id,
+-                        children,
+-                    });
+-                    if (lists === null) return;
+-                    changed.favorites ||= lists.favorites;
+-                    changed.history ||= lists.history;
+-                    changed.positions ||= lists.positions;
+-                } catch {
+-                    // No room left, or lists it cannot read: a whole reading.
+-                    return;
+-                }
+-                seen[key] = { ...before, ...seenPlaces(children) };
+-                learned = true;
+-            }
+-            left.delete(place);
+-        });
+-    }
+-    if (learned)
+-        keepPhoneMemory(localStorage, uid, { ...memory, accounts: seen });
+-    // The open pages show it at once, as on the PC (`firebase-applied-refresh`).
+-    announceHostedMirrorWatched(changed);
+-    if (left.size > 0 || news.partly) return false;
+-    news.taken();
+-    return true;
+-}
+-
+-type Twin = Parameters<typeof withTakenOff>[1][number]['accounts'][number];
+-
+-/** `null`: a restore still waits for this account, its lists are not all here. */
+-function join(
+-    injector: Injector,
+-    owner: string,
+-    playlist: Playlist,
+-    seen: SeenAccounts,
+-    twin: Twin
+-): ReturnType<PwaXtreamBackupStorage['replaceNow']> | null {
+-    if (injector.get(XtreamPendingRestoreService).getOrThrow(playlist._id))
+-        return null;
+-    const storage = new PwaXtreamBackupStorage(injector.get(USER_DATA_STORAGE));
+-    const [own] = datedFavorites(owner, [
+-        storage.exportInto(xtreamBackupEntry(playlist)),
+-    ]) as XtreamPlaylistBackupEntry[];
+-    // What he took off here a moment ago, not sent yet, stays off.
+-    const off = withTakenOff(
+-        seen,
+-        [{ own, accounts: [twin] }],
+-        waitingGestures(owner)
+-    );
+-    return storage.replaceNow(
+-        own,
+-        unitedUserState(
+-            own.userState,
+-            twin.children,
+-            off[accountSeenKey(twin.id)]
+-        )
+-    );
+-}
+diff --git a/libs/services/src/lib/pwa-xtream-backup-items.ts b/libs/services/src/lib/pwa-xtream-backup-items.ts
+deleted file mode 100644
+index 20c3bdf1cb..0000000000
+--- a/libs/services/src/lib/pwa-xtream-backup-items.ts
++++ /dev/null
+@@ -1,110 +0,0 @@
+-import type {
+-    XtreamBackupCollectionItem,
+-    XtreamBackupContentType,
+-    XtreamBackupFavoriteItem,
+-} from '@iptvnator/shared/interfaces';
+-import { normalizeXtreamPendingRestoreState } from '@iptvnator/shared/interfaces/xtream-restore-state';
+-
+-/**
+- * How `PwaXtreamBackupStorage` reads one title of the stored lists: its key,
+- * and what was saved with it.
+- */
+-
+-export type StoredMap = Record<string, unknown>;
+-
+-interface ResolvedKey {
+-    key: string;
+-    item: { contentType: XtreamBackupContentType; xtreamId: number };
+-}
+-
+-const CONTENT_TYPES: readonly unknown[] = ['live', 'movie', 'series'];
+-
+-/** Share desktop's allowlisted snapshot fields while retaining browser cache rows. */
+-export function favoriteWithSnapshot(
+-    ref: ResolvedKey,
+-    saved?: XtreamBackupCollectionItem
+-): XtreamBackupFavoriteItem {
+-    if (!saved) return ref.item;
+-    return normalizeXtreamPendingRestoreState({
+-        favorites: [
+-            {
+-                ...ref.item,
+-                addedAt: saved['added_at'],
+-                position: saved['position'],
+-                snapshot: {
+-                    title: saved['title'],
+-                    posterUrl: saved['poster_url'],
+-                    backdropUrl: saved['backdrop_url'],
+-                    tmdbId: saved['tmdb_id'],
+-                    releaseYear: saved['release_year'],
+-                    originalTitle: saved['original_title'],
+-                    catalogStatus: saved['catalog_status'],
+-                    catalogMissingReason: saved['catalog_missing_reason'],
+-                },
+-            },
+-        ],
+-    }).favorites[0];
+-}
+-
+-/**
+- * A typed key carries its own identity. A bare provider id resolves only
+- * through the snapshot stored under it, as the data source does without a
+- * complete catalog: ids repeat across live, movie and series, so a guess
+- * could restore a different title. An unresolvable id is left out.
+- */
+-export function resolveKey(
+-    key: unknown,
+-    snapshots: StoredMap
+-): ResolvedKey | null {
+-    if (typeof key === 'string' && key.includes(':')) {
+-        const [type, id, extra] = key.split(':');
+-        return extra === undefined ? resolved(type, Number(id)) : null;
+-    }
+-    if (typeof key !== 'number' && typeof key !== 'string') return null;
+-    const snapshot = snapshots[String(key)];
+-    return isRecord(snapshot) && snapshot['xtream_id'] === Number(key)
+-        ? resolved(snapshot['type'], Number(key))
+-        : null;
+-}
+-
+-function resolved(type: unknown, xtreamId: number): ResolvedKey | null {
+-    const key = typedKey(type, xtreamId);
+-    if (key === null) return null;
+-    const contentType = type as XtreamBackupContentType;
+-    return { key, item: { contentType, xtreamId } };
+-}
+-
+-export function typedKey(type: unknown, xtreamId: unknown): string | null {
+-    return CONTENT_TYPES.includes(type) &&
+-        typeof xtreamId === 'number' &&
+-        Number.isSafeInteger(xtreamId) &&
+-        xtreamId > 0
+-        ? `${type}:${xtreamId}`
+-        : null;
+-}
+-
+-/** Snapshots by typed key, whatever key they were stored under. */
+-export function snapshotsByKey(
+-    items: unknown[]
+-): Record<string, XtreamBackupCollectionItem> {
+-    const byKey: Record<string, XtreamBackupCollectionItem> = {};
+-    for (const item of items) {
+-        if (!isRecord(item)) continue;
+-        const key = typedKey(item['type'], item['xtream_id']);
+-        if (key !== null) byKey[key] = item as XtreamBackupCollectionItem;
+-    }
+-    return byKey;
+-}
+-
+-/** Artwork saved with a view, in either spelling the data source reads. */
+-export function backdropOf(item: object): { backdropUrl?: string } {
+-    const record = item as StoredMap;
+-    const value = record['backdropUrl'] ?? record['backdrop_url'];
+-    return typeof value === 'string' && value.trim()
+-        ? { backdropUrl: value.trim() }
+-        : {};
+-}
+-
+-export function isRecord(value: unknown): value is StoredMap {
+-    return !!value && typeof value === 'object' && !Array.isArray(value);
+-}
+diff --git a/libs/services/src/lib/pwa-xtream-backup-storage.ts b/libs/services/src/lib/pwa-xtream-backup-storage.ts
+index c88564f136..41f50e8210 100644
+--- a/libs/services/src/lib/pwa-xtream-backup-storage.ts
++++ b/libs/services/src/lib/pwa-xtream-backup-storage.ts
+@@ -1,34 +1,31 @@
+ import { isBackupPlaybackPosition as isPlaybackPosition } from './playlist-backup-playback-position';
+-import {
+-    createRandomId,
+-    type HostedMirrorWatchedChanged,
+-    type PlaybackPositionData,
+-    type XtreamBackupCollectionItem,
+-    type XtreamBackupFavoriteItem,
+-    type XtreamBackupRecentlyViewedItem,
+-    type XtreamBackupUserState,
+-    type XtreamPendingRestoreState,
+-    type XtreamPlaylistBackupEntry,
++import type {
++    PlaybackPositionData,
++    XtreamBackupCollectionItem,
++    XtreamBackupContentType,
++    XtreamBackupFavoriteItem,
++    XtreamBackupRecentlyViewedItem,
++    XtreamPendingRestoreState,
++    XtreamPlaylistBackupEntry,
+ } from '@iptvnator/shared/interfaces';
+ import { normalizeXtreamPendingRestoreState } from '@iptvnator/shared/interfaces/xtream-restore-state';
+ import type { UserDataStorage } from './user-data-storage';
+ import { XTREAM_USER_DATA_KEYS } from './xtream-user-data-keys';
+-import {
+-    backdropOf,
+-    favoriteWithSnapshot,
+-    isRecord,
+-    resolveKey,
+-    snapshotsByKey,
+-    typedKey,
+-    type StoredMap,
+-} from './pwa-xtream-backup-items';
+ import { PwaXtreamRestoreProgress } from './pwa-xtream-restore-progress';
+ import { preparePwaRestore } from './pwa-xtream-restore-ack';
+ import { phoneChoices, restorePhoneSourcePins } from './phone-source-pins';
+ import { restoreHiddenPhoneCategories } from './xtream-phone-categories';
+ 
++type StoredMap = Record<string, unknown>;
+ type UserDataMap = keyof typeof XTREAM_USER_DATA_KEYS;
+ 
++interface ResolvedKey {
++    key: string;
++    item: { contentType: XtreamBackupContentType; xtreamId: number };
++}
++
++const CONTENT_TYPES: readonly unknown[] = ['live', 'movie', 'series'];
++
+ /**
+  * Backup export and restore of the Xtream favorites, recently viewed items,
+  * playback positions and title snapshots the browser build keeps in
+@@ -163,73 +160,6 @@ export class PwaXtreamBackupStorage {
+     ): Promise<void> {
+         await this.ready();
+         await preparePwaRestore(this.storage, playlistId);
+-        const progress = this.replace(playlistId, state, entry);
+-        await progress.confirmServer();
+-        // Last: once they are kept the restore is over, it is never played
+-        // again over a choice made since.
+-        restoreHiddenPhoneCategories(
+-            this.storage,
+-            playlistId,
+-            state.hiddenCategories
+-        );
+-        restorePhoneSourcePins(this.storage, playlistId, state.sourcePins);
+-    }
+-
+-    /**
+-     * What another device just did, already joined with `held` (`exportInto`,
+-     * read a moment before): written with nothing awaited, so nothing he does
+-     * on this one comes between the two. For the page's own storage (a
+-     * server's is waited for: `restore`), and no restore still pending.
+-     *
+-     * @returns the lists that changed: the others are not written.
+-     */
+-    replaceNow(
+-        held: XtreamPlaylistBackupEntry,
+-        joined: XtreamBackupUserState
+-    ): HostedMirrorWatchedChanged {
+-        const playlistId = held.exportedId;
+-        const differs = (list: keyof XtreamBackupUserState): boolean =>
+-            JSON.stringify(held.userState[list]) !==
+-            JSON.stringify(joined[list]);
+-        const changed = {
+-            favorites: differs('favorites'),
+-            history: differs('recentlyViewed'),
+-            positions: differs('playbackPositions'),
+-        };
+-        if (changed.favorites || changed.history)
+-            this.replace(
+-                playlistId,
+-                {
+-                    ...normalizeXtreamPendingRestoreState(joined),
+-                    // The same lists as once before are written again.
+-                    favoritesRestoreId: createRandomId(),
+-                },
+-                { ...held, userState: joined }
+-            );
+-        // Every 30 s while a film plays there: that list alone.
+-        else if (changed.positions)
+-            this.writeMap('playbackPositions', {
+-                ...this.readMap('playbackPositions'),
+-                [playlistId]: storedPositions(
+-                    playlistId,
+-                    joined.playbackPositions
+-                ),
+-            });
+-        if (differs('hiddenCategories'))
+-            restoreHiddenPhoneCategories(
+-                this.storage,
+-                playlistId,
+-                joined.hiddenCategories
+-            );
+-        return changed;
+-    }
+-
+-    /** The three lists, then their titles; nothing in it is waited for. */
+-    private replace(
+-        playlistId: string,
+-        state: XtreamPendingRestoreState,
+-        entry?: XtreamPlaylistBackupEntry
+-    ): PwaXtreamRestoreProgress {
+         // A user-supplied file: the field may be anything.
+         const archived: unknown = entry?.userState.collectionItems;
+         const snapshots = snapshotsByKey(
+@@ -312,7 +242,15 @@ export class PwaXtreamBackupStorage {
+             progress.pendingSnapshots(snapshots),
+             progress.pendingSnapshots(required)
+         );
+-        return progress;
++        await progress.confirmServer();
++        // Last: once they are kept the restore is over, it is never played
++        // again over a choice made since.
++        restoreHiddenPhoneCategories(
++            this.storage,
++            playlistId,
++            state.hiddenCategories
++        );
++        restorePhoneSourcePins(this.storage, playlistId, state.sourcePins);
+     }
+ 
+     private replaceLists(
+@@ -369,9 +307,14 @@ export class PwaXtreamBackupStorage {
+             progress.writeList('recentItems', requiredRecent);
+         }
+ 
++        const now = new Date().toISOString();
+         progress.writeList(
+             'playbackPositions',
+-            storedPositions(playlistId, state.playbackPositions)
++            state.playbackPositions.filter(isPlaybackPosition).map((item) => ({
++                ...item,
++                playlistId,
++                updatedAt: item.updatedAt ?? now,
++            }))
+         );
+     }
+ 
+@@ -444,19 +387,93 @@ export class PwaXtreamBackupStorage {
+     }
+ }
+ 
+-/** The positions a backup has, as this storage keeps them. */
+-function storedPositions(
+-    playlistId: string,
+-    positions: readonly PlaybackPositionData[]
+-): PlaybackPositionData[] {
+-    const now = new Date().toISOString();
+-    return positions.filter(isPlaybackPosition).map((item) => ({
+-        ...item,
+-        playlistId,
+-        updatedAt: item.updatedAt ?? now,
+-    }));
++/** Share desktop's allowlisted snapshot fields while retaining browser cache rows. */
++function favoriteWithSnapshot(
++    ref: ResolvedKey,
++    saved?: XtreamBackupCollectionItem
++): XtreamBackupFavoriteItem {
++    if (!saved) return ref.item;
++    return normalizeXtreamPendingRestoreState({
++        favorites: [
++            {
++                ...ref.item,
++                addedAt: saved['added_at'],
++                position: saved['position'],
++                snapshot: {
++                    title: saved['title'],
++                    posterUrl: saved['poster_url'],
++                    backdropUrl: saved['backdrop_url'],
++                    tmdbId: saved['tmdb_id'],
++                    releaseYear: saved['release_year'],
++                    originalTitle: saved['original_title'],
++                    catalogStatus: saved['catalog_status'],
++                    catalogMissingReason: saved['catalog_missing_reason'],
++                },
++            },
++        ],
++    }).favorites[0];
++}
++
++/**
++ * A typed key carries its own identity. A bare provider id resolves only
++ * through the snapshot stored under it, as the data source does without a
++ * complete catalog: ids repeat across live, movie and series, so a guess
++ * could restore a different title. An unresolvable id is left out.
++ */
++function resolveKey(key: unknown, snapshots: StoredMap): ResolvedKey | null {
++    if (typeof key === 'string' && key.includes(':')) {
++        const [type, id, extra] = key.split(':');
++        return extra === undefined ? resolved(type, Number(id)) : null;
++    }
++    if (typeof key !== 'number' && typeof key !== 'string') return null;
++    const snapshot = snapshots[String(key)];
++    return isRecord(snapshot) && snapshot['xtream_id'] === Number(key)
++        ? resolved(snapshot['type'], Number(key))
++        : null;
++}
++
++function resolved(type: unknown, xtreamId: number): ResolvedKey | null {
++    const key = typedKey(type, xtreamId);
++    if (key === null) return null;
++    const contentType = type as XtreamBackupContentType;
++    return { key, item: { contentType, xtreamId } };
++}
++
++function typedKey(type: unknown, xtreamId: unknown): string | null {
++    return CONTENT_TYPES.includes(type) &&
++        typeof xtreamId === 'number' &&
++        Number.isSafeInteger(xtreamId) &&
++        xtreamId > 0
++        ? `${type}:${xtreamId}`
++        : null;
++}
++
++/** Snapshots by typed key, whatever key they were stored under. */
++function snapshotsByKey(
++    items: unknown[]
++): Record<string, XtreamBackupCollectionItem> {
++    const byKey: Record<string, XtreamBackupCollectionItem> = {};
++    for (const item of items) {
++        if (!isRecord(item)) continue;
++        const key = typedKey(item['type'], item['xtream_id']);
++        if (key !== null) byKey[key] = item as XtreamBackupCollectionItem;
++    }
++    return byKey;
++}
++
++/** Artwork saved with a view, in either spelling the data source reads. */
++function backdropOf(item: object): { backdropUrl?: string } {
++    const record = item as StoredMap;
++    const value = record['backdropUrl'] ?? record['backdrop_url'];
++    return typeof value === 'string' && value.trim()
++        ? { backdropUrl: value.trim() }
++        : {};
+ }
+ 
+ function isQuotaExceeded(error: unknown): boolean {
+     return error instanceof DOMException && error.name === 'QuotaExceededError';
+ }
++
++function isRecord(value: unknown): value is StoredMap {
++    return !!value && typeof value === 'object' && !Array.isArray(value);
++}
+diff --git a/libs/shared/firebase-backup/src/lib/phone/phone-listen.ts b/libs/shared/firebase-backup/src/lib/phone/phone-listen.ts
+index 994804c62d..ae738aee7e 100644
+--- a/libs/shared/firebase-backup/src/lib/phone/phone-listen.ts
++++ b/libs/shared/firebase-backup/src/lib/phone/phone-listen.ts
+@@ -6,10 +6,10 @@
+  * connections at most to one address; at the seventh nothing passes any more,
+  * not even a send. The accounts and the settings are read at each opening.
+  *
+- * Nothing is applied from here. What the streams brought is held: the app takes
+- * each place that came by itself (`news`), and a reading (`readPhoneBackup`) or
+- * a send (`sendPhoneMarks`) finds these four branches there with no request
+- * (`reading`).
++ * Nothing is applied from here. What the streams brought is held, and a
++ * reading (`readPhoneBackup`) or a send (`sendPhoneMarks`) finds these four
++ * branches there with no request (`reading`): one way to join a phone and a
++ * backup, whatever brought the news.
+  */
+ import { BACKUP_SEND_CATCH_UP_MS, BackupCatchUp } from '../backup-catchup';
+ import {
+@@ -21,24 +21,15 @@ import {
+ import { isRecord, type Tree } from '../backup-tree';
+ import { pathKey, type FirebaseRestClient } from '../firebase-rest-client';
+ import { heardChange, treeOf, type HeardPlace } from '../stream-places';
+-import {
+-    childAt,
+-    PHONE_BACKUP_BRANCHES,
+-    type BackupChild,
+-    type BackupChildKind,
+-} from './phone-read';
+-
+-const LISTENED_KINDS: readonly BackupChildKind[] = [
+-    'favorite',
+-    'recent',
+-    'position',
+-    'category',
+-];
++import { PHONE_BACKUP_BRANCHES } from './phone-read';
+ 
+ /** The branches listened to, one stream each. */
+-export const PHONE_LISTENED: readonly string[] = LISTENED_KINDS.map(
+-    (kind) => PHONE_BACKUP_BRANCHES[kind]
+-);
++export const PHONE_LISTENED: readonly string[] = [
++    PHONE_BACKUP_BRANCHES.favorite,
++    PHONE_BACKUP_BRANCHES.recent,
++    PHONE_BACKUP_BRANCHES.position,
++    PHONE_BACKUP_BRANCHES.category,
++];
+ 
+ /** `<account>/<type>/<id>`, for the four of them. */
+ const PLACE_DEPTH = 3;
+@@ -65,28 +56,11 @@ export interface PhoneReading {
+     readonly taken: () => void;
+ }
+ 
+-/** What other devices changed, that the app does not hold yet. */
+-export interface PhoneNews {
+-    /** The last word of each place, by account (its place in the backup). */
+-    readonly children: ReadonlyMap<string, readonly BackupChild[]>;
+-    /** More changed than these say: a whole reading alone tells it. */
+-    readonly partly: boolean;
+-    /** The app holds these: they are no news any more. */
+-    readonly taken: () => void;
+-}
+-
+ interface Heard {
+     readonly trees: ReadonlyMap<string, Tree>;
+     readonly upTo: number;
+ }
+ 
+-interface Came {
+-    readonly kind: BackupChildKind;
+-    readonly place: HeardPlace;
+-    /** `heard`, as it came. */
+-    readonly heard: number;
+-}
+-
+ export class PhoneListen {
+     private readonly streams: BackupStreams;
+     private readonly catchUp: BackupCatchUp;
+@@ -94,13 +68,9 @@ export class PhoneListen {
+     private readonly held = new Map<string, Map<string, HeardPlace>>();
+     /** The other branches, as the last reading found them. */
+     private readonly others = new Map<string, unknown>();
+-    /** What came since the last whole reading, by `<kind>/<place>`. */
+-    private readonly came = new Map<string, Came>();
+     /** Grows with each news. */
+     private heard = 0;
+     private taken = 0;
+-    /** The last news no place tells: a branch it could not follow. */
+-    private lost = 0;
+ 
+     constructor(private readonly deps: PhoneListenDeps) {
+         this.streams = new BackupStreams(
+@@ -137,29 +107,6 @@ export class PhoneListen {
+         this.streams.stop();
+     }
+ 
+-    /** What the app can take by itself, place by place, with no reading. */
+-    news(): PhoneNews {
+-        const all = new Map<string, BackupChild[]>();
+-        for (const { kind, place, heard } of this.came.values()) {
+-            if (heard <= this.taken) continue;
+-            const [account, type, id] = place.path;
+-            const child = childAt(kind, type, id, place.raw);
+-            // A whole reading leaves it out too.
+-            if (child === null) continue;
+-            const own = all.get(account);
+-            if (own === undefined) all.set(account, [child]);
+-            else own.push(child);
+-        }
+-        const upTo = this.heard;
+-        return {
+-            children: all,
+-            partly: this.lost > this.taken,
+-            taken: () => {
+-                this.taken = Math.max(this.taken, upTo);
+-            },
+-        };
+-    }
+-
+     /**
+      * For one reading, or one send. A branch not heard (no stream, or none
+      * answered in time) is read through `client`.
+@@ -199,11 +146,7 @@ export class PhoneListen {
+             client: { read },
+             kept,
+             taken: () => {
+-                // Not a word more: a place the app took by itself since this
+-                // reading began, it may have put back as it was.
+-                this.taken = upTo;
+-                for (const [name, { heard: at }] of this.came)
+-                    if (at <= upTo) this.came.delete(name);
++                this.taken = Math.max(this.taken, upTo);
+             },
+         };
+     }
+@@ -236,27 +179,28 @@ export class PhoneListen {
+         ) {
+             // Not one of our changes: read as it is, until it opens again.
+             this.held.delete(name);
+-            this.heard += 1;
+-            this.lost = this.heard;
+-            this.deps.news(name);
++            this.tell(name);
+             return;
+         }
+-        const kind = LISTENED_KINDS[PHONE_LISTENED.indexOf(name)];
+-        const heard = this.heard + 1;
++        let news = false;
+         for (const place of change.places) {
+             const id = place.path.join('/');
+             // Opened again, a stream says its whole branch: a date it did not
+             // have is what changed meanwhile.
+-            if (place.by === this.deps.deviceId)
+-                this.came.delete(`${kind}/${id}`);
+-            else if (before?.get(id)?.at !== place.at) {
+-                this.came.set(`${kind}/${id}`, { kind, place, heard });
+-                this.heard = heard;
+-            }
++            if (
++                place.by !== this.deps.deviceId &&
++                before?.get(id)?.at !== place.at
++            )
++                news = true;
+             now.set(id, place);
+         }
+         this.held.set(name, now);
+-        if (this.heard === heard) this.deps.news(name);
++        if (news) this.tell(name);
++    }
++
++    private tell(name: string): void {
++        this.heard += 1;
++        this.deps.news(name);
+     }
+ }
+ 
+diff --git a/libs/shared/firebase-backup/src/lib/phone/phone-read.ts b/libs/shared/firebase-backup/src/lib/phone/phone-read.ts
+index b113d16c0b..d1e886e096 100644
+--- a/libs/shared/firebase-backup/src/lib/phone/phone-read.ts
++++ b/libs/shared/firebase-backup/src/lib/phone/phone-read.ts
+@@ -331,35 +331,28 @@ function readChildren(
+     childrenOf: Map<string, BackupChild[]>,
+     count: Count
+ ): void {
++    const [typeField, idField] = BACKUP_KEY_FIELDS[kind];
+     for (const [segment, byType] of children(tree)) {
+         const own = childrenOf.get(segment) ?? [];
+         childrenOf.set(segment, own);
+         for (const [typeSegment, byId] of children(byType)) {
+             for (const [idSegment, raw] of children(byId)) {
+-                const child = childAt(kind, typeSegment, idSegment, raw);
+-                if (child === null) count.damaged += 1;
+-                else own.push(child);
++                const place = placeOf(raw);
++                const value =
++                    place !== null && isRecord(place.v) ? place.v : null;
++                const type = segmentText(typeSegment, value, typeField);
++                const id = segmentText(idSegment, value, idField);
++                if (
++                    place === null ||
++                    (value === null && !place.deleted) ||
++                    type === null ||
++                    id === null
++                ) {
++                    count.damaged += 1;
++                    continue;
++                }
++                own.push({ kind, type, id, at: place.at, value });
+             }
+         }
+     }
+ }
+-
+-/** What `<type>/<id>` holds under an account; `null`: it cannot be read. */
+-export function childAt(
+-    kind: BackupChildKind,
+-    typeSegment: string,
+-    idSegment: string,
+-    raw: unknown
+-): BackupChild | null {
+-    const [typeField, idField] = BACKUP_KEY_FIELDS[kind];
+-    const place = placeOf(raw);
+-    const value = place !== null && isRecord(place.v) ? place.v : null;
+-    const type = segmentText(typeSegment, value, typeField);
+-    const id = segmentText(idSegment, value, idField);
+-    return place === null ||
+-        (value === null && !place.deleted) ||
+-        type === null ||
+-        id === null
+-        ? null
+-        : { kind, type, id, at: place.at, value };
+-}
