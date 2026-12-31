@@ -35,6 +35,7 @@ import type { ElectronDownloadDiskSpace } from './download-space-wait';
 import { EpgChannelMetadata } from './epg-channel-metadata.model';
 import { EpgProgram } from './epg-program.model';
 import { M3uFavoriteChannel } from './m3u-favorite-channel.interface';
+import type { OtherPlayerPlace } from './phone-other-player';
 import type { PlaybackCut } from './playback-cut';
 import { PlaybackPositionData } from './playback-position.interface';
 import type {
@@ -903,6 +904,26 @@ export interface FirebaseBackupAnswer {
     status: FirebaseBackupStatus;
 }
 
+/** A player installed on this PC, beside Aurora's own. */
+export interface OtherPlayer {
+    readonly id: string;
+    readonly name: string;
+}
+
+/** What « Lire dans un autre lecteur » hands over. */
+export interface OtherPlayerRequest {
+    readonly playerId: string;
+    readonly url: string;
+    readonly title?: string;
+    /** Where the film was left, in seconds. */
+    readonly startTime?: number;
+    /**
+     * What the page wants back with its place there (`phoneHandedFilm`), kept
+     * as it is; none: nothing is awaited.
+     */
+    readonly film?: string | null;
+}
+
 export interface ElectronBridgeApi
     extends
         FirebaseBackupPasswordBridge,
@@ -1284,6 +1305,16 @@ export interface ElectronBridgeApi
      * hidden (IDEE-199), and says how many they are. Optional, as above.
      */
     copyErrorReport?: () => Promise<{ success: boolean; errors: number }>;
+    /** The other players found on this PC. Optional, as above. */
+    listOtherPlayers?: () => Promise<OtherPlayer[]>;
+    /** Opens a film in one of them, and says whether it started. */
+    openInOtherPlayer?: (
+        request: OtherPlayerRequest
+    ) => Promise<{ success: boolean }>;
+    /** Where that film is over there, while it plays and as it is closed. */
+    onOtherPlayerPlace?: (
+        callback: (place: OtherPlayerPlace) => void
+    ) => () => void;
     xtreamRequest: (
         payload: ElectronBridgeXtreamRequestPayload
     ) => Promise<ElectronBridgeXtreamResult>;

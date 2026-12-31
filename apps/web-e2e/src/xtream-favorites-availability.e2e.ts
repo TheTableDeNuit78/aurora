@@ -2,7 +2,6 @@ import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { expect as baseExpect, test } from './fixtures';
 import { showRecentKind } from './xtream-collection-helpers';
-import { configureLiveFormat } from './xtream-live-format.fixture';
 import {
     addXtreamPortal,
     DEFAULT_USERNAME,
@@ -891,10 +890,9 @@ test('@xtream @collections cold shared live playback records the selected favori
     page,
 }) => {
     test.setTimeout(60_000);
-    await configureLiveFormat(page, 'html5', 'ts');
     await addXtreamPortal(page, {
         name: 'Shared Live Identity Portal',
-        username: 'live-fallback',
+        username: 'ts.live-fallback',
         password: 'live-fallback',
     });
     const rawId = new URL(page.url()).pathname

@@ -23,6 +23,7 @@ import {
     type CategoryListRequest,
     categoryListRequest,
     EveryXtreamCategoryService,
+    phoneListRequest,
 } from '../every-xtream-category.service';
 import { hiddenFrenchCategories } from './french-hidden-categories';
 
@@ -37,8 +38,8 @@ const FAILURE_MS = 3000;
  * "Show French content only" on and every French category of Films or Séries
  * hidden, the column says so at its top — « Tes 16 catégories en français
  * sont cachées » — with one button that shows them again, undoable. Nothing
- * changes without his click. An Xtream account on the desktop only: the
- * visibility lives in its SQLite catalog.
+ * changes without his click. An Xtream account only: the visibility lives in
+ * the PC's base, or in the lists a phone keeps or its PC lends it (4.64).
  */
 @Component({
     selector: 'app-context-french-hidden-notice',
@@ -46,6 +47,10 @@ const FAILURE_MS = 3000;
     templateUrl: './context-french-hidden-notice.component.html',
     styleUrl: './context-french-hidden-notice.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
+    host: {
+        '[class.is-on-page]': 'page()',
+        '[class.is-silent]': 'count() === 0',
+    },
 })
 export class ContextFrenchHiddenNoticeComponent {
     private readonly xtreamStore = inject(XtreamStore);
@@ -63,23 +68,33 @@ export class ContextFrenchHiddenNoticeComponent {
     readonly provider = input.required<string>();
     readonly playlistId = input.required<string>();
     readonly section = input.required<string>();
+    /**
+     * Lent to Films' page, under its pills: a phone held upright does not
+     * show the column (4.64).
+     */
+    readonly page = input(false);
 
     /** "Show French content only", on unless Hugo turned it off. */
     private readonly frenchOnly = computed(
-        () =>
-            this.runtime.supportsXtreamSqliteDataSource &&
-            this.settingsStore.showFrenchContentOnly?.() !== false
+        () => this.settingsStore.showFrenchContentOnly?.() !== false
     );
 
     /** Films' or Séries' list of an Xtream account, French only on. */
-    private readonly request = computed(() =>
-        this.section() === 'live' ||
-        this.provider() !== 'xtreams' ||
-        !this.dataSource ||
-        !this.frenchOnly()
-            ? null
-            : categoryListRequest(this.playlistId(), this.section())
-    );
+    private readonly request = computed(() => {
+        const request =
+            this.section() === 'live' ||
+            this.provider() !== 'xtreams' ||
+            !this.dataSource ||
+            !this.frenchOnly()
+                ? null
+                : categoryListRequest(this.playlistId(), this.section());
+        if (!request || this.runtime.supportsXtreamSqliteDataSource) {
+            return request;
+        }
+        return this.dataSource?.pcCategoryLists
+            ? phoneListRequest(request)
+            : null;
+    });
 
     /** Every French category of the list, when all of them are hidden. */
     readonly hidden = computed(() => {
@@ -148,12 +163,7 @@ export class ContextFrenchHiddenNoticeComponent {
         this.saving.set(true);
         let saved: boolean;
         try {
-            saved =
-                (await this.dbService.updateCategoryVisibility(
-                    [...ids],
-                    hidden,
-                    true
-                )) === true;
+            saved = (await this.save(request, ids, hidden)) === true;
         } catch {
             saved = false;
         } finally {
@@ -172,5 +182,28 @@ export class ContextFrenchHiddenNoticeComponent {
             void this.xtreamStore.reloadCategories();
         }
         return true;
+    }
+
+    /**
+     * On a phone, as its dialog does, but for the foreign ones shown by hand,
+     * not said: they stay as they are.
+     */
+    private async save(
+        { playlistId, type, phoneLists }: CategoryListRequest,
+        ids: readonly number[],
+        hidden: boolean
+    ): Promise<boolean | undefined> {
+        if (!phoneLists) {
+            return this.dbService.updateCategoryVisibility(
+                [...ids],
+                hidden,
+                true
+            );
+        }
+        const lists = await this.dataSource?.pcCategoryLists?.();
+        return lists?.save(playlistId, type, {
+            hide: hidden ? ids : [],
+            show: hidden ? [] : ids,
+        });
     }
 }

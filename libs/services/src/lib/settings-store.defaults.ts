@@ -9,6 +9,7 @@ import {
     normalizeDashboardRailOrder,
     normalizeDashboardRailsSettings,
     normalizeEpgOffsetMinutes,
+    normalizePhoneUpdatePeriod,
     normalizePreferredTrackLanguage,
     normalizeStartPictureFormat,
     normalizeStartupWindowMode,
@@ -16,7 +17,6 @@ import {
     Settings,
     type StartPictureFormat,
     StartupBehavior,
-    StreamFormat,
     VideoPlayer,
 } from '@iptvnator/shared/interfaces';
 import {
@@ -29,7 +29,6 @@ export const DEFAULT_SETTINGS = {
     // C316 b: the HTML5 player, the only one the sound relay serves.
     player: VideoPlayer.Html5Player,
     webPlayerSharedControls: true,
-    detailTrailerBackdrop: false,
     seriesAutoplay: true,
     playerUpNextRail: true,
     playerUpNextCard: true,
@@ -43,7 +42,6 @@ export const DEFAULT_SETTINGS = {
     seriesPictureFormat: 'no',
     channelPictureFormat: 'no',
     m3uVodDetails: true,
-    streamFormat: StreamFormat.AutoStreamFormat,
     // Choice C33 A (Hugo, 16 Nov 2026): Aurora opens in French.
     language: DEFAULT_APP_LANGUAGE,
     showCaptions: false,
@@ -57,11 +55,12 @@ export const DEFAULT_SETTINGS = {
     epgEnabled: true,
     epgUrl: [],
     downloadFolder: '',
-    portalConnectivityGuard: true,
     waitDuringGames: true,
     showFrenchContentOnly: true,
     // « Nouveautés » (C369 1 d): the hour, today's rhythm while in use.
     xtreamUpdatePeriod: '1h',
+    // The phone app's own (4.43): once a day, 83 MB each time.
+    phoneUpdatePeriod: '24h',
     showLiveSectionTitles: false,
     // Idea 44: a channel's HD, FHD, 4K and HEVC on one line of Direct.
     oneLinePerChannel: true,
@@ -122,14 +121,17 @@ export function retireRemovedPlayer(patch: { player?: unknown }): boolean {
  * everywhere. Shown only with MPV or VLC, it still acted with HTML5, and a
  * profile that had turned it on could no longer turn it off. The theme left
  * too (Aurora alone, C99 A, Hugo, 20 Nov 2026 at 20:49), and the blurred fill
- * behind the player (C181 a, 29 Nov 2026): nothing chose them any more. A
- * value saved before — on this PC, in a restore or a backup file — is dropped
- * there.
+ * behind the player (C181 a, 29 Nov 2026): nothing chose them any more. Nor
+ * are the pause of a portal that does not answer, always on, and the format
+ * of a channel, always « auto » (Hugo, 30 Dec 2026, #3332). A value saved before — on this PC, in a restore
+ * or a backup file — is dropped there.
  */
 const RETIRED_SETTINGS: readonly string[] = [
     'openStreamOnDoubleClick',
     'theme',
     'playerAmbientMode',
+    'portalConnectivityGuard',
+    'streamFormat',
 ];
 
 export function dropRetiredSettings(patch: object): void {
@@ -238,6 +240,13 @@ export function normalizeSettingsPatch(
                   ),
               }
             : {}),
+        ...('phoneUpdatePeriod' in settings
+            ? {
+                  phoneUpdatePeriod: normalizePhoneUpdatePeriod(
+                      settings.phoneUpdatePeriod
+                  ),
+              }
+            : {}),
         ...('barOrder' in settings
             ? { barOrder: normalizeBarOrder(settings.barOrder) }
             : {}),
@@ -297,7 +306,6 @@ type SettingsSnapshot = {
 };
 
 const nullishDefaults = [
-    'detailTrailerBackdrop',
     'playerUpNextRail',
     'playerUpNextCard',
     'fullscreenChannelPanel',
@@ -334,6 +342,9 @@ export function snapshotSettings(current: Settings) {
             ),
             xtreamUpdatePeriod: normalizeXtreamUpdatePeriod(
                 current.xtreamUpdatePeriod
+            ),
+            phoneUpdatePeriod: normalizePhoneUpdatePeriod(
+                current.phoneUpdatePeriod
             ),
             epgOffsetMinutes: normalizeEpgOffsetMinutes(
                 current.epgOffsetMinutes

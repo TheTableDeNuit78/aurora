@@ -1,5 +1,5 @@
 import { captureHistoryOwner } from '@iptvnator/services/history-events';
-import { sourceConnection } from '@iptvnator/services/source-sync/connection';
+import { sourceProfileId } from '@iptvnator/services/source-sync/connection';
 import { normalizeContentMetadataPatch } from '@iptvnator/shared/interfaces';
 import { inject, Injector, signal } from '@angular/core';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
@@ -105,9 +105,9 @@ async function saveWithoutListRefresh(
           })
         : null;
     const current = captureHistoryOwner(
-        sourceConnection()?.instanceId,
+        sourceProfileId(),
         playlistId,
-        () => sourceConnection()?.instanceId
+        sourceProfileId
     );
     const row = [id, playlistId, contentType] as const;
     const exact = !keysByXtreamId && identity ? [identity] : [];
@@ -127,8 +127,20 @@ async function saveWithoutListRefresh(
     }
 }
 
+/** What the history keeps of the title on a sheet, played here or in another player. */
+export function xtreamSeen(
+    info: Parameters<typeof xtreamPlayedDetail>[0],
+    fallbackTitle?: string,
+    fallbackPoster?: string | null
+): Pick<XtreamRecentItemRequest, 'backdropUrl' | 'playedContent'> {
+    return {
+        backdropUrl: info?.backdrop_path?.[0],
+        playedContent: xtreamPlayedDetail(info, fallbackTitle, fallbackPoster),
+    };
+}
+
 /** Capture displayed detail metadata before playback confirmation or navigation. */
-export function xtreamPlayedDetail(
+function xtreamPlayedDetail(
     info:
         | (XtreamDetailMetadataSource & {
               name?: string;

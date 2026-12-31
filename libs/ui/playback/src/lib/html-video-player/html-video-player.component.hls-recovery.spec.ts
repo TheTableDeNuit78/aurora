@@ -5,6 +5,7 @@ import {
     type HlsConfig,
 } from 'hls.js';
 import { LONG_PAUSE_MS } from '../web-video-support/long-pause';
+import { readAudioRelayBridge } from './html-video-audio-relay-bridge';
 import {
     AAC,
     DVB_EAC3,
@@ -739,14 +740,21 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
 
     // DEFAUT-CHAINE-SON-AC3-PAR-LA-LISTE-F7: hls.js leaves Dolby out.
     describe('a channel whose first piece names its sound', () => {
+        /** Who plays what hls.js leaves out: the PC's relay, or Android. */
+        type Heard = 'relay' | 'phone' | 'nobody';
+        const page = globalThis as { AuroraPhone?: unknown };
         const bridge = Object.getOwnPropertyDescriptor(window, 'electron');
 
         afterEach(() => {
             if (bridge) Object.defineProperty(window, 'electron', bridge);
             else Reflect.deleteProperty(window, 'electron');
+            delete page.AuroraPhone;
         });
 
-        function plays(relay = true) {
+        function plays(by: Heard = 'relay') {
+            const relay = by === 'relay';
+            if (by === 'phone')
+                page.AuroraPhone = { tell: jest.fn(), player: true };
             Object.defineProperty(window, 'electron', {
                 configurable: true,
                 value: relay
@@ -758,13 +766,19 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
                     : undefined,
             });
             const played = playLive();
+            // The only box Android's picture shows through (4.19).
+            played.fixture.nativeElement.classList.add('player-shell--phone');
             const playTs = jest.fn();
             played.fixture.componentRef.setInput('playTs', playTs);
             return { ...played, playTs };
         }
 
         /** Its first bytes come to hls.js, by the loader it was given. */
-        function comes(hls: MockHls, sound: TableStream): void {
+        function comes(
+            hls: MockHls,
+            sound: TableStream,
+            picture: TableStream = H264
+        ): void {
             const { fLoader: Pieces } = hls.config as HlsConfig;
             const load = jest.fn();
             const inner = function () {
@@ -779,27 +793,49 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
                 {} as never,
                 callbacks
             );
-            const { buffer } = piece(H264, sound);
+            const { buffer } = piece(picture, sound);
             load.mock.lastCall?.[2].onProgress({}, context, buffer, null);
             expect(onProgress).toHaveBeenCalledTimes(1);
         }
 
-        it.each([
-            ['a European E-AC-3', DVB_EAC3, true, true],
-            ['a European E-AC-3', DVB_EAC3, false, false],
+        it.each<[string, Heard, TableStream, boolean]>([
+            ['a European E-AC-3', 'relay', DVB_EAC3, true],
+            // The phone app has no relay, but Android's player (4.24).
+            ['a European E-AC-3', 'phone', DVB_EAC3, true],
+            ['a European E-AC-3', 'nobody', DVB_EAC3, false],
             // Black by its list: its TS shows its picture at least.
-            ['E-AC-3', EAC3, false, true],
+            ['E-AC-3', 'nobody', EAC3, true],
             // mpegts.js plays it: no relay needed.
-            ['LATM', LATM, false, true],
-            ['AAC', AAC, true, false],
-        ])(
-            '%s asks for its TS (a relay here: %#)',
-            (_, sound, relay, asked) => {
-                const { hls, playTs } = plays(relay);
-                comes(hls, sound);
-                expect(playTs).toHaveBeenCalledTimes(asked ? 1 : 0);
-            }
-        );
+            ['LATM', 'nobody', LATM, true],
+            ['AAC', 'relay', AAC, false],
+        ])('%s asks for its TS (heard by: %s)', (_, by, sound, asked) => {
+            const { hls, playTs } = plays(by);
+            comes(hls, sound);
+            expect(playTs).toHaveBeenCalledTimes(asked ? 1 : 0);
+        });
+
+        // DEFAUT-CHAINE-ENTRELACEE-MUETTE-F6: hls.js leaves an MPEG-2 picture
+        // out without a word: black for ever, its sound alone.
+        it.each([
+            ['goes to its TS, its picture in MPEG-2', true],
+            ['says it cannot be read, in MPEG-2 without a TS', false],
+        ])('%s (whatever its sound)', (_what, hasTs) => {
+            const { hls, issues, playTs } = plays();
+            playTs.mockReturnValue(hasTs);
+            comes(hls, AAC, [0x02]);
+            expect(playTs.mock.calls).toEqual([
+                [expect.objectContaining({ black: true, oldPicture: true })],
+            ]);
+            // hls.js still reads the piece that told it.
+            expect(issues).toEqual([]);
+            jest.advanceTimersByTime(60_000);
+            expect(hls.destroy).toHaveBeenCalledTimes(hasTs ? 0 : 1);
+            expect(issues).toEqual(
+                hasTs
+                    ? []
+                    : [expect.objectContaining({ code: 'media-decode-error' })]
+            );
+        });
 
         it('never of a channel he left, nor of a film', () => {
             const { component, fixture, hls, playTs } = plays();
@@ -815,6 +851,36 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
             component.playChannel(TEST_CHANNEL);
             const film = hlsInstances[hlsInstances.length - 1];
             expect(film.config).not.toHaveProperty('fLoader');
+        });
+
+        // A relay closed holds the account's one place until its ffmpeg is
+        // over; a list takes none.
+        it('after one read by its relay, asks for its list at once, for its pieces once that relay is over', async () => {
+            const { component } = plays();
+            let over!: () => void;
+            const closed = new Promise<void>((resolve) => (over = resolve));
+            Object.assign((window as { electron?: object }).electron ?? {}, {
+                closeAudioRelay: () => closed,
+            });
+            void readAudioRelayBridge()?.closeAudioRelay('tok');
+            for (const name of ['passed', 'next'])
+                component.playChannel({
+                    ...TEST_CHANNEL,
+                    url: `https://example.test/live/${name}.m3u8`,
+                });
+            const [, passed, next] = hlsInstances;
+            const config = next.config as HlsConfig;
+            await jest.advanceTimersByTimeAsync(10);
+            expect(next.loadSource).toHaveBeenCalledTimes(1);
+            expect(config.autoStartLoad).toBe(false);
+            expect(next.startLoad).not.toHaveBeenCalled();
+
+            over();
+            await jest.advanceTimersByTimeAsync(0);
+            expect(next.startLoad).toHaveBeenCalledTimes(1);
+            expect(passed.startLoad).not.toHaveBeenCalled();
+            // Cut, its list is loaded again: it starts by itself.
+            expect(config.autoStartLoad).toBe(true);
         });
     });
 

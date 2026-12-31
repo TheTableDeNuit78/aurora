@@ -1,5 +1,5 @@
 // La 4, 22 déc. 2026, 20:08 — la suite « vu » de measure-fiches.cjs (FICHES_SUITE=vu) : les gestes que mes tâches de la série 5 changent et que
-// personne ne mesure. À PART, pour que les 33 gestes d'une fiche restent les mêmes d'un exe à l'autre.
+// personne ne mesure. À PART, pour que les 31 gestes d'une fiche restent les mêmes d'un exe à l'autre.
 //   24  « Marquer comme vu » et « Retirer » d'une carte de « Reprendre »      5-ACCUEIL-VU-AU-CLIC-F4, 5-ACCUEIL-RETIRER-UNE-CARTE-AU-CLIC-F4
 //   42  « Copier le lien » d'une carte de Films                               5-FILMS-COPIER-LIEN-DEJA-SU-F4
 //   56  « Vu » d'un épisode et d'une saison, 58 d'une série entière           5-VU-AU-CLIC-F4

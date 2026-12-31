@@ -16,9 +16,10 @@ import fr.aurora.telephone.R;
 import fr.aurora.telephone.ShellApp;
 
 /**
- * The small window over the other apps (APK-MOBILE.md, 3.12): by its button in the player, or by itself
- * when the user goes home while a video plays, never in pause. Android shrinks the whole app: the page
- * then shows its video alone (phone.js). Its buttons are those of {@link MediaButtons}.
+ * The small window over the other apps (APK-MOBILE.md, 3.12 and 4.27): by its button in the player, or by itself
+ * when the user leaves with a video there, in pause too (Hugo, 23 Dec 2026): not one a call paused, nor one that
+ * is over. Android shrinks the whole app: the page then shows its video alone (phone.js). Its buttons are those
+ * of {@link MediaButtons}.
  */
 final class SmallWindow extends PhonePart {
     /** Android refuses a shape past 2.39 to 1, lying or standing; a wider film keeps its black bars. */
@@ -26,10 +27,9 @@ final class SmallWindow extends PhonePart {
 
     private Prefs prefs;
     private boolean able;
-    /** The player's video: { width, height } of its picture, { x, y, w, h } of its place, and playing. */
+    /** The player's video: { width, height } of its picture, { x, y, w, h } of its place, playing, and ended. */
     private Map<?, ?> video;
-    /** « Pause » was pressed, the page has not said more yet: left meanwhile, no window opens in pause. */
-    private boolean pausing;
+    private boolean call;
 
     SmallWindow(MainActivity app) {
         super(app);
@@ -48,11 +48,14 @@ final class SmallWindow extends PhonePart {
         switch (order) {
             case "video":
                 video = said instanceof Map ? (Map<?, ?>) said : null;
-                pausing = false;
                 follow();
                 return true;
             case "smallWindow":
                 open();
+                return true;
+            case "smallWindowEmpty":
+                // As if the user had put it away: the app stays, out of sight.
+                if (app.isInPictureInPictureMode()) app.moveTaskToBack(true);
                 return true;
             case "smallWindowAuto":
                 prefs.setSmallWindowAuto(Boolean.TRUE.equals(said));
@@ -73,15 +76,15 @@ final class SmallWindow extends PhonePart {
         forget();
     }
 
+    /** Answered, it takes the screen: the film it paused does not come over it. */
     @Override
-    void onPausePressed() {
-        pausing = true;
+    void onCall(boolean on) {
+        call = on;
         follow();
     }
 
     private void forget() {
         video = null;
-        pausing = false;
         follow();
     }
 
@@ -113,8 +116,7 @@ final class SmallWindow extends PhonePart {
     private PictureInPictureParams params() {
         PictureInPictureParams.Builder params = new PictureInPictureParams.Builder()
             .setSeamlessResizeEnabled(true)
-            .setAutoEnterEnabled(video != null && !pausing && Boolean.TRUE.equals(video.get("playing"))
-                && prefs.smallWindowAuto());
+            .setAutoEnterEnabled(video != null && prefs.smallWindowAuto() && (is("playing") || !call && !is("ended")));
         if (video == null) return params.build();
         double shape = said("width") / Math.max(1, said("height"));
         shape = Math.max(1 / WIDEST, Math.min(WIDEST, shape));
@@ -132,6 +134,10 @@ final class SmallWindow extends PhonePart {
         int left = page[0] + (int) Math.round(said("x") * scale);
         int top = page[1] + (int) Math.round(said("y") * scale);
         return new Rect(left, top, left + (int) Math.round(said("w") * scale), top + (int) Math.round(said("h") * scale));
+    }
+
+    private boolean is(String name) {
+        return Boolean.TRUE.equals(video.get(name));
     }
 
     private double said(String name) {

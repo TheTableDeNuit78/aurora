@@ -696,7 +696,8 @@ export class ElectronService extends DataService {
             // phone (`pwa-xtream-request.ts`). Not for a probe or a
             // connection test: they may ask another source's provider.
             this.failureToasts?.dismissPassingFailureToast(this.snackBar);
-            window.postMessage(result);
+            // Its caller alone has it: posted to the window too, a whole
+            // catalogue was copied at one go, for nobody.
             return result;
         } catch (error: unknown) {
             if (payload.probe) throw error;
@@ -723,12 +724,7 @@ export class ElectronService extends DataService {
 
             // Only show snackbar for user-triggered Xtream requests
             if (!isSilentAction) {
-                await this.openRequestFailureToast(normalizedMessage, () =>
-                    this.translateService.instant(
-                        'PORTALS.REQUEST_ERRORS.XTREAM',
-                        { message: normalizedMessage }
-                    )
-                );
+                await this.sayXtreamFailure(error);
             }
 
             return {
@@ -739,6 +735,15 @@ export class ElectronService extends DataService {
                 message: normalizedMessage,
             };
         }
+    }
+
+    override sayXtreamFailure(failure: unknown): Promise<void> {
+        const message = this.getReadableXtreamErrorMessage(failure);
+        return this.openRequestFailureToast(message, () =>
+            this.translateService.instant('PORTALS.REQUEST_ERRORS.XTREAM', {
+                message,
+            })
+        );
     }
 
     /**

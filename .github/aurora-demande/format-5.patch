@@ -1,0 +1,12 @@
+diff --git a/libs/services/src/lib/settings-store.defaults.ts b/libs/services/src/lib/settings-store.defaults.ts
+index 47d5615dd..327d66d8f 100644
+--- a/libs/services/src/lib/settings-store.defaults.ts
++++ b/libs/services/src/lib/settings-store.defaults.ts
+@@ -130,7 +130,6 @@ const RETIRED_SETTINGS: readonly string[] = [
+     'openStreamOnDoubleClick',
+     'theme',
+     'playerAmbientMode',
+-    'portalConnectivityGuard',
+     'streamFormat',
+ ];
+ 

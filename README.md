@@ -42,3 +42,6 @@ dans [mobile-shell](mobile-shell/README.md).
 Aurora est construite sur le code d'[IPTVnator](https://github.com/4gray/iptvnator),
 de 4gray, sous [licence MIT](LICENSE.md). Le nom et le logo d'IPTVnator ne sont pas
 compris dans cette licence : Aurora a les siens ([TRADEMARK.md](TRADEMARK.md)).
+
+Les fiches des films et des séries viennent de [TMDB](https://www.themoviedb.org), et
+leurs plateformes (Netflix, Disney+…) de [JustWatch](https://www.justwatch.com), par TMDB.

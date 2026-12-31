@@ -194,7 +194,7 @@ test.beforeEach(async ({ page, request }) => {
         `${MOCK_SERVER}/reset?username=${COMPTE.username}&password=${COMPTE.password}`
     );
     // Les affiches et TMDB viennent d'internet : coupés, la photo ne dépend ni du réseau ni du jour.
-    await page.route('https://**', (route) => route.abort());
+    await page.route(/^https:\/\//, (route) => route.abort());
     await configureMockProviderBackend(page);
     await page.goto('/');
     await interceptXtreamRequests(page);

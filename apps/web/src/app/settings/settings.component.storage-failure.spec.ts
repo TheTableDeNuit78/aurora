@@ -212,7 +212,7 @@ describe('SettingsComponent storage failures', () => {
         jest.spyOn(component.epg, 'fetchConfiguredEpg').mockImplementation();
         component.form.setEpgUrls(['removed-source']);
         component.form.removeEpgSource(0);
-        component.settingsForm.patchValue({ portalConnectivityGuard: false });
+        component.settingsForm.patchValue({ waitDuringGames: false });
         settingsStore.updateSettings
             .mockRejectedValueOnce(new EpgSourceReconciliationError())
             .mockResolvedValue(undefined);
@@ -221,7 +221,7 @@ describe('SettingsComponent storage failures', () => {
         expect(component.form.epgUrl.dirty).toBe(true);
         expect(window.electron.updateSettings).toHaveBeenCalledWith(
             expect.objectContaining({
-                portalConnectivityGuard: false,
+                waitDuringGames: false,
                 epgUrl: [],
             })
         );

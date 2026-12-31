@@ -1,21 +1,1910 @@
-diff --git a/apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts b/apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts
-index 971ac5ba8..3d490d8ba 100644
---- a/apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts
-@@ -210,14 +210,10 @@ function lignesFrancaises(element: HTMLVideoElement): string[] {
- }
+diff --git a/apps/electron-backend-e2e/src/aurora-catalog-hide-title.e2e.ts b/apps/electron-backend-e2e/src/aurora-catalog-hide-title.e2e.ts
+index 376e10cb2..70604ac36 100644
+--- a/apps/electron-backend-e2e/src/aurora-catalog-hide-title.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-catalog-hide-title.e2e.ts
+@@ -14,6 +14,7 @@ import {
+ import { readVisibleSidebarCategories } from './sidebar-categories.e2e-support';
+ import { openActiveAccount } from './support/open-active-account';
+ import {
++    configureLiveFormat,
+     expectLiveFormatPlaying,
+     liveChannels,
+ } from './xtream-live-format.fixture';
+@@ -351,8 +352,9 @@ test.describe('Aurora: « Masquer cette chaîne » in Direct', () => {
+         try {
+             await page.setViewportSize({ width: 1600, height: 900 });
+             // The built-in player reads the provider's MPEG-TS itself.
++            await configureLiveFormat(page, 'html5', 'ts');
+             await addXtreamPortal(page, {
+-                username: 'ts.jumelles',
++                username: 'jumelles',
+                 password: 'jumelles',
+             });
+             await waitForXtreamWorkspaceReady(page);
+diff --git a/apps/electron-backend-e2e/src/aurora-download-pause-playback.e2e.ts b/apps/electron-backend-e2e/src/aurora-download-pause-playback.e2e.ts
+index 452045962..52096ff0a 100644
+--- a/apps/electron-backend-e2e/src/aurora-download-pause-playback.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-download-pause-playback.e2e.ts
+@@ -22,7 +22,10 @@ import { passTime } from './support/fake-time';
+ import { enterAccount } from './support/open-active-account';
+ import { startSlowXtreamPortal } from './support/slow-xtream-portal';
+ import { openBarTab, openDownloads } from './workspace-bar.helpers';
+-import { liveChannels } from './xtream-live-format.fixture';
++import {
++    configureLiveFormat,
++    liveChannels,
++} from './xtream-live-format.fixture';
  
- /** Touche un bouton des commandes, montrées d'un toucher sur l'image (loin
-- * du milieu, où se tient le bouton lecture) si elles sont cachées. Cachées,
-- * elles sont transparentes : `isVisible` les dit encore là, et le bouton ne
-- * se touchait plus jamais (à deux essais à la fois, une fois sur trois). */
-+ * du milieu, où se tient le bouton lecture) si elles sont cachées. */
- async function toucherCommande(page: Page, bouton: Locator): Promise<void> {
--    const barre = page.locator('.player-controls__bar');
-     await expect(async () => {
--        const classes = (await barre.getAttribute('class')) ?? '';
--        if (!classes.includes('player-controls__bar--visible')) {
-+        if (!(await bouton.isVisible())) {
-             const b = await video(page).boundingBox();
-             if (b)
-                 await page.touchscreen.tap(
+ // The phone server's fixed port: never two such e2e at once (e2e-locks.ts).
+ test.describe.configure({ lock: HOSTED_SERVER_PORT_LOCK });
+@@ -160,6 +163,7 @@ test('@downloads @electron on a one-place plan, a channel, then the phone readin
+     const origin = `http://127.0.0.1:${HOSTED_SERVER_PORT}`;
+     try {
+         const page = app.mainWindow;
++        await configureLiveFormat(page, 'html5');
+         const id = await downloadFromOnePlace(
+             app,
+             dataDir,
+diff --git a/apps/electron-backend-e2e/src/aurora-live-account-in-use.e2e.ts b/apps/electron-backend-e2e/src/aurora-live-account-in-use.e2e.ts
+index 123846948..29eec24ec 100644
+--- a/apps/electron-backend-e2e/src/aurora-live-account-in-use.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-live-account-in-use.e2e.ts
+@@ -14,6 +14,7 @@ import {
+     expectRendererReloadedOnRoute,
+     reloadFromRenderer,
+ } from './renderer-reload.support';
++import { configureLiveFormat } from './xtream-live-format.fixture';
+ 
+ // ---------------------------------------------------------------------------
+ // C179 (Hugo, 29 Nov 2026 at 02:27: « s'il y a déjà une personne dessus,
+@@ -61,9 +62,8 @@ async function openDirect(
+     format: 'ts' | 'm3u8'
+ ): Promise<void> {
+     await page.setViewportSize({ width: 1600, height: 900 });
+-    // An account that gives its channels in `.ts` alone, or in lists too.
+-    const username = format === 'ts' ? `ts.${account}` : account;
+-    await addXtreamPortal(page, { username, password: account });
++    await configureLiveFormat(page, 'html5', format);
++    await addXtreamPortal(page, { username: account, password: account });
+     await waitForXtreamWorkspaceReady(page);
+     await page.getByTestId('bar-tab-live').click();
+     await expect(rootTiles(page).first()).toBeVisible({ timeout: 60_000 });
+diff --git a/apps/electron-backend-e2e/src/aurora-live-back.e2e.ts b/apps/electron-backend-e2e/src/aurora-live-back.e2e.ts
+index 65a75f382..2d5c56ec7 100644
+--- a/apps/electron-backend-e2e/src/aurora-live-back.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-live-back.e2e.ts
+@@ -9,7 +9,10 @@ import {
+     waitForXtreamWorkspaceReady,
+ } from './electron-test-fixtures';
+ import { readVisibleSidebarCategories } from './sidebar-categories.e2e-support';
+-import { expectLiveFormatPlaying } from './xtream-live-format.fixture';
++import {
++    configureLiveFormat,
++    expectLiveFormatPlaying,
++} from './xtream-live-format.fixture';
+ 
+ // ---------------------------------------------------------------------------
+ // S2-3a (Hugo, 28 Nov 2026 at 20:32: « quand je suis dans le direct, je
+@@ -206,9 +209,10 @@ test.describe('Aurora: « précédent » takes one step at a time (S2-3a)', () =
+             await page.setViewportSize({ width: 1600, height: 900 });
+             const cdp = await app.electronApp.context().newCDPSession(page);
+             // The built-in player: Direct plays the channel itself.
++            await configureLiveFormat(page, 'html5', 'ts');
+             // Its channels loop a real MPEG-TS clip, so one really plays.
+             await addXtreamPortal(page, {
+-                username: 'ts.enregistre',
++                username: 'enregistre',
+                 password: 'enregistre',
+             });
+             await waitForXtreamWorkspaceReady(page);
+diff --git a/apps/electron-backend-e2e/src/aurora-live-dead-twins.e2e.ts b/apps/electron-backend-e2e/src/aurora-live-dead-twins.e2e.ts
+index c472b2a7c..c993b03a6 100644
+--- a/apps/electron-backend-e2e/src/aurora-live-dead-twins.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-live-dead-twins.e2e.ts
+@@ -10,7 +10,10 @@ import {
+     xtreamMockServer,
+ } from './electron-test-fixtures';
+ import { streamsAsked } from './support/streams-asked';
+-import { expectLiveFormatPlaying } from './xtream-live-format.fixture';
++import {
++    configureLiveFormat,
++    expectLiveFormatPlaying,
++} from './xtream-live-format.fixture';
+ 
+ // ---------------------------------------------------------------------------
+ // 3R-JUMELLES-MORTES-WARN (the 5th window, 5 Dec 2026): « FR: SOCCER PPV
+@@ -86,6 +89,7 @@ test.describe('Aurora: a channel whose versions all send nothing (3R-JUMELLES-MO
+             // The built-in player, its format left on « auto », as Hugo's:
+             // the `.m3u8` first, whose empty 200 the player reads as a
+             // failure « HTTP 200 » — its server answered (3R-WARN-DES-ECHEC).
++            await configureLiveFormat(page, 'html5');
+             await addXtreamPortal(page, {
+                 username: 'mortes',
+                 password: 'mortes',
+@@ -157,6 +161,7 @@ test.describe('Aurora: a channel that keeps the player waiting (DEFAUT-CHAINE-MU
+         try {
+             await page.setViewportSize({ width: 1600, height: 900 });
+             // « auto », as Hugo's: the `.m3u8` first, the `.ts` once refused.
++            await configureLiveFormat(page, 'html5');
+             await addXtreamPortal(page, {
+                 username: 'muettes',
+                 password: 'muettes',
+diff --git a/apps/electron-backend-e2e/src/aurora-live-french-guide.e2e.ts b/apps/electron-backend-e2e/src/aurora-live-french-guide.e2e.ts
+index 93b068b21..63257ec3f 100644
+--- a/apps/electron-backend-e2e/src/aurora-live-french-guide.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-live-french-guide.e2e.ts
+@@ -9,7 +9,10 @@ import {
+     waitForXtreamWorkspaceReady,
+ } from './electron-test-fixtures';
+ import { streamsAsked } from './support/streams-asked';
+-import { expectLiveFormatPlaying } from './xtream-live-format.fixture';
++import {
++    configureLiveFormat,
++    expectLiveFormatPlaying,
++} from './xtream-live-format.fixture';
+ 
+ // ---------------------------------------------------------------------------
+ // C330 b (Hugo, 3 Dec 2026 at 20:06: « B »): a channel of a French-speaking
+@@ -36,8 +39,9 @@ test.describe('Aurora: a Belgian channel plays France’s on its guide (C330 b)'
+         const page = app.mainWindow;
+         try {
+             await page.setViewportSize({ width: 1600, height: 900 });
++            await configureLiveFormat(page, 'html5', 'ts');
+             await addXtreamPortal(page, {
+-                username: 'ts.guide-fr',
++                username: 'guide-fr',
+                 password: 'guide-fr',
+             });
+             await waitForXtreamWorkspaceReady(page);
+diff --git a/apps/electron-backend-e2e/src/aurora-live-held-place.e2e.ts b/apps/electron-backend-e2e/src/aurora-live-held-place.e2e.ts
+index 3ca1b27ee..bfb8f5988 100644
+--- a/apps/electron-backend-e2e/src/aurora-live-held-place.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-live-held-place.e2e.ts
+@@ -7,6 +7,7 @@ import {
+     test,
+     waitForXtreamWorkspaceReady,
+ } from './electron-test-fixtures';
++import { configureLiveFormat } from './xtream-live-format.fixture';
+ 
+ // ---------------------------------------------------------------------------
+ // 3R-C361A-E2E-PLACE-GARDEE: on Hugo's account of one place, a dead channel
+@@ -42,6 +43,7 @@ test.describe('Aurora: a dead channel whose provider keeps the only place a whil
+             // format left on « auto », as Hugo's: the `.m3u8` first, whose
+             // empty 200 the player reads as a failure « HTTP 200 » (his exe,
+             // `b-lecteur.png`) — a `.ts` read as nothing is another failure.
++            await configureLiveFormat(page, 'html5');
+             await addXtreamPortal(page, {
+                 username: 'garde',
+                 password: 'garde',
+diff --git a/apps/electron-backend-e2e/src/aurora-live-playing-speed.e2e.ts b/apps/electron-backend-e2e/src/aurora-live-playing-speed.e2e.ts
+index 87ff84b8f..084fd6b7e 100644
+--- a/apps/electron-backend-e2e/src/aurora-live-playing-speed.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-live-playing-speed.e2e.ts
+@@ -30,7 +30,7 @@ import {
+ import { fetchXtreamEpgFixture } from './portal-mock-fixtures';
+ import { readVisibleSidebarCategories } from './sidebar-categories.e2e-support';
+ import {
+-    tsOnly,
++    configureLiveFormat,
+     expectLiveFormatPlaying,
+     liveChannels,
+ } from './xtream-live-format.fixture';
+@@ -156,7 +156,8 @@ test.describe('Aurora: Direct while a channel plays, its speed locks (series 5)'
+             const page = app.mainWindow;
+             try {
+                 await page.setViewportSize({ width: 1600, height: 900 });
+-                await addXtreamPortal(page, tsOnly(account));
++                await configureLiveFormat(page, 'html5', 'ts');
++                await addXtreamPortal(page, account);
+                 await waitForXtreamWorkspaceReady(page);
+                 await page.getByTestId('bar-tab-live').click();
+                 await measure(page, async (round) => {
+diff --git a/apps/electron-backend-e2e/src/aurora-live-previous-channel.e2e.ts b/apps/electron-backend-e2e/src/aurora-live-previous-channel.e2e.ts
+index f75f94382..500457cd6 100644
+--- a/apps/electron-backend-e2e/src/aurora-live-previous-channel.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-live-previous-channel.e2e.ts
+@@ -14,6 +14,7 @@ import {
+ import { readVisibleSidebarCategories } from './sidebar-categories.e2e-support';
+ import { expectOverlayContrastOnWhite } from './theme-contrast';
+ import {
++    configureLiveFormat,
+     expectLiveFormatPlaying,
+     liveChannels,
+ } from './xtream-live-format.fixture';
+@@ -114,8 +115,9 @@ test.describe('Aurora: the player of Direct (C151, ideas 34 and 10)', () => {
+         try {
+             await page.setViewportSize({ width: 1600, height: 900 });
+             // Hugo's player, on the provider's own MPEG-TS.
++            await configureLiveFormat(page, 'html5', 'ts');
+             await addXtreamPortal(page, {
+-                username: 'ts.cadres',
++                username: 'cadres',
+                 password: 'cadres',
+             });
+             await waitForXtreamWorkspaceReady(page);
+diff --git a/apps/electron-backend-e2e/src/aurora-live-slow-notice.e2e.ts b/apps/electron-backend-e2e/src/aurora-live-slow-notice.e2e.ts
+index ed5dfa848..ca6fa7e11 100644
+--- a/apps/electron-backend-e2e/src/aurora-live-slow-notice.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-live-slow-notice.e2e.ts
+@@ -11,6 +11,7 @@ import {
+     test,
+     waitForXtreamWorkspaceReady,
+ } from './electron-test-fixtures';
++import { configureLiveFormat } from './xtream-live-format.fixture';
+ 
+ // ---------------------------------------------------------------------------
+ // 3R-DIRECT-ATTENTE-MOT (Hugo, 7 Dec 2026 at 16:17: « defois ile st long le
+@@ -57,6 +58,7 @@ test.describe('Aurora: a word while a channel of Direct is slow to start (3R-DIR
+         try {
+             await page.setViewportSize({ width: 1600, height: 900 });
+             // The built-in player, its format left on « auto », as Hugo's.
++            await configureLiveFormat(page, 'html5');
+             await addXtreamPortal(page, {
+                 username: 'mortes',
+                 password: 'mortes',
+diff --git a/apps/electron-backend-e2e/src/aurora-live-start-over.e2e.ts b/apps/electron-backend-e2e/src/aurora-live-start-over.e2e.ts
+index 183d6a0fb..41e739058 100644
+--- a/apps/electron-backend-e2e/src/aurora-live-start-over.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-live-start-over.e2e.ts
+@@ -13,7 +13,10 @@ import {
+     waitForXtreamWorkspaceReady,
+ } from './electron-test-fixtures';
+ import { fetchXtreamEpgFixture } from './portal-mock-fixtures';
+-import { tsOnly, expectLiveFormatPlaying } from './xtream-live-format.fixture';
++import {
++    configureLiveFormat,
++    expectLiveFormatPlaying,
++} from './xtream-live-format.fixture';
+ 
+ // ---------------------------------------------------------------------------
+ // Idea 17 (CHOISIES.md:80-83; Hugo, 22 Nov 2026 at 14:56, C105, then 15:09
+@@ -51,7 +54,8 @@ test.describe('Aurora: Direct replays the programme on air (idea 17)', () => {
+         try {
+             await page.setViewportSize({ width: 1600, height: 900 });
+             // Hugo's player, on the provider's own MPEG-TS.
+-            await addXtreamPortal(page, tsOnly(credentials));
++            await configureLiveFormat(page, 'html5', 'ts');
++            await addXtreamPortal(page, credentials);
+             await waitForXtreamWorkspaceReady(page);
+ 
+             // The suite runs in English (e2e-english-ui.preload.cjs); Hugo
+diff --git a/apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts b/apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts
+index 747078583..f8eaccd5e 100644
+--- a/apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts
+@@ -11,6 +11,7 @@ import {
+ } from './electron-test-fixtures';
+ import { readVisibleSidebarCategories } from './sidebar-categories.e2e-support';
+ import {
++    configureLiveFormat,
+     expectLiveFormatPlaying,
+     liveChannels,
+ } from './xtream-live-format.fixture';
+@@ -53,7 +54,7 @@ async function providerCategories(page: Page) {
+ 
+ async function openJumelles(page: Page) {
+     await addXtreamPortal(page, {
+-        username: 'ts.jumelles',
++        username: 'jumelles',
+         password: 'jumelles',
+     });
+     await waitForXtreamWorkspaceReady(page);
+@@ -73,6 +74,7 @@ test.describe('Aurora: a channel sent twice under one name (idea 3)', () => {
+         try {
+             await page.setViewportSize({ width: 1600, height: 900 });
+             // The built-in player reads the provider's MPEG-TS itself.
++            await configureLiveFormat(page, 'html5', 'ts');
+             await openJumelles(page);
+ 
+             // Eight rows, five names, four channels: CANAL+ HD and 4K are
+diff --git a/apps/electron-backend-e2e/src/aurora-live-versions.e2e.ts b/apps/electron-backend-e2e/src/aurora-live-versions.e2e.ts
+index 15115946c..27588927b 100644
+--- a/apps/electron-backend-e2e/src/aurora-live-versions.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-live-versions.e2e.ts
+@@ -9,7 +9,10 @@ import {
+     waitForXtreamWorkspaceReady,
+ } from './electron-test-fixtures';
+ import { streamsAsked } from './support/streams-asked';
+-import { expectLiveFormatPlaying } from './xtream-live-format.fixture';
++import {
++    configureLiveFormat,
++    expectLiveFormatPlaying,
++} from './xtream-live-format.fixture';
+ 
+ // ---------------------------------------------------------------------------
+ // C235 b and C236 a (Hugo, 30 Nov 2026 at 17:59, 18:07 and 18:12): one
+@@ -43,8 +46,9 @@ test.describe('Aurora: the versions of a channel that sends nothing (C235 b, C23
+         try {
+             await page.setViewportSize({ width: 1600, height: 900 });
+             // The built-in player reads the provider's MPEG-TS itself.
++            await configureLiveFormat(page, 'html5', 'ts');
+             await addXtreamPortal(page, {
+-                username: 'ts.versions',
++                username: 'versions',
+                 password: 'versions',
+             });
+             await waitForXtreamWorkspaceReady(page);
+diff --git a/apps/electron-backend-e2e/src/aurora-mini-pc.e2e.ts b/apps/electron-backend-e2e/src/aurora-mini-pc.e2e.ts
+index f255cc30d..6ef4a22c0 100644
+--- a/apps/electron-backend-e2e/src/aurora-mini-pc.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-mini-pc.e2e.ts
+@@ -31,7 +31,10 @@ import {
+     showRealWindowState,
+ } from './real-window-state.fixture';
+ import { makeFilmWithSound } from './sound-film.fixture';
+-import { tsOnly, expectLiveFormatPlaying } from './xtream-live-format.fixture';
++import {
++    configureLiveFormat,
++    expectLiveFormatPlaying,
++} from './xtream-live-format.fixture';
+ 
+ // 4b-1 a — the PC's mini-player (notes/maquettes-validees/mini.html, frame 1;
+ // Hugo, 17 Nov 2026 at 13:22: « Idée 2 — Le mini qu'on pose où l'on veut »,
+@@ -628,7 +631,8 @@ test.describe("The PC's mini-player (4b-1)", () => {
+         try {
+             const page = app.mainWindow;
+             await page.setViewportSize({ width: 1600, height: 900 });
+-            await addXtreamPortal(page, tsOnly(LIVE_CREDENTIALS));
++            await configureLiveFormat(page, 'html5', 'ts');
++            await addXtreamPortal(page, LIVE_CREDENTIALS);
+             await waitForXtreamWorkspaceReady(page);
+ 
+             await page.getByTestId('bar-tab-live').click();
+diff --git a/apps/electron-backend-e2e/src/aurora-place-gardee-telephone.e2e.ts b/apps/electron-backend-e2e/src/aurora-place-gardee-telephone.e2e.ts
+index f2fbb2f19..aa04cf603 100644
+--- a/apps/electron-backend-e2e/src/aurora-place-gardee-telephone.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-place-gardee-telephone.e2e.ts
+@@ -20,7 +20,10 @@ import {
+ } from './electron-test-fixtures';
+ import { reloadFromMainProcess } from './renderer-reload.support';
+ import { enterAccount } from './support/open-active-account';
+-import { liveChannels } from './xtream-live-format.fixture';
++import {
++    configureLiveFormat,
++    liveChannels,
++} from './xtream-live-format.fixture';
+ 
+ // The phone server's fixed port: never two such e2e at once (e2e-locks.ts).
+ test.describe.configure({ lock: HOSTED_SERVER_PORT_LOCK });
+@@ -60,6 +63,7 @@ test('@compte-plein @electron the place Hugo’s phone just let go is his: no «
+     const origin = `http://127.0.0.1:${HOSTED_SERVER_PORT}`;
+     try {
+         const page = app.mainWindow;
++        await configureLiveFormat(page, 'html5');
+         await addXtreamPortal(page, ONE_PLACE);
+         await waitForXtreamWorkspaceReady(page);
+ 
+diff --git a/apps/electron-backend-e2e/src/aurora-player-media-keys.e2e.ts b/apps/electron-backend-e2e/src/aurora-player-media-keys.e2e.ts
+index fcdd7ffae..1662c0209 100644
+--- a/apps/electron-backend-e2e/src/aurora-player-media-keys.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-player-media-keys.e2e.ts
+@@ -13,6 +13,7 @@ import { closeDesktopMini } from './playable-stream-fixture';
+ import { readVisibleSidebarCategories } from './sidebar-categories.e2e-support';
+ import { streamsAsked } from './support/streams-asked';
+ import {
++    configureLiveFormat,
+     expectLiveFormatPlaying,
+     liveChannels,
+ } from './xtream-live-format.fixture';
+@@ -125,8 +126,9 @@ test.describe('Aurora: the keyboard media keys drive the player (idea 38)', () =
+         try {
+             await page.setViewportSize({ width: 1600, height: 900 });
+             // Hugo's player, on the provider's own MPEG-TS.
++            await configureLiveFormat(page, 'html5', 'ts');
+             await addXtreamPortal(page, {
+-                username: 'ts.cadres',
++                username: 'cadres',
+                 password: 'cadres',
+             });
+             await waitForXtreamWorkspaceReady(page);
+diff --git a/apps/electron-backend-e2e/src/aurora-player-network-return.e2e.ts b/apps/electron-backend-e2e/src/aurora-player-network-return.e2e.ts
+index 4062e4b3c..31c0ebf9c 100644
+--- a/apps/electron-backend-e2e/src/aurora-player-network-return.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-player-network-return.e2e.ts
+@@ -15,7 +15,10 @@ import {
+     xtreamMockServer,
+ } from './electron-test-fixtures';
+ import { fetchXtreamEpgFixture } from './portal-mock-fixtures';
+-import { tsOnly, expectLiveFormatPlaying } from './xtream-live-format.fixture';
++import {
++    configureLiveFormat,
++    expectLiveFormatPlaying,
++} from './xtream-live-format.fixture';
+ 
+ // ---------------------------------------------------------------------------
+ // Idea 37 (CHOISIES.md:173-176; Hugo, 22 Nov 2026 at 14:56, C105, then 15:09
+@@ -48,7 +51,8 @@ test.describe('Aurora: the network that comes back restarts playback (idea 37)',
+         try {
+             await page.setViewportSize({ width: 1600, height: 900 });
+             // Hugo's player, on the provider's own MPEG-TS.
+-            await addXtreamPortal(page, tsOnly(credentials));
++            await configureLiveFormat(page, 'html5', 'ts');
++            await addXtreamPortal(page, credentials);
+             await waitForXtreamWorkspaceReady(page);
+ 
+             // The suite runs in English (e2e-english-ui.preload.cjs); Hugo
+diff --git a/apps/electron-backend-e2e/src/aurora-player-server-busy.e2e.ts b/apps/electron-backend-e2e/src/aurora-player-server-busy.e2e.ts
+index 5347eef8f..25e03cc3a 100644
+--- a/apps/electron-backend-e2e/src/aurora-player-server-busy.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-player-server-busy.e2e.ts
+@@ -10,6 +10,7 @@ import {
+     test,
+     waitForXtreamWorkspaceReady,
+ } from './electron-test-fixtures';
++import { configureLiveFormat } from './xtream-live-format.fixture';
+ 
+ // ---------------------------------------------------------------------------
+ // Idea 11 (CHOISIES.md:48-51; Hugo, 22 Nov 2026 at 14:56, C105, then 15:09
+@@ -39,8 +40,9 @@ test.describe('Aurora: the player names a busy server (idea 11)', () => {
+         try {
+             await page.setViewportSize({ width: 1600, height: 900 });
+             // Hugo's player, on the provider's own MPEG-TS.
++            await configureLiveFormat(page, 'html5', 'ts');
+             await addXtreamPortal(page, {
+-                username: 'ts.occupe',
++                username: 'occupe',
+                 password: 'occupe',
+             });
+             await waitForXtreamWorkspaceReady(page);
+diff --git a/apps/electron-backend-e2e/src/journeys/playback-journey-app.ts b/apps/electron-backend-e2e/src/journeys/playback-journey-app.ts
+index 3e3680c93..04299fba1 100644
+--- a/apps/electron-backend-e2e/src/journeys/playback-journey-app.ts
++++ b/apps/electron-backend-e2e/src/journeys/playback-journey-app.ts
+@@ -1,6 +1,7 @@
+ import type { Page } from '@playwright/test';
+ 
+ import { enterAccount } from '../support/open-active-account';
++import { configureLiveFormat } from '../xtream-live-format.fixture';
+ import {
+     JOURNEY_CLICK_QUIET_MS,
+     waitForJourneyClickQuiet,
+@@ -63,15 +64,15 @@ export const PLAYBACK_JOURNEY_MAIN_IPC_STATE_KEY =
+ export const PLAYBACK_JOURNEY_PORTAL_NAME = 'Journey live portal';
+ const ERROR_PREFIX = 'playback-journey';
+ 
+-/** Seeds J2's profile with the local-media portal. */
++/** Seeds J2's profile with the local-media portal and the HTML5 player. */
+ export const PLAYBACK_JOURNEY_SEED: LaunchJourneySeedOptions = {
++    // The built-in HTML5 player with the `ts` stream format: live URLs end
++    // in `.ts`, which the mock serves from the local fixture.
++    configure: (page) => configureLiveFormat(page, 'html5', 'ts'),
+     portal: {
+         name: PLAYBACK_JOURNEY_PORTAL_NAME,
+         password: 'journey-live',
+-        // The account gives its channels in `.ts` alone (the mock's
+-        // `ts-only-accounts.ts`): live URLs end in `.ts`, which the mock
+-        // serves from the local fixture.
+-        username: 'ts.journey-live',
++        username: 'journey-live',
+     },
+ };
+ 
+diff --git a/apps/electron-backend-e2e/src/mpegts-clock-restart.e2e.ts b/apps/electron-backend-e2e/src/mpegts-clock-restart.e2e.ts
+index 11dee30fe..e388f1d59 100644
+--- a/apps/electron-backend-e2e/src/mpegts-clock-restart.e2e.ts
++++ b/apps/electron-backend-e2e/src/mpegts-clock-restart.e2e.ts
+@@ -18,7 +18,10 @@ import {
+     waitForXtreamWorkspaceReady,
+ } from './electron-test-fixtures';
+ import { fetchXtreamEpgFixture } from './portal-mock-fixtures';
+-import { tsOnly, expectLiveFormatPlaying } from './xtream-live-format.fixture';
++import {
++    configureLiveFormat,
++    expectLiveFormatPlaying,
++} from './xtream-live-format.fixture';
+ 
+ const LOOPED = { username: 'debut', password: 'debut' };
+ const CHANNEL = 'Timezone News';
+@@ -36,7 +39,8 @@ test('a live channel whose clock restarts plays on, picture and sound', async ({
+ 
+     try {
+         const page = app.mainWindow;
+-        await addXtreamPortal(page, tsOnly(LOOPED));
++        await configureLiveFormat(page, 'html5', 'ts');
++        await addXtreamPortal(page, LOOPED);
+         await waitForXtreamWorkspaceReady(page);
+         await page.getByTestId('bar-tab-live').click();
+         await clickCategoryByNameExact(page, fixture.categoryName);
+diff --git a/apps/electron-backend-e2e/src/settings.e2e.ts b/apps/electron-backend-e2e/src/settings.e2e.ts
+index 2d005cdd6..77f2fbd17 100644
+--- a/apps/electron-backend-e2e/src/settings.e2e.ts
++++ b/apps/electron-backend-e2e/src/settings.e2e.ts
+@@ -176,8 +176,8 @@ test.describe('Electron Settings', () => {
+             await setSwitch(sharedControlsCheckbox, false);
+             await selectSettingsOption(
+                 firstLaunch.mainWindow,
+-                'select-film-picture-format',
+-                'picture-format-cover'
++                'select-stream-format',
++                'ts'
+             );
+             await openSettingsSection(firstLaunch.mainWindow, 'epg');
+             await firstLaunch.mainWindow
+@@ -238,10 +238,8 @@ test.describe('Electron Settings', () => {
+                     .locator('[role="switch"]')
+             ).not.toBeChecked();
+             await expect(
+-                secondLaunch.mainWindow.getByTestId(
+-                    'select-film-picture-format'
+-                )
+-            ).toContainText('Remplie');
++                secondLaunch.mainWindow.getByTestId('select-stream-format')
++            ).toContainText('ts');
+             // MPV and VLC are gone: no « now playing footer » switch (nor its
+             // « Desktop » section) is left to save.
+             await expect(
+@@ -516,11 +514,7 @@ test.describe('Electron Settings', () => {
+             // longer offered (offeredAppLanguages keeps the default and the
+             // languages already seen).
+             await openSettingsSection(page, 'playback');
+-            await selectSettingsOption(
+-                page,
+-                'select-film-picture-format',
+-                'picture-format-cover'
+-            );
++            await selectSettingsOption(page, 'select-stream-format', 'ts');
+             await expect(
+                 page.getByTestId('settings-unsaved-bar')
+             ).toBeVisible();
+@@ -568,8 +562,8 @@ test.describe('Electron Settings', () => {
+             await openSettings(lastLaunch.mainWindow);
+             await openSettingsSection(lastLaunch.mainWindow, 'playback');
+             await expect(
+-                lastLaunch.mainWindow.getByTestId('select-film-picture-format')
+-            ).toContainText('Remplie');
++                lastLaunch.mainWindow.getByTestId('select-stream-format')
++            ).toContainText('ts');
+         } finally {
+             await closeElectronApp(lastLaunch);
+         }
+diff --git a/apps/electron-backend-e2e/src/sources.e2e.ts b/apps/electron-backend-e2e/src/sources.e2e.ts
+index aa824481a..a3bc51e67 100644
+--- a/apps/electron-backend-e2e/src/sources.e2e.ts
++++ b/apps/electron-backend-e2e/src/sources.e2e.ts
+@@ -38,6 +38,7 @@ import {
+ } from './electron-test-fixtures';
+ 
+ import {
++    configureLiveFormat,
+     expectLiveFormatPlaying,
+     liveChannels,
+     liveFormatMock,
+@@ -80,6 +81,7 @@ test.describe('Electron Sources View', () => {
+             '#xtream-http-test-notice, #xtream-edit-http-test-notice, [aria-describedby*="http-test"]';
+         try {
+             let page = app.mainWindow;
++            await configureLiveFormat(page, 'html5', 'ts');
+             await openAddPlaylistDialog(page);
+             let dialog = page.getByRole('dialog');
+             await dialog
+@@ -87,7 +89,7 @@ test.describe('Electron Sources View', () => {
+                 .click();
+             await dialog.locator('#title').fill(title);
+             await dialog.locator('#serverUrl').fill(liveFormatMock);
+-            await dialog.locator('#username').fill('ts.live-fallback');
++            await dialog.locator('#username').fill('live-fallback');
+             await dialog.locator('#password').fill('live-fallback');
+             // No connection test to click, and the address stays as typed.
+             await expect(
+diff --git a/apps/electron-backend-e2e/src/xtream-backup-servers.e2e.ts b/apps/electron-backend-e2e/src/xtream-backup-servers.e2e.ts
+index c728c2b1e..d9821a27d 100644
+--- a/apps/electron-backend-e2e/src/xtream-backup-servers.e2e.ts
++++ b/apps/electron-backend-e2e/src/xtream-backup-servers.e2e.ts
+@@ -16,6 +16,7 @@ import {
+     reloadFromRenderer,
+ } from './renderer-reload.support';
+ import {
++    configureLiveFormat,
+     expectLiveFormatPlaying,
+     liveChannels,
+ } from './xtream-live-format.fixture';
+@@ -103,19 +104,19 @@ test.describe('Aurora: an account’s backup addresses (C96-2 B)', () => {
+         const page = app.mainWindow;
+         const streams: { origin: string; status: number }[] = [];
+         page.on('response', (response) => {
+-            if (response.url().includes('/live/ts.enregistre/enregistre/'))
++            if (response.url().includes('/live/enregistre/enregistre/'))
+                 streams.push({
+                     origin: new URL(response.url()).origin,
+                     status: response.status(),
+                 });
+         });
+         try {
+-            // An account that gives its channels in `.ts` alone
+-            // (`ts-only-accounts.ts`): the built-in player reads it itself.
++            // The built-in player reads the provider's MPEG-TS itself.
++            await configureLiveFormat(page, 'html5', 'ts');
+             await addXtreamPortal(page, {
+                 name: 'Bascule',
+                 serverUrl: principal.url,
+-                username: 'ts.enregistre',
++                username: 'enregistre',
+                 password: 'enregistre',
+                 backupServerUrls: xtreamMockServer,
+                 contentTypes: ['live'],
+@@ -199,7 +200,7 @@ test.describe('Aurora: an account’s backup addresses (C96-2 B)', () => {
+             // The mock-up's case: the main address answers, one backup kept.
+             await addXtreamPortal(page, {
+                 name: 'Principal',
+-                username: 'ts.enregistre',
++                username: 'enregistre',
+                 password: 'enregistre',
+                 backupServerUrls: DEAD_PRINCIPAL,
+                 contentTypes: ['live'],
+diff --git a/apps/electron-backend-e2e/src/xtream-live-format.e2e.ts b/apps/electron-backend-e2e/src/xtream-live-format.e2e.ts
+index 8a9c55492..30fdfba19 100644
+--- a/apps/electron-backend-e2e/src/xtream-live-format.e2e.ts
++++ b/apps/electron-backend-e2e/src/xtream-live-format.e2e.ts
+@@ -4,9 +4,11 @@ import {
+     expect,
+     launchElectronApp,
+     openSettings,
++    openSettingsSection,
+     openSources,
+     openSourceEditor,
+     updateSourceDialog,
++    saveSettings,
+     saveSourceDialog,
+     test,
+ } from './electron-test-fixtures';
+@@ -15,6 +17,7 @@ import { closeDesktopMini } from './playable-stream-fixture';
+ import { enterAccount } from './support/open-active-account';
+ import {
+     addLiveFormatPortal,
++    configureLiveFormat,
+     expectLiveFormatPlaying,
+     liveChannels,
+     MPEG2_ACCOUNT,
+@@ -22,7 +25,10 @@ import {
+     startDolbyPortal,
+ } from './xtream-live-format.fixture';
+ 
+-test('@electron @xtream live format: a failing segment to playable TS; a Dolby channel is heard, its archive too; an MPEG-2 one is seen', async ({
++// One app for both choices of Settings → Playback, the hand-picked TS first:
++// after Auto, a channel already played from its TS could play it again
++// whatever the setting says.
++test('@electron @xtream live format, chosen TS then Auto: TS alone, then a failing segment to playable TS; a Dolby channel is heard, its archive too; an MPEG-2 one is seen', async ({
+     dataDir,
+ }) => {
+     test.setTimeout(300_000);
+@@ -36,8 +42,22 @@ test('@electron @xtream live format: a failing segment to playable TS; a Dolby c
+         const page = app.mainWindow;
+         const media = observeLiveFormatMedia(page);
+ 
+-        // The account asks under an agent of its own.
++        // The manual TS workaround: no .m3u8 asked at all, the TS once.
++        await configureLiveFormat(page, 'html5', 'ts');
+         await addLiveFormatPortal(page);
++        await liveChannels(page).first().click();
++        await expectLiveFormatPlaying(page, 'html5');
++        expect(media.some((r) => r.file.endsWith('.m3u8'))).toBe(false);
++        expect(media.filter((r) => r.file === '10000.ts')).toHaveLength(1);
++
++        // Back to Auto, saved. The channel goes with its page: a mini still
++        // playing it would answer for the next one.
++        await openSettings(page);
++        await closeDesktopMini(page);
++        await openSettingsSection(page, 'playback');
++        await page.getByTestId('select-stream-format').click();
++        await page.getByRole('option', { name: 'auto', exact: true }).click();
++        await saveSettings(page);
+         await openSources(page);
+         const dialog = await openSourceEditor(page, 'Synthetic live');
+         await updateSourceDialog(dialog, {
+diff --git a/apps/electron-backend-e2e/src/xtream-live-format.fixture.ts b/apps/electron-backend-e2e/src/xtream-live-format.fixture.ts
+index 6c0e9bb60..ef5a895ed 100644
+--- a/apps/electron-backend-e2e/src/xtream-live-format.fixture.ts
++++ b/apps/electron-backend-e2e/src/xtream-live-format.fixture.ts
+@@ -28,14 +28,30 @@ export async function choosePlayer(page: Page): Promise<void> {
+ export const liveFormatMock = xtreamMockServer;
+ export type LiveFormatPlayer = 'html5';
+ 
+-/**
+- * The same account of the mock, giving its channels in `.ts` alone
+- * (`ts-only-accounts.ts`): one plays at once, no list asked first.
+- */
+-export const tsOnly = <T extends { username: string }>(account: T): T => ({
+-    ...account,
+-    username: `ts.${account.username}`,
+-});
++export async function configureLiveFormat(
++    page: Page,
++    player: LiveFormatPlayer,
++    format = 'auto'
++) {
++    await page.getByRole('link', { name: 'Open settings' }).click();
++    await page.locator('[data-test-id="settings-section-playback"]').click();
++    await page.locator('[data-test-id="select-stream-format"]').click();
++    await page.getByRole('option', { name: format, exact: true }).click();
++    // C316 b: auto is the default; choosing it saves nothing. HTML5 is the
++    // only player (3R-LECTEURS-HTML5-SEUL-F5): no choice left to click.
++    if (format !== 'auto') {
++        const save = page.getByRole('button', { name: 'Save changes' });
++        await expect(save).toBeVisible();
++        await save.click();
++        await expect(save).toBeHidden();
++    }
++    // Back from a settings page is their summary, then the page before.
++    const back = page.getByRole('button', { name: 'Back', exact: true });
++    await back.click();
++    await page.waitForURL(/\/workspace\/settings\/overview$/);
++    await back.click();
++    await page.waitForURL((url) => !url.href.includes('/workspace/settings'));
++}
+ 
+ /** What no list plays of a channel, as broadcasts carry it. */
+ const UNREAD = {
+diff --git a/apps/web-e2e/src/settings.e2e.ts b/apps/web-e2e/src/settings.e2e.ts
+index 36fe9eb70..edee5392f 100644
+--- a/apps/web-e2e/src/settings.e2e.ts
++++ b/apps/web-e2e/src/settings.e2e.ts
+@@ -1042,12 +1042,12 @@ test.describe('Settings', () => {
+                 '[data-test-id="settings-page-search"]'
+             );
+ 
+-            await search.fill('format of channels');
++            await search.fill('stream format');
+             await search.press('Enter');
+ 
+             await expect(page).toHaveURL(/\/workspace\/settings\/playback$/);
+             await expect(
+-                page.locator('[data-setting-id="channel-picture-format"]')
++                page.locator('[data-setting-id="stream-format"]')
+             ).toBeFocused();
+             await expect(search).toHaveValue('');
+         });
+diff --git a/apps/web-e2e/src/xtream-favorites-availability.e2e.ts b/apps/web-e2e/src/xtream-favorites-availability.e2e.ts
+index 641e00466..c5a9af941 100644
+--- a/apps/web-e2e/src/xtream-favorites-availability.e2e.ts
++++ b/apps/web-e2e/src/xtream-favorites-availability.e2e.ts
+@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
+ import type { Page } from '@playwright/test';
+ import { expect as baseExpect, test } from './fixtures';
+ import { showRecentKind } from './xtream-collection-helpers';
++import { configureLiveFormat } from './xtream-live-format.fixture';
+ import {
+     addXtreamPortal,
+     DEFAULT_USERNAME,
+@@ -890,9 +891,10 @@ test('@xtream @collections cold shared live playback records the selected favori
+     page,
+ }) => {
+     test.setTimeout(60_000);
++    await configureLiveFormat(page, 'html5', 'ts');
+     await addXtreamPortal(page, {
+         name: 'Shared Live Identity Portal',
+-        username: 'ts.live-fallback',
++        username: 'live-fallback',
+         password: 'live-fallback',
+     });
+     const rawId = new URL(page.url()).pathname
+diff --git a/apps/web-e2e/src/xtream-live-format.e2e.ts b/apps/web-e2e/src/xtream-live-format.e2e.ts
+index df37733a7..217187880 100644
+--- a/apps/web-e2e/src/xtream-live-format.e2e.ts
++++ b/apps/web-e2e/src/xtream-live-format.e2e.ts
+@@ -2,6 +2,7 @@ import { expect, test } from './fixtures';
+ import { interceptProviderTargetRegistration } from './provider-target-route';
+ import {
+     addLiveFormatPortal,
++    configureLiveFormat,
+     expectLiveFormatPlaying,
+     liveChannels,
+     liveFormatMock,
+@@ -34,6 +35,7 @@ test('@web @xtream Auto live format: a refused segment or manifest plays its TS
+     page,
+ }) => {
+     const media = observeLiveFormatMedia(page);
++    await configureLiveFormat(page, 'html5');
+     await addLiveFormatPortal(page);
+     const liveUrl = page.url();
+ 
+@@ -113,6 +115,34 @@ test('@web @xtream Auto live format: a refused segment or manifest plays its TS
+     });
+ });
+ 
++test('@web @xtream Auto live format: manual ts then m3u8 wins', async ({
++    page,
++}) => {
++    const media = observeLiveFormatMedia(page);
++    await configureLiveFormat(page, 'html5', 'ts');
++    await addLiveFormatPortal(page);
++    const liveUrl = page.url();
++
++    await test.step('manual ts wins', async () => {
++        await liveChannels(page).first().click();
++        await expectLiveFormatPlaying(page, 'html5');
++        expect(media.some((r) => r.file.endsWith('.m3u8'))).toBe(false);
++    });
++
++    await test.step('manual m3u8 wins', async () => {
++        await configureLiveFormat(page, 'html5', 'm3u8');
++        // Afresh on the category: a channel left while it plays would stay, small.
++        await page.goto(liveUrl);
++        // The answers of this part only.
++        media.length = 0;
++        await liveChannels(page).first().click();
++        await expect(
++            page.locator('[data-test-id="playback-diagnostic-banner"]')
++        ).toBeVisible(REFUSAL_SHOWN);
++        expect(media.some((r) => r.file === '10000.ts')).toBe(false);
++    });
++});
++
+ test('@web @xtream Auto live format: no TS advertisement means no downgrade', async ({
+     page,
+ }) => {
+@@ -126,6 +156,7 @@ test('@web @xtream Auto live format: no TS advertisement means no downgrade', as
+         await route.fulfill({ response, json });
+     });
+     const media = observeLiveFormatMedia(page);
++    await configureLiveFormat(page, 'html5');
+     await addLiveFormatPortal(page);
+     await liveChannels(page).first().click();
+     await expect(
+diff --git a/apps/web-e2e/src/xtream-live-format.fixture.ts b/apps/web-e2e/src/xtream-live-format.fixture.ts
+index e60fc9c01..e5c72ea08 100644
+--- a/apps/web-e2e/src/xtream-live-format.fixture.ts
++++ b/apps/web-e2e/src/xtream-live-format.fixture.ts
+@@ -5,6 +5,31 @@ import { xtreamLiveChannel } from './xtream-live-channel.helpers';
+ export const liveFormatMock = `http://localhost:${process.env['XTREAM_MOCK_PORT'] ?? '3211'}`;
+ export type LiveFormatPlayer = 'html5';
+ 
++export async function configureLiveFormat(
++    page: Page,
++    player: LiveFormatPlayer,
++    format = 'auto'
++) {
++    await page.getByRole('link', { name: 'Open settings' }).click();
++    await page.locator('[data-test-id="settings-section-playback"]').click();
++    await page.locator('[data-test-id="select-stream-format"]').click();
++    await page.getByRole('option', { name: format, exact: true }).click();
++    // C316 b: auto is the default; choosing it saves nothing. HTML5 is the
++    // only player (3R-LECTEURS-HTML5-SEUL-F5): no choice left to click.
++    if (format !== 'auto') {
++        const save = page.getByRole('button', { name: 'Save changes' });
++        await expect(save).toBeVisible();
++        await save.click();
++        await expect(save).toBeHidden();
++    }
++    // Back from a settings page is their summary, then the page before.
++    const back = page.getByRole('button', { name: 'Back', exact: true });
++    await back.click();
++    await page.waitForURL(/\/workspace\/settings\/overview$/);
++    await back.click();
++    await page.waitForURL((url) => !url.pathname.includes('/settings'));
++}
++
+ export async function addLiveFormatPortal(page: Page) {
+     await openAddPlaylist(page);
+     const dialog = page.getByRole('dialog');
+diff --git a/apps/web/src/app/app.component.spec.ts b/apps/web/src/app/app.component.spec.ts
+index a080d898a..0ec17fecb 100644
+--- a/apps/web/src/app/app.component.spec.ts
++++ b/apps/web/src/app/app.component.spec.ts
+@@ -33,6 +33,7 @@ import {
+     Settings,
+     StartupBehavior,
+     STORE_KEY,
++    StreamFormat,
+     VideoPlayer,
+ } from '@iptvnator/shared/interfaces';
+ import { PlaylistActions } from '@iptvnator/m3u-state';
+@@ -65,6 +66,7 @@ class StartupStatusStub {
+ const DEFAULT_SETTINGS: Settings = {
+     player: VideoPlayer.Html5Player,
+     epgUrl: [],
++    streamFormat: StreamFormat.AutoStreamFormat,
+     language: Language.ENGLISH,
+     showCaptions: false,
+     showDashboard: true,
+diff --git a/apps/web/src/app/embedded-mpv-texts.spec.ts b/apps/web/src/app/embedded-mpv-texts.spec.ts
+index afc38d0f7..d58fa8f17 100644
+--- a/apps/web/src/app/embedded-mpv-texts.spec.ts
++++ b/apps/web/src/app/embedded-mpv-texts.spec.ts
+@@ -11,8 +11,9 @@ import { join, resolve } from 'node:path';
+  * 3R-LECTEURS-TEXTES-MPV-RESTANTS-F4: the last texts that still named MPV or
+  * VLC. The keyboard shortcuts drive the HTML5 player
+  * (html-video-player.component.html mounts its controls, whose
+- * ControlsShortcuts read the keys), so their labels stay, without « MPV ».
+- * EMBEDDED_MPV.PLAYER.NOT_AVAILABLE was read by no code, and XTREAM.RESUME_TOOLTIP was the resume hint of an
++ * ControlsShortcuts read the keys), so their labels stay, without « MPV » —
++ * and so does the stream-format help. EMBEDDED_MPV.PLAYER.NOT_AVAILABLE was
++ * read by no code, and XTREAM.RESUME_TOOLTIP was the resume hint of an
+  * outside player (start over through « ⋯ »): only RESUME_TOOLTIP_INLINE is
+  * read (vod-details-hero.presenter.ts).
+  */
+@@ -66,6 +67,8 @@ const LEFT_WITH_IT = [
+     'EMBEDDED_MPV.PLAYER.NOT_AVAILABLE',
+ ];
+ 
++const NAMES_A_PLAYER_THAT_LEFT = /\b(MPV|VLC)\b/i;
++
+ describe('the embedded MPV texts (3R-LECTEURS-MPV-CLES-I18N)', () => {
+     const fr = read('fr');
+     const en = read('en');
+@@ -119,6 +122,14 @@ describe('the embedded MPV texts (3R-LECTEURS-MPV-CLES-I18N)', () => {
+         );
+     });
+ 
++    it('names MPV or VLC in no stream-format help (3R-LECTEURS-TEXTES-MPV-RESTANTS-F4)', () => {
++        for (const texts of [fr, en]) {
++            const help = at(texts, 'SETTINGS.STREAM_FORMAT_DESCRIPTION');
++            expect(typeof help).toBe('string');
++            expect(String(help)).not.toMatch(NAMES_A_PLAYER_THAT_LEFT);
++        }
++    });
++
+     it('keeps only the resume hint of the app player (3R-LECTEURS-TEXTES-MPV-RESTANTS-F4)', () => {
+         for (const texts of [fr, en]) {
+             expect(at(texts, 'XTREAM.RESUME_TOOLTIP')).toBeUndefined();
+diff --git a/apps/web/src/app/settings/settings-change-tracking.ts b/apps/web/src/app/settings/settings-change-tracking.ts
+index 9576a11f5..1624412cd 100644
+--- a/apps/web/src/app/settings/settings-change-tracking.ts
++++ b/apps/web/src/app/settings/settings-change-tracking.ts
+@@ -18,6 +18,7 @@ export const SETTINGS_CONTROL_SECTIONS: Readonly<Record<string, string>> = {
+     phoneUpdatePeriod: 'general',
+     waitDuringGames: 'general',
+     player: 'playback',
++    streamFormat: 'playback',
+     showCaptions: 'playback',
+     subtitlesWhenMuted: 'playback',
+     subtitlesAfterBack: 'playback',
+diff --git a/apps/web/src/app/settings/settings-form.utils.ts b/apps/web/src/app/settings/settings-form.utils.ts
+index 2d533fb76..54c9009e4 100644
+--- a/apps/web/src/app/settings/settings-form.utils.ts
++++ b/apps/web/src/app/settings/settings-form.utils.ts
+@@ -30,6 +30,7 @@ import {
+     type StartPictureFormat,
+     StartupBehavior,
+     StartupWindowMode,
++    StreamFormat,
+     validateEpgSourceReferenceControl,
+     VideoPlayer,
+     type XtreamUpdatePeriod,
+@@ -69,6 +70,7 @@ export function createSettingsForm(
+         ...(supportsEpg
+             ? { epgUrl: new FormArray<FormControl<string | null>>([]) }
+             : {}),
++        streamFormat: StreamFormat.AutoStreamFormat,
+         language: DEFAULT_APP_LANGUAGE,
+         showCaptions: false,
+         subtitlesWhenMuted: true,
+@@ -233,6 +235,7 @@ export function createSettingsFromFormValue(
+         ),
+         m3uVodDetails: value.m3uVodDetails ?? true,
+         ageRatingCountry: normalizeAgeRatingCountry(value.ageRatingCountry),
++        streamFormat: value.streamFormat ?? StreamFormat.AutoStreamFormat,
+         language: value.language ?? DEFAULT_APP_LANGUAGE,
+         showCaptions: value.showCaptions ?? false,
+         subtitlesWhenMuted: value.subtitlesWhenMuted !== false,
+diff --git a/apps/web/src/app/settings/settings-playback-section.auto-failover.spec.ts b/apps/web/src/app/settings/settings-playback-section.auto-failover.spec.ts
+index ef7d7a21f..129c0bfc4 100644
+--- a/apps/web/src/app/settings/settings-playback-section.auto-failover.spec.ts
++++ b/apps/web/src/app/settings/settings-playback-section.auto-failover.spec.ts
+@@ -1,7 +1,7 @@
+ import { ComponentFixture, TestBed } from '@angular/core/testing';
+ import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+-import { VideoPlayer } from '@iptvnator/shared/interfaces';
++import { StreamFormat, VideoPlayer } from '@iptvnator/shared/interfaces';
+ import { TranslateModule } from '@ngx-translate/core';
+ import { SettingsPlaybackSectionComponent } from './settings-playback-section.component';
+ 
+@@ -34,6 +34,7 @@ describe('SettingsPlaybackSectionComponent — VOD auto-failover', () => {
+         }).compileComponents();
+ 
+         fixture = TestBed.createComponent(SettingsPlaybackSectionComponent);
++        fixture.componentRef.setInput('streamFormatEnum', StreamFormat);
+     });
+ 
+     it('offers the toggle', () => {
+@@ -60,6 +61,7 @@ function createForm(): FormGroup {
+         seriesAutoplay: new FormControl(true),
+         playerUpNextCard: new FormControl(true),
+         fullscreenChannelPanel: new FormControl(true),
++        streamFormat: new FormControl(StreamFormat.AutoStreamFormat),
+         vodAutoFailover: new FormControl(false),
+         preferredAudioLanguage: new FormControl(''),
+         preferredSubtitleLanguage: new FormControl(''),
+diff --git a/apps/web/src/app/settings/settings-playback-section.component.html b/apps/web/src/app/settings/settings-playback-section.component.html
+index e96319345..7f6358c0f 100644
+--- a/apps/web/src/app/settings/settings-playback-section.component.html
++++ b/apps/web/src/app/settings/settings-playback-section.component.html
+@@ -487,4 +487,46 @@
+             </div>
+         </div>
+     </section>
++
++    <section class="settings-section">
++        <div class="settings-section__header">
++            <h3>{{ 'SETTINGS.CARD_XTREAM' | translate }}</h3>
++        </div>
++        <div class="settings-card">
++            <div class="setting-item" data-setting-id="stream-format">
++                <div class="setting-item__meta">
++                    <h4 id="stream-format-label">
++                        {{ 'SETTINGS.STREAM_FORMAT' | translate }}
++                    </h4>
++                    <p>
++                        {{ 'SETTINGS.STREAM_FORMAT_DESCRIPTION' | translate }}
++                    </p>
++                </div>
++                <div class="setting-item__control">
++                    <mat-form-field
++                        class="settings-select"
++                        appearance="outline"
++                        subscriptSizing="dynamic"
++                    >
++                        <mat-select
++                            formControlName="streamFormat"
++                            aria-labelledby="stream-format-label"
++                            data-test-id="select-stream-format"
++                        >
++                            @for (
++                                streamFormat of streamFormatEnum() | keyvalue;
++                                track streamFormat
++                            ) {
++                                <mat-option
++                                    [value]="streamFormat.value"
++                                    [attr.data-test-id]="streamFormat.value"
++                                    >{{ streamFormat.value }}
++                                </mat-option>
++                            }
++                        </mat-select>
++                    </mat-form-field>
++                </div>
++            </div>
++        </div>
++    </section>
+ </section>
+diff --git a/apps/web/src/app/settings/settings-playback-section.component.spec.ts b/apps/web/src/app/settings/settings-playback-section.component.spec.ts
+index 890413905..28ea61f03 100644
+--- a/apps/web/src/app/settings/settings-playback-section.component.spec.ts
++++ b/apps/web/src/app/settings/settings-playback-section.component.spec.ts
+@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
+ import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+ import { TranslateModule, TranslateService } from '@ngx-translate/core';
+-import { VideoPlayer } from '@iptvnator/shared/interfaces';
++import { StreamFormat, VideoPlayer } from '@iptvnator/shared/interfaces';
+ import { TOUCH_PHONE_MEDIA } from '@iptvnator/workspace/shell/util';
+ import { SettingsPlaybackSectionComponent } from './settings-playback-section.component';
+ 
+@@ -40,15 +40,14 @@ describe('SettingsPlaybackSectionComponent', () => {
+ 
+         fixture = TestBed.createComponent(SettingsPlaybackSectionComponent);
+         fixture.componentRef.setInput('form', createForm());
++        fixture.componentRef.setInput('streamFormatEnum', StreamFormat);
+     });
+ 
+     // 3R-LECTEURS-HTML5-SEUL-F5 (Hugo, 3 Dec 2026 at 14:18: « garde HTML5
+     // seul, par défaut, et supprime les autres »): the player choice and
+     // every MPV/VLC row leave the Player card; the shared controls stay.
+-    // The MPV/VLC settings left the form too (3R-LECTEURS-P18F-2-3), then the
+-    // channels' format, always « auto » (OPTION-FORMAT-DU-FLUX-F5, Hugo,
+-    // 30 Dec 2026, #3332), with the card that held it alone.
+-    it('offers no player choice, MPV/VLC row nor channel format, and keeps the shared controls', () => {
++    // The MPV/VLC settings left the form too (3R-LECTEURS-P18F-2-3).
++    it('offers no player choice nor MPV/VLC row, and keeps the shared controls', () => {
+         const form = createForm();
+         fixture.componentRef.setInput('form', form);
+         fixture.detectChanges();
+@@ -61,7 +60,6 @@ describe('SettingsPlaybackSectionComponent', () => {
+             'mpv-player-arguments',
+             'vlc-player-arguments',
+             'external-player-double-click',
+-            'stream-format',
+         ]) {
+             expect(host.querySelector(`[data-setting-id="${id}"]`)).toBeNull();
+         }
+@@ -76,6 +74,21 @@ describe('SettingsPlaybackSectionComponent', () => {
+         expect(form.dirty).toBe(false);
+     });
+ 
++    it('offers automatic Xtream stream format selection', async () => {
++        fixture.detectChanges();
++
++        fixture.nativeElement
++            .querySelector('[data-test-id="select-stream-format"]')
++            .click();
++        fixture.detectChanges();
++        await fixture.whenStable();
++
++        const option = document.body.querySelector('[data-test-id="auto"]');
++
++        expect(option).not.toBeNull();
++        expect(option?.textContent).toContain('auto');
++    });
++
+     it('shows shared web controls', () => {
+         fixture.detectChanges();
+ 
+@@ -226,6 +239,7 @@ describe('SettingsPlaybackSectionComponent', () => {
+                 SettingsPlaybackSectionComponent
+             );
+             own.componentRef.setInput('form', form);
++            own.componentRef.setInput('streamFormatEnum', StreamFormat);
+             own.detectChanges();
+             const page = own.nativeElement as HTMLElement;
+             const text = page
+@@ -309,6 +323,7 @@ function createForm(player = VideoPlayer.Html5Player): FormGroup {
+         seriesAutoplay: new FormControl(true),
+         playerUpNextCard: new FormControl(true),
+         fullscreenChannelPanel: new FormControl(true),
++        streamFormat: new FormControl(StreamFormat.AutoStreamFormat),
+         vodAutoFailover: new FormControl(false),
+         preferredAudioLanguage: new FormControl(''),
+         preferredSubtitleLanguage: new FormControl(''),
+diff --git a/apps/web/src/app/settings/settings-playback-section.component.ts b/apps/web/src/app/settings/settings-playback-section.component.ts
+index 30db6e06b..4691d2376 100644
+--- a/apps/web/src/app/settings/settings-playback-section.component.ts
++++ b/apps/web/src/app/settings/settings-playback-section.component.ts
+@@ -1,3 +1,4 @@
++import { CommonModule } from '@angular/common';
+ import {
+     Component,
+     input,
+@@ -13,7 +14,10 @@ import { MatSelectModule } from '@angular/material/select';
+ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+ import { TranslateModule, TranslateService } from '@ngx-translate/core';
+ import { injectTranslationTick } from '@iptvnator/services';
+-import type { StartPictureFormat } from '@iptvnator/shared/interfaces';
++import {
++    type StartPictureFormat,
++    StreamFormat,
++} from '@iptvnator/shared/interfaces';
+ import { trackLanguageOptions } from './settings-track-languages';
+ import { markSectionForCheckOnFormEvents } from './settings-section-form-render';
+ import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
+@@ -35,6 +39,7 @@ const PICTURE_FORMAT_OPTIONS: ReadonlyArray<{
+     providers: [provideFormFieldDefaults()],
+     imports: [
+         SettingChangedDirective,
++        CommonModule,
+         MatFormFieldModule,
+         MatIconModule,
+         MatSelectModule,
+@@ -52,6 +57,7 @@ export class SettingsPlaybackSectionComponent {
+     /** A phone held upright: the fullscreen list opens under the finger. */
+     readonly phone = touchPhone();
+ 
++    readonly streamFormatEnum = input.required<typeof StreamFormat>();
+     /**
+      * Cross-playlist movie matching is Electron-only, so the auto-failover
+      * toggle would control nothing in the PWA.
+diff --git a/apps/web/src/app/settings/settings-playback-section.track-languages.spec.ts b/apps/web/src/app/settings/settings-playback-section.track-languages.spec.ts
+index 3a65777d3..0e7548c11 100644
+--- a/apps/web/src/app/settings/settings-playback-section.track-languages.spec.ts
++++ b/apps/web/src/app/settings/settings-playback-section.track-languages.spec.ts
+@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
+ import { FormControl, FormGroup } from '@angular/forms';
+ import { MatSelectHarness } from '@angular/material/select/testing';
+ import { provideNoopAnimations } from '@angular/platform-browser/animations';
+-import { VideoPlayer } from '@iptvnator/shared/interfaces';
++import { StreamFormat, VideoPlayer } from '@iptvnator/shared/interfaces';
+ import { TranslateModule, TranslateService } from '@ngx-translate/core';
+ import { SettingsPlaybackSectionComponent } from './settings-playback-section.component';
+ 
+@@ -41,6 +41,7 @@ describe('SettingsPlaybackSectionComponent — preferred track languages', () =>
+             SettingsPlaybackSectionComponent
+         );
+         fixture.componentRef.setInput('form', form);
++        fixture.componentRef.setInput('streamFormatEnum', StreamFormat);
+         fixture.detectChanges();
+         const loader = TestbedHarnessEnvironment.loader(fixture);
+         const select = (id: string) =>
+@@ -168,6 +169,7 @@ function createForm(player: VideoPlayer): FormGroup {
+         seriesAutoplay: new FormControl(true),
+         playerUpNextCard: new FormControl(true),
+         fullscreenChannelPanel: new FormControl(true),
++        streamFormat: new FormControl(StreamFormat.AutoStreamFormat),
+         vodAutoFailover: new FormControl(false),
+         preferredAudioLanguage: new FormControl(''),
+         preferredSubtitleLanguage: new FormControl(''),
+diff --git a/apps/web/src/app/settings/settings.component.html b/apps/web/src/app/settings/settings.component.html
+index 9d969baab..9f1cf9602 100644
+--- a/apps/web/src/app/settings/settings.component.html
++++ b/apps/web/src/app/settings/settings.component.html
+@@ -99,6 +99,7 @@
+                     @case ('playback') {
+                         <app-settings-playback-section
+                             [form]="settingsForm"
++                            [streamFormatEnum]="streamFormatEnum"
+                             [supportsVodMultiSource]="supportsVodMultiSource"
+                         />
+                     }
+diff --git a/apps/web/src/app/settings/settings.component.ts b/apps/web/src/app/settings/settings.component.ts
+index b11082835..d153f6036 100644
+--- a/apps/web/src/app/settings/settings.component.ts
++++ b/apps/web/src/app/settings/settings.component.ts
+@@ -37,7 +37,7 @@ import {
+ import { VodSourceDiscoveryService } from '@iptvnator/portal/shared/data-access';
+ import { dialogSize } from '@iptvnator/ui/components/dialog-size';
+ import { MiniPlayerKeepClearDirective } from '@iptvnator/ui/components/mini-player-keep-clear';
+-import { Language, phoneApp } from '@iptvnator/shared/interfaces';
++import { Language, phoneApp, StreamFormat } from '@iptvnator/shared/interfaces';
+ import { firstValueFrom } from 'rxjs';
+ import { SettingsBackupSectionComponent } from './settings-backup-section.component';
+ import {
+@@ -209,6 +209,9 @@ export class SettingsComponent
+     /** List with available languages as enum */
+     readonly languageEnum = Language;
+ 
++    /** List with allowed formats as enum */
++    readonly streamFormatEnum = StreamFormat;
++
+     /** Flag that indicates whether the app runs in electron environment */
+     readonly isDesktop = this.runtime.isElectron;
+     readonly supportsEpg = this.form.supportsEpg;
+diff --git a/apps/web/src/app/settings/test-stubs/settings-test-harness.stub.ts b/apps/web/src/app/settings/test-stubs/settings-test-harness.stub.ts
+index 3560668cf..dbffad21e 100644
+--- a/apps/web/src/app/settings/test-stubs/settings-test-harness.stub.ts
++++ b/apps/web/src/app/settings/test-stubs/settings-test-harness.stub.ts
+@@ -43,6 +43,7 @@ import {
+     Language,
+     PlaylistMeta,
+     StartupBehavior,
++    StreamFormat,
+     VideoPlayer,
+ } from '@iptvnator/shared/interfaces';
+ import { DialogService } from '@iptvnator/ui/components';
+@@ -97,6 +98,7 @@ export const DEFAULT_SETTINGS = {
+     channelPictureFormat: 'no',
+     m3uVodDetails: true,
+     ageRatingCountry: 'auto',
++    streamFormat: StreamFormat.AutoStreamFormat,
+     language: Language.ENGLISH,
+     showCaptions: false,
+     subtitlesWhenMuted: true,
+diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
+index 3e81a2bfe..6008c4826 100644
+--- a/apps/web/src/assets/i18n/en.json
++++ b/apps/web/src/assets/i18n/en.json
+@@ -577,6 +577,7 @@
+         "CARD_TRACK_LANGUAGES": "Track languages",
+         "CARD_PICTURE_FORMAT": "Picture format",
+         "CARD_WATCHING": "Watching",
++        "CARD_XTREAM": "Xtream",
+         "CARD_GUIDE": "Guide",
+         "CARD_SOURCES": "Sources",
+         "CARD_XTREAM_PLAYLISTS": "Xtream playlists",
+@@ -586,7 +587,7 @@
+         "EPG_ENABLED": "Programme guide (EPG)",
+         "EPG_ENABLED_DESCRIPTION": "Load and show programme guides for all sources. Turning this off also hides archive browsing through the guide.",
+         "EPG_DISABLED_HINT": "EPG is off for all sources. Your settings are preserved.",
+-        "PLAYBACK_SUBTITLE": "Player, subtitles and picture format.",
++        "PLAYBACK_SUBTITLE": "Player, subtitles and stream format.",
+         "CLEAR_EPG_DATA_DESCRIPTION": "Removes all downloaded programme data. Sources stay and can be refreshed.",
+         "EPG_OFFSET_STEP_DOWN": "Earlier by {{minutes}} minutes",
+         "EPG_OFFSET_STEP_UP": "Later by {{minutes}} minutes",
+@@ -635,6 +636,7 @@
+         "UNSAVED_DIALOG_SAVE": "Save",
+         "UNSAVED_DIALOG_DISCARD": "Discard",
+         "UNSAVED_DIALOG_INVALID_HINT": "Some fields are invalid, so the changes cannot be saved yet.",
++        "STREAM_FORMAT": "Stream Format",
+         "LANGUAGE": "Language",
+         "SETTINGS_SAVED": "Success! Configuration was saved.",
+         "SETTINGS_SAVE_FAILED": "Settings could not be saved. Your changes will be lost when the app is restarted.",
+@@ -669,6 +671,7 @@
+         "FULLSCREEN_CHANNEL_PANEL": "Channel and episode list in fullscreen",
+         "FULLSCREEN_CHANNEL_PANEL_DESCRIPTION": "Rest the mouse on the left edge, click it, or press C while in fullscreen to slide in the channel list of a live stream or the episode list of a series and switch without leaving fullscreen.",
+         "FULLSCREEN_CHANNEL_PANEL_DESCRIPTION_PHONE": "In fullscreen, tap the left edge of the picture to slide in the channel list of a live stream or the episode list of a series and switch without leaving fullscreen.",
++        "STREAM_FORMAT_DESCRIPTION": "Auto prefers HLS. The player tries the advertised TS once after an initial HLS HTTP failure; if live playback still fails, stop it, select ts, save and reopen the channel.",
+         "LANGUAGE_DESCRIPTION": "Select language of the application",
+         "COVER_SIZE": "Cover size",
+         "COVER_SIZE_DESCRIPTION": "And so the number of columns.",
+diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
+index 54ac0ec0d..8cda7c5dd 100644
+--- a/apps/web/src/assets/i18n/fr.json
++++ b/apps/web/src/assets/i18n/fr.json
+@@ -577,6 +577,7 @@
+         "CARD_TRACK_LANGUAGES": "Langues des pistes",
+         "CARD_PICTURE_FORMAT": "Format de l'image",
+         "CARD_WATCHING": "Visionnage",
++        "CARD_XTREAM": "Xtream",
+         "CARD_GUIDE": "Guide",
+         "CARD_SOURCES": "Sources",
+         "CARD_XTREAM_PLAYLISTS": "Comptes Xtream",
+@@ -586,7 +587,7 @@
+         "EPG_ENABLED": "Guide des programmes (EPG)",
+         "EPG_ENABLED_DESCRIPTION": "Charger et afficher les guides des programmes de toutes les sources. La désactivation masque également l’accès aux émissions passées depuis le guide.",
+         "EPG_DISABLED_HINT": "L’EPG est désactivé pour toutes les sources. Tes réglages sont conservés.",
+-        "PLAYBACK_SUBTITLE": "Lecteur, sous-titres et format de l’image.",
++        "PLAYBACK_SUBTITLE": "Lecteur, sous-titres et format de flux.",
+         "CLEAR_EPG_DATA_DESCRIPTION": "Supprime toutes les données de programmes téléchargées. Les sources restent et peuvent être actualisées.",
+         "EPG_OFFSET_STEP_DOWN": "{{minutes}} minutes plus tôt",
+         "EPG_OFFSET_STEP_UP": "{{minutes}} minutes plus tard",
+@@ -635,6 +636,7 @@
+         "UNSAVED_DIALOG_SAVE": "Enregistrer",
+         "UNSAVED_DIALOG_DISCARD": "Ne pas enregistrer",
+         "UNSAVED_DIALOG_INVALID_HINT": "Certains champs sont invalides, les modifications ne peuvent donc pas encore être enregistrées.",
++        "STREAM_FORMAT": "Format du flux",
+         "LANGUAGE": "Langue",
+         "SETTINGS_SAVED": "La configuration a été enregistrée avec succès.",
+         "SETTINGS_SAVE_FAILED": "Les réglages n'ont pas pu être enregistrés. Tes modifications seront perdues au redémarrage de l'application.",
+@@ -669,6 +671,7 @@
+         "FULLSCREEN_CHANNEL_PANEL": "Liste des chaînes et des épisodes en plein écran",
+         "FULLSCREEN_CHANNEL_PANEL_DESCRIPTION": "Laisse la souris sur le bord gauche, clique dessus ou appuie sur C en plein écran pour afficher la liste des chaînes d'un direct ou la liste des épisodes d'une série et changer sans quitter le plein écran.",
+         "FULLSCREEN_CHANNEL_PANEL_DESCRIPTION_PHONE": "En plein écran, touche le bord gauche de l'image pour afficher la liste des chaînes d'un direct ou la liste des épisodes d'une série et changer sans quitter le plein écran.",
++        "STREAM_FORMAT_DESCRIPTION": "Sélectionne le format de flux par défaut (xtream)",
+         "LANGUAGE_DESCRIPTION": "Sélectionne la langue de l'application",
+         "COVER_SIZE": "Taille des jaquettes",
+         "COVER_SIZE_DESCRIPTION": "Donc le nombre de colonnes.",
+diff --git a/apps/xtream-mock-server/src/app/handlers/get-account-info.handler.ts b/apps/xtream-mock-server/src/app/handlers/get-account-info.handler.ts
+index 51cf098f4..56cac82d0 100644
+--- a/apps/xtream-mock-server/src/app/handlers/get-account-info.handler.ts
++++ b/apps/xtream-mock-server/src/app/handlers/get-account-info.handler.ts
+@@ -42,8 +42,7 @@ export function handleGetAccountInfo(req: Request, res: Response): void {
+             ),
+             created_at: String(Math.floor(Date.now() / 1000 - 86400 * 365)),
+             max_connections: String(scenario.connections?.max ?? 2),
+-            allowed_output_formats:
+-                req.query['only'] === 'ts' ? ['ts'] : ['m3u8', 'ts', 'rtmp'],
++            allowed_output_formats: ['m3u8', 'ts', 'rtmp'],
+         },
+         server_info: {
+             url: `http://localhost:3211`,
+diff --git a/apps/xtream-mock-server/src/app/player-api-contract.spec.ts b/apps/xtream-mock-server/src/app/player-api-contract.spec.ts
+index dd2d4535a..a83c2a59e 100644
+--- a/apps/xtream-mock-server/src/app/player-api-contract.spec.ts
++++ b/apps/xtream-mock-server/src/app/player-api-contract.spec.ts
+@@ -160,31 +160,6 @@ describe('the Xtream mock player_api contract', () => {
+         expect(Array.isArray(body.user_info.allowed_output_formats)).toBe(true);
+     });
+ 
+-    // OPTION-FORMAT-DU-FLUX-F5: no setting chooses a channel's format any more.
+-    it('an account behind « ts. » is the same one, giving its channels in .ts alone', async () => {
+-        const formats = async (path: string) => {
+-            const body = await (await get(path)).json();
+-            return (body.payload ?? body).user_info.allowed_output_formats;
+-        };
+-        const as = (user: string) =>
+-            `username=${user}&password=${EPG_PASSWORD}`;
+-        for (const path of ['/player_api.php?', '/xtream?url=none&']) {
+-            expect(await formats(path + as('ts.epg'))).toEqual(['ts']);
+-            expect(await formats(path + as('epg'))).toContain('m3u8');
+-        }
+-        const channels = async (user: string) =>
+-            (
+-                await playerApi('&action=get_live_streams', user, EPG_PASSWORD)
+-            ).json();
+-        expect(await channels('ts.epg')).toEqual(await channels('epg'));
+-
+-        // Its streams are the account's own, under its own name.
+-        const refused = '/live-fallback/live-fallback/10002.ts';
+-        expect((await get(`/live/ts.${refused.slice(1)}`)).status).toBe(403);
+-        const { asked } = await (await get('/streams-asked')).json();
+-        expect(asked.at(-1)).toBe(`/live${refused}`);
+-    });
+-
+     // One date, two answers: the app believes the status, not the date.
+     it.each([
+         ['expired', 'Expired'],
+diff --git a/apps/xtream-mock-server/src/app/server.ts b/apps/xtream-mock-server/src/app/server.ts
+index 2cca4e2d2..3b80f73dc 100644
+--- a/apps/xtream-mock-server/src/app/server.ts
++++ b/apps/xtream-mock-server/src/app/server.ts
+@@ -1,7 +1,6 @@
+ import { installStreamsAsked } from './streams-asked.js';
+ import { installTvFixtures } from './tv-fixtures.js';
+ import { installTmdbFixtures } from './tmdb-fixtures.js';
+-import { installTsOnlyAccounts } from './ts-only-accounts.js';
+ import { readFileSync } from 'node:fs';
+ import { join } from 'node:path';
+ import cors from 'cors';
+@@ -83,7 +82,6 @@ export function createXtreamMockApp(
+         ? new XtreamPerformanceController()
+         : undefined;
+     app.shutdown = () => controller?.shutdown() ?? null;
+-    installTsOnlyAccounts(app);
+ 
+     if (controller && options.control) {
+         installPerformanceControlRoutes(app, controller, options.control.token);
+diff --git a/libs/portal/xtream/data-access/src/lib/services/xtream-api.service.backup-servers.spec.ts b/libs/portal/xtream/data-access/src/lib/services/xtream-api.service.backup-servers.spec.ts
+index ec5f50f42..b04cfa996 100644
+--- a/libs/portal/xtream/data-access/src/lib/services/xtream-api.service.backup-servers.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/services/xtream-api.service.backup-servers.spec.ts
+@@ -1,3 +1,4 @@
++import { signal } from '@angular/core';
+ import { TestBed } from '@angular/core/testing';
+ import { MockStore, provideMockStore } from '@ngrx/store/testing';
+ import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
+@@ -5,8 +6,9 @@ import {
+     DatabaseService,
+     DataService,
+     EpgPreferencesService,
++    SettingsStore,
+ } from '@iptvnator/services';
+-import { PlaylistMeta } from '@iptvnator/shared/interfaces';
++import { PlaylistMeta, StreamFormat } from '@iptvnator/shared/interfaces';
+ import { XtreamApiService, XtreamCredentials } from './xtream-api.service';
+ import { XtreamServerMirrorsService } from './xtream-server-mirrors.service';
+ import { XtreamUrlService } from './xtream-url.service';
+@@ -62,6 +64,12 @@ describe('XtreamApiService backup addresses (C96-2 B)', () => {
+                         setAppState: jest.fn().mockResolvedValue(undefined),
+                     },
+                 },
++                {
++                    provide: SettingsStore,
++                    useValue: {
++                        streamFormat: signal(StreamFormat.TsStreamFormat),
++                    },
++                },
+             ],
+         });
+         store = TestBed.inject(MockStore);
+@@ -146,13 +154,13 @@ describe('XtreamApiService backup addresses (C96-2 B)', () => {
+     it('builds the stream addresses on the address that serves', () => {
+         const urls = TestBed.inject(XtreamUrlService);
+         expect(urls.constructLiveUrl(credentials, 101)).toBe(
+-            `${PRINCIPAL}/live/hugo/secret/101.m3u8`
++            `${PRINCIPAL}/live/hugo/secret/101.ts`
+         );
+ 
+         mirrors.noteServedBy(credentials, BACKUP_1);
+ 
+         expect(urls.constructLiveUrl(credentials, 101)).toBe(
+-            `${BACKUP_1}/live/hugo/secret/101.m3u8`
++            `${BACKUP_1}/live/hugo/secret/101.ts`
+         );
+     });
+ });
+diff --git a/libs/portal/xtream/data-access/src/lib/services/xtream-url.service.spec.ts b/libs/portal/xtream/data-access/src/lib/services/xtream-url.service.spec.ts
+index 65fb4e789..128e56409 100644
+--- a/libs/portal/xtream/data-access/src/lib/services/xtream-url.service.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/services/xtream-url.service.spec.ts
+@@ -1,6 +1,7 @@
++import { signal, WritableSignal } from '@angular/core';
+ import { TestBed } from '@angular/core/testing';
+ import type { ReplayTry } from '@iptvnator/portal/shared/util';
+-import { DatabaseService } from '@iptvnator/services';
++import { DatabaseService, SettingsStore } from '@iptvnator/services';
+ import {
+     StreamFormat,
+     XtreamSerieEpisode,
+@@ -15,6 +16,7 @@ describe('XtreamUrlService', () => {
+         getAppState: jest.Mock<Promise<string | null>, [string]>;
+         setAppState: jest.Mock<Promise<void>, [string, string]>;
+     };
++    let streamFormat: WritableSignal<StreamFormat>;
+ 
+     const credentials: XtreamCredentials = {
+         serverUrl: 'http://demo.example',
+@@ -24,6 +26,7 @@ describe('XtreamUrlService', () => {
+     const originalElectron = window.electron;
+ 
+     beforeEach(() => {
++        streamFormat = signal(StreamFormat.TsStreamFormat);
+         databaseService = {
+             getAppState: jest.fn().mockResolvedValue(null),
+             setAppState: jest.fn().mockResolvedValue(undefined),
+@@ -33,6 +36,12 @@ describe('XtreamUrlService', () => {
+             providers: [
+                 XtreamUrlService,
+                 { provide: DatabaseService, useValue: databaseService },
++                {
++                    provide: SettingsStore,
++                    useValue: {
++                        streamFormat,
++                    },
++                },
+             ],
+         });
+ 
+@@ -53,23 +62,24 @@ describe('XtreamUrlService', () => {
+             101
+         );
+ 
+-        expect(url).toBe('https://demo.example/base/live/demo/secret/101.m3u8');
++        expect(url).toBe('https://demo.example/base/live/demo/secret/101.ts');
+     });
+ 
+-    it('uses the first allowed provider output format when the one asked for is not allowed', () => {
++    it('uses the first allowed provider output format when the selected live format is not allowed', () => {
+         const url = service.constructLiveUrl(
+             {
+                 ...credentials,
+                 allowedOutputFormats: ['m3u8'],
+             },
+-            101,
+-            StreamFormat.TsStreamFormat
++            101
+         );
+ 
+         expect(url).toBe('http://demo.example/live/demo/secret/101.m3u8');
+     });
+ 
+     it('auto-selects HLS for live streams when the provider allows it', () => {
++        streamFormat.set(StreamFormat.AutoStreamFormat);
++
+         const url = service.constructLiveUrl(
+             {
+                 ...credentials,
+@@ -82,6 +92,8 @@ describe('XtreamUrlService', () => {
+     });
+ 
+     it('auto-selects MPEG-TS for live streams when it is the only provider format', () => {
++        streamFormat.set(StreamFormat.AutoStreamFormat);
++
+         const url = service.constructLiveUrl(
+             {
+                 ...credentials,
+@@ -94,12 +106,23 @@ describe('XtreamUrlService', () => {
+     });
+ 
+     it('uses HLS as the auto live-stream fallback when provider formats are unknown', () => {
++        streamFormat.set(StreamFormat.AutoStreamFormat);
++
+         const url = service.constructLiveUrl(credentials, 101);
+ 
+         expect(url).toBe('http://demo.example/live/demo/secret/101.m3u8');
+     });
+ 
++    it('keeps the manual live-stream format override when provider formats are unknown', () => {
++        streamFormat.set(StreamFormat.TsStreamFormat);
++
++        const url = service.constructLiveUrl(credentials, 101);
++
++        expect(url).toBe('http://demo.example/live/demo/secret/101.ts');
++    });
++
+     it('builds an Auto TS alternative with encoded credentials and the provider subpath', () => {
++        streamFormat.set(StreamFormat.AutoStreamFormat);
+         expect(
+             service.constructAutoLiveTsUrl(
+                 {
+@@ -117,6 +140,7 @@ describe('XtreamUrlService', () => {
+     it.each([undefined, [], ['m3u8'], ['rtmp'], ['ts']])(
+         'does not guess an HLS-to-TS alternative for %j',
+         (allowedOutputFormats) => {
++            streamFormat.set(StreamFormat.AutoStreamFormat);
+             expect(
+                 service.constructAutoLiveTsUrl(
+                     { ...credentials, allowedOutputFormats },
+@@ -126,6 +150,19 @@ describe('XtreamUrlService', () => {
+         }
+     );
+ 
++    it.each([StreamFormat.TsStreamFormat, StreamFormat.M3u8StreamFormat])(
++        'respects manual %s even with both formats advertised',
++        (format) => {
++            streamFormat.set(format);
++            expect(
++                service.constructAutoLiveTsUrl(
++                    { ...credentials, allowedOutputFormats: ['m3u8', 'ts'] },
++                    101
++                )
++            ).toBeUndefined();
++        }
++    );
++
+     it('constructs a VOD URL from catalog fields when metadata is empty', () => {
+         const vodItem = {
+             info: [],
+diff --git a/libs/portal/xtream/data-access/src/lib/services/xtream-url.service.ts b/libs/portal/xtream/data-access/src/lib/services/xtream-url.service.ts
+index 4bfc8e9cd..0ab013086 100644
+--- a/libs/portal/xtream/data-access/src/lib/services/xtream-url.service.ts
++++ b/libs/portal/xtream/data-access/src/lib/services/xtream-url.service.ts
+@@ -7,7 +7,7 @@ import {
+     XtreamVodDetails,
+ } from '@iptvnator/shared/interfaces';
+ import type { ReplayTry } from '@iptvnator/portal/shared/util';
+-import { DatabaseService } from '@iptvnator/services';
++import { DatabaseService, SettingsStore } from '@iptvnator/services';
+ import { XtreamCredentials } from './xtream-api.service';
+ import { XtreamServerMirrorsService } from './xtream-server-mirrors.service';
+ import { resolveXtreamVodPlaybackSource } from './xtream-vod-playback-source';
+@@ -64,6 +64,7 @@ const XTREAM_CATCHUP_VARIANT_KEY_PREFIX = 'xtream-catchup-variant:v5:';
+ @Injectable({ providedIn: 'root' })
+ export class XtreamUrlService {
+     private readonly databaseService = inject(DatabaseService);
++    private readonly settingsStore = inject(SettingsStore);
+     private readonly mirrors = inject(XtreamServerMirrorsService);
+     private readonly catchupSchemeCache = new Map<
+         string,
+@@ -90,18 +91,26 @@ export class XtreamUrlService {
+ 
+         const streamFormat = this.resolveLiveStreamFormat(
+             credentials,
+-            format ?? StreamFormat.AutoStreamFormat
++            format ??
++                this.settingsStore.streamFormat() ??
++                StreamFormat.AutoStreamFormat
+         );
+         return `${normalizedCredentials.serverUrl}/live/${normalizedCredentials.username}/${normalizedCredentials.password}/${xtreamId}.${streamFormat}`;
+     }
+ 
+-    /** No probe: the account itself says that it gives its channels both ways. */
++    /** No probe: eligibility is explicit account evidence plus the user's Auto intent. */
+     constructAutoLiveTsUrl(
+         credentials: XtreamCredentials,
+         xtreamId: number
+     ): string | undefined {
++        const requested =
++            this.settingsStore.streamFormat() ?? StreamFormat.AutoStreamFormat;
+         const formats = this.getNormalizedAllowedOutputFormats(credentials);
+-        if (!formats?.includes('m3u8') || !formats.includes('ts'))
++        if (
++            requested !== StreamFormat.AutoStreamFormat ||
++            !formats?.includes('m3u8') ||
++            !formats.includes('ts')
++        )
+             return undefined;
+         return (
+             this.constructLiveUrl(
+diff --git a/libs/services/src/lib/playlist-backup.service.all-settings.spec.ts b/libs/services/src/lib/playlist-backup.service.all-settings.spec.ts
+index 87e95147e..5fad5e526 100644
+--- a/libs/services/src/lib/playlist-backup.service.all-settings.spec.ts
++++ b/libs/services/src/lib/playlist-backup.service.all-settings.spec.ts
+@@ -7,6 +7,7 @@ import {
+     PLAYLIST_BACKUP_VERSION,
+     Settings,
+     StartupBehavior,
++    StreamFormat,
+     VideoPlayer,
+ } from '@iptvnator/shared/interfaces';
+ import { EpgPreferencesService } from './epg-preferences.service';
+@@ -61,6 +62,7 @@ const handPicked: Partial<Settings> = {
+     filmPictureFormat: 'cover',
+     seriesPictureFormat: 'zoom',
+     channelPictureFormat: 'cover',
++    streamFormat: StreamFormat.M3u8StreamFormat,
+     language: Language.ENGLISH,
+     startupBehavior: StartupBehavior.RestoreLastView,
+     startupWindowMode: 'maximized',
+diff --git a/libs/services/src/lib/settings-store.defaults.ts b/libs/services/src/lib/settings-store.defaults.ts
+index 47d5615dd..864e58753 100644
+--- a/libs/services/src/lib/settings-store.defaults.ts
++++ b/libs/services/src/lib/settings-store.defaults.ts
+@@ -17,6 +17,7 @@ import {
+     Settings,
+     type StartPictureFormat,
+     StartupBehavior,
++    StreamFormat,
+     VideoPlayer,
+ } from '@iptvnator/shared/interfaces';
+ import {
+@@ -42,6 +43,7 @@ export const DEFAULT_SETTINGS = {
+     seriesPictureFormat: 'no',
+     channelPictureFormat: 'no',
+     m3uVodDetails: true,
++    streamFormat: StreamFormat.AutoStreamFormat,
+     // Choice C33 A (Hugo, 16 Nov 2026): Aurora opens in French.
+     language: DEFAULT_APP_LANGUAGE,
+     showCaptions: false,
+@@ -122,8 +124,8 @@ export function retireRemovedPlayer(patch: { player?: unknown }): boolean {
+  * profile that had turned it on could no longer turn it off. The theme left
+  * too (Aurora alone, C99 A, Hugo, 20 Nov 2026 at 20:49), and the blurred fill
+  * behind the player (C181 a, 29 Nov 2026): nothing chose them any more. Nor
+- * are the pause of a portal that does not answer, always on, and the format
+- * of a channel, always « auto » (Hugo, 30 Dec 2026, #3332). A value saved before — on this PC, in a restore
++ * is the pause of a portal that does not answer a choice: it is always on
++ * (Hugo, 30 Dec 2026, #3332). A value saved before — on this PC, in a restore
+  * or a backup file — is dropped there.
+  */
+ const RETIRED_SETTINGS: readonly string[] = [
+@@ -131,7 +133,6 @@ const RETIRED_SETTINGS: readonly string[] = [
+     'theme',
+     'playerAmbientMode',
+     'portalConnectivityGuard',
+-    'streamFormat',
+ ];
+ 
+ export function dropRetiredSettings(patch: object): void {
+diff --git a/libs/services/src/lib/settings-store.service.spec.ts b/libs/services/src/lib/settings-store.service.spec.ts
+index bdbed189a..3727ec802 100644
+--- a/libs/services/src/lib/settings-store.service.spec.ts
++++ b/libs/services/src/lib/settings-store.service.spec.ts
+@@ -9,6 +9,7 @@ import {
+     Settings,
+     StartupBehavior,
+     STORE_KEY,
++    StreamFormat,
+     VideoPlayer,
+ } from '@iptvnator/shared/interfaces';
+ import { SettingsStore } from './settings-store.service';
+@@ -369,7 +370,6 @@ describe('SettingsStore dashboard rail settings', () => {
+     const GONE = {
+         playerAmbientMode: true,
+         portalConnectivityGuard: false,
+-        streamFormat: 'ts',
+     };
+     it.each([
+         'SYSTEM_THEME',
+@@ -680,13 +680,8 @@ describe('SettingsStore dashboard rail settings', () => {
+         );
+     });
+ 
+-    it('C316 b: a backup that kept Video.js comes back as HTML5, MPV as HTML5; one of options gone alone changes nothing', async () => {
++    it('C316 b: a backup that kept Video.js comes back as HTML5, MPV as HTML5', async () => {
+         const store = injector.get(SettingsStore);
+-        await expect(store.applyRestoredSettings({ ...GONE })).resolves.toBe(
+-            false
+-        );
+-        expect(storage.set).not.toHaveBeenCalled();
+-
+         await expect(
+             store.applyRestoredSettings({
+                 player: 'videojs' as unknown as VideoPlayer,
+@@ -788,6 +783,7 @@ describe('SettingsStore dashboard rail settings', () => {
+ 
+         await store.loadSettings();
+ 
++        expect(store.getSettings().streamFormat).toBe('auto');
+         expect(store.getSettings().dashboardRails).toEqual(
+             expectedDashboardRails()
+         );
+@@ -1069,6 +1065,7 @@ describe('SettingsStore dashboard rail settings', () => {
+     it('deep-merges partial stored dashboard rail settings with enabled defaults', async () => {
+         storedSettings = {
+             player: VideoPlayer.Html5Player,
++            streamFormat: StreamFormat.M3u8StreamFormat,
+             openStreamOnDoubleClick: false,
+             language: Language.ENGLISH,
+             showCaptions: false,
+diff --git a/libs/shared/interfaces/src/lib/settings.interface.ts b/libs/shared/interfaces/src/lib/settings.interface.ts
+index c41c27441..fe84f92e7 100644
+--- a/libs/shared/interfaces/src/lib/settings.interface.ts
++++ b/libs/shared/interfaces/src/lib/settings.interface.ts
+@@ -1,5 +1,6 @@
+ import { Language } from './language.enum';
+ import type { StartPictureFormat } from './start-picture-format';
++import { StreamFormat } from './stream-format.enum';
+ import { TmdbSettings } from './tmdb.interface';
+ 
+ /**
+@@ -318,6 +319,7 @@ export interface Settings {
+     /** Global programme guide opt-out; missing means enabled. */
+     epgEnabled?: boolean;
+     epgUrl: string[];
++    streamFormat: StreamFormat;
+     language: Language;
+     showCaptions: boolean;
+     /**
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts b/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts
+index 15697f554..fdd4a501c 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts
+@@ -51,6 +51,7 @@ describe('Auto live source-format attempt lifecycle', () => {
+     const sessionKey = signal('playlist-a/channel-1');
+     const player = signal(VideoPlayer.Html5Player);
+     const intent = signal(0);
++    const autoEnabled = signal(true);
+     let controller: WebPlayerLiveAutoFormat;
+     let fixture: ReturnType<typeof TestBed.createComponent<Host>>;
+     beforeEach(() => {
+@@ -58,12 +59,14 @@ describe('Auto live source-format attempt lifecycle', () => {
+         sessionKey.set('playlist-a/channel-1');
+         player.set(VideoPlayer.Html5Player);
+         intent.set(0);
++        autoEnabled.set(true);
+         fixture = TestBed.createComponent(Host);
+         controller = new WebPlayerLiveAutoFormat({
+             playback,
+             sessionKey,
+             player,
+             intent,
++            autoEnabled,
+             injector: fixture.debugElement.injector.get(Injector),
+         });
+         fixture.detectChanges();
+@@ -137,11 +140,13 @@ describe('Auto live source-format attempt lifecycle', () => {
+             ).toBe(false);
+         }
+     );
+-    it('keeps its list when « Retry » comes before the pending completion', async () => {
++    it('respects manual preference changes before the failure and before pending completion', async () => {
++        autoEnabled.set(false);
++        expect(controller.tryFallback(failure)).toBe(false);
++        autoEnabled.set(true);
+         expect(controller.tryFallback(failure)).toBe(true);
+-        intent.update((n) => n + 1);
++        autoEnabled.set(false);
+         await render();
+-        expect(controller.pending()).toBe(false);
+         expect(controller.playback()).toBe(playback());
+     });
+     it('ignores a delayed completion after another playlist or channel takes ownership', async () => {
+@@ -296,5 +301,13 @@ describe('Auto live source-format attempt lifecycle', () => {
+             playback.set({ ...source });
+             expect(controller.playback()?.streamUrl).toBe(TS);
+         });
++
++        it('stays as it is under a format he chose', () => {
++            autoEnabled.set(false);
++            expect(controller.playTs(MUTE)).toBe(false);
++            rememberSoundlessFilm(TS);
++            sessionKey.set('playlist-a/channel-2');
++            expect(controller.playback()).toBe(playback());
++        });
+     });
+ });
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts b/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts
+index 2b8acc03f..1cbf14a7a 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts
+@@ -59,6 +59,7 @@ export class WebPlayerLiveAutoFormat {
+     private readonly intent = computed(() => {
+         void this.deps.intent();
+         void this.deps.player();
++        void this.deps.autoEnabled();
+         return Symbol();
+     });
+     // On its own, so that a metadata refresh leaves the running TS alone.
+@@ -112,6 +113,7 @@ export class WebPlayerLiveAutoFormat {
+             sessionKey: Signal<string>;
+             player: Signal<VideoPlayer>;
+             intent: () => unknown;
++            autoEnabled: () => boolean;
+             injector: Injector;
+         }
+     ) {}
+@@ -161,11 +163,12 @@ export class WebPlayerLiveAutoFormat {
+         return this.remount(true, [...tried, ts], !black);
+     }
+ 
+-    /** The TS of the channel, when it may be read. */
++    /** The TS of the channel, when « Auto » may read it. */
+     private readable(): string | null {
+         const source = this.deps.playback();
+         const ts = source?.liveAutoTsUrl;
+         return ts &&
++            this.deps.autoEnabled() &&
+             this.deps.sessionKey() &&
+             source?.isLive === true &&
+             !source.contentInfo &&
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
+index 75403fc0e..5b9cc39bd 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts
+@@ -201,6 +201,8 @@ export class WebPlayerViewComponent implements OnDestroy {
+         sessionKey: this.playbackSessionKey,
+         player: this.selectedPlayer,
+         intent: this.reloadToken,
++        autoEnabled: () =>
++            (this.settingsStore.streamFormat?.() ?? 'auto') === 'auto',
+         injector: inject(Injector),
+     });
+     private readonly applicationState = createWebPlayerApplicationState({
+diff --git a/libs/workspace/shell/util/src/lib/settings-search/settings-search-entries-playback.ts b/libs/workspace/shell/util/src/lib/settings-search/settings-search-entries-playback.ts
+index e3f2d4997..d90cc9609 100644
+--- a/libs/workspace/shell/util/src/lib/settings-search/settings-search-entries-playback.ts
++++ b/libs/workspace/shell/util/src/lib/settings-search/settings-search-entries-playback.ts
+@@ -119,6 +119,13 @@ export const PLAYBACK_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] =
+             descriptionKey: 'SETTINGS.CHANNEL_PICTURE_FORMAT_DESCRIPTION',
+             keywords: ['picture', 'aspect', 'zoom', 'black bars', 'live'],
+         },
++        {
++            id: 'stream-format',
++            section: 'playback',
++            labelKey: 'SETTINGS.STREAM_FORMAT',
++            descriptionKey: 'SETTINGS.STREAM_FORMAT_DESCRIPTION',
++            keywords: ['hls', 'm3u8', 'mpeg-ts', 'ts', 'format', 'xtream'],
++        },
+         // No recording folder row: the recordings left Aurora (C125, Hugo,
+         // 24 Nov 2026 at 18:32: « si on peut totalement la supprimer »).
+     ];
+diff --git a/libs/workspace/shell/util/src/lib/settings-search/settings-search-words-fr.ts b/libs/workspace/shell/util/src/lib/settings-search/settings-search-words-fr.ts
+index 56f3a644a..3f28e8eb5 100644
+--- a/libs/workspace/shell/util/src/lib/settings-search/settings-search-words-fr.ts
++++ b/libs/workspace/shell/util/src/lib/settings-search/settings-search-words-fr.ts
+@@ -71,6 +71,8 @@ const WORDS: Readonly<Record<string, string>> = {
+         'image, écran, étirer, remplir, bandes noires, barres noires, 16/9, 4/3, recadrer, agrandir, ratio, série, épisode',
+     'channel-picture-format':
+         'image, écran, étirer, remplir, bandes noires, barres noires, 16/9, 4/3, recadrer, agrandir, ratio, chaîne, direct, télé, TV',
++    'stream-format':
++        'flux, coupures, saccades, ça coupe, buffer, chargement, compatibilité, chaînes, direct',
+ 
+     // Guide TV
+     'epg-enabled':
+diff --git a/tools/i18n/identical-en-baseline.json b/tools/i18n/identical-en-baseline.json
+index 9aeeb8281..b04aeef86 100644
+--- a/tools/i18n/identical-en-baseline.json
++++ b/tools/i18n/identical-en-baseline.json
+@@ -36,6 +36,7 @@
+         "SETTINGS.CARD_CACHE": "Cache",
+         "SETTINGS.CARD_GUIDE": "Guide",
+         "SETTINGS.CARD_SOURCES": "Sources",
++        "SETTINGS.CARD_XTREAM": "Xtream",
+         "SETTINGS.EPG_OFFSET_UNIT": "min",
+         "SETTINGS.FIREBASE_BACKUP.EMAIL": "E-mail",
+         "SETTINGS.NAV_EPG": "EPG",

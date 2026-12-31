@@ -3,7 +3,6 @@ import { TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { PORTAL_SHEET_PREFETCH } from '@iptvnator/portal/shared/util';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
-import { SettingsStore } from '@iptvnator/services';
 import { TrailerDialogService } from '@iptvnator/ui/components';
 import { VodDetailsHeroPresenter } from './vod-details-hero.presenter';
 import { provideSheetCountriesNotRead } from '../xtream-sheet-countries.testing';
@@ -19,7 +18,6 @@ describe('VodDetailsHeroPresenter', () => {
                     provide: XtreamStore,
                     useValue: { currentPlaylist: signal({ name: 'Portal' }) },
                 },
-                { provide: SettingsStore, useValue: {} },
                 {
                     provide: TrailerDialogService,
                     useValue: { open: jest.fn() },
@@ -61,7 +59,6 @@ describe('VodDetailsHeroPresenter', () => {
                     provide: XtreamStore,
                     useValue: { currentPlaylist: signal({ name: 'Portal' }) },
                 },
-                { provide: SettingsStore, useValue: {} },
                 {
                     provide: TrailerDialogService,
                     useValue: { open: jest.fn() },
@@ -128,7 +125,6 @@ describe('VodDetailsHeroPresenter', () => {
                         vodStreamsPlaylistId,
                     },
                 },
-                { provide: SettingsStore, useValue: {} },
                 {
                     provide: TrailerDialogService,
                     useValue: { open: jest.fn() },
@@ -172,7 +168,6 @@ describe('VodDetailsHeroPresenter', () => {
                         vodStreamsPlaylistId: signal('p1'),
                     },
                 },
-                { provide: SettingsStore, useValue: {} },
                 {
                     provide: TrailerDialogService,
                     useValue: { open: jest.fn() },
@@ -214,7 +209,6 @@ describe('VodDetailsHeroPresenter', () => {
                         vodStreamsPlaylistId: signal('p1'),
                     },
                 },
-                { provide: SettingsStore, useValue: {} },
                 {
                     provide: TrailerDialogService,
                     useValue: { open: jest.fn() },
@@ -266,7 +260,6 @@ describe('VodDetailsHeroPresenter', () => {
                         vodStreamsPlaylistId: signal('p1'),
                     },
                 },
-                { provide: SettingsStore, useValue: {} },
                 {
                     provide: TrailerDialogService,
                     useValue: { open: jest.fn() },
@@ -316,7 +309,6 @@ describe('VodDetailsHeroPresenter', () => {
                         vodStreamsPlaylistId: signal('p1'),
                     },
                 },
-                { provide: SettingsStore, useValue: {} },
                 {
                     provide: TrailerDialogService,
                     useValue: { open: jest.fn() },
@@ -358,7 +350,6 @@ describe('VodDetailsHeroPresenter', () => {
                     provide: XtreamStore,
                     useValue: { currentPlaylist: signal({ name: 'Portal' }) },
                 },
-                { provide: SettingsStore, useValue: {} },
                 {
                     provide: TrailerDialogService,
                     useValue: { open: jest.fn() },
@@ -407,7 +398,6 @@ describe('VodDetailsHeroPresenter', () => {
                     provide: XtreamStore,
                     useValue: { currentPlaylist: signal({ name: 'Portal' }) },
                 },
-                { provide: SettingsStore, useValue: {} },
                 {
                     provide: TrailerDialogService,
                     useValue: { open: jest.fn() },
@@ -494,7 +484,6 @@ describe('VodDetailsHeroPresenter', () => {
                     provide: XtreamStore,
                     useValue: { currentPlaylist: signal({ name: 'Portal' }) },
                 },
-                { provide: SettingsStore, useValue: {} },
                 {
                     provide: TrailerDialogService,
                     useValue: { open: jest.fn() },
@@ -557,7 +546,6 @@ describe('VodDetailsHeroPresenter', () => {
                     provide: XtreamStore,
                     useValue: { currentPlaylist: signal({ name: 'Portal' }) },
                 },
-                { provide: SettingsStore, useValue: {} },
                 {
                     provide: TrailerDialogService,
                     useValue: { open: jest.fn() },
@@ -620,13 +608,8 @@ describe('VodDetailsHeroPresenter', () => {
         );
     });
 
-    // Point D of task 17 (Hugo, 17 Nov 2026 at 14:31: « Faudrait voir si
-    // chaque option fait vraiment le truc demande »): Settings ▸ « Lire les
-    // bandes-annonces en fond des détails » is the only thing that puts the
-    // trailer behind the hero; the Trailer button keeps it either way.
-    it('plays the trailer behind the hero only while its setting is on', () => {
-        const backdrop = signal<boolean | undefined>(undefined);
-        const dialog = { open: jest.fn(), prepare: jest.fn() };
+    it('makes the trailer ready, then opens it by the sheet’s heading', () => {
+        const dialog = { show: jest.fn(), prepare: jest.fn() };
         TestBed.configureTestingModule({
             imports: [TranslateModule.forRoot()],
             providers: [
@@ -635,10 +618,6 @@ describe('VodDetailsHeroPresenter', () => {
                 {
                     provide: XtreamStore,
                     useValue: { currentPlaylist: signal({ name: 'Portal' }) },
-                },
-                {
-                    provide: SettingsStore,
-                    useValue: { detailTrailerBackdrop: backdrop },
                 },
                 {
                     provide: TrailerDialogService,
@@ -664,24 +643,18 @@ describe('VodDetailsHeroPresenter', () => {
         const trailer = presenter.trailerEmbedUrl();
         expect(trailer).toContain('dQw4w9WgXcQ');
 
-        // Off by default (unset), and off when unticked.
-        expect(presenter.trailerBackdropUrl()).toBeNull();
-        backdrop.set(false);
-        expect(presenter.trailerBackdropUrl()).toBeNull();
-
-        backdrop.set(true);
-        expect(presenter.trailerBackdropUrl()).toBe(trailer);
-
-        backdrop.set(false);
-        expect(presenter.trailerBackdropUrl()).toBeNull();
-        expect(presenter.trailerEmbedUrl()).toBe(trailer);
-
         // 5-BANDE-ANNONCE-DES-LE-SURVOL-F3 (24 Dec 2026): the trailer made
-        // ready is the one the button opens.
+        // ready is the one the button opens. 3.57: opened by the sheet's
+        // heading; the raw name only without one.
         presenter.prepareTrailer();
-        presenter.openTrailer();
-        const asked = [[{ embedUrl: trailer, title: 'Le Prénom' }]];
-        expect(dialog.prepare.mock.calls).toEqual(asked);
-        expect(dialog.open.mock.calls).toEqual(asked);
+        presenter.openTrailer('Prénom', '2012');
+        presenter.openTrailer(null, null);
+        expect(dialog.prepare.mock.calls).toEqual([
+            [{ embedUrl: trailer, title: 'Le Prénom' }],
+        ]);
+        expect(dialog.show.mock.calls).toEqual([
+            [{ embedUrl: trailer, title: 'Prénom', year: '2012' }],
+            [{ embedUrl: trailer, title: 'Le Prénom', year: null }],
+        ]);
     });
 });

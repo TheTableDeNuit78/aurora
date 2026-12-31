@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts b/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts
+index 2b8acc03f..e102c3c8d 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts
+@@ -207,7 +207,7 @@ export class WebPlayerLiveAutoFormat {
+                 this.state.update((current) => ({
+                     ...current,
+                     pending: false,
+-                    useTs: useTs && intent === this.intent(),
++                    useTs: useTs && !!intent,
+                 }));
+             },
+             { injector: this.deps.injector }

@@ -28,44 +28,38 @@ export async function choosePlayer(page: Page): Promise<void> {
 export const liveFormatMock = xtreamMockServer;
 export type LiveFormatPlayer = 'html5';
 
-export async function configureLiveFormat(
-    page: Page,
-    player: LiveFormatPlayer,
-    format = 'auto'
-) {
-    await page.getByRole('link', { name: 'Open settings' }).click();
-    await page.locator('[data-test-id="settings-section-playback"]').click();
-    await page.locator('[data-test-id="select-stream-format"]').click();
-    await page.getByRole('option', { name: format, exact: true }).click();
-    // C316 b: auto is the default; choosing it saves nothing. HTML5 is the
-    // only player (3R-LECTEURS-HTML5-SEUL-F5): no choice left to click.
-    if (format !== 'auto') {
-        const save = page.getByRole('button', { name: 'Save changes' });
-        await expect(save).toBeVisible();
-        await save.click();
-        await expect(save).toBeHidden();
-    }
-    // Back from a settings page is their summary, then the page before.
-    const back = page.getByRole('button', { name: 'Back', exact: true });
-    await back.click();
-    await page.waitForURL(/\/workspace\/settings\/overview$/);
-    await back.click();
-    await page.waitForURL((url) => !url.href.includes('/workspace/settings'));
-}
+/**
+ * The same account of the mock, giving its channels in `.ts` alone
+ * (`ts-only-accounts.ts`): one plays at once, no list asked first.
+ */
+export const tsOnly = <T extends { username: string }>(account: T): T => ({
+    ...account,
+    username: `ts.${account.username}`,
+});
 
-/** The sounds no list plays, as broadcasts carry them. */
-const UNHEARD = {
+/** What no list plays of a channel, as broadcasts carry it. */
+const UNREAD = {
     /** E-AC-3, named the European way. */
-    dolby: ['-c:a', 'eac3', '-mpegts_flags', 'system_b'],
+    dolby: ['-c:v', 'copy', '-c:a', 'eac3', '-mpegts_flags', 'system_b'],
     /** AAC wrapped the British way: mpegts.js plays it, hls.js does not. */
-    latm: ['-c:a', 'aac', '-mpegts_flags', 'latm'],
+    latm: ['-c:v', 'copy', '-c:a', 'aac', '-mpegts_flags', 'latm'],
+    /** An older one, in MPEG-2, interlaced: its sound plays, on black. */
+    mpeg2: [
+        ...['-vf', 'scale=720:576,fps=25,setfield=tff'],
+        ...['-c:v', 'mpeg2video', '-pix_fmt', 'yuv420p', '-b:v', '4M'],
+        ...['-g', '12', '-flags', '+ilme+ildct', '-c:a', 'mp2'],
+    ],
 };
-type UnheardSound = keyof typeof UNHEARD;
-const soundOf = (channel: string): UnheardSound =>
-    channel === '10002' ? 'latm' : 'dolby';
+type Unread = keyof typeof UNREAD;
+/** The Dolby portal's account whose channels are all in MPEG-2. */
+export const MPEG2_ACCOUNT = 'journey-live';
+const unreadOf = (path: string, channel: string): Unread => {
+    if (path.includes(`/${MPEG2_ACCOUNT}/`)) return 'mpeg2';
+    return channel === '10002' ? 'latm' : 'dolby';
+};
 
 /** Six seconds of a channel of the Dolby portal. */
-const broadcast = (sound: UnheardSound, ...reading: string[]) =>
+const broadcast = (unread: Unread, ...reading: string[]) =>
     spawn(
         ffmpegPath ?? 'ffmpeg',
         [
@@ -74,8 +68,7 @@ const broadcast = (sound: UnheardSound, ...reading: string[]) =>
                 __dirname,
                 '../../xtream-mock-server/src/fixtures/live.mpegts'
             ),
-            ...['-c:v', 'copy', ...UNHEARD[sound]],
-            ...['-f', 'mpegts', 'pipe:1'],
+            ...[...UNREAD[unread], '-f', 'mpegts', 'pipe:1'],
         ],
         { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }
     );
@@ -117,18 +110,21 @@ function readTogether(readings: readonly Reading[]): string[] {
  * broadcast whose sound Chromium has no decoder for, and that neither
  * mpegts.js nor hls.js tells. The first one's list is refused; the others'
  * plays (DEFAUT-CHAINE-SON-AC3-PAR-LA-LISTE-F7), the third one's sound LATM.
- * Its archive carries the same sounds (DEFAUT-REPLAY-SON-AC3-F7).
+ * Its archive carries the same sounds (DEFAUT-REPLAY-SON-AC3-F7). Another of
+ * its accounts, {@link MPEG2_ACCOUNT}, has their pictures of an older kind
+ * (DEFAUT-CHAINE-ENTRELACEE-MUETTE-F6).
  */
 export async function startDolbyPortal() {
     const readable = { 'Access-Control-Allow-Origin': '*' };
-    const sixSeconds = async (sound: UnheardSound) => {
+    const sixSeconds = async (unread: Unread) => {
         const chunks: Buffer[] = [];
-        for await (const chunk of broadcast(sound).stdout) chunks.push(chunk);
+        for await (const chunk of broadcast(unread).stdout) chunks.push(chunk);
         return Buffer.concat(chunks);
     };
     const piece = {
         dolby: await sixSeconds('dolby'),
         latm: await sixSeconds('latm'),
+        mpeg2: await sixSeconds('mpeg2'),
     };
     const readings: Reading[] = [];
     const readOf = (part: string) =>
@@ -183,14 +179,15 @@ export async function startDolbyPortal() {
             reading.to = performance.now();
         });
         response.writeHead(200, { ...readable, 'content-type': 'video/mp2t' });
+        const unread = unreadOf(asked.pathname, channel);
         if (asked.pathname.includes('/piece-')) {
-            response.end(piece[soundOf(channel)]);
+            response.end(piece[unread]);
             return;
         }
         // A minute of a programme, as fast as it is read; a channel, for ever.
         const archived = asked.pathname.startsWith('/timeshift/');
         const sent = broadcast(
-            soundOf(channel),
+            unread,
             ...(archived
                 ? ['-stream_loop', '9']
                 : ['-re', '-stream_loop', '-1'])

@@ -176,8 +176,8 @@ test.describe('Electron Settings', () => {
             await setSwitch(sharedControlsCheckbox, false);
             await selectSettingsOption(
                 firstLaunch.mainWindow,
-                'select-stream-format',
-                'ts'
+                'select-film-picture-format',
+                'picture-format-cover'
             );
             await openSettingsSection(firstLaunch.mainWindow, 'epg');
             await firstLaunch.mainWindow
@@ -238,8 +238,10 @@ test.describe('Electron Settings', () => {
                     .locator('[role="switch"]')
             ).not.toBeChecked();
             await expect(
-                secondLaunch.mainWindow.getByTestId('select-stream-format')
-            ).toContainText('ts');
+                secondLaunch.mainWindow.getByTestId(
+                    'select-film-picture-format'
+                )
+            ).toContainText('Remplie');
             // MPV and VLC are gone: no « now playing footer » switch (nor its
             // « Desktop » section) is left to save.
             await expect(
@@ -514,7 +516,11 @@ test.describe('Electron Settings', () => {
             // longer offered (offeredAppLanguages keeps the default and the
             // languages already seen).
             await openSettingsSection(page, 'playback');
-            await selectSettingsOption(page, 'select-stream-format', 'ts');
+            await selectSettingsOption(
+                page,
+                'select-film-picture-format',
+                'picture-format-cover'
+            );
             await expect(
                 page.getByTestId('settings-unsaved-bar')
             ).toBeVisible();
@@ -562,8 +568,8 @@ test.describe('Electron Settings', () => {
             await openSettings(lastLaunch.mainWindow);
             await openSettingsSection(lastLaunch.mainWindow, 'playback');
             await expect(
-                lastLaunch.mainWindow.getByTestId('select-stream-format')
-            ).toContainText('ts');
+                lastLaunch.mainWindow.getByTestId('select-film-picture-format')
+            ).toContainText('Remplie');
         } finally {
             await closeElectronApp(lastLaunch);
         }

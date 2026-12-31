@@ -1,3 +1,4 @@
+import { PHONE_TMDB_BASE } from '@iptvnator/shared/interfaces';
 import { openPhoneCopy } from './phone-copy';
 
 type Rows = Map<IDBValidKey, unknown>;
@@ -222,6 +223,7 @@ describe('phone-copy (APK-MOBILE.md, 3.25)', () => {
         bases.bases.set('iptvnator', accounts(ACCOUNT));
         bases.bases.set('ngStorage', settings());
         bases.bases.set('aurora-catalog', settings());
+        bases.bases.set(PHONE_TMDB_BASE, settings());
         localStorage.setItem('theme', 'dark');
     });
 
@@ -230,6 +232,7 @@ describe('phone-copy (APK-MOBILE.md, 3.25)', () => {
         jest.restoreAllMocks();
         jest.useRealTimers();
         delete app.AuroraPhone;
+        history.replaceState(null, '', '/');
         Reflect.deleteProperty(page, 'indexedDB');
         localStorage.clear();
     });
@@ -242,7 +245,8 @@ describe('phone-copy (APK-MOBILE.md, 3.25)', () => {
         empty();
         expect(await open()).toBe(false);
 
-        // The same rows, a date still one; the provider's catalog left out.
+        // The same rows, a date still one; the provider's catalog and TMDB's
+        // sheets left out.
         expect(bases.bases).toEqual(
             new Map([
                 ['iptvnator', accounts(ACCOUNT)],
@@ -256,6 +260,22 @@ describe('phone-copy (APK-MOBILE.md, 3.25)', () => {
         expect(await open()).toBe(true);
         expect(told).toEqual([]);
         expect(startOver).not.toHaveBeenCalled();
+    });
+
+    it('emptied, the page of the night makes nothing: his accounts come back in the morning (6.4)', async () => {
+        await open();
+        await leave();
+        empty();
+        history.replaceState(null, '', '/night');
+        const waited = new Promise((resolve) => setTimeout(resolve, 50));
+        expect(await Promise.race([open(), waited])).toBeUndefined();
+        expect(told).toEqual(['nightDone']);
+        expect(bases.bases.size).toBe(0);
+        expect(localStorage).toHaveLength(0);
+
+        history.replaceState(null, '', '/');
+        expect(await open()).toBe(false);
+        expect(bases.bases.get('iptvnator')).toEqual(accounts(ACCOUNT));
     });
 
     it('puts a lost database back alone: what the page still has is newer', async () => {

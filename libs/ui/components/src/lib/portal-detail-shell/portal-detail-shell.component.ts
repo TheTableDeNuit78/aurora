@@ -106,8 +106,6 @@ export class PortalDetailShellComponent {
     readonly backdropUrl = input<string>();
     /** 0–100 watched share shown as the hero's resume bar. */
     readonly progress = input<number | null>(null);
-    /** Trailer embed to play muted behind the hero, when the setting is on. */
-    readonly trailerBackdropUrl = input<string | null>(null);
     /** Stable identity of the shown title; see `ContentHeroComponent.contentKey`. */
     readonly contentKey = input<string | null>(null);
     readonly isLoading = input(false);
@@ -438,10 +436,9 @@ export class PortalDetailShellComponent {
 
     private scrollToTop(): void {
         const element = this.host.nativeElement;
-        // Instant jump: a smooth scroll would run concurrently with the
-        // 300ms hero-collapse morph (a layout animation) and the two
-        // animations fight for frame budget. The morph visually covers the
-        // jump anyway.
+        // Instant jump: the head's room goes in one frame, so the player
+        // stands at the top at once; a smooth scroll would only bring it
+        // there later. The head's fade covers the jump.
         if (typeof element.scrollTo !== 'function') {
             element.scrollTop = 0;
             return;

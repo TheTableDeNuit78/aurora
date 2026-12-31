@@ -671,6 +671,14 @@ describe('VideoPlayerComponent fullscreen channel panel + zapping', () => {
 
         it('plays the channel after or before the playing one, looping at both ends', () => {
             expect(component.canZap()).toBe(true);
+            // 4.25: named to a finger that slides, before it lifts.
+            expect(component.zapTarget('next')).toEqual({
+                name: nextChannel.name,
+            });
+            expect(component.zapTarget('previous')).toEqual({
+                name: 'Third TV',
+            });
+            expect(storeMock.dispatch).not.toHaveBeenCalled();
             expect(component.zapChannel('next')).toBe(true);
             expect(storeMock.dispatch).toHaveBeenLastCalledWith(
                 setActiveChannelDispatch(nextChannel)
@@ -719,6 +727,7 @@ describe('VideoPlayerComponent fullscreen channel panel + zapping', () => {
             arrange();
 
             expect(component.canZap()).toBe(false);
+            expect(component.zapTarget('next')).toBeNull();
             expect(component.zapChannel('next')).toBe(false);
             expect(component.zapChannel('previous')).toBe(false);
             expect(storeMock.dispatch).not.toHaveBeenCalled();

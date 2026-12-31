@@ -264,6 +264,20 @@ describe('app routes', () => {
         expect(route?.canActivate).toBeUndefined();
     });
 
+    // 6.4 (C633): in the phone app alone; elsewhere, an address like any
+    // other the app does not have.
+    it('opens an empty page for the night, outside the shell', () => {
+        const route = topLevelRoutes.find((r) => r.path === 'night');
+        expect(route?.children).toEqual([]);
+        expect(route?.loadComponent).toBeUndefined();
+        const [inPhoneApp] = (route?.canMatch ?? []) as (() => boolean)[];
+        const page = window as { AuroraPhone?: unknown };
+        expect(inPhoneApp()).toBe(false);
+        page.AuroraPhone = {};
+        expect(inPhoneApp()).toBe(true);
+        delete page.AuroraPhone;
+    });
+
     // The old Aurora's Films showcase (Hugo, 17 Nov 2026 at 13:22: "films
     // on garde comme l'ancien avec la vitrine"): loaded with Films, from the
     // home page's chunk, only where the catalogue database can fill it.
@@ -371,7 +385,7 @@ describe('app routes', () => {
         expect(ask).toHaveBeenLastCalledWith('favorites');
     });
 
-    it('asks whether it is a phone held upright as the workspace opens', () => {
+    it('asks whether it is a phone held upright, or the phone app, as the workspace opens', () => {
         const factory = (
             (workspaceRoute?.providers ?? []) as unknown as Array<{
                 provide?: unknown;
@@ -402,7 +416,13 @@ describe('app routes', () => {
             ).not.toBeNull();
             phone = false;
             expect(TestBed.runInInjectionContext(() => factory?.())).toBeNull();
+            // The phone app on a tablet, wider than any phone (#3303).
+            (window as { AuroraPhone?: unknown }).AuroraPhone = {};
+            expect(
+                TestBed.runInInjectionContext(() => factory?.())
+            ).not.toBeNull();
         } finally {
+            delete (window as { AuroraPhone?: unknown }).AuroraPhone;
             if (kept) {
                 Object.defineProperty(globalThis, 'matchMedia', kept);
             } else {

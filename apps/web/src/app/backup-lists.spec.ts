@@ -10,6 +10,7 @@ import {
     AURORA_HOME_HIDDEN_STORAGE_KEY,
     AURORA_LISTS_TAKEN_EVENT,
     AURORA_LIVE_VERSIONS_STORAGE_KEY,
+    AURORA_OWN_LISTS_EVENT,
     AURORA_SHEET_CHOICE_KEY_PREFIX,
     AURORA_TITLE_LISTS_EVENT,
     AURORA_TITLE_LISTS_STORAGE_KEY,
@@ -221,27 +222,35 @@ describe('provideBackupLists (3R-FIREBASE-TOUT-PETIT)', () => {
     });
 
     // 3R-SAUVEGARDE-TITRES-CACHES-RECHERCHES-F1: both were in no backup.
-    it('hands the hidden titles and the waited searches too; a new PC takes them and says so, one with its own keeps it', async () => {
+    // DEFAUT-TELEPHONE-CHAINE-MASQUEE-AU-PC-RESTE-F1: a PC with its own kept
+    // it whole; it merges them, the latest gesture winning.
+    it('hands the hidden titles and the waited searches too; a new PC takes them and says so, one with its own merges them', async () => {
         const HIDDEN = AURORA_HIDDEN_TITLES_STORAGE_KEY;
         const WAITED = AURORA_WAITED_SEARCHES_STORAGE_KEY;
         const VERSIONS = AURORA_LIVE_VERSIONS_STORAGE_KEY;
+        const title = (name: string, at: number) => ({
+            type: 'live',
+            name,
+            at,
+        });
+        const mine = JSON.stringify([title('Mine', 10)]);
+        const both = JSON.stringify([title('Mine', 10), title('Theirs', 20)]);
+        const dune = '[{"term":"dune","playlistId":"a","types":[],"since":10}]';
         const taken = jest.fn();
         window.addEventListener(AURORA_LISTS_TAKEN_EVENT, taken);
         try {
             // This PC hides titles, and waits for nothing yet.
-            localStorage.setItem(HIDDEN, '["mine"]');
+            localStorage.setItem(HIDDEN, mine);
             read.mockResolvedValue({
-                hiddenTitles: '["theirs"]',
-                waitedSearches: '["dune"]',
+                hiddenTitles: JSON.stringify([title('Theirs', 20)]),
+                waitedSearches: dune,
                 liveVersions: '[["fr|tf1","fr - tf1 hd"]]',
             });
             start();
             await settle();
-            expect(keep.mock.calls[0][0]).toEqual({
-                hiddenTitles: '["mine"]',
-            });
-            expect(localStorage.getItem(HIDDEN)).toBe('["mine"]');
-            expect(localStorage.getItem(WAITED)).toBe('["dune"]');
+            expect(keep.mock.calls[0][0]).toEqual({ hiddenTitles: mine });
+            expect(localStorage.getItem(HIDDEN)).toBe(both);
+            expect(localStorage.getItem(WAITED)).toBe(dune);
             // Idea 44: the version chosen for a channel comes back too.
             expect(localStorage.getItem(VERSIONS)).toBe(
                 '[["fr|tf1","fr - tf1 hd"]]'
@@ -250,28 +259,41 @@ describe('provideBackupLists (3R-FIREBASE-TOUT-PETIT)', () => {
             expect(homeEvents).not.toHaveBeenCalled();
             await round();
             expect(keep.mock.calls[1][0]).toEqual({
-                hiddenTitles: '["mine"]',
-                waitedSearches: '["dune"]',
+                hiddenTitles: both,
+                waitedSearches: dune,
                 liveVersions: '[["fr|tf1","fr - tf1 hd"]]',
             });
             // Read back again: nothing more to take, nothing said.
             restored?.();
             await settle();
             expect(taken).toHaveBeenCalledTimes(1);
-            // Emptied by hand: it leaves empty, and stays so.
-            localStorage.setItem(WAITED, '[]');
-            await round();
-            expect(keep.mock.calls[2][0].waitedSearches).toBe('[]');
+            // Stopped by hand: it leaves at once, not 30 s later, and a
+            // read-back that still waits for it does not bring it back.
+            const none = '[{"gone":"dune","playlistId":"a","at":30}]';
+            localStorage.setItem(WAITED, none);
+            window.dispatchEvent(new Event(AURORA_OWN_LISTS_EVENT));
+            await settle();
+            expect(keep.mock.calls[2][0].waitedSearches).toBe(none);
             restored?.();
             await settle();
-            expect(localStorage.getItem(WAITED)).toBe('[]');
+            expect(localStorage.getItem(WAITED)).toBe(none);
+            expect(taken).toHaveBeenCalledTimes(1);
+            // Shown again on the other PC since.
+            const shown = { off: 'live', name: 'Mine', at: 40 };
+            read.mockResolvedValue({ hiddenTitles: JSON.stringify([shown]) });
+            restored?.();
+            await settle();
+            expect(localStorage.getItem(HIDDEN)).toBe(
+                JSON.stringify([title('Theirs', 20), shown])
+            );
+            expect(taken).toHaveBeenCalledTimes(2);
         } finally {
             window.removeEventListener(AURORA_LISTS_TAKEN_EVENT, taken);
         }
     });
 
     // 3R-SAUVEGARDE-FICHES-CHOISIES-F1: they were in no backup either.
-    it('a new PC takes the sheets chosen by hand and its cards hear them; the last one given up is handed as none, and never comes back', async () => {
+    it('a new PC takes the sheets chosen by hand and its cards hear them; the last one given up leaves its trace, and never comes back', async () => {
         const film = {
             provider: 'xtream' as const,
             playlistId: 'a',
@@ -285,10 +307,12 @@ describe('provideBackupLists (3R-FIREBASE-TOUT-PETIT)', () => {
             title: "L'Odyssée",
         };
         const matches = new TmdbMatchService();
+        jest.setSystemTime(1_000);
         await matches.save(film, picked);
-        const theirs = JSON.stringify([
-            [localStorage.key(0), JSON.stringify(picked)],
-        ]);
+        const [key] = Object.keys(localStorage);
+        const chose = (at: number) =>
+            JSON.stringify([[key, JSON.stringify({ ...picked, at })]]);
+        const theirs = chose(1_000);
         localStorage.clear();
         const heard = jest.fn();
         const leave = onTmdbTitleChoice(heard);
@@ -299,47 +323,65 @@ describe('provideBackupLists (3R-FIREBASE-TOUT-PETIT)', () => {
             expect(matches.read(film)).toEqual(picked);
             expect(heard).toHaveBeenCalledTimes(1);
             expect(heard.mock.calls[0][0].choice).toEqual(picked);
-            // « Automatique » before any hand-over, then a read-back that
-            // still holds the choice.
+            // « Automatique » leaves at once; then a read-back that still
+            // holds the choice.
+            jest.setSystemTime(2_000);
             await matches.save(film, null);
+            await settle();
             heard.mockClear();
             restored?.();
             await settle();
             expect(matches.read(film)).toBeNull();
             expect(heard).not.toHaveBeenCalled();
-            await round();
+            jest.setSystemTime(3_000);
             await matches.save(film, picked);
-            await round();
+            await settle();
+            const given = JSON.stringify([
+                [key, '{"mode":"automatic","at":2000}'],
+            ]);
             expect(keep.mock.calls).toEqual([
-                [{ sheetChoices: '[]' }],
-                [{ sheetChoices: theirs }],
+                [{ sheetChoices: given }],
+                [{ sheetChoices: chose(3_000) }],
+            ]);
+            // Given up on his phone since: the cards hear it here.
+            heard.mockClear();
+            read.mockResolvedValue({
+                sheetChoices: given.replace('2000', '4000'),
+            });
+            restored?.();
+            await settle();
+            expect(matches.read(film)).toBeNull();
+            expect(heard.mock.calls.map(([{ choice }]) => choice)).toEqual([
+                null,
             ]);
         } finally {
             leave();
         }
     });
 
-    it('a PC with its own chosen sheets keeps them alone, even once given up; a storage that stops listing its keys empties nothing in the base', async () => {
+    // The mobile app, 5.1: a PC with one of its own took none of the others'.
+    it('a PC with its own chosen sheets takes the others’ too, the latest gesture on each winning; a storage that stops listing its keys empties nothing in the base, nor takes anything', async () => {
         const MINE = `${AURORA_SHEET_CHOICE_KEY_PREFIX}mine`;
         const THEIRS = `${AURORA_SHEET_CHOICE_KEY_PREFIX}theirs`;
-        const provider = '{"mode":"provider"}';
+        const provider = (at: number) => `{"mode":"provider","at":${at}}`;
+        const sheets = (...entries: string[][]) => JSON.stringify(entries);
         localStorage.setItem(HOME, '["a"]');
-        localStorage.setItem(MINE, provider);
+        localStorage.setItem(MINE, provider(10));
         read.mockResolvedValue({
-            sheetChoices: JSON.stringify([[THEIRS, provider]]),
+            sheetChoices: sheets([MINE, provider(5)], [THEIRS, provider(20)]),
         });
         start();
         await settle();
         expect(keep.mock.calls[0][0]).toEqual({
             homeHidden: '["a"]',
-            sheetChoices: JSON.stringify([[MINE, provider]]),
+            sheetChoices: sheets([MINE, provider(10)]),
         });
-        expect(localStorage.getItem(THEIRS)).toBeNull();
-        // « Automatique » here: theirs does not come in its place.
-        localStorage.removeItem(MINE);
-        restored?.();
-        await settle();
-        expect(localStorage.getItem(THEIRS)).toBeNull();
+        expect(localStorage.getItem(MINE)).toBe(provider(10));
+        expect(localStorage.getItem(THEIRS)).toBe(provider(20));
+        await round();
+        expect(keep.mock.calls[1][0].sheetChoices).toBe(
+            sheets([MINE, provider(10)], [THEIRS, provider(20)])
+        );
         const refused = jest
             .spyOn(Storage.prototype, 'key')
             .mockImplementation(() => {
@@ -348,9 +390,15 @@ describe('provideBackupLists (3R-FIREBASE-TOUT-PETIT)', () => {
         try {
             localStorage.setItem(HOME, '["a","b"]');
             await round();
-            expect(keep.mock.calls[1][0]).toEqual({
+            expect(keep.mock.calls[2][0]).toEqual({
                 homeHidden: '["a","b"]',
             });
+            read.mockResolvedValue({
+                sheetChoices: sheets([MINE, provider(5)]),
+            });
+            restored?.();
+            await settle();
+            expect(localStorage.getItem(MINE)).toBe(provider(10));
         } finally {
             refused.mockRestore();
         }
@@ -805,10 +853,8 @@ describe('startBackupLists: his own lists of titles (idea 122)', () => {
         await settle();
         expect(keep.mock.calls).toEqual([[{ titleLists: text }]]);
         stop?.();
-        expect(removed).toHaveBeenCalledWith(
-            AURORA_TITLE_LISTS_EVENT,
-            expect.any(Function)
-        );
+        for (const event of [AURORA_TITLE_LISTS_EVENT, AURORA_OWN_LISTS_EVENT])
+            expect(removed).toHaveBeenCalledWith(event, expect.any(Function));
         removed.mockRestore();
         localStorage.setItem(LISTS, put(text, '2', 20));
         window.dispatchEvent(new Event(AURORA_TITLE_LISTS_EVENT));

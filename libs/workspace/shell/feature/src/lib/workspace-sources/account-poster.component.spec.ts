@@ -73,6 +73,8 @@ const FACTS: Record<string, AccountFacts> = {
         expiresAtSeconds: Date.UTC(2027, 1, 1, 12) / 1000,
     },
     garage: { ...ok(NOW / 1000 + 30 * DAY, 0, 1, 80), disabled: true },
+    // Past its date, and its provider still accepts it.
+    late: ok(Date.UTC(2026, 10, 2, 12) / 1000, 1, 1, 300),
 };
 
 /** Text as read: spaces folded (`\s` takes French « 104 280 » spaces too). */
@@ -180,6 +182,36 @@ describe('AccountPosterComponent (T19 Comptes)', () => {
         expect(cards[0]).toContain('Salon');
         expect(cards[1]).toContain('74 jours');
         expect(cards[1]).toContain('Vérification…');
+    });
+
+    it('says the date gone by of an account its provider still accepts, on the poster and on its card', () => {
+        const late = account('late', 'Chambre');
+        const { element } = render({ account: late, others: [SALON, late] });
+        const q = (selector: string) => element.querySelector(selector);
+
+        expect(read(q('.poster__big'))).toBe('Date passée.');
+        expect(read(q('.state'))).toBe('Actif');
+        expect(q('.state')?.classList).toContain('state--ok');
+        expect(read(q('.poster__sentence'))).toBe(
+            'Ton abonnement devait se terminer le 2 novembre 2026, mais ton fournisseur l’accepte encore.'
+        );
+        expect(read(q('.poster__sentence b'))).toBe('2 novembre 2026');
+        expect(q('.timeline__mark')).toBeNull();
+        expect(read(q('.box'))).toContain('1 / 1');
+
+        const [card] = element.querySelectorAll('.card');
+        expect(
+            [...card.querySelectorAll('.card__bottom > span')]
+                .map(read)
+                .filter(Boolean)
+        ).toEqual([
+            'Date passée',
+            'depuis le 2 novembre',
+            '1 / 1',
+            'connexions',
+        ]);
+        expect(card.querySelector('.card__big--urgent')).not.toBeNull();
+        expect(card.querySelector('.card__name--ended')).toBeNull();
     });
 
     it('sets the other accounts as cards, the most urgent first, a click opening one', () => {
@@ -488,8 +520,8 @@ describe('AccountPosterComponent (T19 Comptes)', () => {
             element.querySelector<HTMLButtonElement>(
                 '[data-test-id="account-takeover"]'
             );
-        // No other Xtream account, an open one that is not, or a phone's app,
-        // which prepares its catalogue too but has no base to write in: nothing.
+        // No other Xtream account, or a page that does not hold his things:
+        // nothing, even where it prepares its catalogue.
         for (const none of [
             { ...inputs, others: [stalker] },
             { ...inputs, canTakeOver: false, canPrepare: true },

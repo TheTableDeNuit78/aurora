@@ -1,0 +1,13 @@
+diff --git a/apps/xtream-mock-server/src/app/ts-only-accounts.ts b/apps/xtream-mock-server/src/app/ts-only-accounts.ts
+index f80ca9a74..bf9eb21d3 100644
+--- a/apps/xtream-mock-server/src/app/ts-only-accounts.ts
++++ b/apps/xtream-mock-server/src/app/ts-only-accounts.ts
+@@ -11,7 +11,7 @@ export function installTsOnlyAccounts(app: Express): void {
+     app.use((request, _response, next) => {
+         request.url = request.url
+             .replace(/^(\/(?:live|movie|series|timeshift)\/)ts\./u, '$1')
+-            .replace(/([?&]username=)ts\.([^&]*)/u, '$1$2&only=ts');
++            .replace(/([?&]username=)ts\.([^&]*)/u, '$1$2');
+         next();
+     });
+ }

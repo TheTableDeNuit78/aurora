@@ -71,6 +71,10 @@ export class XtreamApiService {
     private readonly mirrors = inject(XtreamServerMirrorsService);
     private readonly logger = createLogger('XtreamApiService');
 
+    /** Says a quiet request's failure now that a sheet waited for it. */
+    readonly sayFailure = (failure: unknown) =>
+        this.dataService.sayXtreamFailure(failure);
+
     async cancelSession(sessionId: string): Promise<boolean> {
         if (
             !sessionId ||

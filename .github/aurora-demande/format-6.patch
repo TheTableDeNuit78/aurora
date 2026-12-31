@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/settings/settings-playback-section.component.html b/apps/web/src/app/settings/settings-playback-section.component.html
+index e96319345..434d5cbda 100644
+--- a/apps/web/src/app/settings/settings-playback-section.component.html
++++ b/apps/web/src/app/settings/settings-playback-section.component.html
+@@ -446,7 +446,7 @@
+                     </mat-form-field>
+                 </div>
+             </div>
+-            <div class="setting-item" data-setting-id="channel-picture-format">
++            <div class="setting-item" data-setting-id="stream-format">
+                 <div class="setting-item__meta">
+                     <h4 id="channel-picture-format-label">
+                         {{ 'SETTINGS.CHANNEL_PICTURE_FORMAT' | translate }}

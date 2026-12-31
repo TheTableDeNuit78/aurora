@@ -37,7 +37,7 @@ import java.util.concurrent.TimeoutException;
  * closed the app. One record, kept up to date while the page lives, serves all three ways to be closed:
  *
  *   hidden, then closed by Android     Android says so (a saved state)
- *   closed in front of the user        a crash, an empty battery: Android says nothing, « seen » does
+ *   closed in front of the user        a crash, an empty battery, an update: Android says nothing, « seen » does
  *   the page's own process gone        the app still stands, the record with it
  *
  * Swiped away, or stopped from Android's settings, the app starts over on its first screen. The record is
@@ -70,7 +70,7 @@ final class Reopen extends PhonePart {
         String film;
     }
 
-    /** The files, never on the screen's thread, one after the other ({@link SettingsCopy}'s too). */
+    /** The files, never on the screen's thread, one after the other ({@link SettingsCopy}'s and {@link Vault}'s too). */
     static final ExecutorService DISK = Executors.newSingleThreadExecutor();
     /** Of the app, not of its screen: another one takes over when the page's process dies. */
     private static Kept kept = new Kept();
@@ -103,8 +103,10 @@ final class Reopen extends PhonePart {
     @Override
     void onCreate(Bundle saved) {
         SharedPreferences settings = settings();
-        boolean died = !started && settings.getBoolean(SEEN, false) && !closedByUser(settings.getLong(SEEN_AT, 0));
-        deaths = died ? settings.getInt(DEATHS, 0) + 1 : 0;
+        long seenAt = settings.getLong(SEEN_AT, 0);
+        boolean died = !started && settings.getBoolean(SEEN, false) && !closedByUser(seenAt);
+        // Updated since, it is another app: closed by its update, and not one death of its own yet.
+        deaths = died && Crashes.updatedAt(app) <= seenAt ? settings.getInt(DEATHS, 0) + 1 : 0;
         // Written before anything else can close the app: it would count one for ever.
         if (died) settings.edit().putInt(DEATHS, deaths).commit();
         else if (!started) settings.edit().putInt(DEATHS, 0).apply();
@@ -126,7 +128,7 @@ final class Reopen extends PhonePart {
 
     /** What closes the app is not the page it opens again: nothing is opened by itself any more. */
     boolean loops() {
-        return deaths >= LOOP_DEATHS;
+        return deaths >= LOOP_DEATHS || ShellApp.diesAtStart();
     }
 
     // ------------------------------------------------------------- opening
@@ -185,6 +187,8 @@ final class Reopen extends PhonePart {
     void onPageReady() {
         byAddress = false;
         asked = false;
+        Context context = app.getApplicationContext();
+        DISK.execute(() -> Crashes.started(context));
         if (film == null) kept.film = keep(FILM_FILE, null); // its player is gone with the page before
         takeAway(); // read again, this page starts without them
         handler.removeCallbacks(alive);

@@ -67,6 +67,21 @@ $violet: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
 }
 
 @media (hover: none) and (pointer: coarse) and (max-width: 699px) {
+    // The showcase from one edge of the screen to the other, and from its top,
+    // as on the home page and in the mock (`.hero-defile`): the grid's 12px
+    // above it and 16px on both sides cut its cards, and its picture behind
+    // the bar (the mobile app, 6.7). The title keeps the page's 16px. From
+    // 641px, a folding phone's inner screen, the PC's sheet does it already.
+    @media (max-width: 640px) {
+        app-grid-list.category-content-grid--showcase {
+            padding-top: 0;
+        }
+
+        .catalog-showcase-lead {
+            margin-inline: -16px;
+        }
+    }
+
     // 3R-TEL-FILMS-SAUT-IMPORT-F5: the showcase's box on a phone, before its
     // code has loaded (the app opened on Films) — the bar's band above, as
     // `lib-catalog-hero` keeps it, the cards and their row of bars from the
@@ -101,7 +116,7 @@ $violet: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
     // The mock's `.titre-page`: 30px, 750, -0.02em, 1.1, on the page's edge.
     .catalog-page-title {
         margin: 0;
-        padding: 8px 0 0;
+        padding: 8px 16px 0;
         font-size: 30px;
         font-weight: 700;
         line-height: 1.1;
@@ -118,6 +133,8 @@ $violet: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
     // arreire plan de la barrede recherche categoris tout ajout srevent il y
     // a un fond noir »).
     .category-content-header.catalog-toolbar {
+        // « Rafraîchir » is placed from it, on the title's line above.
+        position: relative;
         gap: 12px;
         padding: 0 0 16px;
         background: transparent;
@@ -160,6 +177,22 @@ $violet: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
 
         .catalog-toolbar__button {
             @include pill;
+        }
+
+        // « Rafraîchir » (Hugo, 28 Dec 2026 at 15:28, #3070: « remet
+        // rafraichir dans le tel serie et films stp »), at the right of the
+        // title's line: at the end of this row, full at 360px, it was past
+        // the screen's edge. Out of the row, nothing moves when it reads
+        // « Maj… ». Not shown where a press does nothing: the page a PC
+        // serves (`WorkspaceShellHeaderService.canRefreshPlaylist`).
+        [data-test-id='catalog-refresh'] {
+            position: absolute;
+            right: 0;
+            bottom: 100%;
+
+            &:disabled:not(.is-busy) {
+                display: none;
+            }
         }
 
         // The sort and the watch status as the mock's `.pastille.menu`
@@ -237,13 +270,9 @@ $violet: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
         font-weight: 650;
     }
 
-    // Useless on a phone (Hugo, 7 Dec 2026 at 21:36, #2188): an Xtream
-    // account refreshes in the PC app's database only
-    // (`PlaylistRefreshActionService.canRefresh`), and the grid's fixed
+    // Useless on a phone (Hugo, 7 Dec 2026 at 21:36, #2188): the grid's fixed
     // columns leave the cover sizes nothing to change. « Catégories » of the
-    // tools too: the column, opened by the pills' « Catégories (N) », keeps
-    // the managing there (its ⚙, workspace-context-panel.component.html).
-    [data-test-id='catalog-refresh'],
+    // tools too: the pills' « Catégories (N) » opens the same box.
     [data-test-id='catalog-manage-categories'],
     .catalog-toolbar__sizes {
         display: none;

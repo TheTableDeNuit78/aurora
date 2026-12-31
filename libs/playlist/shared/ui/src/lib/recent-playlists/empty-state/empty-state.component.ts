@@ -9,6 +9,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
+import { phoneApp } from '@iptvnator/shared/interfaces';
 import type { PlaylistType } from '../../add-playlist-menu/playlist-type';
 import { WelcomeAccountComponent } from '../welcome-account/welcome-account.component';
 
@@ -38,6 +39,9 @@ export type EmptyStateType =
     ],
 })
 export class EmptyStateComponent {
+    /** The phone app takes the backup from Firebase, never a dropped file. */
+    readonly isPhoneApp = phoneApp() !== null;
+
     readonly type = input.required<EmptyStateType>();
 
     readonly icon = input<string>('inbox');

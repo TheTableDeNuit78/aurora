@@ -64,6 +64,7 @@ import {
 } from '../events/cast.events';
 import { registerConnectivityGuardHandlers } from '../events/connectivity-guard.events';
 import { registerErrorReportHandlers } from '../events/error-report.events';
+import { registerOtherPlayerHandlers } from '../events/other-player.events';
 import {
     registerPcLibraryEvents,
     setPcLibraryWindow,
@@ -154,6 +155,8 @@ export function bootstrapDeferredEvents(): void {
     registerPcLibraryEvents(pcLibrary);
     // IDEE-199: « Copier le rapport » of the settings.
     registerErrorReportHandlers();
+    // « Lire dans un autre lecteur »: Windows is asked at the press alone.
+    registerOtherPlayerHandlers();
     // Idea 172: the connection a fiche's film starts on, open before its click.
     openConnectionsAhead();
     // 3R-FIREBASE: Settings → Backup's commands (nothing starts here).

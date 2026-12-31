@@ -25,6 +25,8 @@ import {
     type FullscreenChannelPanelContext,
     type FullscreenChannelPanelHost,
 } from './fullscreen-channel-panel.model';
+import { FullscreenPanelOpener } from './fullscreen-panel-opener';
+import { TOUCH_PHONE_QUERY } from '../player-controls/touch-phone';
 
 @Component({
     imports: [FullscreenChannelPanelComponent],
@@ -44,6 +46,8 @@ import {
             provide: FULLSCREEN_CHANNEL_PANEL,
             useExisting: forwardRef(() => HostComponent),
         },
+        // As `WebPlayerViewComponent` does, on a PC too.
+        FullscreenPanelOpener,
     ],
 })
 class HostComponent implements FullscreenChannelPanelHost {
@@ -129,6 +133,8 @@ describe('FullscreenChannelPanelComponent', () => {
     const isOpen = () =>
         panel()?.classList.contains('fullscreen-channel-panel--open') === true;
     const edgeHint = () => query('fullscreen-channel-panel-edge-hint');
+    const offer = () =>
+        fixture.debugElement.injector.get(FullscreenPanelOpener).offer();
     const isHintVisible = () =>
         edgeHint()?.classList.contains(
             'fullscreen-channel-panel__edge-hint--visible'
@@ -306,6 +312,62 @@ describe('FullscreenChannelPanelComponent', () => {
         jest.advanceTimersByTime(1000);
         fixture.detectChanges();
         expect(query('host-list')).toBeNull();
+        // The controls' button is a phone's: a PC has this edge and `C`.
+        expect(offer()).toBeNull();
+    });
+
+    describe('on a phone (4.57)', () => {
+        const realMatchMedia = window.matchMedia;
+        const setMatchMedia = (value: unknown) =>
+            Object.defineProperty(window, 'matchMedia', {
+                configurable: true,
+                writable: true,
+                value,
+            });
+
+        beforeEach(() => {
+            setMatchMedia((query: string) => ({
+                matches: query === TOUCH_PHONE_QUERY,
+            }));
+            fixture.destroy();
+            fixture = TestBed.createComponent(HostComponent);
+            host = fixture.componentInstance;
+            fixture.detectChanges();
+            stage = fixture.nativeElement.querySelector('.stage');
+        });
+
+        afterEach(() => setMatchMedia(realMatchMedia));
+
+        it('leaves the left edge to the picture and offers the list to the controls, in full screen only', () => {
+            expect(offer()).toBeNull();
+
+            setFullscreen(stage);
+            expect(hotZone()).toBeNull();
+            expect(isOpen()).toBe(false);
+            expect(offer()?.labelKey).toBe('EMBEDDED_MPV.PLAYER.CHANNEL_LIST');
+
+            offer()?.open();
+            fixture.detectChanges();
+            expect(isOpen()).toBe(true);
+            expect(query('host-list')).not.toBeNull();
+
+            // A touch on the picture closes it; it can open again.
+            query('fullscreen-channel-panel-scrim')?.click();
+            fixture.detectChanges();
+            expect(isOpen()).toBe(false);
+            expect(offer()).not.toBeNull();
+
+            // Turned off in the settings: no button for nothing.
+            host.enabled.set(false);
+            fixture.detectChanges();
+            expect(offer()).toBeNull();
+            host.enabled.set(true);
+            fixture.detectChanges();
+            expect(offer()).not.toBeNull();
+
+            setFullscreen(null);
+            expect(offer()).toBeNull();
+        });
     });
 
     it('reveals the edge hint while the mouse moves over the stage and hides it once idle', () => {

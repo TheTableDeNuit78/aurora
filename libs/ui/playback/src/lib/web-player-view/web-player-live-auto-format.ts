@@ -21,6 +21,7 @@ import {
     rememberSoundlessFilm,
 } from '../html-video-player/html-video-audio-relay-sound';
 import type { ListedSound } from '../html-video-player/html-video-list-sound';
+import { rememberNoPictureFilm } from '../html-video-player/html-video-no-picture';
 
 interface AutoFormatState {
     readonly tried: readonly string[];
@@ -58,7 +59,6 @@ export class WebPlayerLiveAutoFormat {
     private readonly intent = computed(() => {
         void this.deps.intent();
         void this.deps.player();
-        void this.deps.autoEnabled();
         return Symbol();
     });
     // On its own, so that a metadata refresh leaves the running TS alone.
@@ -112,7 +112,6 @@ export class WebPlayerLiveAutoFormat {
             sessionKey: Signal<string>;
             player: Signal<VideoPlayer>;
             intent: () => unknown;
-            autoEnabled: () => boolean;
             injector: Injector;
         }
     ) {}
@@ -147,23 +146,26 @@ export class WebPlayerLiveAutoFormat {
         return this.remount(true, [...state.tried, ts]);
     }
 
-    /** The list has a sound, and none that plays: its TS, when it has one. */
-    playTs({ relayed, black }: ListedSound): boolean {
+    /**
+     * The list has a sound, and none that plays, or a picture of an old kind:
+     * its TS, when it has one.
+     */
+    playTs({ relayed, black, oldPicture }: ListedSound): boolean {
         const { tried, pending } = this.state();
         const ts = this.readable();
         if (this.destroyed || pending || !ts || tried.includes(ts))
             return false;
         // Its engine then asks the relay at once.
         if (relayed) rememberSoundlessFilm(ts);
+        if (oldPicture) rememberNoPictureFilm(ts);
         return this.remount(true, [...tried, ts], !black);
     }
 
-    /** The TS of the channel, when « Auto » may read it. */
+    /** The TS of the channel, when it may be read. */
     private readable(): string | null {
         const source = this.deps.playback();
         const ts = source?.liveAutoTsUrl;
         return ts &&
-            this.deps.autoEnabled() &&
             this.deps.sessionKey() &&
             source?.isLive === true &&
             !source.contentInfo &&

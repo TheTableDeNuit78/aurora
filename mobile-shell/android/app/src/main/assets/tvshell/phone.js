@@ -5,6 +5,14 @@
  * only there: `window.AuroraPhone` is also how the page knows it is in the app.
  *
  *   AuroraPhone.tell(order, ...args)   page → app (TvShellBridge.java, then each PhonePart.onOrder)
+ *   AuroraPhone.film(url, sound, track) where the player asks for a film (TvShellServer.java, /film)
+ *   AuroraPhone.filmTracks(url)        the sounds of a film the app reads, said before it loads
+ *   AuroraPhone.filmLanguages(url)     how many sounds and subtitles a film has, that the page could play
+ *   AuroraPhone.filmSubtitles(url, after) its subtitles, read as it goes by; their pictures: /film/subtitle/<number>.png
+ *   AuroraPhone.player                 the app plays films itself, under the page (FilmPlayer.java)
+ *   AuroraPhone.small                  the page is in Android's small window
+ *   AuroraPhone.photograph(place)      a photo of that place of the page; without one, of the film the
+ *                                      app plays (FilmPhoto.java)
  *   window 'aurora:app' event          app → page, detail { order, args } (MainActivity.tell)
  *                                      preventDefault(): the page has carried the order out
  *   window 'aurora:leave' event        the app is hidden: detail.waitUntil(promise) keeps the page
@@ -19,11 +27,14 @@
     var bridge = window.TvShell;
     var hidden = false;
     var playing = false;
+    /** What is held in pause, and the `play` put on it for that (`hold`). */
+    var holds = new WeakMap();
     // What another player may open where ours cannot; a lost connection would fail there too.
     var UNREADABLE = [
         'unsupported-codec',
         'unsupported-container',
         'media-decode-error',
+        'browser-access-error',
     ];
 
     function tell() {
@@ -66,8 +77,8 @@
         'play',
         function (event) {
             if (!isMedia(event.target)) return;
-            // A player that starts late, the app already hidden.
-            if (hidden) event.target.pause();
+            // A player that starts late, the app already hidden; or one held in pause.
+            if (hidden || isHeld(event.target)) event.target.pause();
             follow(event.target);
         },
         true
@@ -83,6 +94,39 @@
                 media.addEventListener(type, onStopped);
             });
             syncPlaying(true);
+        },
+        true
+    );
+
+    /**
+     * How many pauses the page asked for, and has not heard of yet. Any other is the browser's own: an
+     * alarm rings, another app takes the sound. Android gives it back, and the browser would go on by
+     * itself: held, as after a call (4.44). A film of Android's has a `pause` of its own, and does the
+     * same (FilmPlayer).
+     */
+    var pauses = new WeakMap();
+    var pause = HTMLMediaElement.prototype.pause;
+    function pauseIt() {
+        if (!this.paused) pauses.set(this, (pauses.get(this) || 0) + 1);
+        return pause.apply(this, arguments);
+    }
+    HTMLMediaElement.prototype.pause = pauseIt;
+    document.addEventListener(
+        'pause',
+        function (event) {
+            var media = event.target;
+            if (!isMedia(media) || media.pause !== pauseIt) return;
+            var asked = pauses.get(media) || 0;
+            if (asked) pauses.set(media, asked - 1);
+            else if (!media.ended) receive('pause', []);
+        },
+        true
+    );
+    // Another film in it: the pauses of the one before are never heard of.
+    document.addEventListener(
+        'emptied',
+        function (event) {
+            pauses.delete(event.target);
         },
         true
     );
@@ -140,6 +184,8 @@
 
     /** Its place in the page is only read when it may have moved: reading it lays the page out. */
     var places = new ResizeObserver(pictureLater);
+    /** Another picture format (picture-format.ts). */
+    var formats = new MutationObserver(pictureLater);
     function placeMayMove(event) {
         var target = event.target;
         if (current && target.contains && target.contains(current))
@@ -151,12 +197,18 @@
         }
     );
     window.addEventListener('resize', pictureLater);
+    // The small player moved, over a film of Android's (phone-video-window.ts).
+    window.addEventListener('aurora:place', pictureLater);
 
     function follow(media) {
         if (media !== current) {
             if (current) places.unobserve(current);
             current = media;
             places.observe(media);
+            formats.disconnect();
+            formats.observe(media, {
+                attributeFilter: ['data-picture-format', 'style'],
+            });
             CHANGES.forEach(function (type) {
                 media.addEventListener(type, pictureLater);
             });
@@ -230,24 +282,76 @@
         tell('media', media);
     }
 
-    /** Where the picture itself is, without its black bars: the small window grows out of it. */
+    /**
+     * Where the picture itself is, without its black bars: the small window grows out of it. Filled or enlarged,
+     * its edges are cut: `whole` says where all of it goes (FilmPlayer.java draws a film of Android's there).
+     */
     function pictureNow() {
         if (!held() || !current.videoWidth) return null;
         var frame = current.getBoundingClientRect();
-        var scale = Math.min(
-            frame.width / current.videoWidth,
-            frame.height / current.videoHeight
+        var size = drawnIn(frame);
+        // Seen through a hole that a finger drags (phone-video-window.ts): the picture goes with it, as exactly.
+        var mini =
+            document.documentElement.getAttribute('data-phone-film') === 'mini';
+        var whole = placed(frame, size.width, size.height, mini);
+        var seen = placed(
+            frame,
+            Math.min(size.width, frame.width),
+            Math.min(size.height, frame.height),
+            mini
         );
-        var width = current.videoWidth * scale;
-        var height = current.videoHeight * scale;
-        return {
+        var now = {
             width: current.videoWidth,
             height: current.videoHeight,
-            x: Math.round(frame.left + (frame.width - width) / 2),
-            y: Math.round(frame.top + (frame.height - height) / 2),
-            w: Math.round(width),
-            h: Math.round(height),
+            x: seen.x,
+            y: seen.y,
+            w: seen.w,
+            h: seen.h,
             playing: isPlaying(current),
+            ended: current.ended,
+        };
+        if (whole.w > seen.w || whole.h > seen.h) now.whole = whole;
+        if (mini) {
+            now.mini = true;
+            // To the edges of the hole, or to its own black bars: what shows beside it until it comes (FilmEdges.java).
+            now.across = whole.w > frame.width - 1;
+            now.down = whole.h > frame.height - 1;
+        }
+        return now;
+    }
+
+    /** The size of the whole picture in its frame, as the page's sheet draws each format of picture-format.ts. */
+    function drawnIn(frame) {
+        var format = current.getAttribute('data-picture-format');
+        if (format === 'fill' || format === '16:9' || format === '4:3')
+            return { width: frame.width, height: frame.height };
+        var ratio = current.videoWidth / current.videoHeight;
+        // Its width when the part that is seen is as wide as the frame, or as high.
+        var wide = frame.width / seenShare('--picture-sides');
+        var high = (frame.height * ratio) / seenShare('--picture-cut');
+        var fills = format === 'cover' || format === 'zoom';
+        var width = (fills ? Math.max : Math.min)(wide, high);
+        return { width: width, height: width / ratio };
+    }
+
+    /** What « enlarged » keeps of the picture between two of its sides: each loses this share of it, in percent. */
+    function seenShare(name) {
+        var enlarged = current.getAttribute('data-picture-format') === 'zoom';
+        var cut = enlarged && parseFloat(current.style.getPropertyValue(name));
+        return 1 - (2 * (cut || 0)) / 100;
+    }
+
+    /** In the middle of the frame: to the point, or to its hundredth. */
+    function placed(frame, width, height, fine) {
+        var parts = fine ? 100 : 1;
+        function near(value) {
+            return Math.round(value * parts) / parts;
+        }
+        return {
+            x: near(frame.left + (frame.width - width) / 2),
+            y: near(frame.top + (frame.height - height) / 2),
+            w: near(width),
+            h: near(height),
         };
     }
 
@@ -257,7 +361,8 @@
         if (small) {
             // The next video gives the window its shape; the place stays the one to go back to.
             if (!now || !saidPicture) return;
-            ['x', 'y', 'w', 'h'].forEach(function (name) {
+            var place = ['x', 'y', 'w', 'h', 'whole', 'mini', 'across', 'down'];
+            place.forEach(function (name) {
                 now[name] = saidPicture[name];
             });
         }
@@ -301,6 +406,11 @@
     var shrunk = null;
 
     function shrink() {
+        // Android fills the window with its own picture (FilmPlayer.java): nothing over it.
+        if (current && current.hasAttribute('data-phone-film-glass')) {
+            grow();
+            return;
+        }
         if (!small || shrunk === current) return;
         grow();
         // Itself in full screen, it is alone already.
@@ -333,12 +443,60 @@
 
     function onSmallWindow(on) {
         small = on;
+        // Kept here for the page’s code (html-video-phone.ts).
+        window.AuroraPhone.small = on;
         if (on) shrink();
         else grow();
         pictureLater();
+        // Android opens it on the last it was told: the film had just gone, and nothing else would close it.
+        if (on && !held()) tell('smallWindowEmpty');
     }
 
     // ------------------------------------------------------ hidden, and back
+    /**
+     * At night the engine is told that the hidden page is seen, or it freezes it (MainActivity.wakeHidden).
+     * The page must not take it for the morning: once hidden, it stays so until « back », and hears nothing
+     * that changes nothing for it.
+     */
+    var engineHides = Object.getOwnPropertyDescriptor(
+        Document.prototype,
+        'hidden'
+    ).get;
+    var heardHidden = engineHides.call(document);
+
+    function isHidden() {
+        return engineHides.call(document) || (hidden && heardHidden);
+    }
+
+    Object.defineProperty(document, 'hidden', {
+        configurable: true,
+        get: isHidden,
+    });
+    Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get: function () {
+            return isHidden() ? 'hidden' : 'visible';
+        },
+    });
+    // On the window, and before the page's own code: the first to hear it.
+    window.addEventListener(
+        'visibilitychange',
+        function (event) {
+            if (isHidden() === heardHidden) event.stopImmediatePropagation();
+            else heardHidden = !heardHidden;
+        },
+        true
+    );
+
+    /** Seen again just before « back », the page has not heard it: said now. */
+    function back() {
+        hidden = false;
+        if (isHidden() !== heardHidden)
+            document.dispatchEvent(
+                new Event('visibilitychange', { bubbles: true })
+            );
+    }
+
     /** Cut now, never « in a minute »: nothing here waits for a timer. */
     function cut() {
         allMedia().forEach(function (media) {
@@ -357,6 +515,41 @@
             .forEach(function (button) {
                 button.click();
             });
+    }
+
+    /**
+     * Only the page plays these again. A call or an alarm over, Android gives the sound back and the browser
+     * goes on by itself with what it cut: Hugo wants it paused (C643). The browser does not go through
+     * `play`, the page always does; another film in the same element is free.
+     */
+    function hold() {
+        allMedia().forEach(function (media) {
+            if (isHeld(media)) return;
+            // A film of Android's has a `play` of its own (phone-video.ts): it is given back.
+            var before = Object.getOwnPropertyDescriptor(media, 'play');
+            function play() {
+                free();
+                return media.play();
+            }
+            function free() {
+                if (holds.get(media) !== play) return;
+                var held = isHeld(media);
+                holds.delete(media);
+                if (!held) return;
+                if (before) Object.defineProperty(media, 'play', before);
+                else delete media.play;
+            }
+            holds.set(media, play);
+            Object.defineProperty(media, 'play', {
+                configurable: true,
+                value: play,
+            });
+            media.addEventListener('emptied', free, { once: true });
+        });
+    }
+
+    function isHeld(media) {
+        return holds.has(media) && media.play === holds.get(media);
     }
 
     /** « Everything is cut, everything is written »: the app stops the page's timers on `quiet`. */
@@ -406,15 +599,52 @@
             window.dispatchEvent(new Event('online'));
     }
 
+    // ------------------------------------------------- a photo of a film
+    /** Those asked for: who waits for each, by its number. The app answers them all. */
+    var photos = {};
+    var photoNumber = 0;
+
+    function photograph(place) {
+        photoNumber += 1;
+        var number = photoNumber;
+        return new Promise(function (resolve) {
+            photos[number] = resolve;
+            tell('photo', number, place || null);
+        });
+    }
+
+    /** One byte a dot, its strongest colour; the page reads four, as in any picture. */
+    function onPhoto(number, photo) {
+        var answer = photos[number];
+        delete photos[number];
+        if (!answer) return;
+        if (!photo) {
+            answer(null);
+            return;
+        }
+        var light = atob(photo.light);
+        var dots = new Uint32Array(light.length);
+        for (var at = 0; at < light.length; at++)
+            dots[at] = light.charCodeAt(at) * 0x01010101;
+        answer({
+            data: new Uint8Array(dots.buffer),
+            width: photo.width,
+            height: photo.height,
+        });
+    }
+
     function receive(order, args) {
         if (order === 'leave') leave(args[0]);
-        else if (order === 'back') hidden = false;
-        // The headphones just went: nothing goes on out loud.
-        else if (order === 'pause') cut();
-        else if (order === 'media') press(args[0], args[1]);
+        else if (order === 'back') back();
+        // The headphones just went, the phone or an alarm rings: nothing goes on, now or after.
+        else if (order === 'pause') {
+            cut();
+            hold();
+        } else if (order === 'media') press(args[0], args[1]);
         else if (order === 'smallWindow') onSmallWindow(args[0]);
         else if (order === 'calm') onCalm(args[0]);
         else if (order === 'network') onNetwork(args[0]);
+        else if (order === 'photo') onPhoto(args[0], args[1]);
         var free = window.dispatchEvent(
             new CustomEvent('aurora:app', {
                 cancelable: true,
@@ -430,7 +660,13 @@
     document.addEventListener('iptvnator:playback-issue', function (event) {
         var issue = event.detail || {};
         if (issue.url && UNREADABLE.indexOf(issue.code) >= 0)
-            tell('onPlaybackError', issue.url, issue.title || '');
+            tell(
+                'onPlaybackError',
+                issue.url,
+                issue.title || '',
+                issue.startTime || 0,
+                issue.film || null
+            );
     });
 
     // ---------------------------------------------------- an address copied
@@ -466,6 +702,58 @@
         };
     }
 
+    // --------------------------------------------------- a film by the app
+    /**
+     * Chrome 161 no longer knows how long a piece of Vorbis sound lasts, and throws away those whose
+     * film does not say it: read through the app, it does (VorbisLength.java). Said here, not in the
+     * page's code: a newer page may run over an older app. `track`: the place, among its sounds, of
+     * the one to play (FilmStart.java); its first when none is said.
+     */
+    function film(url, sound, track) {
+        if (!/^vorbis$/i.test(sound) || !/^https?:/i.test(url)) return url;
+        return readAt('/film', url) + (track > 0 ? '&sound=' + track : '');
+    }
+
+    function readAt(path, url) {
+        return location.origin + path + '?u=' + encodeURIComponent(url);
+    }
+
+    /**
+     * The sounds of a film the app reads (FilmRelay.java), on the very connection its player goes on
+     * with. Null: refused, and the film asked for says why.
+     */
+    function filmTracks(url) {
+        return fetch(readAt('/film/tracks', url)).then(read);
+    }
+
+    /**
+     * How many sounds and subtitles a film has that the page could play by itself (FilmRelay.java): it
+     * lists neither, Android's player both. `address`: nothing to choose from, the page goes on there,
+     * on the very connection they were read on. Null: refused, and the film asked for says why.
+     */
+    function filmLanguages(url) {
+        return fetch(readAt('/film/languages', url))
+            .then(read)
+            .then(function (found) {
+                if (found && found.kept) found.address = readAt('/film', url);
+                return found;
+            });
+    }
+
+    /**
+     * Its subtitles since `after`, read as it goes by to its player (FilmSubtitles.java): the phone's
+     * browser shows none of them. Null: another film is read, this one says nothing more.
+     */
+    function filmSubtitles(url, after) {
+        return fetch(readAt('/film/subtitles', url) + '&after=' + after).then(
+            read
+        );
+    }
+
+    function read(answer) {
+        return answer.ok ? answer.json() : null;
+    }
+
     // -------------------------------------------------------------- opening
     // No opening animation on the phone (Hugo, 8 Dec 2026): intro-gate.ts reads this.
     try {
@@ -486,7 +774,22 @@
         return false;
     }
 
+    /**
+     * Who keeps the time's room, the page or the app (PhoneScreen.java): the page where it says it
+     * does (index.html), its images then behind the time. An older page says nothing: the app does.
+     */
+    function shareTop() {
+        var kept = document.querySelector('meta[name="aurora-phone-top"]');
+        var held = kept && window.matchMedia(kept.content);
+        var say = function () {
+            tell('top', !!held && held.matches);
+        };
+        if (held) held.addEventListener('change', say);
+        say();
+    }
+
     function init() {
+        shareTop();
         if (watchReady()) return;
         // The page is the phone's own: no PC to check (index.html).
         var late = document.querySelector('#initial-splash p');
@@ -497,7 +800,15 @@
         observer.observe(document.body, { childList: true });
     }
 
-    window.AuroraPhone = { tell: tell, receive: receive, calm: false };
+    window.AuroraPhone = {
+        tell: tell,
+        receive: receive,
+        calm: false,
+        small: false,
+        // Films played by Android, under the page (FilmPlayer.java; html-video-phone.ts).
+        player: true,
+        photograph: photograph,
+    };
     // A page read again: what the one before it had asked of Android is void, its player gone.
     tell('player', false);
     tell('lock', false);
@@ -505,6 +816,11 @@
     tell('keepEdges');
     tell('media', null);
     tell('video', null);
+    tell('engine', 'reset');
+    window.AuroraPhone.film = film;
+    window.AuroraPhone.filmTracks = filmTracks;
+    window.AuroraPhone.filmLanguages = filmLanguages;
+    window.AuroraPhone.filmSubtitles = filmSubtitles;
     if (document.body) init();
     else document.addEventListener('DOMContentLoaded', init);
 })();

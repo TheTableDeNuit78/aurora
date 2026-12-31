@@ -10,16 +10,6 @@ describe('RuntimeCapabilitiesService', () => {
         testWindow.electron = originalElectron;
     });
 
-    it('offers the portal cooldown setting only with both desktop bridge methods', () => {
-        const service = new RuntimeCapabilitiesService();
-        testWindow.electron = { updateSettings: jest.fn() };
-        expect(service.supportsPortalConnectivityGuard).toBe(false);
-        testWindow.electron['resetHostConnectivityGuard'] = jest.fn();
-        expect(service.supportsPortalConnectivityGuard).toBe(true);
-        testWindow.electron = undefined;
-        expect(service.supportsPortalConnectivityGuard).toBe(false);
-    });
-
     // Idea 148, « Pendant un jeu, Aurora se fait oublier ».
     it('offers to wait during games on Windows only, with both bridge methods', () => {
         const service = new RuntimeCapabilitiesService();
@@ -492,11 +482,20 @@ describe('RuntimeCapabilitiesService', () => {
         expect(service.supportsProviderEpg).toBe(false);
     });
 
-    it('offers provider catch-up playback only in the desktop app', () => {
+    it('offers provider catch-up playback in the desktop app, and in the phone app that has a player of its own', () => {
         const service = new RuntimeCapabilitiesService();
+        const app = globalThis as { AuroraPhone?: unknown };
 
         testWindow.electron = undefined;
         expect(service.supportsProviderCatchUp).toBe(false);
+        try {
+            app.AuroraPhone = { tell: jest.fn() };
+            expect(service.supportsProviderCatchUp).toBe(false);
+            app.AuroraPhone = { tell: jest.fn(), player: true };
+            expect(service.supportsProviderCatchUp).toBe(true);
+        } finally {
+            delete app.AuroraPhone;
+        }
 
         testWindow.electron = {};
         expect(service.supportsProviderCatchUp).toBe(true);

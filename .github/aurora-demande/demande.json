@@ -1,64 +1,296 @@
 {
- "source": "039f59e9b6ecde70b20ce36d867737ba3eb949f0",
+ "source": "21c01f632671bbc088cf423556ab8a990646fd8c",
  "lots": [
   "commit",
-  "player-controls.component.resume.spec.ts",
-  "e2e-st.json"
+  "fausses-2.cjs",
+  "e2e-2.json"
  ],
- "base": "95fc8cb890e5bbf4eeec284605f9318edb7811d8",
+ "base": "16b0f46b361180ee088a26383e920fa1c8d1a40c",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 1,
-   "images": []
-  }
- ],
- "fausses": [
-  {
-   "id": "jamais-rappelees",
-   "e2e": "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 2,
-   "patch": "jamais-rappelees.patch",
-   "nom": "L'AIDE D'AVANT, les commandes effacées depuis 4 s : le bouton ne se touche plus",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
-    "de": 218,
-    "a": 230
-   }
-  }
- ],
- "petits": {
-  "verts": [
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.resume.spec.ts"
-  ],
-  "fausses": [],
-  "formes": [
-   "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts"
-  ]
- },
- "tours": [
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "ligne": 278,
-   "fois": 10,
-   "workers": 1,
-   "machine": 3
+   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-hide-title.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
   },
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-back.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-french-guide.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-previous-channel.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-versions.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-player-media-keys.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-player-server-busy.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-start-over.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-player-network-return.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-playing-speed.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-mini-pc.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/mpegts-clock-restart.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/sources.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-account-in-use.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-download-pause-playback.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-place-gardee-telephone.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-held-place.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-slow-notice.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-dead-twins.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/xtream-live-format.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/xtream-backup-servers.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/settings.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/xtream-live-format.e2e.ts",
    "sorte": "web",
-   "telephone": false,
-   "ligne": 278,
-   "fois": 10,
-   "workers": 1,
-   "machine": 4
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/xtream-favorites-availability.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/settings.e2e.ts",
+   "sorte": "web",
+   "telephone": false
   }
- ]
+ ],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "apps/web/src/app/app.component.spec.ts",
+   "apps/web/src/app/embedded-mpv-texts.spec.ts",
+   "apps/web/src/app/french-tu.spec.ts",
+   "apps/web/src/app/settings/settings-form.utils.spec.ts",
+   "apps/web/src/app/settings/settings-playback-section.auto-failover.spec.ts",
+   "apps/web/src/app/settings/settings-playback-section.component.spec.ts",
+   "apps/web/src/app/settings/settings-playback-section.track-languages.spec.ts",
+   "apps/web/src/app/settings/settings.component.form.spec.ts",
+   "apps/xtream-mock-server/src/app/player-api-contract.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/xtream-api.service.backup-servers.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/xtream-url.service.spec.ts",
+   "libs/services/src/lib/playlist-backup.service.all-settings.spec.ts",
+   "libs/services/src/lib/settings-store.service.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts",
+   "libs/workspace/shell/util/src/lib/settings-search/settings-search-tmdb-mention.spec.ts",
+   "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts"
+  ],
+  "fausses": [
+   {
+    "id": "format-1",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/services/xtream-url.service.spec.ts",
+     "libs/portal/xtream/data-access/src/lib/services/xtream-api.service.backup-servers.spec.ts"
+    ],
+    "tombe": "auto-selects HLS",
+    "dit": "une chaîne part en TS sans qu’on le demande"
+   },
+   {
+    "id": "format-2",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/services/xtream-url.service.spec.ts",
+     "libs/portal/xtream/data-access/src/lib/services/xtream-api.service.backup-servers.spec.ts"
+    ],
+    "tombe": "does not guess an HLS-to-TS alternative",
+    "dit": "le secours en TS se donne à un compte qui ne dit pas ses deux formats"
+   },
+   {
+    "id": "format-3",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts"
+    ],
+    "tombe": "keeps its list when",
+    "dit": "un « Réessayer » avant la fin passe quand même au TS"
+   },
+   {
+    "id": "format-4",
+    "specs": [
+     "libs/services/src/lib/settings-store.service.spec.ts",
+     "libs/services/src/lib/playlist-backup.service.all-settings.spec.ts"
+    ],
+    "tombe": "one of options gone alone",
+    "dit": "la réserve garde un « ts » choisi avant"
+   },
+   {
+    "id": "format-5",
+    "specs": [
+     "libs/services/src/lib/settings-store.service.spec.ts",
+     "libs/services/src/lib/playlist-backup.service.all-settings.spec.ts"
+    ],
+    "tombe": "one of options gone alone",
+    "dit": "la réserve garde un « éteint » d’avant (option 1)"
+   },
+   {
+    "id": "format-6",
+    "specs": [
+     "apps/web/src/app/settings/settings-playback-section.component.spec.ts",
+     "apps/web/src/app/settings/settings-playback-section.auto-failover.spec.ts",
+     "apps/web/src/app/settings/settings-playback-section.track-languages.spec.ts",
+     "apps/web/src/app/settings/settings.component.form.spec.ts",
+     "apps/web/src/app/settings/settings-form.utils.spec.ts",
+     "apps/web/src/app/app.component.spec.ts",
+     "apps/web/src/app/embedded-mpv-texts.spec.ts",
+     "apps/web/src/app/french-tu.spec.ts",
+     "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts",
+     "libs/workspace/shell/util/src/lib/settings-search/settings-search-tmdb-mention.spec.ts"
+    ],
+    "tombe": "offers no player choice",
+    "dit": "la ligne « Format du flux » revient dans les Réglages"
+   },
+   {
+    "id": "format-7",
+    "specs": [
+     "apps/xtream-mock-server/src/app/player-api-contract.spec.ts"
+    ],
+    "tombe": "an account behind",
+    "dit": "le faux serveur annonce les deux formats à un compte « ts. »"
+   }
+  ],
+  "formes": [
+   "apps/electron-backend-e2e/src/aurora-catalog-hide-title.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-download-pause-playback.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-live-account-in-use.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-live-back.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-live-dead-twins.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-live-french-guide.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-live-held-place.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-live-playing-speed.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-live-previous-channel.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-live-slow-notice.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-live-start-over.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-live-versions.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-mini-pc.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-place-gardee-telephone.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-player-media-keys.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-player-network-return.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-player-server-busy.e2e.ts",
+   "apps/electron-backend-e2e/src/journeys/playback-journey-app.ts",
+   "apps/electron-backend-e2e/src/mpegts-clock-restart.e2e.ts",
+   "apps/electron-backend-e2e/src/settings.e2e.ts",
+   "apps/electron-backend-e2e/src/sources.e2e.ts",
+   "apps/electron-backend-e2e/src/xtream-backup-servers.e2e.ts",
+   "apps/electron-backend-e2e/src/xtream-live-format.e2e.ts",
+   "apps/electron-backend-e2e/src/xtream-live-format.fixture.ts",
+   "apps/web-e2e/src/settings.e2e.ts",
+   "apps/web-e2e/src/xtream-favorites-availability.e2e.ts",
+   "apps/web-e2e/src/xtream-live-format.e2e.ts",
+   "apps/web-e2e/src/xtream-live-format.fixture.ts",
+   "apps/web/src/app/app.component.spec.ts",
+   "apps/web/src/app/embedded-mpv-texts.spec.ts",
+   "apps/web/src/app/settings/settings-change-tracking.ts",
+   "apps/web/src/app/settings/settings-form.utils.ts",
+   "apps/web/src/app/settings/settings-playback-section.auto-failover.spec.ts",
+   "apps/web/src/app/settings/settings-playback-section.component.html",
+   "apps/web/src/app/settings/settings-playback-section.component.spec.ts",
+   "apps/web/src/app/settings/settings-playback-section.component.ts",
+   "apps/web/src/app/settings/settings-playback-section.track-languages.spec.ts",
+   "apps/web/src/app/settings/settings.component.html",
+   "apps/web/src/app/settings/settings.component.ts",
+   "apps/web/src/app/settings/test-stubs/settings-test-harness.stub.ts",
+   "apps/web/src/assets/i18n/en.json",
+   "apps/web/src/assets/i18n/fr.json",
+   "apps/xtream-mock-server/src/app/handlers/get-account-info.handler.ts",
+   "apps/xtream-mock-server/src/app/player-api-contract.spec.ts",
+   "apps/xtream-mock-server/src/app/server.ts",
+   "apps/xtream-mock-server/src/app/ts-only-accounts.ts",
+   "libs/portal/xtream/data-access/src/lib/services/xtream-api.service.backup-servers.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/xtream-url.service.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/xtream-url.service.ts",
+   "libs/services/src/lib/playlist-backup.service.all-settings.spec.ts",
+   "libs/services/src/lib/settings-store.defaults.ts",
+   "libs/services/src/lib/settings-store.service.spec.ts",
+   "libs/shared/interfaces/src/lib/settings.interface.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts",
+   "libs/workspace/shell/util/src/lib/settings-search/settings-search-entries-playback.ts",
+   "libs/workspace/shell/util/src/lib/settings-search/settings-search-words-fr.ts",
+   "tools/i18n/identical-en-baseline.json"
+  ]
+ }
 }

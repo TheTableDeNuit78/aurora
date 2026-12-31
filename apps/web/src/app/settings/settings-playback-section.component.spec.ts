@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { StreamFormat, VideoPlayer } from '@iptvnator/shared/interfaces';
+import { VideoPlayer } from '@iptvnator/shared/interfaces';
 import { TOUCH_PHONE_MEDIA } from '@iptvnator/workspace/shell/util';
 import { SettingsPlaybackSectionComponent } from './settings-playback-section.component';
 
@@ -40,14 +40,15 @@ describe('SettingsPlaybackSectionComponent', () => {
 
         fixture = TestBed.createComponent(SettingsPlaybackSectionComponent);
         fixture.componentRef.setInput('form', createForm());
-        fixture.componentRef.setInput('streamFormatEnum', StreamFormat);
     });
 
     // 3R-LECTEURS-HTML5-SEUL-F5 (Hugo, 3 Dec 2026 at 14:18: « garde HTML5
     // seul, par défaut, et supprime les autres »): the player choice and
     // every MPV/VLC row leave the Player card; the shared controls stay.
-    // The MPV/VLC settings left the form too (3R-LECTEURS-P18F-2-3).
-    it('offers no player choice nor MPV/VLC row, and keeps the shared controls', () => {
+    // The MPV/VLC settings left the form too (3R-LECTEURS-P18F-2-3), then the
+    // channels' format, always « auto » (OPTION-FORMAT-DU-FLUX-F5, Hugo,
+    // 30 Dec 2026, #3332), with the card that held it alone.
+    it('offers no player choice, MPV/VLC row nor channel format, and keeps the shared controls', () => {
         const form = createForm();
         fixture.componentRef.setInput('form', form);
         fixture.detectChanges();
@@ -60,6 +61,7 @@ describe('SettingsPlaybackSectionComponent', () => {
             'mpv-player-arguments',
             'vlc-player-arguments',
             'external-player-double-click',
+            'stream-format',
         ]) {
             expect(host.querySelector(`[data-setting-id="${id}"]`)).toBeNull();
         }
@@ -72,21 +74,6 @@ describe('SettingsPlaybackSectionComponent', () => {
         // The hidden player value stays as saved: nothing staged.
         expect(form.getRawValue().player).toBe(VideoPlayer.Html5Player);
         expect(form.dirty).toBe(false);
-    });
-
-    it('offers automatic Xtream stream format selection', async () => {
-        fixture.detectChanges();
-
-        fixture.nativeElement
-            .querySelector('[data-test-id="select-stream-format"]')
-            .click();
-        fixture.detectChanges();
-        await fixture.whenStable();
-
-        const option = document.body.querySelector('[data-test-id="auto"]');
-
-        expect(option).not.toBeNull();
-        expect(option?.textContent).toContain('auto');
     });
 
     it('shows shared web controls', () => {
@@ -221,7 +208,7 @@ describe('SettingsPlaybackSectionComponent', () => {
     });
 
     // 3R-TEL-REGLAGES-MOTS-SOURIS-F1: a phone has no mouse nor C key. Idea 16:
-    // nor a sound button in the player.
+    // nor a sound button in the player. 4.54: nor room for the episode rail.
     it('says how the fullscreen list opens: the mouse on the PC, the finger on a phone', () => {
         const kept = Object.getOwnPropertyDescriptor(globalThis, 'matchMedia');
         const said = (phone: boolean) => {
@@ -239,14 +226,15 @@ describe('SettingsPlaybackSectionComponent', () => {
                 SettingsPlaybackSectionComponent
             );
             own.componentRef.setInput('form', form);
-            own.componentRef.setInput('streamFormatEnum', StreamFormat);
             own.detectChanges();
             const page = own.nativeElement as HTMLElement;
             const text = page
                 .querySelector('[data-setting-id="fullscreen-channel-panel"] p')
                 ?.textContent?.trim();
             const help = Array.from(
-                page.querySelectorAll('[data-setting-id^="subtitles-"]'),
+                page.querySelectorAll(
+                    '[data-setting-id^="subtitles-"], [data-setting-id^="player-up-next-"]'
+                ),
                 (row) => row.getAttribute('data-setting-id')
             );
             own.destroy();
@@ -256,11 +244,14 @@ describe('SettingsPlaybackSectionComponent', () => {
             expect(said(true)).toEqual([
                 'SETTINGS.FULLSCREEN_CHANNEL_PANEL_DESCRIPTION_PHONE',
                 'subtitles-after-back',
+                'player-up-next-card',
             ]);
             expect(said(false)).toEqual([
                 'SETTINGS.FULLSCREEN_CHANNEL_PANEL_DESCRIPTION',
                 'subtitles-when-muted',
                 'subtitles-after-back',
+                'player-up-next-rail',
+                'player-up-next-card',
             ]);
         } finally {
             if (kept) Object.defineProperty(globalThis, 'matchMedia', kept);
@@ -311,7 +302,6 @@ function createForm(player = VideoPlayer.Html5Player): FormGroup {
     return new FormGroup({
         player: new FormControl(player),
         webPlayerSharedControls: new FormControl(false),
-        detailTrailerBackdrop: new FormControl(false),
         showCaptions: new FormControl(false),
         subtitlesWhenMuted: new FormControl(true),
         subtitlesAfterBack: new FormControl(true),
@@ -319,7 +309,6 @@ function createForm(player = VideoPlayer.Html5Player): FormGroup {
         seriesAutoplay: new FormControl(true),
         playerUpNextCard: new FormControl(true),
         fullscreenChannelPanel: new FormControl(true),
-        streamFormat: new FormControl(StreamFormat.AutoStreamFormat),
         vodAutoFailover: new FormControl(false),
         preferredAudioLanguage: new FormControl(''),
         preferredSubtitleLanguage: new FormControl(''),

@@ -39,6 +39,7 @@
             class="video-player"
             [appLivePlayerPhone]="currentStreamUrl()"
             [livePlayerTitle]="activeDetail()?.playback?.title ?? ''"
+            [livePlayerLogo]="phonePlayer() ? timelineChannelLogo() : ''"
             [livePlayerProgramme]="liveEpgPanelSummary()"
             [livePlayerSchedule]="phonePlayer() ? timelinePrograms() : []"
             [livePlayerEpgOffset]="epgOffsetMinutes()"

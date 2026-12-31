@@ -1,5 +1,8 @@
 import { TestBed } from '@angular/core/testing';
-import { AURORA_LISTS_TAKEN_EVENT } from '@iptvnator/shared/interfaces';
+import {
+    AURORA_LISTS_TAKEN_EVENT,
+    AURORA_OWN_LISTS_EVENT,
+} from '@iptvnator/shared/interfaces';
 import {
     HIDDEN_TITLES_STORAGE_KEY,
     type HiddenTitle,
@@ -12,11 +15,16 @@ describe('XtreamHiddenTitlesService (C73 B)', () => {
     const saved = () =>
         JSON.parse(localStorage.getItem(HIDDEN_TITLES_STORAGE_KEY) ?? 'null');
     const service = () => TestBed.inject(XtreamHiddenTitlesService);
+    let clock: number;
 
     beforeEach(() => {
         localStorage.clear();
         TestBed.resetTestingModule();
+        clock = 1000;
+        jest.spyOn(Date, 'now').mockImplementation(() => clock);
     });
+
+    afterEach(() => jest.restoreAllMocks());
 
     it('folds case, accents and spaces', () => {
         expect(hiddenTitleKey('  AMÉLIE   Poulain ')).toBe('amelie poulain');
@@ -30,12 +38,17 @@ describe('XtreamHiddenTitlesService (C73 B)', () => {
             type: 'vod',
             name: 'Dune',
         });
+        const told = jest.fn();
+        window.addEventListener(AURORA_OWN_LISTS_EVENT, told);
         hidden.hide('series', 'Dark');
         hidden.hide('vod', 'DUNE');
+        window.removeEventListener(AURORA_OWN_LISTS_EVENT, told);
+        // Each says when, always after the gesture before it on that title.
         expect(saved()).toEqual([
-            { type: 'series', name: 'Dark' },
-            { type: 'vod', name: 'DUNE' },
+            { type: 'series', name: 'Dark', at: 1000 },
+            { type: 'vod', name: 'DUNE', at: 1001 },
         ]);
+        expect(told).toHaveBeenCalledTimes(2);
         expect(hidden.hide('vod', '   ')).toBeNull();
         expect(hidden.titles()).toHaveLength(2);
     });
@@ -69,10 +82,17 @@ describe('XtreamHiddenTitlesService (C73 B)', () => {
 
     it('reads the list again once a new PC took it from its backup', () => {
         const hidden = service();
-        const theirs: HiddenTitle[] = [{ type: 'series', name: 'Dark' }];
+        const theirs: HiddenTitle[] = [
+            { type: 'series', name: 'Dark' },
+            { type: 'live', name: 'FR - France 2' },
+        ];
         localStorage.setItem(HIDDEN_TITLES_STORAGE_KEY, JSON.stringify(theirs));
         window.dispatchEvent(new Event(AURORA_LISTS_TAKEN_EVENT));
         expect(hidden.titles()).toEqual(theirs);
+        // Its hidden channels leave Direct at once (APK-MOBILE.md, 4.6).
+        expect(hidden.channels()).toEqual(
+            new Map([['france 2', new Set(['fr'])]])
+        );
     });
 
     it('shows a title again, one or a whole screen at once', () => {
@@ -81,6 +101,7 @@ describe('XtreamHiddenTitlesService (C73 B)', () => {
         hidden.hide('vod', 'Alien');
         hidden.hide('series', 'Dark');
 
+        clock = 2000;
         hidden.unhide({ type: 'vod', name: 'DUNE' });
         expect(hidden.titles().map((title) => title.name)).toEqual([
             'Alien',
@@ -89,8 +110,49 @@ describe('XtreamHiddenTitlesService (C73 B)', () => {
         hidden.unhide(dune);
         expect(hidden.titles()).toHaveLength(2);
 
+        clock = 3000;
         hidden.unhideAll('vod');
-        expect(saved()).toEqual([{ type: 'series', name: 'Dark' }]);
+        // Each leaves a trace: his other devices show it again too.
+        const dark = { type: 'series', name: 'Dark', at: 1000 };
+        const alien = { off: 'vod', name: 'Alien', at: 3000 };
+        expect(saved()).toEqual([
+            dark,
+            alien,
+            { off: 'vod', name: 'Dune', at: 2000 },
+        ]);
+
+        // Read again, then hidden again by a clock gone back.
+        TestBed.resetTestingModule();
+        const next = service();
+        expect(next.titles()).toEqual([{ type: 'series', name: 'Dark' }]);
+        clock = 500;
+        next.hide('vod', 'dune');
+        expect(saved()).toEqual([
+            dark,
+            { type: 'vod', name: 'dune', at: 2001 },
+            alien,
+        ]);
+    });
+
+    it('a channel shown again on another device is so with all its versions, whichever entry came last', () => {
+        const entries = [
+            { type: 'live', name: 'FR - TF1', at: 10 },
+            { off: 'live', name: 'FR - TF1 FHD', at: 20 },
+            { type: 'live', name: 'FR - France 2' },
+            { off: 'live', name: 'FR - France 2', at: 5 },
+            { type: 'live', name: 'FR - M6', at: 30 },
+            { off: 'live', name: 'FR - M6 HD', at: 20 },
+        ];
+        for (const list of [entries, [...entries].reverse()]) {
+            TestBed.resetTestingModule();
+            localStorage.setItem(
+                HIDDEN_TITLES_STORAGE_KEY,
+                JSON.stringify(list)
+            );
+            expect(service().titles()).toEqual([
+                { type: 'live', name: 'FR - M6' },
+            ]);
+        }
     });
 
     it('hides a channel with all its versions, listed by its bare name (C704 A)', () => {
@@ -101,8 +163,8 @@ describe('XtreamHiddenTitlesService (C73 B)', () => {
         hidden.hide('live', '|4K| FR - France 2 HEVC');
         hidden.hide('live', 'BE - FRANCE 2 HD');
         expect(saved()).toEqual([
-            { type: 'live', name: 'FR - France 2' },
-            { type: 'live', name: 'BE - FRANCE 2' },
+            { type: 'live', name: 'FR - France 2', at: 1001 },
+            { type: 'live', name: 'BE - FRANCE 2', at: 1000 },
         ]);
         expect(hidden.channels()).toEqual(
             new Map([['france 2', new Set(['fr', 'be'])]])

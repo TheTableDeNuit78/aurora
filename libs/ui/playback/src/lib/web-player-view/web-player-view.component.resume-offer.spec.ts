@@ -1,10 +1,6 @@
 import { ClipboardModule } from '@angular/cdk/clipboard';
 import { signal } from '@angular/core';
-import {
-    ComponentFixture,
-    DeferBlockBehavior,
-    TestBed,
-} from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -42,7 +38,6 @@ describe('WebPlayerViewComponent — « Recommencer depuis le début » (C143 a)
         const { WebPlayerViewComponent } =
             await import('./web-player-view.component');
         await TestBed.configureTestingModule({
-            deferBlockBehavior: DeferBlockBehavior.Playthrough,
             imports: [WebPlayerViewComponent, TranslateModule.forRoot()],
             providers: [
                 {

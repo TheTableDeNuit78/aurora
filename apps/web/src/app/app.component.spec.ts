@@ -33,7 +33,6 @@ import {
     Settings,
     StartupBehavior,
     STORE_KEY,
-    StreamFormat,
     VideoPlayer,
 } from '@iptvnator/shared/interfaces';
 import { PlaylistActions } from '@iptvnator/m3u-state';
@@ -66,7 +65,6 @@ class StartupStatusStub {
 const DEFAULT_SETTINGS: Settings = {
     player: VideoPlayer.Html5Player,
     epgUrl: [],
-    streamFormat: StreamFormat.AutoStreamFormat,
     language: Language.ENGLISH,
     showCaptions: false,
     showDashboard: true,

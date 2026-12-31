@@ -160,16 +160,45 @@ describe('the Xtream mock player_api contract', () => {
         expect(Array.isArray(body.user_info.allowed_output_formats)).toBe(true);
     });
 
-    it('get_account_info — the expired account says Active with a 2020 exp_date', async () => {
-        const response = await playerApi('', 'expired', 'expired');
-        expect(response.ok).toBe(true);
-        const body = await response.json();
-        // The app's portal-status.service.ts detects expiry via exp_date,
-        // not the status string.
-        expect(body.user_info.status).toBe('Active');
-        const expDate = new Date(parseInt(body.user_info.exp_date) * 1000);
-        expect(expDate.getFullYear()).toBe(2020);
+    // OPTION-FORMAT-DU-FLUX-F5: no setting chooses a channel's format any more.
+    it('an account behind « ts. » is the same one, giving its channels in .ts alone', async () => {
+        const formats = async (path: string) => {
+            const body = await (await get(path)).json();
+            return (body.payload ?? body).user_info.allowed_output_formats;
+        };
+        const as = (user: string) =>
+            `username=${user}&password=${EPG_PASSWORD}`;
+        for (const path of ['/player_api.php?', '/xtream?url=none&']) {
+            expect(await formats(path + as('ts.epg'))).toEqual(['ts']);
+            expect(await formats(path + as('epg'))).toContain('m3u8');
+        }
+        const channels = async (user: string) =>
+            (
+                await playerApi('&action=get_live_streams', user, EPG_PASSWORD)
+            ).json();
+        expect(await channels('ts.epg')).toEqual(await channels('epg'));
+
+        // Its streams are the account's own, under its own name.
+        const refused = '/live-fallback/live-fallback/10002.ts';
+        expect((await get(`/live/ts.${refused.slice(1)}`)).status).toBe(403);
+        const { asked } = await (await get('/streams-asked')).json();
+        expect(asked.at(-1)).toBe(`/live${refused}`);
     });
+
+    // One date, two answers: the app believes the status, not the date.
+    it.each([
+        ['expired', 'Expired'],
+        ['overdue', 'Active'],
+    ])(
+        'get_account_info — the %s account says %s with a 2020 exp_date',
+        async (user, status) => {
+            const response = await playerApi('', user, user);
+            expect(response.ok).toBe(true);
+            const body = await response.json();
+            expect(body.user_info.status).toBe(status);
+            expect(body.user_info.exp_date).toBe('1577836800');
+        }
+    );
 
     it('get_live_categories — returns the 8 categories of the default scenario', async () => {
         const response = await playerApi('&action=get_live_categories');

@@ -179,8 +179,9 @@
     </section>
 
     <!-- The settings page's form always has it (SettingsFormFacade); the app
-         on the PC alone runs the update, so only it shows the row. -->
-    @if (supportsXtreamUpdatePeriod() && form().get('xtreamUpdatePeriod')) {
+         on the PC and the phone's alone run the update, so only they show the
+         row, each with a choice of its own (4.43). -->
+    @if (supportsXtreamUpdatePeriod() && form().get(updatePeriodSetting)) {
         <section
             class="settings-section"
             data-test-id="xtream-update-period-setting"
@@ -202,8 +203,11 @@
                         </h4>
                         <p id="xtream-update-period-description">
                             {{
-                                'SETTINGS.XTREAM_UPDATE_PERIOD_DESCRIPTION'
-                                    | translate
+                                phoneOwnApp
+                                    ? ('SETTINGS.XTREAM_UPDATE_PERIOD_DESCRIPTION_PHONE'
+                                      | translate)
+                                    : ('SETTINGS.XTREAM_UPDATE_PERIOD_DESCRIPTION'
+                                      | translate)
                             }}
                         </p>
                     </div>
@@ -214,7 +218,7 @@
                             subscriptSizing="dynamic"
                         >
                             <mat-select
-                                formControlName="xtreamUpdatePeriod"
+                                [formControlName]="updatePeriodSetting"
                                 aria-labelledby="xtream-update-period-label"
                                 aria-describedby="xtream-update-period-description"
                                 data-test-id="select-xtream-update-period"
@@ -371,56 +375,6 @@
                             aria-labelledby="wait-during-games-label"
                             aria-describedby="wait-during-games-description"
                             data-test-id="wait-during-games-toggle"
-                        ></mat-slide-toggle>
-                    </div>
-                </div>
-            </div>
-        </section>
-    }
-
-    @if (supportsPortalConnectivityGuard()) {
-        <section
-            class="settings-section"
-            data-test-id="portal-connectivity-setting"
-        >
-            <div class="settings-section__header">
-                <h3>{{ 'SETTINGS.PORTAL_CONNECTIONS' | translate }}</h3>
-            </div>
-            <div class="settings-card">
-                <div
-                    class="setting-item"
-                    data-setting-id="portal-connectivity-guard"
-                >
-                    <div class="setting-item__meta">
-                        <h4 id="portal-connectivity-label">
-                            {{
-                                'SETTINGS.PORTAL_CONNECTIVITY_GUARD' | translate
-                            }}
-                        </h4>
-                        <p id="portal-connectivity-description">
-                            {{
-                                'SETTINGS.PORTAL_CONNECTIVITY_GUARD_DESCRIPTION'
-                                    | translate
-                            }}
-                        </p>
-                        @if (
-                            form().get('portalConnectivityGuard')?.value ===
-                            false
-                        ) {
-                            <p>
-                                {{
-                                    'SETTINGS.PORTAL_CONNECTIVITY_GUARD_DISABLED'
-                                        | translate
-                                }}
-                            </p>
-                        }
-                    </div>
-                    <div class="setting-item__control setting-item__toggle">
-                        <mat-slide-toggle
-                            formControlName="portalConnectivityGuard"
-                            aria-labelledby="portal-connectivity-label"
-                            aria-describedby="portal-connectivity-description"
-                            data-test-id="portal-connectivity-toggle"
                         ></mat-slide-toggle>
                     </div>
                 </div>

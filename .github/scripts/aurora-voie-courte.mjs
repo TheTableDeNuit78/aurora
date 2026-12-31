@@ -104,7 +104,7 @@ export function verifier(d) {
     if (image !== undefined) throw new Error(`nom d'image refusé : ${JSON.stringify(image)}`);
     const cap = [...d.verts, ...d.fausses].find((x) => x.captures !== undefined && !/^(avant|apres)$/.test(x.captures));
     if (cap) throw new Error(`captures refusées : ${JSON.stringify(cap.captures)}`);
-    const seul = [...d.verts, ...d.fausses].find((x) => x.machine !== undefined && ![1, 2, 3, 4, 5, 6].includes(x.machine));
+    const seul = [...d.verts, ...d.fausses].find((x) => x.machine !== undefined && !(Number.isInteger(x.machine) && x.machine >= 1 && x.machine <= 18));
     if (seul) throw new Error(`machine refusée : ${JSON.stringify(seul.machine)}`);
     const entier = (n, max) => Number.isInteger(n) && n >= 1 && n <= max;
     const tour = (d.tours ?? []).find((x) => !bon(x) || !entier(x.ligne, 1e5) || !entier(x.fois, 100) || !entier(x.workers, 8));
@@ -284,7 +284,7 @@ function annoter(genre, titre, texte) {
 }
 export const git = (args, entree) => {
     const r = spawnSync('git', args, { input: entree, maxBuffer: 1 << 28 });
-    if (r.status !== 0) throw new Error(`git ${args.slice(0, 3).join(' ')} : ${String(r.stderr).trim().slice(0, 300)}`);
+    if (r.status !== 0) throw new Error(`git ${args.slice(0, 3).join(' ')} : ${(r.error?.message ?? String(r.stderr)).trim().slice(0, 300)}`);
     return r.stdout;
 };
 const TMP = () => (TMP.d ??= mkdtempSync(path.join(process.env.RUNNER_TEMP || tmpdir(), 'voie-')));
@@ -399,12 +399,15 @@ function jouer(sorte, e2es, { rejeu = false, ligne, fois, workers, captures } = 
 export function poser(id) {
     git(['apply', '--cached', '-'], git(['show', `HEAD:${DOSSIER}/${id}.patch`]));
     // --no-renames : un fichier renommé se dit sous ses deux noms, l'ancien doit partir aussi
-    const fichiers = String(git(['diff', '--cached', '--name-only', '--no-renames', '-z'])).split('\0').filter(Boolean);
+    const dits = String(git(['diff', '--cached', '--name-status', '--no-renames', '-z'])).split('\0').filter(Boolean);
+    const fichiers = dits.filter((_, i) => i % 2);
     if (!fichiers.length) throw new Error('le défaut ne change aucun fichier');
-    const la = fichiers.filter((f) => String(git(['ls-files', '--', f])).trim());
-    if (la.length) git(['checkout-index', '-f', '--', ...la]);
+    const partis = fichiers.filter((_, i) => dits[2 * i] === 'D');
+    const la = fichiers.filter((_, i) => dits[2 * i] !== 'D');
+    // par l'entrée, jamais sur la ligne : Windows la refuse au-delà de 32 767 signes (la 3, 30 déc. 2026 : dix mesures en panne, run 52580463447)
+    if (la.length) git(['checkout-index', '-f', '-z', '--stdin'], la.join('\0'));
     // checkout-index ne connaît plus un fichier supprimé : resté sur le disque, le défaut n'y serait pas (la 4, 24 déc. 2026)
-    for (const f of fichiers) if (!la.includes(f)) rmSync(f, { force: true });
+    for (const f of partis) rmSync(f, { force: true });
     return fichiers;
 }
 

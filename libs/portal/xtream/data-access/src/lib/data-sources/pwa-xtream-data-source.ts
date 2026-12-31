@@ -7,6 +7,9 @@ import {
     Injector,
 } from '@angular/core';
 import {
+    type AccountTakeoverChoice,
+    type AccountTakeoverPreview,
+    type VodSourceCandidateRow,
     AURORA_CATALOG_PATH,
     type AuroraCatalogType,
     type AuroraRecentLists,
@@ -17,6 +20,7 @@ import {
     PlaybackPositionData,
     XtreamPendingRestoreState,
     XtreamCategory,
+    XtreamDetailAnswerWrite,
     XtreamLiveStream,
     XtreamSerieItem,
     XtreamVodStream,
@@ -43,12 +47,14 @@ import {
 import { firstValueFrom } from 'rxjs';
 import {
     DbCategoryType,
+    type FilmSourcesRequest,
     XTREAM_CONTENT_TYPES,
     IXtreamDataSource,
     XtreamCollectionRef,
     XtreamOperationOptions,
     XtreamCategoryFromDb,
     XtreamContentItem,
+    XtreamNewTitlesHeld,
     XtreamPcCategoryLists,
     XtreamPlayedContent,
     XtreamPlaylistData,
@@ -78,6 +84,7 @@ import type {
 } from './pwa-catalog-cache';
 import type { FollowedPcCatalog } from './pwa-catalog-follow';
 import type { KeptTitleAccount } from './pwa-kept-title-match';
+import type { HeardTitles, NoteHeard } from './provider-listening';
 
 /**
  * 3R-TEL-CATALOGUE: where the phone keeps the catalogs the PC sent. `null`
@@ -134,7 +141,8 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
     private readonly logger = createLogger('PwaXtreamDataSource');
     private readonly userDataStorage = inject(USER_DATA_STORAGE);
     private readonly collectionCatalog = new PwaCollectionCatalog();
-    private readonly collectionStorage = new PwaCollectionStorage(
+    /** @internal Also the search's: his films first (`pwa-one-per-film`). */
+    readonly collectionStorage = new PwaCollectionStorage(
         (playlistId, ids, catalogOnly, snapshots) =>
             this.getCollectionItemsById(
                 playlistId,
@@ -243,9 +251,10 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         this.savePlaylistsToStorage(filtered);
 
         // Also clear favorites and recent items for this playlist
+        const gone = { accountLeaves: true };
         this.collectionStorage.clearCollectionItemsForPlaylist(playlistId);
-        this.collectionStorage.clearFavoritesForPlaylist(playlistId);
-        this.collectionStorage.clearRecentItemsForPlaylist(playlistId);
+        this.collectionStorage.clearFavoritesForPlaylist(playlistId, gone);
+        this.collectionStorage.clearRecentItemsForPlaylist(playlistId, gone);
         this.clearPlaybackPositionsForPlaylist(playlistId);
 
         // Clear cache
@@ -430,7 +439,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         // Check in-memory cache first
         const cachedCategories = this.categoryCache.get(cacheKey);
         if (cachedCategories) {
-            return this.categoriesUnderBox(playlistId, cachedCategories);
+            return this.categoriesUnderBox(playlistId, type, cachedCategories);
         }
 
         // Then the catalog the PC sent (kept on this device, or asked for),
@@ -456,7 +465,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             if (onHand) {
                 return catalogUrl
                     ? onHand
-                    : this.categoriesUnderBox(playlistId, onHand);
+                    : this.categoriesUnderBox(playlistId, type, onHand);
             }
         }
 
@@ -473,7 +482,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         // Cache in memory
         this.categoryCache.set(cacheKey, categories);
 
-        return this.categoriesUnderBox(playlistId, categories);
+        return this.categoriesUnderBox(playlistId, type, categories);
     }
 
     /**
@@ -484,6 +493,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
      */
     private categoriesUnderBox(
         playlistId: string,
+        type: CategoryType,
         categories: XtreamCategory[]
     ): Promise<XtreamCategory[]> {
         return import('./provider-catalog-language').then(
@@ -491,6 +501,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
                 language.providerCategoriesUnderBox(
                     this,
                     playlistId,
+                    type,
                     categories
                 ),
             () => categories
@@ -501,7 +512,8 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
     private contentUnderBox<T extends XtreamCachedContentItem>(
         playlistId: string,
         type: string,
-        rows: T[]
+        rows: T[],
+        hiddenToo?: boolean
     ): Promise<T[]> {
         const categoryType = type === 'movie' ? 'vod' : type;
         return import('./provider-catalog-language').then(
@@ -509,18 +521,20 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
                 language.providerRowsUnderBox(
                     this,
                     playlistId,
+                    type,
                     rows,
                     this.categoryCache.get(
                         `${playlistId}-${categoryType}-categories`
-                    ) ?? []
+                    ) ?? [],
+                    hiddenToo
                 ),
             () => rows
         );
     }
 
     /**
-     * The raw category list in the SQLite wire shape. Hidden/shown is not
-     * tracked in the PWA, so every row reports `hidden: false`. Reads the session cache and
+     * The raw category list in the SQLite wire shape. Every row reports
+     * `hidden: false`: what the phone hides is in `pcCategoryLists`. Reads the session cache and
      * falls back to the API with the stored credentials on a cold session.
      */
     async getAllCategories(
@@ -597,6 +611,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
     ): Promise<XtreamCategory[]> {
         return this.categoriesUnderBox(
             playlistId,
+            type,
             this.categoryCache.get(`${playlistId}-${type}-categories`) ?? []
         );
     }
@@ -758,7 +773,6 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         excludeHidden?: boolean,
         nearly?: boolean
     ): Promise<XtreamContentItem[]> {
-        void excludeHidden;
         const { rankTwoLetters, searchTitles } =
             await import('./pwa-title-search');
         let found: XtreamCachedContentItem[] = [];
@@ -770,24 +784,68 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             );
             // The list is kept whole: the box applies to what it holds (3.38).
             found = found.concat(
-                await this.contentUnderBox(playlistId, type, held)
+                await this.contentUnderBox(
+                    playlistId,
+                    type,
+                    held,
+                    !excludeHidden
+                )
             );
         }
-        found = rankTwoLetters(found, searchTerm);
+        found = await this.onePerFilm(
+            playlistId,
+            rankTwoLetters(found, searchTerm),
+            excludeHidden
+        );
         if (found.length > 0 || !nearly) {
             return found as XtreamContentItem[];
         }
         // Idea 115, its rule loaded by the first search that finds nothing.
         const { findNearTitles } = await import('./pwa-near-titles');
-        return (await findNearTitles<XtreamCachedContentItem>(
+        const near = await findNearTitles<XtreamCachedContentItem>(
             types.map((type) => ({
                 rows:
                     this.contentCache.get(`${playlistId}-${type}-content`) ??
                     [],
-                listed: (rows) => this.contentUnderBox(playlistId, type, rows),
+                listed: (rows) =>
+                    this.contentUnderBox(
+                        playlistId,
+                        type,
+                        rows,
+                        !excludeHidden
+                    ),
             })),
             searchTerm
+        );
+        return (await this.onePerFilm(
+            playlistId,
+            near,
+            excludeHidden
         )) as XtreamContentItem[];
+    }
+
+    /**
+     * 4.45: in the phone app, whose sheets offer « Autres sources », a film
+     * listed twice is one result. Every copy, should the rule fail.
+     */
+    private async onePerFilm(
+        playlistId: string,
+        rows: XtreamCachedContentItem[],
+        excludeHidden = false
+    ): Promise<XtreamCachedContentItem[]> {
+        if (!phoneApp()) return rows;
+        try {
+            const { onePhoneRowPerFilm } = await import('./pwa-one-per-film');
+            return await onePhoneRowPerFilm(
+                this,
+                playlistId,
+                rows,
+                excludeHidden
+            );
+        } catch (error) {
+            this.logger.warn('The copies found stay apart', { error });
+            return rows;
+        }
     }
 
     /** Folds the titles of the lists read so far, page idle (`pwa-title-search`). */
@@ -1023,6 +1081,33 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         );
     }
 
+    /**
+     * 4.25: no sheet is kept on this device, but a series' fresh one says the
+     * numbers its episodes have now, and where he stopped follows them.
+     */
+    keepDetailAnswer(entry: XtreamDetailAnswerWrite): void {
+        const { kind, playlistId, itemId, answer } = entry;
+        if (kind !== 'series' || answer === undefined) return;
+        this.renumberEpisodes(playlistId, Number(itemId), answer).catch(
+            (error) => this.logger.warn('Episodes keep their numbers', error)
+        );
+    }
+
+    /** In an idle moment: a long series' answer, 2 MB, is read once more. */
+    private async renumberEpisodes(
+        playlistId: string,
+        seriesXtreamId: number,
+        answer: string
+    ): Promise<void> {
+        const [positions, { whenIdle }] = await Promise.all([
+            this.playbackPositions(),
+            import('../streaming-platforms.util'),
+            this.userDataRead(),
+        ]);
+        await new Promise<void>((idle) => whenIdle(() => idle()));
+        positions.renumberEpisodes(playlistId, seriesXtreamId, answer);
+    }
+
     /** See `IXtreamDataSource.warmPlaybackPositions`: the module, unread. */
     warmPlaybackPositions(): Promise<unknown> {
         return import('./pwa-playback-positions');
@@ -1063,19 +1148,24 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
     }
 
     private savePlaybackPositionsToStorage(
-        positions: Record<string, PlaybackPositionData[]>
+        positions: Record<string, PlaybackPositionData[]>,
+        options?: { accountLeaves?: boolean }
     ): void {
         writeXtreamUserDataMap(
             this.userDataStorage,
             STORAGE_KEYS.PLAYBACK_POSITIONS,
-            positions
+            positions,
+            options
         );
     }
 
+    /** The account leaves this device: no resume of it was taken off. */
     private clearPlaybackPositionsForPlaylist(playlistId: string): void {
         const allPositions = this.getPlaybackPositionsFromStorage();
         delete allPositions[playlistId];
-        this.savePlaybackPositionsToStorage(allPositions);
+        this.savePlaybackPositionsToStorage(allPositions, {
+            accountLeaves: true,
+        });
     }
 
     // =========================================================================
@@ -1528,6 +1618,33 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
     }
 
     /**
+     * 4.69: « Reprendre depuis un autre compte » in the phone app, which has
+     * no PC (`provider-account-takeover`). Both reject: the box says it.
+     */
+    async previewTakeover(
+        from: string,
+        to: string
+    ): Promise<AccountTakeoverPreview> {
+        const [takeover, { store }] = await Promise.all([
+            import('./provider-account-takeover'),
+            this.auroraCatalogKit(),
+        ]);
+        return takeover.previewPhoneTakeover(this, store, from, to);
+    }
+
+    async applyTakeover(
+        from: string,
+        to: string,
+        choices: readonly AccountTakeoverChoice[]
+    ): Promise<void> {
+        const [takeover, { store }] = await Promise.all([
+            import('./provider-account-takeover'),
+            this.auroraCatalogKit(),
+        ]);
+        await takeover.applyPhoneTakeover(this, store, from, to, choices);
+    }
+
+    /**
      * 4.15: « Préparer » in the phone app, the provider asked at once
      * (`provider-catalog-now`). `null`: it could not be. Never throws.
      */
@@ -1544,6 +1661,19 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         return prepared ?? null;
     }
 
+    /** 4.68: what the last update brought (`provider-new-titles`). */
+    async getNewTitles(
+        playlistId: string,
+        type: 'movie' | 'series'
+    ): Promise<XtreamNewTitlesHeld | null> {
+        if (!phoneApp()) return null;
+        const held = await this.withKeptLists(async (_, store) => {
+            const { readNewTitles } = await import('./provider-new-titles');
+            return readNewTitles(this, store, playlistId, type);
+        });
+        return held ?? { rows: [], categories: [] };
+    }
+
     forgetMissingLists(
         playlistId: string,
         types: readonly AuroraCatalogType[] = XTREAM_CONTENT_TYPES
@@ -1551,6 +1681,22 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         for (const type of types)
             if (!this.contentCache.has(`${playlistId}-${type}-content`))
                 this.catalogOpens.delete(`${playlistId}-${type}`);
+    }
+
+    /**
+     * The mobile app, 4.8: the titles no PC heard yet, ready to be listened to
+     * by the phone itself (`provider-listening`); `null`: none.
+     */
+    async listenToNewTitles(
+        playlistId: string,
+        known: HeardTitles,
+        note: NoteHeard
+    ): Promise<(() => Promise<void>) | null> {
+        const ready = await this.withKeptLists(async (_, store) => {
+            const { titlesToListen } = await import('./provider-listening');
+            return titlesToListen(this, store, playlistId, known, note);
+        });
+        return ready ?? null;
     }
 
     /** Their code loads with the first list, never at startup; never throws. */
@@ -1787,6 +1933,18 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         return this.catalogKit;
     }
 
+    /** The other copies of a film (4.34). Rejects; its caller logs it. */
+    async findFilmSources(
+        request: FilmSourcesRequest
+    ): Promise<VodSourceCandidateRow[]> {
+        if (!phoneApp()) return [];
+        const [sources, { store }] = await Promise.all([
+            import('./pwa-title-sources'),
+            this.auroraCatalogKit(),
+        ]);
+        return sources.findKeptFilmSources(this, store, request);
+    }
+
     /**
      * 3R-TEL-ACCUEIL-TMDB-F5: which titles of the catalogs this device keeps
      * answer TMDB titles, under its own « Show French content only » — the
@@ -1817,6 +1975,57 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             });
             return [];
         }
+    }
+
+    /**
+     * 4.35: the keys of an account's titles a closing country tells apart, in
+     * the lists this device keeps (`pwa-kept-title-match`). `null`: none kept.
+     */
+    async keptTitleCountries(
+        account: string
+    ): Promise<{ movie: string[]; series: string[] } | null> {
+        const lists = await this.keptTitleLists();
+        return (
+            lists &&
+            lists.kept.keptTitleCountries(
+                lists.store,
+                { id: account, name: '' },
+                lists.box,
+                lists.provider
+            )
+        );
+    }
+
+    /** 4.35: an account's categories in the same lists. `null`: none kept. */
+    async keptCategories(
+        account: string,
+        type: 'movie' | 'series'
+    ): Promise<readonly { id: string; name: string }[] | null> {
+        const lists = await this.keptTitleLists();
+        return (
+            lists &&
+            lists.kept.keptCategories(
+                lists.store,
+                { id: account, name: '' },
+                type,
+                lists.box,
+                lists.provider
+            )
+        );
+    }
+
+    private async keptTitleLists() {
+        if (!this.catalogStore && typeof indexedDB === 'undefined') return null;
+        const [kept, { store }] = await Promise.all([
+            import('./pwa-kept-title-match'),
+            this.auroraCatalogKit(),
+        ]);
+        return {
+            kept,
+            store,
+            box: kept.frenchOnlyBox(this.injector.get(SettingsStore)),
+            provider: phoneApp() ? this : undefined,
+        };
     }
 }
 
