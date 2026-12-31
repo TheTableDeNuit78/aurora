@@ -13,6 +13,7 @@ export const SETTINGS_CONTROL_SECTIONS: Readonly<Record<string, string>> = {
     showLiveSectionTitles: 'general',
     oneLinePerChannel: 'general',
     showStalkerPortals: 'general',
+    showM3uPlaylists: 'general',
     showFrenchContentOnly: 'general',
     xtreamUpdatePeriod: 'general',
     phoneUpdatePeriod: 'general',

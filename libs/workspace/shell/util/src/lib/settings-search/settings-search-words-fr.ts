@@ -25,6 +25,7 @@ const WORDS: Readonly<Record<string, string>> = {
         'séparateurs, titres, catégories, chaînes, lignes, dièse, cacher',
     'one-line-per-channel':
         'chaînes, doublons, qualités, regrouper, en double, plusieurs fois, SD, UHD',
+    'show-m3u-playlists': 'liste, fichier, lien, chaînes, montrer, cacher',
     'show-stalker-portals':
         'portails, adresse mac, boîtier, box, MAG, type de compte',
     'wait-during-games':

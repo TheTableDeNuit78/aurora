@@ -107,6 +107,7 @@ export const DEFAULT_SETTINGS = {
     showLiveSectionTitles: false,
     oneLinePerChannel: true,
     showStalkerPortals: false,
+    showM3uPlaylists: false,
     epgEnabled: true,
     epgUrl: [] as string[],
     waitDuringGames: true,

@@ -132,6 +132,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         labelKey: 'SETTINGS.TMDB_M3U_VOD_DETAILS',
         descriptionKey: 'SETTINGS.TMDB_M3U_VOD_DETAILS_DESCRIPTION',
         keywords: ['tmdb', 'm3u', 'movies', 'details'],
+        requires: ['m3u-playlists'],
         fallbackId: 'tmdb-enable',
     },
     {

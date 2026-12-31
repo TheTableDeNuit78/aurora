@@ -1,6 +1,8 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
+import { M3uPlaylistsShownService } from '@iptvnator/m3u-state';
 import { VodSourceDiscoveryService } from '@iptvnator/portal/shared/data-access';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { SettingsRevealService } from '../settings-reveal.service';
@@ -33,7 +35,8 @@ type RuntimeStub = Pick<
 
 function setup(
     runtime: Partial<RuntimeStub> = {},
-    translations: Record<string, string> = {}
+    translations: Record<string, string> = {},
+    m3uShown = signal(true)
 ) {
     const router = {
         navigate: jest
@@ -64,6 +67,10 @@ function setup(
                     VodSourceDiscoveryService,
                     'isAvailable'
                 >,
+            },
+            {
+                provide: M3uPlaylistsShownService,
+                useValue: { shown: m3uShown },
             },
             { provide: Router, useValue: router },
             {
@@ -107,6 +114,21 @@ describe('SettingsSearchService', () => {
         expect(ids).not.toContain('support');
         expect(keys).not.toContain('SETTINGS.COMMUNITY');
         expect(keys).not.toContain('SETTINGS.SUPPORT_TITLE');
+    });
+
+    // #3309: what M3U alone uses is not found while M3U is hidden; the
+    // setting that brings it back always is.
+    it('finds the M3U rows only while M3U shows, and its setting always', () => {
+        const m3uShown = signal(false);
+        const { service } = setup({}, {}, m3uShown);
+        const found = () =>
+            service.search('m3u', 50).map(({ entry }) => entry.id);
+
+        expect(found()).toContain('show-m3u-playlists');
+        expect(found()).not.toContain('tmdb-m3u-vod-details');
+        m3uShown.set(true);
+        expect(found()).toContain('show-m3u-playlists');
+        expect(found()).toContain('tmdb-m3u-vod-details');
     });
 
     it('offers no About page (Hugo, 17 Nov 2026 at 02:42)', () => {

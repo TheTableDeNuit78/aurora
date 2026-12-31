@@ -1,0 +1,13 @@
+diff --git a/libs/shared/interfaces/src/lib/portal-account-playlist.utils.ts b/libs/shared/interfaces/src/lib/portal-account-playlist.utils.ts
+index 80f9b1fc8..2afc9a9f2 100644
+--- a/libs/shared/interfaces/src/lib/portal-account-playlist.utils.ts
++++ b/libs/shared/interfaces/src/lib/portal-account-playlist.utils.ts
+@@ -63,7 +63,7 @@ export function m3uPlaylistsShown(
+     return (
+         setting === true ||
+         playlists.some(
+-            (playlist) => resolvePlaylistSourceKind(playlist) === 'm3u'
++            (playlist) => resolvePlaylistSourceKind(playlist) === 'stalker'
+         )
+     );
+ }

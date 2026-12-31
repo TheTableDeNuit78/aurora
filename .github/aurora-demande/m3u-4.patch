@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/settings/settings-form.utils.ts b/apps/web/src/app/settings/settings-form.utils.ts
+index d95255aca..42115c4d5 100644
+--- a/apps/web/src/app/settings/settings-form.utils.ts
++++ b/apps/web/src/app/settings/settings-form.utils.ts
+@@ -247,7 +247,7 @@ export function createSettingsFromFormValue(
+         showLiveSectionTitles: value.showLiveSectionTitles === true,
+         oneLinePerChannel: value.oneLinePerChannel !== false,
+         showStalkerPortals: value.showStalkerPortals === true,
+-        showM3uPlaylists: value.showM3uPlaylists === true,
++        showM3uPlaylists: value.showM3uPlaylists !== false,
+         waitDuringGames: value.waitDuringGames !== false,
+         showFrenchContentOnly: value.showFrenchContentOnly !== false,
+         coverSize: value.coverSize ?? 'medium',

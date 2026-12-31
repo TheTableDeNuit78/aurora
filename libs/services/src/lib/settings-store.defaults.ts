@@ -65,6 +65,7 @@ export const DEFAULT_SETTINGS = {
     oneLinePerChannel: true,
     // C546 D: Stalker hidden until switched on or a portal is there.
     showStalkerPortals: false,
+    showM3uPlaylists: false,
     coverSize: 'medium',
     showCoverTitles: true,
     // Idea 4 (4-20): the top bar in its order of origin.

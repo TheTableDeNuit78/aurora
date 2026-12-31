@@ -115,6 +115,14 @@ export const GENERAL_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         ],
     },
     {
+        // #3309: M3U hidden everywhere, until here.
+        id: 'show-m3u-playlists',
+        section: 'general',
+        labelKey: 'SETTINGS.SHOW_M3U_PLAYLISTS',
+        descriptionKey: 'SETTINGS.SHOW_M3U_PLAYLISTS_DESCRIPTION',
+        keywords: ['m3u', 'm3u8', 'playlist', 'file', 'link'],
+    },
+    {
         // Idea 148.
         id: 'wait-during-games',
         section: 'general',

@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/hidden-m3u-page.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/hidden-m3u-page.ts
+index 1ae2b76c8..2e0edc26c 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-sources/hidden-m3u-page.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-sources/hidden-m3u-page.ts
+@@ -16,7 +16,7 @@ export function leaveHiddenM3uPage(): void {
+     const m3uShown = inject(M3uPlaylistsShownService).shown;
+     const read = inject(Store).selectSignal(selectPlaylistsLoadingFlag);
+     effect(() => {
+-        if (viewState.type() !== 'm3u' || !read() || m3uShown()) return;
++        if (viewState.type() !== 'm3u' || !read() || !m3uShown()) return;
+         untracked(() => viewState.setType('all'));
+     });
+ }

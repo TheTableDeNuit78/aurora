@@ -1,0 +1,13 @@
+diff --git a/libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.ts b/libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.ts
+index ab828a687..fff5503b1 100644
+--- a/libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.ts
++++ b/libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.ts
+@@ -163,7 +163,7 @@ export class AddPlaylistDialogComponent {
+     readonly visibleMethodOptions = computed(() =>
+         drawnMethods(
+             this.stalkerShown() || this.stalkerOpened(),
+-            this.m3uShown() || this.m3uOpened()
++            this.m3uShown() || !this.m3uOpened()
+         )
+     );
+ 

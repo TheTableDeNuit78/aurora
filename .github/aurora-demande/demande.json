@@ -1,15 +1,120 @@
 {
- "source": "3b55d9aaa196e5c4203f93a128b76a9308081990",
+ "source": "ea5de0876c74a0d2da2b1138c634fa7720ce7554",
  "lots": [
   "commit",
-  "fausses-3.cjs",
-  "e2e-3.json"
+  "fausses-m3u.cjs",
+  "e2e-m3u.json"
  ],
- "base": "21c01f632671bbc088cf423556ab8a990646fd8c",
+ "base": "3b55d9aaa196e5c4203f93a128b76a9308081990",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/settings.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/accessibility-followup.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/account-poster.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/account-switching.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/activity-sync.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/add-account-opens.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-add-account.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-delete-instant.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-fournisseur-injoignable.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-guide-failures.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-intro.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-lecture-coupee.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-back.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-french-guide.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-lists-scrollbar.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-m3u-look.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-mini-pc.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-place-gardee-telephone.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-player-preferred-language.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-refresh-empty-kept.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-sans-enregistrements.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-stalker-search-scrollbar.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-top-bar-escape-busy.e2e.ts",
    "sorte": "electron",
    "telephone": false
   },
@@ -19,7 +124,272 @@
    "telephone": false
   },
   {
-   "e2e": "apps/web-e2e/src/settings.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-welcome-account.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/backup-roundtrip.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/catalog-sort-menus.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/catalog-sorting.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/dash-clearkey.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/dashboard-rail-focus.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/dialog-shell.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/downloads.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/epg-global-toggle.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/epg-guide.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/epg-timeline-interaction.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/epg.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/favorites-sync.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/favorites.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/file-import.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/history-provider-sync.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/history-sync.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/keyboard-focus-ring.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/live-sidebar-collapse.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/m3u-epg-import.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/m3u-group-management.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/mpegts-stalled-stream.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/picture-in-picture.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/playback-diagnostic-layout.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/player-theme.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/playlist-auto-refresh.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/playlist-dialog-actions.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/playlist-epg-provenance.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/providers.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/recent.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/search-before-typing.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/search.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/segmented-controls.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/settings.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/skeleton-geometry.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/source-list-not-found.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/source-recovery.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/source-sync.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/source-tls-recovery.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/sources.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/stalker-flat-series.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/stalker-lazy-vod.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/stalker-playback-headers.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/stalker-portal-discovery.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/stalker-similar.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/stalker-watched-badges.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/window-controls.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/workspace-bar-landing.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/workspace-visual-consistency.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/xtream-epg.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/xtream-film-subtitles.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/xtream-selection-offline-shared.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/add-source-forms.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/age-ratings.e2e.ts",
    "sorte": "web",
    "telephone": false
   },
@@ -29,7 +399,287 @@
    "telephone": false
   },
   {
-   "e2e": "apps/web-e2e/src/aurora-accueil-portail-indisponible.e2e.ts",
+   "e2e": "apps/web-e2e/src/aurora-barre-ordre.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-colonne-limite-telephone.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-comptes-sans-compte.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-filtres-sans-accents.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-hors-ligne-lecteur.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-intro.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-live-zap.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-reprise-page-cachee.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-retour-bande.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-stalker-m3u-sheet-look.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-acteur-tmdb.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-comptes.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur-stalker-favoris.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-gestes-vitesse.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-stalker-injoignable.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/basic.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/dash-clearkey.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/epg-global-toggle.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/hls-live-recovery.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/icon-button-names.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/m3u-epg-import.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/m3u-group-header.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/m3u-movie-details.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/mobile-layout.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/mpegts-live-recovery.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/navigation-context.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/phone-audio-relay.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/phone-stream-probe.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/playback-recommendations.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/player-controls-keyboard.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/playlist-editor.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/self-hosted.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/server-storage.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/settings-controls.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/settings-toast-save-bar.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/settings-unsaved-dialog-layout.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/source-form-polish.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/sources-pwa.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/stalker-episode-start.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/stalker-live-overview.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/stalker-portals-setting.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/stalker-similar.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/stalker-watched-badges.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/tmdb-match.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/ui-actions.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/ui-consistency.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/workspace-bar-landing.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/workspace-bar-more-cover.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/xtream-live-format.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/xtream-url-suggestion.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/xtream.e2e.ts",
    "sorte": "web",
    "telephone": false
   }
@@ -37,101 +687,204 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/app.component.spec.ts",
    "apps/web/src/app/french-tu.spec.ts",
+   "apps/web/src/app/settings/settings-backup-section.component.spec.ts",
    "apps/web/src/app/settings/settings-form.utils.spec.ts",
+   "apps/web/src/app/settings/settings-general-section.component.spec.ts",
+   "apps/web/src/app/settings/settings-search-hint.spec.ts",
+   "apps/web/src/app/settings/settings-tmdb-section.component.spec.ts",
    "apps/web/src/app/settings/settings.component.form.spec.ts",
+   "apps/web/src/app/settings/settings.component.search.spec.ts",
+   "apps/web/src/app/settings/settings.component.spec.ts",
+   "apps/web/src/app/stalker-portals-texts.spec.ts",
+   "libs/m3u-state/src/lib/stalker-portals-shown.service.spec.ts",
+   "libs/playlist/import/feature/src/lib/add-account-dialog/add-account-dialog.component.spec.ts",
+   "libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.render.spec.ts",
+   "libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.spec.ts",
+   "libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.spec.ts",
+   "libs/playlist/shared/ui/src/lib/recent-playlists/welcome-account/welcome-account.component.spec.ts",
    "libs/services/src/lib/settings-store.service.spec.ts",
+   "libs/shared/interfaces/src/lib/portal-account-playlist.utils.spec.ts",
+   "libs/workspace/shell/feature/src/lib/playlist-drop-overlay/playlist-drop-overlay.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts",
    "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-bar-tabs.spec.ts",
    "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.phone-title.spec.ts",
    "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-route-state.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts",
    "libs/workspace/shell/util/src/lib/settings-search/settings-search-rank.spec.ts",
    "libs/workspace/shell/util/src/lib/settings-search/settings-search-tmdb-mention.spec.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts",
-   "libs/workspace/shell/util/src/lib/workspace-startup-preferences.service.spec.ts"
+   "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts"
   ],
   "fausses": [
    {
-    "id": "accueil-1",
+    "id": "m3u-1",
     "specs": [
-     "libs/workspace/shell/util/src/lib/workspace-startup-preferences.service.spec.ts"
+     "libs/shared/interfaces/src/lib/portal-account-playlist.utils.spec.ts",
+     "libs/m3u-state/src/lib/stalker-portals-shown.service.spec.ts",
+     "libs/services/src/lib/settings-store.service.spec.ts"
     ],
-    "tombe": "resolves the first view to Home",
-    "dit": "l’app s’ouvre sur Comptes au lieu de l’Accueil"
+    "tombe": "m3uPlaylistsShown",
+    "dit": "une playlist déjà là reste cachée, réglage éteint"
    },
    {
-    "id": "accueil-2",
+    "id": "m3u-2",
     "specs": [
      "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-bar-tabs.spec.ts",
      "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts",
      "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.phone-title.spec.ts",
-     "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-route-state.service.spec.ts",
-     "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.spec.ts",
-     "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts",
+     "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts",
+     "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts",
+     "libs/workspace/shell/feature/src/lib/playlist-drop-overlay/playlist-drop-overlay.component.spec.ts"
     ],
-    "tombe": "keeps the account screens out",
-    "dit": "« Accueil » quitte la barre quand aucun compte n’est ouvert"
+    "tombe": "while M3U is hidden (#3309), the bar unchanged",
+    "dit": "« ⋯ » garde « Playlists M3U » quand tout est caché"
    },
    {
-    "id": "accueil-3",
+    "id": "m3u-3",
     "specs": [
-     "libs/services/src/lib/settings-store.service.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-bar-tabs.spec.ts",
+     "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts",
+     "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.phone-title.spec.ts",
+     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts",
+     "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts",
+     "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts",
+     "libs/workspace/shell/feature/src/lib/playlist-drop-overlay/playlist-drop-overlay.component.spec.ts"
     ],
-    "tombe": "one of options gone alone",
-    "dit": "la réserve garde un Accueil caché avant"
+    "tombe": "opens on « Comptes » when M3U is hidden",
+    "dit": "« Comptes » s’ouvre sur la page M3U gardée d’avant"
    },
    {
-    "id": "accueil-4",
+    "id": "m3u-4",
     "specs": [
-     "apps/web/src/app/settings/settings.component.form.spec.ts",
      "apps/web/src/app/settings/settings-form.utils.spec.ts",
-     "apps/web/src/app/app.component.spec.ts",
+     "apps/web/src/app/settings/settings-general-section.component.spec.ts",
+     "apps/web/src/app/settings/settings-tmdb-section.component.spec.ts",
+     "apps/web/src/app/settings/settings-backup-section.component.spec.ts",
+     "apps/web/src/app/settings/settings-search-hint.spec.ts",
+     "apps/web/src/app/settings/settings.component.spec.ts",
+     "apps/web/src/app/settings/settings.component.form.spec.ts",
+     "apps/web/src/app/settings/settings.component.search.spec.ts",
+     "apps/web/src/app/stalker-portals-texts.spec.ts",
      "apps/web/src/app/french-tu.spec.ts",
      "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts",
      "libs/workspace/shell/util/src/lib/settings-search/settings-search-rank.spec.ts",
      "libs/workspace/shell/util/src/lib/settings-search/settings-search-tmdb-mention.spec.ts"
     ],
-    "tombe": "renders dashboard controls with the expected defaults",
-    "dit": "la ligne « Afficher le tableau de bord » revient dans les Réglages"
+    "tombe": "defaults showM3uPlaylists off",
+    "dit": "le réglage, jamais rempli, s’enregistre allumé"
+   },
+   {
+    "id": "m3u-5",
+    "specs": [
+     "apps/web/src/app/settings/settings-form.utils.spec.ts",
+     "apps/web/src/app/settings/settings-general-section.component.spec.ts",
+     "apps/web/src/app/settings/settings-tmdb-section.component.spec.ts",
+     "apps/web/src/app/settings/settings-backup-section.component.spec.ts",
+     "apps/web/src/app/settings/settings-search-hint.spec.ts",
+     "apps/web/src/app/settings/settings.component.spec.ts",
+     "apps/web/src/app/settings/settings.component.form.spec.ts",
+     "apps/web/src/app/settings/settings.component.search.spec.ts",
+     "apps/web/src/app/stalker-portals-texts.spec.ts",
+     "apps/web/src/app/french-tu.spec.ts",
+     "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts",
+     "libs/workspace/shell/util/src/lib/settings-search/settings-search-rank.spec.ts",
+     "libs/workspace/shell/util/src/lib/settings-search/settings-search-tmdb-mention.spec.ts"
+    ],
+    "tombe": "finds the M3U rows only while M3U shows",
+    "dit": "la recherche trouve la ligne des films M3U, cachée"
+   },
+   {
+    "id": "m3u-6",
+    "specs": [
+     "libs/playlist/shared/ui/src/lib/recent-playlists/welcome-account/welcome-account.component.spec.ts",
+     "libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.spec.ts",
+     "libs/playlist/import/feature/src/lib/add-account-dialog/add-account-dialog.component.spec.ts",
+     "libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.spec.ts",
+     "libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.render.spec.ts"
+    ],
+    "tombe": "offers the two kinds only while",
+    "dit": "la bienvenue montre toujours les deux genres"
+   },
+   {
+    "id": "m3u-7",
+    "specs": [
+     "libs/playlist/shared/ui/src/lib/recent-playlists/welcome-account/welcome-account.component.spec.ts",
+     "libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.spec.ts",
+     "libs/playlist/import/feature/src/lib/add-account-dialog/add-account-dialog.component.spec.ts",
+     "libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.spec.ts",
+     "libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.render.spec.ts"
+    ],
+    "tombe": "opens on an Xtream account, with no M3U method",
+    "dit": "la fenêtre d’ajout garde les trois façons M3U"
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/settings.e2e.ts",
-   "apps/web/src/app/app.component.spec.ts",
-   "apps/web/src/app/app.routes.ts",
+   "apps/electron-backend-e2e/src/aurora-add-account.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-sans-enregistrements.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-top-bar-escape-busy.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-top-bar.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-welcome-account.e2e.ts",
+   "apps/electron-backend-e2e/src/electron-test-fixtures.ts",
+   "apps/electron-backend-e2e/src/workspace-bar.helpers.ts",
+   "apps/electron-backend-e2e/src/workspace-visual-consistency.e2e.ts",
+   "apps/web-e2e/src/aurora-barre-du-haut.e2e.ts",
+   "apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts",
+   "apps/web-e2e/src/aurora-telephone-comptes.e2e.ts",
+   "apps/web-e2e/src/hls-live-recovery.e2e.ts",
+   "apps/web-e2e/src/self-hosted.e2e.ts",
+   "apps/web-e2e/src/stalker-portals-setting.e2e.ts",
+   "apps/web-e2e/src/stalker-portals.helpers.ts",
+   "apps/web-e2e/src/workspace-bar-more-cover.e2e.ts",
+   "apps/web-e2e/src/workspace-bar.helpers.ts",
+   "apps/web/src/app/settings/settings-backup-section.component.html",
+   "apps/web/src/app/settings/settings-backup-section.component.spec.ts",
    "apps/web/src/app/settings/settings-change-tracking.ts",
-   "apps/web/src/app/settings/settings-dashboard-section.component.html",
-   "apps/web/src/app/settings/settings-dashboard-section.component.ts",
-   "apps/web/src/app/settings/settings-form.facade.ts",
+   "apps/web/src/app/settings/settings-form.utils.spec.ts",
    "apps/web/src/app/settings/settings-form.utils.ts",
-   "apps/web/src/app/settings/settings-navigation.facade.ts",
-   "apps/web/src/app/settings/settings.component.form.spec.ts",
-   "apps/web/src/app/settings/settings.component.ts",
+   "apps/web/src/app/settings/settings-general-section.component.html",
+   "apps/web/src/app/settings/settings-general-section.component.spec.ts",
+   "apps/web/src/app/settings/settings-search-hint.spec.ts",
+   "apps/web/src/app/settings/settings-tmdb-section.component.spec.ts",
+   "apps/web/src/app/settings/settings-tmdb-section.component.ts",
    "apps/web/src/app/settings/test-stubs/settings-test-harness.stub.ts",
+   "apps/web/src/app/stalker-portals-texts.spec.ts",
    "apps/web/src/assets/i18n/en.json",
    "apps/web/src/assets/i18n/fr.json",
+   "libs/m3u-state/src/index.ts",
+   "libs/m3u-state/src/lib/m3u-playlists-shown.service.ts",
+   "libs/m3u-state/src/lib/stalker-portals-shown.service.spec.ts",
+   "libs/playlist/import/feature/src/lib/add-account-dialog/add-account-dialog.component.spec.ts",
+   "libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.render.spec.ts",
+   "libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.spec.ts",
+   "libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.ts",
+   "libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-methods.ts",
+   "libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.spec.ts",
+   "libs/playlist/shared/ui/src/lib/recent-playlists/welcome-account/welcome-account.component.html",
+   "libs/playlist/shared/ui/src/lib/recent-playlists/welcome-account/welcome-account.component.spec.ts",
+   "libs/playlist/shared/ui/src/lib/recent-playlists/welcome-account/welcome-account.component.ts",
    "libs/services/src/lib/settings-store.defaults.ts",
-   "libs/services/src/lib/settings-store.service.spec.ts",
+   "libs/shared/interfaces/src/lib/portal-account-playlist.utils.spec.ts",
+   "libs/shared/interfaces/src/lib/portal-account-playlist.utils.ts",
    "libs/shared/interfaces/src/lib/settings.interface.ts",
-   "libs/workspace/dashboard/feature/README.md",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts",
+   "libs/workspace/shell/feature/src/lib/playlist-drop-overlay/playlist-drop-overlay.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/playlist-drop-overlay/playlist-drop-overlay.component.ts",
    "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-bar-tabs.spec.ts",
    "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-bar-tabs.ts",
    "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.phone-title.spec.ts",
    "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts",
    "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-route-state.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-route-state.service.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/hidden-m3u-page.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts",
+   "libs/workspace/shell/util/src/lib/settings-search/settings-search-entries-general.ts",
    "libs/workspace/shell/util/src/lib/settings-search/settings-search-entries.ts",
+   "libs/workspace/shell/util/src/lib/settings-search/settings-search-tmdb-mention.spec.ts",
    "libs/workspace/shell/util/src/lib/settings-search/settings-search-words-fr.ts",
-   "libs/workspace/shell/util/src/lib/workspace-startup-preferences.service.spec.ts",
-   "libs/workspace/shell/util/src/lib/workspace-startup-preferences.service.ts"
+   "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts",
+   "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.ts",
+   "libs/workspace/shell/util/src/lib/settings-search/settings-search.types.ts"
   ]
  }
 }

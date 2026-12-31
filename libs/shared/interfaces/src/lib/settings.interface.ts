@@ -395,6 +395,12 @@ export interface Settings {
      * code stays, and an account already there always shows.
      */
     showStalkerPortals?: boolean;
+    /**
+     * « Playlists M3U » (Hugo, 30 Dec 2026, #3309): everything of M3U shows.
+     * Default off: hidden while no M3U playlist is there
+     * (`m3uPlaylistsShown`); its code stays.
+     */
+    showM3uPlaylists?: boolean;
     /** Cover/poster sizing preset applied across grids and rails */
     coverSize?: CoverSize;
     /**

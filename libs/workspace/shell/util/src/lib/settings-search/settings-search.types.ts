@@ -14,6 +14,8 @@ export type SettingsSearchRequirement =
     | 'startup-window-mode'
     | 'wait-during-games'
     | 'vod-multi-source'
+    /** M3U shows (`m3uPlaylistsShown`): the setting, or a playlist there. */
+    | 'm3u-playlists'
     /**
      * Not a phone held upright (`TOUCH_PHONE_MEDIA`). There, in server mode,
      * the accounts are the PC's: Backup's « remove all » would wipe them

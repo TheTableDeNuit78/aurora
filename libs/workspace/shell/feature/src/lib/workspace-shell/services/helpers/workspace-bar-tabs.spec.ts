@@ -357,6 +357,14 @@ describe('« Comptes » ends the bar, « Playlists M3U » lives under « ⋯ »'
         ).toEqual(['WORKSPACE.SHELL.BAR.M3U']);
     });
 
+    it('gives « ⋯ » no « Playlists M3U » entry while M3U is hidden (#3309), the bar unchanged', () => {
+        const hidden = { ...avecCompte, showsM3u: false };
+        expect(buildWorkspaceMoreTabs(hidden)).toEqual([]);
+        expect(buildWorkspaceBarTabs(hidden)).toEqual(
+            buildWorkspaceBarTabs(avecCompte)
+        );
+    });
+
     it('gives « ⋯ » no « Playlists M3U » entry before an account', () => {
         expect(buildWorkspaceMoreTabs(sansCompte)).toEqual([]);
         expect(

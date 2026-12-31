@@ -321,7 +321,8 @@
     </section>
 
     <!-- C546 D: Stalker hidden where an account is added until switched on
-         here; a portal already there always shows (stalkerPortalsShown). -->
+         here; a portal already there always shows (stalkerPortalsShown). M3U
+         the same, everywhere (#3309, m3uPlaylistsShown). -->
     <section class="settings-section" data-test-id="account-kinds-setting">
         <div class="settings-section__header">
             <h3>{{ 'SETTINGS.CARD_ACCOUNT_KINDS' | translate }}</h3>
@@ -345,6 +346,27 @@
                         aria-labelledby="show-stalker-portals-label"
                         aria-describedby="show-stalker-portals-description"
                         data-test-id="show-stalker-portals-toggle"
+                    ></mat-slide-toggle>
+                </div>
+            </div>
+            <div class="setting-item" data-setting-id="show-m3u-playlists">
+                <div class="setting-item__meta">
+                    <h4 id="show-m3u-playlists-label">
+                        {{ 'SETTINGS.SHOW_M3U_PLAYLISTS' | translate }}
+                    </h4>
+                    <p id="show-m3u-playlists-description">
+                        {{
+                            'SETTINGS.SHOW_M3U_PLAYLISTS_DESCRIPTION'
+                                | translate
+                        }}
+                    </p>
+                </div>
+                <div class="setting-item__control setting-item__toggle">
+                    <mat-slide-toggle
+                        formControlName="showM3uPlaylists"
+                        aria-labelledby="show-m3u-playlists-label"
+                        aria-describedby="show-m3u-playlists-description"
+                        data-test-id="show-m3u-playlists-toggle"
                     ></mat-slide-toggle>
                 </div>
             </div>

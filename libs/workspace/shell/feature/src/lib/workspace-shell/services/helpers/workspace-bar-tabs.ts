@@ -57,6 +57,8 @@ export interface WorkspaceBarTabsInput {
      * welcome. Absent or false, the bar is the usual one.
      */
     readonly noAccount?: boolean;
+    /** False: nothing of M3U shows (`M3uPlaylistsShownService`, #3309). */
+    readonly showsM3u?: boolean;
     /**
      * The screens' order chosen in Settings ▸ Appearance (idea 4, 4-20);
      * absent, the order of origin. A screen this bar lacks (an M3U
@@ -171,12 +173,13 @@ export function buildWorkspaceBarTabs(
 /**
  * The screens « ⋯ » always lists, after the ones the bar cannot fit:
  * « Playlists M3U » (the Sources page with its M3U filter, set by the
- * shell as the bar's tab did). None before an account (the welcome).
+ * shell as the bar's tab did). None before an account (the welcome), nor
+ * while M3U is hidden (#3309).
  */
 export function buildWorkspaceMoreTabs(
     input: WorkspaceBarTabsInput
 ): WorkspaceBarTab[] {
-    if (input.noAccount === true) {
+    if (input.noAccount === true || input.showsM3u === false) {
         return [];
     }
     return [

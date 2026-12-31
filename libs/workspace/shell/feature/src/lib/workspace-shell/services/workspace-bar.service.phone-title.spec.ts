@@ -2,6 +2,7 @@ import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
+import { M3uPlaylistsShownService } from '@iptvnator/m3u-state';
 import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
 import {
     WorkspaceBackTarget,
@@ -94,6 +95,10 @@ describe('WorkspaceBarService on a phone held upright', () => {
                 {
                     provide: WorkspaceShellHeaderService,
                     useValue: { headerShortcut: signal(null) },
+                },
+                {
+                    provide: M3uPlaylistsShownService,
+                    useValue: { shown: signal(true) },
                 },
                 {
                     provide: RuntimeCapabilitiesService,
