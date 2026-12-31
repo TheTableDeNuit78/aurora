@@ -42,48 +42,9 @@
             >
                 <mat-icon svgIcon="chevron_left" />
             </button>
-            <div class="live-player-phone__name">
-                <div class="live-player-phone__title">{{ player.title() }}</div>
-                <!-- What is on, then what comes next (3.35): two lines, no
-                     guide on a phone. The error card takes the room. -->
-                @if (
-                    player.phone.chrome().diagnostic ? null : player.onAir();
-                    as onAir
-                ) {
-                    <div
-                        class="live-player-phone__guide"
-                        data-testid="live-player-phone-guide"
-                    >
-                        <!-- 4.58: a name touched opens its sheet, the PC's. -->
-                        <button
-                            type="button"
-                            class="live-player-phone__programme"
-                            data-testid="live-player-phone-now"
-                            aria-haspopup="dialog"
-                            (click)="openSheet(onAir)"
-                        >
-                            <span class="live-player-phone__now">{{
-                                onAir.title
-                            }}</span>
-                        </button>
-                        @if (player.next(); as next) {
-                            <button
-                                type="button"
-                                class="live-player-phone__programme"
-                                data-testid="live-player-phone-next"
-                                aria-haspopup="dialog"
-                                (click)="openSheet(next)"
-                            >
-                                <span class="live-player-phone__next"
-                                    >{{ 'EPG.GUIDE.NEXT_UP' | translate }}
-                                    {{ next.startMs | date: 'HH:mm' }} ·
-                                    {{ next.title }}</span
-                                >
-                            </button>
-                        }
-                    </div>
-                }
-            </div>
+            @if (!fullscreen.host()) {
+                <ng-container [ngTemplateOutlet]="names" />
+            }
             <!-- The corner always holds its place (its margin clears the
                  controls' own); in fullscreen the lock is in the fullscreen
                  element, and none under the error card. -->
@@ -101,6 +62,54 @@
         <ng-container [ngTemplateOutlet]="lockLayer" />
     }
 }
+
+<!-- The channel's name and its programmes: in the top row or, in fullscreen,
+     inside the fullscreen element, as the lock (Hugo, 30 Dec 2026,
+     DEFAUT-TELEPHONE-DIRECT-EMISSION-ABSENTE-COUCHE-F1). -->
+<ng-template #names>
+    <div class="live-player-phone__name">
+        <div class="live-player-phone__title">{{ player.title() }}</div>
+        <!-- What is on, then what comes next (3.35): two lines, no guide on a
+             phone. The error card takes the room. -->
+        @if (
+            player.phone.chrome().diagnostic ? null : player.onAir();
+            as onAir
+        ) {
+            <div
+                class="live-player-phone__guide"
+                data-testid="live-player-phone-guide"
+            >
+                <!-- 4.58: a name touched opens its sheet, the PC's. -->
+                <button
+                    type="button"
+                    class="live-player-phone__programme"
+                    data-testid="live-player-phone-now"
+                    aria-haspopup="dialog"
+                    (click)="openSheet(onAir)"
+                >
+                    <span class="live-player-phone__now">{{
+                        onAir.title
+                    }}</span>
+                </button>
+                @if (player.next(); as next) {
+                    <button
+                        type="button"
+                        class="live-player-phone__programme"
+                        data-testid="live-player-phone-next"
+                        aria-haspopup="dialog"
+                        (click)="openSheet(next)"
+                    >
+                        <span class="live-player-phone__next"
+                            >{{ 'EPG.GUIDE.NEXT_UP' | translate }}
+                            {{ next.startMs | date: 'HH:mm' }} ·
+                            {{ next.title }}</span
+                        >
+                    </button>
+                }
+            </div>
+        }
+    </div>
+</ng-template>
 
 <!-- The lock's two faces, as the fiches' (3R-TEL-LECTEUR-VERROU,
      portal-inline-player.component.html): in the corner and over the
@@ -175,8 +184,9 @@
 
 <!-- In fullscreen on a phone (inline-player-fullscreen.ts): made in
      #lockAnchor, laid into the fullscreen element. One root, so whatever
-     changes inside stays inside. Unlocked: the button by the controls'
-     corner, fading with them; locked: the layer and its round. -->
+     changes inside stays inside. Unlocked: the names, then the button by the
+     controls' corner, fading with them; locked: the layer and its round.
+     Under the error card, nothing. -->
 <ng-template #fullscreenLock>
     <div
         class="player-shell__fullscreen-lock"
@@ -194,6 +204,7 @@
                     player.phone.chrome().cornerButtons
                 "
             >
+                <ng-container [ngTemplateOutlet]="names" />
                 <div class="player-shell__phone-corner">
                     <ng-container [ngTemplateOutlet]="lockButton" />
                 </div>

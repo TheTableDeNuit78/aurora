@@ -71,13 +71,11 @@ export * from './lib/detail-ui/similar-rail.component';
 export * from './lib/detail-ui/detail-similar-source';
 export * from './lib/detail-ui/trailer-dialog.component';
 export * from './lib/detail-ui/trailer-dialog.service';
-export * from './lib/detail-ui/trailer-dialog-state';
 export * from './lib/detail-ui/vod-more-menu.component';
 export * from './lib/detail-ui/vod-more-menu.model';
 // The disk rows of a film's « ⋯ » (S2-15); its dialog loads on demand.
 export * from './lib/detail-ui/vod-disk-actions.service';
 export * from './lib/detail-ui/series-hero.state';
-export * from './lib/detail-ui/hero-trailer-backdrop.component';
 export * from './lib/check-list/after-the-image';
 export * from './lib/check-list/check-list-first-rows';
 export * from './lib/dialog-shell/dialog-shell.component';

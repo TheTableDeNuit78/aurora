@@ -1,30 +1,33 @@
 import { isBackupPlaybackPosition as isPlaybackPosition } from './playlist-backup-playback-position';
-import type {
-    PlaybackPositionData,
-    XtreamBackupCollectionItem,
-    XtreamBackupContentType,
-    XtreamBackupFavoriteItem,
-    XtreamBackupRecentlyViewedItem,
-    XtreamPendingRestoreState,
-    XtreamPlaylistBackupEntry,
+import {
+    createRandomId,
+    type HostedMirrorWatchedChanged,
+    type PlaybackPositionData,
+    type XtreamBackupCollectionItem,
+    type XtreamBackupFavoriteItem,
+    type XtreamBackupRecentlyViewedItem,
+    type XtreamBackupUserState,
+    type XtreamPendingRestoreState,
+    type XtreamPlaylistBackupEntry,
 } from '@iptvnator/shared/interfaces';
 import { normalizeXtreamPendingRestoreState } from '@iptvnator/shared/interfaces/xtream-restore-state';
 import type { UserDataStorage } from './user-data-storage';
 import { XTREAM_USER_DATA_KEYS } from './xtream-user-data-keys';
+import {
+    backdropOf,
+    favoriteWithSnapshot,
+    isRecord,
+    resolveKey,
+    snapshotsByKey,
+    typedKey,
+    type StoredMap,
+} from './pwa-xtream-backup-items';
 import { PwaXtreamRestoreProgress } from './pwa-xtream-restore-progress';
 import { preparePwaRestore } from './pwa-xtream-restore-ack';
 import { phoneChoices, restorePhoneSourcePins } from './phone-source-pins';
 import { restoreHiddenPhoneCategories } from './xtream-phone-categories';
 
-type StoredMap = Record<string, unknown>;
 type UserDataMap = keyof typeof XTREAM_USER_DATA_KEYS;
-
-interface ResolvedKey {
-    key: string;
-    item: { contentType: XtreamBackupContentType; xtreamId: number };
-}
-
-const CONTENT_TYPES: readonly unknown[] = ['live', 'movie', 'series'];
 
 /**
  * Backup export and restore of the Xtream favorites, recently viewed items,
@@ -160,6 +163,73 @@ export class PwaXtreamBackupStorage {
     ): Promise<void> {
         await this.ready();
         await preparePwaRestore(this.storage, playlistId);
+        const progress = this.replace(playlistId, state, entry);
+        await progress.confirmServer();
+        // Last: once they are kept the restore is over, it is never played
+        // again over a choice made since.
+        restoreHiddenPhoneCategories(
+            this.storage,
+            playlistId,
+            state.hiddenCategories
+        );
+        restorePhoneSourcePins(this.storage, playlistId, state.sourcePins);
+    }
+
+    /**
+     * What another device just did, already joined with `held` (`exportInto`,
+     * read a moment before): written with nothing awaited, so nothing he does
+     * on this one comes between the two. For the page's own storage (a
+     * server's is waited for: `restore`), and no restore still pending.
+     *
+     * @returns the lists that changed: the others are not written.
+     */
+    replaceNow(
+        held: XtreamPlaylistBackupEntry,
+        joined: XtreamBackupUserState
+    ): HostedMirrorWatchedChanged {
+        const playlistId = held.exportedId;
+        const differs = (list: keyof XtreamBackupUserState): boolean =>
+            JSON.stringify(held.userState[list]) !==
+            JSON.stringify(joined[list]);
+        const changed = {
+            favorites: differs('favorites'),
+            history: differs('recentlyViewed'),
+            positions: differs('playbackPositions'),
+        };
+        if (changed.favorites || changed.history)
+            this.replace(
+                playlistId,
+                {
+                    ...normalizeXtreamPendingRestoreState(joined),
+                    // The same lists as once before are written again.
+                    favoritesRestoreId: createRandomId(),
+                },
+                { ...held, userState: joined }
+            );
+        // Every 30 s while a film plays there: that list alone.
+        else if (changed.positions)
+            this.writeMap('playbackPositions', {
+                ...this.readMap('playbackPositions'),
+                [playlistId]: storedPositions(
+                    playlistId,
+                    joined.playbackPositions
+                ),
+            });
+        if (differs('hiddenCategories'))
+            restoreHiddenPhoneCategories(
+                this.storage,
+                playlistId,
+                joined.hiddenCategories
+            );
+        return changed;
+    }
+
+    /** The three lists, then their titles; nothing in it is waited for. */
+    private replace(
+        playlistId: string,
+        state: XtreamPendingRestoreState,
+        entry?: XtreamPlaylistBackupEntry
+    ): PwaXtreamRestoreProgress {
         // A user-supplied file: the field may be anything.
         const archived: unknown = entry?.userState.collectionItems;
         const snapshots = snapshotsByKey(
@@ -242,15 +312,7 @@ export class PwaXtreamBackupStorage {
             progress.pendingSnapshots(snapshots),
             progress.pendingSnapshots(required)
         );
-        await progress.confirmServer();
-        // Last: once they are kept the restore is over, it is never played
-        // again over a choice made since.
-        restoreHiddenPhoneCategories(
-            this.storage,
-            playlistId,
-            state.hiddenCategories
-        );
-        restorePhoneSourcePins(this.storage, playlistId, state.sourcePins);
+        return progress;
     }
 
     private replaceLists(
@@ -307,14 +369,9 @@ export class PwaXtreamBackupStorage {
             progress.writeList('recentItems', requiredRecent);
         }
 
-        const now = new Date().toISOString();
         progress.writeList(
             'playbackPositions',
-            state.playbackPositions.filter(isPlaybackPosition).map((item) => ({
-                ...item,
-                playlistId,
-                updatedAt: item.updatedAt ?? now,
-            }))
+            storedPositions(playlistId, state.playbackPositions)
         );
     }
 
@@ -387,93 +444,19 @@ export class PwaXtreamBackupStorage {
     }
 }
 
-/** Share desktop's allowlisted snapshot fields while retaining browser cache rows. */
-function favoriteWithSnapshot(
-    ref: ResolvedKey,
-    saved?: XtreamBackupCollectionItem
-): XtreamBackupFavoriteItem {
-    if (!saved) return ref.item;
-    return normalizeXtreamPendingRestoreState({
-        favorites: [
-            {
-                ...ref.item,
-                addedAt: saved['added_at'],
-                position: saved['position'],
-                snapshot: {
-                    title: saved['title'],
-                    posterUrl: saved['poster_url'],
-                    backdropUrl: saved['backdrop_url'],
-                    tmdbId: saved['tmdb_id'],
-                    releaseYear: saved['release_year'],
-                    originalTitle: saved['original_title'],
-                    catalogStatus: saved['catalog_status'],
-                    catalogMissingReason: saved['catalog_missing_reason'],
-                },
-            },
-        ],
-    }).favorites[0];
-}
-
-/**
- * A typed key carries its own identity. A bare provider id resolves only
- * through the snapshot stored under it, as the data source does without a
- * complete catalog: ids repeat across live, movie and series, so a guess
- * could restore a different title. An unresolvable id is left out.
- */
-function resolveKey(key: unknown, snapshots: StoredMap): ResolvedKey | null {
-    if (typeof key === 'string' && key.includes(':')) {
-        const [type, id, extra] = key.split(':');
-        return extra === undefined ? resolved(type, Number(id)) : null;
-    }
-    if (typeof key !== 'number' && typeof key !== 'string') return null;
-    const snapshot = snapshots[String(key)];
-    return isRecord(snapshot) && snapshot['xtream_id'] === Number(key)
-        ? resolved(snapshot['type'], Number(key))
-        : null;
-}
-
-function resolved(type: unknown, xtreamId: number): ResolvedKey | null {
-    const key = typedKey(type, xtreamId);
-    if (key === null) return null;
-    const contentType = type as XtreamBackupContentType;
-    return { key, item: { contentType, xtreamId } };
-}
-
-function typedKey(type: unknown, xtreamId: unknown): string | null {
-    return CONTENT_TYPES.includes(type) &&
-        typeof xtreamId === 'number' &&
-        Number.isSafeInteger(xtreamId) &&
-        xtreamId > 0
-        ? `${type}:${xtreamId}`
-        : null;
-}
-
-/** Snapshots by typed key, whatever key they were stored under. */
-function snapshotsByKey(
-    items: unknown[]
-): Record<string, XtreamBackupCollectionItem> {
-    const byKey: Record<string, XtreamBackupCollectionItem> = {};
-    for (const item of items) {
-        if (!isRecord(item)) continue;
-        const key = typedKey(item['type'], item['xtream_id']);
-        if (key !== null) byKey[key] = item as XtreamBackupCollectionItem;
-    }
-    return byKey;
-}
-
-/** Artwork saved with a view, in either spelling the data source reads. */
-function backdropOf(item: object): { backdropUrl?: string } {
-    const record = item as StoredMap;
-    const value = record['backdropUrl'] ?? record['backdrop_url'];
-    return typeof value === 'string' && value.trim()
-        ? { backdropUrl: value.trim() }
-        : {};
+/** The positions a backup has, as this storage keeps them. */
+function storedPositions(
+    playlistId: string,
+    positions: readonly PlaybackPositionData[]
+): PlaybackPositionData[] {
+    const now = new Date().toISOString();
+    return positions.filter(isPlaybackPosition).map((item) => ({
+        ...item,
+        playlistId,
+        updatedAt: item.updatedAt ?? now,
+    }));
 }
 
 function isQuotaExceeded(error: unknown): boolean {
     return error instanceof DOMException && error.name === 'QuotaExceededError';
-}
-
-function isRecord(value: unknown): value is StoredMap {
-    return !!value && typeof value === 'object' && !Array.isArray(value);
 }

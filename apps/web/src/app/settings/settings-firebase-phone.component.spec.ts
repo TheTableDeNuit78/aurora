@@ -743,22 +743,44 @@ describe('SettingsFirebasePhoneComponent', () => {
                     databaseUrl: ADDRESS,
                 });
                 expect(sender.host.connection()).toEqual(HELD);
-                expect(sender.changed).toHaveBeenCalledTimes(1);
-                expect(sender.flush).not.toHaveBeenCalled();
+                expect(sender.flush).toHaveBeenCalledTimes(1);
                 // The same list again: nothing he did.
                 const { after } = added(1);
                 await service().gesture({ ...added(1), before: after }, 6);
+                expect(sender.flush).toHaveBeenCalledTimes(1);
+                // Taken off just after: his PC does not wait 30 s for it.
+                const off = { before: after, after: { 'phone-1': [] } };
+                await service().gesture({ ...added(1), ...off }, 7);
+                expect(sender.flush).toHaveBeenCalledTimes(2);
+                expect(sender.changed).not.toHaveBeenCalled();
+
+                /** Of a film that plays: said again every few seconds. */
+                const place = (updatedAt: string): XtreamUserDataEdit => ({
+                    key: XTREAM_USER_DATA_KEYS.playbackPositions,
+                    before: {},
+                    after: {
+                        'phone-1': [
+                            {
+                                contentXtreamId: 9,
+                                contentType: 'vod',
+                                updatedAt,
+                            },
+                        ],
+                    },
+                });
+                await service().gesture(place('2026-12-30T14:00:00Z'), 8);
                 expect(sender.changed).toHaveBeenCalledTimes(1);
+                expect(sender.flush).toHaveBeenCalledTimes(2);
 
                 const hidden = jest
                     .spyOn(document, 'hidden', 'get')
                     .mockReturnValue(true);
-                await service().gesture(added(2), 7);
+                await service().gesture(place('2026-12-30T14:00:15Z'), 9);
                 hidden.mockReturnValue(false);
                 expect(sender.changed).toHaveBeenCalledTimes(1);
-                expect(sender.flush).toHaveBeenCalledTimes(1);
+                expect(sender.flush).toHaveBeenCalledTimes(3);
                 await service().send();
-                expect(sender.flush).toHaveBeenCalledTimes(2);
+                expect(sender.flush).toHaveBeenCalledTimes(4);
                 await service().retrySend();
                 expect(sender.retry).toHaveBeenCalledTimes(1);
                 expect(senders).toHaveLength(1);
@@ -804,6 +826,9 @@ describe('SettingsFirebasePhoneComponent', () => {
                         .lastIndexOf(500);
                 };
                 const { flush } = senders[0];
+                // The favourite above left as it was put.
+                expect(flush).toHaveBeenCalledTimes(1);
+                flush.mockClear();
                 const wait = await leave();
                 // Not waited for: run at once, below.
                 clearTimeout(timers.mock.results[wait].value);
@@ -1028,7 +1053,7 @@ describe('SettingsFirebasePhoneComponent', () => {
                         )
                     ).toEqual(waiting.map((name) => `list ${name}`));
                 }
-                expect(senders[0].changed).toHaveBeenCalledTimes(3);
+                expect(senders[0].flush).toHaveBeenCalledTimes(3);
             });
 
             it('is this phone’s alone once he signed out', async () => {
@@ -1114,6 +1139,11 @@ describe('SettingsFirebasePhoneComponent', () => {
                 expect(ear.start.mock.calls).toEqual([[false]]);
                 expect(ear.address).toMatchObject({ databaseUrl: ADDRESS });
                 expect(ear.host.connection()).toEqual(HELD);
+                // What it takes by itself goes in this app, never while a
+                // reading replaces its lists (`shown`, above, tells when).
+                const { app: into } = ear.host;
+                expect(into.injector.get(PhoneFirebaseService)).toBe(service());
+                expect(into.reading).toBe(service().reading);
 
                 // Read a moment ago, and nothing heard since: nothing to do.
                 await service().rereadQuietly();

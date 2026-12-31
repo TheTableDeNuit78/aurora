@@ -99,7 +99,6 @@
                     @case ('playback') {
                         <app-settings-playback-section
                             [form]="settingsForm"
-                            [streamFormatEnum]="streamFormatEnum"
                             [supportsVodMultiSource]="supportsVodMultiSource"
                         />
                     }
@@ -189,9 +188,6 @@
                             [startupBehaviorOptions]="startupBehaviorOptions"
                             [startupWindowModeOptions]="
                                 startupWindowModeOptions
-                            "
-                            [supportsPortalConnectivityGuard]="
-                                supportsPortalConnectivityGuard
                             "
                             [supportsWaitDuringGames]="supportsWaitDuringGames"
                             [supportsStartupWindowMode]="

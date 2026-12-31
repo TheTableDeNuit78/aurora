@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
+import { M3uPlaylistsShownService } from '@iptvnator/m3u-state';
 import { VodSourceDiscoveryService } from '@iptvnator/portal/shared/data-access';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { TOUCH_PHONE_MEDIA } from '../touch-phone';
@@ -51,7 +53,6 @@ function searchSettings(query: string, pc = true): SettingsSearchEntry[] {
                     supportsEpg: true,
                     supportsProviderEpg: true,
                     supportsStartupWindowMode: pc,
-                    supportsPortalConnectivityGuard: pc,
                     supportsWaitDuringGames: pc,
                 } satisfies Pick<
                     RuntimeCapabilitiesService,
@@ -61,7 +62,6 @@ function searchSettings(query: string, pc = true): SettingsSearchEntry[] {
                     | 'supportsEpg'
                     | 'supportsProviderEpg'
                     | 'supportsStartupWindowMode'
-                    | 'supportsPortalConnectivityGuard'
                     | 'supportsWaitDuringGames'
                 >,
             },
@@ -71,6 +71,10 @@ function searchSettings(query: string, pc = true): SettingsSearchEntry[] {
                     VodSourceDiscoveryService,
                     'isAvailable'
                 >,
+            },
+            {
+                provide: M3uPlaylistsShownService,
+                useValue: { shown: signal(true) },
             },
             {
                 provide: Router,
@@ -175,9 +179,9 @@ describe('Settings search by the words people type', () => {
                     sauvgarde: 'firebase-backup-pc',
                     'taille des affiches': 'cover-size',
                     menu: 'bar-order',
+                    m3u: 'show-m3u-playlists',
                     'sous-titres': 'show-captions',
                     'couper le son': 'subtitles-when-muted',
-                    'bande annonce': 'detail-trailer-backdrop',
                     'épisode suivant': 'series-autoplay',
                     doublage: 'preferred-audio-language',
                     'bandes noires': 'film-picture-format',

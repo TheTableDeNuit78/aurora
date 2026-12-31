@@ -8,6 +8,7 @@ import {
     WorkspaceBackTarget,
     WorkspaceHeaderAction,
 } from '@iptvnator/portal/shared/util';
+import { M3uPlaylistsShownService } from '@iptvnator/m3u-state';
 import { SourcesViewStateService } from '@iptvnator/playlist/shared/util';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import {
@@ -51,6 +52,7 @@ describe('WorkspaceBarService', () => {
     const shortcut = signal<WorkspaceHeaderAction | null>(null);
     const back = signal<WorkspaceBackTarget | null>(null);
     const noAccount = signal(false);
+    const m3uShown = signal(true);
     const barOrder = signal<BarScreenKey[]>([...BAR_SCREEN_DEFAULT_ORDER]);
     const restoresLastView = signal(false);
     const runtime = { supportsDownloads: true, isElectron: false };
@@ -88,6 +90,7 @@ describe('WorkspaceBarService', () => {
         shortcut.set(null);
         back.set(null);
         noAccount.set(false);
+        m3uShown.set(true);
         barOrder.set([...BAR_SCREEN_DEFAULT_ORDER]);
         restoresLastView.set(false);
         runtime.supportsDownloads = true;
@@ -106,7 +109,6 @@ describe('WorkspaceBarService', () => {
                             parseWorkspaceShellRoute(url())
                         ),
                         railContext: context,
-                        showDashboard: signal(true),
                         noAccount,
                         barOrder,
                         restoresLastView,
@@ -119,6 +121,10 @@ describe('WorkspaceBarService', () => {
                     useValue: { headerShortcut: shortcut },
                 },
                 { provide: RuntimeCapabilitiesService, useValue: runtime },
+                {
+                    provide: M3uPlaylistsShownService,
+                    useValue: { shown: m3uShown },
+                },
                 {
                     provide: WorkspaceBackNavigationService,
                     useValue: { target: back },
@@ -156,6 +162,11 @@ describe('WorkspaceBarService', () => {
                 .filter((tab) => tab.moreOnly === true)
                 .map((tab) => tab.key)
         ).toEqual(['m3u']);
+        // Hidden (#3309), it leaves; a playlist added brings it back.
+        m3uShown.set(false);
+        expect(service.tabs().some((tab) => tab.key === 'm3u')).toBe(false);
+        m3uShown.set(true);
+        expect(service.tabs().some((tab) => tab.key === 'm3u')).toBe(true);
     });
 
     // 4-20 (idea 4; Hugo, 9 Dec 2026 at 20:29: « Numéro 4. Je le veux. »):

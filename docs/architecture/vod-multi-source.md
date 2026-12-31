@@ -9,14 +9,14 @@ current source is dead, serves an unsupported codec, or buffers badly.
 
 ## Scope (v1)
 
-|               |                                                                                                   |
-| ------------- | ------------------------------------------------------------------------------------------------- |
-| Source types  | **Xtream ↔ Xtream only**                                                                          |
-| Content       | Movies only — series are not offered a source chip                                                |
-| Environment   | **Electron only** — the chip renders nothing in the PWA                                           |
-| Auto-failover | Opt-in, **off by default** (`Settings.vodAutoFailover`); offered only on the built-in web players |
-| Pin scope     | Per movie (a global portal priority is out of scope)                                              |
-| Stream probe  | HEAD → reachable + latency, sent with the playlist's own playback headers. **No codec probing**   |
+|               |                                                                                                 |
+| ------------- | ----------------------------------------------------------------------------------------------- |
+| Source types  | **Xtream ↔ Xtream only**                                                                        |
+| Content       | Movies only — series are not offered a source chip                                              |
+| Environment   | **Electron only** — the chip renders nothing in the PWA                                         |
+| Auto-failover | **On by default** (`Settings.autoFailover`); offered only on the built-in web players           |
+| Pin scope     | Per movie (a global portal priority is out of scope)                                            |
+| Stream probe  | HEAD → reachable + latency, sent with the playlist's own playback headers. **No codec probing** |
 
 Stalker never reaches the `content` table (it would need a live authenticated
 `get_ordered_list&search=` per portal), and M3U playlists are stored as a JSON
@@ -118,7 +118,7 @@ and so its ranking logic is testable without TestBed.
 ### One picker, two places, two counts
 
 The chip on the action row and the chip in the inline player's now-playing bar
-are the same component, so both are handed the same `vodAutoFailover` value
+are the same component, so both are handed the same `autoFailover` value
 and both write the setting back. A copy that rendered
 the toggle off while it was on — and did nothing when flipped — would be worse
 than not offering it.
@@ -183,9 +183,8 @@ groups with no matching copy disappear entirely.
 The language the select and the copy chips read is `vodSourceLanguage`
 (`libs/shared/interfaces/src/lib/vod-source-language.util.ts`): the stream
 title's own prefix when it has one, else the language the stream's categories
-agree on. Both are parsed guesses — they feed browsing and the order of the
-failover, and the dub warning cannot reach them (`audioDiffersFactually` reads
-other fields entirely).
+agree on. Both are parsed guesses — they feed browsing, the order of the
+failover and its dub warning (`spokenLanguage`), never a stated fact.
 
 `titleLanguagePrefix` accepts the three shapes panels actually write: a 2–4
 letter Latin or Cyrillic tag (plus the five-letter `MULTI` marker) before a
@@ -619,7 +618,10 @@ serves both, because two would eventually disagree.
 
 ## Failover
 
-Only fires when `Settings.vodAutoFailover` is on, and it first awaits a
+Only fires when `Settings.autoFailover` is on, which it is by default since
+31 Dec 2026 (Hugo, #3297). It was `vodAutoFailover`, off by default: the settings
+form had written that `false` in every profile, so the old name is retired
+(`RETIRED_SETTINGS`) and the new one starts on. It first awaits a
 discovery still in flight — a stream can fail faster than SQLite answers, and
 concluding "nowhere to go" against an empty controller would strand the user on
 the error screen with alternatives landing a moment later. `stillOwnsScreen()`
@@ -675,9 +677,11 @@ above. Loading a pin that only decorated its row would mean "make this the main
 source" survived a restart as an icon and nothing else.
 
 The switch is **always announced** — another source can carry a different dub or
-cut. The toast offers Undo, and adds a dub warning when
-`audioDiffersFactually()` is true, which requires **both** sides to state an
-audio track as fact. Two guesses, or a guess against a fact, stay silent.
+cut. The toast names the account, or says « another version » inside the same
+one, then what the copy says it is (« FR · ~720p », the `~` for a guess). It
+offers Undo, and adds a dub warning when `dubMayDiffer()` is true: **both**
+sides say the language they are heard in, as a fact or in their name, and they
+differ. One side silent, no warning.
 
 The HTML5 player is the one engine (C318 c), so this holds for every
 playback.

@@ -265,7 +265,7 @@ export class VodDetailsMultiSourceUiService {
         // fails, so without this the toggle looks saved, reverts on restart,
         // and the rejection surfaces only as an unhandled promise.
         this.settingsStore
-            .updateSettings({ vodAutoFailover: enabled })
+            .updateSettings({ autoFailover: enabled })
             .catch(() =>
                 this.snackBar.open(
                     this.translateService.instant(
@@ -293,10 +293,15 @@ export class VodDetailsMultiSourceUiService {
 
         this.snackBar
             .open(
-                this.translateService.instant(
-                    'PORTALS.MULTI_SOURCE.SWITCHED_TO',
-                    { playlist: notice.playlistName }
-                ) +
+                (notice.sameAccount
+                    ? this.translateService.instant(
+                          'PORTALS.MULTI_SOURCE.SWITCHED_VERSION'
+                      )
+                    : this.translateService.instant(
+                          'PORTALS.MULTI_SOURCE.SWITCHED_TO',
+                          { playlist: notice.playlistName }
+                      )) +
+                    (notice.version ? ` (${notice.version})` : '') +
                     (notice.audioMayDiffer
                         ? ` — ${this.translateService.instant(
                               'PORTALS.MULTI_SOURCE.SWITCH_AUDIO_WARNING'

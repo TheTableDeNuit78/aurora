@@ -800,6 +800,8 @@ describe('sendPhoneMarks, what he does on the phone, in the backup the PC wrote 
             at: 2000,
             value: FAVORITE,
         };
+        /** `FILM`, as the app is told of it. */
+        const ONE = { kind: 'favorite', type: 'movie', id: '101' };
         const PLACE_IN_FILM: Put = {
             kind: 'position',
             key: k(XTREAM, 'vod', '101'),
@@ -899,6 +901,11 @@ describe('sendPhoneMarks, what he does on the phone, in the backup the PC wrote 
             await pcSends({ ...FILM, at: 3000, value: null });
             await until(() => listen.hasNews);
             expect(news).toEqual(['favorites']);
+            // That place alone, for the app to take by itself.
+            const said = (at: number) =>
+                new Map([[PLACE, [expect.objectContaining({ ...ONE, at })]]]);
+            expect(listen.news()).toMatchObject({ partly: false });
+            expect(listen.news().children).toEqual(said(3000));
             const second = listen.reading(client, true);
             // Its lists are of the reading before, and it says so.
             expect([first.kept, second.kept]).toEqual([false, true]);
@@ -914,8 +921,14 @@ describe('sendPhoneMarks, what he does on the phone, in the backup the PC wrote 
             news.length = 0;
             await pcSends({ ...FILM, at: 4000 });
             await until(() => news.length > 0);
+            // The app took it by itself; that reading, older, put the list
+            // back as it was: to take again.
+            listen.news().taken();
+            expect(listen.hasNews).toBe(false);
+            expect(listen.news().children.size).toBe(0);
             second.taken();
             expect(listen.hasNews).toBe(true);
+            expect(listen.news().children).toEqual(said(4000));
         });
 
         it('gives a send the dates it heard, and is not told of what this phone sent', async () => {
@@ -944,6 +957,7 @@ describe('sendPhoneMarks, what he does on the phone, in the backup the PC wrote 
             // Of the opening alone.
             expect(news).toEqual(['favorites']);
             expect(listen.hasNews).toBe(false);
+            expect(listen.news().children.size).toBe(0);
         });
 
         it('tells, opened again, what changed meanwhile, and reads by the network a branch it lost', async () => {
@@ -967,12 +981,26 @@ describe('sendPhoneMarks, what he does on the phone, in the backup the PC wrote 
             listen.start();
             await listen.reading(client).client.read(session, positions);
             expect(news).toEqual(['positions']);
+            // Of a whole branch said again, what changed alone.
+            const { children, partly, taken } = listen.news();
+            expect(partly).toBe(false);
+            expect([...children.values()]).toEqual([
+                [
+                    expect.objectContaining({
+                        ...{ kind: 'position', type: 'vod', id: '101' },
+                        ...{ at: 2002, value: POSITION },
+                    }),
+                ],
+            ]);
+            taken();
 
             // Erased whole: not one of the app's own changes.
             news.length = 0;
             await client.update(session, under('favorites'), { [PLACE]: null });
             await until(() => news.length > 0);
             expect(news).toEqual(['favorites']);
+            expect(listen.news()).toMatchObject({ partly: true });
+            expect(listen.news().children.size).toBe(0);
             const after = listen.reading(client, true).client;
             const favorites = under('favorites');
             expect(await asked(() => after.read(session, favorites))).toEqual([

@@ -68,9 +68,6 @@ export class WorkspaceShellRouteStateService {
     );
     readonly currentContext = computed(() => this.currentRoute().context);
     readonly currentSection = computed(() => this.currentRoute().section);
-    readonly showDashboard = computed(() =>
-        this.startupPreferences.showDashboard()
-    );
     /** The top bar's order (idea 4, 4-20), followed at each save. */
     readonly barOrder = computed(() => this.startupPreferences.barOrder());
     /** « Restore the last view » at the start, followed at each save. */

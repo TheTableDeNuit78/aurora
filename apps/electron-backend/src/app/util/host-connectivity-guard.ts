@@ -22,16 +22,8 @@ export { HostConnectivityGuardError };
 export type { HostRequestToken };
 
 let sharedGuard: HostConnectivityGuard | null = null;
-let enabled = true;
+/** The requests still running: released once, each says nothing more. */
 let currentTokens = new WeakSet<HostRequestToken>();
-
-/** Apply a saved desktop preference without letting old requests affect a new guard. */
-export function setHostConnectivityGuardEnabled(value: boolean): void {
-    if (enabled === value) return;
-    enabled = value;
-    sharedGuard = null;
-    currentTokens = new WeakSet<HostRequestToken>();
-}
 
 /** The guard both portal IPC handlers share. */
 export function getHostConnectivityGuard(): HostConnectivityGuard {
@@ -50,7 +42,6 @@ export function getHostConnectivityGuard(): HostConnectivityGuard {
 
 /** Test seam: forgets the shared guard so each spec starts clean. */
 export function resetHostConnectivityGuardForTests(): void {
-    enabled = true;
     currentTokens = new WeakSet<HostRequestToken>();
     sharedGuard = null;
 }
@@ -65,7 +56,7 @@ export function resetHostConnectivityGuardForTests(): void {
  */
 export function beginGuardedHostRequest(url: string): HostRequestToken | null {
     const endpoint = portalEndpointKeyOf(url);
-    if (!endpoint || !enabled) {
+    if (!endpoint) {
         return null;
     }
 
@@ -83,7 +74,7 @@ export function observeGuardedHostRequest(
     url: string
 ): HostRequestToken | null {
     const endpoint = portalEndpointKeyOf(url);
-    if (!endpoint || !enabled) return null;
+    if (!endpoint) return null;
     const token = getHostConnectivityGuard().observe(endpoint);
     currentTokens.add(token);
     return token;

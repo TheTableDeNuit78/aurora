@@ -331,16 +331,16 @@ export interface VodSourceCandidate {
      * Kept apart from `audio` because that field holds a codec whenever the
      * fact came from the API, and a codec says nothing about which dub this
      * is: AAC and AC3 can carry the same language, and two AC3 tracks can
-     * carry different ones. This is the only field allowed to answer "would
-     * the dub change".
+     * carry different ones. This field answers "would the dub change"; what
+     * the names say stands in for it (`spokenLanguage`), a codec never does.
      */
     audioLanguage?: VodSourceField;
     /**
      * Language read off the stream's category names ("EN | Netflix"), when
      * every prefixed category agrees (`unambiguousCategoryLanguage`). A
      * guess by nature — it stands in for a missing title prefix in the
-     * browse filter, the chips and the order of the failover, and the dub
-     * warning never reads it (`audioDiffersFactually` cannot reach it).
+     * browse filter, the chips, the order of the failover and the "dub may
+     * differ" warning.
      */
     categoryLanguage?: string | null;
 

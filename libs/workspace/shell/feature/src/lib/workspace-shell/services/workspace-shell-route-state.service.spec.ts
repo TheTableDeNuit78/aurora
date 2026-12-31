@@ -44,7 +44,6 @@ function setup(
             {
                 provide: WorkspaceStartupPreferencesService,
                 useValue: {
-                    showDashboard: signal(true),
                     startupBehavior,
                     persistLastRestorablePath: jest.fn(),
                 },

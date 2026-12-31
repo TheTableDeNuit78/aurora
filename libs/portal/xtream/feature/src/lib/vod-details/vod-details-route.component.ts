@@ -334,7 +334,6 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     );
     readonly trailerEmbedUrl = this.hero.trailerEmbedUrl;
     readonly contentKey = this.selection.contentKey;
-    readonly trailerBackdropUrl = this.hero.trailerBackdropUrl;
     readonly scrollToCast = scrollToCastCrewRow;
     /** The year beside the title, « (1999) » even from « 31-03-1999 ». */
     readonly yearLabel = detailYearLabel;

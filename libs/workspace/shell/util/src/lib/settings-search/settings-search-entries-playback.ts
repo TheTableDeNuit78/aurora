@@ -42,13 +42,6 @@ export const PLAYBACK_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] =
             fallbackId: 'web-player-shared-controls',
         },
         {
-            id: 'detail-trailer-backdrop',
-            section: 'playback',
-            labelKey: 'SETTINGS.PLAY_TRAILERS_IN_BACKGROUND',
-            descriptionKey: 'SETTINGS.PLAY_TRAILERS_IN_BACKGROUND_DESCRIPTION',
-            keywords: ['trailer', 'youtube', 'backdrop', 'details'],
-        },
-        {
             id: 'series-autoplay',
             section: 'playback',
             labelKey: 'SETTINGS.SERIES_AUTOPLAY',
@@ -125,13 +118,6 @@ export const PLAYBACK_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] =
             labelKey: 'SETTINGS.CHANNEL_PICTURE_FORMAT',
             descriptionKey: 'SETTINGS.CHANNEL_PICTURE_FORMAT_DESCRIPTION',
             keywords: ['picture', 'aspect', 'zoom', 'black bars', 'live'],
-        },
-        {
-            id: 'stream-format',
-            section: 'playback',
-            labelKey: 'SETTINGS.STREAM_FORMAT',
-            descriptionKey: 'SETTINGS.STREAM_FORMAT_DESCRIPTION',
-            keywords: ['hls', 'm3u8', 'mpeg-ts', 'ts', 'format', 'xtream'],
         },
         // No recording folder row: the recordings left Aurora (C125, Hugo,
         // 24 Nov 2026 at 18:32: « si on peut totalement la supprimer »).

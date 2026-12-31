@@ -13,6 +13,7 @@ import { MatIcon } from '@angular/material/icon';
 import { Store } from '@ngrx/store';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
+    M3uPlaylistsShownService,
     PlaylistActions,
     StalkerPortalsShownService,
 } from '@iptvnator/m3u-state';
@@ -67,6 +68,8 @@ export class WelcomeAccountComponent {
     readonly accountAdded = output<void>();
     /** « Portails Stalker » (C546 D): the Stalker link, only when shown. */
     readonly stalkerShown = inject(StalkerPortalsShownService).shown;
+    /** « Playlists M3U » (#3309): hidden, an Xtream account is the only kind. */
+    readonly m3uShown = inject(M3uPlaylistsShownService).shown;
 
     readonly kind = signal<WelcomeKind>('xtream');
     readonly xtream = createWelcomeXtreamChecks((ms) =>

@@ -461,13 +461,6 @@ pointer handoffs for movie and series menus, including after scrolling.
 The page-level Sass mixin (`libs/ui/styles/_detail-view.scss`)
 only carries the page shell, meta items and the episodes section.
 
-With `detailTrailerBackdrop` on (Settings → Playback → "Play trailers in
-details background", default off) the hosts hand the trailer embed URL to the
-shell and `app-hero-trailer-backdrop` plays it muted and looping under the
-scrim after three idle seconds, with a 32px mute toggle in the corner. It
-never starts under `prefers-reduced-motion` or with `saveData`, and stops
-while the hero is off screen or the window is unfocused.
-
 ## Back Navigation
 
 Page-level Back lives only in the workspace header's leading slot (see
@@ -1851,7 +1844,9 @@ the source with Enter, and deletes and undoes a source keyboard-only.
 
 Both tabs open `workspace-sources.component`. « Comptes » is the account's
 poster; « Playlists M3U », and « Comptes » without an account, the cards of
-`app-source-row`, two by row. IPTVnator's own « Sources » —
+`app-source-row`, two by row. « Playlists M3U » is there only while M3U shows
+(`m3u-playlist-module.md`, « Hidden Until Switched On »); hidden, the page never
+opens on it. IPTVnator's own « Sources » —
 every source counted, with a column of type and status filters — left with
 C577 B (19 Dec 2026), and with it the row's regular look, its provider tile
 (`app-source-tile`) and its actions on hover: the card is the only look. The

@@ -11,7 +11,6 @@ import {
 } from './electron-test-fixtures';
 import { readVisibleSidebarCategories } from './sidebar-categories.e2e-support';
 import {
-    configureLiveFormat,
     expectLiveFormatPlaying,
     liveChannels,
 } from './xtream-live-format.fixture';
@@ -54,7 +53,7 @@ async function providerCategories(page: Page) {
 
 async function openJumelles(page: Page) {
     await addXtreamPortal(page, {
-        username: 'jumelles',
+        username: 'ts.jumelles',
         password: 'jumelles',
     });
     await waitForXtreamWorkspaceReady(page);
@@ -74,7 +73,6 @@ test.describe('Aurora: a channel sent twice under one name (idea 3)', () => {
         try {
             await page.setViewportSize({ width: 1600, height: 900 });
             // The built-in player reads the provider's MPEG-TS itself.
-            await configureLiveFormat(page, 'html5', 'ts');
             await openJumelles(page);
 
             // Eight rows, five names, four channels: CANAL+ HD and 4K are

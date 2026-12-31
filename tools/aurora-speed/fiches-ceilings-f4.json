@@ -1,5 +1,5 @@
 {
-    "_lire": "Les plafonds en ms des gestes d’une fiche (5-FICHES-F4 et ses tâches) ; la fenêtre 4 seule écrit ce fichier. Médiane de 3 passages, du geste à ce qu'il change à l'écran (gestures-f4). Jugés par run-speed-locks.sh, partie « fiches » ; aucun glob ceilings-*.json ne le prend. « ligne » : celle de l'inventaire de la série 5. coutMax : normal − sans animations. reduitMax : sans animations, jugé si le témoin est sous le sien. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure. Depuis le 26 déc. 2026, la nuit joue la fiche entière (33 gestes), plus la suite courte : les plafonds datés d’avant en viennent.",
+    "_lire": "Les plafonds en ms des gestes d’une fiche (5-FICHES-F4 et ses tâches) ; la fenêtre 4 seule écrit ce fichier. Médiane de 3 passages, du geste à ce qu'il change à l'écran (gestures-f4). Jugés par run-speed-locks.sh, partie « fiches » ; aucun glob ceilings-*.json ne le prend. « ligne » : celle de l'inventaire de la série 5. coutMax : normal − sans animations. reduitMax : sans animations, jugé si le témoin est sous le sien. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure. Depuis le 26 déc. 2026, la nuit joue la fiche entière (31 gestes), plus la suite courte : les plafonds datés d’avant en viennent.",
     "temoin": {
         "nom": "Réglages, ouvrir la page Général, sans animations, que cette série ne touche pas",
         "ecran": "reglages-page",
@@ -372,16 +372,6 @@
             "nom": "Fiche d’un film, effacer la recherche dans ses versions",
             "ecran": "versions-chercher-vider",
             "raison": "la fiche mesurée a moins de huit versions : ce champ n’y est pas (vod-sources-menu.component.ts)"
-        },
-        {
-            "nom": "Fiche d’un film, mettre le son de la bande-annonce",
-            "ecran": "annonce-son",
-            "raison": "la fiche mesurée ne montre pas ce bouton, aux six passages du 26 déc. 2026, 04:24 : aucun temps, rien à tenir"
-        },
-        {
-            "nom": "Fiche d’un film, couper le son de la bande-annonce",
-            "ecran": "annonce-muette",
-            "raison": "la fiche mesurée ne montre pas ce bouton, aux six passages du 26 déc. 2026, 04:24 : aucun temps, rien à tenir"
         },
         {
             "nom": "Fiche d’une série, ouvrir une des « Séries similaires », la 1re fois, tout affiché",

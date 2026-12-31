@@ -20,6 +20,7 @@ import type {
 import {
     forgetGestures,
     gesturesOwner,
+    isPlace,
     noteGestures,
     noteLists,
     waitingGestures,
@@ -219,7 +220,8 @@ export class PhoneFirebaseService {
      * again too: it leaves once he typed it.
      */
     gesture(edit: XtreamUserDataEdit, at: number): Promise<void> {
-        return this.noted((owner) => noteGestures(owner, edit, at));
+        const playing = isPlace(edit);
+        return this.noted((owner) => noteGestures(owner, edit, at), playing);
     }
 
     /**
@@ -238,14 +240,18 @@ export class PhoneFirebaseService {
             );
     }
 
-    private async noted(note: (owner: string) => boolean): Promise<void> {
+    /** As on the PC (`BACKUP_CADENCE_KINDS`): his own gestures never wait. */
+    private async noted(
+        note: (owner: string) => boolean,
+        playing = false
+    ): Promise<void> {
         const project = this.project();
         if (project.email === '' || !note(gesturesOwner(project))) return;
         const sender = await this.outgoing();
         // Behind, Android may stop the app before the 30 s are over: the last
         // place in a film would wait for the next opening.
-        if (document.hidden) await sender?.flush();
-        else sender?.changed();
+        if (playing && !document.hidden) sender?.changed();
+        else await sender?.flush();
     }
 
     /** All that waits, now: the app opens, or goes behind. */
@@ -386,6 +392,7 @@ export class PhoneFirebaseService {
                 this.forgetListening();
                 this.refusedAside(error);
             },
+            app: { injector: this.injector, reading: this.reading },
             onNews: () => void this.takeQuietly(true),
         });
         this.listening = listening;

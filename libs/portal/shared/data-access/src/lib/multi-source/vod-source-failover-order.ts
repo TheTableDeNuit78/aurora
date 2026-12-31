@@ -36,7 +36,7 @@ const FRENCH = 'fr';
 const FRENCH_SUBTITLES = 'vostfr';
 
 /** The language a copy is heard in, as far as it says; null when it does not. */
-function spokenLanguage(source: VodSourceCandidate): string | null {
+export function spokenLanguage(source: VodSourceCandidate): string | null {
     const fact = source.audioLanguage?.value;
     if (!fact && SUBTITLED_IN_FRENCH.test(source.rawTitle)) {
         return FRENCH_SUBTITLES;
@@ -50,10 +50,30 @@ function spokenLanguage(source: VodSourceCandidate): string | null {
         return FRENCH;
     }
     // « VIP| », « NF - »: a bouquet. « MULTI »: French may be in it.
-    if (!stated || !isKnownLanguageTag(stated) || /^multi$/i.test(stated)) {
+    if (!stated || /^multi$/i.test(stated)) {
         return null;
     }
-    return canonicalLanguage(stated) ?? stated.toLowerCase();
+    if (!fact && !isKnownLanguageTag(stated)) {
+        return null;
+    }
+    return canonicalLanguage(stated) ?? (fact ? null : stated.toLowerCase());
+}
+
+/**
+ * Whether the switch from one copy to the other may change the dub: each says
+ * its language, and they differ. As a fact or in its name: a « VF » followed by
+ * a « VOSTFR » is never done without a word (Hugo, 31 Dec 2026 at 19:12).
+ *
+ * Never read off `audio`, which holds a codec: AAC and AC3 carry the same dub.
+ * Silent when either side says nothing.
+ */
+export function dubMayDiffer(
+    from: VodSourceCandidate | null | undefined,
+    to: VodSourceCandidate | null | undefined
+): boolean {
+    const before = from ? spokenLanguage(from) : null;
+    const after = to ? spokenLanguage(to) : null;
+    return before !== null && after !== null && before !== after;
 }
 
 /**

@@ -199,34 +199,6 @@ export function factualOnly(
 }
 
 /**
- * True when both sides name a spoken LANGUAGE as fact and those differ.
- *
- * Reads `audioLanguage`, never `audio`. The latter holds a codec whenever the
- * fact came from the API, and a codec cannot answer this question: AAC and AC3
- * routinely carry the same dub, while two AC3 tracks can carry different ones.
- * Warning on a codec change would fire on identical-language re-encodes and
- * stay silent on the actual dub changes it exists for — and a warning that is
- * wrong in both directions is worse than no warning, because people learn to
- * ignore it.
- *
- * Deliberately conservative beyond that: two guesses, or a guess against a
- * fact, are not enough. It stays silent when we do not know, which — since few
- * panels tag a language at all — is the common case.
- */
-export function audioDiffersFactually(
-    from: VodSourceCandidate | null | undefined,
-    to: VodSourceCandidate | null | undefined
-): boolean {
-    const a = from && keepFactual(from.audioLanguage)?.value;
-    const b = to && keepFactual(to.audioLanguage)?.value;
-    return Boolean(a && b && a !== b);
-}
-
-function keepFactual(field?: VodSourceField): VodSourceField | undefined {
-    return field && field.provenance !== 'parsed' ? field : undefined;
-}
-
-/**
  * A language tag reduced to the one form two panels can be compared on.
  *
  * The same spoken language is written several ways in the wild — ffprobe emits

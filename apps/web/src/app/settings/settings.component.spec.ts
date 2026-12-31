@@ -315,10 +315,10 @@ describe('SettingsComponent', () => {
                     .visibleEntries()
                     .map(({ id }) => id)
             ).not.toContain('vod-auto-failover');
-            component.settingsForm.get('vodAutoFailover')?.setValue(true);
+            component.settingsForm.get('autoFailover')?.setValue(false);
             fixture.detectChanges();
             expect(component.form.defaultChangedPaths()).toContain(
-                'vodAutoFailover'
+                'autoFailover'
             );
             expect(byTestId('settings-section-changed-playback')).toBeNull();
 

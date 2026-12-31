@@ -1,193 +1,38 @@
 {
- "source": "2fb68a474a71bdf9dcc09d6bd10b461b79b744bc",
+ "source": "8f406db3c21b09dce0ace86b99a62a7629a5964a",
  "lots": [
   "commit",
-  "fausses-1.cjs",
-  "ecran-1.json"
+  "fausses-3b.cjs"
  ],
- "base": "0fe10d44c66da0c0df39c49a828a5dc525ee4061",
+ "base": "157ff1559a04ea9e43338125ae874565bacec4cb",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/vod-multi-source.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/shared/data-access/src/lib/multi-source/vod-multi-source.controller.spec.ts",
-   "libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.spec.ts",
-   "libs/portal/shared/data-access/src/lib/multi-source/vod-source-metadata.util.spec.ts",
-   "libs/portal/shared/data-access/src/lib/multi-source/vod-source-probe-cache.service.spec.ts",
-   "libs/portal/shared/data-access/src/lib/multi-source/vod-source-resolver-stream-info.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/film-at-press.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-auto-failover.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-caption.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-playback.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-selection.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-check-queue.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-counts.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-current-row.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-pin-writes.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-pin.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-races.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-session.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-identity.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-primary-action-position.spec.ts",
-   "libs/shared/interfaces/src/lib/vod-source-language.util.spec.ts",
-   "libs/ui/components/src/lib/vod-sources/vod-source-filtering.util.spec.ts",
-   "libs/ui/components/src/lib/vod-sources/vod-sources-menu.component.spec.ts"
+   "apps/web/src/app/settings/settings-form.utils.spec.ts",
+   "libs/services/src/lib/settings-store.service.spec.ts"
   ],
   "fausses": [
    {
-    "id": "bascule-auto-ordre-1",
+    "id": "bascule-auto-allume-b-1",
     "specs": [
-     "libs/portal/shared/data-access/src/lib/multi-source/vod-multi-source.controller.spec.ts",
-     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-metadata.util.spec.ts",
-     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.spec.ts",
-     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-probe-cache.service.spec.ts",
-     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-resolver-stream-info.spec.ts"
+     "libs/services/src/lib/settings-store.service.spec.ts"
     ],
-    "tombe": "the same picture, then the one under it, then the one over",
-    "dit": "la qualité au-dessus vaut celle en dessous"
+    "tombe": "one of options gone alone changes nothing",
+    "dit": "l’ancien « éteint » gardé d’une restauration"
    },
    {
-    "id": "bascule-auto-ordre-2",
+    "id": "bascule-auto-allume-b-2",
     "specs": [
-     "libs/portal/shared/data-access/src/lib/multi-source/vod-multi-source.controller.spec.ts",
-     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-metadata.util.spec.ts",
-     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.spec.ts",
-     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-probe-cache.service.spec.ts",
-     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-resolver-stream-info.spec.ts"
+     "apps/web/src/app/settings/settings-form.utils.spec.ts"
     ],
-    "tombe": "the language before the picture, however it is written",
-    "dit": "la langue ne compte plus"
-   },
-   {
-    "id": "bascule-auto-ordre-3",
-    "specs": [
-     "libs/portal/shared/data-access/src/lib/multi-source/vod-multi-source.controller.spec.ts",
-     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-metadata.util.spec.ts",
-     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.spec.ts",
-     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-probe-cache.service.spec.ts",
-     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-resolver-stream-info.spec.ts"
-    ],
-    "tombe": "after a foreign copy: French, its subtitles, then the rest",
-    "dit": "après une autre langue, le français n’est plus préféré"
-   },
-   {
-    "id": "bascule-auto-ordre-4",
-    "specs": [
-     "libs/portal/shared/data-access/src/lib/multi-source/vod-multi-source.controller.spec.ts",
-     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-metadata.util.spec.ts",
-     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.spec.ts",
-     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-probe-cache.service.spec.ts",
-     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-resolver-stream-info.spec.ts"
-    ],
-    "tombe": "one filmed in a cinema goes after every real copy",
-    "dit": "le cinéma en dessous, donc devant"
-   },
-   {
-    "id": "bascule-auto-ordre-5",
-    "specs": [
-     "libs/portal/shared/data-access/src/lib/multi-source/vod-multi-source.controller.spec.ts",
-     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-metadata.util.spec.ts",
-     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.spec.ts",
-     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-probe-cache.service.spec.ts",
-     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-resolver-stream-info.spec.ts"
-    ],
-    "tombe": "believes the language the provider states over the names",
-    "dit": "la langue prouvée par le fournisseur ignorée"
-   },
-   {
-    "id": "bascule-auto-ordre-6",
-    "specs": [
-     "libs/portal/shared/data-access/src/lib/multi-source/vod-multi-source.controller.spec.ts",
-     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-metadata.util.spec.ts",
-     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.spec.ts",
-     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-probe-cache.service.spec.ts",
-     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-resolver-stream-info.spec.ts"
-    ],
-    "tombe": "puts the pinned copy before the closest one",
-    "dit": "la copie épinglée ne passe plus devant"
-   },
-   {
-    "id": "bascule-auto-ordre-7",
-    "specs": [
-     "libs/portal/shared/data-access/src/lib/multi-source/vod-multi-source.controller.spec.ts",
-     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-metadata.util.spec.ts",
-     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.spec.ts",
-     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-probe-cache.service.spec.ts",
-     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-resolver-stream-info.spec.ts"
-    ],
-    "tombe": "derives the category language and quality, leaving conflicts and noise empty",
-    "dit": "la qualité de la catégorie pas lue"
-   },
-   {
-    "id": "bascule-auto-ordre-8",
-    "specs": [
-     "libs/portal/shared/data-access/src/lib/multi-source/vod-multi-source.controller.spec.ts",
-     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-metadata.util.spec.ts",
-     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.spec.ts",
-     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-probe-cache.service.spec.ts",
-     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-resolver-stream-info.spec.ts"
-    ],
-    "tombe": "normalizes quality tag Dune FHD",
-    "dit": "« FHD » pas lu"
-   },
-   {
-    "id": "bascule-auto-ordre-9",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-current-row.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-identity.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-session.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-pin.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-pin-writes.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-races.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-counts.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-check-queue.spec.ts"
-    ],
-    "tombe": "keeps what the list says once the sheet has dropped it",
-    "dit": "le nom de la liste oublié à l’arrivée de la fiche"
-   },
-   {
-    "id": "bascule-auto-ordre-10",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-current-row.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-identity.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-session.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-pin.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-pin-writes.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-races.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-counts.spec.ts",
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-check-queue.spec.ts"
-    ],
-    "tombe": "overlays a late-arriving category language on the route row",
-    "dit": "la qualité arrivée tard pas posée"
+    "tombe": "defaults autoFailover on and carries an opt-out",
+    "dit": "un « éteint » choisi n’est pas enregistré"
    }
   ],
   "formes": [
-   "libs/portal/shared/data-access/src/lib/multi-source/vod-multi-source.controller.spec.ts",
-   "libs/portal/shared/data-access/src/lib/multi-source/vod-multi-source.controller.ts",
-   "libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.spec.ts",
-   "libs/portal/shared/data-access/src/lib/multi-source/vod-source-discovery.service.ts",
-   "libs/portal/shared/data-access/src/lib/multi-source/vod-source-failover-order.ts",
-   "libs/portal/shared/data-access/src/lib/multi-source/vod-source-metadata.util.spec.ts",
-   "libs/portal/shared/data-access/src/lib/multi-source/vod-source-metadata.util.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-current-row.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-current-row.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-session.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-identity.ts",
-   "libs/shared/interfaces/src/lib/vod-source-language.util.ts",
-   "libs/shared/interfaces/src/lib/vod-source.interface.ts",
-   "libs/ui/components/src/lib/vod-sources/vod-source-filtering.util.ts"
+   "apps/web/src/app/settings/settings-form.utils.spec.ts"
   ]
  }
 }

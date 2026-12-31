@@ -201,8 +201,6 @@ export class WebPlayerViewComponent implements OnDestroy {
         sessionKey: this.playbackSessionKey,
         player: this.selectedPlayer,
         intent: this.reloadToken,
-        autoEnabled: () =>
-            (this.settingsStore.streamFormat?.() ?? 'auto') === 'auto',
         injector: inject(Injector),
     });
     private readonly applicationState = createWebPlayerApplicationState({

@@ -113,6 +113,13 @@ test.describe('VOD multi-source', () => {
                 rows.filter({ hasText: 'Multi Source B' })
             ).toHaveCount(1);
 
+            // In a new profile, the app changes source by itself.
+            await expect(
+                app.mainWindow
+                    .locator('app-vod-sources-menu')
+                    .getByRole('switch')
+            ).toBeChecked();
+
             // The sources are wider than the menu they replace: the panel is
             // placed again, whole inside the window.
             const panel = app.mainWindow.locator(

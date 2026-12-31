@@ -1042,12 +1042,12 @@ test.describe('Settings', () => {
                 '[data-test-id="settings-page-search"]'
             );
 
-            await search.fill('stream format');
+            await search.fill('format of channels');
             await search.press('Enter');
 
             await expect(page).toHaveURL(/\/workspace\/settings\/playback$/);
             await expect(
-                page.locator('[data-setting-id="stream-format"]')
+                page.locator('[data-setting-id="channel-picture-format"]')
             ).toBeFocused();
             await expect(search).toHaveValue('');
         });

@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { FormControl, FormGroup } from '@angular/forms';
 import { MatSelectHarness } from '@angular/material/select/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { StreamFormat, VideoPlayer } from '@iptvnator/shared/interfaces';
+import { VideoPlayer } from '@iptvnator/shared/interfaces';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { SettingsPlaybackSectionComponent } from './settings-playback-section.component';
 
@@ -41,7 +41,6 @@ describe('SettingsPlaybackSectionComponent — preferred track languages', () =>
             SettingsPlaybackSectionComponent
         );
         fixture.componentRef.setInput('form', form);
-        fixture.componentRef.setInput('streamFormatEnum', StreamFormat);
         fixture.detectChanges();
         const loader = TestbedHarnessEnvironment.loader(fixture);
         const select = (id: string) =>
@@ -162,7 +161,6 @@ function createForm(player: VideoPlayer): FormGroup {
     return new FormGroup({
         player: new FormControl(player),
         webPlayerSharedControls: new FormControl(true),
-        detailTrailerBackdrop: new FormControl(false),
         showCaptions: new FormControl(false),
         subtitlesWhenMuted: new FormControl(true),
         subtitlesAfterBack: new FormControl(true),
@@ -170,8 +168,7 @@ function createForm(player: VideoPlayer): FormGroup {
         seriesAutoplay: new FormControl(true),
         playerUpNextCard: new FormControl(true),
         fullscreenChannelPanel: new FormControl(true),
-        streamFormat: new FormControl(StreamFormat.AutoStreamFormat),
-        vodAutoFailover: new FormControl(false),
+        autoFailover: new FormControl(true),
         preferredAudioLanguage: new FormControl(''),
         preferredSubtitleLanguage: new FormControl(''),
         filmPictureFormat: new FormControl('no'),

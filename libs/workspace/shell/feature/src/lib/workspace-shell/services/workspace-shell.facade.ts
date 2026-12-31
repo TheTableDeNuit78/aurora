@@ -4,6 +4,7 @@ import {
     DownloadsService,
     RuntimeCapabilitiesService,
 } from '@iptvnator/services';
+import { phoneApp } from '@iptvnator/shared/interfaces';
 import { WorkspaceShellHeaderService } from './workspace-shell-header.service';
 import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
 import { WorkspaceShellSearchService } from './workspace-shell-search.service';
@@ -45,8 +46,16 @@ export class WorkspaceShellFacade {
     );
     readonly showXtreamImportOverlay =
         this.xtreamImport.showAuroraLoadingScreen;
-    /** The account at work, in the bar (idea 111). */
-    readonly workRing = this.xtreamImport.workRing;
+    /**
+     * The account at work, in the bar (idea 111). In the phone app, silent
+     * while « Rafraîchir » turns: one sign, never two (Hugo, 30 Dec 2026 at
+     * 15:09: « soit l'un soit l'autre quoi faut pas faire les 2 »).
+     */
+    readonly workRing = computed(() =>
+        phoneApp() !== null && this.header.isRefreshingPlaylist()
+            ? null
+            : this.xtreamImport.workRing()
+    );
     readonly searchCapability = this.search.searchCapability;
     readonly canUseSearch = this.search.canUseSearch;
     readonly searchPlaceholder = this.search.searchPlaceholder;

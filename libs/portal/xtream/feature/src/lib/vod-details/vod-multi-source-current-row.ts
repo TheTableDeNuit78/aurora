@@ -21,10 +21,9 @@ import type { VodMultiSourceMovie } from './vod-multi-source-identity';
  * alternative gets its facts from the resolve that precedes playing it, but
  * this row is never resolved — the film is already playing from it — so
  * without this it held no metadata at all. Everything comparing two sources
- * then had nothing on one side: `audioDiffersFactually` in particular returns
- * false whenever either side is silent, so the "dub may differ" warning could
- * not fire on a route-to-alternative switch, which is the commonest one there
- * is.
+ * then had nothing on one side: `dubMayDiffer` in particular returns false
+ * whenever either side is silent, so the "dub may differ" warning could not
+ * fire on a route-to-alternative switch, which is the commonest one there is.
  */
 export function currentSourceRow(
     movie: VodMultiSourceMovie

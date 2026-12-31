@@ -126,34 +126,6 @@
                 </div>
             }
 
-            <!-- A details-page feature: shown for every player, not only the web ones. -->
-            <div
-                class="setting-item"
-                data-setting-id="detail-trailer-backdrop"
-                data-test-id="detail-trailer-backdrop-setting"
-            >
-                <div class="setting-item__meta">
-                    <h4>
-                        {{ 'SETTINGS.PLAY_TRAILERS_IN_BACKGROUND' | translate }}
-                    </h4>
-                    <p>
-                        {{
-                            'SETTINGS.PLAY_TRAILERS_IN_BACKGROUND_DESCRIPTION'
-                                | translate
-                        }}
-                    </p>
-                </div>
-                <div class="setting-item__control setting-item__toggle">
-                    <mat-slide-toggle
-                        [aria-label]="
-                            'SETTINGS.PLAY_TRAILERS_IN_BACKGROUND' | translate
-                        "
-                        formControlName="detailTrailerBackdrop"
-                        data-test-id="detail-trailer-backdrop-toggle"
-                    ></mat-slide-toggle>
-                </div>
-            </div>
-
             <div class="setting-item" data-setting-id="series-autoplay">
                 <div class="setting-item__meta">
                     <h4>{{ 'SETTINGS.SERIES_AUTOPLAY' | translate }}</h4>
@@ -284,7 +256,7 @@
                             [aria-label]="
                                 'SETTINGS.VOD_AUTO_FAILOVER' | translate
                             "
-                            formControlName="vodAutoFailover"
+                            formControlName="autoFailover"
                             data-test-id="vod-auto-failover-toggle"
                         ></mat-slide-toggle>
                     </div>
@@ -507,48 +479,6 @@
                                         'picture-format-' + option.value
                                     "
                                     >{{ option.labelKey | translate }}
-                                </mat-option>
-                            }
-                        </mat-select>
-                    </mat-form-field>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <section class="settings-section">
-        <div class="settings-section__header">
-            <h3>{{ 'SETTINGS.CARD_XTREAM' | translate }}</h3>
-        </div>
-        <div class="settings-card">
-            <div class="setting-item" data-setting-id="stream-format">
-                <div class="setting-item__meta">
-                    <h4 id="stream-format-label">
-                        {{ 'SETTINGS.STREAM_FORMAT' | translate }}
-                    </h4>
-                    <p>
-                        {{ 'SETTINGS.STREAM_FORMAT_DESCRIPTION' | translate }}
-                    </p>
-                </div>
-                <div class="setting-item__control">
-                    <mat-form-field
-                        class="settings-select"
-                        appearance="outline"
-                        subscriptSizing="dynamic"
-                    >
-                        <mat-select
-                            formControlName="streamFormat"
-                            aria-labelledby="stream-format-label"
-                            data-test-id="select-stream-format"
-                        >
-                            @for (
-                                streamFormat of streamFormatEnum() | keyvalue;
-                                track streamFormat
-                            ) {
-                                <mat-option
-                                    [value]="streamFormat.value"
-                                    [attr.data-test-id]="streamFormat.value"
-                                    >{{ streamFormat.value }}
                                 </mat-option>
                             }
                         </mat-select>

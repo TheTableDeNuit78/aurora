@@ -304,7 +304,7 @@ describe('app routes', () => {
         expect(ask).toHaveBeenLastCalledWith('favorites');
     });
 
-    it('asks whether it is a phone held upright as the workspace opens', () => {
+    it('asks whether it is a phone held upright, or the phone app, as the workspace opens', () => {
         const factory = (
             (workspaceRoute?.providers ?? []) as unknown as Array<{
                 provide?: unknown;
@@ -335,7 +335,13 @@ describe('app routes', () => {
             ).not.toBeNull();
             phone = false;
             expect(TestBed.runInInjectionContext(() => factory?.())).toBeNull();
+            // The phone app on a tablet, wider than any phone (#3303).
+            (window as { AuroraPhone?: unknown }).AuroraPhone = {};
+            expect(
+                TestBed.runInInjectionContext(() => factory?.())
+            ).not.toBeNull();
         } finally {
+            delete (window as { AuroraPhone?: unknown }).AuroraPhone;
             if (kept) {
                 Object.defineProperty(globalThis, 'matchMedia', kept);
             } else {

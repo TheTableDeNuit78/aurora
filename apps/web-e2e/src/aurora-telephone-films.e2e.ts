@@ -293,7 +293,7 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
         page,
         request,
     }) => {
-        test.setTimeout(170_000);
+        test.setTimeout(200_000);
         await ouvrirFilms(page);
 
         await test.step('la vitrine du compte : ses cartes, sur ses ajouts les plus récents', async () => {
@@ -1046,6 +1046,41 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
             await surLaLigneDuTitre(page);
             await expect(bouton).toBeEnabled();
             await image(page, 'rafraichir-tel-series');
+        });
+
+        // Hugo, 30 déc. 2026 à 14:49, #3303 : « sur tablette je n'ai pas la
+        // vitrine avec les 5 filmsou serie ». Dans l'app, elle est là à toute
+        // largeur : la page relue la demande comme l'app qui s'ouvre.
+        await test.step('l’app sur une tablette, couchée puis debout : Films et Séries ont leur vitrine', async () => {
+            const cartes = page.locator('app-grid-list mat-card .title');
+            const vitrine = page.locator('lib-catalog-hero');
+            for (const [nom, ecran] of [
+                ['couchee', { width: 1280, height: 800 }],
+                ['debout', { width: 800, height: 1280 }],
+            ] as const) {
+                await page.setViewportSize(ecran);
+                for (const genre of ['vod', 'series']) {
+                    await page.goto(
+                        page.url().replace(/\/(vod|series)\b.*$/, `/${genre}`)
+                    );
+                    await expect(cartes.first()).toBeVisible({
+                        timeout: 20_000,
+                    });
+                    await importFini(page);
+                    const points = vitrine.getByTestId('dashboard-hero-dot');
+                    await expect.soft(points.nth(1)).toBeVisible();
+                    await pictureForCase(page, `tablette-${nom}-${genre}`);
+                    await expect
+                        .poll(() =>
+                            page.evaluate(
+                                () => document.documentElement.scrollWidth
+                            )
+                        )
+                        .toBeLessThanOrEqual(ecran.width);
+                }
+            }
+            await page.setViewportSize(TELEPHONE);
+            await page.reload();
         });
 
         // 4.46 (Hugo, 23 déc. 2026, #2704 : « faudrait adapter le pc aux

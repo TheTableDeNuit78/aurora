@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/settings/settings-form.utils.ts b/apps/web/src/app/settings/settings-form.utils.ts
+index 99269c4c1..78321682d 100644
+--- a/apps/web/src/app/settings/settings-form.utils.ts
++++ b/apps/web/src/app/settings/settings-form.utils.ts
+@@ -217,7 +217,7 @@ export function createSettingsFromFormValue(
+         playerUpNextRail: value.playerUpNextRail ?? true,
+         playerUpNextCard: value.playerUpNextCard ?? true,
+         fullscreenChannelPanel: value.fullscreenChannelPanel ?? true,
+-        autoFailover: value.autoFailover ?? true,
++        autoFailover: true,
+         preferredAudioLanguage: normalizePreferredTrackLanguage(
+             value.preferredAudioLanguage
+         ),

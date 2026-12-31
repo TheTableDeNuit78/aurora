@@ -166,9 +166,9 @@ export class VodMultiSourceHostService {
     readonly alternativeCount = this.counts.alternativeCount;
     readonly alternativePlaylistCount = this.counts.alternativePlaylistCount;
 
-    /** Opt-in and off by default — a silent switch is never acceptable. */
+    /** On unless he turned it off; every switch is announced, never silent. */
     readonly autoFailoverEnabled = computed(
-        () => this.settingsStore.vodAutoFailover?.() === true
+        () => this.settingsStore.autoFailover?.() === true
     );
 
     /**
