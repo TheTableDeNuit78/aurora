@@ -298,6 +298,116 @@ test('at night the engine sees the page, which hears of it in the morning only',
     assert.deepEqual(heard, [[false, 'visible']]);
 });
 
+test('the films kept on the phone answer under the names of the PC', async (t) => {
+    const page = open('');
+    const asked = [];
+    let revision = 5;
+    let pictures;
+    const rows = [
+        { id: 1, status: 'downloading', bytesDownloaded: 10 },
+        { id: 2, status: 'completed', bytesDownloaded: 300 },
+    ];
+    page.window.fetch = async (path, { method, body }) => {
+        const { do: what, ...more } = JSON.parse(body);
+        assert.deepEqual([path, method], ['/api/films', 'POST']);
+        asked.push([what, more]);
+        const answers = {
+            list:
+                more.seen === revision
+                    ? { revision, pictures, id: 1, bytesDownloaded: 20 }
+                    : { revision, pictures, films: rows },
+            open: { success: true, url: '/kept/key/2.mkv' },
+        };
+        return {
+            ok: true,
+            json: async () => answers[what] ?? { success: true },
+        };
+    };
+    const last = () => asked.splice(0).filter(([what]) => what !== 'list');
+    const { downloads: films } = page.window.AuroraPhone;
+    let looked = 0;
+    const leave = films.onDownloadsUpdate(() => {
+        looked++;
+        void films.downloadsGetList();
+    });
+    // Fallen half way, the page would look for ever, and this file never end.
+    t.after(() => leave());
+
+    assert.deepEqual([...(await films.downloadsGetList())], rows);
+    const next = await films.downloadsGetList();
+    assert.deepEqual(asked, [
+        // A page loaded again while he watched: its films would wait for ever.
+        ['watches', { accounts: [] }],
+        ['list', { seen: 0 }],
+        ['list', { seen: 5 }],
+    ]);
+    assert.equal(next[0].bytesDownloaded, 20, 'only the one that comes moved');
+    assert.notEqual(next[0], rows[0], 'another row, or the page sees nothing');
+    assert.equal(looked, 0);
+    await delay(1100);
+    assert.equal(looked, 1, 'something comes: looked at again by itself');
+
+    asked.length = 0;
+    await films.downloadsMove(1, { position: 'before', targetId: 2 });
+    assert.equal(looked, 2, 'at once after an order');
+    assert.deepEqual(last(), [
+        ['move', { id: 1, position: 'before', target: 2 }],
+    ]);
+    const opened = await films.downloadsOpenFileHere('2/Film: the « 2 ».mkv');
+    assert.equal(opened.url, `${HOME}kept/key/2.mkv`);
+    assert.deepEqual(last(), [['open', { id: 2 }]]);
+    assert.deepEqual(
+        JSON.parse(JSON.stringify(await films.downloadsDeleteFiles([2]))),
+        {
+            success: true,
+            results: [{ id: 2, deleted: true, bytes: 300 }],
+            freedBytes: 300,
+        }
+    );
+    last();
+
+    // Its pictures are asked of the sites where they are now.
+    const sites = { 'http://old': 'http://new' };
+    page.window.localStorage.setItem(
+        'aurora.moved-pictures',
+        JSON.stringify({ one: { at: 1, sites } })
+    );
+    await films.downloadsStart({ title: 'Film' });
+    assert.deepEqual(last(), [
+        ['start', { film: { title: 'Film', movedSites: sites } }],
+    ]);
+
+    // He watches: said once, and again when the app comes back.
+    await films.downloadsWatches(['one']);
+    await films.downloadsWatches(['one']);
+    assert.deepEqual(last(), [['watches', { accounts: ['one'] }]]);
+    page.app('leave', 1);
+    page.app('back');
+    await delay(0);
+    assert.deepEqual(last(), [['watches', { accounts: ['one'] }]]);
+
+    rows[0].status = 'paused';
+    revision = 6;
+    await films.downloadsGetList();
+    looked = 0;
+    await delay(1100);
+    assert.equal(looked, 0, 'nothing comes: nothing is asked');
+
+    // Its film whole, its pictures come: followed until they are here.
+    pictures = true;
+    revision = 7;
+    const poster = 'https://site/poster.jpg';
+    rows[1] = { ...rows[1], keptImages: { [poster]: '/kept/key/2/0.jpg' } };
+    const [, whole] = await films.downloadsGetList();
+    assert.equal(whole.keptImages[poster], `${HOME}kept/key/2/0.jpg`);
+    await delay(1100);
+    assert.equal(looked, 1, 'its pictures come: looked at again by itself');
+    looked = 0;
+    leave();
+    await films.downloadsPause(1);
+    assert.equal(looked, 0, 'nobody follows any more');
+});
+
 test('Back leaves the full screen, unless the page has another use for it', () => {
     const page = open('');
     let left = 0;

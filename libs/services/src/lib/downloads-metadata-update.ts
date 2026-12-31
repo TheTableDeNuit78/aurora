@@ -1,4 +1,5 @@
 import type { DownloadMetadataSnapshot } from '@iptvnator/shared/interfaces';
+import { downloader } from './downloader';
 
 interface DownloadMetadataHost {
     isAvailable(): boolean;
@@ -13,7 +14,7 @@ export async function updateDownloadMetadata(
     if (!host.isAvailable()) return { success: false };
 
     try {
-        const result = await window.electron.downloadsUpdateMetadata(
+        const result = await downloader().downloadsUpdateMetadata(
             downloadId,
             metadataSnapshot
         );

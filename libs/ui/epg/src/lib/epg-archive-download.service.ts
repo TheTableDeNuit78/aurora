@@ -1,6 +1,10 @@
 import { inject, Injectable } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { DownloadsService, type DownloadStartInput } from '@iptvnator/services';
+import {
+    downloadsOnPhone,
+    DownloadsService,
+    type DownloadStartInput,
+} from '@iptvnator/services';
 import { TranslateService } from '@ngx-translate/core';
 
 @Injectable({ providedIn: 'root' })
@@ -14,7 +18,8 @@ export class EpgArchiveDownloadService {
         input: Omit<DownloadStartInput, 'url' | 'contentType'>,
         resolve: () => Promise<string>
     ): Promise<void> {
-        if (!this.downloads.isAvailable()) return;
+        // The phone keeps films and episodes alone, for now (6.5).
+        if (!this.downloads.isAvailable() || downloadsOnPhone()) return;
         const key = JSON.stringify([
             input.playlistId,
             input.xtreamId,

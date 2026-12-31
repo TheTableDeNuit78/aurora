@@ -2248,7 +2248,12 @@
             "RESTART_ARCHIVE": "Retélécharger {{title}} depuis le début"
         },
         "DOWNLOAD_AGAIN": "Retélécharger",
+        "WAITS_FOR": {
+            "WIFI": "Il attend le Wi-Fi, puis continuera tout seul.",
+            "INTERNET": "Pas de connexion : il continuera tout seul dès qu’elle revient."
+        },
         "SPACE": {
+            "MAKE_ROOM": "Faire de la place",
             "FREE": "{{size}} de libre",
             "WAITS": "Pas assez de place : il faut {{size}} de libre sur ce disque. Il repartira tout seul.",
             "NOTICE": "Pas assez de place pour « {{title}} » : il faut {{size}} de libre. Il repartira tout seul."

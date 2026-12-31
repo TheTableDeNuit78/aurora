@@ -1,6 +1,7 @@
 import type { Injector } from '@angular/core';
 import { hearOtherPlayer } from '@iptvnator/portal/xtream/phone-other-player-return';
 import { hearNight } from '../phone-night';
+import { sayPhoneWords } from '../phone-words';
 import { hearSharedList } from './phone-shared-list';
 
 /**
@@ -12,6 +13,8 @@ import { hearSharedList } from './phone-shared-list';
  * (@nx/enforce-module-boundaries, as `source-sync.lazy.ts`).
  */
 export function hearPhoneApp(page: Window, injector: Injector): void {
+    // « Téléphone » where the PC says « disque » (`assets/phone-words/`).
+    sayPhoneWords(injector);
     // Where VLC left a film it was handed (`OtherPlayer.java`).
     hearOtherPlayer(page, injector, async (url, at) => {
         const { PlayingStreamsService } =

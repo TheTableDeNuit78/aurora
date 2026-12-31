@@ -9,11 +9,16 @@ import com.sun.net.httpserver.HttpServer;
 
 import fr.aurora.telephone.backend.FilmDownload.End;
 
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.URL;
+import java.net.URLConnection;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -87,6 +92,33 @@ public class FilmDownloadTest {
             FilmDownload never = bench.download(download.total());
             never.stop();
             assertEquals("stopped before it starts", End.STOPPED, never.bring());
+            FilmDownload opening = bench.download(download.total());
+            bench.opener = place -> new HttpURLConnection(place) {
+                @Override
+                public int getResponseCode() {
+                    opening.stop();
+                    return 200;
+                }
+
+                @Override
+                public InputStream getInputStream() {
+                    return new ByteArrayInputStream(FILM);
+                }
+
+                @Override
+                public void connect() {}
+
+                @Override
+                public void disconnect() {}
+
+                @Override
+                public boolean usingProxy() {
+                    return false;
+                }
+            };
+            assertEquals("stopped as its connection opens", End.STOPPED, opening.bring());
+            assertEquals("no byte more", kept, opening.kept());
+            bench.opener = URL::openConnection;
             assertEquals("later", End.DONE, bench.download(download.total()).bring());
             assertEquals("from where it was", Arrays.asList(START, "bytes=" + (kept - FilmDownload.COMPARED) + "-"), bench.asked);
             bench.isWhole(FILM);
@@ -396,6 +428,7 @@ public class FilmDownloadTest {
         long[] free = {Long.MAX_VALUE};
         private int looks;
         FilmPace pace = new FilmPace();
+        FilmConnection.Opener opener = URL::openConnection;
         private final HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
 
         Bench(Answer usual, int here) throws IOException {
@@ -424,6 +457,11 @@ public class FilmDownloadTest {
         @Override
         public long freeBytes() {
             return free[Math.min(looks++, free.length - 1)];
+        }
+
+        @Override
+        public URLConnection open(URL place) throws IOException {
+            return opener.open(place);
         }
 
         @Override

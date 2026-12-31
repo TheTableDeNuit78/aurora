@@ -1671,6 +1671,23 @@ async function checkLines() {
     return { words, beside, filled, lit, photo };
 }
 
+/** Its buttons come with a touch and go by themselves: gone before the finger, another touch brings them back. */
+async function enlarge() {
+    const expand = page.locator('[data-testid="mini-expand"]');
+    const soon = { timeout: 2000 };
+    let gone;
+    for (let time = 0; time < 5; time++) {
+        try {
+            if (!(await expand.count()))
+                await page.locator('app-inline-player-mini').click(soon);
+            return await expand.evaluate((one) => one.click(), null, soon);
+        } catch (error) {
+            gone = error;
+        }
+    }
+    throw gone;
+}
+
 /** The small player while `look` looks at it; big again after, for the next test. */
 async function inMini(look) {
     await press('[data-testid="inline-player-phone-back"]');
@@ -1679,11 +1696,7 @@ async function inMini(look) {
     try {
         return await look(box);
     } finally {
-        // Its buttons come with a touch, and go by themselves.
-        const expand = '[data-testid="mini-expand"]';
-        if (!(await page.locator(expand).count()))
-            await page.locator('app-inline-player-mini').click();
-        await press(expand);
+        await enlarge();
         await sees(({ how }) => how === 'big', 'the big player again');
         await goesOn('the film, big again');
     }
