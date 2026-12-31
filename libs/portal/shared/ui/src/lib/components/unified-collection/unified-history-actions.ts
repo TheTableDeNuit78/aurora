@@ -9,6 +9,7 @@ import {
 } from '@iptvnator/portal/shared/util';
 import { DialogService } from '@iptvnator/ui/components';
 import { FavoritesEmptyPillDef } from './unified-collection-favorites-empty';
+import { shownCollectionRows } from './unified-collection-french-only';
 import { createCollectionNotSaved } from './unified-collection-row-actions';
 
 /**
@@ -42,19 +43,25 @@ export function createHistoryActions(
     return {
         /**
          * Ask with IPTVnator's dialog, then take every shown row off the
-         * screen and out of storage (its `removeRecentItemsBatch`). Refused
-         * by the database, it is said and the rows come back.
+         * screen, and the whole history out of storage, further than the
+         * rows the page read. Refused by the database, it is said and the
+         * rows come back.
          */
         clearAll(): void {
             const rows = [...items()];
-            if (rows.length === 0) return;
             const data = injector.get(UnifiedCollectionDataService);
+            const request = data.loadedRequest();
+            if (rows.length === 0 || !request) return;
             const translate = injector.get(TranslateService);
             const sayNotSaved = runInInjectionContext(
                 injector,
                 createCollectionNotSaved
             );
-            const oneAccount = data.loadedRequest()?.scope === 'playlist';
+            const shownRows = runInInjectionContext(
+                injector,
+                shownCollectionRows
+            );
+            const oneAccount = request.scope === 'playlist';
             injector.get(DialogService).openConfirmDialog({
                 title: translate.instant('WORKSPACE.HISTORY.CLEAR_ALL'),
                 message: translate.instant(
@@ -68,12 +75,13 @@ export function createHistoryActions(
                     const shown = new Set(rows.map((row) => row.uid));
                     for (const kind of KINDS) data.dropContentType(kind, shown);
                     try {
-                        await data.removeRecentItemsBatch(rows);
+                        await data.clearHistory(request, shownRows);
                     } catch {
                         sayNotSaved();
-                        const request = data.loadedRequest();
-                        if (request)
-                            await data.load({ mode: 'recent', ...request });
+                        await data.load({
+                            mode: 'recent',
+                            ...(data.loadedRequest() ?? request),
+                        });
                     }
                 },
             });

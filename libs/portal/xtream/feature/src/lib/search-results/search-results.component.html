@@ -109,7 +109,7 @@
                 [headingId]="null"
                 [cast]="people.shown()"
                 (personPrefetch)="people.page.prefetch($event.tmdbPersonId)"
-                (personSelected)="people.page.open($event)"
+                (personSelected)="people.page.open($event.tmdbPersonId)"
             />
         }
     </ng-container>

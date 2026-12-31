@@ -26,7 +26,6 @@ import {
     DETAIL_RETRY_EVERY_MS,
 } from '../detail-failure-watch';
 import { ActorPeopleKept } from './actor-people-kept';
-import { ActorsMet } from './actors-met';
 import { ACTOR_WAIT_MS } from './actor-person-watch';
 import { XtreamActorRouteComponent } from './xtream-actor-route.component';
 
@@ -762,7 +761,7 @@ describe('XtreamActorRouteComponent', () => {
             expect(drawn(reopen())).toEqual(after);
         });
 
-        it('waits for TMDB when it is not what it showed last, on whom was clicked', () => {
+        it('waits for TMDB when it is not what it showed last', () => {
             const waits = (personId?: string) => reopen(personId).isLoading();
             const said = [waits('288')];
             tmdb({ language: () => 'de-DE' });
@@ -774,15 +773,6 @@ describe('XtreamActorRouteComponent', () => {
             TestBed.inject(TmdbCacheService).clears.update((n) => n + 1);
             said.push(waits());
             expect(said).toEqual([true, true, true, false, true]);
-
-            // 5-ACTEUR-PAGE-VIDE-ATTEND-INTERNET-F6
-            const clicked = { name: 'Clicked', profileUrl: null };
-            TestBed.inject(ActorsMet).meet(288, clicked);
-            const known = ['288', '289'].map((id) => reopen(id).known());
-            tmdb({ isEnabled: () => false });
-            known.push(reopen('288').known());
-            const drawn = { name: 'Clicked', photoUrl: null };
-            expect(known).toEqual([drawn, null, null]);
         });
 
         // 5-ACTEUR-RETOUR-EN-HAUT-F4: a Back opened on « Ce compte ».

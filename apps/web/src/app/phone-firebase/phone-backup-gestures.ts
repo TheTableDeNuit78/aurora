@@ -36,8 +36,10 @@ type DatedKind = Exclude<PhoneMarkKind, 'category'>;
 /** An account of this phone, and the same one as each PC made it. */
 export interface PhoneTwins {
     readonly own: XtreamPlaylistBackupEntry;
-    readonly accounts: readonly PhoneBackupAccount[];
+    readonly accounts: readonly PhoneTwin[];
 }
+
+type PhoneTwin = Pick<PhoneBackupAccount, 'id' | 'children'>;
 
 export function phoneTwins(
     accounts: readonly PhoneBackupAccount[],
@@ -160,7 +162,7 @@ export function comparePhoneTitles(
 
 /** Two accounts of the PC may be one here: the last word of both. */
 function newestPlaces(
-    accounts: readonly PhoneBackupAccount[]
+    accounts: readonly PhoneTwin[]
 ): ReadonlyMap<string, BackupChild> {
     const places = new Map<string, BackupChild>();
     for (const { children } of accounts)

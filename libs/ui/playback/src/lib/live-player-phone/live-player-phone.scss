@@ -386,3 +386,51 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
 .live-player-phone {
     @include lock.fullscreen-lock($phone-upright, $phone-turned);
 }
+
+// The channel's name and its programmes beside that lock, as out of fullscreen
+// (DEFAUT-TELEPHONE-DIRECT-EMISSION-ABSENTE-COUCHE-F1): its row goes to the
+// left edge. The controls' own fullscreen title, the same name alone, gives
+// way while they stand there.
+.live-player-phone {
+    @media #{$phone-upright}, #{$phone-turned} {
+        &:has(.player-shell__fullscreen-top) .player-controls__title {
+            display: none;
+        }
+
+        .player-shell__fullscreen-top {
+            left: 0;
+            gap: 12px;
+        }
+
+        .player-shell__fullscreen-top .live-player-phone__name {
+            flex: 1 1 0;
+        }
+
+        .player-shell__fullscreen-top--hidden .live-player-phone__programme {
+            pointer-events: none;
+        }
+    }
+
+    // Upright: the name level with the lock, the programmes under it.
+    @media #{$phone-upright} {
+        .player-shell__fullscreen-top {
+            align-items: flex-start;
+        }
+
+        .player-shell__fullscreen-top .live-player-phone__name {
+            margin-top: 11px;
+        }
+    }
+
+    // Turned: all on the lock's line, out of the camera's hole.
+    @media #{$phone-turned} {
+        .player-shell__fullscreen-top {
+            align-items: center;
+            padding-left: notch.clear(left, 20px);
+        }
+
+        .player-shell__fullscreen-top .live-player-phone__name {
+            margin-top: 0;
+        }
+    }
+}

@@ -1,4 +1,4 @@
-import type { Page, Request, Route } from '@playwright/test';
+import { expect, type Page, type Request, type Route } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -11,7 +11,8 @@ import { join } from 'node:path';
  * channels with one favourite, a TMDB key.
  *
  * What he does on the phone leaves for it (5.1): his writes are kept. Its
- * streams open and stay silent: the app then reads each branch by itself.
+ * streams open and stay silent, the app then reads each branch by itself,
+ * until one of his PCs `says` something.
  */
 export const PHONE_BACKUP = {
     apiKey: 'fake-web-api-key',
@@ -34,6 +35,15 @@ export interface ServedPhoneFirebase {
     readonly reads: { readonly branch: string; readonly bytes: number }[];
     /** What no PC has sent yet: empty, until it is taken out of here. */
     readonly notYet: Set<string>;
+    /**
+     * One of his PCs writes a place of his Xtream account (`vod/%3101`): the
+     * open stream of its branch says it, then closes, and the app opens it anew.
+     */
+    readonly says: (
+        branch: string,
+        inside: string,
+        place: object
+    ) => Promise<void>;
 }
 
 type Tree = Record<string, unknown>;
@@ -72,10 +82,34 @@ export async function servePhoneFirebase(
             'utf8'
         )
     ) as Tree;
+    const [account] = Object.keys(backup['favorites'] as Tree);
+    /** Of the page as it is: opened a few seconds after its start. */
+    const streams = new Map<string, Route>();
+    page.on('domcontentloaded', () => streams.clear());
     const served: ServedPhoneFirebase = {
         writes: [],
         reads: [],
         notYet: new Set(notYet),
+        says: async (branch, inside, place) => {
+            write(backup, { [`${branch}/${account}/${inside}`]: place });
+            await expect
+                .poll(() => streams.has(branch), {
+                    intervals: [50],
+                    timeout: 30_000,
+                })
+                .toBe(true);
+            const stream = streams.get(branch);
+            streams.delete(branch);
+            const data = JSON.stringify({ path: '/', data: backup[branch] });
+            await stream?.fulfill({
+                status: 200,
+                headers: {
+                    'Access-Control-Allow-Origin': '*',
+                    'Content-Type': 'text/event-stream',
+                },
+                body: `event: put\ndata: ${data}\n\n`,
+            });
+        },
     };
     const reply = async (
         route: Route,
@@ -122,8 +156,13 @@ export async function servePhoneFirebase(
     );
     await page.route(`${PHONE_BACKUP.databaseUrl}/**`, (route) => {
         const { accept } = route.request().headers();
-        // Open, and silent, until the page closes it.
-        if (accept === 'text/event-stream') return;
+        // Open, and silent, until a PC says something or the page closes it.
+        if (accept === 'text/event-stream') {
+            const { pathname } = new URL(route.request().url());
+            const branch = pathname.replace(/^.*[/]|[.]json$/g, '');
+            streams.set(branch, route);
+            return;
+        }
         return reply(route, (request) => {
             const { pathname, searchParams } = new URL(request.url());
             const [, users, uid, ...keys] = pathname

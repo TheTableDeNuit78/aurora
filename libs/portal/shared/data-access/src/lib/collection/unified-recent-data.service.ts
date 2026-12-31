@@ -10,6 +10,7 @@ import {
     DatabaseService,
     PlaylistsService,
     RuntimeCapabilitiesService,
+    type XtreamContent,
 } from '@iptvnator/services';
 import {
     Channel,
@@ -32,6 +33,7 @@ import {
 import {
     buildCollectionUid,
     buildXtreamCollectionUid,
+    CollectionContentType,
     CollectionScope,
     noteCollectionWrite,
     UnifiedCollectionItem,
@@ -41,6 +43,12 @@ import {
     XTREAM_DATA_SOURCE,
     XtreamRecentItem,
 } from '@iptvnator/portal/xtream/data-access';
+import type { CollectionLoadRequest } from './collection-request';
+
+/** Of some rows, those a page shows: a hidden one is never cleared (C56 B). */
+export type ShownCollectionRows = (
+    rows: readonly UnifiedCollectionItem[]
+) => readonly UnifiedCollectionItem[];
 
 type PlaylistWithChannels = Omit<Playlist, 'playlist'> & {
     readonly playlist?: { readonly items?: Channel[] };
@@ -225,6 +233,79 @@ export class UnifiedRecentDataService {
         }
 
         await Promise.all(tasks);
+    }
+
+    /**
+     * « Tout vider », or one kind of it. The page reads the hundred latest
+     * titles of the history; the database keeps them all, and those left came
+     * back one screen further (DEFAUT-HISTORIQUE-TOUT-EFFACER-EN-LAISSE-F6).
+     * So each account's whole history is read again here, and rejects when it
+     * cannot be. With no `kind`, what waits for a title out of the catalog
+     * goes too: it would come back with the title (C777).
+     */
+    async clearHistory(
+        { scope, playlistId, portalType }: CollectionLoadRequest,
+        shown: ShownCollectionRows,
+        kind?: CollectionContentType
+    ): Promise<void> {
+        const cleared = (rows: readonly UnifiedCollectionItem[]) =>
+            shown(rows).filter((row) => !kind || row.contentType === kind);
+        const oneAccount = scope === 'playlist' && !!playlistId;
+
+        // The browser's own storage has no such limit, nor M3U and Stalker.
+        if (
+            !this.hasPortalActivityStorage ||
+            (oneAccount && portalType !== 'xtream')
+        ) {
+            const rows = await this.getRecentItems(
+                scope,
+                playlistId,
+                portalType
+            );
+            return this.removeRecentItemsBatch(cleared(rows));
+        }
+
+        const accounts = oneAccount
+            ? [playlistId]
+            : (await this.getAllMeta())
+                  .filter((meta) => meta._id && this.isXtreamPlaylist(meta))
+                  .map((meta) => meta._id);
+        const others = oneAccount
+            ? []
+            : withoutRadioStations(
+                  (
+                      await Promise.all([
+                          this.getM3uGlobalRecent(),
+                          this.getStalkerGlobalRecent(),
+                      ])
+                  ).reduce((all, rows) => all.concat(rows), [])
+              );
+        await Promise.all([
+            this.removeRecentItemsBatch(cleared(others)),
+            ...accounts.map((id) => this.clearXtreamHistory(id, cleared, kind)),
+        ]);
+    }
+
+    private async clearXtreamHistory(
+        playlistId: string,
+        cleared: (
+            rows: readonly UnifiedCollectionItem[]
+        ) => UnifiedCollectionItem[],
+        kind: CollectionContentType | undefined
+    ): Promise<void> {
+        const meta = await this.getPlaylistMeta(playlistId);
+        const rows = (
+            await this.dbService.getRecentItemsOrThrow(playlistId)
+        ).map((row) => this.mapStoredXtreamItem(row, playlistId, meta));
+        const leaving = cleared(rows);
+        if (kind) return this.removeRecentItemsBatch(leaving);
+        const ids = new Set(leaving.map((row) => row.contentId));
+        savedOrThrow(
+            await this.dbService.clearPlaylistRecentItems(
+                playlistId,
+                rows.map((row) => row.contentId).filter((id) => !ids.has(id))
+            )
+        );
     }
 
     async recordLivePlayback(
@@ -432,35 +513,47 @@ export class UnifiedRecentDataService {
             }
 
             const rows = await this.dbService.getRecentItems(playlistId);
-            return (rows || []).map((row) => ({
-                catalogDisabled: !normalizeXtreamContentTypes(
-                    meta?.xtreamContentTypes
-                ).includes(xtreamContentType(row.type)),
-                uid: buildXtreamCollectionUid(
-                    playlistId,
-                    xtreamContentType(row.type),
-                    row.xtream_id
-                ),
-                name: row.title,
-                contentType: xtreamContentType(row.type),
-                sourceType: 'xtream' as const,
-                playlistId,
-                playlistName: meta?.title || 'Xtream',
-                logo: row.type === 'live' ? (row.poster_url ?? null) : null,
-                posterUrl:
-                    row.type !== 'live' ? (row.poster_url ?? null) : null,
-                xtreamId: row.xtream_id,
-                epgChannelId: row.epg_channel_id ?? undefined,
-                categoryId: row.category_id,
-                tvgId: row.type === 'live' ? String(row.xtream_id) : undefined,
-                tvArchive: row.tv_archive ?? null,
-                tvArchiveDuration: row.tv_archive_duration ?? null,
-                contentId: row.id,
-                viewedAt: normalizeStalkerDate(row.viewed_at),
-            }));
+            return (rows || []).map((row) =>
+                this.mapStoredXtreamItem(row, playlistId, meta)
+            );
         } catch {
             return [];
         }
+    }
+
+    /** A row of the PC's or the phone's database. */
+    private mapStoredXtreamItem(
+        row: XtreamContent,
+        playlistId: string,
+        meta?: PlaylistMeta
+    ) {
+        const contentType = xtreamContentType(row.type);
+        const poster = row.poster_url ?? null;
+        return {
+            catalogDisabled: !normalizeXtreamContentTypes(
+                meta?.xtreamContentTypes
+            ).includes(contentType),
+            uid: buildXtreamCollectionUid(
+                playlistId,
+                contentType,
+                row.xtream_id
+            ),
+            name: row.title,
+            contentType,
+            sourceType: 'xtream',
+            playlistId,
+            playlistName: meta?.title || 'Xtream',
+            logo: contentType === 'live' ? poster : null,
+            posterUrl: contentType !== 'live' ? poster : null,
+            xtreamId: row.xtream_id,
+            epgChannelId: row.epg_channel_id ?? undefined,
+            categoryId: row.category_id,
+            tvgId: contentType === 'live' ? String(row.xtream_id) : undefined,
+            tvArchive: row.tv_archive ?? null,
+            tvArchiveDuration: row.tv_archive_duration ?? null,
+            contentId: row.id,
+            viewedAt: normalizeStalkerDate(row.viewed_at),
+        } satisfies UnifiedCollectionItem;
     }
 
     private async resolveXtreamContentId(

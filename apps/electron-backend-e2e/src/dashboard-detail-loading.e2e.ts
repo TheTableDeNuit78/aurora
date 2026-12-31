@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import {
     addXtreamPortal,
     closeElectronApp,
@@ -20,6 +21,21 @@ import { xtreamPlaylistIdFromUrl } from './xtream-import-wait';
 
 const recentChannel = 'DB_GET_RECENTLY_VIEWED';
 const playlistRecentChannel = 'DB_GET_RECENT_ITEMS';
+
+/** From the title's foot to the first chip's head: what a reader sees move. */
+const titleToChips = (page: Page, title: string, chip: string) =>
+    page.locator('app-content-hero').evaluate(
+        (hero, [titlePart, chipPart]) => {
+            const foot = hero.querySelector(titlePart);
+            const head = hero.querySelector(`.details__tags ${chipPart}`);
+            if (!foot || !head) throw new Error('No title or no chip');
+            return (
+                head.getBoundingClientRect().top -
+                foot.getBoundingClientRect().bottom
+            );
+        },
+        [title, chip]
+    );
 
 test('dashboard series, then movie details keep the detail skeleton through collection loading', async ({
     dataDir,
@@ -135,11 +151,40 @@ test('dashboard series, then movie details keep the detail skeleton through coll
                     body: await page.screenshot(),
                     contentType: 'image/png',
                 });
+                const greyGap = await titleToChips(
+                    page,
+                    '.skeleton--title',
+                    '.skeleton--chip'
+                );
                 await hold.release();
                 await expect(page.getByTestId('hero-skeleton')).toHaveCount(0);
                 await expect(page.locator('app-content-hero')).toContainText(
                     title
                 );
+                // The chips come where their grey ones stood: the sheet
+                // opens them with « Séries › Drame », which the skeleton
+                // forgot, and a series' one kept the place of a star long
+                // gone from under its title.
+                await expect(page.getByTestId('detail-category')).toBeVisible();
+                await expect(page.getByTestId('hero-pending-chip')).toHaveCount(
+                    0
+                );
+                // Polled: the parts of the head may still be gliding.
+                await expect
+                    .poll(async () =>
+                        Math.abs(
+                            (await titleToChips(
+                                page,
+                                '.details__heading',
+                                'app-meta-chip'
+                            )) - greyGap
+                        )
+                    )
+                    .toBeLessThanOrEqual(1);
+                await testInfo.attach(`${contentType}-${entry.name}-loaded`, {
+                    body: await page.screenshot(),
+                    contentType: 'image/png',
+                });
                 await page.goBack();
                 await page.waitForURL(/\/workspace\/dashboard$/);
             }

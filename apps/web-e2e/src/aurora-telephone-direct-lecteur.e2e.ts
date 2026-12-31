@@ -522,6 +522,43 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
                 path: test.info().outputPath('direct-couche-emission.png'),
             });
             await laFiche(page, 'next', 'tel-direct-fiche-suivante');
+
+            // En plein écran, les commandes montraient le nom seul : le nom,
+            // l'émission et « Ensuite » y sont, sur la ligne du cadenas, et la
+            // fiche s'ouvre au-dessus
+            // (DEFAUT-TELEPHONE-DIRECT-EMISSION-ABSENTE-COUCHE-F1).
+            await expect(async () => {
+                await rangeeDuHaut(page);
+                await lecteur(page)
+                    .getByRole('button', {
+                        name: 'Passer en plein écran',
+                        exact: true,
+                    })
+                    .tap({ timeout: 1_500 });
+            }).toPass({ timeout: 15_000 });
+            await expect
+                .poll(() => page.evaluate(() => !!document.fullscreenElement))
+                .toBe(true);
+            await rangeeDuHaut(page);
+            await pictureForCase(page, 'tel-direct-plein-ecran');
+            await laFiche(page, 'next', 'tel-direct-plein-ecran-fiche');
+            const enGrand = page.locator(':fullscreen');
+            const nomEnGrand = enGrand.locator('.live-player-phone__title');
+            await expect(nomEnGrand).toHaveText(jouee);
+            await expect(
+                enGrand.locator('.player-controls__title')
+            ).toBeHidden();
+            const [n1, e1, c1] = await Promise.all([
+                boite(nomEnGrand),
+                boite(enGrand.locator('.live-player-phone__guide')),
+                boite(enGrand.locator('[data-testid="live-player-lock"]')),
+            ]);
+            expect(n1.x).toBeGreaterThanOrEqual(0);
+            expect(e1.x).toBeGreaterThan(n1.x + n1.width);
+            expect(c1.x).toBeGreaterThanOrEqual(e1.x + e1.width);
+            const milieu = c1.y + c1.height / 2;
+            expect(Math.abs(n1.y + n1.height / 2 - milieu)).toBeLessThan(4);
+            expect(Math.abs(e1.y + e1.height / 2 - milieu)).toBeLessThan(4);
         });
 
         // DEFAUT-LISTE-CHAINES-PERDUE-AU-RETOUR (24 déc. 2026) : les chaînes
@@ -539,8 +576,23 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
             // ferme (le Retour d'Android : phone-back-closes.spec.ts).
             const tiroir = page.getByTestId('context-drawer-toggle');
             const colonne = page.locator('app-workspace-shell-context-sidebar');
+            const dessous = page.locator('main.workspace-content');
+            // Fermée, elle attend hors de l'écran, ses lignes déjà dessinées
+            // et hors d'atteinte (5-TEL-DIRECT-CATEGORIES-141MS-F1).
+            await expect(colonne).toHaveAttribute('inert', '');
+            await expect(colonne.locator('.category-item').first()).toHaveCSS(
+                'visibility',
+                'visible'
+            );
+            expect((await boite(colonne)).x).toBeGreaterThanOrEqual(
+                page.viewportSize()?.width ?? 0
+            );
             await tiroir.tap();
             await expect(colonne).toHaveClass(/drawer-open/);
+            // Ouverte : elle seule à portée, le focus entré dedans.
+            await expect(colonne).not.toHaveAttribute('inert');
+            await expect(dessous).toHaveAttribute('inert', '');
+            await expect(colonne.locator(':focus')).toHaveCount(1);
             await expect
                 .poll(async () => (await colonne.boundingBox())?.x)
                 .toBe(0);
@@ -556,6 +608,9 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
             ).toHaveCount(0);
             await page.getByTestId('context-category-page-back').tap();
             await expect(colonne).not.toHaveClass(/drawer-open/);
+            await expect(dessous).not.toHaveAttribute('inert');
+            await expect(colonne).toHaveAttribute('inert', '');
+            await expect(tiroir).toBeFocused();
 
             await tiroir.tap();
             const categorie = page

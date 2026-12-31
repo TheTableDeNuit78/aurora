@@ -26,6 +26,7 @@ import {
     PlaylistDropOverlayComponent,
     PlaylistDropZoneDirective,
 } from '../playlist-drop-overlay';
+import { categoryPageAhead } from './category-page-ahead';
 import { keptCatalogColumnWidth } from './components/workspace-shell-context-sidebar/catalog-column';
 import { WorkspaceShellContextSidebarComponent } from './components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component';
 import { WorkspaceShellHeaderComponent } from './components/workspace-shell-header/workspace-shell-header.component';
@@ -172,6 +173,8 @@ export class WorkspaceShellComponent {
     );
     /** Direct (T12 D3): the page never scrolls, the column never rises. */
     readonly catalogFixedLead = this.catalogLayout.fixedLead.asReadonly();
+    /** Direct's categories on a phone, drawn before they slide in. */
+    readonly categoryPageAhead = categoryPageAhead(this.catalogShowcase);
     /**
      * Something passes under the bar on a catalogue page: not on Direct,
      * whose page never scrolls (its grid and column scroll in their own

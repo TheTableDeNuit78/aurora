@@ -1,102 +1,111 @@
 {
- "source": "9ac7c68ef3ea46631d26f9cc1833e8184034f7d1",
+ "source": "257506a121d8c06d4c341439b8561f8942d2ebf0",
  "lots": [
   "commit",
-  "actor-view.component.spec.ts",
-  "xtream-actor-route.component.spec.ts",
-  "xtream-detail-navigation.spec.ts",
-  "search-results-slots.spec.ts",
-  "apres.json"
+  "workspace-shell.component.spec.ts",
+  "workspace-context-panel.phone-sheets.spec.ts",
+  "e2e.json"
  ],
- "base": "55900eb93f2d62dad93f6b61ae95c18a3c046f5a",
+ "base": "7f5007c76a5e1fe7c6f432f546bf73eb0d17236d",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-actor-look.e2e.ts",
-   "sorte": "electron",
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+   "sorte": "web",
    "telephone": false,
-   "images": [
-    "actor-asked-1280.png"
-   ],
+   "images": [],
    "machine": 1
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f6-acteur-photos.e2e.ts",
-   "sorte": "electron",
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur-stalker-favoris.e2e.ts",
+   "sorte": "web",
    "telephone": false,
-   "images": [
-    "acteur-attend-1280.png",
-    "acteur-arrive-1280.png"
-   ],
+   "images": [],
    "machine": 2
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-chaines.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [],
+   "machine": 2
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [],
+   "machine": 3
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [],
+   "machine": 3
+  },
+  {
+   "e2e": "apps/web-e2e/src/mobile-layout.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [],
+   "machine": 4
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-colonne-limite-telephone.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [],
+   "machine": 4
   }
  ],
  "fausses": [
   {
-   "id": "sans-la-personne",
-   "e2e": "apps/electron-backend-e2e/src/aurora-actor-look.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "patch": "sans-la-personne.patch",
-   "nom": "la page ne reçoit plus la personne cliquée",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-actor-look.e2e.ts",
-    "de": 215,
-    "a": 218
-   }
-  },
-  {
-   "id": "nom-qui-descend",
-   "e2e": "apps/electron-backend-e2e/src/aurora-actor-look.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4,
-   "patch": "nom-qui-descend.patch",
-   "nom": "la place de la carrière n’est plus gardée : le nom descend quand TMDB répond",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-actor-look.e2e.ts",
-    "de": 269,
-    "a": 273
-   }
-  },
-  {
-   "id": "exposant-dans-la-place",
-   "e2e": "apps/electron-backend-e2e/src/aurora-actor-look.e2e.ts",
-   "sorte": "electron",
+   "id": "lignes-cachees",
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+   "sorte": "web",
    "telephone": false,
    "machine": 5,
-   "patch": "exposant-dans-la-place.patch",
-   "nom": "la place gardée porte un exposant : la photo et le nom remontent de 2 px",
+   "patch": "lignes-cachees.patch",
+   "nom": "les lignes reprennent le « caché » du tiroir",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-actor-look.e2e.ts",
-    "de": 269,
-    "a": 273
+    "fichier": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+    "de": 583,
+    "a": 587
    }
   },
   {
-   "id": "exposant-qui-pousse",
-   "e2e": "apps/electron-backend-e2e/src/aurora-actor-look.e2e.ts",
-   "sorte": "electron",
+   "id": "fermee-a-portee",
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+   "sorte": "web",
    "telephone": false,
    "machine": 6,
-   "patch": "exposant-qui-pousse.patch",
-   "nom": "en français, « 2ᵉ » grandit sa ligne",
+   "patch": "fermee-a-portee.patch",
+   "nom": "fermée, la page reste à portée du doigt",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-actor-look.e2e.ts",
-    "de": 367,
-    "a": 378
+    "fichier": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+    "de": 582,
+    "a": 583
    }
   }
  ],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-detail-navigation.spec.ts",
-   "libs/ui/shared-portals/src/lib/actor-view/actor-view.component.spec.ts"
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.phone-sheets.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
   ],
   "fausses": [],
-  "formes": []
+  "formes": [
+   "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.phone-sheets.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/category-page-ahead.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component.scss",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.html",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec-helpers.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts",
+   "libs/workspace/shell/feature/tsconfig.lib.json",
+   "libs/workspace/shell/util/src/lib/touch-phone.ts"
+  ]
  }
 }

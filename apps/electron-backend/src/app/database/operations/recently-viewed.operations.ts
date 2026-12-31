@@ -153,11 +153,30 @@ export async function addRecentItem(
     return { success: true };
 }
 
+/**
+ * Empties an account's history, what its journal keeps for titles out of the
+ * catalog included. `keep`: the content ids whose row stays, at its own time
+ * (the page's hidden titles, C56 B).
+ */
 export async function clearPlaylistRecentItems(
     db: AppDatabase,
-    playlistId: string
+    playlistId: string,
+    keep: readonly number[] = []
 ): Promise<{ success: boolean }> {
+    const keptIds = new Set(keep);
     db.transaction((tx) => {
+        const kept =
+            keptIds.size === 0
+                ? []
+                : tx
+                      .select({
+                          contentId: schema.recentlyViewed.contentId,
+                          viewedAt: schema.recentlyViewed.viewedAt,
+                      })
+                      .from(schema.recentlyViewed)
+                      .where(eq(schema.recentlyViewed.playlistId, playlistId))
+                      .all()
+                      .filter((row) => keptIds.has(row.contentId));
         const contentIds = tx
             .select({ id: schema.content.id })
             .from(schema.content)
@@ -173,6 +192,12 @@ export async function clearPlaylistRecentItems(
             .where(inArray(schema.recentlyViewed.contentId, contentIds))
             .run();
         clearRecoveredHistory(tx, playlistId);
+        for (const row of kept) {
+            tx.insert(schema.recentlyViewed)
+                .values({ ...row, playlistId })
+                .run();
+            recordRecoveredHistory(tx, playlistId, row.contentId);
+        }
     });
 
     return { success: true };

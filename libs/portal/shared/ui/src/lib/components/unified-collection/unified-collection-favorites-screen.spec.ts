@@ -78,7 +78,7 @@ describe('UnifiedCollectionPageComponent — the end of T14 Favourites', () => {
     const recentData = {
         getRecentItems: jest.fn().mockResolvedValue([]),
         removeRecentItem: jest.fn(),
-        removeRecentItemsBatch: jest.fn(),
+        clearHistory: jest.fn(),
     };
 
     /** The testing module every test renders the page in, compiled. */
