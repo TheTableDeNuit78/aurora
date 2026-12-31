@@ -180,9 +180,7 @@ test('@settings @electron pauses a portal that does not answer at every start, w
             })
         );
         app = await launch();
-        await expect(async () =>
-            expect(await kept()).not.toHaveProperty('PORTAL_CONNECTIVITY_GUARD')
-        ).toPass({ timeout: 10_000 });
+        await expect.poll(kept).not.toHaveProperty('PORTAL_CONNECTIVITY_GUARD');
         await openSettings(app.mainWindow);
         await openSettingsSection(app.mainWindow, 'general');
         if (onWindows)
