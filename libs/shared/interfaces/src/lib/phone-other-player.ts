@@ -82,6 +82,23 @@ export interface OtherPlayerPlace extends HandedFilmPlace {
 }
 
 /**
+ * The films open in the other players of his PC, all of them each time: one
+ * address per window.
+ */
+export interface OtherPlayerReads {
+    /** Read there now: each holds a place of its account. */
+    readonly playing: readonly string[];
+    /** In pause for long, or over: the window alone is still there. */
+    readonly resting: readonly string[];
+    /**
+     * The one he just closed while it was read, or watched to its end: its
+     * provider still counts it for minutes, as one closed here. Not said of a
+     * film that stopped by itself: somebody may have taken its place.
+     */
+    readonly left?: string;
+}
+
+/**
  * What an `aurora:app` event says of it. Null: it is another order, or there
  * is nothing to write and the place the title had stays.
  */
