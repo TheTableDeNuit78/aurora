@@ -1121,6 +1121,22 @@ describe('CategoryManagementDialogComponent', () => {
             expect(frames).toEqual([]);
         });
 
+        // 5-TEL-FILMS-BOITE-CATEGORIES-177MS-F6: a phone lays out its page
+        // to answer `innerHeight`; Material's overlay has just read it.
+        it('asks the window its height no more than Material did', async () => {
+            await createDialog(true);
+            const asked = jest.fn(() => 750);
+            Object.defineProperty(window, 'innerHeight', {
+                configurable: true,
+                get: asked,
+            });
+            const { firstRows } = TestBed.createComponent(
+                CategoryManagementDialogComponent
+            ).componentInstance;
+            expect(firstRows.built()).toBe(SHOWN);
+            expect(asked).not.toHaveBeenCalled();
+        });
+
         it('« None » and the save take the ones not built yet too', async () => {
             await createDialog(true);
             component.deselectAll();
