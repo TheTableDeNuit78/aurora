@@ -53,8 +53,6 @@ const WORDS: Readonly<Record<string, string>> = {
         'sous-titres, soustitres, muet, silence, couper le son, son coupé, volume, sans son, sourdine',
     'subtitles-after-back':
         'sous-titres, soustitres, reculer, recul, retour en arrière, revenir, réécouter',
-    'detail-trailer-backdrop':
-        'bande-annonce, bandes-annonces, teaser, extrait, arrière-plan, automatique, fiche',
     'series-autoplay':
         'épisode suivant, prochain épisode, enchaîner, automatique, lecture automatique, suite, saison, continuer',
     'player-up-next-rail':

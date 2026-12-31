@@ -1,4 +1,5 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
+import { pictureForCase } from './case-picture.helpers';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
 import {
@@ -188,6 +189,44 @@ async function imageDerriere(page: Page): Promise<void> {
     expect(b?.height).toBeGreaterThan(56 + HEURE);
 }
 
+/**
+ * Aucune ligne au pied de la barre : au bord de l'écran, où rien n'est écrit,
+ * la même couleur 4 px au-dessus et 4 px au-dessous (Hugo, 30 déc. 2026,
+ * #3316 : « en haut le fond semi-noir que je t'ai dit dans direct »).
+ */
+async function sansLigne(page: Page): Promise<void> {
+    await expect
+        .poll(async () => {
+            const image = await page.screenshot({
+                clip: { x: 0, y: 56 + HEURE - 4, width: 4, height: 8 },
+                scale: 'css',
+            });
+            return page.evaluate(
+                async (octets) => {
+                    const lue = await createImageBitmap(
+                        new Blob([Uint8Array.from(octets)], {
+                            type: 'image/png',
+                        })
+                    );
+                    const toile = new OffscreenCanvas(lue.width, lue.height);
+                    const encre = toile.getContext('2d');
+                    encre?.drawImage(lue, 0, 0);
+                    const [haut, bas] = [0, 7].map(
+                        (y) => encre?.getImageData(1, y, 1, 1).data ?? []
+                    );
+                    const ecart = [0, 1, 2].map((i) =>
+                        Math.abs(haut[i] - bas[i])
+                    );
+                    return Math.max(...ecart) <= 3
+                        ? 'aucune ligne'
+                        : `${haut.slice(0, 3)} puis ${bas.slice(0, 3)}`;
+                },
+                [...image]
+            );
+        })
+        .toBe('aucune ligne');
+}
+
 /** Fait défiler `zone` de `haut` pixels (au moins 100 à défiler). */
 async function defiler(zone: Locator, haut: number): Promise<void> {
     expect(
@@ -276,6 +315,8 @@ test.describe('@telephone la barre du haut, téléphone tenu debout', () => {
         ).toBeVisible();
         await claire(page);
         await photoHeure(page, 'direct');
+        await pictureForCase(page, 'direct-haut');
+        await sansLigne(page);
         await page.getByTestId('bar-favorites').tap();
         await expect(page).toHaveURL(/\/workspace\/global-favorites/);
         await claire(page);

@@ -149,19 +149,6 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
         } as unknown as PlaylistMeta);
     }
 
-    async updatePlaylist(
-        playlistId: string,
-        updates: Partial<XtreamPlaylistData>
-    ): Promise<void> {
-        await this.dbService.updateXtreamPlaylistDetails({
-            id: playlistId,
-            title: updates.name,
-            username: updates.username,
-            password: updates.password,
-            serverUrl: updates.serverUrl,
-        });
-    }
-
     async rememberServerTimezone(
         playlistId: string,
         credentials: XtreamCredentials,

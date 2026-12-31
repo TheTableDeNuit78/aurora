@@ -26,7 +26,7 @@ import {
     type TmdbGenreFacet,
     type XtreamVodInfo,
 } from '@iptvnator/shared/interfaces';
-import { SettingsStore, injectTranslationTick } from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services';
 import type { CrossPortalSimilarItem } from '@iptvnator/services';
 import {
     castMembersFromNames,
@@ -122,7 +122,6 @@ export class VodDetailsHeroPresenter {
      */
     private readonly languageTick = injectTranslationTick();
     private readonly xtreamStore = inject(XtreamStore);
-    private readonly settingsStore = inject(SettingsStore);
     private readonly sheetPrefetch = inject(PORTAL_SHEET_PREFETCH, {
         optional: true,
     });
@@ -420,12 +419,6 @@ export class VodDetailsHeroPresenter {
 
     readonly trailerEmbedUrl = computed(() =>
         youtubeEmbedUrl(this.info()?.youtube_trailer)
-    );
-    /** Settings → Playback → Play trailers in details background. */
-    readonly trailerBackdropUrl = computed(() =>
-        this.settingsStore.detailTrailerBackdrop?.() === true
-            ? this.trailerEmbedUrl()
-            : null
     );
 
     /**

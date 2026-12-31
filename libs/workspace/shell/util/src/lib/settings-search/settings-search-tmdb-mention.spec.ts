@@ -177,7 +177,6 @@ describe('Settings search by the words people type', () => {
                     menu: 'bar-order',
                     'sous-titres': 'show-captions',
                     'couper le son': 'subtitles-when-muted',
-                    'bande annonce': 'detail-trailer-backdrop',
                     'épisode suivant': 'series-autoplay',
                     doublage: 'preferred-audio-language',
                     'bandes noires': 'film-picture-format',

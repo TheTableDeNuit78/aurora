@@ -240,7 +240,6 @@ describe('forwardPwaXtreamRequest: the PC answered with a provider error', () =>
     beforeEach(() => {
         jest.spyOn(console, 'error').mockImplementation(() => undefined);
         jest.spyOn(console, 'debug').mockImplementation(() => undefined);
-        jest.spyOn(window, 'postMessage').mockImplementation(() => undefined);
     });
     afterEach(() => jest.restoreAllMocks());
 
@@ -420,7 +419,6 @@ describe('forwardPwaXtreamRequest: an answer closes the toast that said otherwis
     beforeEach(() => {
         jest.spyOn(console, 'error').mockImplementation(() => undefined);
         jest.spyOn(console, 'debug').mockImplementation(() => undefined);
-        jest.spyOn(window, 'postMessage').mockImplementation(() => undefined);
     });
     afterEach(() => jest.restoreAllMocks());
 

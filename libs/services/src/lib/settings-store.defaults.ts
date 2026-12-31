@@ -30,7 +30,6 @@ export const DEFAULT_SETTINGS = {
     // C316 b: the HTML5 player, the only one the sound relay serves.
     player: VideoPlayer.Html5Player,
     webPlayerSharedControls: true,
-    detailTrailerBackdrop: false,
     seriesAutoplay: true,
     playerUpNextRail: true,
     playerUpNextCard: true,
@@ -307,7 +306,6 @@ type SettingsSnapshot = {
 };
 
 const nullishDefaults = [
-    'detailTrailerBackdrop',
     'playerUpNextRail',
     'playerUpNextCard',
     'fullscreenChannelPanel',

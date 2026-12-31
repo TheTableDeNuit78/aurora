@@ -8,7 +8,7 @@ import {
     type SeriesQuickStartAction,
 } from '@iptvnator/portal/shared/util';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
-import { SettingsStore, injectTranslationTick } from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services';
 import type { CrossPortalSimilarItem } from '@iptvnator/services';
 import { youtubeEmbedUrl } from '@iptvnator/shared/interfaces';
 import {
@@ -51,7 +51,6 @@ export class SerialDetailsHeroPresenter {
     private readonly languageTick = injectTranslationTick();
     private readonly xtreamStore = inject(XtreamStore);
     private readonly trailerDialog = inject(TrailerDialogService);
-    private readonly settingsStore = inject(SettingsStore);
     private readonly sheetPrefetch = inject(PORTAL_SHEET_PREFETCH, {
         optional: true,
     });
@@ -228,12 +227,6 @@ export class SerialDetailsHeroPresenter {
 
     readonly trailerEmbedUrl = computed(() =>
         youtubeEmbedUrl(this.info()?.youtube_trailer)
-    );
-    /** Settings → Playback → Play trailers in details background. */
-    readonly trailerBackdropUrl = computed(() =>
-        this.settingsStore.detailTrailerBackdrop?.() === true
-            ? this.trailerEmbedUrl()
-            : null
     );
 
     /**

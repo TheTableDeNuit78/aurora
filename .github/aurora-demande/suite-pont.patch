@@ -1,9 +1,0 @@
-diff --git a/apps/electron-backend/src/app/workers/database-worker.types.ts b/apps/electron-backend/src/app/workers/database-worker.types.ts
---- a/apps/electron-backend/src/app/workers/database-worker.types.ts
-+++ b/apps/electron-backend/src/app/workers/database-worker.types.ts
-@@ -83,4 +83,5 @@
-     'DB_LIST_VOD_SOURCE_PINS',
-+    'DB_CLEAR_VOD_SOURCE_PINS_FOR_PLAYLIST',
-     'DB_SET_VOD_SOURCE_PIN',
-     'DB_CLEAR_VOD_SOURCE_PIN',
-     'DB_REPLACE_VOD_SOURCE_PINS',

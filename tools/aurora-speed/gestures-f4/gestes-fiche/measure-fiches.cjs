@@ -9,7 +9,7 @@
 // Un clic se fait comme à la souris : posée 0,3 s sur l'élément, le bouton enfoncé 80 ms, puis le clic, d'où part le temps. Sans ça, ce que
 // l'app demande au survol ou à l'appui (un acteur, une saison) ne partirait pas, et la mesure ne verrait aucun gain. Le même geste sur
 // chaque exe comparé : une mesure faite avant le 22 déc. 2026 à 18:37 ne se compare pas.
-// La sonde ne lance ni lecture, ni téléchargement, ni « Vérifier » une version, ni télé ; la bande-annonce part seule, comme pour Hugo.
+// La sonde ne lance ni lecture, ni téléchargement, ni « Vérifier » une version, ni télé.
 // Une copie branchée à la sauvegarde en ligne : refusée, code 4.
 // PAS DANS CETTE SÉRIE, et pourquoi :
 //   51  une fiche pas venue, « Réessayer » : le temps du fournisseur, pas de l'app (la phrase et le bouton : C487 C, ses e2e)
@@ -18,8 +18,8 @@
 //   60  vérifier et lancer une version : le fournisseur ; épingler ferme le menu et écrit une ligne : mesuré par la fermeture
 //   82  la fiche d'un film M3U : sa seule liste M3U a 4 chaînes et aucun film (compté dans la copie de sa base, 22 déc., 17:54)
 //   node measure-fiches.cjs <port> <sortie.json> [--sans-animations]      node measure-fiches.cjs --liste
-//   FICHES_SUITE=vu devant : l'autre suite (suite-vu.cjs : « Vu », « Retirer », « Copier le lien »), à part ; sans elle, les 33 gestes, inchangés.
-//   FICHES_SUITE=cases devant : parmi les 33, les seuls que mes cinq cases de la série 5 demandent (coches.cjs), et leurs retours.
+//   FICHES_SUITE=vu devant : l'autre suite (suite-vu.cjs : « Vu », « Retirer », « Copier le lien »), à part ; sans elle, les 31 gestes, inchangés.
+//   FICHES_SUITE=cases devant : parmi les 31, les seuls que mes cinq cases de la série 5 demandent (coches.cjs), et leurs retours.
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
@@ -66,20 +66,6 @@ const SUITE_FICHES = [
         ligne: 54,
         sur: `${T('age-rating-chip')} button`,
         parti: BULLE,
-        facultatif: true,
-    },
-    {
-        geste: 'annonce-son',
-        ligne: 54,
-        sur: T('trailer-backdrop-mute'),
-        bascule: 'aria-pressed',
-        facultatif: true,
-    },
-    {
-        geste: 'annonce-muette',
-        ligne: 54,
-        sur: T('trailer-backdrop-mute'),
-        bascule: 'aria-pressed',
         facultatif: true,
     },
     {
@@ -361,7 +347,7 @@ const SUITE_CASES = [
     ),
     ...DEPUIS_UN_ACTEUR,
 ];
-// FICHES_SUITE=vu : l'autre suite, à part (suite-vu.cjs). Un nom inconnu : refusé, jamais les 33 gestes à sa place.
+// FICHES_SUITE=vu : l'autre suite, à part (suite-vu.cjs). Un nom inconnu : refusé, jamais les 31 gestes à sa place.
 const NOM_SUITE = process.env.FICHES_SUITE || 'fiches';
 if (!['fiches', 'vu', 'cases'].includes(NOM_SUITE)) {
     console.error(

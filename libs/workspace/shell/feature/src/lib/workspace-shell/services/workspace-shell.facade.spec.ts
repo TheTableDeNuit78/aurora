@@ -21,10 +21,7 @@ import {
     RuntimeCapabilitiesService,
 } from '@iptvnator/services';
 import { PlaylistMeta } from '@iptvnator/shared/interfaces';
-import {
-    WorkspaceStartupPreferencesService,
-    WORKSPACE_SHELL_ACTIONS,
-} from '@iptvnator/workspace/shell/util';
+import { WorkspaceStartupPreferencesService } from '@iptvnator/workspace/shell/util';
 import { PhonePrepareService } from '../../workspace-sources/phone-prepare.service';
 import { AURORA_LOADING_SCREEN_DELAY_MS } from './helpers/aurora-loading-screen';
 import { WorkspaceShellFacade } from './workspace-shell.facade';
@@ -127,9 +124,6 @@ describe('WorkspaceShellFacade', () => {
         currentNavigation: () => null;
         lastSuccessfulNavigation: () => { trigger: string };
     };
-    let workspaceActions: {
-        openAddPlaylistDialog: jest.Mock;
-    };
     let storeDispatch: jest.Mock;
     let activePlaylistSignal: ReturnType<
         typeof signal<PlaylistSignalMeta | null>
@@ -208,9 +202,6 @@ describe('WorkspaceShellFacade', () => {
                 extras: {},
             }),
         };
-        workspaceActions = {
-            openAddPlaylistDialog: jest.fn(),
-        };
         startupPreferences = {
             getFirstAvailableWorkspacePath: jest.fn((showDashboard: boolean) =>
                 showDashboard ? '/workspace/dashboard' : '/workspace/sources'
@@ -286,10 +277,6 @@ describe('WorkspaceShellFacade', () => {
                             afterClosed: () => of(undefined),
                         }),
                     },
-                },
-                {
-                    provide: WORKSPACE_SHELL_ACTIONS,
-                    useValue: workspaceActions,
                 },
                 {
                     provide: WorkspaceStartupPreferencesService,
@@ -376,6 +363,27 @@ describe('WorkspaceShellFacade', () => {
             blocked.set(true);
             expect(facade.canRefreshPlaylist()).toBe(false);
             expect(pc.refresh).not.toHaveBeenCalled();
+            blocked.set(false);
+
+            // One sign, never two (Hugo, 30 Dec 2026 at 15:09: « soit l'un
+            // soit l'autre »). His account at work has its ring: nothing to
+            // press meanwhile. « Rafraîchir » turning, no ring beside it.
+            jest.useFakeTimers();
+            refreshPreparationSignal.set({
+                playlistId: 'pl-1',
+                operationId: 'xtream-refresh-op',
+                phase: 'collecting-user-data',
+            });
+            TestBed.tick();
+            jest.advanceTimersByTime(AURORA_LOADING_SCREEN_DELAY_MS);
+            TestBed.tick();
+            expect(facade.workRing()).not.toBeNull();
+            expect(facade.canRefreshPlaylist()).toBe(false);
+            preparing.set(true);
+            expect(facade.workRing()).toBeNull();
+            preparing.set(false);
+            expect(facade.workRing()).not.toBeNull();
+            refreshPreparationSignal.set(null);
 
             // A list by its address keeps the way it had.
             const m3u = createPlaylistMeta('pl-3', 'Playlist C');
@@ -385,6 +393,7 @@ describe('WorkspaceShellFacade', () => {
             expect(pc.refresh.mock.calls).toEqual([[m3u]]);
             expect(prepare).toHaveBeenCalledTimes(1);
         } finally {
+            jest.useRealTimers();
             delete phone.AuroraPhone;
         }
     });

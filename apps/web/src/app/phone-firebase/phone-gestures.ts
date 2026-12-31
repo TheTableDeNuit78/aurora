@@ -216,6 +216,10 @@ export function notesOf(
     return notes;
 }
 
+/** Written again and again while a film plays: sent 30 s apart at most. */
+export const isPlace = ({ key }: Pick<XtreamUserDataEdit, 'key'>): boolean =>
+    key === XTREAM_USER_DATA_KEYS.playbackPositions;
+
 /** Whether there is something new to send. */
 export function noteGestures(
     owner: string,

@@ -254,11 +254,6 @@ export interface Settings {
      * shared controls; only an explicit false keeps the legacy vendor chrome.
      */
     webPlayerSharedControls?: boolean;
-    /**
-     * Play a title's trailer, muted, behind the movie or series details a
-     * few seconds after the page opens. Off by default.
-     */
-    detailTrailerBackdrop?: boolean;
     /** Automatically play the next Xtream or Stalker episode inline. Default on. */
     seriesAutoplay?: boolean;
     /**

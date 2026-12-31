@@ -264,14 +264,6 @@ export interface IXtreamDataSource {
     createPlaylist(playlist: XtreamPlaylistData): Promise<void>;
 
     /**
-     * Update playlist details
-     */
-    updatePlaylist(
-        playlistId: string,
-        updates: Partial<XtreamPlaylistData>
-    ): Promise<void>;
-
-    /**
      * Persist the panel clock a successful account-info check learned
      * (`resolveXtreamServerTimezone`) onto the stored playlist row, which
      * the Favorites / Recent catch-up resolver reads instead of the store

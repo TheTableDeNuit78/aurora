@@ -27,7 +27,6 @@ export const SETTINGS_CONTROL_SECTIONS: Readonly<Record<string, string>> = {
     playerUpNextRail: 'playback',
     seriesAutoplay: 'playback',
     playerUpNextCard: 'playback',
-    detailTrailerBackdrop: 'playback',
     fullscreenChannelPanel: 'playback',
     vodAutoFailover: 'playback',
     preferredAudioLanguage: 'playback',

@@ -448,6 +448,8 @@
         if (on) shrink();
         else grow();
         pictureLater();
+        // Android opens it on the last it was told: the film had just gone, and nothing else would close it.
+        if (on && !held()) tell('smallWindowEmpty');
     }
 
     // ------------------------------------------------------ hidden, and back

@@ -238,7 +238,6 @@ class MockWorkspaceShellFacade {
 
     onSearchInput = jest.fn();
     onSearchEnter = jest.fn();
-    openAddPlaylistDialog = jest.fn();
     runHeaderShortcut = jest.fn();
 }
 
@@ -551,7 +550,6 @@ describe('WorkspaceShellComponent', () => {
                 fixture.nativeElement.querySelector('app-playlist-switcher')
             ).toBeNull();
             expect(rail.querySelector('[railAccount]')).toBeNull();
-            expect(facade.openAddPlaylistDialog).not.toHaveBeenCalled();
         }
     );
 

@@ -37,7 +37,6 @@ export function createDbServiceMock() {
         clearXtreamImportCache: jest.fn().mockResolvedValue(true),
         getPlaylistById: jest.fn().mockResolvedValue(null),
         createPlaylist: jest.fn().mockResolvedValue(undefined),
-        updateXtreamPlaylistDetails: jest.fn().mockResolvedValue(undefined),
         deletePlaylist: jest.fn().mockResolvedValue(undefined),
         hasXtreamCategories: jest.fn().mockResolvedValue(false),
         getXtreamCategories: jest.fn().mockResolvedValue([]),

@@ -30,6 +30,8 @@ const COFFRE = 'faux-coffre';
 const SAUVEGARDE = 'aurora:phone-firebase';
 /** Ses catégories cachées, gardées dans l'app (`xtream-phone-categories.ts`). */
 const CATEGORIES = 'xtream-phone-categories';
+/** Ses gestes qui attendent de partir vers sa sauvegarde (`phone-gestures.ts`). */
+const GESTES = 'aurora:phone-firebase-gestures';
 const COMPTE = { username: 'marketing', password: 'marketing' };
 const TELEPHONE = { width: 390, height: 844 };
 /** Ce que l'app répond à « askApp » (AppPage.java). */
@@ -624,8 +626,9 @@ test.describe('au téléphone tenu debout', () => {
     test("@telephone dans l'app : connecté à sa sauvegarde Firebase depuis la Bienvenue, ses comptes et sa clé TMDB arrivent, sans le PC (l'app mobile, 4.2)", async ({
         page,
     }) => {
-        // La Bienvenue, la lecture, puis dix écrans rechargés.
-        test.setTimeout(240_000);
+        // La Bienvenue, la lecture, dix écrans rechargés, puis l'envoi de ses
+        // gestes, un toutes les 30 s au plus.
+        test.setTimeout(300_000);
         // Le film en favori : mis sur le PC plus tard (4.65, plus bas).
         const firebase = await servePhoneFirebase(page, 'favorites');
         const tmdb = await servirTitres(page);
@@ -877,6 +880,28 @@ test.describe('au téléphone tenu debout', () => {
             await expect.poll(nombre, { timeout: 20_000 }).toBe(entier);
         }
 
+        await test.step('ses catégories changées ici partent aussi vers ses PC (5.1)', async () => {
+            await expect
+                .poll(
+                    () =>
+                        page.evaluate((cle) => {
+                            const kept = localStorage.getItem(cle) ?? '{}';
+                            const { marks } = JSON.parse(kept);
+                            return Object.keys(marks ?? {}).length;
+                        }, GESTES),
+                    { timeout: 60_000 }
+                )
+                .toBe(0);
+            const types = firebase.writes
+                .filter((place) => place.startsWith('categories/'))
+                .map((place) => place.split('/')[2]);
+            expect([...new Set(types)].sort()).toEqual([
+                'live',
+                'movies',
+                'series',
+            ]);
+        });
+
         await test.step('un film mis en favori sur le PC : l’app rouverte le prend toute seule, ses Favoris ouverts (4.65)', async () => {
             firebase.notYet.clear();
             firebase.reads.length = 0;
@@ -1000,6 +1025,8 @@ test.describe('au téléphone tenu debout', () => {
                 timeout: 30_000,
             });
         });
-        expect(firebase.writes).toEqual([]);
+        // Rien d'autre n'y est écrit : ses gestes, et l'heure qui les date.
+        const branches = firebase.writes.map((place) => place.split('/')[0]);
+        expect([...new Set(branches)].sort()).toEqual(['categories', 'clock']);
     });
 });

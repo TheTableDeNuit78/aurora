@@ -492,16 +492,23 @@ test('@electron @aurora draws the top of a movie sheet like the old Aurora, with
         expect((await box(play.locator('mat-icon'))).width).toBeCloseTo(16, 0);
 
         // « Bande-annonce » (3.57) beside « Lire », ready once the detail is
-        // there; then « Sur la télé » (C228 d) before « Télécharger »: the
-        // row's 10 px on each side, as high as their neighbours.
+        // there; then « Autre lecteur » (#3222) and « Sur la télé » (C228 d)
+        // before « Télécharger »: the row's 10 px on each side, as high as
+        // their neighbours.
         const trailer = button('vod-trailer');
         await expect(trailer).toHaveText('Trailer');
         await expect(trailer).toBeEnabled();
         const trailerBox = await box(trailer);
         expect(trailerBox.x - (playBox.x + playBox.width)).toBeCloseTo(10, 0);
         expect(trailerBox.height).toBeCloseTo(39, 0);
+        const otherBox = await box(button('vod-other-player'));
+        expect(otherBox.x - (trailerBox.x + trailerBox.width)).toBeCloseTo(
+            10,
+            0
+        );
+        expect(otherBox.height).toBeCloseTo(39, 0);
         const tvBox = await box(button('vod-send-to-tv'));
-        expect(tvBox.x - (trailerBox.x + trailerBox.width)).toBeCloseTo(10, 0);
+        expect(tvBox.x - (otherBox.x + otherBox.width)).toBeCloseTo(10, 0);
         expect(tvBox.height).toBeCloseTo(39, 0);
 
         const download = button('vod-download-start');

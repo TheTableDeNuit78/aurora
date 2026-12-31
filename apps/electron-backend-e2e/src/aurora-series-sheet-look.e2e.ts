@@ -371,7 +371,15 @@ test('@electron @aurora draws a series sheet like the old Aurora, from its head 
             const trailerBox = await box(
                 row.locator('[data-testid="series-trailer"]')
             );
-            expect(tvBox.x - (quickBox.x + quickBox.width)).toBeCloseTo(8, 0);
+            const otherBox = await box(
+                row.locator('[data-testid="series-other-player"]')
+            );
+            expect(otherBox.x - (quickBox.x + quickBox.width)).toBeCloseTo(
+                8,
+                0
+            );
+            expect(otherBox.height).toBeCloseTo(39, 0);
+            expect(tvBox.x - (otherBox.x + otherBox.width)).toBeCloseTo(8, 0);
             expect(trailerBox.x - (tvBox.x + tvBox.width)).toBeCloseTo(8, 0);
             expect(
                 downloadBox.x - (trailerBox.x + trailerBox.width)

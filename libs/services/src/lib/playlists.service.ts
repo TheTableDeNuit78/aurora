@@ -65,8 +65,6 @@ type PlaylistRawItem = {
     raw?: string;
 };
 
-type AddManyPlaylistsResult = Playlist[] | IDBValidKey[];
-
 type PlaylistParserModule = Partial<typeof import('iptv-playlist-parser')> & {
     default?: Partial<typeof import('iptv-playlist-parser')>;
 };
@@ -402,25 +400,6 @@ export class PlaylistsService {
                 playlist,
             });
             return saved?.playlist ?? playlist;
-        });
-    }
-
-    private upsertManySqlitePlaylists(playlists: Playlist[]) {
-        return this.runOnSqlite(async () => {
-            const store = this.documentStore;
-            if (!store) {
-                return playlists;
-            }
-
-            this.startupMetas = null;
-            await store.dbUpsertAppPlaylists(playlists);
-            playlists.forEach((playlist) =>
-                this.healthEvidence?.connections.next({
-                    id: playlist._id,
-                    playlist,
-                })
-            );
-            return playlists;
         });
     }
 
@@ -1255,30 +1234,6 @@ export class PlaylistsService {
                     await this.projectFavoriteMetas(rows)
                 );
             })
-        );
-    }
-
-    addManyPlaylists(
-        playlists: Playlist[]
-    ): Observable<AddManyPlaylistsResult> {
-        return defer(() =>
-            runWithPlaylistAuthorityMutation(
-                playlists.map((playlist) => playlist._id),
-                async () => {
-                    if (this.usesDocumentStore) {
-                        return firstValueFrom(
-                            this.upsertManySqlitePlaylists(playlists)
-                        );
-                    }
-
-                    return firstValueFrom(
-                        this.dbService.bulkAdd(
-                            DbStores.Playlists,
-                            playlists as unknown as Playlist[]
-                        )
-                    );
-                }
-            )
         );
     }
 

@@ -23,7 +23,6 @@ describe('withRecentItems', () => {
         addRecentItem: jest.Mock;
         getContentByXtreamId: jest.Mock;
         getRecentItems: jest.Mock;
-        removeRecentItem: jest.Mock;
         setContentMetadataIfMissing: jest.Mock;
     };
 
@@ -49,7 +48,6 @@ describe('withRecentItems', () => {
                     category_id: 17,
                 },
             ]),
-            removeRecentItem: jest.fn().mockResolvedValue(undefined),
             setContentMetadataIfMissing: jest.fn().mockResolvedValue(undefined),
         };
         TestBed.configureTestingModule({
@@ -461,50 +459,6 @@ describe('withRecentItems', () => {
         expect(dataSource.addRecentItem).not.toHaveBeenCalled();
     });
 
-    it('removes recent items through the active data source in PWA', async () => {
-        Object.defineProperty(window, 'electron', {
-            value: undefined,
-            configurable: true,
-        });
-
-        store.removeRecentItem({
-            itemId: 3941697,
-            contentType: 'series',
-            playlistId: 'playlist-1',
-        });
-        await new Promise((resolve) => setTimeout(resolve, 0));
-
-        expect(dataSource.removeRecentItem).toHaveBeenCalledWith(
-            { id: 3941697, type: 'series' },
-            'playlist-1'
-        );
-        expect(store.recentItems()).toEqual([
-            expect.objectContaining({
-                id: 3941697,
-                title: 'Krypton',
-            }),
-        ]);
-    });
-
-    it('removes recent items through the active data source in Electron mode', async () => {
-        // A refused removal first: the next one still goes through.
-        dataSource.removeRecentItem.mockRejectedValueOnce(new Error('busy'));
-        store.removeRecentItem({ itemId: 1, playlistId: 'playlist-1' });
-        await new Promise((resolve) => setTimeout(resolve, 0));
-        store.removeRecentItem({ itemId: 3941697, playlistId: 'playlist-1' });
-        await new Promise((resolve) => setTimeout(resolve, 0));
-
-        expect(dataSource.removeRecentItem).toHaveBeenCalledWith(
-            3941697,
-            'playlist-1'
-        );
-        expect(store.recentItems()).toEqual([
-            expect.objectContaining({
-                id: 3941697,
-                title: 'Krypton',
-            }),
-        ]);
-    });
     it('forwards played metadata even when a cold PWA lookup has no row', async () => {
         dataSource.getContentByXtreamId.mockResolvedValue(null);
         const playedContent = {

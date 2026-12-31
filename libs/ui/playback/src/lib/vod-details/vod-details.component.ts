@@ -45,7 +45,6 @@ import {
     CrossPortalSimilarItem,
     CrossPortalSimilarService,
     DownloadsService,
-    SettingsStore,
     injectTranslationTick,
 } from '@iptvnator/services';
 import { VOD_DETAILS_MENU_ACTION } from './vod-details-presentation';
@@ -191,7 +190,6 @@ export class VodDetailsComponent {
 
     private readonly crossPortalSimilar = inject(CrossPortalSimilarService);
     private readonly router = inject(Router);
-    private readonly settingsStore = inject(SettingsStore);
     private readonly translate = inject(TranslateService);
     private readonly languageTick = injectTranslationTick();
     private readonly trailerDialog = inject(TrailerDialogService);
@@ -214,12 +212,6 @@ export class VodDetailsComponent {
     readonly contentKey = computed(
         () =>
             `${this.item().type}:${this.item().playlistId}:${getVodNumericId(this.item())}`
-    );
-    /** Settings → Playback → Play trailers in details background. */
-    readonly trailerBackdropUrl = computed(() =>
-        this.settingsStore.detailTrailerBackdrop?.() === true
-            ? this.trailerEmbedUrl()
-            : null
     );
 
     /**

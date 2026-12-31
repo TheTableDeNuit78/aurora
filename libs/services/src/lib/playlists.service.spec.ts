@@ -1666,33 +1666,6 @@ describe('PlaylistsService', () => {
         );
     });
 
-    it('adds many browser playlists through bulkAdd', async () => {
-        const playlists = [
-            {
-                _id: 'bulk-a',
-                title: 'Bulk A',
-                count: 0,
-                importDate: '2026-04-01T00:00:00.000Z',
-                lastUsage: '2026-04-01T00:00:00.000Z',
-                autoRefresh: false,
-            },
-        ] as Playlist[];
-        const dbService = {
-            bulkAdd: jest.fn(() => of(['bulk-a'])),
-        };
-        testWindow.electron = undefined;
-
-        const service = createService(dbService);
-
-        await expect(
-            firstValueFrom(service.addManyPlaylists(playlists))
-        ).resolves.toEqual(['bulk-a']);
-        expect(dbService.bulkAdd).toHaveBeenCalledWith(
-            DbStores.Playlists,
-            playlists
-        );
-    });
-
     it('removes multiple recently-viewed identities in a single PWA write', async () => {
         const existingPlaylist: Playlist = {
             _id: 'playlist-3',

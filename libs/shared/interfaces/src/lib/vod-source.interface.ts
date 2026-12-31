@@ -31,9 +31,6 @@ export interface VodSourceField<T = string> {
 /** How confidently this source was matched to the movie being viewed. */
 export type VodSourceMatchConfidence = 'exact' | 'fuzzy';
 
-/** How the whole source list was matched — drives the popover header text. */
-export type VodSourceMatchKind = 'tmdb' | 'title-year';
-
 export type VodSourcePortalType = 'xtream' | 'stalker' | 'm3u';
 
 /** Outcome of an on-demand availability probe. */

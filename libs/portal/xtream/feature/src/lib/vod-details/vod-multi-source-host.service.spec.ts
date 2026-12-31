@@ -56,7 +56,6 @@ describe('VodMultiSourceHostService', () => {
     ): Promise<void> {
         discovery.discover.mockResolvedValue({
             sources,
-            matchKind: 'title-year',
         });
         await service.load(target);
     }
@@ -96,7 +95,6 @@ describe('VodMultiSourceHostService', () => {
         discovery.isAvailable = true;
         discovery.discover.mockResolvedValue({
             sources: [],
-            matchKind: 'title-year',
         });
         resolver.resolve.mockImplementation(resolveWith());
         pins.get.mockResolvedValue(null);
@@ -388,7 +386,6 @@ describe('VodMultiSourceHostService', () => {
 
         slow.resolve({
             sources: [ALT_TWO, ALT_THREE],
-            matchKind: 'title-year',
         });
         await reloading;
 

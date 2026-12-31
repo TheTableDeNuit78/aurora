@@ -130,26 +130,3 @@ export async function loadXtreamRecent(
         mapDbRecentItem(row, playlistId)
     );
 }
-
-export async function removeXtreamRecent(
-    dataSource: IXtreamDataSource,
-    {
-        itemId,
-        playlistId,
-        contentType,
-    }: {
-        itemId: number;
-        playlistId: string;
-        contentType?: 'live' | 'movie' | 'series';
-    }
-) {
-    try {
-        await dataSource.removeRecentItem(
-            contentType ? { id: itemId, type: contentType } : itemId,
-            playlistId
-        );
-    } catch {
-        // Refused: the list read again still has the row.
-    }
-    return loadXtreamRecent(dataSource, playlistId);
-}

@@ -37,12 +37,6 @@ interface Said {
 const isRefusal = ({ event, info }: Said) =>
     event === 'onError' && NOT_IN_A_PAGE.includes(info);
 
-/** YouTube's state 0: the video is over, its other videos on the screen. */
-const isEnd = ({ event, info }: Said) =>
-    (event === 'onStateChange' && info === 0) ||
-    (event === 'infoDelivery' &&
-        (info as { playerState?: unknown } | null)?.playerState === 0);
-
 /** Calls `refused` once, when YouTube says the video does not play here. */
 export function onTrailerRefused(
     frame: HTMLIFrameElement,
@@ -50,20 +44,6 @@ export function onTrailerRefused(
     refused: () => void
 ): () => void {
     return onceSaid(frame, embedUrl, isRefusal, refused);
-}
-
-/** Calls `over` once: the video played to its end, or never will here. */
-export function onTrailerOver(
-    frame: HTMLIFrameElement,
-    embedUrl: string,
-    over: () => void
-): () => void {
-    return onceSaid(
-        frame,
-        embedUrl,
-        (said) => isEnd(said) || isRefusal(said),
-        over
-    );
 }
 
 /**

@@ -45,8 +45,6 @@ const LATER: Record<string, string> = {
         'the second film comes by itself, half a turn later',
     'dashboard-hero-phone.component.scss opacity 600ms var(--hero-ease, ease)':
         'the same on a phone, its picture behind the bar',
-    'hero-trailer-backdrop.component.scss opacity 600ms ease':
-        'the trailer comes by itself, once it plays',
     'dashboard-rail.component.scss opacity 130ms cubic-bezier(0.2, 0.7, 0.3, 1) 300ms':
         'waits for the mouse to stay on the card',
     'unified-collection-page.component.scss opacity var(--collection-reload-dim-duration, 160ms) ease':

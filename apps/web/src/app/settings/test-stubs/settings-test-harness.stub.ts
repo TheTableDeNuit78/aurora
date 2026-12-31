@@ -86,7 +86,6 @@ export const DEFAULT_DASHBOARD_RAILS = {
 export const DEFAULT_SETTINGS = {
     player: VideoPlayer.Html5Player,
     webPlayerSharedControls: true,
-    detailTrailerBackdrop: false,
     playerUpNextRail: true,
     seriesAutoplay: true,
     playerUpNextCard: true,
