@@ -2,6 +2,7 @@ import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { OpenPlayerService } from '@iptvnator/services';
+import { MiniPlayerObstacles } from '@iptvnator/ui/components/mini-player-keep-clear';
 import { historySettled } from './history.spec-helpers';
 import {
     MINI_PLAYER_STORAGE_KEY,
@@ -438,6 +439,86 @@ describe('MiniPlayerService (T-TEL-MINI-LECTEUR)', () => {
         await frame();
         expect(service.box()).toEqual(placed);
         bar.remove();
+    });
+
+    it('stands over the bar with « Enregistrer », and goes back to its kept place once it is gone; a finger that holds it is left alone', async () => {
+        const kept = { x: 100, y: 700, width: 192 };
+        localStorage.setItem(MINI_PLAYER_STORAGE_KEY, JSON.stringify(kept));
+        const marks = TestBed.inject(MiniPlayerObstacles);
+        const marked = (y: number, mark: '' | 'bar') => {
+            const element = sheet.appendChild(document.createElement('div'));
+            const read = jest
+                .spyOn(element, 'getBoundingClientRect')
+                .mockReturnValue({
+                    x: 8,
+                    y,
+                    width: 374,
+                    height: 110,
+                } as DOMRect);
+            return { read, release: marks.add(element, mark) };
+        };
+        const scrolls = () => sheet.dispatchEvent(new Event('scroll'));
+        // A button of a page, which scrolls under it: never in its way.
+        const button = marked(690, '');
+        const small = async () => {
+            const done = popped();
+            service.shrink();
+            await done;
+        };
+        service.open(player);
+        await small();
+        expect(service.box()).toEqual(kept);
+
+        // 192 px wide, 108 high: 12 px over the bar.
+        const bar = marked(640, 'bar');
+        await Promise.resolve();
+        expect(service.box()).toEqual({ ...kept, y: 640 - 12 - 108 });
+        expect(readMiniBox(localStorage)).toEqual(kept);
+
+        // Sticky: the page scrolled to its end lifts it.
+        const lifted = { x: 8, y: 600, width: 374, height: 110 } as DOMRect;
+        bar.read.mockReturnValue(lifted);
+        scrolls();
+        expect(service.box()).toEqual({ ...kept, y: 600 - 12 - 108 });
+
+        // Under the finger, over the bar; let go there, it stands clear.
+        const held = { ...kept, y: 650 };
+        service.moveTo(held);
+        scrolls();
+        expect(service.box()).toEqual(held);
+        service.moveTo(held, true);
+        expect(service.box()).toEqual({ ...held, y: 600 - 12 - 108 });
+
+        bar.release();
+        await Promise.resolve();
+        expect(service.box()).toEqual(held);
+
+        // Without a bar, nothing is read; big again, nor with one.
+        const stored = jest.spyOn(Storage.prototype, 'getItem');
+        scrolls();
+        expect(stored).not.toHaveBeenCalled();
+        stored.mockRestore();
+        service.expand();
+        const later = marked(640, 'bar');
+        await Promise.resolve();
+        scrolls();
+        expect(later.read).not.toHaveBeenCalled();
+
+        // A finger still on it as it goes big is forgotten; closed, nothing
+        // is read.
+        await small();
+        service.moveTo(held);
+        service.expand();
+        await small();
+        later.read.mockReturnValue(lifted);
+        scrolls();
+        expect(service.box()).toEqual({ ...held, y: 600 - 12 - 108 });
+        service.release(player);
+        later.read.mockClear();
+        scrolls();
+        expect(later.read).not.toHaveBeenCalled();
+        later.release();
+        button.release();
     });
 
     it('falls back to the default place when the kept one cannot be read', async () => {

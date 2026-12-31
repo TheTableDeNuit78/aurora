@@ -1,55 +1,83 @@
 {
- "source": "154d21648de387275f6a8028e7ec43daa32289fb",
+ "source": "b00d8a30d57a7e25d72d7f10fdd50c3b872921ea",
  "lots": [
   "commit",
-  "fausses-tel-github.cjs",
-  "e2e-tel.json"
+  "fausses-mini-github.cjs",
+  "e2e-mini.json"
  ],
- "base": "810d226608662bd61041fd6572b0b472fe5fdc76",
+ "base": "154d21648de387275f6a8028e7ec43daa32289fb",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
+   "e2e": "apps/web-e2e/src/aurora-telephone-mini.e2e.ts",
    "sorte": "web",
+   "telephone": false,
+   "machine": 1,
+   "captures": "apres",
+   "images": [
+    "tel-mini-enregistrer-apres.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-mini-pc.e2e.ts",
+   "sorte": "electron",
    "telephone": false
   }
  ],
  "fausses": [
   {
-   "id": "vlc-tel-heure",
-   "e2e": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
+   "id": "mini-enregistrer-avant",
+   "e2e": "apps/web-e2e/src/aurora-telephone-mini.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "nom": "l'arrêt gardé à une autre heure que celle de VLC",
+   "machine": 1,
+   "captures": "avant",
+   "images": [
+    "tel-mini-enregistrer-avant.png"
+   ],
+   "nom": "le petit lecteur sur « Enregistrer », comme avant (l’image d’avant)",
    "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
-    "de": 833,
-    "a": 840
+    "fichier": "apps/web-e2e/src/aurora-telephone-mini.e2e.ts",
+    "de": 281,
+    "a": 287
    }
   }
  ],
  "petits": {
   "verts": [
-   "libs/portal/xtream/data-access/src/lib/phone-other-player-return.spec.ts"
+   "libs/ui/components/src/lib/mini-player-keep-clear/mini-player-keep-clear.directive.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player.service.spec.ts"
   ],
   "fausses": [
    {
-    "id": "vlc-tel-1",
+    "id": "mini-enregistrer-1",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/phone-other-player-return.spec.ts"
+     "libs/ui/playback/src/lib/portal-inline-player/mini-player.service.spec.ts"
     ],
-    "tombe": "its place is still his",
-    "dit": "un film coupé par VLC compterait comme fermé par lui"
+    "tombe": "stands over the bar with",
+    "dit": "le petit lecteur s’écarterait sous le doigt"
+   },
+   {
+    "id": "mini-enregistrer-2",
+    "specs": [
+     "libs/ui/components/src/lib/mini-player-keep-clear/mini-player-keep-clear.directive.spec.ts"
+    ],
+    "tombe": "gives a phone the bars alone",
+    "dit": "il éviterait aussi les boutons d’une fiche"
    }
   ],
   "formes": [
-   "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
-   "apps/web/src/app/services/phone-app.lazy.ts",
-   "libs/portal/xtream/data-access/src/lib/phone-other-player-return.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/phone-other-player-return.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback-start.spec.ts",
-   "libs/shared/interfaces/src/lib/phone-other-player.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.resume.spec.ts"
+   "apps/web-e2e/src/aurora-telephone-mini.e2e.ts",
+   "apps/web/src/app/settings/settings-trial-panel.component.html",
+   "apps/web/src/app/settings/settings-trial-panel.component.spec.ts",
+   "apps/web/src/app/settings/settings.component.html",
+   "libs/ui/components/src/lib/mini-player-keep-clear/mini-player-keep-clear.directive.spec.ts",
+   "libs/ui/components/src/lib/mini-player-keep-clear/mini-player-keep-clear.directive.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player-obstacle-watch.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player-obstacle-watch.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player-phone-place.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player.service.spec.ts",
+   "libs/ui/playback/src/lib/portal-inline-player/mini-player.service.ts"
   ]
  }
 }

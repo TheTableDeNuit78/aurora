@@ -9,8 +9,9 @@ import {
     imports: [MiniPlayerKeepClearDirective],
     template: `
         @if (bar()) {
-            <footer appMiniPlayerKeepClear></footer>
+            <footer appMiniPlayerKeepClear="bar"></footer>
         }
+        <p class="card" appMiniPlayerKeepClear></p>
         <div class="row" appMiniPlayerKeepClear="parts">
             <button class="play">Play</button>
             @if (trailer()) {
@@ -43,18 +44,28 @@ describe('MiniPlayerKeepClearDirective (4b-1, the PC mini stands clear of it)', 
             .sort();
 
     it('marks the element, or what it holds with `parts`, read at the moment it is asked', () => {
-        expect(names()).toEqual(['footer', 'play']);
+        expect(names()).toEqual(['card', 'footer', 'play']);
         expect(obstacles.rows().map((row) => row.className)).toEqual(['row']);
 
         fixture.componentInstance.trailer.set(true);
         fixture.detectChanges();
-        expect(names()).toEqual(['footer', 'play', 'trailer']);
+        expect(names()).toEqual(['card', 'footer', 'play', 'trailer']);
+    });
+
+    it('gives a phone the bars alone, whatever else is marked', () => {
+        const { bars } = obstacles;
+        expect(bars.elements().map((bar) => bar.localName)).toEqual(['footer']);
+        expect(bars.rows()).toEqual([]);
+
+        fixture.componentInstance.bar.set(false);
+        fixture.detectChanges();
+        expect(bars.elements()).toEqual([]);
     });
 
     it('forgets it once it is gone, and the whole page with it', () => {
         fixture.componentInstance.bar.set(false);
         fixture.detectChanges();
-        expect(names()).toEqual(['play']);
+        expect(names()).toEqual(['card', 'play']);
 
         fixture.destroy();
         expect(obstacles.elements()).toEqual([]);

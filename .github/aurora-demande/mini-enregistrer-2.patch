@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/mini-player-keep-clear/mini-player-keep-clear.directive.ts b/libs/ui/components/src/lib/mini-player-keep-clear/mini-player-keep-clear.directive.ts
+index aaea245b4..d171cf6b1 100644
+--- a/libs/ui/components/src/lib/mini-player-keep-clear/mini-player-keep-clear.directive.ts
++++ b/libs/ui/components/src/lib/mini-player-keep-clear/mini-player-keep-clear.directive.ts
+@@ -39,7 +39,7 @@ export class MiniPlayerObstacles {
+      * a sheet, it would never hold still.
+      */
+     readonly bars: MiniPlayerMarks = {
+-        elements: () => this.markedAs('bar'),
++        elements: () => this.elements(),
+         rows: () => [],
+         watch: (changed) => this.watch(changed),
+     };

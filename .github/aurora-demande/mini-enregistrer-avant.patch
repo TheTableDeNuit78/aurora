@@ -1,0 +1,11 @@
+--- a/apps/web/src/app/settings/settings.component.html
++++ b/apps/web/src/app/settings/settings.component.html
+@@ -213,7 +213,7 @@
+         @if (!settingsForm.pristine && !showsTrial()) {
+             <footer
+                 class="unsaved-bar"
+-                appMiniPlayerKeepClear="bar"
++                appMiniPlayerKeepClear
+                 data-test-id="settings-unsaved-bar"
+             >
+                 <span class="unsaved-bar__dot" aria-hidden="true"></span>

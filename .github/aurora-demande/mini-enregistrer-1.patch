@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/portal-inline-player/mini-player-phone-place.ts b/libs/ui/playback/src/lib/portal-inline-player/mini-player-phone-place.ts
+index ec948820a..018bad9c6 100644
+--- a/libs/ui/playback/src/lib/portal-inline-player/mini-player-phone-place.ts
++++ b/libs/ui/playback/src/lib/portal-inline-player/mini-player-phone-place.ts
+@@ -39,7 +39,7 @@ export class MiniPhonePlace {
+             // Never under the finger: it settles clear of them (`move`). And
+             // a page that scrolls without a bar reads nothing.
+             const barred = this.raised || this.bars.elements().length > 0;
+-            if (barred && !this.held) {
++            if (barred) {
+                 this.put();
+             }
+         });
