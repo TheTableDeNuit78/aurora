@@ -901,6 +901,16 @@ test('@xtream @collections cold shared live playback records the selected favori
         .pop();
     if (!rawId) throw new Error('Missing playlist ID');
     const id = decodeURIComponent(rawId);
+    // Favoris reads there the formats the account said: left before it said
+    // them, the channel would be asked as a list, which this account refuses.
+    await expect
+        .poll(() =>
+            page.evaluate(
+                (id) => localStorage.getItem(`xtream-live-formats:v1:${id}`),
+                id
+            )
+        )
+        .toContain('["ts"]');
     await page.goto('/workspace/global-favorites');
     await page.evaluate((id) => {
         const played = {

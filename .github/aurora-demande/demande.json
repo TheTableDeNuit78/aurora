@@ -1,46 +1,65 @@
 {
- "source": "babfc4630b46151323d25b55af1eadac038b1222",
+ "source": "95daaca1eb8edd86575a8fbcc45fb7152fa05988",
  "lots": [
   "commit",
-  "portal-detail-shell.bar-mark.spec.ts",
-  "apres.json"
+  "fausses-photos.cjs",
+  "e2e-photos.json"
  ],
- "base": "07173c21f011c1f5de2eff3555e450500a483d3e",
+ "base": "cc89ccfa4042335ff3a86eb41e2b0bb76710f045",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/settings.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "captures": "apres",
-   "images": [
-    "OPTION-SUSPENDRE-REQUETES-F5-apres.png",
-    "OPTION-FORMAT-DU-FLUX-F5-apres.png",
-    "OPTION-TABLEAU-DE-BORD-F5-apres.png",
-    "IDEE-M3U-CACHE-REGLAGE-F5-apres.png"
-   ]
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts",
+   "e2e": "apps/web-e2e/src/aurora-captures.e2e.ts",
    "sorte": "web",
-   "telephone": false,
-   "captures": "apres",
-   "images": [
-    "OPTION-FORMAT-DU-FLUX-F5-TEL-apres.png",
-    "OPTION-TABLEAU-DE-BORD-F5-TEL-apres.png",
-    "IDEE-M3U-CACHE-REGLAGE-F5-TEL-apres.png"
-   ]
+   "telephone": false
   }
  ],
- "fausses": [],
+ "fausses": [
+  {
+   "id": "points-reviennent",
+   "e2e": "apps/web-e2e/src/aurora-captures.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "« ⋯ » revient dans la barre, M3U caché",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-captures.e2e.ts",
+    "de": 143,
+    "a": 160
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.bar-mark.spec.ts"
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-bar-tabs.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "photos-1",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-bar-tabs.spec.ts"
+    ],
+    "tombe": "while M3U is hidden (#3309), the bar unchanged",
+    "dit": "« ⋯ » garde « Playlists M3U » quand tout est caché"
+   }
+  ],
   "formes": [
-   "apps/electron-backend-e2e/src/settings.e2e.ts",
-   "apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts"
+   "apps/web-e2e/src/aurora-captures.e2e.ts-snapshots/accueil-chromium-win32.png",
+   "apps/web-e2e/src/aurora-captures.e2e.ts-snapshots/comptes-chromium-win32.png",
+   "apps/web-e2e/src/aurora-captures.e2e.ts-snapshots/direct-chromium-win32.png",
+   "apps/web-e2e/src/aurora-captures.e2e.ts-snapshots/favoris-chromium-win32.png",
+   "apps/web-e2e/src/aurora-captures.e2e.ts-snapshots/favoris-du-compte-chromium-win32.png",
+   "apps/web-e2e/src/aurora-captures.e2e.ts-snapshots/fiche-film-chromium-win32.png",
+   "apps/web-e2e/src/aurora-captures.e2e.ts-snapshots/fiche-serie-chromium-win32.png",
+   "apps/web-e2e/src/aurora-captures.e2e.ts-snapshots/film-categorie-chromium-win32.png",
+   "apps/web-e2e/src/aurora-captures.e2e.ts-snapshots/films-chromium-win32.png",
+   "apps/web-e2e/src/aurora-captures.e2e.ts-snapshots/historique-chromium-win32.png",
+   "apps/web-e2e/src/aurora-captures.e2e.ts-snapshots/historique-du-compte-chromium-win32.png",
+   "apps/web-e2e/src/aurora-captures.e2e.ts-snapshots/reglages-apparence-chromium-win32.png",
+   "apps/web-e2e/src/aurora-captures.e2e.ts-snapshots/reglages-chromium-win32.png",
+   "apps/web-e2e/src/aurora-captures.e2e.ts-snapshots/serie-categorie-chromium-win32.png",
+   "apps/web-e2e/src/aurora-captures.e2e.ts-snapshots/series-chromium-win32.png",
+   "apps/web-e2e/src/aurora-captures.e2e.ts-snapshots/telechargements-chromium-win32.png",
+   "apps/web-e2e/src/aurora-captures.e2e.ts-snapshots/telechargements-du-compte-chromium-win32.png"
   ]
  }
 }

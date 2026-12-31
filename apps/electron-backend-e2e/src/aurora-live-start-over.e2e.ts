@@ -223,7 +223,7 @@ test.describe('Aurora: Direct replays the programme on air (idea 17)', () => {
                     ),
                 });
                 const archive = page.waitForRequest((sent) =>
-                    sent.url().includes('/timeshift/debut/debut/')
+                    sent.url().includes('/timeshift/ts.debut/debut/')
                 );
                 await guideStartOver.click();
                 await archive;
@@ -297,7 +297,7 @@ test.describe('Aurora: Direct replays the programme on air (idea 17)', () => {
                 // It replays out of the archive; the button goes, the focus
                 // stays in the sheet, on « Fermer le guide ».
                 const archive = page.waitForRequest((sent) =>
-                    sent.url().includes('/timeshift/debut/debut/')
+                    sent.url().includes('/timeshift/ts.debut/debut/')
                 );
                 await guideStartOver.click();
                 await archive;

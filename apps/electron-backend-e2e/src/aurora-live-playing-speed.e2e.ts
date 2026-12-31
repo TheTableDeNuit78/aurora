@@ -96,7 +96,7 @@ async function startPlayablePortal() {
                 hostname: upstream.hostname,
                 method: request.method,
                 path: (request.url ?? '/').replace(
-                    '/user1/pass1/',
+                    '/ts.user1/pass1/',
                     '/debut/debut/'
                 ),
                 port: upstream.port,

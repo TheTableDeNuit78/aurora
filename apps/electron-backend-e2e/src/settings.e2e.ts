@@ -80,42 +80,6 @@ test.describe('Electron Settings', () => {
             await selectSettingsOption(page, 'select-language', 'fr');
             await saveSettings(page);
             await expect(downloadsTab).toContainText('Téléchargements');
-            // For one run only: the settings that left, the hidden M3U.
-            const picture = async (name: string, row?: string) => {
-                if (row) {
-                    const last = page.locator(row).last();
-                    await expect(last).toBeVisible({ timeout: 30_000 });
-                    await last.evaluate((e) =>
-                        e.scrollIntoView({
-                            block: 'center',
-                            behavior: 'instant',
-                        })
-                    );
-                }
-                await page.mouse.move(0, 0);
-                const { CAPTURE_DIR: dir, CAPTURE_TAG: tag } = process.env;
-                await page.screenshot({
-                    path: `${dir}/${name}-${tag}.png`,
-                    animations: 'disabled',
-                });
-            };
-            await page.setViewportSize({ width: 1600, height: 900 });
-            await picture(
-                'OPTION-SUSPENDRE-REQUETES-F5',
-                '[data-setting-id="wait-during-games"]'
-            );
-            await openSettingsSection(page, 'playback');
-            await picture('OPTION-FORMAT-DU-FLUX-F5', '.settings-section');
-            await openSettingsSection(page, 'dashboard');
-            await picture(
-                'OPTION-TABLEAU-DE-BORD-F5',
-                '[data-setting-id="dashboard-hero"]'
-            );
-            await goToDashboard(page);
-            await picture(
-                'IDEE-M3U-CACHE-REGLAGE-F5',
-                '[data-test-id="welcome-account"]'
-            );
             // The base still names the renderer's directory, deep in a route.
             expect(await page.evaluate(() => document.baseURI)).toMatch(
                 /\/dist\/apps\/web\/$/
