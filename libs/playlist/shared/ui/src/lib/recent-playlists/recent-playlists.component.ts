@@ -91,7 +91,6 @@ export class RecentPlaylistsComponent {
     private readonly activity = inject(SourceActivityService);
 
     readonly searchQueryInput = input<string>('');
-    readonly playlistClicked = output<string>();
     readonly addPlaylistClicked = output<PlaylistType | undefined>();
 
     readonly allPlaylistsLoaded = this.store.selectSignal(
@@ -208,7 +207,6 @@ export class RecentPlaylistsComponent {
                 'playlists',
                 playlist._id,
             ]);
-            this.playlistClicked.emit(playlist._id);
         }
     }
 

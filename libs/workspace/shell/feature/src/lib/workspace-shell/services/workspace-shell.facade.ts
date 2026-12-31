@@ -4,6 +4,7 @@ import {
     DownloadsService,
     RuntimeCapabilitiesService,
 } from '@iptvnator/services';
+import { phoneApp } from '@iptvnator/shared/interfaces';
 import { WorkspaceShellHeaderService } from './workspace-shell-header.service';
 import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
 import { WorkspaceShellSearchService } from './workspace-shell-search.service';
@@ -25,12 +26,10 @@ export class WorkspaceShellFacade {
     // commands having its door in the app; ⌘P opened the account switcher of
     // « ⋯ », gone with it (Hugo, 29 Nov 2026 at 20:42, C215 a).
 
-    readonly playlists = this.routeState.playlists;
     readonly hasNoPlaylists = this.routeState.hasNoPlaylists;
     /** What the bar's field shows: on Films and Series, its own (C61 1 B). */
     readonly searchQuery = this.search.barQuery;
     readonly currentUrl = this.routeState.currentUrl;
-    readonly showDashboard = this.routeState.showDashboard;
     readonly currentContext = this.routeState.currentContext;
     readonly currentSection = this.routeState.currentSection;
     readonly isDashboardRoute = this.routeState.isDashboardRoute;
@@ -47,8 +46,16 @@ export class WorkspaceShellFacade {
     );
     readonly showXtreamImportOverlay =
         this.xtreamImport.showAuroraLoadingScreen;
-    /** The account at work, in the bar (idea 111). */
-    readonly workRing = this.xtreamImport.workRing;
+    /**
+     * The account at work, in the bar (idea 111). In the phone app, silent
+     * while « Rafraîchir » turns: one sign, never two (Hugo, 30 Dec 2026 at
+     * 15:09: « soit l'un soit l'autre quoi faut pas faire les 2 »).
+     */
+    readonly workRing = computed(() =>
+        phoneApp() !== null && this.header.isRefreshingPlaylist()
+            ? null
+            : this.xtreamImport.workRing()
+    );
     readonly searchCapability = this.search.searchCapability;
     readonly canUseSearch = this.search.canUseSearch;
     readonly searchPlaceholder = this.search.searchPlaceholder;
@@ -75,10 +82,6 @@ export class WorkspaceShellFacade {
 
     onSearchEnter(value: string): void {
         this.search.onSearchEnter(value);
-    }
-
-    openAddPlaylistDialog(): void {
-        this.header.openAddPlaylistDialog();
     }
 
     openLoadingScreen(): void {

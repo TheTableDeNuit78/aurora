@@ -11,7 +11,6 @@ import {
     selectActivePlaylist,
     selectChannels,
     selectChannelsLoading,
-    selectCurrentEpgProgram,
 } from '@iptvnator/m3u-state';
 import { EpgService } from '@iptvnator/epg/data-access';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
@@ -99,8 +98,6 @@ describe('VideoPlayerComponent fullscreen channel panel + zapping', () => {
                     return channels$.asObservable();
                 case selectActive:
                     return activeChannel$.asObservable();
-                case selectCurrentEpgProgram:
-                    return of(null);
                 default:
                     return of(null);
             }
@@ -671,6 +668,14 @@ describe('VideoPlayerComponent fullscreen channel panel + zapping', () => {
 
         it('plays the channel after or before the playing one, looping at both ends', () => {
             expect(component.canZap()).toBe(true);
+            // 4.25: named to a finger that slides, before it lifts.
+            expect(component.zapTarget('next')).toEqual({
+                name: nextChannel.name,
+            });
+            expect(component.zapTarget('previous')).toEqual({
+                name: 'Third TV',
+            });
+            expect(storeMock.dispatch).not.toHaveBeenCalled();
             expect(component.zapChannel('next')).toBe(true);
             expect(storeMock.dispatch).toHaveBeenLastCalledWith(
                 setActiveChannelDispatch(nextChannel)
@@ -719,6 +724,7 @@ describe('VideoPlayerComponent fullscreen channel panel + zapping', () => {
             arrange();
 
             expect(component.canZap()).toBe(false);
+            expect(component.zapTarget('next')).toBeNull();
             expect(component.zapChannel('next')).toBe(false);
             expect(component.zapChannel('previous')).toBe(false);
             expect(storeMock.dispatch).not.toHaveBeenCalled();

@@ -263,13 +263,14 @@ test('@tmdb-match persists a manual series match, restores provider metadata and
     await dialog.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(dialog).toBeHidden();
     await expect(page.getByText(providerPlot, { exact: true })).toBeVisible();
+    // Only the dated trace his other devices follow (the mobile app, 5.1).
     expect(
         await page.evaluate(() =>
-            Object.keys(localStorage).filter((key) =>
-                key.startsWith('iptvnator:tmdb-match:')
-            )
+            Object.keys(localStorage)
+                .filter((key) => key.startsWith('iptvnator:tmdb-match:'))
+                .map((key) => JSON.parse(localStorage.getItem(key) ?? 'null'))
         )
-    ).toEqual([]);
+    ).toEqual([{ mode: 'automatic', at: expect.any(Number) }]);
 
     searchFails = true;
     await open();

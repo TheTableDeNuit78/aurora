@@ -14,7 +14,6 @@
             [posterAlternates]="posterAlternates()"
             [backdropUrl]="backdropUrl()"
             [progress]="progress()"
-            [trailerBackdropUrl]="trailerBackdropUrl()"
             [contentKey]="contentKey()"
             [isLoading]="isLoading()"
             [pending]="pending()"
@@ -25,13 +24,6 @@
                 @if (titleSuffixTemplate(); as suffix) {
                     <ng-container
                         [ngTemplateOutlet]="suffix.templateRef"
-                    ></ng-container>
-                }
-            </ng-container>
-            <ng-container hero-title-after>
-                @if (titleAfterTemplate(); as after) {
-                    <ng-container
-                        [ngTemplateOutlet]="after.templateRef"
                     ></ng-container>
                 }
             </ng-container>

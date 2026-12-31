@@ -1,6 +1,7 @@
 /** The player's trial on a simulated phone: each sound the phone lacks, the 3-byte lengths, a live channel,
- * a picture it lacks, a film with a hole in its file, the phone turned, a channel cut, a decoder slow to close, the shortcut of the icon, a link
- * copied from the page, and that page still there afterwards.
+ * a picture it lacks, a film with a hole in its file, a provider silent for a while, the screen left then found again, a decoder that holds
+ * still, the phone turned, a channel cut, a decoder slow to close, the shortcut of the icon, a link copied from the page, and that page still
+ * there afterwards.
  * Requires the installed app, a phone that gives root (a google_apis image: the screen is not exported) and ffmpeg-static.
  * ANDROID_HOME=/path/to/sdk node mobile-shell/tests/android-decodertest.mjs emulator-5554
  * SHOTS=/a/folder keeps an image of the screen.
@@ -52,6 +53,18 @@ const SIZE = { width: 320, height: 180 };
 const WIDE = { width: 480, height: 200 };
 /** Longer than all that is done to it once the phone lies, a jump of 30 s with it. */
 const LONG = 90;
+/** Less than the 8 s Media3 waits for an answer before it asks again; more than what it has to play by then. */
+const HUSH_MS = 7000;
+/** A provider that says nothing for a while, 2 s of film sent. */
+const HUSHED = {
+    ...{ name: 'hushed.mkv', codec: ['ac3'], by: ['PHONE', 'OURS'] },
+    ...{ seconds: 30, hushAt: 0.07 },
+};
+/** Longer than what checkStill does to it. */
+const STILL = {
+    ...{ name: 'dts.mkv', codec: ['dca', '-strict', '-2'], by: ['OURS'] },
+    seconds: 20,
+};
 const drawn = ({ width, height }) => [
     ...['-f', 'lavfi', '-i', `testsrc2=s=${width}x${height}:r=${FPS}`],
 ];
@@ -72,16 +85,18 @@ const CASES = [
         ...{ name: 'eac3.mkv', codec: ['eac3'], by: ['PHONE', 'OURS'] },
         ...{ size: WIDE, seconds: LONG },
     },
-    { name: 'dts.mkv', codec: ['dca', '-strict', '-2'], by: ['OURS'] },
+    STILL,
     { name: 'truehd.mkv', codec: ['truehd', '-strict', '-2'], by: ['OURS'] },
     { name: 'tenbits.mkv', codec: ['ac3'], unread: 'video/avc' },
     {
         ...{ name: 'hole.mkv', codec: ['ac3'], by: ['PHONE', 'OURS'] },
         ...{ seconds: 30, hole: { from: 0.2, to: 0.5 } },
     },
+    HUSHED,
     { name: 'nal3.mkv', silent: true },
     { name: 'live.ts', live: true, by: ['PHONE'] },
     { name: 'live-unmarked.ts', live: true, unmarked: true, by: ['PHONE'] },
+    { name: 'live-joined.ts', live: true, joined: true, by: ['PHONE'] },
 ];
 
 const folder = mkdtempSync(join(tmpdir(), 'decodertest-'));
@@ -156,10 +171,17 @@ function withoutMarks() {
     });
 }
 
-function serveChannel(res, { unmarked }) {
+/** Joined on its way: the one picture made to start from (an IDR) has gone by, and some channels never send another. */
+const onItsWay = [
+    ...['-bf', '2', '-x264-params', 'open-gop=1'],
+    ...['-bsf:v', 'filter_units=remove_types=5'],
+];
+
+function serveChannel(res, { unmarked, joined }) {
     const channel = spawn(ffmpeg, [
         ...['-hide_banner', '-loglevel', 'error'],
         ...['-re', ...picture, '-re', ...sound, ...h264],
+        ...(joined ? onItsWay : []),
         ...['-c:a', 'aac', '-f', 'mpegts', 'pipe:1'],
     ]);
     open.add(res);
@@ -172,7 +194,7 @@ function serveChannel(res, { unmarked }) {
 }
 
 /** As a provider does: whole, or from where it is asked. */
-function serveFilm(req, res, name) {
+function serveFilm(req, res, { name, hushAt = 0 }) {
     const file = join(folder, name);
     const { size } = statSync(file);
     const from = Number(
@@ -186,7 +208,15 @@ function serveFilm(req, res, name) {
             'Content-Range': `bytes ${from}-${size - 1}/${size}`,
         }),
     });
-    createReadStream(file, { start: from }).pipe(res);
+    const hush = Math.round(hushAt * size);
+    if (from >= hush) return createReadStream(file, { start: from }).pipe(res);
+    const before = { start: from, end: hush - 1 };
+    createReadStream(file, before).pipe(res, { end: false });
+    const after = setTimeout(
+        () => createReadStream(file, { start: hush }).pipe(res),
+        HUSH_MS
+    );
+    return res.on('close', () => clearTimeout(after));
 }
 
 const server = createServer((req, res) => {
@@ -194,7 +224,7 @@ const server = createServer((req, res) => {
     const known = CASES.find((one) => one.name === name);
     if (!known || cut) res.writeHead(404).end();
     else if (known.live) serveChannel(res, known);
-    else serveFilm(req, res, name);
+    else serveFilm(req, res, known);
 });
 
 /** The last thing the screen said of itself (Trial.log), once a second. */
@@ -242,23 +272,103 @@ async function played(one) {
     return seen;
 }
 
-/** The film goes on after the hole, its picture too. */
+/** What the screen says of itself once it is `right`; it throws when it never is. */
+async function says(right, what) {
+    let seen;
+    for (let tries = 0; tries < 25; tries++) {
+        await wait(1000);
+        seen = await said();
+        assert.ok(!seen?.error, JSON.stringify(seen));
+        if (seen && right(seen)) return seen;
+    }
+    assert.fail(`${what}: ${JSON.stringify(seen)}`);
+}
+
+/** The film goes on after the hole, its picture too, and the hole is told: where, and how far it leads. */
 async function checkHole({ seconds, hole }) {
-    const reached = async (position) => {
-        let seen;
-        for (let tries = 0; tries < 25; tries++) {
-            await wait(1000);
-            seen = await said();
-            assert.ok(!seen.error, JSON.stringify(seen));
-            if (seen.position >= position) return seen;
-        }
-        assert.fail(`never past the hole: ${JSON.stringify(seen)}`);
-    };
+    const reached = (position) =>
+        says((seen) => seen.position >= position, 'never past the hole');
     const end = 1000 * hole.to * seconds;
     const before = await reached(end + 1000);
     const after = await reached(end + 5000);
     const drawn = after.shown - before.shown;
     assert.ok(drawn >= FPS, `${drawn} pictures after the hole`);
+    const start = 1000 * hole.from * seconds;
+    const told = after.skips.find(
+        ({ kind, at, until }) =>
+            ['LEAP', 'EMPTY'].includes(kind) &&
+            Math.abs(at - start) <= 2500 &&
+            until - at >= 5000
+    );
+    assert.ok(told, `the hole is not told: ${JSON.stringify(after.skips)}`);
+    return after;
+}
+
+const network = ({ skips }) => skips.find(({ kind }) => kind === 'NETWORK');
+
+/**
+ * The network's wait is told where it was. The screen left then found again, the same line is there and the return is
+ * no move (Dragon Ball Z, #406); the app closed, the screen opened without a film still tells it.
+ */
+async function checkHushed({ name }) {
+    const waited = (seen) => network(seen) && seen.playing;
+    const before = await says(waited, 'the network is not told');
+    const { at, lasts } = network(before);
+    assert.ok(at >= 500 && at <= 5000, `it waited at ${at} ms`);
+    assert.ok(lasts >= 1000 && lasts <= HUSH_MS, `it waited ${lasts} ms`);
+    await shoot('95 essai du lecteur, ce qui a sauté.png');
+
+    await adb('shell', 'input', 'keyevent', 'SLEEP');
+    await wait(1500);
+    await adb('shell', 'input', 'keyevent', 'WAKEUP');
+    await adb('shell', 'wm', 'dismiss-keyguard');
+    const after = await says(
+        ({ left, shown, playing }) =>
+            left >= 1 && playing && shown > before.shown,
+        'the return did not go on with the same trial'
+    );
+    assert.deepEqual(network(after), network(before));
+    assert.equal(after.jumps, 0, 'a return is no move');
+    assert.ok(after.skips.some(({ kind }) => kind === 'RETURN'));
+
+    await adb('shell', 'input', 'keyevent', 'HOME');
+    await wait(1500);
+    await adb('shell', 'am', 'force-stop', APP);
+    await adb('shell', 'am', 'start', '-W', '-n', SCREEN);
+    const told = await onScreen('text="Avant');
+    assert.ok(told.includes(name), told);
+    assert.match(told, /réseau : \d,\d.s d’attente/, told);
+    await shoot('96 essai du lecteur, les films d’avant.png');
+    return after;
+}
+
+/** The phone's decoders. */
+async function decoders() {
+    const all = await adb('shell', 'ps', '-A', '-o', 'PID,NAME');
+    const found = all
+        .split('\n')
+        .filter((line) => /swcodec|media\.c2|media\.codec/.test(line))
+        .map((line) => line.trim().split(/\s+/)[0]);
+    assert.ok(found.length, `no decoder of the phone in: ${all}`);
+    return found;
+}
+
+/** The chip holds still for a while: its picture stayed, and the line says so, not the network. */
+async function checkStill(seen) {
+    const chip = await decoders();
+    await adb('shell', 'kill', '-STOP', ...chip);
+    try {
+        await wait(1500);
+    } finally {
+        await adb('shell', 'kill', '-CONT', ...chip);
+    }
+    const stayed = ({ kind, lasts }) => kind === 'PICTURE' && lasts >= 1000;
+    const after = await says(
+        ({ skips }) => skips.some(stayed),
+        'the picture that stayed is not told'
+    );
+    assert.ok(!network(after), JSON.stringify(after.skips));
+    assert.ok(after.shown > seen.shown, 'no picture any more');
     return after;
 }
 
@@ -385,11 +495,13 @@ const checkTurned = ({ size }) =>
 /** A channel cut while the phone lies: its last picture gives way to the words that say why. */
 const checkCut = (port) =>
     turning(async (turn) => {
-        await turn(1);
         await check(
             CASES.find((one) => one.name === 'live.ts'),
             port
         );
+        // Asked before the channel shows, Android's own bar can put the phone back upright.
+        await until(upright, 'a channel, upright');
+        await turn(1);
         await until(alone, 'a channel, lying');
         cut = true;
         try {
@@ -434,18 +546,13 @@ async function checkSlowDecoder(port) {
         port
     );
     const before = await running();
-    const all = await adb('shell', 'ps', '-A', '-o', 'PID,NAME');
-    const decoders = all
-        .split('\n')
-        .filter((line) => /swcodec|media\.c2|media\.codec/.test(line))
-        .map((line) => line.trim().split(/\s+/)[0]);
-    assert.ok(decoders.length, `no decoder of the phone in: ${all}`);
-    await adb('shell', 'kill', '-STOP', ...decoders);
+    const chip = await decoders();
+    await adb('shell', 'kill', '-STOP', ...chip);
     try {
         await adb('shell', 'input', 'keyevent', 'BACK');
         await wait(3000);
     } finally {
-        await adb('shell', 'kill', '-CONT', ...decoders);
+        await adb('shell', 'kill', '-CONT', ...chip);
     }
     assert.equal(await running(), before, 'the app stopped after Back');
     const closing = await written('main', 'ExoPlayerImpl', 'Release ');
@@ -463,8 +570,8 @@ async function checkShortcut() {
     assert.match(known, /id=player_trial\b/, known);
 }
 
-/** uiautomator reads a still screen only, and writes nothing otherwise: asked again. */
-async function tap(label) {
+/** The part of the screen that has it. uiautomator reads a still screen only, and writes nothing otherwise: asked again. */
+async function onScreen(what) {
     const file = '/sdcard/decodertest.xml';
     let seen = '';
     let node;
@@ -475,10 +582,15 @@ async function tap(label) {
             `rm -f ${file}; uiautomator dump --compressed ${file} 2>&1; cat ${file} 2>&1`
         ).catch((error) => error.message);
         node = (seen.match(/<node\b[^>]+>/g) ?? []).find((one) =>
-            one.includes(`text="${label}"`)
+            one.includes(what)
         );
     }
-    assert.ok(node, `« ${label} » is not on the screen: ${seen}`);
+    assert.ok(node, `« ${what} » is not on the screen: ${seen}`);
+    return node;
+}
+
+async function tap(label) {
+    const node = await onScreen(`text="${label}"`);
     const bounds = /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(node);
     const [, left, top, right, bottom] = bounds.map(Number);
     await adb(
@@ -571,8 +683,25 @@ async function shoot(name) {
     writeFileSync(join(process.env.SHOTS, name), stdout);
 }
 
+/** A phone sold with Android 17 (its maker's part is from April 2026). */
+const BORN_WITH_17 = 202604;
+/**
+ * To an app made for Android 17, a phone sold with it gives a new shared memory, and the simulated one forbids that
+ * memory to its own decoder (« avc: denied … tclass=memfd_file », its `mediacodec`): no film plays. The A55 was sold
+ * with Android 14 and keeps the older memory, which Google leaves open there (system/sepolicy, private/compat). So that
+ * simulated phone alone has its security off, while these films play.
+ */
+async function lowerSecurity() {
+    const maker = Number(await adb('shell', 'getprop', 'ro.vendor.api_level'));
+    if (maker < BORN_WITH_17) return false;
+    await adb('shell', 'setenforce', '0');
+    console.log(`SEEN security ${await adb('shell', 'getenforce')}, ${maker}`);
+    return true;
+}
+
 let failed = 0;
 let port;
+let lowered = false;
 try {
     await makeFilms();
     server.listen(0, '127.0.0.1');
@@ -581,6 +710,7 @@ try {
     await adb('root');
     await wait(1500);
     await adb('wait-for-device');
+    lowered = await lowerSecurity();
     port = await adb('reverse', 'tcp:0', `tcp:${server.address().port}`);
     // Otherwise Android explains the whole screen, over the picture, the first time.
     await adb(
@@ -597,7 +727,11 @@ try {
         one.name,
         async () => {
             const seen = await check(one, port);
-            if (one.name === 'dts.mkv') await shoot('90 essai du lecteur.png');
+            if (one === STILL) {
+                await shoot('90 essai du lecteur.png');
+                return checkStill(seen);
+            }
+            if (one === HUSHED) return checkHushed(one);
             if (one.size) await checkTurned(one);
             if (one.live) await checkBack();
             if (one.hole) return checkHole(one);
@@ -621,8 +755,10 @@ try {
         }
     }
 } finally {
-    await adb('shell', 'am', 'force-stop', APP).catch(() => {});
-    if (port) await adb('reverse', '--remove', `tcp:${port}`).catch(() => {});
+    if (lowered) await adb('shell', 'setenforce', '1').catch(() => undefined);
+    await adb('shell', 'am', 'force-stop', APP).catch(() => undefined);
+    if (port)
+        await adb('reverse', '--remove', `tcp:${port}`).catch(() => undefined);
     server.closeAllConnections();
     server.close();
     rmSync(folder, { recursive: true, force: true });

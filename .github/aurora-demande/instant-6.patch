@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-take-now.ts b/apps/web/src/app/phone-firebase/phone-take-now.ts
+index 5d6d79336..d5b9d7905 100644
+--- a/apps/web/src/app/phone-firebase/phone-take-now.ts
++++ b/apps/web/src/app/phone-firebase/phone-take-now.ts
+@@ -98,7 +98,7 @@ export async function takeNow(
+         keepPhoneMemory(localStorage, uid, { ...memory, accounts: seen });
+     // The open pages show it at once, as on the PC (`firebase-applied-refresh`).
+     announceHostedMirrorWatched(changed);
+-    if (left.size > 0 || news.partly) return false;
++    if (left.size > 0) return false;
+     news.taken();
+     return true;
+ }

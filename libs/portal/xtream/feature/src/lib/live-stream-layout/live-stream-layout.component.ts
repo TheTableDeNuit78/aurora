@@ -106,6 +106,7 @@ import {
     PLAYER_START_ROUND,
     type PlayerChannelZapDirection,
     type PlayerChannelZapHost,
+    type PlayerChannelZapTarget,
     type PlayerLiveVersionsHost,
     playerPhoneMedia,
     WebPlayerViewComponent,
@@ -450,9 +451,8 @@ export class LiveStreamLayoutComponent
         read: ElementRef<HTMLElement>,
     });
     /**
-     * The programme on air at the page's clock: the store's own
-     * `currentEpgItem` keeps the one that has ended until the guide is read
-     * again, and the panel's header went on naming it
+     * The programme on air at the page's clock: kept from the last read of
+     * the guide, the one that has ended stayed named in the panel's header
      * (DEFAUT-PANNEAU-EMISSION-FINIE-F2).
      */
     private readonly programmeOnAir = computed(() =>
@@ -1958,9 +1958,11 @@ export class LiveStreamLayoutComponent
      * replay (the keys
      * keep their 15 s there, as in films and series), with fewer than two
      * channels, or none playing in the list: the key then does what it did.
+     * `quick`: ⌫ goes back to the channel he watched, not to one walked past.
      */
-    zapChannel(direction: PlayerChannelZapDirection): boolean {
+    zapChannel(direction: PlayerChannelZapDirection, quick = false): boolean {
         if (!this.canZap()) return false;
+        this.channelRecall.zapping(quick);
         return this.handleRemoteChannelChange(
             direction === 'next' ? 'down' : 'up'
         );
@@ -1969,15 +1971,35 @@ export class LiveStreamLayoutComponent
     /** `zapChannel` has a channel to tune (idea 2). */
     canZap(): boolean {
         if (this.activePlayback()?.isLive === false) return false;
-        const channels = this.channelNavigation.remoteChannels();
         return (
-            channels.length > 1 &&
-            !!getAdjacentChannelItem(
-                channels,
-                this.selectedLiveItem()?.xtream_id,
-                'down',
-                (item) => item.xtream_id
-            )
+            this.channelNavigation.remoteChannels().length > 1 &&
+            !!this.channelBeside('down')
+        );
+    }
+
+    /** The channel `zapChannel` would tune, and what is on there (4.25). */
+    zapTarget(
+        direction: PlayerChannelZapDirection
+    ): PlayerChannelZapTarget | null {
+        const item = this.canZap()
+            ? this.channelBeside(direction === 'next' ? 'down' : 'up')
+            : null;
+        return item
+            ? {
+                  name: channelNameWithoutFrames(item.title ?? item.name ?? ''),
+                  programme: this.liveTileEpg.onAir({ ...item }),
+              }
+            : null;
+    }
+
+    private channelBeside(
+        direction: 'up' | 'down'
+    ): XtreamLiveChannelItem | null {
+        return getAdjacentChannelItem(
+            this.channelNavigation.remoteChannels(),
+            this.selectedLiveItem()?.xtream_id,
+            direction,
+            (item) => item.xtream_id
         );
     }
 
@@ -1988,13 +2010,7 @@ export class LiveStreamLayoutComponent
             return false;
         }
 
-        const channels = this.getVisibleChannels();
-        const nextItem = getAdjacentChannelItem(
-            channels,
-            activeItem.xtream_id,
-            direction,
-            (item) => item.xtream_id
-        );
+        const nextItem = this.channelBeside(direction);
 
         if (!nextItem) return false;
         if (
@@ -2017,10 +2033,6 @@ export class LiveStreamLayoutComponent
 
     private getAllLiveStreams(): XtreamLiveChannelItem[] {
         return this.xtreamStore.liveStreams() as unknown as XtreamLiveChannelItem[];
-    }
-
-    private getVisibleChannels(): XtreamLiveChannelItem[] {
-        return [...this.channelNavigation.remoteChannels()];
     }
 
     /**

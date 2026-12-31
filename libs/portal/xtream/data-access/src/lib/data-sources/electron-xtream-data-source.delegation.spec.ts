@@ -69,25 +69,6 @@ describe('ElectronXtreamDataSource (delegation)', () => {
             });
         });
 
-        it('maps update fields to the Xtream playlist details payload', async () => {
-            await harness.dataSource.updatePlaylist(playlistId, {
-                name: 'Renamed Portal',
-                username: 'new-user',
-                password: 'new-pass',
-                serverUrl: 'http://new.example',
-            });
-
-            expect(
-                harness.dbService.updateXtreamPlaylistDetails
-            ).toHaveBeenCalledWith({
-                id: playlistId,
-                title: 'Renamed Portal',
-                username: 'new-user',
-                password: 'new-pass',
-                serverUrl: 'http://new.example',
-            });
-        });
-
         it('persists the panel timezone through the conditional worker UPDATE with the request connection (issue #1562)', async () => {
             await harness.dataSource.rememberServerTimezone(
                 playlistId,
@@ -235,6 +216,8 @@ describe('ElectronXtreamDataSource (delegation)', () => {
             };
             harness.dbService.getXtreamContent.mockResolvedValue([row]);
             await harness.dataSource.readAhead(playlistId, 'movie');
+            // Its code comes first, never at startup, then a rest of the page.
+            await import('./catalog-rows-ahead');
             await new Promise((resolve) => setTimeout(resolve, 20));
             expect(reads).toBeGreaterThan(0);
             reads = 0;

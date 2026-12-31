@@ -19,6 +19,7 @@ import {
     CURRENT_A_ID,
     MOVIE_A,
     MOVIE_B,
+    FREE_PLACE_STUB,
     PROBE_OK,
     createDeferred,
     resolveWith,
@@ -62,7 +63,6 @@ describe('VodMultiSourceHostService — session lifecycle', () => {
     ): Promise<void> {
         discovery.discover.mockResolvedValue({
             sources,
-            matchKind: 'title-year',
         });
         await service.load(target);
     }
@@ -80,7 +80,6 @@ describe('VodMultiSourceHostService — session lifecycle', () => {
         discovery.isAvailable = true;
         discovery.discover.mockResolvedValue({
             sources: [],
-            matchKind: 'title-year',
         });
         resolver.resolve.mockImplementation(resolveWith());
         pins.get.mockResolvedValue(null);
@@ -95,6 +94,7 @@ describe('VodMultiSourceHostService — session lifecycle', () => {
                 { provide: VodSourceResolverService, useValue: resolver },
                 { provide: VodSourcePinService, useValue: pins },
                 { provide: StreamProbeService, useValue: probes },
+                FREE_PLACE_STUB,
                 { provide: SettingsStore, useValue: { vodAutoFailover } },
             ],
         });
@@ -180,7 +180,7 @@ describe('VodMultiSourceHostService — session lifecycle', () => {
         movie.set({ ...MOVIE_A, categoryName: 'EN | Netflix' });
         await flushEffects();
 
-        first.resolve({ sources: [], matchKind: 'title-year' });
+        first.resolve({ sources: [] });
         await flushEffects();
 
         expect(rowFor(CURRENT_A_ID)?.categoryLanguage).toBe('EN');
@@ -272,7 +272,7 @@ describe('VodMultiSourceHostService — session lifecycle', () => {
         }
 
         const loadB = loadMovie([ALT_THREE], MOVIE_B);
-        first.resolve({ sources: [ALT_TWO], matchKind: 'title-year' });
+        first.resolve({ sources: [ALT_TWO] });
         await loadA;
         await loadB;
 

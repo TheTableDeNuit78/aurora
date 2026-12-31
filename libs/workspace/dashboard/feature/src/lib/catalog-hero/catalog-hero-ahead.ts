@@ -11,6 +11,7 @@ import { PicturesKept } from '@iptvnator/ui/components';
 import { DashboardDataService } from '@iptvnator/workspace/dashboard/data-access';
 import { DASHBOARD_HERO_SCREEN_PIXELS } from '../rails/dashboard-hero-image-decoder';
 import { DashboardHeroShownTitles } from '../rails/dashboard-hero-sources';
+import { DashboardHeroStills } from '../rails/dashboard-hero-still';
 import { DashboardHeroTmdbService } from '../rails/dashboard-hero-tmdb.service';
 import { dashboardHeroWideImages } from '../rails/dashboard-hero-wide-images';
 import { CatalogHeroKept } from './catalog-hero-kept';
@@ -23,12 +24,24 @@ import {
 /** Titles looked at to find five with a wide image: past them, the click's. */
 const LOOKED_AT = 12;
 
+/** A film or a channel is there; the player drawn ahead (`player-rehearsal.ts`) is none. */
+export function playerOnThePage(page: Document): boolean {
+    return Array.from(page.querySelectorAll('video')).some(
+        (video) => !video.closest('[data-rehearsal]')
+    );
+}
+
 /**
  * Films' and Series' showcase made ready before their tab is clicked
  * (5-FILMS-VITRINE-PRETE-AVANT-LE-CLIC-F8). Asked for by the click, its five
  * titles, then TMDB's answers, then their wide images came one after the
  * other: the top of the page went on changing for half a second (577 and
  * 562 ms, 24 Dec 2026).
+ *
+ * The first one is drawn too, as a visit leaves it for the next
+ * (`DashboardHeroStills`): loaded only, it was decoded by the first click,
+ * and the title waited for it (95 to 163 ms, 30 Dec 2026,
+ * 5-FILMS-1ER-CLIC-PROFIL-NEUF-F7).
  *
  * The page's own reads keep the last word: this one only fills what they
  * start from (`CatalogHeroKept`, TMDB's answers, the pictures loaded).
@@ -42,6 +55,7 @@ export class CatalogHeroAhead {
     private readonly shown = inject(DashboardHeroShownTitles);
     private readonly hiddenTitles = inject(XtreamHiddenTitlesService);
     private readonly pictures = inject(PicturesKept);
+    private readonly stills = inject(DashboardHeroStills);
     private readonly screenPixels = inject(DASHBOARD_HERO_SCREEN_PIXELS);
     private readonly document = inject(DOCUMENT);
     /** The database's revision each page's titles were read on. */
@@ -78,8 +92,12 @@ export class CatalogHeroAhead {
             if (!url) continue;
             places += 1;
             // What plays needs the line more than a page not opened yet.
-            if (resting() && !this.document.querySelector('video')) {
+            if (resting() && !playerOnThePage(this.document)) {
                 await this.load(contentType, url);
+                // One that did not load is not asked for a second time.
+                if (places === 1 && this.pictures.of(contentType).has(url)) {
+                    this.stills.keep(url);
+                }
             }
         }
     }
@@ -109,7 +127,7 @@ export class CatalogHeroAhead {
         return titles;
     }
 
-    /** Loaded, not decoded: a decode here would take from the page shown. */
+    /** Loaded, not decoded here: that would take from the page shown. */
     private load(screen: string, url: string): Promise<void> {
         const pictures = this.pictures.of(screen);
         if (pictures.has(url)) return Promise.resolve();

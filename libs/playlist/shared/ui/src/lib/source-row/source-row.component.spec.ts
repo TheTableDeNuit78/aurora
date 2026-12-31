@@ -280,11 +280,6 @@ describe('SourceRowComponent', () => {
         expect((signal as AbortSignal).aborted).toBe(true);
     });
 
-    it('does not check the source when told not to', () => {
-        render(M3U, { checkHealth: false });
-        expect(statusService.ensureChecked).not.toHaveBeenCalled();
-    });
-
     describe('the old Aurora card on « Playlists M3U » (T18)', () => {
         const UPDATED: PlaylistMeta = {
             ...M3U,

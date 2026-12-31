@@ -81,15 +81,14 @@ Current workspace routes:
 5. `/workspace/playlists/:id/:view` (plus `favorites` and `recent` siblings)
 6. `/workspace/global-favorites`
 7. `/workspace/global-recent`
-8. `/workspace/search`
-9. `/workspace/downloads`
-10. `/workspace/settings/:section` (`/workspace/settings` redirects to
-    `general`; the settings context panel links each section page; sections:
-    `general`, `playback`, `epg`, `dashboard`, `tmdb`,
-    `backup`, `reset`, `about`; the old `parental` URL opens `general` like
-    any unknown section — Aurora has no parental lock)
-11. `/workspace/xtreams/:id/...`
-12. `/workspace/stalker/:id/...`
+8. `/workspace/downloads`
+9. `/workspace/settings/:section` (`/workspace/settings` redirects to
+   `general`; the settings context panel links each section page; sections:
+   `general`, `playback`, `epg`, `dashboard`, `tmdb`,
+   `backup`, `reset`, `about`; the old `parental` URL opens `general` like
+   any unknown section — Aurora has no parental lock)
+10. `/workspace/xtreams/:id/...`
+11. `/workspace/stalker/:id/...`
 
 Compatibility redirect:
 
@@ -271,6 +270,10 @@ services:
     A full refresh sends the import statuses back to `idle`
     before it imports again: `SourceActivityService.markCatalogEmptied()`
     remembers for the session that the account had a catalog.
+
+    A phone held upright has its own sheet (`aurora-loading-screen-phone.scss`),
+    loaded after the PC's. The screen offers to stop the import on the PC and
+    in the phone app (`canCancelXtreamImport`), never in a browser.
 
 When adding shell behavior, prefer placing it in the service that owns the
 nearest existing state. Keep `WorkspaceShellFacade` as a stable re-export layer
@@ -523,10 +526,8 @@ Search is shell-owned and route-aware:
    [Settings search](#settings-search)).
 2. Enabled on sources routes.
 3. `/workspace/search`, the routed global-search view, left the app (R3,
-   C215 a, 29 Nov 2026). Its old address leads to the open Xtream or Stalker
-   account's search page, the `q` term kept, or to the dashboard when no such
-   account is open (`resolveGlobalSearchAddress` in
-   `apps/web/src/app/app.routes.ts`). `Ctrl/Cmd+F` in Electron focuses and
+   C215 a, 29 Nov 2026). Its address is like any unknown one: it lands in
+   the workspace. `Ctrl/Cmd+F` in Electron focuses and
    selects the header search input of the page open; it no longer navigates.
 4. Enabled for supported Xtream and Stalker content/search views.
 5. Placeholder text and search handling vary by provider and section.
@@ -610,7 +611,9 @@ Settings rows are searchable from the header search on `/workspace/settings`.
    ships only in lazy chunks (the initial-bytes ratchet enforces this).
 2. Each entry names its section, title and description translation keys,
    untranslated synonyms (`keywords`), runtime `requires`, and an optional
-   `fallbackId`. Section definitions (`SETTINGS_SECTION_DEFINITIONS`) are the
+   `fallbackId`. The French words people type are apart, one line per row
+   (`settings-search-words-fr.ts`); the registry spec refuses a row without
+   them. Section definitions (`SETTINGS_SECTION_DEFINITIONS`) are the
    single source for the settings navigation too.
 3. Every titled `.setting-item` in the section templates carries
    `data-setting-id`. `settings-search-registry.spec.ts` fails when a row, id,
@@ -619,14 +622,19 @@ Settings rows are searchable from the header search on `/workspace/settings`.
 4. `SettingsSearchService.search()` matches the translated title and
    description of the current language plus the keywords; every query token
    must match (AND), and a label prefix outranks a word start, which outranks
-   an inner match. Rows whose `requires` the runtime lacks are never returned.
+   an inner match. Small words ("le", "de", "the") are left out while another
+   is typed, a plural also finds its singular, and a query that finds nothing
+   is read again with one letter wrong forgiven (two from eight letters). Rows
+   whose `requires` the runtime lacks are never returned.
 5. Settings routes use `local-filter` search mode, so the term lives in `q`.
    While `q` is set, the settings page shows ranked results in place of the
    section page and the settings context panel shows per-section match
    counts, muting sections without matches. The search box is shown on
    settings even when no playlist exists.
 6. Choosing a result or pressing `Enter` in the header search (best match)
-   calls `reveal()`: it navigates
+   calls `SettingsRevealService.reveal()` (the shell reads that small service
+   alone, through `@iptvnator/workspace/shell/util/settings-reveal`; the index
+   gives it the best match once the settings page is loaded): it navigates
    to the section page without `q` (which clears the box) and the page
    scrolls to, focuses, and briefly highlights the row once the form is
    hydrated. A row hidden by the current form state falls back to its

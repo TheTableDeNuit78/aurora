@@ -2,7 +2,6 @@ import { computed, signal } from '@angular/core';
 import type {
     VodSourceCandidate,
     VodSourceDescriptor,
-    VodSourceMatchKind,
     VodSourceProbeResult,
 } from '@iptvnator/shared/interfaces';
 import { factualOnly } from './vod-source-metadata.util';
@@ -23,7 +22,6 @@ export class VodMultiSourceController {
     private readonly _sources = signal<VodSourceCandidate[]>([]);
     private readonly _activeSourceId = signal<string | null>(null);
     private readonly _pinnedSourceId = signal<string | null>(null);
-    private readonly _matchKind = signal<VodSourceMatchKind>('title-year');
     private readonly _probes = signal<Record<string, VodSourceProbeResult>>({});
 
     /**
@@ -39,8 +37,9 @@ export class VodMultiSourceController {
     /** Live playback position, carried across a source switch. */
     private resumeSeconds = 0;
 
-    readonly matchKind = this._matchKind.asReadonly();
     readonly activeSourceId = this._activeSourceId.asReadonly();
+    /** Known before its row: the pin is read ahead of the discovery. */
+    readonly pinnedSourceId = this._pinnedSourceId.asReadonly();
 
     /** Every known source, decorated with live session state. */
     readonly sources = computed<VodSourceDescriptor[]>(() => {
@@ -62,11 +61,8 @@ export class VodMultiSourceController {
         this.sources().filter((source) => !source.isActive)
     );
 
-    readonly alternativeCount = computed(() => this.alternatives().length);
-
-    setSources(sources: VodSourceCandidate[], matchKind: VodSourceMatchKind) {
+    setSources(sources: VodSourceCandidate[]) {
         this._sources.set(sources);
-        this._matchKind.set(matchKind);
     }
 
     /**

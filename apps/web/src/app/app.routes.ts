@@ -1,12 +1,5 @@
 import { inject, Injector, type Type } from '@angular/core';
-import { CanActivateFn, Router, Routes, UrlTree } from '@angular/router';
-import { Store } from '@ngrx/store';
-import { filter, firstValueFrom, of, timeout } from 'rxjs';
-import {
-    selectActivePlaylistId,
-    selectAllPlaylistsMeta,
-    selectPlaylistsLoadingFlag,
-} from '@iptvnator/m3u-state';
+import { Router, Routes } from '@angular/router';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import {
     CATALOG_SHOWCASE,
@@ -19,13 +12,15 @@ import {
     WORKSPACE_KEEP_SCROLL_ON_BACK,
     WorkspaceStartupPreferencesService,
 } from '@iptvnator/workspace/shell/util';
-import { CODE_FIELD_URL } from './code-field-redirect';
 import { settingsUnsavedChangesGuard } from './settings/settings-unsaved-changes.guard';
 
 // The workspace activates only once the settings are known.
 const settingsReadyResolver = async () => {
     await inject(SettingsStore).loadSettings();
 };
+
+/** The phone app, on a phone or a tablet: its own page says so. */
+const inPhoneApp = () => 'AuroraPhone' in window;
 
 const workspaceEntryRedirect = async () =>
     inject(WorkspaceStartupPreferencesService).resolveInitialWorkspacePath();
@@ -41,74 +36,14 @@ const dashboardAccessGuard = async () => {
 };
 
 /**
- * R3 (Hugo, 29 Nov 2026 at 20:42 and 20:48, C215 a): the « global search »
- * page left the app. Its old address leads to the search page of the open
- * account — Xtream or Stalker, the term kept —, or to the home page (an M3U
- * playlist has no search page).
- */
-export function resolveGlobalSearchAddress(
-    active: { provider: string | null; playlistId: string | null },
-    term: string | null,
-    router: Pick<Router, 'createUrlTree'>
-): UrlTree {
-    if (
-        active.playlistId &&
-        (active.provider === 'xtreams' || active.provider === 'stalker')
-    ) {
-        return router.createUrlTree(
-            ['/workspace', active.provider, active.playlistId, 'search'],
-            term ? { queryParams: { q: term } } : {}
-        );
-    }
-    return router.createUrlTree(['/workspace/dashboard']);
-}
-
-// The open account is read in the store, already in the first bundle (the
-// playlist facade lives in the workspace chunk), once the playlists are
-// loaded — 5 s at most, then the home page.
-const globalSearchAddressRedirect: CanActivateFn = async (route) => {
-    const store = inject(Store);
-    const router = inject(Router);
-    await firstValueFrom(
-        store
-            .select(selectPlaylistsLoadingFlag)
-            .pipe(
-                filter(Boolean),
-                timeout({ first: 5000, with: () => of(true) })
-            )
-    );
-    const activeId = (await firstValueFrom(
-        store.select(selectActivePlaylistId)
-    )) as string | null | undefined;
-    const playlists = await firstValueFrom(
-        store.select(selectAllPlaylistsMeta)
-    );
-    const playlist = activeId
-        ? playlists.find((item) => item._id === activeId)
-        : undefined;
-    // The same rule as PlaylistContextFacade.getProviderForPlaylist.
-    const provider = !playlist
-        ? null
-        : playlist.serverUrl
-          ? 'xtreams'
-          : playlist.macAddress
-            ? 'stalker'
-            : 'playlists';
-    return resolveGlobalSearchAddress(
-        { provider, playlistId: playlist?._id ?? null },
-        route.queryParamMap.get('q'),
-        router
-    );
-};
-
-/**
  * Films opens on the home page's showcase, as the old Aurora's did
  * (`CATALOG_SHOWCASE`): its code, loaded only when Films opens, from the
  * home page's chunk. Its titles come from the catalogue database, which only
- * the desktop app keeps, or on a phone held upright (`phone`) from the
- * account's store (T-CATALOGUE-A, Hugo, 7 Dec 2026 at 19:53, #2170: « fait
- * les autres ecrans de telephone »): elsewhere — a PC's browser — the page
- * keeps its featured title.
+ * the desktop app keeps, or from the account's store (`phone`) in the phone
+ * app at any width — a tablet showed one title where the home page has five
+ * (Hugo, 30 Dec 2026, #3303) — and on a phone held upright (T-CATALOGUE-A,
+ * Hugo, 7 Dec 2026 at 19:53, #2170: « fait les autres ecrans de telephone »):
+ * elsewhere — a PC's browser — the page keeps its featured title.
  * Once loaded it is kept (`loaded`): the shell warms it after the first page
  * has rendered, so Films shows it from its first render (R1).
  */
@@ -168,8 +103,10 @@ export const routes: Routes = [
                 useFactory: () =>
                     resolveCatalogShowcase(
                         inject(RuntimeCapabilitiesService),
-                        typeof globalThis.matchMedia === 'function' &&
-                            globalThis.matchMedia(TOUCH_PHONE_MEDIA).matches
+                        inPhoneApp() ||
+                            (typeof globalThis.matchMedia === 'function' &&
+                                globalThis.matchMedia(TOUCH_PHONE_MEDIA)
+                                    .matches)
                     ),
             },
             {
@@ -250,24 +187,10 @@ export const routes: Routes = [
                         (c) => c.XtreamNewTitlesPageComponent
                     ),
             },
-            // R3, C215 a: an old address only, no page behind it.
-            {
-                path: 'search',
-                canActivate: [globalSearchAddressRedirect],
-                children: [],
-            },
-            // C125 (Hugo, 24 Nov 2026 at 18:32: « si on peut totalement la
-            // supprimer »): no page shows a recording any more. Its old
-            // addresses lead to Downloads, before `downloads/:downloadId`
-            // would take « recording » for a download's id.
-            {
-                path: 'downloads/recording/:recordingId',
-                redirectTo: 'downloads',
-            },
-            { path: 'downloads/recording', redirectTo: 'downloads' },
             // « Mes fichiers » (Hugo, 25 Dec 2026 at 16:08): the sheet of a
             // film or a series of the PC's disks, and its list, a tab of
-            // Downloads; ahead of `downloads/:downloadId` as well.
+            // Downloads; ahead of `downloads/:downloadId`, which would take
+            // « files » for a download's id.
             {
                 path: 'downloads/files/:key',
                 loadComponent: () =>
@@ -345,18 +268,17 @@ export const routes: Routes = [
             },
         ],
     },
-    // C531 (Hugo, 16 Dec 2026: « Jeton d'accès requis » → « Remplacer par
-    // la case du code »): IPTVnator's sign-in page gives way to the code
-    // field of Settings → Server, the one the phone already types its code in.
-    {
-        path: 'server-sign-in',
-        redirectTo: CODE_FIELD_URL,
-        pathMatch: 'full',
-    },
     {
         path: 'settings',
         redirectTo: '/workspace/settings',
         pathMatch: 'full',
+    },
+    // 6.4: the page the phone app opens at night, that nobody sees: neither
+    // the shell, nor its showcase, nor a poster.
+    {
+        path: 'night',
+        canMatch: [inPhoneApp],
+        children: [],
     },
     // An address the app no longer has (a removed page such as Discover, C169
     // b; a stale bookmark) lands in the workspace. The redirect is absolute:

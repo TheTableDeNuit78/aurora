@@ -6,7 +6,7 @@ import { StalkerStore } from '@iptvnator/portal/stalker/data-access';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { parseWorkspaceShellRoute } from '@iptvnator/workspace/shell/util';
-import { SettingsSearchService } from '@iptvnator/workspace/shell/util/settings-search';
+import { SettingsRevealService } from '@iptvnator/workspace/shell/util/settings-reveal';
 import {
     CATEGORY_SCOPE_CLEAR_NAVIGATION,
     SEARCH_INPUT_DEBOUNCE_MS,
@@ -44,7 +44,7 @@ export class WorkspaceShellSearchSyncService {
         // Opening a settings search result navigates away from the typed
         // term; a keystroke still debouncing must not apply afterwards.
         this.destroyRef.onDestroy(
-            inject(SettingsSearchService).onReveal(() =>
+            inject(SettingsRevealService).onReveal(() =>
                 this.cancelPendingSearchApply()
             )
         );

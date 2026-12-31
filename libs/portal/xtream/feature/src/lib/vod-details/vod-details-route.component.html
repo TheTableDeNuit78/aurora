@@ -34,15 +34,41 @@
                     : onPrimaryAction(playableItem)
             "
         />
-        @if (trailerEmbedUrl()) {
+        <!-- 3.57 (Hugo, 23 Dec 2026 at 13:46): on every sheet; a film without a
+             trailer has it looked for on YouTube. Greyed while the detail,
+             which may bring one, is on its way (C141 a). -->
+        <app-detail-action-button
+            variant="secondary"
+            icon="smart_display"
+            [label]="'PORTALS.DETAIL.TRAILER' | translate"
+            [tooltip]="
+                trailerEmbedUrl()
+                    ? null
+                    : ('PORTALS.DETAIL.TRAILER_SEARCH' | translate)
+            "
+            [disabled]="previewing && !previewFailed"
+            testId="vod-trailer"
+            appSheetPrefetch
+            (sheetPrefetch)="$event.urgent || prepareTrailer()"
+            (pressed)="openTrailer()"
+        />
+        <!-- Hugo, 29 Dec 2026 at 16:27: the film in VLC or another player,
+             from where it was left. Greyed, never absent, while the detail is
+             on its way: the row keeps its places. -->
+        @if (otherPlayer.available) {
             <app-detail-action-button
                 variant="secondary"
-                icon="smart_display"
-                [label]="'PORTALS.DETAIL.TRAILER' | translate"
-                testId="vod-trailer"
-                appSheetPrefetch
-                (sheetPrefetch)="$event.urgent || prepareTrailer()"
-                (pressed)="openTrailer()"
+                icon="open_in_new"
+                [label]="'PORTALS.DETAIL.OTHER_PLAYER' | translate"
+                [ariaLabel]="'PORTALS.DETAIL.OTHER_PLAYER_OPEN' | translate"
+                [disabled]="
+                    previewing ||
+                    !playableItem ||
+                    startBlocked() ||
+                    otherPlayer.opening()
+                "
+                testId="vod-other-player"
+                (pressed)="openInOtherPlayer(playableItem)"
             />
         }
         <!-- C228 d: the film on the TV, from where it was left; only on
@@ -259,7 +285,6 @@
         testId="vod-more-menu"
         [sources]="multiSource.sources()"
         [sourcesTitle]="multiSourceTitle()"
-        [matchKind]="multiSource.matchKind()"
         [autoFailoverEnabled]="multiSource.autoFailoverEnabled()"
         [playbackLive]="playbackLive()"
         (selected)="menu.run($event)"
@@ -341,7 +366,6 @@
                 [alternativeSources]="multiSource.alternatives()"
                 [providerSilent]="providerSilent()"
                 [allSources]="multiSource.sources()"
-                [sourcesMatchKind]="multiSource.matchKind()"
                 [sourcesAutoFailoverEnabled]="multiSource.autoFailoverEnabled()"
                 [sourcesPlaybackLive]="playbackLive()"
                 (sourcesAutoFailoverToggled)="setAutoFailover($event)"
@@ -389,7 +413,6 @@
         ]"
         [backdropUrl]="getBackdropUrl(info)"
         [progress]="hero.progress()"
-        [trailerBackdropUrl]="trailerBackdropUrl()"
         [contentKey]="contentKey()"
         [pending]="!item && !detailFailure.cause()"
         [playbackActive]="!!inlinePlayback()"

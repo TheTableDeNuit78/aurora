@@ -10,6 +10,7 @@ import {
     XtreamDetailAnswerWrite,
     PlaybackPositionData,
     XtreamPendingRestoreState,
+    VodSourceCandidateRow,
     XtreamCategory,
     XtreamLiveStream,
     XtreamSerieItem,
@@ -123,6 +124,13 @@ export interface XtreamContentItem {
     description?: string;
     playlist_id?: string;
     playlist_name?: string;
+}
+
+/** An update's titles of one type, under his box and his categories (4.68). */
+export interface XtreamNewTitlesHeld {
+    /** The newest first. */
+    readonly rows: readonly XtreamContentItem[];
+    readonly categories: readonly XtreamCategory[];
 }
 
 /** Shared history can arrive before its native catalog row exists. */
@@ -254,14 +262,6 @@ export interface IXtreamDataSource {
      * Create a new playlist
      */
     createPlaylist(playlist: XtreamPlaylistData): Promise<void>;
-
-    /**
-     * Update playlist details
-     */
-    updatePlaylist(
-        playlistId: string,
-        updates: Partial<XtreamPlaylistData>
-    ): Promise<void>;
 
     /**
      * Persist the panel clock a successful account-info check learned
@@ -469,6 +469,16 @@ export interface IXtreamDataSource {
      */
     getPcRecentlyAdded?(french: boolean): Promise<AuroraRecentLists | null>;
 
+    /**
+     * 4.68: the phone app's only — the titles its last update brought, for the
+     * « Nouveautés » page; `null`: anywhere else, the database has them. Never
+     * throws.
+     */
+    getNewTitles?(
+        playlistId: string,
+        type: 'movie' | 'series'
+    ): Promise<XtreamNewTitlesHeld | null>;
+
     // =========================================================================
     // Recently Viewed Operations
     // =========================================================================
@@ -495,11 +505,6 @@ export interface IXtreamDataSource {
         contentId: XtreamCollectionRef,
         playlistId: string
     ): Promise<void>;
-
-    /**
-     * Clear recently viewed for a playlist
-     */
-    clearRecentItems(playlistId: string): Promise<void>;
 
     // =========================================================================
     // Content Lookup
@@ -569,14 +574,6 @@ export interface IXtreamDataSource {
     ): Promise<PlaybackPositionData[]>;
 
     /**
-     * Get recently watched items with positions (for "Continue Watching" section)
-     */
-    getRecentPlaybackPositions(
-        playlistId: string,
-        limit?: number
-    ): Promise<PlaybackPositionData[]>;
-
-    /**
      * Get all playback positions for a playlist (for grid view)
      */
     getAllPlaybackPositions(
@@ -622,6 +619,14 @@ export interface IXtreamDataSource {
     clearSessionCache(playlistId: string): void;
 
     /**
+     * The other copies of a film, in the lists the phone app keeps (4.34).
+     * Absent on the PC, whose database answers.
+     */
+    findFilmSources?(
+        request: FilmSourcesRequest
+    ): Promise<VodSourceCandidateRow[]>;
+
+    /**
      * C145 d1: the playlist's recently opened sheets kept on disk, the most
      * recent first, so one opened again after a restart is drawn whole at
      * once. Absent where nothing is kept across restarts (the PWA).
@@ -630,7 +635,10 @@ export interface IXtreamDataSource {
         playlistId: string
     ): Promise<KeptXtreamDetailAnswer[]>;
 
-    /** C145 d1: keeps a sheet's answer, its TMDB merge, or an opening. */
+    /**
+     * C145 d1: keeps a sheet's answer, its TMDB merge, or an opening. The page
+     * keeps none: a series' answer renumbers its episodes begun (4.25).
+     */
     keepDetailAnswer?(entry: XtreamDetailAnswerWrite): void;
 
     /**
@@ -646,6 +654,18 @@ export interface IXtreamDataSource {
         restoreState: XtreamPendingRestoreState,
         options?: XtreamOperationOptions
     ): Promise<void>;
+}
+
+/** The film whose other copies « Sources » offers. */
+export interface FilmSourcesRequest {
+    readonly title: string;
+    readonly year?: number | null;
+    /** The account open. */
+    readonly currentPlaylistId: string;
+    /** The film open in it. */
+    readonly currentContentId?: number | null;
+    /** A copy to keep there whatever its name: the one he pinned. */
+    readonly keepContentId?: number | null;
 }
 
 /**

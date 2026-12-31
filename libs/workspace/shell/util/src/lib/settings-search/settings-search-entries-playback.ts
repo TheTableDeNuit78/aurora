@@ -42,13 +42,6 @@ export const PLAYBACK_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] =
             fallbackId: 'web-player-shared-controls',
         },
         {
-            id: 'detail-trailer-backdrop',
-            section: 'playback',
-            labelKey: 'SETTINGS.PLAY_TRAILERS_IN_BACKGROUND',
-            descriptionKey: 'SETTINGS.PLAY_TRAILERS_IN_BACKGROUND_DESCRIPTION',
-            keywords: ['trailer', 'youtube', 'backdrop', 'details'],
-        },
-        {
             id: 'series-autoplay',
             section: 'playback',
             labelKey: 'SETTINGS.SERIES_AUTOPLAY',
@@ -61,6 +54,7 @@ export const PLAYBACK_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] =
             labelKey: 'SETTINGS.PLAYER_UP_NEXT_RAIL',
             descriptionKey: 'SETTINGS.PLAYER_UP_NEXT_RAIL_DESCRIPTION',
             keywords: ['up next', 'next episode'],
+            requires: ['pc-layout'],
         },
         {
             id: 'player-up-next-card',

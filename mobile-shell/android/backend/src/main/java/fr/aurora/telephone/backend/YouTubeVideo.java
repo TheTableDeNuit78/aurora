@@ -2,6 +2,7 @@ package fr.aurora.telephone.backend;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
@@ -18,17 +19,23 @@ public final class YouTubeVideo {
     private YouTubeVideo() {
     }
 
+    /** True only when YouTube says it does not play this video here. */
+    public static boolean playsNowhere(String status) {
+        return NOWHERE.contains(status);
+    }
+
     /**
      * Reads the page no further than its answer.
      *
-     * @param until in {@link System#nanoTime()}: past it, nothing is known.
-     * @return true only when YouTube says it does not play this video here.
+     * @param until in {@link System#nanoTime()}: past it, nothing is known, and this throws.
+     * @return what YouTube says of the video (« OK », « ERROR »…), empty when its page does not say.
      */
-    public static boolean playsNowhere(InputStream page, long until) throws IOException {
+    public static String status(InputStream page, long until) throws IOException {
         StringBuilder text = new StringBuilder();
         byte[] piece = new byte[16 * 1024];
         int read;
-        while ((read = page.read(piece)) != -1 && System.nanoTime() - until < 0) {
+        while ((read = page.read(piece)) != -1) {
+            if (System.nanoTime() - until >= 0) throw new SocketTimeoutException();
             // One byte, one character: a letter cut between two pieces does not matter here.
             text.append(new String(piece, 0, read, StandardCharsets.ISO_8859_1));
             int said = text.indexOf(SAID);
@@ -38,8 +45,8 @@ public final class YouTubeVideo {
             }
             int from = said + SAID.length();
             int end = text.indexOf("\"", from);
-            if (end >= 0) return NOWHERE.contains(text.substring(from, end));
+            if (end >= 0) return text.substring(from, end);
         }
-        return false;
+        return "";
     }
 }

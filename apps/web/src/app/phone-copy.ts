@@ -1,13 +1,15 @@
-import { phoneApp } from '@iptvnator/shared/interfaces';
+import { PHONE_TMDB_BASE, phoneApp } from '@iptvnator/shared/interfaces';
+import { askPhoneApp } from './phone-ask';
+
+/** Awaited at the same moment as the copy: in its chunk. */
+export { showMovedPictures } from './phone-moved-pictures';
 
 /** Written with each copy: the databases there were. Gone, so is the rest. */
 const MARK_KEY = 'aurora.copied';
-/** The provider's catalog (`pwa-catalog-cache.ts`): downloaded again. */
-const LEFT_OUT = ['aurora-catalog'];
+/** Asked for again: the provider's catalog (`pwa-catalog-cache.ts`), TMDB's sheets. */
+const LEFT_OUT = ['aurora-catalog', PHONE_TMDB_BASE];
 /** What one message to the app carries (`TvShellBridge.MAX_LENGTH`). */
 const ROOM = 4_000_000;
-/** The page never waits longer for the app's file. */
-const ANSWER_LIMIT_MS = 3000;
 const DATE_KEY = '$date';
 
 interface CopiedStore {
@@ -51,6 +53,13 @@ export async function openPhoneCopy(
     const there = await baseNames(page);
     const had = markIn(page.localStorage);
     if (!had || had.some((name) => !there.includes(name))) {
+        // At night (6.4) nobody hands the copy back; going on, the app would
+        // make its databases anew, empty, and in the morning they would not be
+        // « gone » any more: his accounts would never come back.
+        if (page.location.pathname === '/night') {
+            phoneApp()?.tell('nightDone');
+            return new Promise(() => undefined);
+        }
         const copy = await askForCopy(page);
         if (copy && (await putBack(page, copy, there, !had))) {
             startOver();
@@ -82,29 +91,9 @@ function markIn(storage: Storage): string[] | null {
 }
 
 /** The app's copy, or null: none was ever made. No answer is a failure. */
-function askForCopy(page: Window): Promise<PageCopy | null> {
-    return new Promise((resolve, reject) => {
-        const end = () => {
-            clearTimeout(late);
-            page.removeEventListener('aurora:app', heard);
-        };
-        const heard = (event: Event) => {
-            const { order, args } = (event as CustomEvent).detail;
-            if (order !== 'copy') return;
-            end();
-            try {
-                resolve(args[0] === null ? null : JSON.parse(args[0], read));
-            } catch (error) {
-                reject(error);
-            }
-        };
-        const late = setTimeout(() => {
-            end();
-            reject(new Error('The phone app gave no copy.'));
-        }, ANSWER_LIMIT_MS);
-        page.addEventListener('aurora:app', heard);
-        phoneApp()?.tell('askCopy');
-    });
+async function askForCopy(page: Window): Promise<PageCopy | null> {
+    const copy = await askPhoneApp(page, 'copy', 'askCopy');
+    return copy === null ? null : JSON.parse(copy as string, read);
 }
 
 /** Only what is gone: what the page still has is newer. Whether any was. */

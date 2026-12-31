@@ -43,13 +43,22 @@ export interface SeasonFirstRows {
  *
  * 5-FICHE-SERIE-LIGNES-D-ATTENTE-TOUTES-F6: the waiting rows of a sheet never
  * opened before too, one per episode until TMDB answers. The others are never
- * built, unless the reader scrolls or the window changes.
+ * built, but those the window comes to show. All of them at the first move,
+ * those of 300 episodes held the picture of an episode resumed from a card's
+ * menu back by 130 to 150 ms: its player moves the page as it opens (30 Dec
+ * 2026).
  *
  * 5-FICHE-SERIE-LONGUE-SAISON-D-UN-BLOC-F6: the others come a few an image.
  * Built at once, those of a season of 300 episodes froze the sheet for a
  * quarter of a second, just as it showed. They always come under those
  * already there: nothing moves. A season chosen later starts with as many rows
  * as the one before it had.
+ *
+ * 5-ACCUEIL-REPRENDRE-UN-EPISODE-AU-MENU-233MS-F4: resumed from a card's menu,
+ * an episode opens its sheet and its player together. The others then wait for
+ * its first picture: coming meanwhile, those of 300 episodes held it back by
+ * 60 to 140 ms (GitHub run 52205837147). A row the window comes to show is
+ * still built at once.
  *
  * All at once: a search, the grid, and a phone held upright, whose rows have
  * another height.
@@ -59,6 +68,7 @@ export function createSeasonFirstRows(list: {
     readonly effectiveViewMode: Signal<EpisodeViewMode>;
     readonly metaState: Signal<EpisodeMetaState>;
     readonly phone: Signal<boolean>;
+    readonly pictureAwaited: Signal<boolean>;
 }): SeasonFirstRows {
     const view = inject(DOCUMENT).defaultView;
     const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -111,6 +121,7 @@ export function createSeasonFirstRows(list: {
             const all = list.selectedSeasonEpisodes().length;
             const rows = built().length;
             const waiting = waitingRows();
+            const held = waiting || list.pictureAwaited();
             if (rows === all) {
                 count.set(Math.max(shown, all));
                 return;
@@ -127,8 +138,8 @@ export function createSeasonFirstRows(list: {
                         frame = view.requestAnimationFrame(() => {
                             const more = missing();
                             if (more > 0) {
-                                buildNow(waiting ? all : rows + more);
-                            } else if (!waiting) {
+                                buildNow(rows + more);
+                            } else if (!held) {
                                 timer = view.setTimeout(() =>
                                     build(rows + ROWS_AN_IMAGE)
                                 );
@@ -138,10 +149,16 @@ export function createSeasonFirstRows(list: {
                     { injector }
                 )
             );
-            const buildAll = () => buildNow(all);
-            const moves = waiting ? ['scroll', 'resize'] : [];
+            // No later pass brings the rows a move comes to show.
+            const buildShown = () => {
+                const more = missing();
+                if (more > 0) {
+                    buildNow(built().length + Math.max(more, ROWS_AN_IMAGE));
+                }
+            };
+            const moves = held ? ['scroll', 'resize'] : [];
             for (const move of moves) {
-                view.addEventListener(move, buildAll, {
+                view.addEventListener(move, buildShown, {
                     capture: true,
                     passive: true,
                 });
@@ -151,7 +168,9 @@ export function createSeasonFirstRows(list: {
                 view.cancelAnimationFrame(frame);
                 view.clearTimeout(timer);
                 for (const move of moves) {
-                    view.removeEventListener(move, buildAll, { capture: true });
+                    view.removeEventListener(move, buildShown, {
+                        capture: true,
+                    });
                 }
             });
         });

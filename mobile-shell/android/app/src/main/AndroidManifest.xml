@@ -10,6 +10,11 @@
     <!-- MediaButtonsService, and nothing else. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- FilmTransfer: a film he keeps comes with the app closed, goes on after a restart, and shows its card. -->
+    <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- And Notices: asked when the user wants to be told of something. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Media3's player asks for it by itself; ours never keeps the phone awake. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" tools:node="remove" />
 
@@ -66,6 +71,18 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- « Partager » (SharedList). A link is any text to Android; a list's file has these names,
+                 which it compares letter by letter. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="audio/mpegurl" />
+                <data android:mimeType="audio/x-mpegurl" />
+                <data android:mimeType="application/x-mpegurl" />
+                <data android:mimeType="application/x-mpegURL" />
+                <data android:mimeType="application/vnd.apple.mpegurl" />
+            </intent-filter>
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
 
@@ -75,9 +92,29 @@
             android:exported="false"
             android:targetActivity=".ui.MainActivity" />
 
+        <!-- Hears the other player (VLC) in a task of its own; draws nothing. -->
+        <activity
+            android:name=".ui.OtherPlayerActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode|fontScale|layoutDirection|locale|keyboard|keyboardHidden|navigation"
+            android:exported="false"
+            android:taskAffinity="${applicationId}.otherPlayer"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <service
             android:name=".ui.MediaButtonsService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+
+        <!-- Android alone can start it. -->
+        <service
+            android:name=".FilmTransfer"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- The catalog, at night: Android alone may start it. -->
+        <service
+            android:name=".ui.NightUpdate"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 </manifest>

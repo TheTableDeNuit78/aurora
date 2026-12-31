@@ -21,11 +21,9 @@
     }
 
     // The artwork across the width, 224 px under the bar, faded into the page
-    // by the mock-up's veil; the muted trailer keeps to the same band (the
-    // other two end there already: `inset: 0 0 auto`).
+    // by the mock-up's veil (both end there already: `inset: 0 0 auto`).
     .hero__backdrop,
-    .hero__vignette,
-    .hero__trailer {
+    .hero__vignette {
         bottom: auto;
         height: calc(224px + var(--detail-under-bar, 0px));
     }

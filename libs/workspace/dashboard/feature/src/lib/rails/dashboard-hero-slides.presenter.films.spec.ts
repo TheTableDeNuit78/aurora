@@ -428,12 +428,22 @@ describe('DashboardHeroSlidesPresenter', () => {
                 tmdbAnswers.set('en-US//Film 2', null);
                 tmdbAnswers.set('en-US//Film 4', answer(4));
                 tmdbAnswers.set('en-US//Film 5', answer(5, false));
+                // 5-FILMS-5E-VIGNETTE-APRES-LES-AUTRES-F6: TMDB does not know
+                // it, and said so before: its place is the next one's at once.
+                tmdbAnswers.set('en-US//Film 6', null);
                 const asked = () => decodeImage.mock.calls.map(([url]) => url);
                 // Wide images of their own: the showcase keeps to them.
                 const presenter = create(
                     1024,
                     filmsOwn(
-                        added([noWide(1), wide(2), wide(3), wide(4), noWide(5)])
+                        added([
+                            noWide(1),
+                            wide(2),
+                            noWide(6),
+                            wide(3),
+                            wide(4),
+                            noWide(5),
+                        ])
                     ),
                     true
                 );

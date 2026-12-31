@@ -54,7 +54,6 @@ function createForm(): FormGroup {
     return new FormGroup({
         player: new FormControl(VideoPlayer.Html5Player),
         webPlayerSharedControls: new FormControl(false),
-        detailTrailerBackdrop: new FormControl(false),
         showCaptions: new FormControl(false),
         subtitlesWhenMuted: new FormControl(true),
         subtitlesAfterBack: new FormControl(true),

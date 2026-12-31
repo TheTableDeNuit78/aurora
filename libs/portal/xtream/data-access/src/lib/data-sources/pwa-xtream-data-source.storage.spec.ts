@@ -1,5 +1,9 @@
 import { TestBed } from '@angular/core/testing';
-import { PlaylistsService, USER_DATA_STORAGE } from '@iptvnator/services';
+import {
+    listenToXtreamUserDataEdits,
+    PlaylistsService,
+    USER_DATA_STORAGE,
+} from '@iptvnator/services';
 import { of } from 'rxjs';
 import { XtreamApiService } from '../services/xtream-api.service';
 import { PwaXtreamDataSource } from './pwa-xtream-data-source';
@@ -23,7 +27,10 @@ describe('PwaXtreamDataSource injected user data storage', () => {
             transformPlaylistMeta: jest.fn(() => of(null)),
         };
     });
-    afterEach(() => localStorage.clear());
+    afterEach(() => {
+        listenToXtreamUserDataEdits(null);
+        localStorage.clear();
+    });
     it('reads and writes favorites through it, not localStorage', async () => {
         const values = new Map<string, string>();
         const storage = {
@@ -46,10 +53,26 @@ describe('PwaXtreamDataSource injected user data storage', () => {
         });
         const source = TestBed.inject(PwaXtreamDataSource);
 
-        values.set('xtream-favorites', JSON.stringify({ p1: ['live:1'] }));
+        const viewedAt = '2026-12-20T10:00:00.000Z';
+        const lists = {
+            'xtream-favorites': ['live:1'],
+            'xtream-recent-items': [{ id: 'live:1', viewedAt }],
+            'xtream-playback-positions': [
+                { contentType: 'vod', contentXtreamId: 2, updatedAt: viewedAt },
+            ],
+        };
+        for (const [key, list] of Object.entries(lists))
+            values.set(key, JSON.stringify({ p1: list }));
+        const told: string[] = [];
+        listenToXtreamUserDataEdits(({ key }) => void told.push(key));
         await source.deletePlaylist('p1');
 
-        expect(JSON.parse(values.get('xtream-favorites') ?? '{}')).toEqual({});
+        for (const key of Object.keys(lists)) {
+            expect(JSON.parse(values.get(key) ?? '{}')).toEqual({});
+            // The account leaves this phone: none of its titles is taken off
+            // his backup, nor off his PCs (the mobile app, 5.1).
+            expect(told).not.toContain(key);
+        }
         expect(localStorage.getItem('xtream-favorites')).toBeNull();
     });
 

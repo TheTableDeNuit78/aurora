@@ -52,8 +52,6 @@ interface ErrorStatus {
     providedIn: 'root',
 })
 export class ElectronService extends DataService {
-    private eventListeners: { [key: string]: () => void } = {};
-    private messageListeners = new Map<string, EventListener>();
     private readonly sourceActivity = inject(SourceActivityService);
     private readonly snackBar = inject(LazySnackBar);
     private readonly dialogService = inject(DialogService);
@@ -696,7 +694,8 @@ export class ElectronService extends DataService {
             // phone (`pwa-xtream-request.ts`). Not for a probe or a
             // connection test: they may ask another source's provider.
             this.failureToasts?.dismissPassingFailureToast(this.snackBar);
-            window.postMessage(result);
+            // Its caller alone has it: posted to the window too, a whole
+            // catalogue was copied at one go, for nobody.
             return result;
         } catch (error: unknown) {
             if (payload.probe) throw error;
@@ -723,12 +722,7 @@ export class ElectronService extends DataService {
 
             // Only show snackbar for user-triggered Xtream requests
             if (!isSilentAction) {
-                await this.openRequestFailureToast(normalizedMessage, () =>
-                    this.translateService.instant(
-                        'PORTALS.REQUEST_ERRORS.XTREAM',
-                        { message: normalizedMessage }
-                    )
-                );
+                await this.sayXtreamFailure(error);
             }
 
             return {
@@ -739,6 +733,15 @@ export class ElectronService extends DataService {
                 message: normalizedMessage,
             };
         }
+    }
+
+    override sayXtreamFailure(failure: unknown): Promise<void> {
+        const message = this.getReadableXtreamErrorMessage(failure);
+        return this.openRequestFailureToast(message, () =>
+            this.translateService.instant('PORTALS.REQUEST_ERRORS.XTREAM', {
+                message,
+            })
+        );
     }
 
     /**
@@ -837,51 +840,5 @@ export class ElectronService extends DataService {
             return error as ErrorStatus;
         }
         return null;
-    }
-
-    removeAllListeners(type: string): void {
-        if (type === 'all') {
-            // Unsubscribe from all event listeners
-            Object.values(this.eventListeners).forEach((unsubscribe) =>
-                unsubscribe()
-            );
-            this.eventListeners = {};
-            // Remove all tracked window message listeners
-            this.messageListeners.forEach((listener) =>
-                window.removeEventListener('message', listener)
-            );
-            this.messageListeners.clear();
-            return;
-        }
-
-        if (this.eventListeners[type]) {
-            // Unsubscribe from a specific event
-            this.eventListeners[type]();
-            delete this.eventListeners[type];
-        }
-
-        // Remove the window message listener registered for this command
-        const messageListener = this.messageListeners.get(type);
-        if (messageListener) {
-            window.removeEventListener('message', messageListener);
-            this.messageListeners.delete(type);
-        }
-    }
-
-    listenOn(command: string, callback: (...args: unknown[]) => void): void {
-        // Drop any existing listener for this command so calling listenOn()
-        // again rebinds rather than accumulating duplicates.
-        const existing = this.messageListeners.get(command);
-        if (existing) {
-            window.removeEventListener('message', existing);
-        }
-
-        const listener = callback as EventListener;
-        window.addEventListener('message', listener);
-        this.messageListeners.set(command, listener);
-    }
-
-    getAppEnvironment(): string {
-        return 'electron';
     }
 }

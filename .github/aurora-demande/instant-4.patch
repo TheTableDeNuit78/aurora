@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-take-now.ts b/apps/web/src/app/phone-firebase/phone-take-now.ts
+index 5d6d79336..3fc46aa27 100644
+--- a/apps/web/src/app/phone-firebase/phone-take-now.ts
++++ b/apps/web/src/app/phone-firebase/phone-take-now.ts
+@@ -123,7 +123,7 @@ function join(
+     const off = withTakenOff(
+         seen,
+         [{ own, accounts: [twin] }],
+-        waitingGestures(owner)
++        waitingGestures(owner).slice(0, 0)
+     );
+     return storage.replaceNow(
+         own,

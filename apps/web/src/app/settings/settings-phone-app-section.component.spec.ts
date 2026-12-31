@@ -23,8 +23,11 @@ const STATE = {
     imageBytes: 20_000_000,
     wifiBytes: 3_000_000_000,
     mobileBytes: 0,
+    wifiHiddenBytes: 5_000_000,
+    mobileHiddenBytes: 0,
     smallWindow: true,
     otherPlayer: true,
+    wifiOnly: true,
     webDebug: false,
     player: '',
     players: [{ id: 'org.videolan.vlc', label: 'VLC' }],
@@ -88,27 +91,32 @@ describe('SettingsPhoneAppSectionComponent (APK-MOBILE.md, 3.16)', () => {
             expect.stringMatching(/^Les images ?(19|20)(,\d+)? Mo$/),
         ]);
         const log = lines('phone-log');
-        expect(log).toHaveLength(5);
+        expect(log).toHaveLength(7);
         expect(log[0]).toMatch(/Aurora 1\.0 \(12\)$/);
         expect(log[1]).toMatch(/23 décembre.*00:02$/);
         expect(log[3]).toMatch(/^Wi-Fi.*Go$/);
         // Nothing taken is an answer: its line stays.
-        expect(log[4]).toMatch(/^4G et 5G.*0/);
+        expect(log[5]).toMatch(/^4G et 5G, ce mois-ci.*0/);
+        // A hidden work that eats the plan shows, apart from the films.
+        expect(log[4]).toMatch(/^Wi-Fi, app cachée.*[45](,\d+)? Mo$/);
+        expect(log[6]).toMatch(/^4G et 5G, app cachée.*0/);
         expect(find('phone-diagnostics')?.children).toHaveLength(2);
     });
 
     it('has no line for what Android did not tell', () => {
         const { version, openedAt, memory, diagnostics } = STATE;
-        const { smallWindow, otherPlayer, webDebug } = STATE;
+        const { smallWindow, otherPlayer, wifiOnly, webDebug } = STATE;
         say('appState', {
             ...{ version, openedAt, memory, diagnostics },
-            ...{ smallWindow, otherPlayer, webDebug, player: '', players: [] },
+            ...{ smallWindow, otherPlayer, wifiOnly, webDebug },
+            ...{ player: '', players: [] },
         });
 
         expect(lines('phone-space')).toEqual([]);
         expect(find('phone-clear-images')).not.toBeNull();
         expect(lines('phone-log')).toHaveLength(3);
         expect(find('phone-page-before')).toBeNull();
+        expect(find('phone-battery')).toBeNull();
         expect(find('phone-players')).toBeNull();
         expect(words(host)).toContain('Aucun autre lecteur installé.');
     });
@@ -119,6 +127,7 @@ describe('SettingsPhoneAppSectionComponent (APK-MOBILE.md, 3.16)', () => {
 
         flip('phone-small-window');
         flip('phone-other-player');
+        flip('phone-wifi-only');
         flip('phone-web-debug');
         const [ask, vlc] = [
             ...(find('phone-players')?.querySelectorAll('button') ?? []),
@@ -130,6 +139,7 @@ describe('SettingsPhoneAppSectionComponent (APK-MOBILE.md, 3.16)', () => {
         expect(told).toEqual([
             ['smallWindowAuto', false],
             ['setApp', 'otherPlayer', false],
+            ['wifiOnly', false],
             ['setApp', 'webDebug', true],
             ['setApp', 'player', 'org.videolan.vlc'],
         ]);
@@ -141,8 +151,17 @@ describe('SettingsPhoneAppSectionComponent (APK-MOBILE.md, 3.16)', () => {
 
     it('hands the report and the erasing over, and counts again once the images are gone', () => {
         jest.useFakeTimers();
-        say('appState', { ...STATE, pageBefore: true });
+        say('appState', { ...STATE, pageBefore: true, heldBack: true });
         told.length = 0;
+
+        // 6.8: only while the phone holds the app back.
+        expect(words(find('phone-battery'))).toMatch(
+            /^Ton téléphone empêche Aurora .* jamais en veille/
+        );
+        find('phone-battery')?.click();
+        expect(told.splice(0)).toEqual([['openBattery']]);
+        say('appState', { ...STATE, pageBefore: true, heldBack: false });
+        expect(find('phone-battery')).toBeNull();
 
         expect(words(find('phone-page-before'))).toMatch(
             /^Revenir à la version d’avant .*la prochaine mise à jour/

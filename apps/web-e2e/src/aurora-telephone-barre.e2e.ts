@@ -93,7 +93,7 @@ test.beforeEach(async ({ page, request }) => {
     await request.post(
         `${MOCK_SERVER}/reset?username=${COMPTE.username}&password=${COMPTE.password}`
     );
-    await page.route('https://**', (route) => route.abort());
+    await page.route(/^https:\/\//, (route) => route.abort());
     await configureMockProviderBackend(page);
     await page.goto('/');
     await interceptXtreamRequests(page);
@@ -552,6 +552,7 @@ test.describe('@telephone le téléphone tenu debout', () => {
         // téléphone ») : des lignes groupées sous leur titre, « Comptes » en
         // dernier dans « Bibliothèque » ; la grille du PC n'y est plus.
         await test.step('les Réglages : des lignes groupées, « Comptes » au bout de « Bibliothèque », une ligne ouvre sa section', async () => {
+            const avant = page.url();
             await page.getByTestId('bar-settings').tap();
             await expect(page).toHaveURL(/\/workspace\/settings\/overview$/);
             await expect(page.locator('.settings-overview__grid')).toHaveCount(
@@ -619,8 +620,24 @@ test.describe('@telephone le téléphone tenu debout', () => {
                 await page.evaluate(() => document.documentElement.scrollWidth)
             ).toBeLessThanOrEqual(TELEPHONE.width);
 
-            // Toucher « Apparence » ouvre sa section.
-            await page.getByTestId('settings-section-appearance').tap();
+            // Toucher « Apparence » ouvre sa section ; le retour du téléphone
+            // rend les lignes, puis un autre quitte les Réglages, « ‹ » touché
+            // entre-temps ou non (Hugo, 29 déc. 2026, #3217 : « il met direct
+            // a l'accueil alors que je veux quil me met sur regalge »).
+            const apparence = page.getByTestId('settings-section-appearance');
+            for (const retour of [
+                () => page.goBack(),
+                () => page.getByTestId('workspace-header-back').tap(),
+            ]) {
+                await apparence.tap();
+                await expect(page).toHaveURL(/\/settings\/appearance$/);
+                await retour();
+                await expect(page).toHaveURL(/\/settings\/overview$/);
+            }
+            await page.goBack();
+            await expect(page).toHaveURL(avant);
+            await page.getByTestId('bar-settings').tap();
+            await apparence.tap();
             await expect(page).toHaveURL(/\/workspace\/settings\/appearance$/);
         });
 

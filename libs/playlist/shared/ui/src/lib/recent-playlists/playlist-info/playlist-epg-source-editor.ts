@@ -8,6 +8,7 @@ import { PlaylistActions } from '@iptvnator/m3u-state';
 import { EpgPreferencesService, SettingsStore } from '@iptvnator/services';
 import {
     isRemoteEpgSourceUrl,
+    phoneApp,
     Playlist,
     PlaylistMeta,
 } from '@iptvnator/shared/interfaces';
@@ -122,6 +123,8 @@ export class PlaylistEpgSourceEditor {
     }
 
     get canManage(): boolean {
+        // The phone app has no guide for a playlist (4.54).
+        if (phoneApp() !== null) return false;
         if (!this.epgPreferences.enabled()) return false;
         return !this.playlist.serverUrl && !this.playlist.macAddress;
     }

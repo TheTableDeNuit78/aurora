@@ -201,12 +201,15 @@ describe('DashboardHeroTmdbService', () => {
         const automatic = key();
         await service.getExtras(item);
 
+        choose({ mode: 'manual', tmdbId: 76479, title: 'Serial' });
+        expect(key()).not.toBe(automatic);
+        // Its page not read before the click: no answer, the click asks again.
+        await expect(service.getExtrasAhead(item)).resolves.toBeNull();
+        expect(service.answers.has(key())).toBe(false);
         getDetailsForMatch.mockResolvedValue({
             ...tvDetails,
             backdrop_path: '/his.jpg',
         });
-        choose({ mode: 'manual', tmdbId: 76479, title: 'Serial' });
-        expect(key()).not.toBe(automatic);
         const his = await service.getExtras(item);
         expect(his?.backdropUrl).toContain('/his.jpg');
         expect(getDetailsForMatch).toHaveBeenCalledWith('tv', 76479);
@@ -315,10 +318,34 @@ describe('DashboardHeroTmdbService', () => {
         expect([...service.answers]).toEqual([[service.keyFor(boys), extras]]);
     });
 
-    // 5-FILMS-VITRINE-PRETE-AVANT-LE-CLIC-F8: with the line down, TMDB's
-    // answer is « nothing » too.
-    it('leaves « nothing » heard before the click for the click to ask again', async () => {
-        enrichTv.mockResolvedValueOnce(null);
+    // 5-FILMS-5E-VIGNETTE-APRES-LES-AUTRES-F6: forgotten, a title TMDB does
+    // not know held a place of the showcase after the click, until TMDB had
+    // said so again; the thumbnail that took it came after the four others.
+    it('keeps « nothing » heard before the click: TMDB does not know the title', async () => {
+        enrichTv.mockResolvedValue(null);
+        const service = createService();
+        const unknown = { title: 'Vengeance', type: 'series' } as const;
+
+        await expect(service.getExtrasAhead(unknown)).resolves.toBeNull();
+        expect([...service.answers]).toEqual([[service.keyFor(unknown), null]]);
+        await expect(service.getExtras(unknown)).resolves.toBeNull();
+        expect(enrichTv).toHaveBeenCalledTimes(1);
+    });
+
+    // 5-FILMS-VITRINE-PRETE-AVANT-LE-CLIC-F8: with the line down, what comes
+    // back is « nothing » too.
+    it.each<[string, (query: { onUnanswered?: () => void }) => Promise<null>]>([
+        [
+            'TMDB out of reach',
+            async ({ onUnanswered }) => {
+                onUnanswered?.();
+                return null;
+            },
+        ],
+        ['a request that breaks', () => Promise.reject(new Error('broken'))],
+    ])('leaves the click to ask again: %s before it', async (_, ask) => {
+        jest.spyOn(console, 'warn').mockImplementation();
+        enrichTv.mockImplementationOnce(ask);
         const service = createService();
         const boys = { title: 'The Boys', type: 'series' } as const;
 
@@ -374,6 +401,7 @@ describe('DashboardHeroTmdbService', () => {
                 originalTitle: 'Kholod',
                 tmdbId: 318354,
                 year: 2026,
+                onUnanswered: expect.any(Function),
             });
             expect(extras?.backdropUrl).toContain('/serial.jpg');
         });

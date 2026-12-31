@@ -141,7 +141,7 @@ async function telephone(
         })
     );
     // Rien vers Internet : ni TMDB ni affiches.
-    await page.route('https://**', (route) => route.abort());
+    await page.route(/^https:\/\//, (route) => route.abort());
     let questions = 0;
     await page.route(
         (url) =>

@@ -66,6 +66,14 @@ export const CONNECTIVITY_GUARD_RESET = 'CONNECTIVITY_GUARD_RESET';
 // IDEE-199: the errors kept on this PC, put in the clipboard
 export const ERROR_REPORT_COPY = 'ERROR_REPORT:COPY';
 
+// « Lire dans un autre lecteur » (Hugo, 29 Dec 2026): the players this PC has,
+// and one of them opened on a film
+export const OTHER_PLAYER_LIST = 'OTHER_PLAYER:LIST';
+export const OTHER_PLAYER_OPEN = 'OTHER_PLAYER:OPEN';
+// Where that film is over there, said to the page: Aurora takes its place again
+// (Hugo, 29 Dec 2026 at 19:31)
+export const OTHER_PLAYER_PLACE = 'OTHER_PLAYER:PLACE';
+
 // Display sleep: while a built-in video player is playing, the renderer asks
 // the main process to hold a powerSaveBlocker so the screen stays awake
 export const PLAYBACK_SET_KEEP_AWAKE = 'PLAYBACK:SET_KEEP_AWAKE';
@@ -152,6 +160,10 @@ export const FIREBASE_BACKUP_CANCEL_SEND = 'FIREBASE_BACKUP:CANCEL_SEND';
 // again with the new one.
 export const FIREBASE_BACKUP_CHANGE_PASSWORD =
     'FIREBASE_BACKUP:CHANGE_PASSWORD';
+// « Mot de passe oublié ? »: Firebase's e-mail; the new password then goes
+// through FIREBASE_BACKUP_CONNECT.
+export const FIREBASE_BACKUP_FORGOT_PASSWORD =
+    'FIREBASE_BACKUP:FORGOT_PASSWORD';
 // 3R-SAUVEGARDE-FICHIER-FIREBASE (C384 b): the connection the backup file
 // carries, given to the export and taken back by « Reprends ta sauvegarde ».
 export const FIREBASE_BACKUP_EXPORT_CONNECTION =

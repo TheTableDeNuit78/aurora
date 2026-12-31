@@ -1,87 +1,1141 @@
-diff --git a/libs/shared/interfaces/src/lib/account-stream.util.spec.ts b/libs/shared/interfaces/src/lib/account-stream.util.spec.ts
-index d7d57948a..352616b23 100644
---- a/libs/shared/interfaces/src/lib/account-stream.util.spec.ts
-+++ b/libs/shared/interfaces/src/lib/account-stream.util.spec.ts
-@@ -12,7 +12,6 @@ describe('playsOnAccount', () => {
-         'http://panel.example/timeshift/u/p/60/2026-12-22:21-00/9.ts',
-         'http://panel.example/live/u/p/9.m3u8',
-         'http://panel.example/under/a/path/movie/u%40x/p/42.mkv?token=1',
--        'http://panel.example/streaming/timeshift.php?username=u&password=p&stream=9',
-     ])('a place is taken by %s', (url) => {
-         expect(playsOnAccount(url)).toBe(true);
-     });
-@@ -23,7 +22,6 @@ describe('playsOnAccount', () => {
-         'http://panel.example/u/p/9',
-         'http://panel.example/movie/42.mkv',
-         'http://panel.example/movie/u/p/',
--        'http://panel.example/streaming/timeshift.php?stream=9',
-         // The words in a name or a query are no account.
-         'http://files.example/my-movie/a/b/42.mkv',
-         'http://files.example/42.mkv?from=/movie/u/p/42.mkv',
-@@ -48,14 +46,6 @@ describe('xtreamAccountOfStream', () => {
-             'http://x.example',
-         ],
-         ['https://x.example/tv/movie/u/p/3.mp4', 'https://x.example/tv'],
--        [
--            'https://x.example/tv/streaming/timeshift.php?username=u&password=p&stream=7&extension=ts',
--            'https://x.example/tv',
--        ],
--        [
--            'http://x.example//streaming/timeshift.php?username=u&password=p',
--            'http://x.example',
--        ],
-     ])(
-         'reads an episode, a replay, a server under a path: %s',
-         (url, server) => {
-diff --git a/libs/shared/interfaces/src/lib/account-stream.util.ts b/libs/shared/interfaces/src/lib/account-stream.util.ts
-index 48a9c5ce4..8f09e594a 100644
---- a/libs/shared/interfaces/src/lib/account-stream.util.ts
-+++ b/libs/shared/interfaces/src/lib/account-stream.util.ts
-@@ -15,12 +15,8 @@ const ACCOUNT_STREAM_PATH =
- export function playsOnAccount(url: string | null | undefined): boolean {
-     if (!url) return false;
-     try {
--        const address = new URL(url);
--        return (
--            /^https?:$/.test(address.protocol) &&
--            (ACCOUNT_STREAM_PATH.test(address.pathname) ||
--                accountOfReplayScript(address) !== null)
--        );
-+        const { protocol, pathname } = new URL(url);
-+        return /^https?:$/.test(protocol) && ACCOUNT_STREAM_PATH.test(pathname);
-     } catch {
-         return false;
-     }
-@@ -40,19 +36,6 @@ export interface StreamAccount {
-     readonly userAgent?: string;
+diff --git a/apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts b/apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts
+index a72a55c74..7303ae3a7 100644
+--- a/apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts
++++ b/apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts
+@@ -800,8 +800,6 @@ describe('sendPhoneMarks, what he does on the phone, in the backup the PC wrote
+             at: 2000,
+             value: FAVORITE,
+         };
+-        /** `FILM`, as the app is told of it. */
+-        const ONE = { kind: 'favorite', type: 'movie', id: '101' };
+         const PLACE_IN_FILM: Put = {
+             kind: 'position',
+             key: k(XTREAM, 'vod', '101'),
+@@ -901,11 +899,6 @@ describe('sendPhoneMarks, what he does on the phone, in the backup the PC wrote
+             await pcSends({ ...FILM, at: 3000, value: null });
+             await until(() => listen.hasNews);
+             expect(news).toEqual(['favorites']);
+-            // That place alone, for the app to take by itself.
+-            const said = (at: number) =>
+-                new Map([[PLACE, [expect.objectContaining({ ...ONE, at })]]]);
+-            expect(listen.news()).toMatchObject({ partly: false });
+-            expect(listen.news().children).toEqual(said(3000));
+             const second = listen.reading(client, true);
+             // Its lists are of the reading before, and it says so.
+             expect([first.kept, second.kept]).toEqual([false, true]);
+@@ -921,14 +914,8 @@ describe('sendPhoneMarks, what he does on the phone, in the backup the PC wrote
+             news.length = 0;
+             await pcSends({ ...FILM, at: 4000 });
+             await until(() => news.length > 0);
+-            // The app took it by itself; that reading, older, put the list
+-            // back as it was: to take again.
+-            listen.news().taken();
+-            expect(listen.hasNews).toBe(false);
+-            expect(listen.news().children.size).toBe(0);
+             second.taken();
+             expect(listen.hasNews).toBe(true);
+-            expect(listen.news().children).toEqual(said(4000));
+         });
+ 
+         it('gives a send the dates it heard, and is not told of what this phone sent', async () => {
+@@ -957,7 +944,6 @@ describe('sendPhoneMarks, what he does on the phone, in the backup the PC wrote
+             // Of the opening alone.
+             expect(news).toEqual(['favorites']);
+             expect(listen.hasNews).toBe(false);
+-            expect(listen.news().children.size).toBe(0);
+         });
+ 
+         it('tells, opened again, what changed meanwhile, and reads by the network a branch it lost', async () => {
+@@ -981,26 +967,12 @@ describe('sendPhoneMarks, what he does on the phone, in the backup the PC wrote
+             listen.start();
+             await listen.reading(client).client.read(session, positions);
+             expect(news).toEqual(['positions']);
+-            // Of a whole branch said again, what changed alone.
+-            const { children, partly, taken } = listen.news();
+-            expect(partly).toBe(false);
+-            expect([...children.values()]).toEqual([
+-                [
+-                    expect.objectContaining({
+-                        ...{ kind: 'position', type: 'vod', id: '101' },
+-                        ...{ at: 2002, value: POSITION },
+-                    }),
+-                ],
+-            ]);
+-            taken();
+ 
+             // Erased whole: not one of the app's own changes.
+             news.length = 0;
+             await client.update(session, under('favorites'), { [PLACE]: null });
+             await until(() => news.length > 0);
+             expect(news).toEqual(['favorites']);
+-            expect(listen.news()).toMatchObject({ partly: true });
+-            expect(listen.news().children.size).toBe(0);
+             const after = listen.reading(client, true).client;
+             const favorites = under('favorites');
+             expect(await asked(() => after.read(session, favorites))).toEqual([
+diff --git a/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts b/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts
+index 0e1085fc0..baf3e18f2 100644
+--- a/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts
+@@ -936,39 +936,6 @@ test.describe('au téléphone tenu debout', () => {
+             expect(octets).toBeLessThan(30_000);
+         });
+ 
+-        // Hugo, 30 déc. 2026 à 15:34 : « faudrait l’avoir instant comme entre
+-        // 2 pc ».
+-        await test.step('un film avancé sur son PC : sa place est là aussitôt, le doigt sur la page (DEFAUT-TELEPHONE-REPRENDRE-A-ZERO-F1)', async () => {
+-            const places = () =>
+-                page.evaluate((id) => {
+-                    const cle = 'xtream-playback-positions';
+-                    const kept = localStorage.getItem(cle) ?? '{}';
+-                    const siennes: { positionSeconds: number }[] =
+-                        JSON.parse(kept)[id] ?? [];
+-                    return siennes.map((une) => une.positionSeconds);
+-                }, compte[0]);
+-            // L'instant calme qu'attend une lecture entière ne vient jamais.
+-            await page.evaluate(() => {
+-                setInterval(
+-                    () => document.dispatchEvent(new Event('touchmove')),
+-                    500
+-                );
+-            });
+-            expect(await places()).toEqual([]);
+-            await firebase.says('positions', 'vod/%3101', {
+-                v: {
+-                    content_type: 'vod',
+-                    content_xtream_id: 101,
+-                    position_seconds: 641,
+-                    duration_seconds: 5_400,
+-                    updated_at: '2026-12-20 10:30:00',
+-                },
+-                at: Date.parse('2026-12-20T10:30:00Z'),
+-                by: 'pc-1',
+-            });
+-            await expect.poll(places, { timeout: 4_000 }).toEqual([641]);
+-        });
+-
+         // L'app rouverte, par le sommaire : toujours connectée (4.3), rien à
+         // retaper pour relire ; relue, la catégorie montrée ici le reste.
+         await page.goto('/workspace/settings/overview');
+@@ -1058,7 +1025,6 @@ test.describe('au téléphone tenu debout', () => {
+                 timeout: 30_000,
+             });
+         });
+-
+         // Rien d'autre n'y est écrit : ses gestes, et l'heure qui les date.
+         const branches = firebase.writes.map((place) => place.split('/')[0]);
+         expect([...new Set(branches)].sort()).toEqual(['categories', 'clock']);
+diff --git a/apps/web-e2e/src/phone-firebase.fixture.ts b/apps/web-e2e/src/phone-firebase.fixture.ts
+index b9f7b4ba0..6e57aa8da 100644
+--- a/apps/web-e2e/src/phone-firebase.fixture.ts
++++ b/apps/web-e2e/src/phone-firebase.fixture.ts
+@@ -11,8 +11,7 @@ import { join } from 'node:path';
+  * channels with one favourite, a TMDB key.
+  *
+  * What he does on the phone leaves for it (5.1): his writes are kept. Its
+- * streams open and stay silent, the app then reads each branch by itself,
+- * until one of his PCs `says` something.
++ * streams open and stay silent: the app then reads each branch by itself.
+  */
+ export const PHONE_BACKUP = {
+     apiKey: 'fake-web-api-key',
+@@ -35,15 +34,6 @@ export interface ServedPhoneFirebase {
+     readonly reads: { readonly branch: string; readonly bytes: number }[];
+     /** What no PC has sent yet: empty, until it is taken out of here. */
+     readonly notYet: Set<string>;
+-    /**
+-     * One of his PCs writes a place of his Xtream account (`vod/%3101`): the
+-     * open stream of its branch says it, then closes, and the app opens it anew.
+-     */
+-    readonly says: (
+-        branch: string,
+-        inside: string,
+-        place: object
+-    ) => Promise<void>;
  }
  
--/**
-- * DEFAUT-REPLAY-PHP-PLACE-DU-COMPTE-F7: a replay by the panel's script,
-- * `<server>/streaming/timeshift.php?username=<user>&password=<password>`, its
-- * account in the query. Null: another address.
-- */
--function accountOfReplayScript(address: URL): StreamAccount | null {
--    const server = /^(.*?)\/+streaming\/timeshift\.php$/.exec(address.pathname);
--    const username = address.searchParams.get('username');
--    const password = address.searchParams.get('password');
--    if (!server || !username || !password) return null;
--    return { serverUrl: address.origin + server[1], username, password };
+ type Tree = Record<string, unknown>;
+@@ -82,29 +72,10 @@ export async function servePhoneFirebase(
+             'utf8'
+         )
+     ) as Tree;
+-    const [account] = Object.keys(backup['favorites'] as Tree);
+-    /** Of the page as it is: opened a few seconds after its start. */
+-    const streams = new Map<string, Route>();
+-    page.on('domcontentloaded', () => streams.clear());
+     const served: ServedPhoneFirebase = {
+         writes: [],
+         reads: [],
+         notYet: new Set(notYet),
+-        says: async (branch, inside, place) => {
+-            write(backup, { [`${branch}/${account}/${inside}`]: place });
+-            while (!streams.has(branch)) await page.waitForTimeout(50);
+-            const stream = streams.get(branch);
+-            streams.delete(branch);
+-            const data = JSON.stringify({ path: '/', data: backup[branch] });
+-            await stream?.fulfill({
+-                status: 200,
+-                headers: {
+-                    'Access-Control-Allow-Origin': '*',
+-                    'Content-Type': 'text/event-stream',
+-                },
+-                body: `event: put\ndata: ${data}\n\n`,
+-            });
+-        },
+     };
+     const reply = async (
+         route: Route,
+@@ -151,13 +122,8 @@ export async function servePhoneFirebase(
+     );
+     await page.route(`${PHONE_BACKUP.databaseUrl}/**`, (route) => {
+         const { accept } = route.request().headers();
+-        // Open, and silent, until a PC says something or the page closes it.
+-        if (accept === 'text/event-stream') {
+-            const { pathname } = new URL(route.request().url());
+-            const branch = pathname.replace(/^.*[/]|[.]json$/g, '');
+-            streams.set(branch, route);
+-            return;
+-        }
++        // Open, and silent, until the page closes it.
++        if (accept === 'text/event-stream') return;
+         return reply(route, (request) => {
+             const { pathname, searchParams } = new URL(request.url());
+             const [, users, uid, ...keys] = pathname
+diff --git a/apps/web/src/app/phone-firebase/phone-backup-gestures.ts b/apps/web/src/app/phone-firebase/phone-backup-gestures.ts
+index 95a0c1836..49faed4e7 100644
+--- a/apps/web/src/app/phone-firebase/phone-backup-gestures.ts
++++ b/apps/web/src/app/phone-firebase/phone-backup-gestures.ts
+@@ -36,11 +36,9 @@ type DatedKind = Exclude<PhoneMarkKind, 'category'>;
+ /** An account of this phone, and the same one as each PC made it. */
+ export interface PhoneTwins {
+     readonly own: XtreamPlaylistBackupEntry;
+-    readonly accounts: readonly PhoneTwin[];
++    readonly accounts: readonly PhoneBackupAccount[];
+ }
+ 
+-type PhoneTwin = Pick<PhoneBackupAccount, 'id' | 'children'>;
+-
+ export function phoneTwins(
+     accounts: readonly PhoneBackupAccount[],
+     here: readonly PlaylistBackupEntry[]
+@@ -162,7 +160,7 @@ export function comparePhoneTitles(
+ 
+ /** Two accounts of the PC may be one here: the last word of both. */
+ function newestPlaces(
+-    accounts: readonly PhoneTwin[]
++    accounts: readonly PhoneBackupAccount[]
+ ): ReadonlyMap<string, BackupChild> {
+     const places = new Map<string, BackupChild>();
+     for (const { children } of accounts)
+diff --git a/apps/web/src/app/phone-firebase/phone-firebase.service.ts b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+index 0c7d9b643..e1138e8dd 100644
+--- a/apps/web/src/app/phone-firebase/phone-firebase.service.ts
++++ b/apps/web/src/app/phone-firebase/phone-firebase.service.ts
+@@ -392,7 +392,6 @@ export class PhoneFirebaseService {
+                 this.forgetListening();
+                 this.refusedAside(error);
+             },
+-            app: { injector: this.injector, reading: this.reading },
+             onNews: () => void this.takeQuietly(true),
+         });
+         this.listening = listening;
+diff --git a/apps/web/src/app/phone-firebase/phone-listening.spec.ts b/apps/web/src/app/phone-firebase/phone-listening.spec.ts
+index 3af4be4bc..8c7deb4ca 100644
+--- a/apps/web/src/app/phone-firebase/phone-listening.spec.ts
++++ b/apps/web/src/app/phone-firebase/phone-listening.spec.ts
+@@ -1,8 +1,6 @@
+-import type { Injector } from '@angular/core';
+ import { LIVE_PC_FILM_EVENT } from '@iptvnator/services';
+ import type { PhoneListenDeps } from '@iptvnator/shared/firebase-backup/phone';
+ import { fileURLToPath } from 'node:url';
+-import type { PhoneFirebaseConnection } from './phone-firebase';
+ 
+ /**
+  * When the phone takes what it hears of his PCs (the mobile app, 5.1). What it
+@@ -13,7 +11,6 @@ import type { PhoneFirebaseConnection } from './phone-firebase';
+  *  `phone-backup-read.spec.ts`). */
+ class FakeListen {
+     hasNews = false;
+-    readonly news = jest.fn();
+     readonly start = jest.fn();
+     readonly pause = jest.fn();
+     readonly stop = jest.fn();
+@@ -30,12 +27,6 @@ jest.unstable_mockModule(
+     fileURLToPath(new URL('./phone-outgoing.ts', import.meta.url)),
+     () => ({ phoneDeviceId: () => 'this phone' })
+ );
+-/** Whether the app holds it all, place by place: `phone-take-now.spec.ts`. */
+-const takeNow = jest.fn<Promise<boolean>, [unknown, () => unknown]>();
+-jest.unstable_mockModule(
+-    fileURLToPath(new URL('./phone-take-now.ts', import.meta.url)),
+-    () => ({ takeNow })
+-);
+ const { PhoneListening } = await import('./phone-listening');
+ 
+ const ADDRESS = {
+@@ -45,11 +36,6 @@ const ADDRESS = {
+ 
+ describe('What he does on his PCs, as the phone hears it', () => {
+     const onNews = jest.fn();
+-    const injector = {} as Injector;
+-    /** `null`: he left this backup. */
+-    let connection: PhoneFirebaseConnection | null;
+-    /** A whole reading replaces his lists. */
+-    let reading: boolean;
+     // This bench has none, and what opens the streams takes it at its birth.
+     const realFetch = globalThis.fetch;
+     let listening: InstanceType<typeof PhoneListening>;
+@@ -59,17 +45,11 @@ describe('What he does on his PCs, as the phone hears it', () => {
+         jest.useFakeTimers();
+         globalThis.fetch = jest.fn();
+         onNews.mockReset();
+-        takeNow.mockReset().mockResolvedValue(false);
+         listens.length = 0;
+-        connection = {
+-            session: { uid: 'uid-1' },
+-        } as PhoneFirebaseConnection;
+-        reading = false;
+         listening = new PhoneListening('his backup', ADDRESS, {
+-            connection: () => connection,
++            connection: () => null,
+             onSession: () => undefined,
+             onRefused: () => undefined,
+-            app: { injector, reading: () => reading },
+             onNews,
+         });
+         [listen] = listens;
+@@ -85,9 +65,9 @@ describe('What he does on his PCs, as the phone hears it', () => {
+         listen.hasNews = true;
+         for (const branch of branches) listen.deps.news(branch);
+     };
+-    /** How many readings it asked for, after so many seconds. */
+-    const after = async (seconds: number): Promise<number> => {
+-        await jest.advanceTimersByTimeAsync(seconds * 1_000);
++    /** How many times it asked to take, after so many seconds. */
++    const after = (seconds: number): number => {
++        jest.advanceTimersByTime(seconds * 1_000);
+         return onNews.mock.calls.length;
+     };
+     const ends = (taken: boolean, more = false) => {
+@@ -95,99 +75,49 @@ describe('What he does on his PCs, as the phone hears it', () => {
+         listening.readingEnded(taken);
+     };
+ 
+-    it('puts all he does there in the app a moment later, a place in a film too, with no reading', async () => {
+-        listen.news.mockReturnValue('what came');
+-        takeNow.mockImplementation(async (into, now) => {
+-            expect(into).toBe(injector);
+-            expect(now()).toEqual({
+-                uid: 'uid-1',
+-                owner: 'his backup',
+-                news: 'what came',
+-            });
+-            listen.hasNews = false;
+-            return true;
+-        });
++    it('takes a favourite a second later, and a place in a film once a minute', () => {
+         const film = jest.fn();
+         window.addEventListener(LIVE_PC_FILM_EVENT, film);
+-        // One gesture there, two streams here: once.
+         hears('favorites', 'recent');
+-        await after(0.19);
+-        expect(takeNow).not.toHaveBeenCalled();
+-        await after(0.01);
+-        expect(takeNow).toHaveBeenCalledTimes(1);
+-        expect(listen.news).toHaveBeenCalledTimes(1);
++        expect(after(0.9)).toBe(0);
++        expect(after(0.1)).toBe(1);
++        ends(true);
+         expect(film).not.toHaveBeenCalled();
+         hears('positions');
+-        // The Home's « Sur ton PC » waits for nothing at all.
++        // The Home's « Sur ton PC » does not wait for that minute.
+         expect(film).toHaveBeenCalledTimes(1);
+         window.removeEventListener(LIVE_PC_FILM_EVENT, film);
+-        await after(0.2);
+-        expect(takeNow).toHaveBeenCalledTimes(2);
+-        // The film goes on there: every 30 s, each at once.
+-        await after(30);
+-        hears('positions');
+-        await after(0.2);
+-        expect(takeNow).toHaveBeenCalledTimes(3);
+-        expect(await after(120)).toBe(0);
+-        expect(takeNow).toHaveBeenCalledTimes(3);
+-
+-        // Never in the middle of a whole reading, nor once he left.
+-        const [, now] = takeNow.mock.calls[0];
+-        reading = true;
+-        expect(now()).toBeNull();
+-        reading = false;
+-        expect(now()).not.toBeNull();
+-        connection = null;
+-        expect(now()).toBeNull();
+-    });
+-
+-    it('asks a reading for the rest: a second later for a favourite, once a minute for a place in a film', async () => {
+-        hears('favorites', 'recent');
+-        expect(await after(1.1)).toBe(0);
+-        expect(await after(0.1)).toBe(1);
+-        ends(true);
+-        hears('positions');
+-        expect(await after(30)).toBe(1);
++        expect(after(30)).toBe(1);
+         // Not at the end of the film's minute.
+         hears('favorites');
+-        expect(await after(1.2)).toBe(2);
++        expect(after(1)).toBe(2);
+         ends(true);
+         hears('positions');
+-        expect(await after(59)).toBe(2);
+-        expect(await after(1)).toBe(3);
++        expect(after(59)).toBe(2);
++        expect(after(1)).toBe(3);
+         // One more came during the reading.
+         ends(true, true);
+-        expect(await after(4)).toBe(3);
+-        expect(await after(1)).toBe(4);
++        expect(after(4)).toBe(3);
++        expect(after(1)).toBe(4);
+         // The network fell: never a reading a second.
+         ends(false, true);
+-        expect(await after(59)).toBe(4);
+-        expect(await after(1)).toBe(5);
+-        // A reading was at work the first time: over, no other is needed.
+-        ends(true, true);
+-        await after(1);
+-        takeNow.mockResolvedValue(true);
+-        expect(await after(120)).toBe(5);
+-        // It broke: as if it held nothing.
+-        takeNow.mockRejectedValue(new Error('no room'));
+-        hears('favorites');
+-        expect(await after(1.2)).toBe(6);
++        expect(after(59)).toBe(4);
++        expect(after(1)).toBe(5);
+     });
+ 
+-    it('takes nothing behind, and closes its streams after a minute there, even stopped by Android', async () => {
++    it('takes nothing behind, and closes its streams after a minute there, even stopped by Android', () => {
+         hears('favorites');
+         listening.pause();
+         hears('recent');
+-        expect(await after(59)).toBe(0);
+-        expect(takeNow).not.toHaveBeenCalled();
++        expect(after(59)).toBe(0);
+         // Back from another app: they never closed.
+         listening.start();
+         expect(listen.pause).not.toHaveBeenCalled();
+-        expect(await after(1.2)).toBe(1);
++        expect(after(1)).toBe(1);
+ 
+         ends(true);
+         listening.pause();
+-        await after(60);
++        after(60);
+         expect(listen.pause).toHaveBeenCalledTimes(1);
+         listening.start();
+         listen.pause.mockClear();
+@@ -201,7 +131,7 @@ describe('What he does on his PCs, as the phone hears it', () => {
+         expect(listen.pause.mock.invocationCallOrder[0]).toBeLessThan(
+             listen.start.mock.invocationCallOrder[0]
+         );
+-        await after(120);
++        after(120);
+         expect(listen.pause).toHaveBeenCalledTimes(1);
+ 
+         // The internet is back: not at the end of a wait of a minute.
+@@ -210,13 +140,11 @@ describe('What he does on his PCs, as the phone hears it', () => {
+         expect(listen.start).toHaveBeenCalledTimes(2);
+     });
+ 
+-    it('says nothing more once he left this backup', async () => {
++    it('says nothing more once he left this backup', () => {
+         hears('favorites');
+         listening.stop();
+-        expect(await after(120)).toBe(0);
+-        expect(takeNow).not.toHaveBeenCalled();
++        expect(after(120)).toBe(0);
+         expect(listen.stop).toHaveBeenCalledTimes(1);
+-        connection = null;
+         expect(() => listen.deps.session()).toThrow('signed-out');
+     });
+ });
+diff --git a/apps/web/src/app/phone-firebase/phone-listening.ts b/apps/web/src/app/phone-firebase/phone-listening.ts
+index 2e25b41b2..6ea6145e9 100644
+--- a/apps/web/src/app/phone-firebase/phone-listening.ts
++++ b/apps/web/src/app/phone-firebase/phone-listening.ts
+@@ -1,19 +1,16 @@
+ /**
+  * When what his PCs and his tablet change is taken by the phone (the mobile
+- * app, 5.1): while the app is on screen, `PhoneListen` hears it, and the app
+- * holds it a moment later, whatever he does (`phone-take-now`; Hugo, 30 Dec
+- * 2026 at 15:34: « faudrait l’avoir instant comme entre 2 pc »).
++ * app, 5.1): while the app is on screen, `PhoneListen` hears it; the service
++ * then reads again, from what was heard, at a quiet moment
++ * (`PhoneFirebaseService.takeQuietly`).
+  *
+- * What cannot be taken that way (an account the last reading did not know):
+- * the service reads again, from what was heard, at a quiet moment
+- * (`PhoneFirebaseService.takeQuietly`), seconds apart, a minute for a place in
+- * a film: a PC writes it every 30 s as it plays, and each reading compares all
+- * his titles.
++ * A favourite, a title watched, a category: a second later. A place in a film:
++ * a PC writes it every 30 s as it plays, and each reading compares all his
++ * titles; once a minute is enough, and the app coming back takes it at once.
+  *
+  * Loaded after the start, once the app is connected: the launch never waits
+  * for it.
+  */
+-import type { Injector } from '@angular/core';
+ import { LIVE_PC_FILM_EVENT } from '@iptvnator/services';
+ import {
+     FirebaseBackupError,
+@@ -31,10 +28,8 @@ import type {
+     PhoneFirebaseConnection,
+ } from './phone-firebase';
+ import { phoneDeviceId } from './phone-outgoing';
+-import { takeNow, type PhoneNewsOf } from './phone-take-now';
+ 
+-/** What he does goes by several changes, on several streams: taken together. */
+-const NOW_MS = 200;
++/** What he does goes by several changes: one reading for them all. */
+ const SOON_MS = 1_000;
+ const APART_MS = 5_000;
+ const PLACES_APART_MS = 60_000;
+@@ -52,12 +47,7 @@ export interface PhoneListeningHost {
+     readonly onSession: (session: FirebaseSession) => void;
+     /** Only signing in again ends it: nothing is heard any more. */
+     readonly onRefused: (error: string) => void;
+-    /** Where it puts them; `reading`: a whole reading replaces its lists. */
+-    readonly app: {
+-        readonly injector: Injector;
+-        readonly reading: () => boolean;
+-    };
+-    /** The rest, to take once the moment is quiet (`reading`, `kept`). */
++    /** To take now, if the moment is quiet (`reading`, `kept`). */
+     readonly onNews: () => void;
+ }
+ 
+@@ -65,10 +55,6 @@ export class PhoneListening {
+     private readonly listen: PhoneListen;
+     /** The app is on screen: what comes is taken. */
+     private on = false;
+-    /** What came is taken at its end (`takeNow`). */
+-    private soon: ReturnType<typeof setTimeout> | null = null;
+-    /** Between two readings, for what `takeNow` left. */
+-    private apart = PLACES_APART_MS;
+     private timer: ReturnType<typeof setTimeout> | null = null;
+     private due = 0;
+     /** When the last reading ended. */
+@@ -98,7 +84,7 @@ export class PhoneListening {
+                 const place = branch === PHONE_BACKUP_BRANCHES.position;
+                 // A film plays on one of his PCs, or just closed there.
+                 if (place) window.dispatchEvent(new Event(LIVE_PC_FILM_EVENT));
+-                this.takeSoon(place ? PLACES_APART_MS : APART_MS);
++                this.later(place ? PLACES_APART_MS : APART_MS);
+             },
+         });
+     }
+@@ -122,7 +108,7 @@ export class PhoneListening {
+         this.on = true;
+         this.listen.start();
+         // Heard before they closed: they will not say it twice.
+-        if (this.hasNews) this.takeSoon(APART_MS);
++        if (this.hasNews) this.later(APART_MS);
+     }
+ 
+     /** It is behind: nothing is taken any more, and they close if it stays. */
+@@ -151,36 +137,7 @@ export class PhoneListening {
+      */
+     readingEnded(taken: boolean): void {
+         this.last = Date.now();
+-        this.apart = PLACES_APART_MS;
+-        if (this.hasNews) this.takeSoon(taken ? APART_MS : PLACES_APART_MS);
+-    }
+-
+-    /** @param apartMs between two readings, if one has to take it. */
+-    private takeSoon(apartMs: number): void {
+-        this.apart = Math.min(this.apart, apartMs);
+-        if (!this.on || this.soon !== null) return;
+-        this.soon = setTimeout(async () => {
+-            this.soon = null;
+-            if (!(await this.takesNow())) this.later(this.apart);
+-        }, NOW_MS);
+-    }
+-
+-    /** Whether nothing is left to take. */
+-    private async takesNow(): Promise<boolean> {
+-        const { injector } = this.host.app;
+-        const taken =
+-            !this.hasNews ||
+-            (await takeNow(injector, () => this.news()).catch(() => false));
+-        if (taken) this.apart = PLACES_APART_MS;
+-        return taken;
+-    }
+-
+-    /** `null`: he left this backup, or a reading is at work: asked again after. */
+-    private news(): PhoneNewsOf | null {
+-        const uid = this.host.connection()?.session.uid;
+-        return uid === undefined || this.host.app.reading()
+-            ? null
+-            : { uid, owner: this.owner, news: this.listen.news() };
++        if (this.hasNews) this.later(taken ? APART_MS : PLACES_APART_MS);
+     }
+ 
+     private later(apartMs: number): void {
+@@ -192,18 +149,15 @@ export class PhoneListening {
+             clearTimeout(this.timer);
+         }
+         this.due = at;
+-        this.timer = setTimeout(async () => {
++        this.timer = setTimeout(() => {
+             this.timer = null;
+-            // A reading may have been at work the first time.
+-            if (!(await this.takesNow()) && this.on) this.host.onNews();
++            if (this.hasNews) this.host.onNews();
+         }, at - now);
+     }
+ 
+     private forgetTimer(): void {
+         this.on = false;
+-        for (const timer of [this.soon, this.timer])
+-            if (timer !== null) clearTimeout(timer);
+-        this.soon = null;
++        if (this.timer !== null) clearTimeout(this.timer);
+         this.timer = null;
+     }
+ 
+diff --git a/apps/web/src/app/phone-firebase/test-stubs/phone-backup-reading.stub.ts b/apps/web/src/app/phone-firebase/test-stubs/phone-backup-reading.stub.ts
+index 7ecfd563d..2d42bea13 100644
+--- a/apps/web/src/app/phone-firebase/test-stubs/phone-backup-reading.stub.ts
++++ b/apps/web/src/app/phone-firebase/test-stubs/phone-backup-reading.stub.ts
+@@ -30,10 +30,9 @@ import type {
+ } from '../phone-firebase';
+ 
+ /**
+- * What `phone-firebase.spec.ts` and `phone-take-now.spec.ts` start from: a
+- * Firebase that answers, a backup of one account, an app whose import and
+- * export are held here. To be imported before the code it fakes, which its
+- * spec loads by `import()`.
++ * What `phone-firebase.spec.ts` starts from: a Firebase that answers, a
++ * backup of one account, an app whose import and export are held here. To be
++ * imported before the code it fakes, which its spec loads by `import()`.
+  */
+ 
+ export const readBackup = jest.fn<
+diff --git a/apps/web/src/app/settings/settings-firebase-phone.component.spec.ts b/apps/web/src/app/settings/settings-firebase-phone.component.spec.ts
+index 576c04486..5bbec33c0 100644
+--- a/apps/web/src/app/settings/settings-firebase-phone.component.spec.ts
++++ b/apps/web/src/app/settings/settings-firebase-phone.component.spec.ts
+@@ -1139,11 +1139,6 @@ describe('SettingsFirebasePhoneComponent', () => {
+                 expect(ear.start.mock.calls).toEqual([[false]]);
+                 expect(ear.address).toMatchObject({ databaseUrl: ADDRESS });
+                 expect(ear.host.connection()).toEqual(HELD);
+-                // What it takes by itself goes in this app, never while a
+-                // reading replaces its lists (`shown`, above, tells when).
+-                const { app: into } = ear.host;
+-                expect(into.injector.get(PhoneFirebaseService)).toBe(service());
+-                expect(into.reading).toBe(service().reading);
+ 
+                 // Read a moment ago, and nothing heard since: nothing to do.
+                 await service().rereadQuietly();
+diff --git a/libs/services/src/lib/pwa-xtream-backup-storage.ts b/libs/services/src/lib/pwa-xtream-backup-storage.ts
+index c88564f13..41f50e821 100644
+--- a/libs/services/src/lib/pwa-xtream-backup-storage.ts
++++ b/libs/services/src/lib/pwa-xtream-backup-storage.ts
+@@ -1,34 +1,31 @@
+ import { isBackupPlaybackPosition as isPlaybackPosition } from './playlist-backup-playback-position';
+-import {
+-    createRandomId,
+-    type HostedMirrorWatchedChanged,
+-    type PlaybackPositionData,
+-    type XtreamBackupCollectionItem,
+-    type XtreamBackupFavoriteItem,
+-    type XtreamBackupRecentlyViewedItem,
+-    type XtreamBackupUserState,
+-    type XtreamPendingRestoreState,
+-    type XtreamPlaylistBackupEntry,
++import type {
++    PlaybackPositionData,
++    XtreamBackupCollectionItem,
++    XtreamBackupContentType,
++    XtreamBackupFavoriteItem,
++    XtreamBackupRecentlyViewedItem,
++    XtreamPendingRestoreState,
++    XtreamPlaylistBackupEntry,
+ } from '@iptvnator/shared/interfaces';
+ import { normalizeXtreamPendingRestoreState } from '@iptvnator/shared/interfaces/xtream-restore-state';
+ import type { UserDataStorage } from './user-data-storage';
+ import { XTREAM_USER_DATA_KEYS } from './xtream-user-data-keys';
+-import {
+-    backdropOf,
+-    favoriteWithSnapshot,
+-    isRecord,
+-    resolveKey,
+-    snapshotsByKey,
+-    typedKey,
+-    type StoredMap,
+-} from './pwa-xtream-backup-items';
+ import { PwaXtreamRestoreProgress } from './pwa-xtream-restore-progress';
+ import { preparePwaRestore } from './pwa-xtream-restore-ack';
+ import { phoneChoices, restorePhoneSourcePins } from './phone-source-pins';
+ import { restoreHiddenPhoneCategories } from './xtream-phone-categories';
+ 
++type StoredMap = Record<string, unknown>;
+ type UserDataMap = keyof typeof XTREAM_USER_DATA_KEYS;
+ 
++interface ResolvedKey {
++    key: string;
++    item: { contentType: XtreamBackupContentType; xtreamId: number };
++}
++
++const CONTENT_TYPES: readonly unknown[] = ['live', 'movie', 'series'];
++
+ /**
+  * Backup export and restore of the Xtream favorites, recently viewed items,
+  * playback positions and title snapshots the browser build keeps in
+@@ -163,73 +160,6 @@ export class PwaXtreamBackupStorage {
+     ): Promise<void> {
+         await this.ready();
+         await preparePwaRestore(this.storage, playlistId);
+-        const progress = this.replace(playlistId, state, entry);
+-        await progress.confirmServer();
+-        // Last: once they are kept the restore is over, it is never played
+-        // again over a choice made since.
+-        restoreHiddenPhoneCategories(
+-            this.storage,
+-            playlistId,
+-            state.hiddenCategories
+-        );
+-        restorePhoneSourcePins(this.storage, playlistId, state.sourcePins);
+-    }
+-
+-    /**
+-     * What another device just did, already joined with `held` (`exportInto`,
+-     * read a moment before): written with nothing awaited, so nothing he does
+-     * on this one comes between the two. For the page's own storage (a
+-     * server's is waited for: `restore`), and no restore still pending.
+-     *
+-     * @returns the lists that changed: the others are not written.
+-     */
+-    replaceNow(
+-        held: XtreamPlaylistBackupEntry,
+-        joined: XtreamBackupUserState
+-    ): HostedMirrorWatchedChanged {
+-        const playlistId = held.exportedId;
+-        const differs = (list: keyof XtreamBackupUserState): boolean =>
+-            JSON.stringify(held.userState[list]) !==
+-            JSON.stringify(joined[list]);
+-        const changed = {
+-            favorites: differs('favorites'),
+-            history: differs('recentlyViewed'),
+-            positions: differs('playbackPositions'),
+-        };
+-        if (changed.favorites || changed.history)
+-            this.replace(
+-                playlistId,
+-                {
+-                    ...normalizeXtreamPendingRestoreState(joined),
+-                    // The same lists as once before are written again.
+-                    favoritesRestoreId: createRandomId(),
+-                },
+-                { ...held, userState: joined }
+-            );
+-        // Every 30 s while a film plays there: that list alone.
+-        else if (changed.positions)
+-            this.writeMap('playbackPositions', {
+-                ...this.readMap('playbackPositions'),
+-                [playlistId]: storedPositions(
+-                    playlistId,
+-                    joined.playbackPositions
+-                ),
+-            });
+-        if (differs('hiddenCategories'))
+-            restoreHiddenPhoneCategories(
+-                this.storage,
+-                playlistId,
+-                joined.hiddenCategories
+-            );
+-        return changed;
+-    }
+-
+-    /** The three lists, then their titles; nothing in it is waited for. */
+-    private replace(
+-        playlistId: string,
+-        state: XtreamPendingRestoreState,
+-        entry?: XtreamPlaylistBackupEntry
+-    ): PwaXtreamRestoreProgress {
+         // A user-supplied file: the field may be anything.
+         const archived: unknown = entry?.userState.collectionItems;
+         const snapshots = snapshotsByKey(
+@@ -312,7 +242,15 @@ export class PwaXtreamBackupStorage {
+             progress.pendingSnapshots(snapshots),
+             progress.pendingSnapshots(required)
+         );
+-        return progress;
++        await progress.confirmServer();
++        // Last: once they are kept the restore is over, it is never played
++        // again over a choice made since.
++        restoreHiddenPhoneCategories(
++            this.storage,
++            playlistId,
++            state.hiddenCategories
++        );
++        restorePhoneSourcePins(this.storage, playlistId, state.sourcePins);
+     }
+ 
+     private replaceLists(
+@@ -369,9 +307,14 @@ export class PwaXtreamBackupStorage {
+             progress.writeList('recentItems', requiredRecent);
+         }
+ 
++        const now = new Date().toISOString();
+         progress.writeList(
+             'playbackPositions',
+-            storedPositions(playlistId, state.playbackPositions)
++            state.playbackPositions.filter(isPlaybackPosition).map((item) => ({
++                ...item,
++                playlistId,
++                updatedAt: item.updatedAt ?? now,
++            }))
+         );
+     }
+ 
+@@ -444,19 +387,93 @@ export class PwaXtreamBackupStorage {
+     }
+ }
+ 
+-/** The positions a backup has, as this storage keeps them. */
+-function storedPositions(
+-    playlistId: string,
+-    positions: readonly PlaybackPositionData[]
+-): PlaybackPositionData[] {
+-    const now = new Date().toISOString();
+-    return positions.filter(isPlaybackPosition).map((item) => ({
+-        ...item,
+-        playlistId,
+-        updatedAt: item.updatedAt ?? now,
+-    }));
++/** Share desktop's allowlisted snapshot fields while retaining browser cache rows. */
++function favoriteWithSnapshot(
++    ref: ResolvedKey,
++    saved?: XtreamBackupCollectionItem
++): XtreamBackupFavoriteItem {
++    if (!saved) return ref.item;
++    return normalizeXtreamPendingRestoreState({
++        favorites: [
++            {
++                ...ref.item,
++                addedAt: saved['added_at'],
++                position: saved['position'],
++                snapshot: {
++                    title: saved['title'],
++                    posterUrl: saved['poster_url'],
++                    backdropUrl: saved['backdrop_url'],
++                    tmdbId: saved['tmdb_id'],
++                    releaseYear: saved['release_year'],
++                    originalTitle: saved['original_title'],
++                    catalogStatus: saved['catalog_status'],
++                    catalogMissingReason: saved['catalog_missing_reason'],
++                },
++            },
++        ],
++    }).favorites[0];
++}
++
++/**
++ * A typed key carries its own identity. A bare provider id resolves only
++ * through the snapshot stored under it, as the data source does without a
++ * complete catalog: ids repeat across live, movie and series, so a guess
++ * could restore a different title. An unresolvable id is left out.
++ */
++function resolveKey(key: unknown, snapshots: StoredMap): ResolvedKey | null {
++    if (typeof key === 'string' && key.includes(':')) {
++        const [type, id, extra] = key.split(':');
++        return extra === undefined ? resolved(type, Number(id)) : null;
++    }
++    if (typeof key !== 'number' && typeof key !== 'string') return null;
++    const snapshot = snapshots[String(key)];
++    return isRecord(snapshot) && snapshot['xtream_id'] === Number(key)
++        ? resolved(snapshot['type'], Number(key))
++        : null;
++}
++
++function resolved(type: unknown, xtreamId: number): ResolvedKey | null {
++    const key = typedKey(type, xtreamId);
++    if (key === null) return null;
++    const contentType = type as XtreamBackupContentType;
++    return { key, item: { contentType, xtreamId } };
++}
++
++function typedKey(type: unknown, xtreamId: unknown): string | null {
++    return CONTENT_TYPES.includes(type) &&
++        typeof xtreamId === 'number' &&
++        Number.isSafeInteger(xtreamId) &&
++        xtreamId > 0
++        ? `${type}:${xtreamId}`
++        : null;
++}
++
++/** Snapshots by typed key, whatever key they were stored under. */
++function snapshotsByKey(
++    items: unknown[]
++): Record<string, XtreamBackupCollectionItem> {
++    const byKey: Record<string, XtreamBackupCollectionItem> = {};
++    for (const item of items) {
++        if (!isRecord(item)) continue;
++        const key = typedKey(item['type'], item['xtream_id']);
++        if (key !== null) byKey[key] = item as XtreamBackupCollectionItem;
++    }
++    return byKey;
++}
++
++/** Artwork saved with a view, in either spelling the data source reads. */
++function backdropOf(item: object): { backdropUrl?: string } {
++    const record = item as StoredMap;
++    const value = record['backdropUrl'] ?? record['backdrop_url'];
++    return typeof value === 'string' && value.trim()
++        ? { backdropUrl: value.trim() }
++        : {};
+ }
+ 
+ function isQuotaExceeded(error: unknown): boolean {
+     return error instanceof DOMException && error.name === 'QuotaExceededError';
+ }
++
++function isRecord(value: unknown): value is StoredMap {
++    return !!value && typeof value === 'object' && !Array.isArray(value);
++}
+diff --git a/libs/shared/firebase-backup/src/lib/phone/phone-listen.ts b/libs/shared/firebase-backup/src/lib/phone/phone-listen.ts
+index 994804c62..ae738aee7 100644
+--- a/libs/shared/firebase-backup/src/lib/phone/phone-listen.ts
++++ b/libs/shared/firebase-backup/src/lib/phone/phone-listen.ts
+@@ -6,10 +6,10 @@
+  * connections at most to one address; at the seventh nothing passes any more,
+  * not even a send. The accounts and the settings are read at each opening.
+  *
+- * Nothing is applied from here. What the streams brought is held: the app takes
+- * each place that came by itself (`news`), and a reading (`readPhoneBackup`) or
+- * a send (`sendPhoneMarks`) finds these four branches there with no request
+- * (`reading`).
++ * Nothing is applied from here. What the streams brought is held, and a
++ * reading (`readPhoneBackup`) or a send (`sendPhoneMarks`) finds these four
++ * branches there with no request (`reading`): one way to join a phone and a
++ * backup, whatever brought the news.
+  */
+ import { BACKUP_SEND_CATCH_UP_MS, BackupCatchUp } from '../backup-catchup';
+ import {
+@@ -21,24 +21,15 @@ import {
+ import { isRecord, type Tree } from '../backup-tree';
+ import { pathKey, type FirebaseRestClient } from '../firebase-rest-client';
+ import { heardChange, treeOf, type HeardPlace } from '../stream-places';
+-import {
+-    childAt,
+-    PHONE_BACKUP_BRANCHES,
+-    type BackupChild,
+-    type BackupChildKind,
+-} from './phone-read';
+-
+-const LISTENED_KINDS: readonly BackupChildKind[] = [
+-    'favorite',
+-    'recent',
+-    'position',
+-    'category',
+-];
++import { PHONE_BACKUP_BRANCHES } from './phone-read';
+ 
+ /** The branches listened to, one stream each. */
+-export const PHONE_LISTENED: readonly string[] = LISTENED_KINDS.map(
+-    (kind) => PHONE_BACKUP_BRANCHES[kind]
+-);
++export const PHONE_LISTENED: readonly string[] = [
++    PHONE_BACKUP_BRANCHES.favorite,
++    PHONE_BACKUP_BRANCHES.recent,
++    PHONE_BACKUP_BRANCHES.position,
++    PHONE_BACKUP_BRANCHES.category,
++];
+ 
+ /** `<account>/<type>/<id>`, for the four of them. */
+ const PLACE_DEPTH = 3;
+@@ -65,28 +56,11 @@ export interface PhoneReading {
+     readonly taken: () => void;
+ }
+ 
+-/** What other devices changed, that the app does not hold yet. */
+-export interface PhoneNews {
+-    /** The last word of each place, by account (its place in the backup). */
+-    readonly children: ReadonlyMap<string, readonly BackupChild[]>;
+-    /** More changed than these say: a whole reading alone tells it. */
+-    readonly partly: boolean;
+-    /** The app holds these: they are no news any more. */
+-    readonly taken: () => void;
 -}
 -
- /** What comes before the user name and the password in an Xtream address. */
- const STREAM_KINDS = new Set(['movie', 'series', 'timeshift', 'live']);
+ interface Heard {
+     readonly trees: ReadonlyMap<string, Tree>;
+     readonly upTo: number;
+ }
  
-@@ -67,11 +50,8 @@ export function xtreamAccountOfStream(
-     stream: AccountStream
- ): StreamAccount | null {
-     try {
--        const address = new URL(stream.streamUrl);
--        const { protocol, origin, pathname } = address;
-+        const { protocol, origin, pathname } = new URL(stream.streamUrl);
-         if (!/^https?:$/.test(protocol)) return null;
--        const asked = accountOfReplayScript(address);
--        if (asked) return { ...asked, userAgent: stream.userAgent };
-         const segments = pathname.split('/').filter(Boolean);
-         const kind = segments.findIndex((part) => STREAM_KINDS.has(part));
-         if (kind < 0 || segments.length < kind + 4) return null;
+-interface Came {
+-    readonly kind: BackupChildKind;
+-    readonly place: HeardPlace;
+-    /** `heard`, as it came. */
+-    readonly heard: number;
+-}
+-
+ export class PhoneListen {
+     private readonly streams: BackupStreams;
+     private readonly catchUp: BackupCatchUp;
+@@ -94,13 +68,9 @@ export class PhoneListen {
+     private readonly held = new Map<string, Map<string, HeardPlace>>();
+     /** The other branches, as the last reading found them. */
+     private readonly others = new Map<string, unknown>();
+-    /** What came since the last whole reading, by `<kind>/<place>`. */
+-    private readonly came = new Map<string, Came>();
+     /** Grows with each news. */
+     private heard = 0;
+     private taken = 0;
+-    /** The last news no place tells: a branch it could not follow. */
+-    private lost = 0;
+ 
+     constructor(private readonly deps: PhoneListenDeps) {
+         this.streams = new BackupStreams(
+@@ -137,29 +107,6 @@ export class PhoneListen {
+         this.streams.stop();
+     }
+ 
+-    /** What the app can take by itself, place by place, with no reading. */
+-    news(): PhoneNews {
+-        const all = new Map<string, BackupChild[]>();
+-        for (const { kind, place, heard } of this.came.values()) {
+-            if (heard <= this.taken) continue;
+-            const [account, type, id] = place.path;
+-            const child = childAt(kind, type, id, place.raw);
+-            // A whole reading leaves it out too.
+-            if (child === null) continue;
+-            const own = all.get(account);
+-            if (own === undefined) all.set(account, [child]);
+-            else own.push(child);
+-        }
+-        const upTo = this.heard;
+-        return {
+-            children: all,
+-            partly: this.lost > this.taken,
+-            taken: () => {
+-                this.taken = Math.max(this.taken, upTo);
+-            },
+-        };
+-    }
+-
+     /**
+      * For one reading, or one send. A branch not heard (no stream, or none
+      * answered in time) is read through `client`.
+@@ -199,11 +146,7 @@ export class PhoneListen {
+             client: { read },
+             kept,
+             taken: () => {
+-                // Not a word more: a place the app took by itself since this
+-                // reading began, it may have put back as it was.
+-                this.taken = upTo;
+-                for (const [name, { heard: at }] of this.came)
+-                    if (at <= upTo) this.came.delete(name);
++                this.taken = Math.max(this.taken, upTo);
+             },
+         };
+     }
+@@ -236,27 +179,28 @@ export class PhoneListen {
+         ) {
+             // Not one of our changes: read as it is, until it opens again.
+             this.held.delete(name);
+-            this.heard += 1;
+-            this.lost = this.heard;
+-            this.deps.news(name);
++            this.tell(name);
+             return;
+         }
+-        const kind = LISTENED_KINDS[PHONE_LISTENED.indexOf(name)];
+-        const heard = this.heard + 1;
++        let news = false;
+         for (const place of change.places) {
+             const id = place.path.join('/');
+             // Opened again, a stream says its whole branch: a date it did not
+             // have is what changed meanwhile.
+-            if (place.by === this.deps.deviceId)
+-                this.came.delete(`${kind}/${id}`);
+-            else if (before?.get(id)?.at !== place.at) {
+-                this.came.set(`${kind}/${id}`, { kind, place, heard });
+-                this.heard = heard;
+-            }
++            if (
++                place.by !== this.deps.deviceId &&
++                before?.get(id)?.at !== place.at
++            )
++                news = true;
+             now.set(id, place);
+         }
+         this.held.set(name, now);
+-        if (this.heard === heard) this.deps.news(name);
++        if (news) this.tell(name);
++    }
++
++    private tell(name: string): void {
++        this.heard += 1;
++        this.deps.news(name);
+     }
+ }
+ 
+diff --git a/libs/shared/firebase-backup/src/lib/phone/phone-read.ts b/libs/shared/firebase-backup/src/lib/phone/phone-read.ts
+index b113d16c0..d1e886e09 100644
+--- a/libs/shared/firebase-backup/src/lib/phone/phone-read.ts
++++ b/libs/shared/firebase-backup/src/lib/phone/phone-read.ts
+@@ -331,35 +331,28 @@ function readChildren(
+     childrenOf: Map<string, BackupChild[]>,
+     count: Count
+ ): void {
++    const [typeField, idField] = BACKUP_KEY_FIELDS[kind];
+     for (const [segment, byType] of children(tree)) {
+         const own = childrenOf.get(segment) ?? [];
+         childrenOf.set(segment, own);
+         for (const [typeSegment, byId] of children(byType)) {
+             for (const [idSegment, raw] of children(byId)) {
+-                const child = childAt(kind, typeSegment, idSegment, raw);
+-                if (child === null) count.damaged += 1;
+-                else own.push(child);
++                const place = placeOf(raw);
++                const value =
++                    place !== null && isRecord(place.v) ? place.v : null;
++                const type = segmentText(typeSegment, value, typeField);
++                const id = segmentText(idSegment, value, idField);
++                if (
++                    place === null ||
++                    (value === null && !place.deleted) ||
++                    type === null ||
++                    id === null
++                ) {
++                    count.damaged += 1;
++                    continue;
++                }
++                own.push({ kind, type, id, at: place.at, value });
+             }
+         }
+     }
+ }
+-
+-/** What `<type>/<id>` holds under an account; `null`: it cannot be read. */
+-export function childAt(
+-    kind: BackupChildKind,
+-    typeSegment: string,
+-    idSegment: string,
+-    raw: unknown
+-): BackupChild | null {
+-    const [typeField, idField] = BACKUP_KEY_FIELDS[kind];
+-    const place = placeOf(raw);
+-    const value = place !== null && isRecord(place.v) ? place.v : null;
+-    const type = segmentText(typeSegment, value, typeField);
+-    const id = segmentText(idSegment, value, idField);
+-    return place === null ||
+-        (value === null && !place.deleted) ||
+-        type === null ||
+-        id === null
+-        ? null
+-        : { kind, type, id, at: place.at, value };
+-}

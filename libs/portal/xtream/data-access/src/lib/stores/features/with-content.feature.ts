@@ -52,7 +52,10 @@ import {
 } from '../../xtream-state';
 import { readChannelNamesAhead } from '../../streaming-platforms.util';
 import { lacksAlsoInFrenchCategory } from './also-in-french-after-import';
-import { askCatalogAfterReturn } from './ask-catalog-after-return';
+import {
+    askCatalogAfterReturn,
+    wholeListsWait,
+} from './ask-catalog-after-return';
 import { keepUnchangedRows } from './keep-unchanged-rows.util';
 import { readWithOneRetry } from './xtream-read-with-one-retry';
 
@@ -564,6 +567,25 @@ export function withContent() {
                 ]);
 
                 return hasCategories && hasContent;
+            };
+
+            /**
+             * Whether a load nobody asked for is to wait (4.74): one list at
+             * least would come whole from the provider. Those on hand show at
+             * once, on any network.
+             */
+            const loadWaits = async (playlistId: string): Promise<boolean> => {
+                if (!wholeListsWait()) return false;
+                for (const type of importTypes) {
+                    if (
+                        isEnabled(type) &&
+                        store.contentLoadStateByType()[type] !== 'ready' &&
+                        !(await hasCachedContentForType(playlistId, type))
+                    ) {
+                        return true;
+                    }
+                }
+                return false;
             };
 
             const hasCachedContentForScope = async (
@@ -2133,7 +2155,10 @@ export function withContent() {
                     warmContentPrefetch = null;
                 },
 
-                async retryContentInitialization(): Promise<void> {
+                /** `byItself`: nobody pressed « Réessayer ». */
+                async retryContentInitialization(
+                    byItself = false
+                ): Promise<void> {
                     // FIRST, before the status check below: that check is the
                     // one request a tripped connectivity guard would fast-fail,
                     // and its 'unavailable' verdict returns early — so a reset
@@ -2175,6 +2200,21 @@ export function withContent() {
                         return;
                     }
 
+                    if (byItself && ctx && (await loadWaits(ctx.playlistId))) {
+                        // It answers: no longer « out of reach », unless he
+                        // pressed « Réessayer » or left meanwhile.
+                        if (
+                            store.contentInitBlockReason() === 'unavailable' &&
+                            getCredentialsFromStore()?.playlistId ===
+                                ctx.playlistId
+                        ) {
+                            patchState(store, {
+                                contentInitBlockReason: 'error',
+                            });
+                        }
+                        return;
+                    }
+
                     patchState(store, {
                         contentInitBlockReason: null,
                         isContentInitialized: false,
@@ -2210,6 +2250,7 @@ export function withContent() {
                     );
                     if (
                         (await portal.checkPortalStatus?.()) === 'active' &&
+                        !(await loadWaits(ctx.playlistId)) &&
                         getCredentialsFromStore()?.playlistId === ctx.playlistId
                     ) {
                         await runContentInitialization();

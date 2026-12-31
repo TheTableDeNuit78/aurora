@@ -203,15 +203,21 @@ try {
 
     // ------------------------------------------------- the time, and the page
     await until(lit, (dots) => dots > 20, 'The time must be in sight.');
+    // Kept by the app above the page, or told to the page, whose images then
+    // run behind the time (6.7): one of the two, never both, never neither.
     const room = high - upright.height * upright.dots;
-    assert.ok(
-        room >= 24 * upright.dots - 1 && room < high / 8,
-        `The page must start right under the time: ${room} of ${high}.`
-    );
     const around = await edges();
+    const told = around.top * upright.dots;
+    assert.ok(
+        Math.min(room, told) < 2 &&
+            room + told >= 24 * upright.dots - 2 &&
+            room + told < high / 8,
+        `The time's room: ${room} above the page, ${told} told to it, of ${high}.`
+    );
+    assert.equal(told > 0, hears, `Behind the time, engine ${engine}.`);
     assert.deepEqual(
-        [around.top, around.right, around.left],
-        [0, 0, 0],
+        [around.right, around.left],
+        [0, 0],
         'What the app keeps clear must not be kept twice.'
     );
     assert.equal(
@@ -219,7 +225,9 @@ try {
         hears,
         `The bar at the bottom, engine ${engine}: ${JSON.stringify(around)}`
     );
-    console.log(`PASS the time in sight, the page under it (engine ${engine})`);
+    console.log(
+        `PASS the time in sight, the page behind it, its room kept once (engine ${engine})`
+    );
 
     await player(true);
     await until(lit, (dots) => dots === 0, 'The big player hides the time.');
@@ -351,11 +359,14 @@ try {
             return {
                 seen: Math.round(sight.height),
                 hidden: Math.round(bottom - sight.offsetTop - sight.height),
+                held: document.activeElement?.id === 'synthetic-field',
             };
         });
     const before = await field();
     // An older engine: part of that room is under the page, less than half the field's height.
     const top = hears ? room : room * 0.6;
+    // Google's keyboard may open its lesson, « Try out your stylus », in place of itself (Android 16).
+    set('secure', 'stylus_handwriting_enabled', 0);
     adb(
         'shell',
         'input',

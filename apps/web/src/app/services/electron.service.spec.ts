@@ -794,8 +794,6 @@ describe('ElectronService', () => {
             params: { action: 'get_live_categories' },
             fallbackUrls: ['https://backup.example'],
         };
-        // jsdom wants a target origin; the renderer's one-argument call is
-        // what Chromium accepts.
         const post = jest
             .spyOn(window, 'postMessage')
             .mockImplementation(() => undefined);
@@ -824,6 +822,8 @@ describe('ElectronService', () => {
                 fallbackUrls: undefined,
             })
         ).not.toHaveProperty('servedBy');
+        // A list is its caller's alone: the window would copy it whole.
+        expect(post).not.toHaveBeenCalled();
         post.mockRestore();
     });
 

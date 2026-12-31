@@ -10,6 +10,7 @@ import {
     VodSourcePinService,
 } from '@iptvnator/services';
 import type { VodSourceCandidate } from '@iptvnator/shared/interfaces';
+import { FreePlaceService } from '../account-full/free-place.service';
 import { VodMultiSourceHostService } from './vod-multi-source-host.service';
 import type { VodMultiSourceMovie } from './vod-multi-source-identity';
 
@@ -47,6 +48,7 @@ describe('VodMultiSourceHostService', () => {
     const resolver = { resolve: jest.fn() };
     const pins = { get: jest.fn(), set: jest.fn(), clear: jest.fn() };
     const probes = { probe: jest.fn() };
+    const places = { whenFree: jest.fn() };
 
     async function loadMovie(
         sources: VodSourceCandidate[],
@@ -54,7 +56,6 @@ describe('VodMultiSourceHostService', () => {
     ): Promise<void> {
         discovery.discover.mockResolvedValue({
             sources,
-            matchKind: 'title-year',
         });
         await service.load(target);
     }
@@ -94,13 +95,13 @@ describe('VodMultiSourceHostService', () => {
         discovery.isAvailable = true;
         discovery.discover.mockResolvedValue({
             sources: [],
-            matchKind: 'title-year',
         });
         resolver.resolve.mockImplementation(resolveWith());
         pins.get.mockResolvedValue(null);
         pins.set.mockResolvedValue(true);
         pins.clear.mockResolvedValue(true);
         probes.probe.mockResolvedValue(PROBE_OK);
+        places.whenFree.mockImplementation(({ streamUrl }) => streamUrl);
 
         TestBed.configureTestingModule({
             providers: [
@@ -109,6 +110,7 @@ describe('VodMultiSourceHostService', () => {
                 { provide: VodSourceResolverService, useValue: resolver },
                 { provide: VodSourcePinService, useValue: pins },
                 { provide: StreamProbeService, useValue: probes },
+                { provide: FreePlaceService, useValue: places },
                 { provide: SettingsStore, useValue: { vodAutoFailover } },
             ],
         });
@@ -384,7 +386,6 @@ describe('VodMultiSourceHostService', () => {
 
         slow.resolve({
             sources: [ALT_TWO, ALT_THREE],
-            matchKind: 'title-year',
         });
         await reloading;
 
@@ -408,7 +409,12 @@ describe('VodMultiSourceHostService', () => {
         expect(probes.probe).toHaveBeenCalledWith(
             `http://${ALT_TWO.playlistId}/${ALT_TWO.contentId}.mkv`,
             'HEAD',
-            expect.objectContaining({ userAgent: undefined })
+            expect.objectContaining({ userAgent: undefined }),
+            undefined,
+            // The guard of this very version: a server that refuses the check
+            // has the film opened only while its account is free
+            // (DEFAUT-VERIFIER-VERSIONS-PREND-LA-PLACE-F1).
+            `http://${ALT_TWO.playlistId}/${ALT_TWO.contentId}.mkv`
         );
         expect(rowFor(ALT_TWO.id)?.probe).toEqual(PROBE_OK);
     });

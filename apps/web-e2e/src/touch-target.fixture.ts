@@ -1,4 +1,46 @@
 import type { Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+
+const AXE_SOURCE = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
+
+/**
+ * Ce que le lecteur d'écran du téléphone ne saurait pas dire (l'app mobile,
+ * 6.9), dans toute la page ouverte : un bouton, un lien, un champ, un
+ * interrupteur ou une barre sans nom, ou un nom resté en code (« MENU.OPEN »).
+ */
+export async function sansNom(page: Page): Promise<string[]> {
+    await page.evaluate(AXE_SOURCE);
+    return page.evaluate(async () => {
+        const { axe } = window as unknown as {
+            axe: typeof import('axe-core');
+        };
+        const { violations } = await axe.run(document.body, {
+            runOnly: {
+                type: 'rule',
+                values: [
+                    'aria-command-name',
+                    'aria-input-field-name',
+                    'aria-progressbar-name',
+                    'aria-toggle-field-name',
+                    'button-name',
+                    'input-button-name',
+                    'label',
+                    'link-name',
+                    'select-name',
+                ],
+            },
+            resultTypes: ['violations'],
+        });
+        const muets = violations.flatMap(({ id, nodes }) =>
+            nodes.map(({ html }) => `${id}, ${html.slice(0, 160)}`)
+        );
+        const codes = [...document.querySelectorAll('[aria-label]')]
+            .map((e) => e.getAttribute('aria-label') ?? '')
+            .filter((nom) => /^[A-Z][A-Z0-9_]*(\.[A-Z0-9_]+)+$/.test(nom))
+            .map((nom) => `un nom resté en code, ${nom}`);
+        return [...new Set([...muets, ...codes])];
+    });
+}
 
 /** La mesure de Google (l'app mobile, 3.31) : 48 points, environ 9 mm. */
 const DOIGT = 48;

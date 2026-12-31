@@ -71,7 +71,11 @@ import {
     markSchemaGeneration,
     tooRecentDatabaseHandler,
 } from './schema-generation';
-import { noteSchemaStepFailed, setUpSchemaUnlessWhole } from './schema-whole';
+import {
+    everyStepPasses,
+    noteSchemaStepFailed,
+    setUpSchemaUnlessWhole,
+} from './schema-whole';
 
 export type DatabaseInstance = BetterSQLite3Database<typeof schema>;
 
@@ -285,8 +289,9 @@ const CREATE_TABLE_STATEMENTS = [
   )`,
     favoritesTableSql(),
     FAVORITES_RECEIPT_CLEANUP_TRIGGER,
+    // Its rows come in the order of their ids: `ORDER BY id` on one type sorts
+    // nothing, which `idx_content_type_added` cannot give (C717).
     `CREATE INDEX IF NOT EXISTS idx_content_type ON content(type)`,
-    `CREATE INDEX IF NOT EXISTS idx_content_category ON content(category_id)`,
     `CREATE INDEX IF NOT EXISTS idx_categories_playlist ON categories(playlist_id)`,
     `CREATE INDEX IF NOT EXISTS idx_content_title ON content(title)`,
     `CREATE INDEX IF NOT EXISTS idx_content_xtream ON content(xtream_id)`,
@@ -358,7 +363,6 @@ const CREATE_TABLE_STATEMENTS = [
     // EPG indexes
     `CREATE INDEX IF NOT EXISTS idx_epg_channels_source ON epg_channels(source_url)`,
     `CREATE INDEX IF NOT EXISTS idx_epg_channels_name ON epg_channels(display_name)`,
-    `CREATE INDEX IF NOT EXISTS idx_epg_programs_channel ON epg_programs(channel_id)`,
     `CREATE INDEX IF NOT EXISTS idx_epg_programs_start ON epg_programs(start)`,
     `CREATE INDEX IF NOT EXISTS idx_epg_programs_stop ON epg_programs(stop)`,
     `CREATE INDEX IF NOT EXISTS idx_epg_programs_time_range ON epg_programs(channel_id, start, stop)`,
@@ -518,8 +522,29 @@ const INDEX_MIGRATION_STATEMENTS = [
     // v1.6.0 -> v1.7.0: Query global favorites in stable display order
     `CREATE INDEX IF NOT EXISTS favorites_playlist_position_idx ON favorites(playlist_id, position, added_at DESC)`,
     // v1.7.1 -> v1.7.2: Query playlist-scoped EPG by source URL and channel/time
-    `CREATE INDEX IF NOT EXISTS idx_epg_programs_source ON epg_programs(source_url)`,
     `CREATE INDEX IF NOT EXISTS idx_epg_programs_source_time_range ON epg_programs(source_url, channel_id, start, stop)`,
+];
+
+/**
+ * 5-BASE-INDEX-EN-DOUBLE-F6 (C717, Hugo, 27 Dec 2026): three indexes whose
+ * columns another one starts with. SQLite reads through the wider one as well,
+ * and each of the three was written again with every row: on a copy of Hugo's
+ * base, a refreshed guide is published in 14.9 s without them, 17.7 with
+ * (27 Dec 2026).
+ */
+const COVERED_INDEXES: ReadonlyArray<{ name: string; coveredBy: string }> = [
+    {
+        name: 'idx_epg_programs_channel',
+        coveredBy: 'idx_epg_programs_time_range',
+    },
+    {
+        name: 'idx_epg_programs_source',
+        coveredBy: 'idx_epg_programs_source_time_range',
+    },
+    {
+        name: 'idx_content_category',
+        coveredBy: 'content_category_type_xtream_unique',
+    },
 ];
 
 export const __databaseConnectionTestHooks = {
@@ -1143,6 +1168,24 @@ function runMigrationStatements(
 }
 
 /**
+ * Drops the indexes another one covers (`COVERED_INDEXES`), after the steps
+ * that make those: one whose cover could not be made stays, or deleting a
+ * category or a channel would walk its whole child table. That failed step
+ * keeps the base unmarked, so the next start comes back here.
+ */
+function dropCoveredIndexes(sqliteDb: Database.Database): void {
+    const index = sqliteDb.prepare(
+        `SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = ?`
+    );
+    runMigrationStatements(
+        sqliteDb,
+        COVERED_INDEXES.filter(({ coveredBy }) => index.get(coveredBy)).map(
+            ({ name }) => `DROP INDEX IF EXISTS ${name}`
+        )
+    );
+}
+
+/**
  * Pre-release installs created tmdb_metadata with a CHECK that only
  * allowed 'movie'/'tv'; person rows need 'person'. The table is a pure
  * cache, so the cheapest "migration" is a drop-and-recreate with the
@@ -1429,6 +1472,8 @@ function runMigrations(sqliteDb: Database.Database): void {
     deduplicateXtreamCache(sqliteDb);
     normalizeXtreamContentAddedEpochs(sqliteDb);
     runMigrationStatements(sqliteDb, INDEX_MIGRATION_STATEMENTS);
+    // Before the backfill below, which would write them once more.
+    dropCoveredIndexes(sqliteDb);
     backfillEpgProgramSourceUrls(sqliteDb);
     // The listening's older rows moved into its table (3R-ECOUTE-TOUT):
     // before the backup's outbox, whose first marks then see them. A failure
@@ -1459,6 +1504,33 @@ function runMigrations(sqliteDb: Database.Database): void {
         noteSchemaStepFailed();
         console.warn('[DB] backup outbox setup failed:', error);
     }
+}
+
+/**
+ * The tables and their migrations, on an open and writable connection: by the
+ * PC's app unless its base says its schema is whole (schema-whole.ts).
+ */
+export function setUpDatabaseSchema(connection: Database.Database): void {
+    createTables(connection);
+    runMigrations(connection);
+    // 4-24 b: last, once the schema is whole.
+    markSchemaGeneration(connection);
+}
+
+/**
+ * The same by the phone's worker, when its base is not of this generation
+ * (phone-worker-connection.ts). False when a step failed: the base keeps its
+ * old generation, and the worker says what becomes of it (4.17).
+ */
+export function setUpWholeDatabaseSchema(
+    connection: Database.Database
+): boolean {
+    const whole = everyStepPasses(() => {
+        createTables(connection);
+        runMigrations(connection);
+    });
+    if (whole) markSchemaGeneration(connection);
+    return whole;
 }
 
 export interface DatabaseOptions {
@@ -1546,12 +1618,7 @@ export async function initDatabase(
                         : (connection) => {
                               const ran = setUpSchemaUnlessWhole(
                                   connection,
-                                  () => {
-                                      createTables(connection);
-                                      runMigrations(connection);
-                                      // 4-24 b: last, once the schema is whole.
-                                      markSchemaGeneration(connection);
-                                  }
+                                  () => setUpDatabaseSchema(connection)
                               );
                               if (!ran) tidyHeardFrench(connection);
                           },

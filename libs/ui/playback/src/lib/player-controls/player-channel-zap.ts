@@ -3,6 +3,14 @@ import { InjectionToken } from '@angular/core';
 /** Along the list: the channel after the one playing, or the one before. */
 export type PlayerChannelZapDirection = 'next' | 'previous';
 
+/** The channel a sliding finger aims at, told before it lifts (C720 A). */
+export interface PlayerChannelZapTarget {
+    /** As the page writes it on its tiles. */
+    readonly name: string;
+    /** What is on there now, when the page has it already. */
+    readonly programme?: string | null;
+}
+
 /**
  * C151 (Hugo, 27 Nov 2026 at 02:12: « les flèches que tu as indiquées mettre
  * sur pause ou passer à la prochaine chaîne » ; 02:21: « Quand j'appuie sur
@@ -22,14 +30,31 @@ export interface PlayerChannelZapHost {
      * channel playing in it, or a single one — or on a replay, which keeps
      * its 15 s as a film does: nothing is tuned then, and the key does what
      * it did before.
+     *
+     * `quick`: right after another press. The channel it leaves was only
+     * walked past, never watched (`WebPlayerZapBurst`).
      */
-    zapChannel(direction: PlayerChannelZapDirection): boolean;
+    zapChannel(direction: PlayerChannelZapDirection, quick?: boolean): boolean;
     /**
      * Whether `zapChannel('next')` has a channel to tune: the little window
      * over Windows draws its button only then (idea 2). Signals only, read at
      * each of its frames; without it, no button.
      */
     canZap?(): boolean;
+    /**
+     * 4.25 (C720 A): the channel `zapChannel(direction)` would tune, for the
+     * finger still sliding towards it (« France 2 · Journal de 20 h »). Never
+     * asks the provider anything. Null, or without it: the player says « la
+     * chaîne d'après ».
+     */
+    zapTarget?(
+        direction: PlayerChannelZapDirection
+    ): PlayerChannelZapTarget | null;
+    /**
+     * A finger starts to slide towards another channel; false: it changed
+     * nothing. For `WebPlayerZapBurst`: a page has nothing to do of it.
+     */
+    zapAims?(aims: boolean): void;
 }
 
 export const PLAYER_CHANNEL_ZAP = new InjectionToken<PlayerChannelZapHost>(

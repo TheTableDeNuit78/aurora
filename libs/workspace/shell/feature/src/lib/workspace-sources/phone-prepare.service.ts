@@ -8,6 +8,7 @@ import {
     resetHostConnectivityGuard,
     XTREAM_NEW_TITLES_KEYS,
     XTREAM_NEW_TITLES_TOAST_MS,
+    XTREAM_NEW_TITLES_URL,
     xtreamNewTitlesText,
 } from '@iptvnator/services';
 import {
@@ -15,13 +16,7 @@ import {
     phoneApp,
     type PlaylistMeta,
 } from '@iptvnator/shared/interfaces';
-import { pcCatalogueUrl } from './pc-catalogue-counts';
-
-/**
- * `XTREAM_CATALOG_SORT_STATE` of `@iptvnator/portal/xtream/feature`, kept equal
- * by the spec: written here, those screens stay out of this one's code.
- */
-const CATALOG_SORT_STATE = 'xtreamCatalogSort';
+import { pcCatalogueUrl } from './pc-catalogue-url';
 
 /**
  * Whether « Préparer » asks the provider itself: in the phone app, for an
@@ -34,8 +29,9 @@ export const phonePrepares = (
     !!account.serverUrl && phoneApp() !== null && !pcCatalogueUrl(account);
 
 /**
- * « Préparer » in the phone app (4.15): the provider's lists asked again at
- * once (`provider-catalog-now`), then said as on the PC (`sayXtreamUpdated`).
+ * « Préparer » in the phone app (4.15), and « Rafraîchir » of its Films, Séries
+ * and Direct (#3070): the provider's lists asked again at once
+ * (`provider-catalog-now`), then said as on the PC (`sayXtreamUpdated`).
  * It goes on when he leaves the page, which shows it still busy on his return.
  */
 @Injectable({ providedIn: 'root' })
@@ -69,7 +65,10 @@ export class PhonePrepareService {
             const lists = await this.injector
                 .get(PwaXtreamDataSource)
                 .prepareKeptLists(id, types);
-            if (!lists?.whole) this.say('NOT_READ', account, 6000);
+            if (lists?.shorter) this.say('SHRUNK', account, 6000);
+            // « Gardé tel quel » is said only when no list came (#3070).
+            else if (lists?.partly) this.say('NOT_READ_PARTLY', account, 8000);
+            else if (!lists?.whole) this.say('NOT_READ', account, 6000);
             else this.sayUpdated(account, lists.movies, lists.series);
         } finally {
             this.preparing.update(
@@ -78,10 +77,7 @@ export class PhonePrepareService {
         }
     }
 
-    /**
-     * « Voir » opens Films, or Séries when only series came, the newest first:
-     * the PC's page of new titles reads its database, which a phone has not.
-     */
+    /** « Voir » opens the page of these titles, as on the PC (4.68). */
     private sayUpdated(
         account: PlaylistMeta,
         movies: number,
@@ -103,15 +99,7 @@ export class PhonePrepareService {
                 () =>
                     void this.injector
                         .get(Router)
-                        .navigate(
-                            [
-                                '/workspace',
-                                'xtreams',
-                                account._id,
-                                movies > 0 ? 'vod' : 'series',
-                            ],
-                            { state: { [CATALOG_SORT_STATE]: 'date-desc' } }
-                        )
+                        .navigateByUrl(XTREAM_NEW_TITLES_URL)
             );
     }
 

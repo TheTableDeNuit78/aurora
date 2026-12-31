@@ -8,12 +8,12 @@ import {
     type SeriesQuickStartAction,
 } from '@iptvnator/portal/shared/util';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
-import { SettingsStore, injectTranslationTick } from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services';
 import type { CrossPortalSimilarItem } from '@iptvnator/services';
 import { youtubeEmbedUrl } from '@iptvnator/shared/interfaces';
 import {
     createSeriesHeroState,
-    type TrailerDialogData,
+    type SheetTrailer,
     TrailerDialogService,
     type SeriesHeroQuickStart,
     type SimilarRailItem,
@@ -51,7 +51,6 @@ export class SerialDetailsHeroPresenter {
     private readonly languageTick = injectTranslationTick();
     private readonly xtreamStore = inject(XtreamStore);
     private readonly trailerDialog = inject(TrailerDialogService);
-    private readonly settingsStore = inject(SettingsStore);
     private readonly sheetPrefetch = inject(PORTAL_SHEET_PREFETCH, {
         optional: true,
     });
@@ -229,31 +228,26 @@ export class SerialDetailsHeroPresenter {
     readonly trailerEmbedUrl = computed(() =>
         youtubeEmbedUrl(this.info()?.youtube_trailer)
     );
-    /** Settings → Playback → Play trailers in details background. */
-    readonly trailerBackdropUrl = computed(() =>
-        this.settingsStore.detailTrailerBackdrop?.() === true
-            ? this.trailerEmbedUrl()
-            : null
-    );
 
     /**
      * The pointer rests on the trailer's button (5-BANDE-ANNONCE-DES-LE-SURVOL-F3).
      * Pressed at once, nothing is prepared: the modal's own player starts by itself.
      */
     prepareTrailer(): void {
-        const trailer = this.trailer();
-        if (trailer) this.trailerDialog.prepare(trailer);
+        this.trailerDialog.prepare(this.trailer());
     }
 
+    /** The trailer, or YouTube's search for it. */
     openTrailer(): void {
-        const trailer = this.trailer();
-        if (trailer) this.trailerDialog.open(trailer);
+        this.trailerDialog.show(this.trailer());
     }
 
-    private trailer(): TrailerDialogData | null {
-        const embedUrl = this.trailerEmbedUrl();
-        if (!embedUrl) return null;
-        return { embedUrl, title: this.hero.title() };
+    private trailer(): SheetTrailer {
+        return {
+            embedUrl: this.trailerEmbedUrl(),
+            title: this.hero.title(),
+            year: this.hero.year(),
+        };
     }
 
     openSimilarRailItem(item: SimilarRailItem): void {

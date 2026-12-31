@@ -6,8 +6,6 @@
  * type has no place for them, and {@link parsePlaybackCut} copies nothing
  * else.
  */
-/** The route a phone tells its PC's server by. */
-export const PLAYBACK_CUTS_PATH = '/v1/aurora/cuts';
 
 const PLACES = ['free', 'full', 'unreachable', 'unknown'] as const;
 /**

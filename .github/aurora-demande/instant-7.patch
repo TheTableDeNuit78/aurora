@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/pwa-xtream-backup-storage.ts b/libs/services/src/lib/pwa-xtream-backup-storage.ts
+index c88564f13..dd4a56487 100644
+--- a/libs/services/src/lib/pwa-xtream-backup-storage.ts
++++ b/libs/services/src/lib/pwa-xtream-backup-storage.ts
+@@ -196,7 +196,7 @@ export class PwaXtreamBackupStorage {
+             history: differs('recentlyViewed'),
+             positions: differs('playbackPositions'),
+         };
+-        if (changed.favorites || changed.history)
++        if (changed.favorites || changed.history || changed.positions)
+             this.replace(
+                 playlistId,
+                 {

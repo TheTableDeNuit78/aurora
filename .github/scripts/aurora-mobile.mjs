@@ -139,7 +139,11 @@ async function batir() {
     });
     const android = path.join(APP, 'android');
     // GitHub rend le script sans son droit de partir si le commit vient de Windows
-    const java = etape('les suites Java', 'chmod +x gradlew && ./gradlew :backend:check', {
+    await etape('le droit de partir', `chmod +x ${android}/gradlew`, { muet: true });
+    // une photo peut les dire déjà vertes ailleurs, avec sa raison : 5 min de moins avant les téléphones ; jamais un commit
+    const dejaVertes = `${APP}/tests/android-sans-suites-java.txt`;
+    if (existsSync(dejaVertes)) dire('notice', 'Mobile les suites Java : PAS JOUÉES', readFileSync(dejaVertes, 'utf8'));
+    const java = existsSync(dejaVertes) ? null : etape('les suites Java', './gradlew :backend:check', {
         cwd: android,
         vitale: false,
         dit: (s) => s.split('\n').filter((l) => /PASS|passed|tests?\b.*\d|BUILD/i.test(l)).slice(-30).join('\n'),
@@ -225,14 +229,17 @@ async function telephone(serie) {
         },
         /** La page de l'app, une fois montrée. */
         async avecLaPage(corps) {
-            const d = (await _android.devices({ omitDriverInstall: true })).find((x) => x.serial() === serie);
+            const d = (await auPlus(60, 'Playwright cherche le téléphone', _android.devices({ omitDriverInstall: true }))).find((x) => x.serial() === serie);
             if (!d) throw new Error('Playwright ne voit pas le téléphone simulé');
             try {
-                const page = await (await d.webView({ pkg: id }, { timeout: 40000 })).page();
-                await page.waitForFunction(() => !document.getElementById('initial-splash'), null, { timeout: 60000 });
-                return await corps(page);
+                const page = await auPlus(60, 'Playwright prend la page', d.webView({ pkg: id }, { timeout: 40000 }).then((v) => v.page()));
+                await auPlus(75, 'l’écran de départ s’en va', page.waitForFunction(() => !document.getElementById('initial-splash'), null, { timeout: 60000 }));
+                return await auPlus(120, 'la page répond', corps(page));
+            } catch (e) {
+                if (/^FIGÉ/.test(e.message)) e.message += `\nles pages ouvertes : ${adb('shell', 'grep -a webview_devtools /proc/net/unix')}\nles programmes : ${adb('shell', `ps -A | grep ${id}`)}\ndevant : ${adb('shell', 'dumpsys activity activities | grep -m 3 -i resumed')}`;
+                throw e;
             } finally {
-                await d.close();
+                await auPlus(15, 'le téléphone rendu', d.close()).catch(() => undefined);
             }
         },
         /** L'écran, gardé en fichier pour la planche ; « place » : la même image coupée là, à côté. */
@@ -264,9 +271,86 @@ async function telephone(serie) {
         },
     };
 }
+/**
+ * Dans la page, rien n'a de limite à soi : figée, une mise à jour prenait les 40 min de la machine sans rien dire (la 2, 30 déc. 2026 :
+ * cinq runs du jour, dont 52734650496 sur ses deux téléphones). Au-delà : tombée, avec ce que le téléphone montre.
+ */
+const auPlus = (s, quoi, promesse) => {
+    let fin;
+    const limite = new Promise((_, non) => {
+        fin = setTimeout(() => non(new Error(`FIGÉ : ${quoi}, rien en ${s} s`)), s * 1000);
+    });
+    return Promise.race([promesse, limite]).finally(() => clearTimeout(fin));
+};
 const vrai = (c, m) => {
     if (!c) throw new Error(m);
 };
+
+/** Une question posée à une page par son port de débogage, sans Playwright : lui attend la fin du chargement, sans limite et sans rien en dire. */
+export const interroger = (adresse, expression, s = 10) =>
+    new Promise((ok, non) => {
+        const ws = new WebSocket(adresse);
+        const rendre = (f, v) => {
+            clearTimeout(fin);
+            ws.close();
+            f(v);
+        };
+        const fin = setTimeout(() => rendre(non, new Error(`FIGÉ : la page ne répond pas, rien en ${s} s`)), s * 1000);
+        ws.onopen = () => ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }));
+        ws.onmessage = ({ data }) => {
+            const r = JSON.parse(data);
+            if (r.id !== 1) return;
+            const faute = r.error?.message ?? r.result.exceptionDetails?.exception?.description ?? r.result.exceptionDetails?.text;
+            if (faute) rendre(non, new Error(faute));
+            else rendre(ok, r.result.result.value);
+        };
+        ws.onerror = () => rendre(non, new Error('le port de débogage a coupé'));
+    });
+
+/** Où en est la page, et ce qu'elle attend encore pour avoir fini de charger. */
+export const ETAT = `(() => {
+    const n = performance.getEntriesByType('navigation')[0] ?? {};
+    const court = (u) => String(u || '').slice(0, 140);
+    return {
+        adresse: location.href,
+        chargement: document.readyState,
+        montree: document.visibilityState,
+        depart: !!document.getElementById('initial-splash'),
+        ouverteDepuis: Math.round(performance.now()),
+        finie: Math.round(n.loadEventEnd || 0),
+        images: [...document.images].filter((i) => !i.complete).slice(0, 5).map((i) => court(i.currentSrc || i.src)),
+        videos: [...document.querySelectorAll('video,audio')].map((v) => court(v.currentSrc || v.src) + ' ' + v.readyState + '/' + v.networkState),
+        cadres: [...document.querySelectorAll('iframe')].map((f) => court(f.src)),
+        feuilles: [...document.querySelectorAll('link[rel=stylesheet]')].filter((l) => !l.sheet).map((l) => court(l.href)),
+        texte: (document.body?.innerText ?? '').slice(0, 160),
+    };
+})()`;
+
+/** Les pages d'une app, par son port de débogage : { pages: [{ id, url, description }], adresse(id) }. */
+export async function pagesDe(port) {
+    const r = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(5000) });
+    return { pages: (await r.json()).filter((p) => p.type === 'page'), adresse: (id) => `ws://127.0.0.1:${port}/devtools/page/${id}` };
+}
+
+/** La page de l'app, finie de charger et son écran de départ parti : rend son état et de quoi l'interroger ; sinon, dit ce qu'elle attend. */
+export async function pageFinie(ouvrirPort, s = 60) {
+    let dernier = 'aucune page';
+    for (const fin = Date.now() + s * 1000; Date.now() < fin; await attendre(500)) {
+        try {
+            const { pages, adresse } = await pagesDe(ouvrirPort());
+            // une page cachée (la nuit) peut vivre à côté de celle de l'écran
+            for (const p of pages) {
+                const etat = await interroger(adresse(p.id), ETAT);
+                dernier = JSON.stringify({ ...etat, pages: pages.length, fenetre: p.description });
+                // toute neuve, elle est « about:blank », finie et visible, avant l'adresse de l'app (relevé 1340, Android 37)
+                if (/^http/.test(etat.adresse) && etat.chargement === 'complete' && !etat.depart && etat.montree === 'visible') return { etat, demander: (e, limite) => interroger(adresse(p.id), e, limite) };
+            }
+        } catch (e) {
+            dernier = `${e.message} ; avant : ${dernier}`.slice(0, 1500);
+        }
+    }
+    throw new Error(`LA PAGE NE FINIT PAS DE CHARGER en ${s} s : ${dernier}`);
+}
 
 // 5 annotations justes : le téléphone, la pose, l'ouverture, le réglage, l'écran d'erreur
 async function essayer(serie) {
@@ -345,6 +429,10 @@ async function essayer(serie) {
         // Android donne à ses connexions un port au hasard, les cinq de l'app compris : 43332 pris deux fois le 23 déc. (la sonde de la 4,
         // run 51430344561). Réservés, il ne les donne plus ; adb et l'app les prennent toujours.
         adb('shell', 'sysctl', '-w', 'net.ipv4.ip_local_reserved_ports=43330-43334');
+        // Une connexion ouverte avant garde le sien (Google, 43330 puis 43332, le 28 déc. : runs 52276267970 et 52322863421) : fermée, elle se
+        // rouvre ailleurs. Prouvé sur les deux téléphones (run 52341789112) : notes/fenetre-2-travail/mobile-2812/ports/sonde-ports.mjs.
+        const rendus = adb('shell', "ss -K -t 'sport >= :43330 and sport <= :43334'");
+        if (/:433\d\d/.test(rendus)) console.log(`les ports de l’app, rendus :\n${rendus}`);
         fermer();
         const prefs = `/data/data/${id}/shared_prefs/tvshell.xml`;
         const avant = adb('shell', 'cat', prefs);
@@ -427,7 +515,9 @@ async function essaisDeLApp(serie) {
         fermer();
         await attendre(500);
         const t = Date.now();
-        const sortie = await etape(f, `timeout 240 node ${APP}/tests/${f} ${serie}`, { vitale: false, env: { SHOTS: path.resolve(VUES) }, muet: true });
+        // un essai long dit sa limite dans son en-tête, « Takes up to 600 s. » (android-film.mjs) ; les autres : 240 s
+        const limite = /Takes up to (\d{3}) s\./.exec(readFileSync(path.join(APP, 'tests', f), 'utf8'))?.[1] ?? 240;
+        const sortie = await etape(f, `timeout ${limite} node ${APP}/tests/${f} ${serie}`, { vitale: false, env: { SHOTS: path.resolve(VUES) }, muet: true });
         if (sortie === null) await photo(f.replace(/\.mjs$/, ''));
         else justes.push(`${f} : JUSTE (${((Date.now() - t) / 1000).toFixed(0)} s)\n${lignes(/^(PASS|SEEN)/)(sortie)}`);
     }
@@ -446,40 +536,78 @@ async function mesures(serie) {
     return tombes ? 1 : 0;
 }
 
+/** Dans la page : écrit la valeur donnée, s'il y en a une, dans ses deux mémoires, puis les relit. */
+export const ECRIRE_ET_LIRE = String(async (e) => {
+    const b = await new Promise((ok, non) => {
+        const r = indexedDB.open('essai-mise-a-jour', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('t');
+        r.onsuccess = () => ok(r.result);
+        r.onerror = () => non(r.error);
+    });
+    if (e) {
+        localStorage.setItem('essai-mise-a-jour', e);
+        await new Promise((ok, non) => {
+            const t = b.transaction('t', 'readwrite', { durability: 'strict' });
+            t.objectStore('t').put(e, 'x');
+            t.oncomplete = ok;
+            t.onerror = () => non(t.error);
+        });
+    }
+    const v = await new Promise((ok) => {
+        const r = b.transaction('t').objectStore('t').get('x');
+        r.onsuccess = () => ok(r.result);
+    });
+    b.close();
+    return `${localStorage.getItem('essai-mise-a-jour')}/${v}/${location.origin}`;
+});
+
 /** La mise à jour par-dessus garde tout ; la marche arrière est refusée ; l'ancien code sous un numéro plus haut passe (1.14). */
 async function misesAJour(serie) {
-    const { codes, lancer, poser, numero, avecLaPage, essai } = await telephone(serie);
-    const lire = async (ecrire) => {
-        lancer('-W');
-        return avecLaPage((page) =>
-            page.evaluate(async (e) => {
-                const base = () => new Promise((ok, non) => {
-                    const r = indexedDB.open('essai-mise-a-jour', 1);
-                    r.onupgradeneeded = () => r.result.createObjectStore('t');
-                    r.onsuccess = () => ok(r.result);
-                    r.onerror = () => non(r.error);
-                });
-                const b = await base();
-                if (e) {
-                    localStorage.setItem('essai-mise-a-jour', e);
-                    await new Promise((ok, non) => {
-                        const t = b.transaction('t', 'readwrite', { durability: 'strict' });
-                        t.objectStore('t').put(e, 'x');
-                        t.oncomplete = ok;
-                        t.onerror = () => non(t.error);
-                    });
-                }
-                const v = await new Promise((ok) => {
-                    const r = b.transaction('t').objectStore('t').get('x');
-                    r.onsuccess = () => ok(r.result);
-                });
-                b.close();
-                return `${localStorage.getItem('essai-mise-a-jour')}/${v}/${location.origin}`;
-            }, ecrire ?? null)
-        );
+    const { adb, id, codes, lancer, fermer, poser, numero, avecLaPage, photo, essai } = await telephone(serie);
+    // Fermée comme par l'utilisateur : les essais d'avant la tuent devant lui, et l'app compte ces arrêts (Reopen.java). Avec les deux que laisse
+    // android-reopen.mjs, la mise à jour faisait le troisième : l'écran d'erreur, sans aucune page (la 2, 30 déc. 2026, run 52749026469, sa photo).
+    fermer();
+    let port;
+    const ouvrirPort = () => {
+        if (port) adb('forward', '--remove', `tcp:${port}`);
+        port = undefined;
+        const pid = adb('shell', 'pidof', id).split(/\s+/)[0];
+        vrai(/^\d+$/.test(pid), `l’app ne tourne pas : ${pid}`);
+        const p = adb('forward', 'tcp:0', `localabstract:webview_devtools_remote_${pid}`);
+        vrai(/^\d+$/.test(p), `pas de port : ${p}`);
+        return (port = p);
     };
+    const dits = [];
+    /**
+     * La page lue par son port de débogage. `temoin` : Playwright se branche en même temps, comme avant le 30 déc. 2026, et l'on dit s'il se fige
+     * (huit fois sur huit ce jour-là, juste après une mise à jour) ; il ne décide de rien.
+     */
+    const lire = async (ecrire, temoin) => {
+        lancer('-W');
+        const t = Date.now();
+        const secondes = () => `${((Date.now() - t) / 1000).toFixed(1)} s`;
+        const branche = temoin && avecLaPage(async () => `prise en ${secondes()}`).catch((e) => `${e.message.split('\n')[0]} (dit à ${secondes()})`);
+        try {
+            const { etat, demander } = await pageFinie(ouvrirPort);
+            dits.push(`la page, finie à ${secondes()} : ${JSON.stringify(etat)}`);
+            return await demander(`(${ECRIRE_ET_LIRE})(${JSON.stringify(ecrire ?? null)})`, 30);
+        } catch (e) {
+            await photo(`mise à jour, numéro ${numero()}, pas lue`);
+            throw e;
+        } finally {
+            if (branche) dits.push(`Playwright, branché en même temps : ${await branche}`);
+        }
+    };
+    const avecDits = (texte) => [texte, ...dits.splice(0)].join('\n');
+    /** Un essai tombé dit aussi ce que la page et Playwright ont montré. */
+    const essaiDit = (titre, corps) =>
+        essai(titre, () =>
+            corps().then(avecDits, (e) => {
+                throw new Error(avecDits(e.message));
+            })
+        );
     let avant;
-    await essai('mise à jour par-dessus (v2)', async () => {
+    await essaiDit('mise à jour par-dessus (v2)', async () => {
         avant = await lire('gardé');
         vrai(avant.startsWith('gardé/gardé/'), `pas écrit : ${avant}`);
         // le temps que le moteur pose ses fichiers : la mise à jour tue l'app
@@ -487,7 +615,7 @@ async function misesAJour(serie) {
         const r = poser('v2');
         vrai(/Success/.test(r), r);
         vrai(numero() === codes.v2, `numéro ${numero()}`);
-        const apres = await lire();
+        const apres = await lire(undefined, true);
         vrai(apres === avant, `avant ${avant}, après ${apres}`);
         return `${avant} gardé, numéro ${codes.v2}`;
     });
@@ -497,7 +625,7 @@ async function misesAJour(serie) {
         vrai(numero() === codes.v2, `numéro ${numero()}`);
         return r.split('\n').at(-1).slice(0, 300);
     });
-    await essai('version ratée réparée (v3, l’ancien code, un numéro plus haut)', async () => {
+    await essaiDit('version ratée réparée (v3, l’ancien code, un numéro plus haut)', async () => {
         const r = poser('v3');
         vrai(/Success/.test(r), r);
         vrai(numero() === codes.v3, `numéro ${numero()}`);
@@ -505,18 +633,19 @@ async function misesAJour(serie) {
         vrai(avant && apres === avant, `avant ${avant}, après ${apres}`);
         return `${apres} gardé, numéro ${codes.v3}`;
     });
+    if (port) adb('forward', '--remove', `tcp:${port}`);
     return tombes ? 1 : 0;
 }
 
 /**
- * Le témoin (1.11) : une app publique, sans danger, que Google refusait le 21 déc. 2026 sur ce même téléphone parce qu'elle sait en poser d'autres
- * (github.com/dyvovyzhno/uaalertwidget, n° 5). Refusée ici aussi, l'avis sur la nôtre vaut quelque chose. Jamais ouverte, et jamais une version
- * d'Aurora arrangée pour être refusée : Google la garderait.
+ * Le témoin (1.11) : une app publique, sans danger, qui déclare un service d'accessibilité, comme l'Aurora que Google a bloquée sur le téléphone de Hugo le
+ * 29 déc. 2026 (github.com/atick-faisal/Shorts-Blocker, Apache-2.0). Bloquée ici aussi, l'avis sur la nôtre vaut quelque chose. Jamais ouverte, et jamais
+ * une version d'Aurora arrangée pour être refusée : Google la garderait. Celui d'avant (uaalertwidget, refusé le 21 déc.) passait : il ne prouvait plus rien.
  */
 const TEMOIN = {
-    id: 'se.muntian.uaalertwidget',
-    adresse: 'https://github.com/dyvovyzhno/uaalertwidget/releases/download/v1.6.3/UAAlertsWidget-1.6.3-15.apk',
-    empreinte: '6f6ab5d84f4b78279e2aea0ff28a22906cb2764259e6cde998ffee900408a416',
+    id: 'dev.atick.shorts',
+    adresse: 'https://github.com/atick-faisal/Shorts-Blocker/releases/download/v1.0.11/app-release.apk',
+    empreinte: '6eb539d5b9997ed3090eca9fd3f4ce9a5d1811aa1ece26922e05e3185ce475c9',
 };
 async function prendreLeTemoin() {
     const r = await fetch(TEMOIN.adresse, { signal: AbortSignal.timeout(60000) });
@@ -657,7 +786,7 @@ async function analyse(serie) {
         await prendreLeTemoin();
         const v = await juger('temoin', TEMOIN.id, () => adb('shell', 'pm', 'path', TEMOIN.id).startsWith('package:'));
         vrai(v.mauvaise || v.analysee, `PAS JUGÉE : le témoin posé sans analyse, l'avis sur notre app reste sans preuve\n${v.texte}`);
-        vrai(v.mauvaise, `Google laisse passer le témoin, qu'il refusait le 21 déc. 2026 : son avis sur notre app ne prouve rien\n${v.texte}`);
+        vrai(v.mauvaise, `Google laisse passer le témoin, qui a le même service que l'app bloquée chez Hugo : son avis sur notre app ne prouve rien\n${v.texte}`);
         return v.texte;
     });
     return tombes ? 1 : 0;

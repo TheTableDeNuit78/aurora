@@ -3,7 +3,7 @@ import { getExtensionFromUrl } from './playlist.utils';
 /**
  * Normalized media-extension detection for playback URLs. Shared between the
  * player engines (engine selection in `@iptvnator/ui/playback`) and M3U
- * routing (`isDashChannel`), so both always agree on what a URL is.
+ * routing (`isDashStreamUrl`), so both always agree on what a URL is.
  */
 
 export const UNSUPPORTED_CONTAINER_EXTENSIONS = new Set([

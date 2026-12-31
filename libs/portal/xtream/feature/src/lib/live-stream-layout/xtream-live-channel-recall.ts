@@ -57,6 +57,13 @@ export class LiveChannelMemory {
         );
         this.lists.set(next);
     }
+
+    /** The latest channel was only walked past: as if never tuned. */
+    forgetLatest(account: string): void {
+        const next = new Map(this.lists());
+        next.set(account, this.channels(account).slice(0, -1));
+        this.lists.set(next);
+    }
 }
 
 /**
@@ -73,6 +80,8 @@ export class XtreamLiveChannelRecall implements PlayerChannelRecallHost {
     private readonly memory = inject(LiveChannelMemory);
     private readonly store = inject(XtreamStore);
     private tune: ((channel: XtreamLiveChannelItem) => void) | null = null;
+    /** The channel playing as he began to press ({@link zapping}). */
+    private watched: number | undefined;
     private readonly account = computed(
         () => this.store.currentPlaylist()?.id ?? null
     );
@@ -108,6 +117,20 @@ export class XtreamLiveChannelRecall implements PlayerChannelRecallHost {
         if (!account || !channel.xtream_id) return;
         const versions = this.store.liveLines().rowsOf(channel);
         this.memory.record(account, channel, versions);
+    }
+
+    /**
+     * « Suivant » or « précédent », before it tunes. Pressed in a row
+     * (`quick`), it leaves a channel nobody watched: ⌫ still goes back to the
+     * one he was on at the first press.
+     */
+    zapping(quick: boolean): void {
+        const account = this.account();
+        if (!account) return;
+        const list = this.memory.channels(account);
+        const latest = list[list.length - 1]?.xtream_id;
+        if (!quick) this.watched = latest;
+        else if (latest !== this.watched) this.memory.forgetLatest(account);
     }
 
     readonly goBack = (): void => {

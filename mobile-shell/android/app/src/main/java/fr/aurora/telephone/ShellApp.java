@@ -3,6 +3,7 @@ package fr.aurora.telephone;
 import android.app.Application;
 import android.content.pm.PackageManager;
 import android.os.SystemClock;
+import android.provider.Settings;
 import android.util.Log;
 
 import androidx.webkit.WebViewCompat;
@@ -43,16 +44,39 @@ public class ShellApp extends Application {
     private static boolean pageEngineTried;
     private static final List<Runnable> waitingForPageEngine = new ArrayList<>();
 
+    /** On the screen's thread only: it closed again and again as it started (Crashes.diesAtStart). */
+    private static boolean diesAtStart;
+
     /** Its threads go away once idle. */
     private final ExecutorService beside = Executors.newCachedThreadPool();
+
+    /** The films he keeps on the phone: nothing of them is read here. */
+    private final Films films = new Films(this);
 
     @Override
     public void onCreate() {
         super.onCreate();
         Crashes.watch(this);
         if (BuildConfig.TRIAL) ScreenThread.watch();
+        diesAtStart = Crashes.diesAtStart(this);
+        // The error screen comes alone, and says why: what it needs starts once the user asks for the page.
+        if (diesAtStart) return;
+        // The trial app closes there when asked to: tests/android-reopen.mjs.
+        if (BuildConfig.TRIAL && Settings.Global.getInt(getContentResolver(), "aurora_dies_at_start", 0) == 1) {
+            throw new IllegalStateException("closed at its start, as asked");
+        }
         beside.execute(this::ensureServer);
         startPageEngine();
+        registerActivityLifecycleCallbacks(films);
+    }
+
+    /** Until the user asks for the page once more. */
+    public static boolean diesAtStart() {
+        return diesAtStart;
+    }
+
+    public Films films() {
+        return films;
     }
 
     // ------------------------------------------------------ the page's engine
@@ -111,6 +135,11 @@ public class ShellApp extends Application {
     // ------------------------------------------------------------- the server
     /** The server, started again if it died; null when no port is free. Answered on the screen's thread. */
     public void withServer(Consumer<TvShellServer> then) {
+        if (diesAtStart) {
+            diesAtStart = false;
+            startPageEngine();
+            registerActivityLifecycleCallbacks(films);
+        }
         beside.execute(() -> {
             TvShellServer found = ensureServer();
             getMainExecutor().execute(() -> then.accept(found));

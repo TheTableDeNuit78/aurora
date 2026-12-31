@@ -20,10 +20,10 @@ import {
     catalogueOfCounts,
     keepPcCatalogueCounted,
     PC_CATALOGUE_TIMEOUT_MS,
-    pcCatalogueUrl,
     readPcCatalogue,
     type CountedCatalogue,
 } from './pc-catalogue-counts';
+import { pcCatalogueUrl } from './pc-catalogue-url';
 
 const API_URL = 'http://pc.test:4334/api';
 const XTREAM = {

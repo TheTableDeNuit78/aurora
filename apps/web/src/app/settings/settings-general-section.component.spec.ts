@@ -336,6 +336,43 @@ describe('SettingsGeneralSectionComponent language select', () => {
         ).toBeNull();
     });
 
+    // The mobile app, 4.43 (Hugo, 23 Dec 2026 at 23:30: « je valide »): the
+    // same row, for the phone's own choice, saying what more often costs.
+    it('in the phone app, the same row edits the phone’s own choice', async () => {
+        const app = globalThis as { AuroraPhone?: unknown };
+        app.AuroraPhone = { tell: jest.fn() };
+        try {
+            const { fixture, form } = await render(Language.FRENCH, {
+                phoneUpdatePeriod: new FormControl('24h'),
+            });
+            fixture.componentRef.setInput('supportsXtreamUpdatePeriod', true);
+            fixture.detectChanges();
+            const row = (fixture.nativeElement as HTMLElement).querySelector(
+                '[data-setting-id="xtream-update-period"]'
+            );
+            expect(row?.querySelector('p')?.textContent?.trim()).toBe(
+                'SETTINGS.XTREAM_UPDATE_PERIOD_DESCRIPTION_PHONE'
+            );
+            const select = await TestbedHarnessEnvironment.loader(
+                fixture
+            ).getHarness(
+                MatSelectHarness.with({
+                    selector: '[data-test-id="select-xtream-update-period"]',
+                })
+            );
+            expect(await select.getValueText()).toBe(
+                'SETTINGS.XTREAM_UPDATE_PERIOD_24H'
+            );
+            await select.open();
+            await select.clickOptions({
+                text: 'SETTINGS.XTREAM_UPDATE_PERIOD_6H',
+            });
+            expect(form.value).toMatchObject({ phoneUpdatePeriod: '6h' });
+        } finally {
+            delete app.AuroraPhone;
+        }
+    });
+
     it('offers French only to a French profile: no English to pick', async () => {
         const { labels } = await render(Language.FRENCH);
         expect(await labels()).toEqual(['Français']);

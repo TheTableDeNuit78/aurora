@@ -90,42 +90,6 @@
             </div>
         }
 
-        @if (trailerBackdropUrl(); as trailerUrl) {
-            <app-hero-trailer-backdrop
-                #trailer
-                class="hero__trailer"
-                [embedUrl]="trailerUrl"
-                [title]="formattedTitle()"
-            />
-            <!-- Above the content layer, or the content box would take the clicks -->
-            @if (trailer.playing()) {
-                <button
-                    type="button"
-                    class="hero__trailer-mute"
-                    [matTooltip]="
-                        (trailer.muted()
-                            ? 'PORTALS.DETAIL.TRAILER_UNMUTE'
-                            : 'PORTALS.DETAIL.TRAILER_MUTE'
-                        ) | translate
-                    "
-                    [attr.aria-label]="
-                        (trailer.muted()
-                            ? 'PORTALS.DETAIL.TRAILER_UNMUTE'
-                            : 'PORTALS.DETAIL.TRAILER_MUTE'
-                        ) | translate
-                    "
-                    [attr.aria-pressed]="!trailer.muted()"
-                    data-test-id="trailer-backdrop-mute"
-                    (click)="trailer.toggleMute()"
-                >
-                    <mat-icon
-                        aria-hidden="true"
-                        [svgIcon]="trailer.muted() ? 'volume_off' : 'volume_up'"
-                    />
-                </button>
-            }
-        }
-
         <!-- Scrim: strong on the text side, fading into the page below -->
         <div class="hero__vignette"></div>
 
@@ -204,12 +168,6 @@
                     <!-- prettier-ignore -->
                     <h1 class="details__title" [attr.title]="titleHint() || null">{{ formattedTitle() }}</h1>
                     &ngsp;<ng-content select="[hero-title-suffix]"></ng-content>
-                </div>
-
-                <!-- The old `h1`'s flex star: a line of its own under the
-                     title, 8 px in. -->
-                <div class="details__title-after">
-                    <ng-content select="[hero-title-after]"></ng-content>
                 </div>
 
                 <!-- Tags Slot -->

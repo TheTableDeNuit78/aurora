@@ -13,7 +13,7 @@ const test = require('node:test');
 const SOURCE =
     process.env.GUIDE_IMPORTE_SOURCE ||
     path.join(__dirname, 'guide-importe.cjs');
-const { preparer, semer, allumerGuideImporte } = require(SOURCE);
+const { preparer, joursDe, semer, allumerGuideImporte } = require(SOURCE);
 const HEURE = 3600000;
 const JOUR = 24 * HEURE;
 const IMPORT = '2026-12-21T14:10:18.000Z';
@@ -205,6 +205,27 @@ test('the programmes are today’s, searched by the app, with no source it would
         undefined,
         'la base gardée d’un autre jour a servi'
     );
+});
+
+test('whatever the hour, at least five hours of programmes are left ahead, never more than a day beyond', () => {
+    // His own guide: it stops at 15:01, imported at 15:10.
+    const importe = Date.parse('2026-12-21T14:10:18.000Z');
+    const dernier = Date.parse('2026-12-22T14:01:00.000Z');
+    for (let h = 0; h < 72; h += 0.25) {
+        const maintenant = importe + h * HEURE;
+        const jours = joursDe(importe, dernier, maintenant);
+        const reste = (dernier + jours * JOUR - maintenant) / HEURE;
+        assert.ok(reste >= 5 && reste <= 29, `${h} h après : ${reste} h`);
+        // Where enough was left, nothing moves: the ceilings were measured there.
+        const age = Math.floor(h / 24);
+        const avant = (dernier + age * JOUR - maintenant) / HEURE;
+        if (avant >= 5) assert.equal(jours, age, `${h} h après`);
+    }
+    // And the pass takes it: four hours left (12 h after the import, the last programme ends), moved by one more day.
+    const [, p] = baseDe('.aurora/profil-mesure-tard', DIRECT);
+    p.close();
+    const tard = path.join(dossier, '.aurora/profil-mesure-tard');
+    assert.equal(semer(tard, garde, quand + 3 * HEURE).jours, 2);
 });
 
 test('nothing in the 24 hours: said, never measured for nothing', () => {

@@ -8,7 +8,6 @@
     [posterUrl]="meta.posterUrl"
     [backdropUrl]="meta.backdropUrl"
     [progress]="hero.progress()"
-    [trailerBackdropUrl]="trailerBackdropUrl()"
     [contentKey]="contentKey()"
     [playbackActive]="!!inlinePlayback()"
     (backClicked)="goBack()"
@@ -102,17 +101,21 @@
             testId="vod-primary-action"
             (pressed)="onPrimaryAction()"
         />
-        @if (trailerEmbedUrl()) {
-            <app-detail-action-button
-                variant="secondary"
-                icon="smart_display"
-                [label]="'PORTALS.DETAIL.TRAILER' | translate"
-                testId="vod-trailer"
-                appSheetPrefetch
-                (sheetPrefetch)="$event.urgent || prepareTrailer()"
-                (pressed)="openTrailer()"
-            />
-        }
+        <!-- 3.57: on every sheet, as on the Xtream one. -->
+        <app-detail-action-button
+            variant="secondary"
+            icon="smart_display"
+            [label]="'PORTALS.DETAIL.TRAILER' | translate"
+            [tooltip]="
+                trailerEmbedUrl()
+                    ? null
+                    : ('PORTALS.DETAIL.TRAILER_SEARCH' | translate)
+            "
+            testId="vod-trailer"
+            appSheetPrefetch
+            (sheetPrefetch)="$event.urgent || prepareTrailer()"
+            (pressed)="openTrailer()"
+        />
 
         <!-- Download (Electron only) -->
         @if (isElectron() && !providerOnly()) {

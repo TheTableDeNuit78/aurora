@@ -84,7 +84,7 @@ test.describe('@telephone la fiche acteur par le TMDB du PC @self-hosted', () =>
                     if (new URL(sent.url()).hostname === 'api.themoviedb.org')
                         direct.push(sent.url());
                 });
-                await page.route('https://**', (route) => route.abort());
+                await page.route(/^https:\/\//, (route) => route.abort());
                 await page.route(`${RELAY}/status`, (route) =>
                     route.fulfill({ json: { available: true } })
                 );

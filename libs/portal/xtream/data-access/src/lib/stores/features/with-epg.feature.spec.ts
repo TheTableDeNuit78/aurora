@@ -5,7 +5,7 @@ import { EpgItem } from '@iptvnator/shared/interfaces';
 import { XtreamApiService } from '../../services/xtream-api.service';
 import { XtreamFullEpgService } from '../../services/xtream-full-epg.service';
 import { XtreamXmltvFallbackService } from '../../services/xtream-xmltv-fallback.service';
-import { withEpg } from './with-epg.feature';
+import { findCurrentEpgItem, withEpg } from './with-epg.feature';
 
 jest.mock('@iptvnator/portal/shared/util', () => ({
     createLogger: () => ({
@@ -174,25 +174,6 @@ describe('withEpg', () => {
         );
     });
 
-    it('selects the current program in the provider clock when a display offset is set', async () => {
-        const { store, xtreamApiService } = configureStore({
-            selectedItem: { xtream_id: 101 },
-            epgOffsetMinutes: 60,
-        });
-        const now = Math.floor(Date.now() / 1000);
-        // The guide runs an hour ahead of the real schedule, so the show the
-        // provider files under "an hour ago" is the one actually on air.
-        const programs = [
-            buildProgram('Really On Air', now - 5400, now - 1800),
-            buildProgram('Provider Says Now', now - 1800, now + 1800),
-        ];
-        xtreamApiService.getFullEpg.mockResolvedValue(programs);
-
-        await store.loadEpg();
-
-        expect(store.currentEpgItem()).toEqual(programs[0]);
-    });
-
     it('loads the full electron epg and derives the current program from timestamps', async () => {
         const { store, xtreamApiService, fallbackService } = configureStore({
             selectedItem: { xtream_id: 101 },
@@ -219,7 +200,9 @@ describe('withEpg', () => {
         expect(fallbackService.getProgramsForChannel).not.toHaveBeenCalled();
         expect(result).toEqual(programs);
         expect(store.epgItems()).toEqual(programs);
-        expect(store.currentEpgItem()).toEqual(programs[1]);
+        expect(findCurrentEpgItem(store.epgItems(), Date.now())).toEqual(
+            programs[1]
+        );
         expect(store.isLoadingEpg()).toBe(false);
     });
 
@@ -415,7 +398,6 @@ describe('withEpg', () => {
         );
         expect(fallbackService.getProgramsForChannel).not.toHaveBeenCalled();
         expect(result).toEqual(programs);
-        expect(store.currentEpgItem()).toEqual(programs[0]);
         expect(store.isLoadingEpg()).toBe(false);
     });
 

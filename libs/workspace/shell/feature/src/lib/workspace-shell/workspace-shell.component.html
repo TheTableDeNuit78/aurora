@@ -56,6 +56,10 @@
         [pageTitled]="bar.phoneTitle() !== null || bar.phoneSearchScreen()"
         (tabSelected)="bar.open($event)"
     >
+        <!-- Films and Series on a phone: their pills choose a category and
+             « Catégories (N) » opens the box itself, so the bar draws no
+             second button to the column (Hugo, 29 Dec 2026 at 16:17). Direct,
+             whose lead is fixed, keeps it. -->
         <app-workspace-shell-header
             #workspaceHeader
             [backTarget]="bar.pageBack()"
@@ -74,7 +78,10 @@
                 facade.searchCapability().advancedRouteTarget !== null
             "
             [phoneSearchScreen]="bar.phoneSearchScreen()"
-            [showContextDrawerToggle]="facade.hasContextPanelContent()"
+            [showContextDrawerToggle]="
+                facade.hasContextPanelContent() &&
+                !(phone() && catalogShowcase() && !catalogFixedLead())
+            "
             [isContextDrawerOpen]="drawerOpen"
             [workRing]="facade.workRing()"
             (backRequested)="bar.runPhoneParentBack() || facade.goBack()"

@@ -855,17 +855,6 @@ export class DashboardDataService {
         });
     }
 
-    readonly stats = computed(() => {
-        const items = this.playlists();
-        return {
-            total: items.length,
-            xtream: items.filter((item) => !!item.serverUrl).length,
-            stalker: items.filter((item) => !!item.macAddress).length,
-            m3u: items.filter((item) => !item.serverUrl && !item.macAddress)
-                .length,
-        };
-    });
-
     readonly recentPlaylists = computed(() =>
         [...this.playlists()]
             .sort((a, b) => {

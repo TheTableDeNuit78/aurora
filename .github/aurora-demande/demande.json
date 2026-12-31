@@ -1,62 +1,150 @@
 {
- "source": "22d968bec002c4694b7d9ff581a54ac64f36ad68",
+ "source": "752199413ba09b53025e586abd5c2a6529dd7051",
  "lots": [
   "commit",
-  "fausses-php.cjs"
+  "phone-firebase.spec.ts",
+  "fausses-instant.cjs",
+  "e2e.json"
  ],
- "base": "0a0fbd1d853a471b24019dd70dbf5760bf02baf9",
+ "base": "89aa592c5364a1ba05e38438d282e49f20930867",
  "copie": null,
- "verts": [],
- "fausses": [],
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  }
+ ],
+ "fausses": [
+  {
+   "id": "avant-instant",
+   "e2e": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "le code d'avant : la place d'un film avancé sur son PC attend qu'il ne touche plus à rien",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+    "de": 969,
+    "a": 970
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "libs/shared/interfaces/src/lib/account-stream.util.spec.ts"
+   "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts",
+   "apps/web/src/app/phone-firebase/phone-firebase.spec.ts",
+   "apps/web/src/app/phone-firebase/phone-listening.spec.ts",
+   "apps/web/src/app/phone-firebase/phone-take-now.spec.ts",
+   "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts",
+   "libs/services/src/lib/playlist-backup.service.pwa-xtream.spec.ts",
+   "libs/services/src/lib/pwa-xtream-backup-storage.progress.spec.ts"
   ],
   "fausses": [
    {
-    "id": "replay-php-1",
+    "id": "instant-1",
     "specs": [
-     "libs/shared/interfaces/src/lib/account-stream.util.spec.ts"
+     "apps/web/src/app/phone-firebase/phone-listening.spec.ts"
     ],
-    "tombe": "a place is taken by http://panel.example/streaming/timeshift.php",
-    "dit": "l'app d'avant : la place pas vue"
+    "tombe": "puts all he does there in the app a moment later",
+    "dit": "cinq secondes avant de prendre"
    },
    {
-    "id": "replay-php-2",
+    "id": "instant-2",
     "specs": [
-     "libs/shared/interfaces/src/lib/account-stream.util.spec.ts"
+     "apps/web/src/app/phone-firebase/phone-listening.spec.ts"
     ],
-    "tombe": "a server under a path: https://x.example/tv/streaming/timeshift.php",
-    "dit": "l'app d'avant : le compte pas lu"
+    "tombe": "asks a reading for the rest",
+    "dit": "une lecture même quand tout est déjà pris"
    },
    {
-    "id": "replay-php-3",
+    "id": "instant-3",
     "specs": [
-     "libs/shared/interfaces/src/lib/account-stream.util.spec.ts"
+     "apps/web/src/app/phone-firebase/phone-take-now.spec.ts"
     ],
-    "tombe": "nobody loses a place for http://panel.example/streaming/timeshift.php",
-    "dit": "sans compte dans l’adresse, une place quand même"
+    "tombe": "puts it in the app with no reading",
+    "dit": "ce qu’il a pris n’est pas retenu"
    },
    {
-    "id": "replay-php-4",
+    "id": "instant-4",
     "specs": [
-     "libs/shared/interfaces/src/lib/account-stream.util.spec.ts"
+     "apps/web/src/app/phone-firebase/phone-take-now.spec.ts"
     ],
-    "tombe": "a server under a path: https://x.example/tv/streaming/timeshift.php",
-    "dit": "le chemin du serveur perdu"
+    "tombe": "puts it in the app with no reading",
+    "dit": "un favori ôté ici, pas encore parti, revient"
    },
    {
-    "id": "replay-php-5",
+    "id": "instant-5",
     "specs": [
-     "libs/shared/interfaces/src/lib/account-stream.util.spec.ts"
+     "apps/web/src/app/phone-firebase/phone-take-now.spec.ts"
     ],
-    "tombe": "a server under a path: http://x.example//streaming/timeshift.php",
-    "dit": "un « / » de trop après le serveur, gardé"
+    "tombe": "leaves the rest to a reading",
+    "dit": "une remise qui attend n’arrête rien"
+   },
+   {
+    "id": "instant-6",
+    "specs": [
+     "apps/web/src/app/phone-firebase/phone-take-now.spec.ts"
+    ],
+    "tombe": "leaves the rest to a reading",
+    "dit": "une branche perdue est dite prise"
+   },
+   {
+    "id": "instant-7",
+    "specs": [
+     "apps/web/src/app/phone-firebase/phone-take-now.spec.ts"
+    ],
+    "tombe": "puts it in the app with no reading",
+    "dit": "une place récrit les trois listes"
+   },
+   {
+    "id": "instant-8",
+    "specs": [
+     "apps/web/src/app/phone-firebase/phone-listening.spec.ts"
+    ],
+    "tombe": "puts all he does there in the app a moment later",
+    "dit": "posé au milieu d’une lecture entière"
+   },
+   {
+    "id": "instant-9",
+    "specs": [
+     "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts"
+    ],
+    "tombe": "comes as he does it",
+    "dit": "le service ne dit pas qu’il lit"
+   },
+   {
+    "id": "instant-10",
+    "specs": [
+     "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
+    ],
+    "tombe": "reads the four branches it hears",
+    "dit": "une lecture plus vieille efface la pose sans la rejouer"
+   },
+   {
+    "id": "instant-11",
+    "specs": [
+     "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts"
+    ],
+    "tombe": "tells, opened again, what changed meanwhile",
+    "dit": "une branche perdue n’est pas dite"
    }
   ],
   "formes": [
-   "libs/shared/interfaces/src/lib/account-stream.util.spec.ts",
-   "libs/shared/interfaces/src/lib/account-stream.util.ts"
+   "apps/electron-backend/src/app/services/firebase-backup/phone-backup-read.spec.ts",
+   "apps/web-e2e/src/aurora-telephone-reglages-section.e2e.ts",
+   "apps/web-e2e/src/phone-firebase.fixture.ts",
+   "apps/web/src/app/phone-firebase/phone-backup-gestures.ts",
+   "apps/web/src/app/phone-firebase/phone-firebase.service.ts",
+   "apps/web/src/app/phone-firebase/phone-listening.spec.ts",
+   "apps/web/src/app/phone-firebase/phone-listening.ts",
+   "apps/web/src/app/phone-firebase/phone-take-now.spec.ts",
+   "apps/web/src/app/phone-firebase/phone-take-now.ts",
+   "apps/web/src/app/phone-firebase/test-stubs/phone-backup-reading.stub.ts",
+   "apps/web/src/app/settings/settings-firebase-phone.component.spec.ts",
+   "libs/services/src/lib/pwa-xtream-backup-items.ts",
+   "libs/services/src/lib/pwa-xtream-backup-storage.ts",
+   "libs/shared/firebase-backup/src/lib/phone/phone-listen.ts",
+   "libs/shared/firebase-backup/src/lib/phone/phone-read.ts"
   ]
  }
 }

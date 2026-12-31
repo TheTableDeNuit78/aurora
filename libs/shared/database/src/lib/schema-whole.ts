@@ -60,6 +60,13 @@ export function noteSchemaStepFailed(): void {
     failedSteps += 1;
 }
 
+/** Runs `setUp`: true when each of its steps passed. */
+export function everyStepPasses(setUp: () => void): boolean {
+    failedSteps = 0;
+    setUp();
+    return failedSteps === 0;
+}
+
 /**
  * Runs `setUp` unless the base already says its schema is whole. True when it
  * ran.
@@ -72,9 +79,7 @@ export function setUpSchemaUnlessWhole(
     // No mark until this setup ends well: the old one would fit again if the
     // base went back to the objects it had, a failed step never tried again.
     forgetWholeSchema(connection);
-    failedSteps = 0;
-    setUp();
-    if (failedSteps === 0) {
+    if (everyStepPasses(setUp)) {
         connection.pragma(`application_id = ${schemaMark(connection)}`);
     }
     return true;

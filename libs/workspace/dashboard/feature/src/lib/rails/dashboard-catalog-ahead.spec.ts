@@ -153,6 +153,25 @@ describe('Films, Séries and Direct read ahead from the home page', () => {
         expect(readAhead).not.toHaveBeenCalled();
     });
 
+    it('reads nothing ahead in the phone app, though its database could (4.73)', async () => {
+        const phone = globalThis as { AuroraPhone?: unknown };
+        phone.AuroraPhone = { tell: jest.fn() };
+        try {
+            home.destroy();
+            home = createEnvironmentInjector(
+                [],
+                TestBed.inject(EnvironmentInjector)
+            );
+            runInInjectionContext(home, () => injectCatalogReadAhead(ready));
+            ready.set(true);
+            await rest();
+            expect(readAhead).not.toHaveBeenCalled();
+            expect(prepare).not.toHaveBeenCalled();
+        } finally {
+            delete phone.AuroraPhone;
+        }
+    });
+
     it('stops at the click: the page left asks for no other list', async () => {
         ready.set(true);
         TestBed.tick();
@@ -297,6 +316,22 @@ describe('Films, Séries and Direct read ahead from the home page', () => {
                 expect(readAhead.mock.calls).toEqual(ALL_THREE);
             } finally {
                 player.remove();
+            }
+        });
+
+        it('never waits for the player drawn ahead, which plays nothing', async () => {
+            const box = document.createElement('div');
+            box.dataset['rehearsal'] = '';
+            box.append(document.createElement('video'));
+            document.body.append(box);
+            try {
+                click();
+                arrive();
+                jest.advanceTimersByTime(1000);
+                await rest();
+                expect(readAhead.mock.calls).toEqual(ALL_THREE);
+            } finally {
+                box.remove();
             }
         });
     });

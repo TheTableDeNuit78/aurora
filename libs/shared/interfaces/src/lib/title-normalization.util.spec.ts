@@ -49,6 +49,28 @@ describe('normalizeTitleKeys', () => {
         }
     });
 
+    it('separates the words by one space, whatever stood between them, without the quality tags', () => {
+        // Plain letters and digits take a shorter way than the other scripts: each line here is read on both.
+        for (const [raw, key] of [
+            ['Fast & Furious', 'fast furious'],
+            ['Fast  &  Furious -- 4K HDR', 'fast furious'],
+            ['4K Fast HD & HD Furious', 'fast furious'],
+            ['  Fast\tFurious!  ', 'fast furious'],
+            ['Fast\u00a0Furious', 'fast furious'],
+            ['HD', ''],
+            ['...', ''],
+            ['4Kids HDmi Multiple', '4kids hdmi multiple'],
+        ]) {
+            expect(normalizeTitleKeys(raw).exact).toBe(key);
+            expect(normalizeTitleKeys(`Été ${raw}`).exact).toBe(
+                `ete ${key}`.trim()
+            );
+            expect(normalizeTitleKeys(`${raw} война`).exact).toBe(
+                `${key} воина`.trim()
+            );
+        }
+    });
+
     it('never strips a year that IS the whole title', () => {
         expect(normalizeTitleKeys('2012')).toEqual({
             exact: '2012',

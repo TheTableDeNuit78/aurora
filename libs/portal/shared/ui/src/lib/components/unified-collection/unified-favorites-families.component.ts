@@ -4,6 +4,7 @@ import {
     computed,
     DestroyRef,
     effect,
+    ElementRef,
     inject,
     input,
     output,
@@ -16,6 +17,7 @@ import {
     epgProviderClockMs,
     foldSearchText,
     isCatalogUnavailable,
+    phoneApp,
 } from '@iptvnator/shared/interfaces';
 import { onWallClock } from '@iptvnator/shared/epg';
 import {
@@ -30,6 +32,7 @@ import {
     GridListItem,
     GridTileProgram,
 } from '../grid-list/grid-list.component';
+import { GRID_PAGE_SCROLLER } from '../grid-list/grid-visible-items';
 import { prefetchCollectionSheet } from './unified-collection-prefetch';
 import { collectionItemHolds } from './unified-collection-search';
 import { createUnifiedLiveChannelRows } from './unified-live-channel-rows';
@@ -37,6 +40,7 @@ import {
     createUnifiedLiveEpgMap,
     createUnifiedLiveEpgVisibility,
 } from './unified-live-epg-map';
+import { createOnScreenLiveEpgMap } from './unified-live-epg-on-screen';
 
 /**
  * How far a programme has run at `nowMs`, in whole percent, or null when it
@@ -85,6 +89,14 @@ function toTile(item: UnifiedCollectionItem): GridListItem {
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [ContentCardComponent, GridListComponent, TranslatePipe],
+    providers: [
+        {
+            // The page scrolls, not its grid: the rows on screen are read there.
+            provide: GRID_PAGE_SCROLLER,
+            useFactory: (): HTMLElement | null =>
+                phoneApp() ? inject(ElementRef).nativeElement : null,
+        },
+    ],
 })
 export class UnifiedFavoritesFamiliesComponent {
     /** The rows on screen, in IPTVnator's order (every kind). */
@@ -159,12 +171,20 @@ export class UnifiedFavoritesFamiliesComponent {
     );
     readonly isUnavailable = isCatalogUnavailable;
 
-    private readonly epg = createUnifiedLiveEpgMap({
-        supportsEpg:
-            this.runtime.supportsEpg || this.runtime.supportsProviderEpg,
-        items: this.liveItems,
-        offsetMinutes: this.settings.resolvedEpgOffsetMinutes,
-    });
+    /** The channels on screen: the phone app asks for their programmes alone. */
+    private readonly onScreen = signal<readonly UnifiedCollectionItem[]>([]);
+    private readonly isPhoneApp = phoneApp() !== null;
+    private readonly epg = this.isPhoneApp
+        ? createOnScreenLiveEpgMap({
+              onScreen: this.onScreen,
+              offsetMinutes: this.settings.resolvedEpgOffsetMinutes,
+          })
+        : createUnifiedLiveEpgMap({
+              supportsEpg:
+                  this.runtime.supportsEpg || this.runtime.supportsProviderEpg,
+              items: this.liveItems,
+              offsetMinutes: this.settings.resolvedEpgOffsetMinutes,
+          });
     private readonly tick = signal(0);
     /** The programme on air per tile, its bar moved every 30 s. */
     readonly tilePrograms = computed(() => {
@@ -207,6 +227,15 @@ export class UnifiedFavoritesFamiliesComponent {
 
     private channelOf(tile: GridListItem): UnifiedCollectionItem | undefined {
         return this.channels().find((item) => item.uid === tile.xtream_id);
+    }
+
+    onTilesOnScreen(tiles: readonly GridListItem[]): void {
+        if (!this.isPhoneApp) return;
+        this.onScreen.set(
+            tiles
+                .map((tile) => this.channelOf(tile))
+                .filter((item): item is UnifiedCollectionItem => !!item)
+        );
     }
 
     onTileClicked(tile: GridListItem): void {

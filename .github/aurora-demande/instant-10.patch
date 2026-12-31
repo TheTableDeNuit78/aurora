@@ -1,0 +1,13 @@
+diff --git a/libs/shared/firebase-backup/src/lib/phone/phone-listen.ts b/libs/shared/firebase-backup/src/lib/phone/phone-listen.ts
+index 994804c62..b94c78cdc 100644
+--- a/libs/shared/firebase-backup/src/lib/phone/phone-listen.ts
++++ b/libs/shared/firebase-backup/src/lib/phone/phone-listen.ts
+@@ -201,7 +201,7 @@ export class PhoneListen {
+             taken: () => {
+                 // Not a word more: a place the app took by itself since this
+                 // reading began, it may have put back as it was.
+-                this.taken = upTo;
++                this.taken = Math.max(this.taken, upTo);
+                 for (const [name, { heard: at }] of this.came)
+                     if (at <= upTo) this.came.delete(name);
+             },

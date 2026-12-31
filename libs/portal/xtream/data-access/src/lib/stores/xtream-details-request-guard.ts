@@ -141,6 +141,12 @@ export interface XtreamDetailsRequest<T> {
     readonly setLoading: (loading: boolean) => void;
     readonly clear: () => void;
     readonly fail: (error: unknown) => void;
+    /**
+     * Says the failure of a sheet asked ahead, asked quietly, once its opening
+     * takes it as its own — a request of the opening's own says it itself
+     * (DEFAUT-FICHE-D-AVANCE-MESSAGE-ERREUR-F3).
+     */
+    readonly sayAhead?: (error: unknown) => void;
     readonly warn: (message: string, error: unknown) => void;
     /**
      * C139 a, « Réessayer »: the sheet is on screen already — ask again
@@ -215,6 +221,7 @@ function askXtreamDetails<T>(
     if (!refresh && shown !== undefined && cache.fresh?.(key))
         return Promise.resolve();
 
+    if (failedAhead) options.sayAhead?.(failedAhead.error);
     const asked = failedAhead
         ? Promise.reject<T>(failedAhead.error)
         : options.request();

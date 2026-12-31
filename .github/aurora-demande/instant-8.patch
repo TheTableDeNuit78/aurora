@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/phone-firebase/phone-listening.ts b/apps/web/src/app/phone-firebase/phone-listening.ts
+index 2e25b41b2..42699e654 100644
+--- a/apps/web/src/app/phone-firebase/phone-listening.ts
++++ b/apps/web/src/app/phone-firebase/phone-listening.ts
+@@ -178,7 +178,7 @@ export class PhoneListening {
+     /** `null`: he left this backup, or a reading is at work: asked again after. */
+     private news(): PhoneNewsOf | null {
+         const uid = this.host.connection()?.session.uid;
+-        return uid === undefined || this.host.app.reading()
++        return uid === undefined
+             ? null
+             : { uid, owner: this.owner, news: this.listen.news() };
+     }

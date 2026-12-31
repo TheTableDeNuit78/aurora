@@ -98,7 +98,9 @@ describe('PortalDetailShellComponent — the bar mark (3R-FICHE-DEFILE)', () => 
                 css
             );
         expect(phone?.[1].replace(/\s+/g, ' ').trim()).toBe(
-            'top: calc(var(--detail-under-bar) + 112px + 90px - 56px);'
+            // The time's room, in `--detail-under-bar` but not in the
+            // service's band, taken back (the mobile app, 6.7).
+            'top: calc(var(--detail-under-bar) + 112px + 90px - 56px - env(safe-area-inset-top, 0px));'
         );
         // The PC's rule, outside any media query, is still the first one.
         expect(css.indexOf(PC_TOP)).toBeGreaterThan(-1);
@@ -130,7 +132,7 @@ describe('PortalDetailShellComponent — the bar mark (3R-FICHE-DEFILE)', () => 
                 )?.[1]
             );
         const bar = Number(
-            /@media \(hover: none\) and \(pointer: coarse\) and \(max-width: 699px\) \{\s*\.app-rail \{[^}]*?height: (\d+)px;/.exec(
+            /@media \(hover: none\) and \(pointer: coarse\) and \(max-width: 699px\) \{\s*\.app-rail \{[^}]*?height: calc\((\d+)px \+ env\(safe-area-inset-top, 0px\)\);/.exec(
                 rail
             )?.[1]
         );
@@ -141,5 +143,44 @@ describe('PortalDetailShellComponent — the bar mark (3R-FICHE-DEFILE)', () => 
         expect(
             declarations('.shell__hero--collapsed .shell__bar-mark')
         ).toContain('display: none;');
+    });
+});
+
+// 5-LECTEUR-IMAGE-REMONTE-139MS-F6 and 5-FICHE-REPRENDRE-UNE-SERIE-283MS-
+// ANIMATIONS-F6: folding over 300ms, the hero had the page (and every row of a
+// long season) laid out again at each frame, while the video loaded.
+describe('PortalDetailShellComponent — the hero’s fold', () => {
+    it('gives the player its place in one frame: the head only fades', () => {
+        const folded = declarations('.shell__hero--collapsed');
+        for (const hero of [declarations('.shell__hero'), folded]) {
+            const animated = [...hero.matchAll(/transition: ([^;]+);/g)]
+                .map(([, value]) => value.split(/,(?![^(]*\))/))
+                .reduce((all, parts) => all.concat(parts), [])
+                .map((part) => part.trim().split(' ')[0]);
+            expect(animated).toContain('opacity');
+            // Nothing that lays the page out: no height, row, margin or
+            // custom property a height is made of.
+            expect(
+                animated.filter(
+                    (name) => !['opacity', 'visibility', 'none'].includes(name)
+                )
+            ).toEqual([]);
+        }
+        // Its room goes; the head keeps its own height while it fades…
+        expect(folded).toContain('height: 0;');
+        expect(folded).toContain('grid-template-rows: max-content;');
+        expect(folded).not.toContain('overflow');
+        // … then no longer counts in the height the page scrolls.
+        expect(
+            declarations('.shell__hero--collapsed .shell__hero-inner')
+        ).toContain('animation: shell-head-gone 0s linear 300ms forwards;');
+        expect(css).toMatch(
+            /@keyframes shell-head-gone \{\s*to \{\s*height: 0;\s*\}\s*\}/
+        );
+    });
+
+    it('moves the episodes and the rows under it as one box each', () => {
+        for (const box of ['.shell__episodes', '.shell__extras'])
+            expect(declarations(box)).toContain('transform: translate(0);');
     });
 });

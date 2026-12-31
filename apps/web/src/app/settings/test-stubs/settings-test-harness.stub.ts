@@ -47,7 +47,10 @@ import {
     VideoPlayer,
 } from '@iptvnator/shared/interfaces';
 import { DialogService } from '@iptvnator/ui/components';
-import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
+import {
+    WORKSPACE_HISTORY_NAVIGATION,
+    WorkspaceBackNavigationService,
+} from '@iptvnator/portal/shared/data-access';
 import { WorkspaceStartupPreferencesService } from '@iptvnator/workspace/shell/util';
 import { provideMockStore } from '@ngrx/store/testing';
 import { TranslateModule } from '@ngx-translate/core';
@@ -83,7 +86,6 @@ export const DEFAULT_DASHBOARD_RAILS = {
 export const DEFAULT_SETTINGS = {
     player: VideoPlayer.Html5Player,
     webPlayerSharedControls: true,
-    detailTrailerBackdrop: false,
     playerUpNextRail: true,
     seriesAutoplay: true,
     playerUpNextCard: true,
@@ -114,6 +116,7 @@ export const DEFAULT_SETTINGS = {
     waitDuringGames: true,
     showFrenchContentOnly: true,
     xtreamUpdatePeriod: '1h',
+    phoneUpdatePeriod: '24h',
     coverSize: 'medium',
     showCoverTitles: true,
     barOrder: [...BAR_SCREEN_DEFAULT_ORDER],
@@ -134,6 +137,19 @@ export class MockRouter {
 
     navigateByUrl(url: string): string {
         return url;
+    }
+}
+
+/** The history as the Navigation API reports it, the page on screen last. */
+export class MockHistory extends EventTarget {
+    urls: string[] = [];
+
+    entries() {
+        return this.urls.map((url, index) => ({ url, index }));
+    }
+
+    get currentEntry() {
+        return this.entries().at(-1) ?? null;
     }
 }
 
@@ -312,6 +328,12 @@ export function settingsTestProviders(
             register: jest.fn(() => () => undefined),
             back: jest.fn(),
         }),
+        // A factory: jsdom's `EventTarget` comes from another realm, and
+        // Angular does not take a class made from it for a class.
+        {
+            provide: WORKSPACE_HISTORY_NAVIGATION,
+            useFactory: () => new MockHistory(),
+        },
         MockProvider(WorkspaceStartupPreferencesService, {
             resolveDashboardPath: jest
                 .fn()
