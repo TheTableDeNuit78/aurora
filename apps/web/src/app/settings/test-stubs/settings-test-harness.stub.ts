@@ -43,7 +43,6 @@ import {
     Language,
     PlaylistMeta,
     StartupBehavior,
-    StreamFormat,
     VideoPlayer,
 } from '@iptvnator/shared/interfaces';
 import { DialogService } from '@iptvnator/ui/components';
@@ -90,7 +89,7 @@ export const DEFAULT_SETTINGS = {
     seriesAutoplay: true,
     playerUpNextCard: true,
     fullscreenChannelPanel: true,
-    vodAutoFailover: false,
+    autoFailover: true,
     preferredAudioLanguage: '',
     preferredSubtitleLanguage: '',
     filmPictureFormat: 'no',
@@ -98,21 +97,19 @@ export const DEFAULT_SETTINGS = {
     channelPictureFormat: 'no',
     m3uVodDetails: true,
     ageRatingCountry: 'auto',
-    streamFormat: StreamFormat.AutoStreamFormat,
     language: Language.ENGLISH,
     showCaptions: false,
     subtitlesWhenMuted: true,
     subtitlesAfterBack: true,
-    showDashboard: true,
     startupBehavior: StartupBehavior.FirstView,
     startupWindowMode: 'normal',
     stripCountryPrefix: false,
     showLiveSectionTitles: false,
     oneLinePerChannel: true,
     showStalkerPortals: false,
+    showM3uPlaylists: false,
     epgEnabled: true,
     epgUrl: [] as string[],
-    portalConnectivityGuard: true,
     waitDuringGames: true,
     showFrenchContentOnly: true,
     xtreamUpdatePeriod: '1h',
@@ -334,11 +331,7 @@ export function settingsTestProviders(
             provide: WORKSPACE_HISTORY_NAVIGATION,
             useFactory: () => new MockHistory(),
         },
-        MockProvider(WorkspaceStartupPreferencesService, {
-            resolveDashboardPath: jest
-                .fn()
-                .mockResolvedValue(['/workspace', 'dashboard']),
-        }),
+        MockProvider(WorkspaceStartupPreferencesService),
         provideMockStore({
             selectors: [
                 { selector: selectPlaylistsLoadingFlag, value: true },

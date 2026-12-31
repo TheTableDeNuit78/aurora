@@ -10,7 +10,6 @@ import { Settings } from '@iptvnator/shared/interfaces';
 export const DEFAULT_ON_SETTINGS = [
     'epgEnabled',
     'webPlayerSharedControls',
-    'portalConnectivityGuard',
     'waitDuringGames',
     'seriesAutoplay',
     'showCoverTitles',

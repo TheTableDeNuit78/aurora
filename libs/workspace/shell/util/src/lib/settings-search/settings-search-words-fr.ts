@@ -25,12 +25,11 @@ const WORDS: Readonly<Record<string, string>> = {
         'séparateurs, titres, catégories, chaînes, lignes, dièse, cacher',
     'one-line-per-channel':
         'chaînes, doublons, qualités, regrouper, en double, plusieurs fois, SD, UHD',
+    'show-m3u-playlists': 'liste, fichier, lien, chaînes, montrer, cacher',
     'show-stalker-portals':
         'portails, adresse mac, boîtier, box, MAG, type de compte',
     'wait-during-games':
         'jeux, jeux vidéo, gaming, parties, lag, ralentir, performance, téléchargements, mise à jour',
-    'portal-connectivity-guard':
-        'serveur, fournisseur, réseau, connexion, panne, coupure, indisponible, réessayer, hors ligne, bloqué',
     'hidden-titles':
         'cachés, cacher, films masqués, chaînes masquées, séries masquées, montrer, remettre, récupérer',
     'error-report':
@@ -73,8 +72,6 @@ const WORDS: Readonly<Record<string, string>> = {
         'image, écran, étirer, remplir, bandes noires, barres noires, 16/9, 4/3, recadrer, agrandir, ratio, série, épisode',
     'channel-picture-format':
         'image, écran, étirer, remplir, bandes noires, barres noires, 16/9, 4/3, recadrer, agrandir, ratio, chaîne, direct, télé, TV',
-    'stream-format':
-        'flux, coupures, saccades, ça coupe, buffer, chargement, compatibilité, chaînes, direct',
 
     // Guide TV
     'epg-enabled':
@@ -90,8 +87,6 @@ const WORDS: Readonly<Record<string, string>> = {
         'guide, effacer, vider, supprimer, programmes, nettoyer, mémoire, place',
 
     // Accueil
-    'show-dashboard':
-        'accueil, page d’accueil, écran d’accueil, enlever l’accueil, première page',
     'dashboard-hero':
         'accueil, bannière, grande image, à la une, en-tête, affiche du haut',
     'dashboard-rail-continue-watching':

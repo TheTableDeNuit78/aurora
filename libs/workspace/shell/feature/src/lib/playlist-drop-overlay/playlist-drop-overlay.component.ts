@@ -1,6 +1,12 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import {
+    ChangeDetectionStrategy,
+    Component,
+    inject,
+    input,
+} from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
+import { M3uPlaylistsShownService } from '@iptvnator/m3u-state';
 
 export type PlaylistDropRejection =
     | 'unsupported'
@@ -38,6 +44,11 @@ const REJECTION_TITLES: Record<PlaylistDropRejection, string> = {
 })
 export class PlaylistDropOverlayComponent {
     readonly state = input<PlaylistDropOverlayState>({ kind: 'idle' });
+    /**
+     * Hidden (#3309), the card names the backup alone; a playlist dropped is
+     * still added, and shows all of M3U.
+     */
+    private readonly m3uShown = inject(M3uPlaylistsShownService).shown;
 
     readonly isVisible = (): boolean => this.state().kind !== 'idle';
 
@@ -49,7 +60,7 @@ export class PlaylistDropOverlayComponent {
             case 'idle':
                 return '';
             case 'dragging':
-                return current.backup
+                return current.backup || !this.m3uShown()
                     ? 'WORKSPACE.SHELL.DROP_BACKUP_TITLE'
                     : 'WORKSPACE.SHELL.DROP_OVERLAY_TITLE';
             case 'restoring':
@@ -65,14 +76,15 @@ export class PlaylistDropOverlayComponent {
             case 'idle':
                 return '';
             case 'dragging':
-                return current.backup
+                return current.backup || !this.m3uShown()
                     ? 'WORKSPACE.SHELL.DROP_BACKUP_BODY'
                     : 'WORKSPACE.SHELL.DROP_OVERLAY_BODY';
             case 'restoring':
                 return 'WORKSPACE.SHELL.DROP_BACKUP_RESTORING_BODY';
             case 'rejected':
                 return current.reason === 'not-backup' ||
-                    current.reason === 'restore-failed'
+                    current.reason === 'restore-failed' ||
+                    !this.m3uShown()
                     ? 'WORKSPACE.SHELL.DROP_BACKUP_REJECTED_BODY'
                     : 'WORKSPACE.SHELL.DROP_OVERLAY_REJECTED_BODY';
         }

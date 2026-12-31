@@ -49,3 +49,21 @@ export function stalkerPortalsShown(
         )
     );
 }
+
+/**
+ * Whether anything of M3U shows (IDEE-M3U-CACHE-REGLAGE-F5; Hugo, 30 Dec 2026,
+ * #3309: « cache les trucs M3U et le reactiver dans les reglages et tout
+ * s'affiche »): the « Playlists M3U » setting is on, or an M3U playlist is
+ * already there. A playlist he has is never hidden.
+ */
+export function m3uPlaylistsShown(
+    setting: boolean | undefined,
+    playlists: readonly Pick<PlaylistMeta, 'macAddress' | 'serverUrl'>[]
+): boolean {
+    return (
+        setting === true ||
+        playlists.some(
+            (playlist) => resolvePlaylistSourceKind(playlist) === 'm3u'
+        )
+    );
+}

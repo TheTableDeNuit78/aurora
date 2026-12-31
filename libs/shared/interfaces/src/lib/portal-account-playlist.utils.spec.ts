@@ -1,4 +1,25 @@
-import { stalkerPortalsShown } from './portal-account-playlist.utils';
+import {
+    m3uPlaylistsShown,
+    stalkerPortalsShown,
+} from './portal-account-playlist.utils';
+
+/** #3309: « Playlists M3U », off by default, never hides a playlist. */
+describe('m3uPlaylistsShown', () => {
+    const xtream = { serverUrl: 'http://xtream.test', macAddress: undefined };
+    const m3u = { serverUrl: undefined, macAddress: undefined };
+    const portal = { serverUrl: undefined, macAddress: '00:1A:79:00:00:01' };
+
+    it.each([
+        [undefined, [], false],
+        [false, [xtream, portal], false],
+        [true, [], true],
+        [true, [xtream], true],
+        [false, [xtream, m3u], true],
+        [undefined, [m3u], true],
+    ])('setting %s, sources %j: %s', (setting, playlists, shown) => {
+        expect(m3uPlaylistsShown(setting, playlists)).toBe(shown);
+    });
+});
 
 /** C546 D: « Portails Stalker », off by default, never hides a portal. */
 describe('stalkerPortalsShown', () => {

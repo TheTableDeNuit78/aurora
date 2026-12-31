@@ -935,23 +935,22 @@ The playback service specs and `xtream-playback-headers.e2e.ts` cover this
 handoff, including actual Electron media request headers.
 
 When account info includes `user_info.allowed_output_formats`, the current
-Xtream playlist keeps those formats for the active session. The default
-application format is `auto`: live stream URL construction chooses `m3u8` when
-the provider allows HLS, falls back to `ts` when MPEG-TS is the only known
-standard format, and otherwise uses the first provider-advertised format. If
-the provider does not advertise output formats, `auto` falls back to `m3u8`.
-Manual `ts` and `m3u8` settings remain supported; when a manual setting is not
-allowed by the portal, URL construction falls back to the first
-provider-allowed format.
+Xtream playlist keeps those formats for the active session. The format is
+always `auto`: live stream URL construction chooses `m3u8` when the provider
+allows HLS, falls back to `ts` when MPEG-TS is the only known standard format,
+and otherwise uses the first provider-advertised format. If the provider does
+not advertise output formats, `auto` falls back to `m3u8`. No setting chooses a
+format any more (Hugo, 30 Dec 2026, #3332); a `ts` or `m3u8` saved before is
+forgotten (`RETIRED_SETTINGS`, `settings-store.defaults.ts`).
 
 ### Initial Auto HLS failure
 
 The routed Xtream Live TV host attaches `ResolvedPortalPlayback.liveAutoTsUrl`
-only when the current user preference is Auto and the current account explicitly
-advertises both HLS and TS. `XtreamUrlService.constructAutoLiveTsUrl` uses the
-same credential encoding and provider-subpath URL builder as the initial URL;
-no URL string replacement, manifest preflight, stream download, or API probe is
-introduced. Unknown/empty formats and manual HLS/TS have no alternative.
+only when the current account explicitly advertises both HLS and TS.
+`XtreamUrlService.constructAutoLiveTsUrl` uses the same credential encoding and
+provider-subpath URL builder as the initial URL; no URL string replacement,
+manifest preflight, stream download, or API probe is introduced. Unknown/empty
+formats have no alternative.
 
 `WebPlayerLiveAutoFormat` may consume that alternative once per TS address in a
 mounted logical live session, in the same selected web player, after an owned
@@ -984,12 +983,10 @@ playlist preference and reevaluates advertised formats on the next channel.
 | Player/path                              | Initial Auto failure support                                                                                                 |
 | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | HTML5, hls.js                            | One advertised TS attempt after terminal HLS manifest/level/segment HTTP failure; waits for the engine's own bounded retries |
-| Unified Favorites/Recent live resolution | Manual TS; it does not own fresh session account-format evidence                                                             |
+| Unified Favorites/Recent live resolution | The same attempt, on the formats the account last said, kept on this device (`xtream-live-formats.ts`); none until it did    |
 
-For manual recovery, stop the current player, choose **Settings > Playback >
-Stream Format > ts**, save, and reopen the channel. The settings description
-explains this route. This is partial playback coverage of #1513, not a claim
-that every failure recovers on its own.
+This is partial playback coverage of #1513, not a claim that every failure
+recovers on its own.
 
 Synthetic regression media lives in the mock's `live-fallback:live-fallback`
 account: HLS manifest 200 plus segment 403, manifest 403, a playable local
@@ -1020,8 +1017,14 @@ A segment that hls.js gives up after 10 s is not fatal, and does not end the
 watch. A playlist read again is no sign of life while a segment is awaited.
 When none is, it names nothing new: the channel is late, and loading it again
 would replay its last seconds. An HTTP refusal is a sign of life, because its
-retries belong to hls.js. Time in pause does not count. Films and episodes are
-not watched.
+retries belong to hls.js. Time in pause does not count.
+
+A film or an episode is watched from its `loadstart` to its first picture, by
+`HtmlVideoElementSession`, whatever reads it (Chromium, the sound relay,
+mpegts.js): 25 s without a byte, or 12 s when its host says another copy would
+follow. The failure is shown, or the next copy starts
+(`docs/architecture/vod-multi-source.md`). Android's player tells nothing of
+what comes as it opens, and gives up by itself after 30 s.
 
 Once somebody else has the account's place (the player's `accountFull`), Direct
 starts no other version of the channel and no other address: opened without a

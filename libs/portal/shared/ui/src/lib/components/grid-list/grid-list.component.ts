@@ -32,7 +32,6 @@ import { LogoLoadedDirective } from '@iptvnator/pipes';
 import {
     keepPictures,
     keepScrollThroughDetour,
-    phoneUpright,
     PosterFlight,
     PosterTwins,
     ProgressCapsuleComponent,
@@ -264,8 +263,6 @@ export class GridListComponent {
      * only: every other grid keeps IPTVnator's cards.
      */
     readonly auroraCards = input(false);
-    /** A phone held upright: those cards have no veil, star nor tags. */
-    protected readonly phone = phoneUpright();
     /**
      * The old Aurora's live tiles (T12, `direct.md` § 2): 78px wide cards,
      * the logo (or the channel's initials) on the left, then the framed

@@ -1,7 +1,6 @@
-import { signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ReplayTry } from '@iptvnator/portal/shared/util';
-import { DatabaseService, SettingsStore } from '@iptvnator/services';
+import { DatabaseService } from '@iptvnator/services';
 import {
     StreamFormat,
     XtreamSerieEpisode,
@@ -16,7 +15,6 @@ describe('XtreamUrlService', () => {
         getAppState: jest.Mock<Promise<string | null>, [string]>;
         setAppState: jest.Mock<Promise<void>, [string, string]>;
     };
-    let streamFormat: WritableSignal<StreamFormat>;
 
     const credentials: XtreamCredentials = {
         serverUrl: 'http://demo.example',
@@ -26,7 +24,6 @@ describe('XtreamUrlService', () => {
     const originalElectron = window.electron;
 
     beforeEach(() => {
-        streamFormat = signal(StreamFormat.TsStreamFormat);
         databaseService = {
             getAppState: jest.fn().mockResolvedValue(null),
             setAppState: jest.fn().mockResolvedValue(undefined),
@@ -36,12 +33,6 @@ describe('XtreamUrlService', () => {
             providers: [
                 XtreamUrlService,
                 { provide: DatabaseService, useValue: databaseService },
-                {
-                    provide: SettingsStore,
-                    useValue: {
-                        streamFormat,
-                    },
-                },
             ],
         });
 
@@ -62,24 +53,23 @@ describe('XtreamUrlService', () => {
             101
         );
 
-        expect(url).toBe('https://demo.example/base/live/demo/secret/101.ts');
+        expect(url).toBe('https://demo.example/base/live/demo/secret/101.m3u8');
     });
 
-    it('uses the first allowed provider output format when the selected live format is not allowed', () => {
+    it('uses the first allowed provider output format when the one asked for is not allowed', () => {
         const url = service.constructLiveUrl(
             {
                 ...credentials,
                 allowedOutputFormats: ['m3u8'],
             },
-            101
+            101,
+            StreamFormat.TsStreamFormat
         );
 
         expect(url).toBe('http://demo.example/live/demo/secret/101.m3u8');
     });
 
     it('auto-selects HLS for live streams when the provider allows it', () => {
-        streamFormat.set(StreamFormat.AutoStreamFormat);
-
         const url = service.constructLiveUrl(
             {
                 ...credentials,
@@ -92,8 +82,6 @@ describe('XtreamUrlService', () => {
     });
 
     it('auto-selects MPEG-TS for live streams when it is the only provider format', () => {
-        streamFormat.set(StreamFormat.AutoStreamFormat);
-
         const url = service.constructLiveUrl(
             {
                 ...credentials,
@@ -106,23 +94,12 @@ describe('XtreamUrlService', () => {
     });
 
     it('uses HLS as the auto live-stream fallback when provider formats are unknown', () => {
-        streamFormat.set(StreamFormat.AutoStreamFormat);
-
         const url = service.constructLiveUrl(credentials, 101);
 
         expect(url).toBe('http://demo.example/live/demo/secret/101.m3u8');
     });
 
-    it('keeps the manual live-stream format override when provider formats are unknown', () => {
-        streamFormat.set(StreamFormat.TsStreamFormat);
-
-        const url = service.constructLiveUrl(credentials, 101);
-
-        expect(url).toBe('http://demo.example/live/demo/secret/101.ts');
-    });
-
     it('builds an Auto TS alternative with encoded credentials and the provider subpath', () => {
-        streamFormat.set(StreamFormat.AutoStreamFormat);
         expect(
             service.constructAutoLiveTsUrl(
                 {
@@ -140,23 +117,9 @@ describe('XtreamUrlService', () => {
     it.each([undefined, [], ['m3u8'], ['rtmp'], ['ts']])(
         'does not guess an HLS-to-TS alternative for %j',
         (allowedOutputFormats) => {
-            streamFormat.set(StreamFormat.AutoStreamFormat);
             expect(
                 service.constructAutoLiveTsUrl(
                     { ...credentials, allowedOutputFormats },
-                    101
-                )
-            ).toBeUndefined();
-        }
-    );
-
-    it.each([StreamFormat.TsStreamFormat, StreamFormat.M3u8StreamFormat])(
-        'respects manual %s even with both formats advertised',
-        (format) => {
-            streamFormat.set(format);
-            expect(
-                service.constructAutoLiveTsUrl(
-                    { ...credentials, allowedOutputFormats: ['m3u8', 'ts'] },
                     101
                 )
             ).toBeUndefined();
