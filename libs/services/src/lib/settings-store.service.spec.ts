@@ -346,7 +346,7 @@ describe('SettingsStore dashboard rail settings', () => {
         expect(store.language()).toBe(Language.FRENCH);
         expect(store.getSettings().coverSize).toBe('large');
         expect(store.epgUrl()).toEqual(['saved-guide']);
-        await store.updateSettings({ showDashboard: false });
+        await store.updateSettings({ showCaptions: true });
         expect(storage.set).toHaveBeenLastCalledWith(
             STORE_KEY.Settings,
             expect.objectContaining({
@@ -370,6 +370,7 @@ describe('SettingsStore dashboard rail settings', () => {
         playerAmbientMode: true,
         portalConnectivityGuard: false,
         streamFormat: 'ts',
+        showDashboard: false,
     };
     it.each([
         'SYSTEM_THEME',
@@ -1072,7 +1073,6 @@ describe('SettingsStore dashboard rail settings', () => {
             openStreamOnDoubleClick: false,
             language: Language.ENGLISH,
             showCaptions: false,
-            showDashboard: true,
             startupBehavior: StartupBehavior.FirstView,
             epgUrl: [],
             dashboardRails: {

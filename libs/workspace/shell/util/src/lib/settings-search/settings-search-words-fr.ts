@@ -86,8 +86,6 @@ const WORDS: Readonly<Record<string, string>> = {
         'guide, effacer, vider, supprimer, programmes, nettoyer, mémoire, place',
 
     // Accueil
-    'show-dashboard':
-        'accueil, page d’accueil, écran d’accueil, enlever l’accueil, première page',
     'dashboard-hero':
         'accueil, bannière, grande image, à la une, en-tête, affiche du haut',
     'dashboard-rail-continue-watching':

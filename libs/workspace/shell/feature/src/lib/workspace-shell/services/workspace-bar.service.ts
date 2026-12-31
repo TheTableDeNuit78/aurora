@@ -93,7 +93,6 @@ export class WorkspaceBarService {
     readonly tabs = computed<WorkspaceBarTab[]>(() => {
         this.languageTick();
         const input: WorkspaceBarTabsInput = {
-            showDashboard: this.routeState.showDashboard(),
             context: this.routeState.railContext(),
             supportsDownloads: this.runtime.supportsDownloads,
             noAccount: this.routeState.noAccount(),

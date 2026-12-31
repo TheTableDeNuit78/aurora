@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/settings/settings-dashboard-section.component.html b/apps/web/src/app/settings/settings-dashboard-section.component.html
+index 3449d737f..484e612e5 100644
+--- a/apps/web/src/app/settings/settings-dashboard-section.component.html
++++ b/apps/web/src/app/settings/settings-dashboard-section.component.html
+@@ -16,7 +16,7 @@
+             class="settings-card settings-card--switches"
+             formGroupName="dashboardRails"
+         >
+-            <div class="setting-item" data-setting-id="dashboard-hero">
++            <div class="setting-item" data-setting-id="show-dashboard">
+                 <div class="setting-item__meta">
+                     <h4 id="dashboard-hero-label">
+                         {{ 'SETTINGS.DASHBOARD_HERO' | translate }}

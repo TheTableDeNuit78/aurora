@@ -73,7 +73,6 @@ export function createSettingsForm(
         showCaptions: false,
         subtitlesWhenMuted: true,
         subtitlesAfterBack: true,
-        showDashboard: true,
         dashboardRails: formBuilder.group({
             hero: DEFAULT_DASHBOARD_RAILS_SETTINGS.hero,
             continueWatching: DEFAULT_DASHBOARD_RAILS_SETTINGS.continueWatching,
@@ -237,7 +236,6 @@ export function createSettingsFromFormValue(
         showCaptions: value.showCaptions ?? false,
         subtitlesWhenMuted: value.subtitlesWhenMuted !== false,
         subtitlesAfterBack: value.subtitlesAfterBack !== false,
-        showDashboard: value.showDashboard ?? true,
         dashboardRails: normalizeDashboardRailsSettings(value.dashboardRails),
         dashboardRailOrder: normalizeDashboardRailOrder(
             value.dashboardRailOrder

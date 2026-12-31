@@ -643,8 +643,6 @@
         "SHOW_CAPTIONS": "Show subtitles",
         "SUBTITLES_WHEN_MUTED": "Subtitles while the sound is off",
         "SUBTITLES_AFTER_BACK": "Subtitles when you go back",
-        "SHOW_DASHBOARD": "Show dashboard",
-        "SHOW_DASHBOARD_DESCRIPTION": "Keep Dashboard available in the workspace rail. When disabled, Sources becomes the first workspace page.",
         "ADD_EPG_SOURCE": "Add EPG source",
         "CLEAR_EPG_DATA": "Clear EPG data",
         "CLEAR_EPG_DIALOG": {

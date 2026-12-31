@@ -643,8 +643,6 @@
         "SHOW_CAPTIONS": "Afficher les sous-titres",
         "SUBTITLES_WHEN_MUTED": "Sous-titres quand tu coupes le son",
         "SUBTITLES_AFTER_BACK": "Sous-titres quand tu recules",
-        "SHOW_DASHBOARD": "Afficher le tableau de bord",
-        "SHOW_DASHBOARD_DESCRIPTION": "Garde le tableau de bord disponible dans le rail de l'espace de travail. Lorsqu'il est désactivé, Sources devient la première page de l'espace de travail.",
         "ADD_EPG_SOURCE": "Ajouter une source EPG",
         "CLEAR_EPG_DATA": "Effacer les données EPG",
         "CLEAR_EPG_DIALOG": {

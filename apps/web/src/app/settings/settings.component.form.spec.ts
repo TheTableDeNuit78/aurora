@@ -321,7 +321,7 @@ describe('SettingsComponent form', () => {
         it.each([
             ['general', { showFrenchContentOnly: false }],
             ['appearance', { coverSize: 'large', showCoverTitles: false }],
-            ['dashboard', { showDashboard: false }],
+            ['dashboard', { dashboardRails: { hero: false } }],
             ['playback', { webPlayerSharedControls: false }],
             ['epg', { epgViewMode: 'list', epgEnabled: false }],
         ])(
@@ -404,11 +404,13 @@ describe('SettingsComponent form', () => {
 
             const nativeElement = fixture.nativeElement as HTMLElement;
 
+            // Home is always there (OPTION-TABLEAU-DE-BORD-F5, Hugo, 30 Dec
+            // 2026, #3332): its rails alone are chosen.
             expect(
                 nativeElement.querySelector(
-                    '[data-test-id="toggle-show-dashboard"]'
+                    '[data-setting-id="show-dashboard"]'
                 )
-            ).not.toBeNull();
+            ).toBeNull();
             expect(
                 nativeElement.querySelector(
                     '[data-test-id="toggle-dashboard-hero"]'
@@ -429,7 +431,6 @@ describe('SettingsComponent form', () => {
                     '[data-test-id="toggle-dashboard-rail-favorite-movies-and-series"]'
                 )
             ).not.toBeNull();
-            expect(component.settingsForm.value.showDashboard).toBe(true);
             expect(component.settingsForm.value.dashboardRails).toEqual(
                 DEFAULT_DASHBOARD_RAILS
             );
@@ -439,31 +440,6 @@ describe('SettingsComponent form', () => {
             expect(component.settingsForm.value.startupWindowMode).toBe(
                 'normal'
             );
-        });
-
-        it('disables dashboard surface controls when the dashboard is off', async () => {
-            const showDashboard = component.settingsForm.get('showDashboard');
-            const dashboardRails = component.settingsForm.get('dashboardRails');
-
-            showDashboard?.setValue(false);
-            await fixture.whenStable();
-
-            expect(dashboardRails?.disabled).toBe(true);
-            expect(
-                component.settingsForm.get('dashboardRails.hero')?.disabled
-            ).toBe(true);
-            expect(
-                component.settingsForm.get('dashboardRails.continueWatching')
-                    ?.disabled
-            ).toBe(true);
-
-            showDashboard?.setValue(true);
-            await fixture.whenStable();
-
-            expect(dashboardRails?.enabled).toBe(true);
-            expect(
-                component.settingsForm.get('dashboardRails.hero')?.enabled
-            ).toBe(true);
         });
 
         // Idea 195: « dans les Réglages, tu montes ou descends chaque rangée ».
@@ -540,10 +516,6 @@ describe('SettingsComponent form', () => {
 
                 rails({ [origin[1]]: true });
                 expect(listed()).toEqual(origin.slice(0, 2));
-
-                component.settingsForm.get('showDashboard')?.setValue(false);
-                fixture.detectChanges();
-                expect(at('list')).toBeNull();
             });
         });
     });
@@ -1127,7 +1099,6 @@ describe('SettingsComponent form', () => {
         it('finds again what was changed and not saved', async () => {
             const changes = {
                 showCaptions: !captions(),
-                showDashboard: false,
                 'dashboardRails.hero': false,
                 'tmdb.apiKey': 'a-key',
             };
@@ -1145,9 +1116,6 @@ describe('SettingsComponent form', () => {
             for (const [path, value] of Object.entries(changes))
                 expect(component.settingsForm.get(path)?.value).toBe(value);
             expect(component.settingsForm.dirty).toBe(true);
-            expect(component.settingsForm.get('dashboardRails')?.disabled).toBe(
-                true
-            );
 
             // A browser has its own question on closing, and keeps nothing.
             delete page.AuroraPhone;

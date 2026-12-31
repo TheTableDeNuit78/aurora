@@ -106,7 +106,6 @@ describe('WorkspaceBarService', () => {
                             parseWorkspaceShellRoute(url())
                         ),
                         railContext: context,
-                        showDashboard: signal(true),
                         noAccount,
                         barOrder,
                         restoresLastView,

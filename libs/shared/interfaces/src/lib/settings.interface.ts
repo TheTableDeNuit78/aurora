@@ -330,7 +330,6 @@ export interface Settings {
      * (idea 16). On by default; missing values mean enabled.
      */
     subtitlesAfterBack?: boolean;
-    showDashboard: boolean;
     startupBehavior: StartupBehavior;
     /**
      * Desktop window presentation at launch: normal (last size), maximized,

@@ -101,7 +101,6 @@ export const DEFAULT_SETTINGS = {
     showCaptions: false,
     subtitlesWhenMuted: true,
     subtitlesAfterBack: true,
-    showDashboard: true,
     startupBehavior: StartupBehavior.FirstView,
     startupWindowMode: 'normal',
     stripCountryPrefix: false,
@@ -331,11 +330,7 @@ export function settingsTestProviders(
             provide: WORKSPACE_HISTORY_NAVIGATION,
             useFactory: () => new MockHistory(),
         },
-        MockProvider(WorkspaceStartupPreferencesService, {
-            resolveDashboardPath: jest
-                .fn()
-                .mockResolvedValue(['/workspace', 'dashboard']),
-        }),
+        MockProvider(WorkspaceStartupPreferencesService),
         provideMockStore({
             selectors: [
                 { selector: selectPlaylistsLoadingFlag, value: true },

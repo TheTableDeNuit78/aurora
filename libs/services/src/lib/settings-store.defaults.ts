@@ -48,7 +48,6 @@ export const DEFAULT_SETTINGS = {
     // Idea 16: the subtitles that come by themselves.
     subtitlesWhenMuted: true,
     subtitlesAfterBack: true,
-    showDashboard: true,
     startupBehavior: StartupBehavior.FirstView,
     startupWindowMode: 'normal',
     stripCountryPrefix: false,
@@ -122,8 +121,8 @@ export function retireRemovedPlayer(patch: { player?: unknown }): boolean {
  * profile that had turned it on could no longer turn it off. The theme left
  * too (Aurora alone, C99 A, Hugo, 20 Nov 2026 at 20:49), and the blurred fill
  * behind the player (C181 a, 29 Nov 2026): nothing chose them any more. Nor
- * are the pause of a portal that does not answer, always on, and the format
- * of a channel, always « auto » (Hugo, 30 Dec 2026, #3332). A value saved before — on this PC, in a restore
+ * are the pause of a portal that does not answer, always on, the format of a
+ * channel, always « auto », and Home, always there (Hugo, 30 Dec 2026, #3332). A value saved before — on this PC, in a restore
  * or a backup file — is dropped there.
  */
 const RETIRED_SETTINGS: readonly string[] = [
@@ -132,6 +131,7 @@ const RETIRED_SETTINGS: readonly string[] = [
     'playerAmbientMode',
     'portalConnectivityGuard',
     'streamFormat',
+    'showDashboard',
 ];
 
 export function dropRetiredSettings(patch: object): void {

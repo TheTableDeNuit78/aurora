@@ -67,7 +67,6 @@ const DEFAULT_SETTINGS: Settings = {
     epgUrl: [],
     language: Language.ENGLISH,
     showCaptions: false,
-    showDashboard: true,
     startupBehavior: StartupBehavior.FirstView,
     downloadFolder: '',
 };

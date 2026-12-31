@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-bar-tabs.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-bar-tabs.ts
+index 13c9e70f7..b9a7fe01d 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-bar-tabs.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-bar-tabs.ts
+@@ -99,7 +99,7 @@ export function buildWorkspaceBarTabs(
+             icon: 'home',
+             path: ['/workspace/dashboard'],
+         },
+-    ];
++    ].slice(input.context ? 0 : 1) as WorkspaceBarTab[];
+ 
+     const context = input.context;
+     if (context) {

@@ -84,7 +84,6 @@ describe('WorkspaceBarService on a phone held upright', () => {
                             parseWorkspaceShellRoute(url())
                         ),
                         railContext: signal(XTREAM),
-                        showDashboard: signal(true),
                         noAccount: signal(false),
                         barOrder: signal(undefined),
                         restoresLastView: signal(false),

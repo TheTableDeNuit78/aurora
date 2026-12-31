@@ -388,7 +388,6 @@ export class SettingsComponent
         // Wait for settings to load before setting the form
         await this.form.loadSettings();
         this.form.hydrateFromStore();
-        this.form.bindDashboardControlsEnabledState();
         this.form.phoneDraft.restore();
         this.formReady.set(true);
         // No app version and no update status: Aurora has no automatic
