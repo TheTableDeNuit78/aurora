@@ -1,0 +1,13 @@
+diff --git a/libs/shared/firebase-backup/src/lib/sealed-value.ts b/libs/shared/firebase-backup/src/lib/sealed-value.ts
+index 14a83f9..36b9c79 100644
+--- a/libs/shared/firebase-backup/src/lib/sealed-value.ts
++++ b/libs/shared/firebase-backup/src/lib/sealed-value.ts
+@@ -105,7 +105,7 @@ export function joinedParts(data: unknown): string | null {
+           );
+     if (parts.length === 0 || !parts.every((p) => typeof p === 'string'))
+         return null;
+-    return parts.join('');
++    return String(parts[0]);
+ }
+ 
+ export interface StoredBackupKey {

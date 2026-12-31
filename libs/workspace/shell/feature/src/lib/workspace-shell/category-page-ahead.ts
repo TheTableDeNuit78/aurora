@@ -31,9 +31,8 @@ export interface CategoryPageAhead {
  * (5-TEL-DIRECT-CATEGORIES-141MS-F1). `visibility` and `inert` are inherited:
  * changed with the opening, on its 369 lines and on the page they cover, they
  * restyled both before its first picture. The lines keep their own visibility
- * (`.category-page--ahead`), and `inert` follows once the page is seen, then
- * once it has slid away: in between, nothing can be reached yet. Seen: the
- * slide starts off the screen, its first picture shows nothing of the page.
+ * (`.category-page--ahead`), and `inert` follows once that picture is drawn,
+ * then once the page has slid away: in between, nothing can be reached yet.
  *
  * Called in an injection context.
  */
@@ -54,10 +53,7 @@ export function categoryPageAhead(
         const open = isOpen();
         if (!view || open === untracked(reached)) return;
         if (open) {
-            let callOff = onceDrawn(view, () => {
-                callOff = onceDrawn(view, () => reached.set(true));
-            });
-            onCleanup(() => callOff());
+            onCleanup(onceDrawn(view, () => reached.set(true)));
             return;
         }
         const slid = view.setTimeout(() => reached.set(false), DRAWER_SLIDE_MS);

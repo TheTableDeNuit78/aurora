@@ -1220,8 +1220,8 @@ describe('the seal of the PC, opened on the phone', () => {
      * whose time grows with the machine's load. A real hang still fails.
      */
     const BIG_VALUE_BUDGET_MS = 30_000;
-    it(
-        'gives each kind of value back, a big one deflated and in parts too',
+    it.each(Array.from({ length: 20 }, (_, n) => n + 1))(
+        'gives each kind of value back, a big one deflated and in parts too, %i',
         async () => {
             const many = 'Ligne d’une liste, déjà vue\n'.repeat(20_000);
             expect(many.length).toBeGreaterThan(SEAL_DEFLATE_FROM_BYTES);
