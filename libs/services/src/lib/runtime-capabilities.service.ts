@@ -78,6 +78,14 @@ export class RuntimeCapabilitiesService {
         return this.hasElectronMethod('onWindowBackRequested');
     }
 
+    /** Desktop-only preference: PWA clients cannot configure the shared server guard. */
+    get supportsPortalConnectivityGuard(): boolean {
+        return (
+            this.hasElectronMethod('updateSettings') &&
+            this.hasElectronMethod('resetHostConnectivityGuard')
+        );
+    }
+
     /** Idea 148: only Windows says which program is in front of him. */
     get supportsWaitDuringGames(): boolean {
         return (

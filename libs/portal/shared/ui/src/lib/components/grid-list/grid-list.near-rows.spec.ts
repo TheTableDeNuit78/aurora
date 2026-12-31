@@ -1154,6 +1154,55 @@ describe('GridListComponent, the rows near the screen', () => {
             expect(cards().length).toBeLessThan(45);
         });
 
+        it('writes a new list on screen first, below it once that is painted', async () => {
+            onPhone(true);
+            await open(movies(300, 27_000));
+            await painted();
+            const ids = () =>
+                cards().map((each) =>
+                    Number(each.getAttribute('data-catalog-focus-key'))
+                );
+            const drawnCards = cards();
+            expect(drawnCards.length).toBeGreaterThan(9);
+            const onScreen = drawnCards.filter(
+                (each) => each.getBoundingClientRect().top < VIEWPORT
+            ).length;
+
+            fixture.componentRef.setInput('items', movies(300, 28_000));
+            await render();
+
+            // The lock on the cause: the screen's cards alone are written.
+            expect(ids().filter((id) => id >= 28_000)).toHaveLength(onScreen);
+            expect(ids().slice(0, onScreen)).toEqual(
+                Array.from({ length: onScreen }, (_, at) => 28_000 + at)
+            );
+            expect(cards()).toEqual(drawnCards);
+
+            await painted();
+            expect(ids()).toEqual(drawnCards.map((_, at) => 28_000 + at));
+            expect(cards()).toEqual(drawnCards);
+        });
+
+        it('writes the cards a finger brings on screen before that picture', async () => {
+            onPhone(true);
+            await open(movies(300, 29_000));
+            await painted();
+            fixture.componentRef.setInput('items', movies(300, 30_000));
+            await render();
+
+            await scrollTo(OFFSET + 900);
+            const seen = cards().filter((each) => {
+                const { top, bottom } = each.getBoundingClientRect();
+                return bottom > 0 && top < VIEWPORT;
+            });
+            expect(seen.length).toBeGreaterThan(0);
+            for (const each of seen) {
+                expect(
+                    Number(each.getAttribute('data-catalog-focus-key'))
+                ).toBeGreaterThanOrEqual(30_000);
+            }
+        });
+
         it('draws every card where the browser does not hold its place', async () => {
             onPhone(false);
             await open(movies(120, 26_000));

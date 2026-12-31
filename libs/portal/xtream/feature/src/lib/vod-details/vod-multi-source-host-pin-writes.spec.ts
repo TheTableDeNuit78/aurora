@@ -40,7 +40,7 @@ describe('VodMultiSourceHostService — pin persistence', () => {
 
     const playbackLive = signal(false);
     const playbackStartBlocked = signal(false);
-    const autoFailover = signal(false);
+    const vodAutoFailover = signal(false);
     const startPlayback = jest.fn();
     const discovery = { isAvailable: true, discover: jest.fn() };
     const resolver = { resolve: jest.fn() };
@@ -66,7 +66,7 @@ describe('VodMultiSourceHostService — pin persistence', () => {
         startPlayback.mockResolvedValue(true);
         movie.set(null);
         playbackStartBlocked.set(false);
-        autoFailover.set(false);
+        vodAutoFailover.set(false);
         discovery.isAvailable = true;
         discovery.discover.mockResolvedValue({
             sources: [],
@@ -84,7 +84,7 @@ describe('VodMultiSourceHostService — pin persistence', () => {
                 { provide: VodSourceResolverService, useValue: resolver },
                 { provide: VodSourcePinService, useValue: pins },
                 { provide: StreamProbeService, useValue: probes },
-                { provide: SettingsStore, useValue: { autoFailover } },
+                { provide: SettingsStore, useValue: { vodAutoFailover } },
             ],
         });
 

@@ -5,7 +5,7 @@ import {
     PORTAL_PLAYBACK_POSITIONS,
 } from '@iptvnator/portal/shared/util';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
-import { NetworkStatusService, SettingsStore } from '@iptvnator/services';
+import { SettingsStore } from '@iptvnator/services';
 import {
     PlaybackPositionData,
     PlayerContentInfo,
@@ -41,7 +41,6 @@ export class VodDetailsMultiSourceUiService {
     private readonly playbackPositions = inject(PORTAL_PLAYBACK_POSITIONS);
     private readonly xtreamStore = inject(XtreamStore);
     private readonly settingsStore = inject(SettingsStore);
-    private readonly network = inject(NetworkStatusService);
     private readonly snackBar = inject(MatSnackBar);
     private readonly translateService = inject(TranslateService);
 
@@ -266,7 +265,7 @@ export class VodDetailsMultiSourceUiService {
         // fails, so without this the toggle looks saved, reverts on restart,
         // and the rejection surfaces only as an unhandled promise.
         this.settingsStore
-            .updateSettings({ autoFailover: enabled })
+            .updateSettings({ vodAutoFailover: enabled })
             .catch(() =>
                 this.snackBar.open(
                     this.translateService.instant(
@@ -287,11 +286,6 @@ export class VodDetailsMultiSourceUiService {
         // The error screen is up: nothing is playing from anywhere until a
         // source actually starts again.
         this.playbackFailed.set(true);
-        // Offline, no copy would do better: each would only be spent. The
-        // player starts this very film again once the network is back.
-        if (!this.network.check()) {
-            return;
-        }
         const notice = await this.multiSource.failover();
         if (!notice) {
             return;
@@ -299,15 +293,10 @@ export class VodDetailsMultiSourceUiService {
 
         this.snackBar
             .open(
-                (notice.sameAccount
-                    ? this.translateService.instant(
-                          'PORTALS.MULTI_SOURCE.SWITCHED_VERSION'
-                      )
-                    : this.translateService.instant(
-                          'PORTALS.MULTI_SOURCE.SWITCHED_TO',
-                          { playlist: notice.playlistName }
-                      )) +
-                    (notice.version ? ` (${notice.version})` : '') +
+                this.translateService.instant(
+                    'PORTALS.MULTI_SOURCE.SWITCHED_TO',
+                    { playlist: notice.playlistName }
+                ) +
                     (notice.audioMayDiffer
                         ? ` — ${this.translateService.instant(
                               'PORTALS.MULTI_SOURCE.SWITCH_AUDIO_WARNING'

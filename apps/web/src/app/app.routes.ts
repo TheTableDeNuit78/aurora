@@ -25,6 +25,16 @@ const inPhoneApp = () => 'AuroraPhone' in window;
 const workspaceEntryRedirect = async () =>
     inject(WorkspaceStartupPreferencesService).resolveInitialWorkspacePath();
 
+const dashboardAccessGuard = async () => {
+    const startupPreferences = inject(WorkspaceStartupPreferencesService);
+    const router = inject(Router);
+    const redirectPath = await startupPreferences.resolveDashboardPath();
+
+    return redirectPath === '/workspace/dashboard'
+        ? true
+        : router.parseUrl(redirectPath);
+};
+
 /**
  * Films opens on the home page's showcase, as the old Aurora's did
  * (`CATALOG_SHOWCASE`): its code, loaded only when Films opens, from the
@@ -123,6 +133,7 @@ export const routes: Routes = [
             },
             {
                 path: 'dashboard',
+                canActivate: [dashboardAccessGuard],
                 // Back from a detail: the page and its rails where they were
                 // left (Hugo, 18 Nov 2026 at 02:13).
                 data: { [WORKSPACE_KEEP_SCROLL_ON_BACK]: true },

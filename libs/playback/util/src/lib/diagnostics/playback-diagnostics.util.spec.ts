@@ -236,10 +236,6 @@ describe('playback diagnostics', () => {
         );
         expect(stuck.nativeErrorCode).toBeUndefined();
         expect(stuck.nativeErrorMessage).toBeUndefined();
-        // Silent from its opening: it never played.
-        const silent = classifyNativePlaybackStall(mkv, 12, false);
-        expect(silent.stalledSeconds).toBe(12);
-        expect(silent).not.toHaveProperty('sourceReadBefore');
     });
 
     it('classifies MIME-only unsupported containers as container diagnostics', () => {

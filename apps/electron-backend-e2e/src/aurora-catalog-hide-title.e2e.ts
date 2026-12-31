@@ -14,6 +14,7 @@ import {
 import { readVisibleSidebarCategories } from './sidebar-categories.e2e-support';
 import { openActiveAccount } from './support/open-active-account';
 import {
+    configureLiveFormat,
     expectLiveFormatPlaying,
     liveChannels,
 } from './xtream-live-format.fixture';
@@ -351,8 +352,9 @@ test.describe('Aurora: « Masquer cette chaîne » in Direct', () => {
         try {
             await page.setViewportSize({ width: 1600, height: 900 });
             // The built-in player reads the provider's MPEG-TS itself.
+            await configureLiveFormat(page, 'html5', 'ts');
             await addXtreamPortal(page, {
-                username: 'ts.jumelles',
+                username: 'jumelles',
                 password: 'jumelles',
             });
             await waitForXtreamWorkspaceReady(page);

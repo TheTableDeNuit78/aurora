@@ -8,7 +8,6 @@ import {
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
 import type { Page } from '@playwright/test';
-import { showM3uPlaylists } from './workspace-bar.helpers';
 
 /**
  * 3R-E2E-BARRE-ECHAP-CHARGE (4 Dec 2026): under the load of the full e2e,
@@ -18,8 +17,8 @@ import { showM3uPlaylists } from './workspace-bar.helpers';
  * Here the page's thread is held 400 ms right after the click, and Escape is
  * pressed meanwhile — a loaded machine, every time. Before the fix: still
  * open with the tooltip shown, closed without it
- * (notes/fenetre-5-3r/barre-echap/preuve-1240.txt). With an account and
- * « M3U playlists » shown (#3309): « ⋯ » would be empty and is not drawn.
+ * (notes/fenetre-5-3r/barre-echap/preuve-1240.txt). With an account: before
+ * any, « ⋯ » would be empty and is not drawn.
  */
 async function escapeWhileBusy(
     page: Page,
@@ -69,7 +68,6 @@ test('@electron Escape closes « ⋯ » even when it comes before the opening is
         const page = app.mainWindow;
         await addXtreamPortal(page);
         await waitForXtreamWorkspaceReady(page);
-        await showM3uPlaylists(page);
         await page.locator('[data-test-id="rail-more"]').waitFor({
             state: 'visible',
         });

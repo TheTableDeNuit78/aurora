@@ -118,7 +118,7 @@ export function injectXtreamDetailNavigation(
             // A5: the actor page keeps the title the viewer came from.
             const from = actorOriginParam(mediaType, tmdbId);
             actorPage.open(
-                member,
+                member.tmdbPersonId,
                 from ? { [ACTOR_ORIGIN_PARAM]: from } : undefined
             );
         },

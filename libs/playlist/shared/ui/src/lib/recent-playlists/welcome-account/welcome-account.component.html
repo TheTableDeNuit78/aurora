@@ -38,52 +38,50 @@
         </h2>
     }
     <div class="welcome-account__kinds-column">
-        @if (m3uShown()) {
-            <div
-                class="welcome-account__kinds"
-                role="group"
-                [attr.aria-label]="'WELCOME.ACCOUNT.KINDS' | translate"
+        <div
+            class="welcome-account__kinds"
+            role="group"
+            [attr.aria-label]="'WELCOME.ACCOUNT.KINDS' | translate"
+        >
+            <button
+                type="button"
+                class="welcome-kind"
+                data-test-id="welcome-kind-xtream"
+                [class.is-active]="kind() === 'xtream'"
+                [attr.aria-pressed]="kind() === 'xtream'"
+                [disabled]="m3u.importer.pending()"
+                (click)="selectKind('xtream')"
             >
-                <button
-                    type="button"
-                    class="welcome-kind"
-                    data-test-id="welcome-kind-xtream"
-                    [class.is-active]="kind() === 'xtream'"
-                    [attr.aria-pressed]="kind() === 'xtream'"
-                    [disabled]="m3u.importer.pending()"
-                    (click)="selectKind('xtream')"
+                <svg
+                    class="welcome-kind__icon"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
                 >
-                    <svg
-                        class="welcome-kind__icon"
-                        viewBox="0 0 24 24"
-                        aria-hidden="true"
-                    >
-                        <rect x="3" y="4" width="18" height="6" rx="2" />
-                        <rect x="3" y="14" width="18" height="6" rx="2" />
-                        <path d="M7 7h.01M7 17h.01" />
-                    </svg>
-                    {{ 'WELCOME.ACCOUNT.KIND_XTREAM' | translate }}
-                </button>
-                <button
-                    type="button"
-                    class="welcome-kind"
-                    data-test-id="welcome-kind-m3u"
-                    [class.is-active]="kind() === 'm3u'"
-                    [attr.aria-pressed]="kind() === 'm3u'"
-                    [disabled]="m3u.importer.pending()"
-                    (click)="selectKind('m3u')"
+                    <rect x="3" y="4" width="18" height="6" rx="2" />
+                    <rect x="3" y="14" width="18" height="6" rx="2" />
+                    <path d="M7 7h.01M7 17h.01" />
+                </svg>
+                {{ 'WELCOME.ACCOUNT.KIND_XTREAM' | translate }}
+            </button>
+            <button
+                type="button"
+                class="welcome-kind"
+                data-test-id="welcome-kind-m3u"
+                [class.is-active]="kind() === 'm3u'"
+                [attr.aria-pressed]="kind() === 'm3u'"
+                [disabled]="m3u.importer.pending()"
+                (click)="selectKind('m3u')"
+            >
+                <svg
+                    class="welcome-kind__icon"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
                 >
-                    <svg
-                        class="welcome-kind__icon"
-                        viewBox="0 0 24 24"
-                        aria-hidden="true"
-                    >
-                        <path d="M21 5H3M11 12H3M11 19H3M15 12v7l6-3.5z" />
-                    </svg>
-                    {{ 'WELCOME.ACCOUNT.KIND_M3U' | translate }}
-                </button>
-            </div>
-        }
+                    <path d="M21 5H3M11 12H3M11 19H3M15 12v7l6-3.5z" />
+                </svg>
+                {{ 'WELCOME.ACCOUNT.KIND_M3U' | translate }}
+            </button>
+        </div>
         @if (stalkerShown()) {
             <button
                 type="button"

@@ -10,8 +10,7 @@ type SettingsUpdatePayload = Omit<
 } & {
     // Fields an older renderer may still send (the embedded MPV ones, C318 c;
     // the outside MPV/VLC ones, 3R-LECTEURS-P18F-2-3; the remote control's,
-    // 3R-TELECOMMANDE-SUPPRIMER-F5; the portal pause's,
-    // OPTION-SUSPENDRE-REQUETES-F5).
+    // 3R-TELECOMMANDE-SUPPRIMER-F5).
     [retired: string]: unknown;
 };
 type SettingsUpdateHandler = (
@@ -52,6 +51,7 @@ jest.mock('../services/game/game-mode', () => ({
 jest.mock('../services/store.service', () => ({
     FRENCH_CONTENT_ONLY: STORE_KEYS.FRENCH_CONTENT_ONLY,
     STARTUP_WINDOW_MODE: STORE_KEYS.STARTUP_WINDOW_MODE,
+    PORTAL_CONNECTIVITY_GUARD: STORE_KEYS.PORTAL_CONNECTIVITY_GUARD,
     WAIT_DURING_GAMES: STORE_KEYS.WAIT_DURING_GAMES,
     store: {
         get: mockStoreGet,
@@ -95,35 +95,35 @@ describe('SETTINGS_UPDATE', () => {
         consoleLogSpy.mockRestore();
     });
 
-    // Hugo, 30 Dec 2026 (#3332): the switch left Settings. An « off » saved
-    // before, in the config file or by an older renderer, turns nothing off.
-    it('always pauses a portal that does not answer, whatever an older version saved', async () => {
-        mockStoreHas.mockImplementation(
-            (key: string) => key === STORE_KEYS.PORTAL_CONNECTIVITY_GUARD
-        );
-        mockStoreGet.mockImplementation((key: string, fallback: unknown) =>
-            key === STORE_KEYS.PORTAL_CONNECTIVITY_GUARD ? false : fallback
-        );
-        const warn = jest.spyOn(console, 'warn').mockImplementation();
+    it('restores the persisted preference before the renderer starts', async () => {
+        mockStoreGet.mockReturnValue(false);
         const settingsEvents = (await import('./settings.events')).default;
         settingsEvents.bootstrapSettingsEvents();
-        expect(mockStoreDelete.mock.calls).toEqual([
-            [STORE_KEYS.PORTAL_CONNECTIVITY_GUARD],
-        ]);
-        settingsUpdateHandler({}, { portalConnectivityGuard: false });
-        expect(mockStoreSet).not.toHaveBeenCalled();
-
         const guard = await import('../util/host-connectivity-guard');
-        const url = 'https://portal.example';
-        for (let failure = 0; failure < 2; failure++)
-            guard.reportGuardedHostFailure(
-                guard.beginGuardedHostRequest(url),
-                Object.assign(new Error('refused'), { code: 'ECONNREFUSED' })
-            );
-        expect(() => guard.beginGuardedHostRequest(url)).toThrow(
-            'skipped after repeated connection failures'
+        expect(
+            guard.beginGuardedHostRequest('https://portal.example')
+        ).toBeNull();
+        settingsUpdateHandler({}, { portalConnectivityGuard: true });
+        expect(
+            guard.beginGuardedHostRequest('https://portal.example')
+        ).not.toBeNull();
+        expect(mockStoreSet).toHaveBeenCalledWith(
+            STORE_KEYS.PORTAL_CONNECTIVITY_GUARD,
+            true
         );
-        warn.mockRestore();
+    });
+
+    it('applies an opt-out immediately and preserves it through unrelated saves', async () => {
+        const guard = await import('../util/host-connectivity-guard');
+        settingsUpdateHandler({}, { portalConnectivityGuard: false });
+        settingsUpdateHandler({}, { showCaptions: true });
+        expect(
+            guard.beginGuardedHostRequest('https://portal.example')
+        ).toBeNull();
+        expect(mockStoreSet).toHaveBeenCalledWith(
+            STORE_KEYS.PORTAL_CONNECTIVITY_GUARD,
+            false
+        );
     });
 
     // Idea 148, « Pendant un jeu, Aurora se fait oublier ».

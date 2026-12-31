@@ -7,7 +7,8 @@ import type {
  * Metadata extraction for VOD multi-source rows.
  *
  * The governing rule: a value inferred from a filename is a GUESS and must
- * never be presented as though the provider had stated it. Everything here returns `provenance: 'parsed'`; facts come from
+ * never be presented, sorted, or acted on as though the provider had stated
+ * it. Everything here returns `provenance: 'parsed'`; facts come from
  * `applyApiMetadata` below, and reachability from the probe.
  *
  * Empty beats wrong — when a pattern does not match, the field stays
@@ -22,17 +23,14 @@ import type {
  * matters most. Lookarounds over `\p{L}\p{N}` give a real boundary.
  */
 function bounded(source: string): RegExp {
-    return new RegExp(
-        `(?<![\\p{L}\\p{N}])(?:${source})(?![\\p{L}\\p{N}])`,
-        'iu'
-    );
+    return new RegExp(`(?<![\\p{L}\\p{N}])(?:${source})(?![\\p{L}\\p{N}])`, 'iu');
 }
 
 /** Release-quality tags, most specific first so "4K" wins over "1080p". */
 const QUALITY_PATTERNS: ReadonlyArray<[RegExp, string]> = [
     [bounded('2160p|4k|uhd'), '2160p'],
     [bounded('1440p'), '1440p'],
-    [bounded('1080[pi]|fhd'), '1080p'],
+    [bounded('1080[pi]'), '1080p'],
     [bounded('720[pi]'), '720p'],
     [bounded('576[pi]'), '576p'],
     [bounded('480[pi]'), '480p'],
@@ -105,24 +103,6 @@ export function parseTitleMetadata(
     };
 }
 
-/**
- * The quality a catalog row says: its own name first, else the first of its
- * categories that says one (« VOD - 4K [FR] »). A guess either way, and marked
- * as one.
- */
-export function listedQuality(
-    rawTitle: string | null | undefined,
-    categoryNames: readonly (string | null | undefined)[] | null | undefined
-): VodSourceField | undefined {
-    for (const name of [rawTitle, ...(categoryNames ?? [])]) {
-        const quality = matchFirst(name ?? '', QUALITY_PATTERNS);
-        if (quality) {
-            return quality;
-        }
-    }
-    return undefined;
-}
-
 /** Metadata a provider actually stated, from `get_vod_info`. */
 export interface ProviderVodMetadata {
     containerExtension?: string | null;
@@ -178,11 +158,12 @@ export function applyApiMetadata(
 }
 
 /**
- * What the provider stated, and nothing guessed off a name.
+ * The only sanctioned way to read metadata for ranking or automatic choices.
  *
- * Presentation code reads the fields directly, and marks a guess as one. The
- * failover reads the names too, only to order the copies by how close they are
- * to the one that failed (`vod-source-failover-order.ts`).
+ * Guessed values are structurally unreachable from here, which is what stops
+ * "~2160p parsed off a filename" from outranking a source we actually
+ * verified. Presentation code reads the fields directly; decision code must
+ * come through this.
  */
 export function factualOnly(
     candidate: VodSourceCandidate
@@ -196,6 +177,34 @@ export function factualOnly(
         container: keep(candidate.container),
         audio: keep(candidate.audio),
     };
+}
+
+/**
+ * True when both sides name a spoken LANGUAGE as fact and those differ.
+ *
+ * Reads `audioLanguage`, never `audio`. The latter holds a codec whenever the
+ * fact came from the API, and a codec cannot answer this question: AAC and AC3
+ * routinely carry the same dub, while two AC3 tracks can carry different ones.
+ * Warning on a codec change would fire on identical-language re-encodes and
+ * stay silent on the actual dub changes it exists for — and a warning that is
+ * wrong in both directions is worse than no warning, because people learn to
+ * ignore it.
+ *
+ * Deliberately conservative beyond that: two guesses, or a guess against a
+ * fact, are not enough. It stays silent when we do not know, which — since few
+ * panels tag a language at all — is the common case.
+ */
+export function audioDiffersFactually(
+    from: VodSourceCandidate | null | undefined,
+    to: VodSourceCandidate | null | undefined
+): boolean {
+    const a = from && keepFactual(from.audioLanguage)?.value;
+    const b = to && keepFactual(to.audioLanguage)?.value;
+    return Boolean(a && b && a !== b);
+}
+
+function keepFactual(field?: VodSourceField): VodSourceField | undefined {
+    return field && field.provenance !== 'parsed' ? field : undefined;
 }
 
 /**
@@ -218,9 +227,7 @@ export function factualOnly(
  * code (`Russian` parses as the subtag `russian`), so the comparison is
  * declined rather than guessed at.
  */
-export function canonicalLanguage(
-    raw: string | null | undefined
-): string | null {
+function canonicalLanguage(raw: string | null | undefined): string | null {
     const value = cleanString(raw);
     if (!value || !LocaleCtor) {
         return null;

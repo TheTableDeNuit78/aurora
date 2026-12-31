@@ -25,7 +25,6 @@ export class StubWebPlayerViewComponent implements OnInit {
     readonly seriesNavigation = input<unknown>();
     readonly alternativeSources = input<unknown>();
     readonly providerSilent = input(false);
-    readonly anotherVersion = input<(() => boolean) | null>(null);
     readonly alternativeSourceRequested = output<string>();
     readonly sourceCheckRequested = output<string>();
     readonly playbackFailed = output<unknown>();

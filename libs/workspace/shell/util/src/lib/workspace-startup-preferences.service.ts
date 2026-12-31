@@ -9,9 +9,6 @@ import {
 import { parseWorkspaceShellRoute } from './navigation/workspace-shell-route.utils';
 import { LAST_RESTORABLE_ROUTE_STORAGE_KEY } from './startup-bar';
 
-/** Home, the first view: always there (Hugo, 30 Dec 2026, #3332). */
-const HOME_PATH = '/workspace/dashboard';
-
 @Injectable({ providedIn: 'root' })
 export class WorkspaceStartupPreferencesService {
     private readonly settingsStore = inject(SettingsStore);
@@ -20,11 +17,36 @@ export class WorkspaceStartupPreferencesService {
     async resolveInitialWorkspacePath(): Promise<string> {
         await this.settingsStore.loadSettings();
 
+        const showDashboard = this.showDashboard();
+        const firstViewPath =
+            this.getFirstAvailableWorkspacePath(showDashboard);
+
         if (this.startupBehavior() !== StartupBehavior.RestoreLastView) {
-            return HOME_PATH;
+            return firstViewPath;
         }
 
-        return (await this.getValidatedLastRestorablePath()) ?? HOME_PATH;
+        return (
+            (await this.getValidatedLastRestorablePath(showDashboard)) ??
+            firstViewPath
+        );
+    }
+
+    async resolveDashboardPath(): Promise<string> {
+        await this.settingsStore.loadSettings();
+
+        return this.showDashboard()
+            ? '/workspace/dashboard'
+            : '/workspace/sources';
+    }
+
+    getFirstAvailableWorkspacePath(
+        showDashboard = this.showDashboard()
+    ): string {
+        return showDashboard ? '/workspace/dashboard' : '/workspace/sources';
+    }
+
+    showDashboard(): boolean {
+        return this.settingsStore.showDashboard?.() ?? true;
     }
 
     /** The top bar's order (idea 4, 4-20), as saved; read by the bar. */
@@ -89,7 +111,9 @@ export class WorkspaceStartupPreferencesService {
         }
     }
 
-    private async getValidatedLastRestorablePath(): Promise<string | null> {
+    async getValidatedLastRestorablePath(
+        showDashboard = this.showDashboard()
+    ): Promise<string | null> {
         const storedPath = this.readLastRestorablePath();
         if (!storedPath) {
             return null;
@@ -98,6 +122,10 @@ export class WorkspaceStartupPreferencesService {
         const canonicalPath = this.getRestorablePath(storedPath);
         if (!canonicalPath) {
             return null;
+        }
+
+        if (!showDashboard && canonicalPath === '/workspace/dashboard') {
+            return this.getFirstAvailableWorkspacePath(false);
         }
 
         const route = parseWorkspaceShellRoute(canonicalPath);
@@ -114,9 +142,9 @@ export class WorkspaceStartupPreferencesService {
                 (playlist) => playlist._id === route.context?.playlistId
             )
                 ? canonicalPath
-                : HOME_PATH;
+                : this.getFirstAvailableWorkspacePath(showDashboard);
         } catch {
-            return HOME_PATH;
+            return this.getFirstAvailableWorkspacePath(showDashboard);
         }
     }
 

@@ -21,7 +21,7 @@ describe('VodMultiSourceHostService — stale resolutions', () => {
         probes,
         resolver,
         startPlayback,
-        autoFailover,
+        vodAutoFailover,
     } = harness;
     const loadMovie = harness.loadMovie;
     const rowFor = harness.rowFor;
@@ -217,7 +217,7 @@ describe('VodMultiSourceHostService — stale resolutions', () => {
             sources: VodSourceCandidate[];
         }>();
         discovery.discover.mockReturnValueOnce(slow.promise);
-        autoFailover.set(true);
+        vodAutoFailover.set(true);
 
         const loading = service.load(MOVIE_A);
         while (discovery.discover.mock.calls.length === 0) {
@@ -240,7 +240,7 @@ describe('VodMultiSourceHostService — stale resolutions', () => {
             sources: VodSourceCandidate[];
         }>();
         discovery.discover.mockReturnValueOnce(slow.promise);
-        autoFailover.set(true);
+        vodAutoFailover.set(true);
 
         const loadingA = service.load(MOVIE_A);
         // The pin lookup runs first now, so wait until A is genuinely inside

@@ -14,6 +14,7 @@ import {
     expectRendererReloadedOnRoute,
     reloadFromRenderer,
 } from './renderer-reload.support';
+import { configureLiveFormat } from './xtream-live-format.fixture';
 
 // ---------------------------------------------------------------------------
 // C179 (Hugo, 29 Nov 2026 at 02:27: « s'il y a déjà une personne dessus,
@@ -61,9 +62,8 @@ async function openDirect(
     format: 'ts' | 'm3u8'
 ): Promise<void> {
     await page.setViewportSize({ width: 1600, height: 900 });
-    // An account that gives its channels in `.ts` alone, or in lists too.
-    const username = format === 'ts' ? `ts.${account}` : account;
-    await addXtreamPortal(page, { username, password: account });
+    await configureLiveFormat(page, 'html5', format);
+    await addXtreamPortal(page, { username: account, password: account });
     await waitForXtreamWorkspaceReady(page);
     await page.getByTestId('bar-tab-live').click();
     await expect(rootTiles(page).first()).toBeVisible({ timeout: 60_000 });

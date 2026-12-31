@@ -9,7 +9,10 @@ import {
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
 import { readVisibleSidebarCategories } from './sidebar-categories.e2e-support';
-import { expectLiveFormatPlaying } from './xtream-live-format.fixture';
+import {
+    configureLiveFormat,
+    expectLiveFormatPlaying,
+} from './xtream-live-format.fixture';
 
 // ---------------------------------------------------------------------------
 // S2-3a (Hugo, 28 Nov 2026 at 20:32: « quand je suis dans le direct, je
@@ -206,9 +209,10 @@ test.describe('Aurora: « précédent » takes one step at a time (S2-3a)', () =
             await page.setViewportSize({ width: 1600, height: 900 });
             const cdp = await app.electronApp.context().newCDPSession(page);
             // The built-in player: Direct plays the channel itself.
+            await configureLiveFormat(page, 'html5', 'ts');
             // Its channels loop a real MPEG-TS clip, so one really plays.
             await addXtreamPortal(page, {
-                username: 'ts.enregistre',
+                username: 'enregistre',
                 password: 'enregistre',
             });
             await waitForXtreamWorkspaceReady(page);

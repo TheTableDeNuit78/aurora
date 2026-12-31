@@ -11,6 +11,8 @@ import {
     reportGuardedHostFailure,
     resetAllGuardedHosts,
     resetHostConnectivityGuardForTests,
+    setHostConnectivityGuardEnabled,
+    reportGuardedHostSuccess,
 } from './host-connectivity-guard';
 
 describe('reportGuardedHostFailure', () => {
@@ -51,9 +53,40 @@ describe('reportGuardedHostFailure', () => {
         resetHostConnectivityGuardForTests();
     });
 
-    it('opens on failures of the guarded endpoint itself', () => {
+    it('opens on failures of the guarded endpoint itself, lets all through when disabled, starts fresh when re-enabled', () => {
         attempt(ownFailure());
         attempt(ownFailure());
+        expect(() => beginGuardedHostRequest(URL_ON_ENDPOINT)).toThrow(
+            HostConnectivityGuardError
+        );
+        setHostConnectivityGuardEnabled(false);
+        expect(beginGuardedHostRequest(URL_ON_ENDPOINT)).toBeNull();
+        setHostConnectivityGuardEnabled(true);
+        expect(() => beginGuardedHostRequest(URL_ON_ENDPOINT)).not.toThrow();
+        attempt(ownFailure());
+        expect(() => beginGuardedHostRequest(URL_ON_ENDPOINT)).not.toThrow();
+    });
+
+    it('does not reset the guard when saving an unchanged preference', () => {
+        attempt(ownFailure());
+        attempt(ownFailure());
+        setHostConnectivityGuardEnabled(true);
+        expect(() => beginGuardedHostRequest(URL_ON_ENDPOINT)).toThrow(
+            HostConnectivityGuardError
+        );
+    });
+
+    it('ignores old failures and successes after a preference transition', () => {
+        const oldFailure = beginGuardedHostRequest(URL_ON_ENDPOINT);
+        const oldSuccess = beginGuardedHostRequest(URL_ON_ENDPOINT);
+        setHostConnectivityGuardEnabled(false);
+        setHostConnectivityGuardEnabled(true);
+        reportGuardedHostFailure(oldFailure, ownFailure());
+        reportGuardedHostFailure(oldFailure, ownFailure());
+        expect(() => beginGuardedHostRequest(URL_ON_ENDPOINT)).not.toThrow();
+        attempt(ownFailure());
+        attempt(ownFailure());
+        reportGuardedHostSuccess(oldSuccess);
         expect(() => beginGuardedHostRequest(URL_ON_ENDPOINT)).toThrow(
             HostConnectivityGuardError
         );
@@ -63,6 +96,7 @@ describe('reportGuardedHostFailure', () => {
         const original = process.env.IPTVNATOR_DISABLE_CONNECTIVITY_GUARD;
         process.env.IPTVNATOR_DISABLE_CONNECTIVITY_GUARD = '1';
         try {
+            setHostConnectivityGuardEnabled(true);
             attempt(ownFailure());
             attempt(ownFailure());
             expect(() =>

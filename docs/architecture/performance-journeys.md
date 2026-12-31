@@ -1102,9 +1102,9 @@ without any app change: the same app counts 1,198 or 1,201 on
 `journey-live`'s (28 Nov 2026). These are Windows counts and the 581 px a
 Windows width: the Linux runner may count otherwise and lay the ribbon out at
 another width, in which case J3 fails on the width check first; lay the guide
-out for that width, then take the value from a Linux run. The account is seeded as
-`ts.journey-live`: behind `ts.` the mock says that an account gives its
-channels in `.ts` alone (`ts-only-accounts.ts`), so live URLs end in `.ts`.
+out for that width, then take the value from a Linux run. Seeding also selects **Settings > Playback >
+Stream format > ts** through the settings page (`configureLiveFormat`), so
+live URLs end in `.ts`.
 
 **Stream.** `/live/journey-live/journey-live/10000.ts` returns
 `apps/xtream-mock-server/src/fixtures/live.mpegts` from disk: six seconds of
