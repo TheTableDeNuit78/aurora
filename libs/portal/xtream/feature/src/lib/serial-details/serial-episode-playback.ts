@@ -13,7 +13,6 @@ import {
     type SeriesPlaybackEpisodeState,
 } from '@iptvnator/ui/playback';
 import type { XtreamSerieDetailsView } from './serial-details-playback.service';
-import type { EpisodeOfCopy } from './serial-details-other-copy';
 import { knownDurationOf } from '../xtream-known-duration';
 
 export interface SerialEpisodePlaybackRequest {
@@ -33,8 +32,6 @@ export interface SerialEpisodePlaybackRequest {
      * the provider's (`knownDurationOf`). Optional: the TV queue passes none.
      */
     readonly knownDurationSeconds?: number;
-    /** Another copy of the series gives the file: what is said of it, its own. */
-    readonly copy?: EpisodeOfCopy | null;
 }
 
 export interface SerialEpisodePlayback {
@@ -49,8 +46,7 @@ export interface SerialEpisodePlayback {
 export function buildSerialEpisodePlayback(
     request: SerialEpisodePlaybackRequest
 ): SerialEpisodePlayback {
-    const { copy, episode, selectedItem } = request;
-    const account = copy?.playlist ?? request.playlist;
+    const { episode, selectedItem } = request;
     const contentInfo: PlayerContentInfo = {
         playlistId: request.playlist.id,
         contentXtreamId: Number(episode.id),
@@ -62,7 +58,7 @@ export function buildSerialEpisodePlayback(
 
     // C329 a: the sound the provider's scan names; a panel can send `info`
     // as an empty list.
-    const info: unknown = (copy?.episode ?? episode).info;
+    const info: unknown = episode.info;
     const streams =
         info && typeof info === 'object' && !Array.isArray(info)
             ? (info as { audio?: unknown; video?: unknown })
@@ -76,26 +72,12 @@ export function buildSerialEpisodePlayback(
         thumbnail: selectedItem.info.cover,
         startTime: request.startTime,
         contentInfo,
-        ...(copy
-            ? {
-                  readFrom: {
-                      ...contentInfo,
-                      playlistId: copy.playlist.id,
-                      contentXtreamId: Number(copy.episode.id),
-                      seriesXtreamId: copy.seriesId,
-                  },
-              }
-            : {}),
-        userAgent: account.userAgent,
-        referer: account.referrer,
-        origin: account.origin,
+        userAgent: request.playlist.userAgent,
+        referer: request.playlist.referrer,
+        origin: request.playlist.origin,
         ...(audioCodec ? { audioCodec } : {}),
         ...(videoNalLengthSize ? { videoNalLengthSize } : {}),
-        // Measured on the other file: a copy may be cut elsewhere.
-        ...knownDurationOf(
-            copy ? undefined : request.knownDurationSeconds,
-            info
-        ),
+        ...knownDurationOf(request.knownDurationSeconds, info),
     };
 
     const episodeState = resolveSeriesPlaybackEpisodeState({

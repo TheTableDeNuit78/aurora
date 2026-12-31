@@ -10,6 +10,7 @@ describe('WorkspaceStartupPreferencesService', () => {
     let playlistsService: { getAllPlaylists: jest.Mock };
     let settingsStore: {
         loadSettings: jest.Mock;
+        showDashboard: ReturnType<typeof signal<boolean>>;
         startupBehavior: ReturnType<typeof signal<StartupBehavior>>;
     };
 
@@ -17,12 +18,13 @@ describe('WorkspaceStartupPreferencesService', () => {
         localStorage.clear();
 
         playlistsService = {
-            getAllPlaylists: jest
-                .fn()
-                .mockReturnValue(of([{ _id: 'playlist-1' }])),
+            getAllPlaylists: jest.fn().mockReturnValue(
+                of([{ _id: 'playlist-1' }])
+            ),
         };
         settingsStore = {
             loadSettings: jest.fn().mockResolvedValue(undefined),
+            showDashboard: signal(true),
             startupBehavior: signal(StartupBehavior.FirstView),
         };
 
@@ -43,9 +45,17 @@ describe('WorkspaceStartupPreferencesService', () => {
         service = TestBed.inject(WorkspaceStartupPreferencesService);
     });
 
-    it('resolves the first view to Home', async () => {
+    it('resolves the first view to dashboard when dashboard is enabled', async () => {
         await expect(service.resolveInitialWorkspacePath()).resolves.toBe(
             '/workspace/dashboard'
+        );
+    });
+
+    it('resolves the first view to sources when dashboard is hidden', async () => {
+        settingsStore.showDashboard.set(false);
+
+        await expect(service.resolveInitialWorkspacePath()).resolves.toBe(
+            '/workspace/sources'
         );
     });
 
@@ -55,6 +65,16 @@ describe('WorkspaceStartupPreferencesService', () => {
 
         await expect(service.resolveInitialWorkspacePath()).resolves.toBe(
             '/workspace/global-recent'
+        );
+    });
+
+    it('falls back to sources when the stored dashboard route is hidden', async () => {
+        settingsStore.showDashboard.set(false);
+        settingsStore.startupBehavior.set(StartupBehavior.RestoreLastView);
+        service.persistLastRestorablePath('/workspace/dashboard');
+
+        await expect(service.resolveInitialWorkspacePath()).resolves.toBe(
+            '/workspace/sources'
         );
     });
 

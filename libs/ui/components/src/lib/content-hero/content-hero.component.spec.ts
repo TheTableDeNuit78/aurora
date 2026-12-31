@@ -453,6 +453,7 @@ describe('ContentHeroComponent cinematic layout', () => {
         expect(
             skeleton?.querySelectorAll('.action-buttons > .skeleton')
         ).toHaveLength(3);
+        expect(root.querySelector('ngx-skeleton-loader')).toBeNull();
 
         // What stands under the title: the category's line, then the chips —
         // the star the old series sheet had there is gone.

@@ -1,5 +1,4 @@
 import { type APIRequestContext, type Page } from '@playwright/test';
-import { pictureForCase } from './case-picture.helpers';
 import { configureMockProviderBackend } from './provider-target-route';
 import {
     closeSeriesMenu,
@@ -208,21 +207,6 @@ test('@stalker an added portal — its VOD categories, their contents, then its 
         );
         await expect(contentItems).not.toHaveCount(0, { timeout: 10_000 });
         await expect(contentItems.first()).toBeVisible({ timeout: 10_000 });
-    });
-
-    // Hugo, 30 Dec 2026 at 14:54 (#3306): the old page left, a portal has the
-    // one every account has. Its titles come page by page: no showcase.
-    await test.step('Movies is the page every account has, headed by its title', async () => {
-        await pictureForCase(page, 'ANCIENNE-PAGE-F8-STALKER');
-        await expect(
-            page.locator('.workspace-content-frame h1.catalog-page-title')
-        ).toHaveText('Movies');
-        await expect(
-            page.locator(
-                '.workspace-content-frame app-grid-list .category-content-header'
-            )
-        ).toBeVisible();
-        await expect(page.locator('lib-catalog-hero')).toHaveCount(0);
     });
 
     await test.step('it is the active account, by its name', async () => {

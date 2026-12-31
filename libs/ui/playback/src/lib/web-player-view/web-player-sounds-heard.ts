@@ -36,8 +36,7 @@ type SoundsBridge = Pick<ElectronBridgeApi, 'dbNoteSoundTracks'>;
 function titleOf(
     playback: ResolvedPortalPlayback | null
 ): Pick<SoundTracksOfTitle, 'playlistId' | 'type' | 'xtreamId'> | null {
-    // The sounds are the file's: another copy's own, when it gives it.
-    const info = playback?.readFrom ?? playback?.contentInfo;
+    const info = playback?.contentInfo;
     if (!info?.playlistId || playback?.isLive) return null;
     const { playlistId } = info;
     const type = info.contentType === 'vod' ? 'movie' : 'series';

@@ -15,7 +15,7 @@ import {
  * téléphone tenu debout, Films s'ouvre sur sa vitrine, comme l'Accueil, avec
  * les ajouts les plus récents de CE compte, lus dans le compte (la base du
  * catalogue n'existe que dans l'app du PC) ; dans le navigateur d'un PC, Films
- * s’ouvre sur son titre, sans vitrine (Hugo, 7 déc. 2026 à 19:53, #2170 :
+ * garde son titre à la une, sans vitrine (Hugo, 7 déc. 2026 à 19:53, #2170 :
  * « fait les autres ecrans de telephone »).
  *
  * Lancer : `pnpm nx run web-e2e:e2e -- --project=chromium --grep @telephone`.
@@ -1365,7 +1365,9 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
 });
 
 test.describe('@telephone Films dans le navigateur du PC', () => {
-    test('aucune vitrine : Films s’ouvre sur son titre', async ({ page }) => {
+    test('aucune vitrine : Films garde son titre à la une, comme avant', async ({
+        page,
+    }) => {
         await page.setViewportSize({ width: 1440, height: 900 });
         await ouvrirFilms(page);
         await expect(
@@ -1374,11 +1376,7 @@ test.describe('@telephone Films dans le navigateur du PC', () => {
                 .first()
         ).toBeVisible({ timeout: 20_000 });
         await expect(page.locator('lib-catalog-hero')).toHaveCount(0);
-        await expect(
-            page.getByTestId('catalog-showcase-placeholder')
-        ).toHaveCount(0);
-        const titre = page.locator('h1.catalog-page-title');
-        await expect(titre).toHaveText('Films');
+        await expect(page.locator('.catalog-showcase-lead')).toHaveCount(0);
         // Ni pastilles ni « · Tout » : la colonne est à côté de la grille.
         await expect(page.getByTestId('catalog-category-pills')).toHaveCount(0);
         await expect(page.getByTestId('catalog-result-scope')).toHaveCount(0);
@@ -1410,7 +1408,7 @@ test.describe('@telephone Films dans le navigateur du PC', () => {
             await importFini(page);
             const toutes = await titres.allTextContents();
             expect(toutes.length).toBeGreaterThan(3);
-            await sousLeTitre(titre, boutons.first());
+            await sousLeTitre(page.locator('.category-title'), boutons.first());
             await page.screenshot({
                 path: test.info().outputPath('plateformes-pc-toutes.png'),
                 animations: 'disabled',

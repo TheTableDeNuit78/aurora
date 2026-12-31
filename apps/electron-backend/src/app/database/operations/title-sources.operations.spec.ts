@@ -98,22 +98,6 @@ describe('title-sources.operations', () => {
             );
         });
 
-        it.each(['It', 'Dune'])(
-            'looks for « %s » among the films, or the series when told',
-            async (title) => {
-                const films = createDbMock([]);
-                await findTitleSources(films.db, { title });
-                expect(compiledQuery(films.all).sql).toContain(
-                    "c.type = 'movie'"
-                );
-                const series = createDbMock([]);
-                await findTitleSources(series.db, { title, kind: 'series' });
-                const { sql } = compiledQuery(series.all);
-                expect(sql).toContain("c.type = 'series'");
-                expect(sql).not.toContain("c.type = 'movie'");
-            }
-        );
-
         it('can still find a short non-ASCII title', async () => {
             // SQLite's LOWER() is ASCII-only, so folding "Он" to "он" never
             // happened and the film stayed invisible in the Sources chip.

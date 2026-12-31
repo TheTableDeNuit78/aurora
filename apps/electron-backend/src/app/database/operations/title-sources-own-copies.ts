@@ -1,16 +1,8 @@
 import { sql } from 'drizzle-orm';
-import {
-    filmCopyOf,
-    type FilmCopy,
-    type TitleSourceKind,
-} from '@iptvnator/shared/interfaces';
+import { filmCopyOf, type FilmCopy } from '@iptvnator/shared/interfaces';
 import type { AppDatabase } from '../database.types';
 import type { HiddenCopy, HiddenCopyRow } from './title-sources-hidden-copies';
-import {
-    buildFtsMatchQuery,
-    titleKindCondition,
-    titleWordsCondition,
-} from './title-sources-words';
+import { buildFtsMatchQuery, titleWordsCondition } from './title-sources-words';
 
 /**
  * Idea 118 (Hugo, 23 Dec 2026): the search shows a film the provider lists
@@ -21,17 +13,13 @@ import {
  */
 
 /** The open film's rows in its account (`idx_content_xtream`). */
-function openFilmQuery(
-    playlistId: string,
-    xtreamId: number,
-    kind: TitleSourceKind | undefined
-) {
+function openFilmQuery(playlistId: string, xtreamId: number) {
     return sql`
         SELECT c.title AS title, cat.name AS category
         FROM content AS c
         CROSS JOIN categories AS cat ON cat.id = c.category_id
         WHERE c.xtream_id = ${xtreamId}
-        AND +${titleKindCondition(kind)}
+        AND +c.type = 'movie'
         AND cat.playlist_id = ${playlistId}
     `;
 }
@@ -47,8 +35,7 @@ function maybeCopiesQuery(
     playlistId: string,
     xtreamId: number,
     { words, year }: FilmCopy,
-    title: string,
-    kind: TitleSourceKind | undefined
+    title: string
 ) {
     const match = buildFtsMatchQuery(`${words} ${year}`);
     return sql`
@@ -66,7 +53,7 @@ function maybeCopiesQuery(
         CROSS JOIN categories AS cat ON cat.id = c.category_id
         CROSS JOIN playlists AS p ON p.id = cat.playlist_id
         WHERE content_title_fts MATCH ${match}
-        AND +${titleKindCondition(kind)}
+        AND +c.type = 'movie'
         AND c.xtream_id <> ${xtreamId}
         AND cat.playlist_id = ${playlistId}
         AND cat.hidden = 0
@@ -83,8 +70,7 @@ function maybeCopiesQuery(
 export async function ownCopiesBeside(
     db: AppDatabase,
     playlistId: string | null | undefined,
-    xtreamId: number | null | undefined,
-    kind?: TitleSourceKind
+    xtreamId: number | null | undefined
 ): Promise<HiddenCopy[]> {
     if (
         !playlistId ||
@@ -95,7 +81,7 @@ export async function ownCopiesBeside(
     }
 
     try {
-        return await readOwnCopies(db, playlistId, xtreamId, kind);
+        return await readOwnCopies(db, playlistId, xtreamId);
     } catch {
         return [];
     }
@@ -104,10 +90,9 @@ export async function ownCopiesBeside(
 async function readOwnCopies(
     db: AppDatabase,
     playlistId: string,
-    xtreamId: number,
-    kind: TitleSourceKind | undefined
+    xtreamId: number
 ): Promise<HiddenCopy[]> {
-    const open = (await db.all(openFilmQuery(playlistId, xtreamId, kind))) as {
+    const open = (await db.all(openFilmQuery(playlistId, xtreamId))) as {
         title: string;
         category: string | null;
     }[];
@@ -125,7 +110,7 @@ async function readOwnCopies(
     const copies = new Map<number, HiddenCopy>();
     for (const { film, title } of lookups.values()) {
         const rows = (await db.all(
-            maybeCopiesQuery(playlistId, xtreamId, film, title, kind)
+            maybeCopiesQuery(playlistId, xtreamId, film, title)
         )) as HiddenCopyRow[];
         // Every category of the stream says the same of its language.
         const categoryNames = new Map<number, string[]>();

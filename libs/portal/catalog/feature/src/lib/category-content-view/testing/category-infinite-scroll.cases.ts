@@ -211,14 +211,7 @@ export function registerInfiniteScrollCases({
             expect(catalog.saveScrollPosition).toHaveBeenCalledWith(420);
         });
 
-        /** The page's own lead (its title), as tall as a case says it. */
-        function leadOf(grid: HTMLElement): HTMLElement {
-            return grid.querySelector(
-                '[data-test-id="catalog-showcase-lead"]'
-            ) as HTMLElement;
-        }
-
-        it('starts the new list right under the title when the reset key changes', () => {
+        it('scrolls the grid to the top when the reset key changes', () => {
             const infiniteFixture = createInfiniteFixture();
             contentSortMode.set('date-desc');
             infiniteFixture.detectChanges();
@@ -227,17 +220,15 @@ export function registerInfiniteScrollCases({
                 'app-grid-list'
             ) as HTMLElement;
             const scrollTo = jest.fn();
-            Object.defineProperties(grid, {
-                scrollTo: { configurable: true, value: scrollTo },
-                scrollTop: { configurable: true, value: 420 },
+            Object.defineProperty(grid, 'scrollTo', {
+                configurable: true,
+                value: scrollTo,
             });
-            leadOf(grid).getBoundingClientRect = () =>
-                ({ bottom: 100 - 420 }) as DOMRect;
 
             contentSortMode.set('name-asc');
             infiniteFixture.detectChanges();
 
-            expect(scrollTo).toHaveBeenCalledWith({ top: 100 });
+            expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
         });
 
         // 3R-FILMS-CATEGORIE-OUVERTE-AU-MILIEU-F5: « Tout » and a category
@@ -261,8 +252,11 @@ export function registerInfiniteScrollCases({
                         value: (to: ScrollToOptions) => (top = to.top ?? top),
                     },
                 });
-                leadOf(grid).getBoundingClientRect = () =>
+                const lead = document.createElement('div');
+                lead.setAttribute('data-test-id', 'catalog-showcase-lead');
+                lead.getBoundingClientRect = () =>
                     ({ bottom: 559 - top }) as DOMRect;
+                grid.append(lead);
                 return grid;
             };
             catalog.saveScrollPosition.mockClear();

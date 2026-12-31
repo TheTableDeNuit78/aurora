@@ -11,10 +11,8 @@
  * télécommande, supprime-la. »). What the PC and its server last agreed on for
  * the titles that did not answer (3R-ENLEVER-NE-REPONDENT-PAS-F4) and the
  * window's zoom level (3R-ENLEVER-ZOOM-APP-F4), both gone on Hugo's word of
- * 18 Dec 2026 at 23:19. The switch of the pause of a portal that does not
- * answer: the pause is always on (OPTION-SUSPENDRE-REQUETES-F5, Hugo, 30 Dec
- * 2026, #3332). The settings bootstrap deletes them at start, so the file
- * keeps nothing that no code reads.
+ * 18 Dec 2026 at 23:19. The settings bootstrap deletes them at start, so the
+ * file keeps nothing that no code reads.
  */
 export const RETIRED_STORE_KEYS: readonly string[] = [
     'APP_UPDATE_CHANNEL',
@@ -25,7 +23,6 @@ export const RETIRED_STORE_KEYS: readonly string[] = [
     'MPV_PLAYER_PATH',
     'MPV_PLAYER_ARGUMENTS',
     'MPV_REUSE_INSTANCE',
-    'PORTAL_CONNECTIVITY_GUARD',
     'VLC_PLAYER_PATH',
     'VLC_PLAYER_ARGUMENTS',
     'VLC_REUSE_INSTANCE',

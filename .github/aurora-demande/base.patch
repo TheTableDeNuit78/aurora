@@ -1,0 +1,189 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
+index ccacdd116..f92574b01 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
+@@ -1203,53 +1203,6 @@ describe('GridListComponent, the rows near the screen', () => {
+             }
+         });
+ 
+-        it('builds a row that comes near a card a frame, never short of the screen', async () => {
+-            onPhone(true);
+-            await open(movies(300, 31_000));
+-            // The near rows, then the frame that counts them.
+-            await painted();
+-            await painted();
+-            const frames: FrameRequestCallback[] = [];
+-            jest.spyOn(window, 'requestAnimationFrame').mockImplementation(
+-                (frame) => frames.push(frame)
+-            );
+-            const last = () => places().at(-1) as number;
+-            /** The last card of each frame, until none joins. */
+-            const joining = async () => {
+-                const seen = [last()];
+-                for (let still = 0; still < 2;) {
+-                    for (const frame of frames.splice(0)) frame(0);
+-                    await render();
+-                    still = last() === seen[seen.length - 1] ? still + 1 : 0;
+-                    if (!still) seen.push(last());
+-                }
+-                return seen;
+-            };
+-            const [first] = (await joining()).slice(-1);
+-            const row = LONG + GAP;
+-
+-            // The lock on the cause: never a whole row in one frame.
+-            await scrollTo(host.scrollTop + row);
+-            expect(await joining()).toEqual([first + 1, first + 2, first + 3]);
+-            // Two rows behind: two cards, then as above.
+-            await scrollTo(host.scrollTop + 2 * row);
+-            expect(await joining()).toEqual(
+-                [2, 4, 5, 6].map((more) => first + 3 + more)
+-            );
+-            // A jump: all of them at once, as before.
+-            await scrollTo(OFFSET + 15_000);
+-            expect(await joining()).toHaveLength(1);
+-
+-            // The end of a list, reached at once: what the screen shows.
+-            fixture.componentRef.setInput('items', movies(18, 32_000));
+-            await scrollTo(0);
+-            const end = (await joining()).slice(-1)[0] + 1;
+-            fixture.componentRef.setInput('items', movies(end + 6, 33_000));
+-            await render();
+-            await scrollTo(OFFSET + 15_000);
+-            expect(last()).toBe(end + 5);
+-        });
+-
+         it('draws every card where the browser does not hold its place', async () => {
+             onPhone(false);
+             await open(movies(120, 26_000));
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
+index 19b8f2fba..5d837e528 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
+@@ -30,7 +30,6 @@ import {
+     sameGridRowsLayout,
+     screenGridRows,
+ } from './grid-near-rows';
+-import { GridRowPace } from './grid-row-pace';
+ import {
+     cellsOf,
+     DrawnRows,
+@@ -38,7 +37,6 @@ import {
+     GridCell,
+     GridRowsView,
+     itemOf,
+-    rowSpacers,
+     shownItems,
+ } from './grid-rows-view';
+ import { GridScreenFirst } from './grid-screen-first';
+@@ -109,8 +107,6 @@ export function createGridRows<T extends object>(
+     const joined = signal(0);
+     const measured = new MeasuredCards();
+     const screenFirst = new GridScreenFirst(items, touch);
+-    /** By touch, a row that comes near is built card after card. */
+-    const pace = touch ? new GridRowPace() : null;
+     /** The layout is the last page's: this one's is not read yet. */
+     let guessed = false;
+     /** The grid's width as last read. */
+@@ -136,30 +132,25 @@ export function createGridRows<T extends object>(
+             const place = focused();
+             joined();
+             const y = scrollTop() - gridOffset;
+-            const seen = screenGridRows(tops(), y, viewportHeight);
+-            const due = screenFirst.alone()
+-                ? seen
++            const nearest = screenFirst.alone()
++                ? screenGridRows(tops(), y, viewportHeight)
+                 : nearGridRows(tops(), y, viewportHeight, touch);
+-            const last = Math.min(count, due.end * columns);
+-            const end = pace?.upTo(last, seen.end * columns, columns) ?? last;
+-            const nearest = { ...due, end: Math.ceil(end / columns) };
+             const rows = drawnGridRows(
+                 held?.hold(nearest, items(), look) ?? nearest,
+                 place === null ? null : Math.floor(place / columns),
+                 tops().length - 1
+             );
+             const spacers = gridSpacers(tops(), gap, rows);
+-            const [first] = rows;
++            const [{ start, end }] = rows;
+             return {
+                 parts: rows.map((part) => ({
+                     start: part.start * columns,
+-                    // By touch, a single part: the focus keeps no row there.
+-                    end: Math.min(pace ? end : count, part.end * columns),
++                    end: Math.min(count, part.end * columns),
+                 })),
+                 spacers,
+                 middleRow:
+                     rows.length > 1
+-                        ? (spacers[0] > 0 ? 2 : 1) + first.end - first.start
++                        ? (spacers[0] > 0 ? 2 : 1) + end - start
+                         : 0,
+             };
+         },
+@@ -420,7 +411,6 @@ export function createGridRows<T extends object>(
+     destroyRef.onDestroy(() => {
+         rest.stop();
+         screenFirst.stop();
+-        pace?.stop();
+         resizeObserver?.disconnect();
+         host.removeEventListener('scroll', onScroll);
+         host.removeEventListener('focusin', onFocusIn);
+@@ -451,15 +441,21 @@ export function createGridRows<T extends object>(
+             const { defaultView } = page;
+             if (!defaultView || !untracked(layout) || untracked(whole)) return;
+             screenFirst.watch(defaultView);
+-            pace?.drawn(defaultView, drawn.window.parts[0].end);
+         },
+     });
+ 
++    const spacer = (pick: (all: readonly number[]) => number) =>
++        computed(() => (near() ? pick(range().spacers) || null : null));
+     return {
+         ...tv,
+         near,
+         rendered,
+-        ...rowSpacers(near, range),
++        topSpacer: spacer((all) => all[0]),
++        bottomSpacer: spacer((all) => all[all.length - 1]),
++        middleSpacer: computed(() => {
++            if (!near() || range().parts.length < 2) return null;
++            return { px: range().spacers[1], row: range().middleRow };
++        }),
+         itemOf,
+         trackKey: (index, cell) => (cell instanceof GridCell ? cell.at : index),
+         synchronize() {
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-rows-view.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-rows-view.ts
+index 4d0c98c3a..e4a467044 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-rows-view.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-rows-view.ts
+@@ -1,4 +1,4 @@
+-import { computed, Signal } from '@angular/core';
++import { Signal } from '@angular/core';
+ import { GridRowsWindow } from './grid-near-rows';
+ import { GridWindowView } from './grid-window.controller';
+ 
+@@ -46,23 +46,6 @@ export interface GridRowsView<T> extends Omit<
+ export const itemOf = <T>(cell: T | GridCell<T>): T =>
+     cell instanceof GridCell ? cell.item : cell;
+ 
+-/** The grid's spacers, from the rows drawn; none with every card drawn. */
+-export function rowSpacers(
+-    near: Signal<boolean>,
+-    range: Signal<GridRowsWindow>
+-): Pick<GridRowsView<unknown>, 'topSpacer' | 'bottomSpacer' | 'middleSpacer'> {
+-    const spacer = (pick: (all: readonly number[]) => number) =>
+-        computed(() => (near() ? pick(range().spacers) || null : null));
+-    return {
+-        topSpacer: spacer((all) => all[0]),
+-        bottomSpacer: spacer((all) => all[all.length - 1]),
+-        middleSpacer: computed(() => {
+-            if (!near() || range().parts.length < 2) return null;
+-            return { px: range().spacers[1], row: range().middleRow };
+-        }),
+-    };
+-}
+-
+ /** What the page shows now: the signals may already be a render ahead. */
+ export interface DrawnRows<T> {
+     readonly items: readonly T[];

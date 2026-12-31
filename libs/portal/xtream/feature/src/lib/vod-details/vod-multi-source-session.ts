@@ -100,18 +100,18 @@ export function toPinnedOutcome(
 }
 
 /** What `switchToSource` needs from the host, without reaching into it. */
-export interface SwitchDeps<Playback = ResolvedPortalPlayback> {
+export interface SwitchDeps {
     controller: VodMultiSourceController;
     resolve: (
         candidate: VodSourceCandidate,
         options: { startTime: number }
     ) => Promise<{
-        playback: Playback;
+        playback: ResolvedPortalPlayback;
         candidate: VodSourceCandidate;
     } | null>;
     /** True only when the host accepted and applied this exact handoff. */
     startPlayback: (
-        playback: Playback,
+        playback: ResolvedPortalPlayback,
         isCurrent: () => boolean
     ) => Promise<boolean>;
     /** False once a newer switch, or another movie, owns the screen. */
@@ -128,9 +128,9 @@ export interface SwitchDeps<Playback = ResolvedPortalPlayback> {
  * swaps in a fresh one for a new movie and the continuation after the await
  * must never touch that one.
  */
-export async function switchToSource<Playback = ResolvedPortalPlayback>(
+export async function switchToSource(
     candidate: VodSourceCandidate,
-    deps: SwitchDeps<Playback>
+    deps: SwitchDeps
 ): Promise<SwitchOutcome> {
     const { controller } = deps;
 

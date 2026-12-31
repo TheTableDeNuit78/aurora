@@ -7,10 +7,6 @@ import type {
 } from '@iptvnator/shared/interfaces';
 import { askRefusalReason, isRefusal } from './xtream-refusal-reason';
 
-/** The title whose file is read: another copy's, when one took over. */
-const readFrom = (playback: ResolvedPortalPlayback | null | undefined) =>
-    playback?.readFrom ?? playback?.contentInfo;
-
 /**
  * The address of the film or the episode a playback plays on the account
  * shown — null for a channel, a copy from another account (multi-source), or
@@ -23,7 +19,7 @@ export function failedTitleAddress(
     if (!playback || playback.isLive || !shownPlaylistId) return null;
     // Idea 130: a file on the disk says nothing of the provider.
     if (playback.localFile) return null;
-    return readFrom(playback)?.playlistId === shownPlaylistId
+    return playback.contentInfo?.playlistId === shownPlaylistId
         ? playback.streamUrl || null
         : null;
 }
@@ -44,7 +40,7 @@ export function providerSendsNothing(
 
 /** A title by its kind and its number: its address holds the password. */
 const titleOf = (playback: ResolvedPortalPlayback | null | undefined) => {
-    const info = readFrom(playback);
+    const info = playback?.contentInfo;
     return `${info?.contentType}:${info?.contentXtreamId}`;
 };
 
@@ -138,7 +134,7 @@ export function injectTitleFailureCheck(
             if (time.currentTime === started.at) return;
             played = now;
             silent.set(null);
-            refusals.played(readFrom(now)?.playlistId ?? '', titleOf(now));
+            refusals.played(now?.contentInfo?.playlistId ?? '', titleOf(now));
         },
     };
 }

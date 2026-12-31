@@ -18,11 +18,6 @@ import {
     applyApiMetadata,
     type ProviderVodMetadata,
 } from './vod-source-metadata.util';
-import {
-    readSeriesCopy,
-    type SeriesCopy,
-    type SourceAccount,
-} from './vod-source-series-copy';
 
 /**
  * Turns a discovered source into something playable.
@@ -54,6 +49,15 @@ export const VOD_SOURCE_ANSWER_FRESH_MS = 60_000;
  * row is read again: he may have edited the account in between.
  */
 export const VOD_SOURCE_AHEAD_FRESH_MS = 10_000;
+
+type SourcePlaylist = NonNullable<
+    Awaited<ReturnType<IXtreamDataSource['getPlaylist']>>
+>;
+
+interface SourceAccount {
+    playlist: SourcePlaylist;
+    credentials: XtreamCredentials;
+}
 
 /** What a version needs to play: its account, and what the account says. */
 interface PreparedSource extends SourceAccount {
@@ -247,25 +251,6 @@ export class VodSourceResolverService {
         }
     }
 
-    /**
-     * Another copy of a series, read from its own account to go on with an
-     * episode. Its page is asked, never a stream; it fails in silence: null.
-     */
-    async series(source: SourceFilm): Promise<SeriesCopy | null> {
-        const deps = this.getXtreamDeps();
-        const account =
-            deps &&
-            (await this.loadAccount(deps.dataSource, source.playlistId));
-        if (!account) {
-            return null;
-        }
-        try {
-            return await readSeriesCopy(deps, account, source.contentId);
-        } catch {
-            return null;
-        }
-    }
-
     private async prepare(
         candidate: VodSourceCandidate
     ): Promise<PreparedSource | null> {
@@ -443,8 +428,8 @@ export class VodSourceResolverService {
  *
  * Shared with the ROUTE's source row, which the page can build from details it
  * has already loaded. Without it the row the user is switching *from* carries
- * no facts at all, so `dubMayDiffer` has only its name to compare on the
- * commonest switch there is.
+ * no facts at all, so `audioDiffersFactually` has nothing to compare and the
+ * "dub may differ" warning cannot fire on the commonest switch there is.
  */
 export function providerVodMetadataOf(
     vodDetails:

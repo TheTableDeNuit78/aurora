@@ -9,7 +9,10 @@ import {
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
 import { streamsAsked } from './support/streams-asked';
-import { expectLiveFormatPlaying } from './xtream-live-format.fixture';
+import {
+    configureLiveFormat,
+    expectLiveFormatPlaying,
+} from './xtream-live-format.fixture';
 
 // ---------------------------------------------------------------------------
 // C235 b and C236 a (Hugo, 30 Nov 2026 at 17:59, 18:07 and 18:12): one
@@ -43,8 +46,9 @@ test.describe('Aurora: the versions of a channel that sends nothing (C235 b, C23
         try {
             await page.setViewportSize({ width: 1600, height: 900 });
             // The built-in player reads the provider's MPEG-TS itself.
+            await configureLiveFormat(page, 'html5', 'ts');
             await addXtreamPortal(page, {
-                username: 'ts.versions',
+                username: 'versions',
                 password: 'versions',
             });
             await waitForXtreamWorkspaceReady(page);

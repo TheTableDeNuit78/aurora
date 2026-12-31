@@ -2,7 +2,6 @@ import { sql, type SQL } from 'drizzle-orm';
 import {
     foldSearchIndexLetters,
     normalizeTitleKeys,
-    type TitleSourceKind,
 } from '@iptvnator/shared/interfaces';
 import {
     caseInsensitiveGlobBody,
@@ -14,11 +13,6 @@ import {
  * the other accounts (`title-sources.operations.ts`) and its copies in its own
  * (`title-sources-own-copies.ts`).
  */
-
-/** Written in the query, never bound: the planner weighs the word itself. */
-export function titleKindCondition(kind: TitleSourceKind | undefined): SQL {
-    return kind === 'series' ? sql`c.type = 'series'` : sql`c.type = 'movie'`;
-}
 
 export function buildFtsMatchQuery(normalizedTitle: string): string {
     const tokens = normalizedTitle

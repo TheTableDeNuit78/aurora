@@ -47,9 +47,6 @@ it('offers in the sources the copies of the open film the lists or the search le
             { id: 4, playlistId: 'synthetic-x', xtreamId: 104, name: 'AR | Films', type: 'movies' },
             { id: 6, playlistId: 'synthetic-x', xtreamId: 106, name: 'VOD | HD', type: 'movies' },
             { id: 5, playlistId: 'synthetic-y', xtreamId: 201, name: 'FR | Films', type: 'movies' },
-            { id: 7, playlistId: 'synthetic-x', xtreamId: 107, name: 'FR | Series', type: 'series' },
-            { id: 8, playlistId: 'synthetic-x', xtreamId: 108, name: 'NL | Series', type: 'series' },
-            { id: 9, playlistId: 'synthetic-y', xtreamId: 209, name: 'FR | Series', type: 'series' },
         ]).run();
         db.insert(schema.content).values([
             { id: 11, categoryId: 1, xtreamId: 11, title: 'FR - Synthetic Heat (1995)', type: 'movie', added: '1700000011' },
@@ -59,12 +56,6 @@ it('offers in the sources the copies of the open film the lists or the search le
             { id: 17, categoryId: 4, xtreamId: 17, title: 'AR - Synthetic Twin (2001)', type: 'movie', added: '1700000017' },
             { id: 18, categoryId: 2, xtreamId: 18, title: 'NL - Synthetic Twin (2001)', type: 'movie', added: '1700000018' },
             { id: 31, categoryId: 5, xtreamId: 31, title: 'FR - Synthetic Heat (1995)', type: 'movie', added: '1700000031' },
-            // A series under the numbers of the films, and a film of its name.
-            { id: 71, categoryId: 7, xtreamId: 11, title: 'FR - Synthetic Saga (2003)', type: 'series', added: '1700000071' },
-            { id: 72, categoryId: 7, xtreamId: 12, title: 'FR - Synthetic Saga (2003)', type: 'series', added: '1700000072' },
-            { id: 73, categoryId: 8, xtreamId: 13, title: 'NL - Synthetic Saga (2003)', type: 'series', added: '1700000073' },
-            { id: 74, categoryId: 9, xtreamId: 41, title: 'FR - Synthetic Saga (2003)', type: 'series', added: '1700000074' },
-            { id: 75, categoryId: 5, xtreamId: 42, title: 'FR - Synthetic Saga (2003)', type: 'movie', added: '1700000075' },
         ]).run();
         filter.setFrenchContentOnlyFilter(true);
         // What the sheet of the film \`xtreamId\` of synthetic-x is offered.
@@ -80,7 +71,6 @@ it('offers in the sources the copies of the open film the lists or the search le
             ['movie:14', heard('NL - Synthetic Ghosts')],
             ['movie:17', heard(twin)],
             ['movie:18', heard('NL - Synthetic Twin (2001)')],
-            ['series:13', heard('NL - Synthetic Saga (2003)')],
         ]);
         const out = { whole };
         // Heard, the copies not looked for yet: every title is in the lists.
@@ -88,7 +78,6 @@ it('offers in the sources the copies of the open film the lists or the search le
         out.pass = (await candidates.getFrenchAudioCandidates(db)).map((account) => account.playlistId + ' ' + account.copiesChanged).sort();
         out.films = await films();
         out.heat = await sources(heat, 11);
-        out.saga = await sources('FR - Synthetic Saga (2003)', 11, { kind: 'series' });
         out.heatHd = await sources(heat, 12);
         out.twin = await sources(twin, 17);
         out.ghosts = await sources('NL - Synthetic Ghosts', 14);
@@ -234,14 +223,6 @@ it('offers in the sources the copies of the open film the lists or the search le
     expect(out.films).toEqual([11, 12, 14, 17]);
     expect(out.heat).toEqual([other, dutch, twelve]);
     expect(out.heatHd).toEqual([other, dutch, eleven]);
-    // « Changer de source tout seul » for the series (Hugo, 31 Dec 2026): the
-    // same three places, the series alone — never the film of its name, nor
-    // the films under its numbers.
-    expect(out.saga).toEqual([
-        'synthetic-y:41 exact FR - Synthetic Saga (2003) [FR | Series]',
-        'synthetic-x:13 exact NL - Synthetic Saga (2003) [NL | Series]',
-        'synthetic-x:12 exact FR - Synthetic Saga (2003) [FR | Series]',
-    ]);
     expect(out.twin).toEqual([
         'synthetic-x:18 exact NL - Synthetic Twin (2001) [NL | Documentaire]',
     ]);
@@ -301,11 +282,10 @@ it('offers in the sources the copies of the open film the lists or the search le
         41, 42, 43, 44, 45, 47, 48, 49, 50, 51, 52, 53,
     ]);
 
-    // Both reads start from the ids asked for, never from every film, nor
-    // from every series.
-    expect(out.namesPlans).toHaveLength(2);
-    expect(out.rowsPlans).toHaveLength(2);
-    expect(out.openPlans).toHaveLength(2);
+    // Both reads start from the ids asked for, never from every film.
+    expect(out.namesPlans).toHaveLength(1);
+    expect(out.rowsPlans).toHaveLength(1);
+    expect(out.openPlans).toHaveLength(1);
     for (const plan of [...out.namesPlans, ...out.rowsPlans, ...out.openPlans])
         expect(plan).toContain('USING INDEX idx_content_xtream (xtream_id=?)');
 });

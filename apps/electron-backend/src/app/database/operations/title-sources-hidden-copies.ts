@@ -1,11 +1,9 @@
 import { sql } from 'drizzle-orm';
-import type { TitleSourceKind } from '@iptvnator/shared/interfaces';
 import {
     isFrenchContentOnlyFilterActive,
     leftOutBeside,
 } from '../content-language-filter';
 import type { AppDatabase } from '../database.types';
-import { titleKindCondition } from './title-sources-words';
 
 /**
  * C614 A (Hugo, 21 Dec 2026 at 22:11: « sil y a un choix ou autre vous prenez
@@ -45,27 +43,19 @@ export interface HiddenCopy {
  * in `heard-french-left-out.ts`: the bare column takes `idx_content_type` and
  * walks every film of the base.
  */
-function filmNamesQuery(
-    playlistId: string,
-    xtreamId: number,
-    kind: TitleSourceKind | undefined
-) {
+function filmNamesQuery(playlistId: string, xtreamId: number) {
     return sql`
         SELECT DISTINCT c.title AS title
         FROM content AS c
         CROSS JOIN categories AS cat ON cat.id = c.category_id
         WHERE c.xtream_id = ${xtreamId}
-        AND +${titleKindCondition(kind)}
+        AND +c.type = 'movie'
         AND cat.playlist_id = ${playlistId}
     `;
 }
 
 /** The hidden copies' rows, from their ids (`idx_content_xtream`). */
-function hiddenRowsQuery(
-    playlistId: string,
-    ids: readonly number[],
-    kind: TitleSourceKind | undefined
-) {
+function hiddenRowsQuery(playlistId: string, ids: readonly number[]) {
     return sql`
         SELECT
             c.id AS content_id,
@@ -80,7 +70,7 @@ function hiddenRowsQuery(
         CROSS JOIN categories AS cat ON cat.id = c.category_id
         INNER JOIN playlists AS p ON p.id = cat.playlist_id
         WHERE c.xtream_id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))
-        AND +${titleKindCondition(kind)}
+        AND +c.type = 'movie'
         AND cat.playlist_id = ${playlistId}
         AND cat.hidden = 0
         AND p.type = 'xtream'
@@ -97,8 +87,7 @@ function hiddenRowsQuery(
 export async function hiddenCopiesBeside(
     db: AppDatabase,
     playlistId: string | null | undefined,
-    xtreamId: number | null | undefined,
-    kind?: TitleSourceKind
+    xtreamId: number | null | undefined
 ): Promise<HiddenCopy[]> {
     if (
         !playlistId ||
@@ -110,7 +99,7 @@ export async function hiddenCopiesBeside(
     }
 
     try {
-        return await readHiddenCopies(db, playlistId, xtreamId, kind);
+        return await readHiddenCopies(db, playlistId, xtreamId);
     } catch {
         return [];
     }
@@ -119,25 +108,21 @@ export async function hiddenCopiesBeside(
 async function readHiddenCopies(
     db: AppDatabase,
     playlistId: string,
-    xtreamId: number,
-    kind: TitleSourceKind | undefined
+    xtreamId: number
 ): Promise<HiddenCopy[]> {
     const names = (
-        (await db.all(filmNamesQuery(playlistId, xtreamId, kind))) as {
+        (await db.all(filmNamesQuery(playlistId, xtreamId))) as {
             title: string;
         }[]
     ).map(({ title }) => title);
-    const hidden = leftOutBeside(playlistId, kind ?? 'movie', {
-        xtreamId,
-        names,
-    });
+    const hidden = leftOutBeside(playlistId, 'movie', { xtreamId, names });
     if (hidden.length === 0) {
         return [];
     }
 
     const heardAs = new Map(hidden.map((copy) => [copy.xtreamId, copy.title]));
     const rows = (await db.all(
-        hiddenRowsQuery(playlistId, [...heardAs.keys()], kind)
+        hiddenRowsQuery(playlistId, [...heardAs.keys()])
     )) as HiddenCopyRow[];
 
     // Every category of the stream says the same of its language, the

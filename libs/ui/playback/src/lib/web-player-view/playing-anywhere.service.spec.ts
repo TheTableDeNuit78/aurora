@@ -85,6 +85,10 @@ describe('PlayingAnywhereService (T3, step 5: « le téléphone lit »)', () => 
             'http://x/movie/u/p/1.mp4',
             PHONE,
         ]);
+        expect(anywhere.playingUrls()).toEqual([
+            'http://x/movie/u/p/1.mp4',
+            PHONE,
+        ]);
         // « Compte plein » still sees this app alone.
         expect(streams.playingUrls()).toEqual(['http://x/movie/u/p/1.mp4']);
         expect(streams.playingNow()).toEqual(['http://x/movie/u/p/1.mp4']);
@@ -93,18 +97,9 @@ describe('PlayingAnywhereService (T3, step 5: « le téléphone lit »)', () => 
         streams.placeRested('http://x/movie/u/p/1.mp4', Date.now());
         expect(anywhere.connectedNow()).toEqual([PHONE]);
         expect(anywhere.playingNow()).toHaveLength(2);
-        expect(anywhere.openNow()).toEqual(anywhere.playingNow());
         stop();
         tell([]);
         expect(anywhere.playingNow()).toEqual([]);
-
-        // DEFAUT-PC-VLC-PERD-LA-PLACE-F5: and what VLC reads on his PC.
-        const [film, over] = ['http://x/movie/u/p/2.mkv', 'http://x/o.mkv'];
-        anywhere.otherPlayer.set({ playing: [film], resting: [over] });
-        expect(anywhere.playingNow()).toEqual([film]);
-        expect(anywhere.connectedNow()).toEqual([film]);
-        expect(anywhere.openNow()).toEqual([film, over]);
-        expect(streams.playingUrls()).toEqual([]);
     });
 
     it('tells apart what holds no place on the phone, and still counts it for the pause (3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1)', () => {

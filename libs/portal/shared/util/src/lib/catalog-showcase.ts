@@ -19,7 +19,7 @@ import { SHEET_BAR_BAND, SHEET_UNDER_BAR_MEDIA } from './sheet-under-bar';
  * portal-shared never depends on the workspace), so the app hands it a loader
  * here. Lazy, so the showcase's code stays in the home page's chunk and
  * opening the app loads nothing more. Null where nothing can fill it (the
- * PWA keeps no catalogue database): the page then opens on its title.
+ * PWA keeps no catalogue database): the page then keeps its featured title.
  */
 export interface CatalogShowcaseLoader {
     (): Promise<Type<unknown>>;

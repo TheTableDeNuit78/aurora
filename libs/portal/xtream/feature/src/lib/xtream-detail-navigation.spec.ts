@@ -11,7 +11,6 @@ import {
     RuntimeCapabilitiesService,
     TmdbEnrichmentService,
 } from '@iptvnator/services';
-import { ActorsMet } from './actor/actors-met';
 import {
     injectXtreamDetailNavigation,
     type XtreamDetailNavigation,
@@ -195,18 +194,8 @@ describe('injectXtreamDetailNavigation', () => {
         }
     );
 
-    // 5-ACTEUR-PAGE-VIDE-ATTEND-INTERNET-F6: with the photo and the name
-    // the sheet shows, before the page opens.
     it('opens the actor page of a TMDB-matched cast member', () => {
-        const met = TestBed.inject(ActorsMet);
-        let known: unknown;
-        navigate.mockImplementation(() => (known = met.known(77)));
-        const profileUrl = 'https://image.tmdb.org/t/p/w185/mara.jpg';
-        create('movie').openActor({
-            name: 'Mara',
-            profileUrl,
-            tmdbPersonId: 77,
-        } as never);
+        create('movie').openActor({ name: 'Mara', tmdbPersonId: 77 } as never);
 
         expect(navigate).toHaveBeenCalledWith([
             '/workspace/xtreams',
@@ -214,7 +203,6 @@ describe('injectXtreamDetailNavigation', () => {
             'actor',
             77,
         ]);
-        expect(known).toEqual({ name: 'Mara', photoUrl: profileUrl });
     });
 
     // A5 (fiche-acteur.html): the actor page keeps the title the viewer

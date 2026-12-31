@@ -105,7 +105,8 @@ export function registerShowcaseCases({
         });
 
         beforeEach(() => {
-            // The every-item grid of a fresh catalogue.
+            // The every-item grid of a fresh catalogue: where IPTVnator features
+            // a title above the cards.
             catalog.selectedCategoryTitle.set(null);
             catalog.paginatedContent.set([
                 {
@@ -157,6 +158,8 @@ export function registerShowcaseCases({
                         '.category-content-header'
                     ).length
                 ).toBe(1);
+                // The showcase stands in for IPTVnator's featured title.
+                expect(query('[data-test-id="catalog-featured"]')).toBeNull();
                 expect(loader).toHaveBeenCalledTimes(1);
                 expect(auroraCards()).toBe(true);
 
@@ -352,32 +355,27 @@ export function registerShowcaseCases({
                 }
             });
 
-            // Hugo, 30 Dec 2026 at 14:54 (#3306): the old page left, a
-            // Stalker portal has this one. Its titles come page by page from
-            // the portal: nothing to fill a showcase with.
-            it('is the page of a Stalker portal too, without its showcase', async () => {
+            it("keeps IPTVnator's page for live channels and for Stalker portals", async () => {
+                const layout = TestBed.inject(CatalogShowcaseLayoutService);
+                catalog.contentType.set('live');
+                await render();
+                expect(
+                    query('[data-test-id="catalog-showcase-lead"]')
+                ).toBeNull();
+                expect(
+                    query('.category-content-layout > .category-content-header')
+                ).not.toBeNull();
+                expect(layout.active()).toBe(false);
+                expect(auroraCards()).toBe(false);
+                expect(emptyTemplate()).toBeNull();
+
+                catalog.contentType.set('vod');
                 catalog.provider = 'stalker';
                 playlist.set({ id: 'p2' });
                 await render();
-                expect(query('.test-showcase')).toBeNull();
-                // Nor its place: none will come. The top of the title is watched.
-                expect(query(PLACE)).toBeNull();
-                expect(query('.catalog-page-title-mark')).not.toBeNull();
                 expect(
-                    query(
-                        '[data-test-id="catalog-showcase-lead"] h1.catalog-page-title'
-                    )
-                ).not.toBeNull();
-                expect(
-                    query(
-                        'app-grid-list > .catalog-showcase-header .category-content-header'
-                    )
-                ).not.toBeNull();
-                expect(
-                    TestBed.inject(CatalogShowcaseLayoutService).active()
-                ).toBe(true);
-                expect(auroraCards()).toBe(true);
-                expect(emptyTemplate()).not.toBeNull();
+                    query('[data-test-id="catalog-showcase-lead"]')
+                ).toBeNull();
                 expect(loader).not.toHaveBeenCalled();
             });
 
@@ -440,27 +438,20 @@ export function registerShowcaseCases({
             });
         });
 
-        it('opens on its title where nothing can fill a showcase', async () => {
+        it('keeps the featured title above the header where nothing can fill a showcase', async () => {
             await render();
-            expect(query('.test-showcase')).toBeNull();
-            // Nor its place: none will come. The top of the title is watched.
-            expect(query(PLACE)).toBeNull();
-            expect(query('.catalog-page-title-mark')).not.toBeNull();
+
+            expect(query('[data-test-id="catalog-showcase-lead"]')).toBeNull();
             expect(
-                query(
-                    '[data-test-id="catalog-showcase-lead"] h1.catalog-page-title'
-                )
+                query('.category-content-layout > .category-content-header')
             ).not.toBeNull();
             expect(
-                query(
-                    'app-grid-list > .catalog-showcase-header .category-content-header'
-                )
+                query('app-grid-list [data-test-id="catalog-featured"]')
             ).not.toBeNull();
             expect(TestBed.inject(CatalogShowcaseLayoutService).active()).toBe(
-                true
+                false
             );
-            expect(auroraCards()).toBe(true);
-            expect(emptyTemplate()).not.toBeNull();
+            expect(auroraCards()).toBe(false);
         });
     });
 }

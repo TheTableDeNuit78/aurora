@@ -8,7 +8,6 @@ import { join, resolve } from 'node:path';
  * texts every library shows — Settings' descriptions, the empty favorites —
  * say « your accounts » (Xtream and Stalker are accounts in the app, #29),
  * right with the setting on or off. The setting's own row says what it does.
- * « Playlists M3U » the same (Hugo, 30 Dec 2026, #3309).
  */
 // The web tests run as ES modules (no __dirname): from the workspace root, as
 // Nx runs them, or from apps/web — as french-tu.spec.ts finds them.
@@ -34,6 +33,7 @@ function textAt(json: unknown, key: string): string {
 }
 
 const SHOWN_WITHOUT_A_PORTAL = [
+    'SETTINGS.PORTAL_CONNECTIVITY_GUARD_DESCRIPTION',
     'SETTINGS.SERIES_AUTOPLAY_DESCRIPTION',
     'SETTINGS.IMPORT_EXPORT_DATA_DESCRIPTION',
     'SETTINGS.REMOVE_ALL_DESCRIPTION',
@@ -46,9 +46,9 @@ describe.each(['en', 'fr'])('« Portails Stalker » texts (%s)', (language) => {
     );
 
     it.each(SHOWN_WITHOUT_A_PORTAL)(
-        '%s never names Stalker nor M3U, shown without either',
+        '%s never names Stalker, shown without a portal',
         (key) => {
-            expect(textAt(json, key)).not.toMatch(/stalker|ministra|m3u/i);
+            expect(textAt(json, key)).not.toMatch(/stalker|ministra/i);
         }
     );
 
@@ -60,13 +60,6 @@ describe.each(['en', 'fr'])('« Portails Stalker » texts (%s)', (language) => {
             textAt(json, 'SETTINGS.SHOW_STALKER_PORTALS_DESCRIPTION')
         ).toMatch(/stalker/i);
         expect(textAt(json, 'SETTINGS.CARD_ACCOUNT_KINDS')).toBeTruthy();
-    });
-
-    it('names M3U in the setting that brings it back', () => {
-        expect(textAt(json, 'SETTINGS.SHOW_M3U_PLAYLISTS')).toMatch(/m3u/i);
-        expect(textAt(json, 'SETTINGS.SHOW_M3U_PLAYLISTS_DESCRIPTION')).toMatch(
-            /m3u/i
-        );
     });
 });
 

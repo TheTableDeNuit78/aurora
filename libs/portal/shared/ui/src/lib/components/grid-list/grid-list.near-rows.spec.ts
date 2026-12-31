@@ -1154,6 +1154,102 @@ describe('GridListComponent, the rows near the screen', () => {
             expect(cards().length).toBeLessThan(45);
         });
 
+        it('writes a new list on screen first, below it once that is painted', async () => {
+            onPhone(true);
+            await open(movies(300, 27_000));
+            await painted();
+            const ids = () =>
+                cards().map((each) =>
+                    Number(each.getAttribute('data-catalog-focus-key'))
+                );
+            const drawnCards = cards();
+            expect(drawnCards.length).toBeGreaterThan(9);
+            const onScreen = drawnCards.filter(
+                (each) => each.getBoundingClientRect().top < VIEWPORT
+            ).length;
+
+            fixture.componentRef.setInput('items', movies(300, 28_000));
+            await render();
+
+            // The lock on the cause: the screen's cards alone are written.
+            expect(ids().filter((id) => id >= 28_000)).toHaveLength(onScreen);
+            expect(ids().slice(0, onScreen)).toEqual(
+                Array.from({ length: onScreen }, (_, at) => 28_000 + at)
+            );
+            expect(cards()).toEqual(drawnCards);
+
+            await painted();
+            expect(ids()).toEqual(drawnCards.map((_, at) => 28_000 + at));
+            expect(cards()).toEqual(drawnCards);
+        });
+
+        it('writes the cards a finger brings on screen before that picture', async () => {
+            onPhone(true);
+            await open(movies(300, 29_000));
+            await painted();
+            fixture.componentRef.setInput('items', movies(300, 30_000));
+            await render();
+
+            await scrollTo(OFFSET + 900);
+            const seen = cards().filter((each) => {
+                const { top, bottom } = each.getBoundingClientRect();
+                return bottom > 0 && top < VIEWPORT;
+            });
+            expect(seen.length).toBeGreaterThan(0);
+            for (const each of seen) {
+                expect(
+                    Number(each.getAttribute('data-catalog-focus-key'))
+                ).toBeGreaterThanOrEqual(30_000);
+            }
+        });
+
+        it('builds a row that comes near a card a frame, never short of the screen', async () => {
+            onPhone(true);
+            await open(movies(300, 31_000));
+            // The near rows, then the frame that counts them.
+            await painted();
+            await painted();
+            const frames: FrameRequestCallback[] = [];
+            jest.spyOn(window, 'requestAnimationFrame').mockImplementation(
+                (frame) => frames.push(frame)
+            );
+            const last = () => places().at(-1) as number;
+            /** The last card of each frame, until none joins. */
+            const joining = async () => {
+                const seen = [last()];
+                for (let still = 0; still < 2;) {
+                    for (const frame of frames.splice(0)) frame(0);
+                    await render();
+                    still = last() === seen[seen.length - 1] ? still + 1 : 0;
+                    if (!still) seen.push(last());
+                }
+                return seen;
+            };
+            const [first] = (await joining()).slice(-1);
+            const row = LONG + GAP;
+
+            // The lock on the cause: never a whole row in one frame.
+            await scrollTo(host.scrollTop + row);
+            expect(await joining()).toEqual([first + 1, first + 2, first + 3]);
+            // Two rows behind: two cards, then as above.
+            await scrollTo(host.scrollTop + 2 * row);
+            expect(await joining()).toEqual(
+                [2, 4, 5, 6].map((more) => first + 3 + more)
+            );
+            // A jump: all of them at once, as before.
+            await scrollTo(OFFSET + 15_000);
+            expect(await joining()).toHaveLength(1);
+
+            // The end of a list, reached at once: what the screen shows.
+            fixture.componentRef.setInput('items', movies(18, 32_000));
+            await scrollTo(0);
+            const end = (await joining()).slice(-1)[0] + 1;
+            fixture.componentRef.setInput('items', movies(end + 6, 33_000));
+            await render();
+            await scrollTo(OFFSET + 15_000);
+            expect(last()).toBe(end + 5);
+        });
+
         it('draws every card where the browser does not hold its place', async () => {
             onPhone(false);
             await open(movies(120, 26_000));

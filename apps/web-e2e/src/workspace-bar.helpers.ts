@@ -1,5 +1,4 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import { setSwitch } from './e2e-helpers';
 
 /**
  * The old Aurora's single top bar (Hugo, 17 Nov 2026 at 14:09: "tu fais
@@ -109,68 +108,6 @@ async function barName(page: Page, tab: 'M3U' | 'ACCOUNTS'): Promise<string> {
     return french ? 'Comptes' : 'Sources';
 }
 
-/** « Playlists M3U » under "More", open or not: there while M3U shows. */
-const M3U_UNDER_MORE = '#rail-more-panel [data-test-id="rail-more-tab-m3u"]';
-
-/** The bar's « Playlists M3U », in English or French. */
-const M3U_TAB_NAMES: ReadonlySet<string> = new Set([
-    'M3U playlists',
-    'Playlists M3U',
-]);
-
-/**
- * Settings → General, the switch `toggleId` on and saved, then back to the
- * page the test was on. Both moves go through the app's router (the popstate
- * it hears): nothing reloads, and a phone's bar, where Settings is not a tab,
- * is never needed.
- */
-export async function switchOnInGeneral(
-    page: Page,
-    toggleId: string
-): Promise<void> {
-    const back = new URL(page.url());
-    const settings = '/workspace/settings/general';
-    const goTo = (path: string) =>
-        page.evaluate((target) => {
-            window.history.pushState(null, '', target);
-            window.dispatchEvent(new PopStateEvent('popstate'));
-        }, path);
-    const toggle = page.locator(`[data-test-id="${toggleId}"] [role="switch"]`);
-    // Right after a page load, the router's first navigation (and its
-    // redirect) can land after this one: tried again until Settings is there.
-    for (let attempt = 1; ; attempt++) {
-        await goTo(settings);
-        try {
-            await toggle.waitFor({ state: 'visible', timeout: 5_000 });
-            break;
-        } catch (error) {
-            if (attempt === 3) throw error;
-        }
-    }
-    // Already on: nothing to save (the save bar only comes with a change).
-    if (!(await toggle.isChecked())) {
-        await setSwitch(toggle, true);
-        const save = page.locator('[data-test-id="save-settings"]');
-        // A native submit Angular cancels: no navigation to wait for.
-        await save.click({ noWaitAfter: true });
-        await expect(save).toBeHidden();
-    }
-    if (back.pathname === settings) return;
-    // Back where the test was; the app may still redirect from there.
-    await goTo(`${back.pathname}${back.search}`);
-    await page.waitForURL((url) => url.pathname !== settings);
-}
-
-/**
- * « M3U playlists » (Hugo, 30 Dec 2026, #3309: « cache les trucs M3U et le
- * reactiver dans les reglages et tout s'affiche »): off by default, it hides
- * M3U everywhere until it is switched on or a playlist is there. A test that
- * needs M3U first switches it on, as Hugo would.
- */
-export async function showM3uPlaylists(page: Page): Promise<void> {
-    await switchOnInGeneral(page, 'show-m3u-playlists-toggle');
-}
-
 /** The add-a-source dialog's first method, in English or French. */
 const M3U_URL_METHOD = /^\s*(M3U URL|URL M3U)\s*$/;
 
@@ -178,7 +115,7 @@ const M3U_URL_METHOD = /^\s*(M3U URL|URL M3U)\s*$/;
  * The welcome's own door to the dialog: its « M3U playlist » kind, then the
  * « or a file on this PC » link that kind shows (`openDialog('file')`). Not
  * its « A Stalker portal? » link: 3R-STALKER-REGLAGE-D-F1 hides Stalker until
- * it is switched on. M3U is hidden too since #3309: `showM3uPlaylists` first.
+ * it is switched on, and the M3U list is always there.
  */
 async function openWelcomeFileDoor(page: Page, timeout: number): Promise<void> {
     // The web config has no `testIdAttribute`: the attribute, spelt out.
@@ -205,8 +142,6 @@ async function openWelcomeFileDoor(page: Page, timeout: number): Promise<void> {
 export async function openAddPlaylist(page: Page): Promise<void> {
     const dialog = page.locator('mat-dialog-container app-add-playlist');
     const welcome = page.locator('[data-test-id="welcome-kind-m3u"]');
-    // The welcome, its M3U kind drawn or not (#3309).
-    const noAccount = page.locator('[data-test-id="welcome-account"]');
     const greyed = page.locator(
         'nav.rail-scroller a.bar-tab[aria-disabled="true"]'
     );
@@ -216,17 +151,11 @@ export async function openAddPlaylist(page: Page): Promise<void> {
         if (await dialog.isVisible()) return;
         if (await welcome.isVisible()) {
             await openWelcomeFileDoor(page, 2_000);
-        } else if (await noAccount.isVisible()) {
-            await showM3uPlaylists(page);
-            await openWelcomeFileDoor(page, 5_000);
         } else if ((await greyed.count()) > 0) {
             // No source: the welcome is on « Sources », by its route.
             await openByRoute(page, NO_ACCOUNT_ROUTES['Sources']);
-            await noAccount.waitFor({ state: 'visible', timeout: 5_000 });
-            if ((await welcome.count()) === 0) await showM3uPlaylists(page);
             await openWelcomeFileDoor(page, 5_000);
         } else if (await phoneBar.isVisible()) {
-            await showM3uPlaylists(page);
             await openByRoute(page, NO_ACCOUNT_ROUTES['Sources']);
             await page
                 .locator('[data-test-id="account-add"]')
@@ -425,14 +354,6 @@ export async function openBarTab(
             await openByRoute(page, noAccountRoute);
             return;
         }
-        // Never near the loop's end: a round given up goes on by itself.
-        if (
-            M3U_TAB_NAMES.has(name) &&
-            end - Date.now() > 10_000 &&
-            !(await showsM3uTab(page))
-        ) {
-            await showM3uPlaylists(page);
-        }
         if (await tab.isVisible()) {
             clicked.landing = await landingOf(tab);
             if (await clickReachesLink(page, tab, press())) return;
@@ -452,20 +373,6 @@ export async function openBarTab(
         .locator(`${clicked.landing}, mat-dialog-container`)
         .first()
         .waitFor({ state: 'attached', timeout: options.timeout ?? 30_000 });
-}
-
-/**
- * Whether "More" has « Playlists M3U »: a moment for the sources to be read,
- * a playlist among them shows it with its setting off (#3309).
- */
-function showsM3uTab(page: Page): Promise<boolean> {
-    return page
-        .locator(M3U_UNDER_MORE)
-        .waitFor({ state: 'attached', timeout: 2_000 })
-        .then(
-            () => true,
-            () => false
-        );
 }
 
 /** IPTVnator's downloads button, now the bar's "Downloads" tab. */

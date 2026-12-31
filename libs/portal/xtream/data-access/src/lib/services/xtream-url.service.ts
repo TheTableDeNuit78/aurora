@@ -7,7 +7,7 @@ import {
     XtreamVodDetails,
 } from '@iptvnator/shared/interfaces';
 import type { ReplayTry } from '@iptvnator/portal/shared/util';
-import { DatabaseService } from '@iptvnator/services';
+import { DatabaseService, SettingsStore } from '@iptvnator/services';
 import { XtreamCredentials } from './xtream-api.service';
 import { XtreamServerMirrorsService } from './xtream-server-mirrors.service';
 import { resolveXtreamVodPlaybackSource } from './xtream-vod-playback-source';
@@ -64,6 +64,7 @@ const XTREAM_CATCHUP_VARIANT_KEY_PREFIX = 'xtream-catchup-variant:v5:';
 @Injectable({ providedIn: 'root' })
 export class XtreamUrlService {
     private readonly databaseService = inject(DatabaseService);
+    private readonly settingsStore = inject(SettingsStore);
     private readonly mirrors = inject(XtreamServerMirrorsService);
     private readonly catchupSchemeCache = new Map<
         string,
@@ -90,18 +91,26 @@ export class XtreamUrlService {
 
         const streamFormat = this.resolveLiveStreamFormat(
             credentials,
-            format ?? StreamFormat.AutoStreamFormat
+            format ??
+                this.settingsStore.streamFormat() ??
+                StreamFormat.AutoStreamFormat
         );
         return `${normalizedCredentials.serverUrl}/live/${normalizedCredentials.username}/${normalizedCredentials.password}/${xtreamId}.${streamFormat}`;
     }
 
-    /** No probe: the account itself says that it gives its channels both ways. */
+    /** No probe: eligibility is explicit account evidence plus the user's Auto intent. */
     constructAutoLiveTsUrl(
         credentials: XtreamCredentials,
         xtreamId: number
     ): string | undefined {
+        const requested =
+            this.settingsStore.streamFormat() ?? StreamFormat.AutoStreamFormat;
         const formats = this.getNormalizedAllowedOutputFormats(credentials);
-        if (!formats?.includes('m3u8') || !formats.includes('ts'))
+        if (
+            requested !== StreamFormat.AutoStreamFormat ||
+            !formats?.includes('m3u8') ||
+            !formats.includes('ts')
+        )
             return undefined;
         return (
             this.constructLiveUrl(

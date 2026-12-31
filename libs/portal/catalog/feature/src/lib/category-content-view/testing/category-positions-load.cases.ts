@@ -103,10 +103,6 @@ export function registerPositionsLoadCases({
             'WORKSPACE.REFINE_WATCH_LOADING'
         );
         expect(notice('alert')).toBeNull();
-        // On the toolbar's row: above the grid, the bar covered it.
-        expect(
-            notice('status')?.parentElement?.matches('.catalog-toolbar')
-        ).toBe(true);
         loadState.set('ready');
         fixture.detectChanges();
         expect(notice('status')).toBeNull();

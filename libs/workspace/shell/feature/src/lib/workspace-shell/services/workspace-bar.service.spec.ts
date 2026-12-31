@@ -8,7 +8,6 @@ import {
     WorkspaceBackTarget,
     WorkspaceHeaderAction,
 } from '@iptvnator/portal/shared/util';
-import { M3uPlaylistsShownService } from '@iptvnator/m3u-state';
 import { SourcesViewStateService } from '@iptvnator/playlist/shared/util';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import {
@@ -47,11 +46,11 @@ describe('WorkspaceBarService', () => {
     let toTop: jest.SpyInstance;
     const url = signal('/workspace/dashboard');
     const context = signal<WorkspacePortalContext | null>(XTREAM);
-    const links = signal<PortalRailLink[]>([]);
+    const primary = signal<PortalRailLink[]>([]);
+    const secondary = signal<PortalRailLink[]>([]);
     const shortcut = signal<WorkspaceHeaderAction | null>(null);
     const back = signal<WorkspaceBackTarget | null>(null);
     const noAccount = signal(false);
-    const m3uShown = signal(true);
     const barOrder = signal<BarScreenKey[]>([...BAR_SCREEN_DEFAULT_ORDER]);
     const restoresLastView = signal(false);
     const runtime = { supportsDownloads: true, isElectron: false };
@@ -84,11 +83,11 @@ describe('WorkspaceBarService', () => {
         localStorage.clear();
         url.set('/workspace/dashboard');
         context.set(XTREAM);
-        links.set([]);
+        primary.set([]);
+        secondary.set([]);
         shortcut.set(null);
         back.set(null);
         noAccount.set(false);
-        m3uShown.set(true);
         barOrder.set([...BAR_SCREEN_DEFAULT_ORDER]);
         restoresLastView.set(false);
         runtime.supportsDownloads = true;
@@ -107,10 +106,12 @@ describe('WorkspaceBarService', () => {
                             parseWorkspaceShellRoute(url())
                         ),
                         railContext: context,
+                        showDashboard: signal(true),
                         noAccount,
                         barOrder,
                         restoresLastView,
-                        contextLinks: links,
+                        primaryContextLinks: primary,
+                        secondaryContextLinks: secondary,
                     },
                 },
                 {
@@ -118,10 +119,6 @@ describe('WorkspaceBarService', () => {
                     useValue: { headerShortcut: shortcut },
                 },
                 { provide: RuntimeCapabilitiesService, useValue: runtime },
-                {
-                    provide: M3uPlaylistsShownService,
-                    useValue: { shown: m3uShown },
-                },
                 {
                     provide: WorkspaceBackNavigationService,
                     useValue: { target: back },
@@ -159,11 +156,6 @@ describe('WorkspaceBarService', () => {
                 .filter((tab) => tab.moreOnly === true)
                 .map((tab) => tab.key)
         ).toEqual(['m3u']);
-        // Hidden (#3309), it leaves; a playlist added brings it back.
-        m3uShown.set(false);
-        expect(service.tabs().some((tab) => tab.key === 'm3u')).toBe(false);
-        m3uShown.set(true);
-        expect(service.tabs().some((tab) => tab.key === 'm3u')).toBe(true);
     });
 
     // 4-20 (idea 4; Hugo, 9 Dec 2026 at 20:29: « Numéro 4. Je le veux. »):
@@ -528,7 +520,7 @@ describe('WorkspaceBarService', () => {
     });
 
     it('lists under "More" the account pages without a tab', () => {
-        links.set([
+        primary.set([
             {
                 icon: 'tv',
                 tooltip: 'All channels',
@@ -553,7 +545,7 @@ describe('WorkspaceBarService', () => {
         'offers no door to the global search (Electron: %s)',
         (isElectron) => {
             runtime.isElectron = isElectron;
-            links.set([
+            primary.set([
                 {
                     icon: 'movie',
                     tooltip: 'Movies',

@@ -1,4 +1,4 @@
-import { Signal } from '@angular/core';
+import { computed, Signal } from '@angular/core';
 import { GridRowsWindow } from './grid-near-rows';
 import { GridWindowView } from './grid-window.controller';
 
@@ -46,11 +46,64 @@ export interface GridRowsView<T> extends Omit<
 export const itemOf = <T>(cell: T | GridCell<T>): T =>
     cell instanceof GridCell ? cell.item : cell;
 
+/** The grid's spacers, from the rows drawn; none with every card drawn. */
+export function rowSpacers(
+    near: Signal<boolean>,
+    range: Signal<GridRowsWindow>
+): Pick<GridRowsView<unknown>, 'topSpacer' | 'bottomSpacer' | 'middleSpacer'> {
+    const spacer = (pick: (all: readonly number[]) => number) =>
+        computed(() => (near() ? pick(range().spacers) || null : null));
+    return {
+        topSpacer: spacer((all) => all[0]),
+        bottomSpacer: spacer((all) => all[all.length - 1]),
+        middleSpacer: computed(() => {
+            if (!near() || range().parts.length < 2) return null;
+            return { px: range().spacers[1], row: range().middleRow };
+        }),
+    };
+}
+
 /** What the page shows now: the signals may already be a render ahead. */
 export interface DrawnRows<T> {
     readonly items: readonly T[];
     readonly cells: readonly GridCell<T>[];
     readonly window: GridRowsWindow;
+}
+
+/**
+ * The cells of those parts. A card keeps its own while its title is the same;
+ * outside `due`, the places written first (null: all of them), it keeps the
+ * title it has.
+ */
+export function cellsOf<T>(
+    items: readonly T[],
+    parts: GridRowsWindow['parts'],
+    cells: readonly GridCell<T>[],
+    due: { readonly start: number; readonly end: number } | null
+): readonly GridCell<T>[] {
+    const known = new Map(cells.map((cell) => [cell.at, cell]));
+    const next: GridCell<T>[] = [];
+    for (const { start, end } of parts) {
+        for (let at = start; at < end; at++) {
+            const cell = known.get(at);
+            const later = due && (at < due.start || at >= due.end);
+            const kept = cell && (later || cell.item === items[at]);
+            next.push(kept ? cell : new GridCell(at, items[at]));
+        }
+    }
+    return next;
+}
+
+/** The list as its cards show it: one not written yet keeps its title. */
+export function shownItems<T>(
+    items: readonly T[],
+    cells: readonly GridCell<T>[]
+): readonly T[] {
+    const late = cells.filter(({ at, item }) => item !== items[at]);
+    if (!late.length) return items;
+    const shown = items.slice();
+    for (const { at, item } of late) shown[at] = item;
+    return shown;
 }
 
 /** The first cards of the list, no spacer around them. */

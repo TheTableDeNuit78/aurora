@@ -4,9 +4,11 @@ import {
     expect,
     launchElectronApp,
     openSettings,
+    openSettingsSection,
     openSources,
     openSourceEditor,
     updateSourceDialog,
+    saveSettings,
     saveSourceDialog,
     test,
 } from './electron-test-fixtures';
@@ -15,6 +17,7 @@ import { closeDesktopMini } from './playable-stream-fixture';
 import { enterAccount } from './support/open-active-account';
 import {
     addLiveFormatPortal,
+    configureLiveFormat,
     expectLiveFormatPlaying,
     liveChannels,
     MPEG2_ACCOUNT,
@@ -22,7 +25,10 @@ import {
     startDolbyPortal,
 } from './xtream-live-format.fixture';
 
-test('@electron @xtream live format: a failing segment to playable TS; a Dolby channel is heard, its archive too; an MPEG-2 one is seen', async ({
+// One app for both choices of Settings → Playback, the hand-picked TS first:
+// after Auto, a channel already played from its TS could play it again
+// whatever the setting says.
+test('@electron @xtream live format, chosen TS then Auto: TS alone, then a failing segment to playable TS; a Dolby channel is heard, its archive too; an MPEG-2 one is seen', async ({
     dataDir,
 }) => {
     test.setTimeout(300_000);
@@ -36,8 +42,22 @@ test('@electron @xtream live format: a failing segment to playable TS; a Dolby c
         const page = app.mainWindow;
         const media = observeLiveFormatMedia(page);
 
-        // The account asks under an agent of its own.
+        // The manual TS workaround: no .m3u8 asked at all, the TS once.
+        await configureLiveFormat(page, 'html5', 'ts');
         await addLiveFormatPortal(page);
+        await liveChannels(page).first().click();
+        await expectLiveFormatPlaying(page, 'html5');
+        expect(media.some((r) => r.file.endsWith('.m3u8'))).toBe(false);
+        expect(media.filter((r) => r.file === '10000.ts')).toHaveLength(1);
+
+        // Back to Auto, saved. The channel goes with its page: a mini still
+        // playing it would answer for the next one.
+        await openSettings(page);
+        await closeDesktopMini(page);
+        await openSettingsSection(page, 'playback');
+        await page.getByTestId('select-stream-format').click();
+        await page.getByRole('option', { name: 'auto', exact: true }).click();
+        await saveSettings(page);
         await openSources(page);
         const dialog = await openSourceEditor(page, 'Synthetic live');
         await updateSourceDialog(dialog, {

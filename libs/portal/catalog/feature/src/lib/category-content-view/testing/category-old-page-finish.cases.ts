@@ -65,6 +65,22 @@ export function registerOldPageFinishCases({
         ).toBeNull();
     });
 
+    // Right of the categories column the header has less room than the page:
+    // its narrow layout must measure the header itself.
+    it('lays its header out on its own width, not the whole page’s', () => {
+        const styles = readFileSync(
+            resolve(__dirname, '../category-showcase.scss'),
+            'utf8'
+        );
+        const rule =
+            /\n\.catalog-showcase-header \{([\s\S]*?)\n\}/.exec(styles)?.[1] ??
+            '';
+        expect(rule).toMatch(/container: category-content \/ inline-size;/);
+        expect(styles).toMatch(
+            /@container category-content \(max-width: 640px\)/
+        );
+    });
+
     it('starts the old page’s 16px scrollbar under the bar', () => {
         const scrollbar = read(
             '../../../../../../../ui/styles/_page-scrollbar.scss'

@@ -1,5 +1,4 @@
 import type { Page } from '@playwright/test';
-import { pictureForCase } from './case-picture.helpers';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
 import { createPwaMockIdentity } from './pwa-mock-state';
@@ -10,10 +9,10 @@ import {
 
 // ---------------------------------------------------------------------------
 // C170 a (Hugo, 28 Nov 2026 at 21:35 and 21:44): « Affiner » left, with its
-// minimum rating, its « Hide watched movies » and its chips; the toolbar keeps
-// the sort list Affiner held, whole, in English and French. Where the app has
-// no showcase to offer — the web app — the page is the same one, headed by its
-// title (Hugo, 30 Dec 2026 at 14:54, #3306): its toolbar holds in every width.
+// minimum rating, its « Hide watched movies » and its chips. Where the app has
+// no showcase to offer — the web app, as IPTVnator's header lives on there —
+// the header keeps the sort list Affiner held: on the title row, whole, in
+// English and French, and on its own row once the pane is narrow.
 //
 // Before: `catalog-sort-chips.e2e.ts` (the chips and the refine menu), moved
 // from `apps/electron-backend-e2e/src/catalog-sort-menus.e2e.ts` (T7b).
@@ -52,27 +51,33 @@ async function switchLanguage(page: Page, locale: Locale): Promise<void> {
     ).toBeVisible({ timeout: 20_000 });
 }
 
-/** Where the toolbar's parts sit, read in one frame. */
-function toolbarLayout(page: Page) {
+/** Where the header's parts sit, read in one frame. */
+function headerLayout(page: Page) {
     return page
         .locator('app-category-content-view .category-content-header')
-        .evaluate((toolbar) => {
-            const found = <T extends Element>(selector: string): T => {
-                const part = toolbar.querySelector<T>(selector);
-                if (!part) throw new Error(`${selector} is missing`);
-                return part;
+        .evaluate((header) => {
+            const rect = (selector: string) => {
+                const found = header.querySelector(selector);
+                if (!found) throw new Error(`${selector} is missing`);
+                return found.getBoundingClientRect();
             };
-            const sort = found<HTMLSelectElement>(
+            const pane = header.parentElement;
+            if (!pane) throw new Error('the header has no pane');
+            const meta = rect('.category-meta');
+            const controls = rect('[data-test-id="catalog-header-controls"]');
+            const sort = header.querySelector<HTMLSelectElement>(
                 '[data-test-id="catalog-sort-select"]'
             );
-            const box = toolbar.getBoundingClientRect();
-            const list = sort.getBoundingClientRect();
-            const count = found('.category-meta').getBoundingClientRect();
+            if (!sort) throw new Error('the sort list is missing');
             return {
-                overflow: toolbar.scrollWidth - toolbar.clientWidth,
-                listWidth: list.width,
-                listInside: list.left >= box.left && list.right <= box.right,
-                countFromRight: box.right - count.right,
+                paneWidth: pane.clientWidth,
+                overflow: header.scrollWidth - header.clientWidth,
+                metaCenter: meta.y + meta.height / 2,
+                metaRight: meta.right,
+                metaBottom: meta.bottom,
+                controlsCenter: controls.y + controls.height / 2,
+                controlsLeft: controls.left,
+                controlsTop: controls.top,
                 sortValues: Array.from(sort.options, (option) => option.value),
                 sortTexts: Array.from(sort.options, (option) =>
                     option.textContent?.trim()
@@ -81,7 +86,7 @@ function toolbarLayout(page: Page) {
         });
 }
 
-test('@web @xtream keeps the sort list Affiner held, whole in the toolbar of the page without a showcase, in en and fr', async ({
+test('@web @xtream keeps the sort list Affiner held, whole on the title row at 1280px in en and fr', async ({
     page,
 }, testInfo) => {
     test.setTimeout(120_000);
@@ -100,16 +105,6 @@ test('@web @xtream keeps the sort list Affiner held, whole in the toolbar of the
     await expect(
         page.locator('app-category-content-view mat-card').first()
     ).toBeVisible({ timeout: 20_000 });
-
-    await pictureForCase(page, 'ANCIENNE-PAGE-F8-NAVIGATEUR');
-    // The page's own title heads it: no showcase in a browser, and no
-    // featured title in its place any more.
-    await expect(
-        page.locator('.workspace-content-frame h1.catalog-page-title')
-    ).toHaveText('Series');
-    await expect(
-        page.locator('lib-catalog-hero, app-catalog-featured')
-    ).toHaveCount(0);
 
     // No Refine, no chip, no rating: the list says the sort.
     for (const gone of [
@@ -138,7 +133,7 @@ test('@web @xtream keeps the sort list Affiner held, whole in the toolbar of the
         await expect(
             page.locator('[data-test-id="catalog-sort-select"] option').first()
         ).toHaveText(newestSortName[locale], { timeout: 20_000 });
-        const layout = await toolbarLayout(page);
+        const layout = await headerLayout(page);
         expect(layout.sortValues).toEqual([
             'date-desc',
             'date-asc',
@@ -155,24 +150,44 @@ test('@web @xtream keeps the sort list Affiner held, whole in the toolbar of the
         texts[locale] = layout.sortTexts;
         expect(
             layout.overflow,
-            `${locale}: the toolbar fits`
+            `${locale}: the header fits`
         ).toBeLessThanOrEqual(1);
         expect(
-            Math.abs(layout.countFromRight),
-            `${locale}: the count closes the row, at its right`
+            Math.abs(layout.metaCenter - layout.controlsCenter),
+            `${locale}: the sort list shares the title row`
         ).toBeLessThanOrEqual(1);
+        expect(layout.controlsLeft).toBeGreaterThanOrEqual(layout.metaRight);
     }
     // The French names are French.
     expect(texts['fr']).not.toEqual(texts['en']);
 
+    // Synthetic provider text exercises the title's shrinking boundary
+    // without changing the catalog or its selected category.
+    await page
+        .locator('.category-content-header .category-title')
+        .evaluate((el) => {
+            el.textContent =
+                'A very long category name with multilingual titles — Очень длинное название категории — 長いカテゴリ名 '.repeat(
+                    3
+                );
+        });
     for (const width of [1280, 1024, 640, 360]) {
         await page.setViewportSize({ width, height: 800 });
-        const layout = await toolbarLayout(page);
+        const layout = await headerLayout(page);
         expect(
             layout.overflow,
-            `${width}: the toolbar fits`
+            `${width}: the header fits`
         ).toBeLessThanOrEqual(1);
-        expect(layout.listWidth, `${width}: the list shows`).toBeGreaterThan(0);
-        expect(layout.listInside, `${width}: the list is whole`).toBe(true);
+        if (layout.paneWidth > 640) {
+            expect(
+                Math.abs(layout.metaCenter - layout.controlsCenter),
+                `${width}: a long title shares the sort list's row`
+            ).toBeLessThanOrEqual(1);
+        } else {
+            expect(
+                layout.controlsTop,
+                `${width}: a narrow header puts the list on its own row`
+            ).toBeGreaterThan(layout.metaBottom);
+        }
     }
 });

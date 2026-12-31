@@ -1,0 +1,74 @@
+{
+ "source": "840f360dffde8d649981543fbaac1a7369408291",
+ "lots": [
+  "commit",
+  "grid-list.near-rows.spec.ts",
+  "e2e.json"
+ ],
+ "base": "4863aaa9dbf30aa5348ca8c1ad90bf7918476524",
+ "copie": null,
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [],
+   "machine": 1
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-films-liste-neuve.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [],
+   "machine": 1
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-favoris.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [],
+   "machine": 2
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-collections.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [],
+   "machine": 2
+  },
+  {
+   "e2e": "apps/web-e2e/src/mobile-layout.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [],
+   "machine": 3
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [],
+   "machine": 4
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-card-favorites.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [],
+   "machine": 4
+  }
+ ],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+  ],
+  "fausses": [],
+  "formes": [
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-row-pace.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-rows-view.ts"
+  ]
+ }
+}

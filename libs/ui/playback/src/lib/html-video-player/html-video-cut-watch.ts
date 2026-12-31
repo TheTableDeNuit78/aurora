@@ -224,8 +224,7 @@ export class HtmlVideoCutWatch {
     }
 }
 
-/** The element's downloaded ranges. */
-export function heldRanges(ranges: TimeRanges | undefined): readonly Held[] {
+function heldRanges(ranges: TimeRanges | undefined): readonly Held[] {
     return Array.from({ length: ranges?.length ?? 0 }, (_, i) => ({
         start: (ranges as TimeRanges).start(i),
         end: (ranges as TimeRanges).end(i),

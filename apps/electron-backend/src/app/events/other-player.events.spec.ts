@@ -20,11 +20,8 @@ import {
     OTHER_PLAYER_LIST,
     OTHER_PLAYER_OPEN,
     OTHER_PLAYER_PLACE,
-    OTHER_PLAYER_READS,
 } from '@iptvnator/shared/interfaces';
 import { EventEmitter } from 'node:events';
-import { VLC_LONG_PAUSE_MS } from '../services/other-player/vlc-place';
-import { streamsReading } from '../services/streams-let-go';
 import { registerOtherPlayerHandlers } from './other-player.events';
 
 /** « Lire dans un autre lecteur » on the PC, as the page asks it. */
@@ -61,10 +58,7 @@ describe('other-player.events', () => {
         onPlatform('win32');
         registerOtherPlayerHandlers();
     });
-    afterEach(() => {
-        for (const { value } of mockSpawn.mock.results) value.emit('exit');
-        onPlatform(platform);
-    });
+    afterEach(() => onPlatform(platform));
 
     it('lists the players this PC has, never their path', async () => {
         await expect(call(OTHER_PLAYER_LIST)).resolves.toEqual([]);
@@ -165,29 +159,16 @@ describe('other-player.events', () => {
 
         const opens = async (playerId: string): Promise<EventEmitter> => {
             await call(OTHER_PLAYER_OPEN, { playerId, url, film });
-            return mockSpawn.mock.results.at(-1)?.value;
+            return mockSpawn.mock.results[0].value;
         };
-        const said = (channel: string) =>
-            sender.send.mock.calls
-                .filter(([on]) => on === channel)
-                .map(([, what]) => what);
         /** What the page hears meanwhile: each second said, and « goes on ». */
         const heard = async (what: () => unknown) => {
             sender.send.mockClear();
             await what();
-            return said(OTHER_PLAYER_PLACE).map(({ seconds, goesOn }) => [
+            return sender.send.mock.calls.map(([, { seconds, goesOn }]) => [
                 seconds,
                 goesOn,
             ]);
-        };
-        /**
-         * The places held over there: what the page hears of them meanwhile,
-         * then what a download finds on that account (`download-place.ts`).
-         */
-        const places = async (what: () => unknown) => {
-            await heard(what);
-            const account = { username: 'moi', password: 'secret' };
-            return [said(OTHER_PLAYER_READS), streamsReading(account)];
         };
         /** VLC read once more; `null`: it does not answer. */
         const reads = (status: object | null) =>
@@ -266,82 +247,7 @@ describe('other-player.events', () => {
             const vlc = await opens('vlc');
             await reads({ time: 1980 });
             sender.isDestroyed.mockReturnValue(true);
-            expect(await places(() => vlc.emit('exit'))).toEqual([[], 0]);
-            expect(sender.send).not.toHaveBeenCalled();
-        });
-
-        // DEFAUT-PC-VLC-PERD-LA-PLACE-F5 (31 Dec 2026): 20 s after VLC had
-        // opened, his downloads took the only place back, and cut it.
-        it('keeps its place on the account, but in a long pause and once it is over', async () => {
-            const playing = { playing: [url], resting: [] };
-            const resting = { playing: [], resting: [url] };
-            let vlc!: EventEmitter;
-            expect(
-                await places(async () => (vlc = await opens('vlc')))
-            ).toEqual([[playing], 1]);
-            // Not there yet, playing, in pause, then not answering.
-            expect(await places(() => reads(null))).toEqual([[], 1]);
-            expect(await places(() => reads({ time: 1980 }))).toEqual([[], 1]);
-            const paused = { state: 'paused', time: 1980 };
-            expect(await places(() => reads(paused))).toEqual([[], 1]);
-            const waits = (ms: number) =>
-                places(() => jest.advanceTimersByTimeAsync(ms));
-            expect(await waits(VLC_LONG_PAUSE_MS - 4000)).toEqual([[], 1]);
-            expect(await waits(2000)).toEqual([[resting], 0]);
-            expect(await waits(VLC_LONG_PAUSE_MS)).toEqual([[], 0]);
-            expect(await places(() => reads({ time: 1981 }))).toEqual([
-                [playing],
-                1,
-            ]);
-            const over = { state: 'stopped', currentplid: -1, time: 0 };
-            // Stopped in its middle: somebody may have taken its place.
-            expect(await places(() => reads(over))).toEqual([[resting], 0]);
-            // Played once more in the window left open, then to its end.
-            expect(await places(() => reads({ time: 7190 }))).toEqual([
-                [playing],
-                1,
-            ]);
-            const left = url;
-            expect(await places(() => reads(over))).toEqual([
-                [{ ...resting, left }],
-                0,
-            ]);
-            await reads({ time: 3 });
-            const none = { playing: [], resting: [] };
-            expect(await places(() => vlc.emit('exit'))).toEqual([
-                [{ ...none, left }],
-                0,
-            ]);
-            // Closed after a long pause: its place was given back before.
-            vlc = await opens('vlc');
-            await reads(over);
-            await places(() =>
-                jest.advanceTimersByTimeAsync(VLC_LONG_PAUSE_MS)
-            );
-            expect(await places(() => vlc.emit('exit'))).toEqual([[none], 0]);
-        });
-
-        it('keeps one place for each window, until each is closed', async () => {
-            const vlc = await opens('vlc');
-            await call(OTHER_PLAYER_OPEN, { playerId: 'mpv', url, film });
-            const mpv = mockSpawn.mock.results[1].value;
-            expect(said(OTHER_PLAYER_READS).at(-1)).toEqual({
-                playing: [url, url],
-                resting: [],
-            });
-            const one = { playing: [url], resting: [] };
-            expect(await places(() => vlc.emit('exit'))).toEqual([
-                [{ ...one, left: url }],
-                1,
-            ]);
-            // Nobody knows whether mpv is in pause: it reads until it is closed.
-            expect(
-                await places(() =>
-                    jest.advanceTimersByTimeAsync(VLC_LONG_PAUSE_MS * 2)
-                )
-            ).toEqual([[], 1]);
-            const none = { playing: [], resting: [], left: url };
-            expect(await places(() => mpv.emit('exit'))).toEqual([[none], 0]);
+            expect(await heard(() => vlc.emit('exit'))).toEqual([]);
         });
 
         it('is not asked of a player that cannot say it', async () => {

@@ -9,11 +9,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { hearPcOtherPlayer } from '@iptvnator/portal/xtream/data-access';
 import { DIALOG_CLOSES_AT_ONCE } from '@iptvnator/ui/components/dialog-size';
-import {
-    MiniPlayerService,
-    PlayingAnywhereService,
-    PlayingStreamsService,
-} from '@iptvnator/ui/playback';
+import { MiniPlayerService } from '@iptvnator/ui/playback';
 import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 import {
@@ -29,8 +25,7 @@ import type { xtreamSeen } from '../xtream-recent-history';
  * phone app finds them by itself (`ExternalPlayer.java`), and says where the
  * title stopped there (`phone-other-player-return.ts`). On his PC, Windows
  * says which ones are installed: the only one opens, several are offered; VLC
- * says where the title is while it plays (`vlc-place.ts`), and his downloads
- * leave it its place meanwhile.
+ * says where the title is while it plays (`vlc-place.ts`).
  */
 @Injectable({ providedIn: 'root' })
 export class OtherPlayerService {
@@ -83,7 +78,7 @@ export class OtherPlayerService {
             this.injector.get(MiniPlayerService).close();
             const film = phoneHandedFilm(playback, seen);
             if (pc && player) {
-                this.hear(pc);
+                this.hearPlaces(pc);
                 const { success } = await pc
                     .openInOtherPlayer({
                         playerId: player.id,
@@ -109,19 +104,11 @@ export class OtherPlayerService {
         }
     }
 
-    /** From the first film on, once: what the app says of each over there. */
-    private hear({ onOtherPlayerPlace, onOtherPlayerReads }: PcPlayers): void {
-        if (this.hearing) return;
+    /** From the first film on, once: where each one is over there. */
+    private hearPlaces({ onOtherPlayerPlace }: PcPlayers): void {
+        if (this.hearing || !onOtherPlayerPlace) return;
         this.hearing = true;
-        if (onOtherPlayerPlace)
-            hearPcOtherPlayer(onOtherPlayerPlace, this.injector);
-        const { otherPlayer } = this.injector.get(PlayingAnywhereService);
-        const streams = this.injector.get(PlayingStreamsService);
-        onOtherPlayerReads?.((reads) => {
-            otherPlayer.set(reads);
-            // His next film must not take it for another device's.
-            if (reads.left) streams.begin(reads.left)();
-        });
+        hearPcOtherPlayer(onOtherPlayerPlace, this.injector);
     }
 
     /** The player of this PC to open; `null` when there is none, or no choice. */
@@ -157,7 +144,7 @@ export class OtherPlayerService {
 type PcPlayers = Required<
     Pick<Window['electron'], 'listOtherPlayers' | 'openInOtherPlayer'>
 > &
-    Pick<Window['electron'], 'onOtherPlayerPlace' | 'onOtherPlayerReads'>;
+    Pick<Window['electron'], 'onOtherPlayerPlace'>;
 
 /** What opens the players of his PC: the app on Windows, and it alone. */
 function pcPlayers(): PcPlayers | null {
@@ -166,14 +153,8 @@ function pcPlayers(): PcPlayers | null {
         listOtherPlayers,
         openInOtherPlayer,
         onOtherPlayerPlace,
-        onOtherPlayerReads,
     } = window.electron ?? {};
     return platform === 'win32' && listOtherPlayers && openInOtherPlayer
-        ? {
-              listOtherPlayers,
-              openInOtherPlayer,
-              onOtherPlayerPlace,
-              onOtherPlayerReads,
-          }
+        ? { listOtherPlayers, openInOtherPlayer, onOtherPlayerPlace }
         : null;
 }
