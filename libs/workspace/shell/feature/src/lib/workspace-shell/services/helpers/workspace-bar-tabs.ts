@@ -48,6 +48,7 @@ export interface WorkspaceBarTab {
 }
 
 export interface WorkspaceBarTabsInput {
+    readonly showDashboard: boolean;
     /** The active account, also off its own pages (the route state's rail context). */
     readonly context: WorkspacePortalContext | null;
     readonly supportsDownloads: boolean;
@@ -57,12 +58,10 @@ export interface WorkspaceBarTabsInput {
      * welcome. Absent or false, the bar is the usual one.
      */
     readonly noAccount?: boolean;
-    /** False: nothing of M3U shows (`M3uPlaylistsShownService`, #3309). */
-    readonly showsM3u?: boolean;
     /**
      * The screens' order chosen in Settings ▸ Appearance (idea 4, 4-20);
-     * absent, the order of origin. A screen this bar lacks (an M3U
-     * playlist without films and series, downloads off the PC) is
+     * absent, the order of origin. A screen this bar lacks (no dashboard,
+     * an M3U playlist without films and series, downloads off the PC) is
      * skipped, the others keep their order; « Comptes » ends the bar.
      */
     readonly order?: readonly BarScreenKey[];
@@ -94,14 +93,16 @@ export function buildWorkspaceBarTabs(
     if (input.noAccount === true) {
         return buildNoAccountBarTabs(input, label);
     }
-    const tabs: WorkspaceBarTab[] = [
-        {
+    const tabs: WorkspaceBarTab[] = [];
+
+    if (input.showDashboard) {
+        tabs.push({
             key: 'home',
             label: label('HOME'),
             icon: 'home',
             path: ['/workspace/dashboard'],
-        },
-    ];
+        });
+    }
 
     const context = input.context;
     if (context) {
@@ -173,13 +174,12 @@ export function buildWorkspaceBarTabs(
 /**
  * The screens « ⋯ » always lists, after the ones the bar cannot fit:
  * « Playlists M3U » (the Sources page with its M3U filter, set by the
- * shell as the bar's tab did). None before an account (the welcome), nor
- * while M3U is hidden (#3309).
+ * shell as the bar's tab did). None before an account (the welcome).
  */
 export function buildWorkspaceMoreTabs(
     input: WorkspaceBarTabsInput
 ): WorkspaceBarTab[] {
-    if (input.noAccount === true || input.showsM3u === false) {
+    if (input.noAccount === true) {
         return [];
     }
     return [
@@ -215,12 +215,15 @@ function buildNoAccountBarTabs(
         path: [],
         disabled: true,
     });
-    const tabs: WorkspaceBarTab[] = [
-        greyed('home', 'HOME', 'home'),
+    const tabs: WorkspaceBarTab[] = [];
+    if (input.showDashboard) {
+        tabs.push(greyed('home', 'HOME', 'home'));
+    }
+    tabs.push(
         greyed('movies', 'MOVIES', 'movie'),
         greyed('series', 'SERIES', 'tv'),
-        greyed('live', 'LIVE', 'live_tv'),
-    ];
+        greyed('live', 'LIVE', 'live_tv')
+    );
     if (input.supportsDownloads) {
         tabs.push({
             key: 'downloads',

@@ -5,6 +5,31 @@ import { xtreamLiveChannel } from './xtream-live-channel.helpers';
 export const liveFormatMock = `http://localhost:${process.env['XTREAM_MOCK_PORT'] ?? '3211'}`;
 export type LiveFormatPlayer = 'html5';
 
+export async function configureLiveFormat(
+    page: Page,
+    player: LiveFormatPlayer,
+    format = 'auto'
+) {
+    await page.getByRole('link', { name: 'Open settings' }).click();
+    await page.locator('[data-test-id="settings-section-playback"]').click();
+    await page.locator('[data-test-id="select-stream-format"]').click();
+    await page.getByRole('option', { name: format, exact: true }).click();
+    // C316 b: auto is the default; choosing it saves nothing. HTML5 is the
+    // only player (3R-LECTEURS-HTML5-SEUL-F5): no choice left to click.
+    if (format !== 'auto') {
+        const save = page.getByRole('button', { name: 'Save changes' });
+        await expect(save).toBeVisible();
+        await save.click();
+        await expect(save).toBeHidden();
+    }
+    // Back from a settings page is their summary, then the page before.
+    const back = page.getByRole('button', { name: 'Back', exact: true });
+    await back.click();
+    await page.waitForURL(/\/workspace\/settings\/overview$/);
+    await back.click();
+    await page.waitForURL((url) => !url.pathname.includes('/settings'));
+}
+
 export async function addLiveFormatPortal(page: Page) {
     await openAddPlaylist(page);
     const dialog = page.getByRole('dialog');

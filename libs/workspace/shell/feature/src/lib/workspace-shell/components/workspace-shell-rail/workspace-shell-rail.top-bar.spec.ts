@@ -506,6 +506,7 @@ describe('WorkspaceShellRailComponent — the top bar', () => {
             TestBed.inject(TranslateService).instant(key) as string;
         const railTabs = (noAccount: boolean): WorkspaceBarTab[] => {
             const input: WorkspaceBarTabsInput = {
+                showDashboard: true,
                 context: { provider: 'xtreams', playlistId: 'acc-1' },
                 supportsDownloads: true,
                 noAccount,

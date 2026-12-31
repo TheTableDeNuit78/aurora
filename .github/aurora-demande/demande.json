@@ -1,79 +1,46 @@
 {
- "source": "cc89ccfa4042335ff3a86eb41e2b0bb76710f045",
+ "source": "137e8ea766305599a662d49292b91809bdff7812",
  "lots": [
   "commit",
-  "fausses-essais-ts.cjs",
-  "e2e-essais-ts.json"
+  "portal-detail-shell.bar-mark.spec.ts",
+  "avant.json"
  ],
- "base": "07173c21f011c1f5de2eff3555e450500a483d3e",
+ "base": "5f90d12a5bb915b1970a3124c9691fdfffabdea0",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-player-server-busy.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-player-network-return.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-live-start-over.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-live-playing-speed.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/xtream-favorites-availability.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  }
- ],
- "fausses": [
-  {
-   "id": "occupe-sans-ts",
-   "e2e": "apps/electron-backend-e2e/src/aurora-player-server-busy.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/settings.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "nom": "l'essai cherche encore l'adresse du compte sans « ts. »",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-player-server-busy.e2e.ts",
-    "de": 67,
-    "a": 70
-   }
+   "captures": "avant",
+   "images": [
+    "OPTION-SUSPENDRE-REQUETES-F5-avant.png",
+    "OPTION-FORMAT-DU-FLUX-F5-avant.png",
+    "OPTION-TABLEAU-DE-BORD-F5-avant.png",
+    "IDEE-M3U-CACHE-REGLAGE-F5-avant.png"
+   ]
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "captures": "avant",
+   "images": [
+    "OPTION-FORMAT-DU-FLUX-F5-TEL-avant.png",
+    "OPTION-TABLEAU-DE-BORD-F5-TEL-avant.png",
+    "IDEE-M3U-CACHE-REGLAGE-F5-TEL-avant.png"
+   ]
   }
  ],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-portal.feature.spec.ts"
+   "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.bar-mark.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "essais-ts-1",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-portal.feature.spec.ts"
-    ],
-    "tombe": "stores allowed output formats from account info",
-    "dit": "les formats dits par le compte ne sont pas notés"
-   }
-  ],
+  "fausses": [],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-live-playing-speed.e2e.ts",
-   "apps/electron-backend-e2e/src/aurora-live-start-over.e2e.ts",
-   "apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts",
-   "apps/electron-backend-e2e/src/aurora-player-network-return.e2e.ts",
-   "apps/electron-backend-e2e/src/aurora-player-server-busy.e2e.ts",
-   "apps/web-e2e/src/xtream-favorites-availability.e2e.ts"
+   "apps/electron-backend-e2e/src/settings.e2e.ts",
+   "apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts"
   ]
  }
 }

@@ -39,11 +39,7 @@ import { findMainWindow } from './electron-main-window';
 import { workerMockPort } from './e2e-mock-ports';
 import { startElectronTraceWhenAsked } from './e2e-trace';
 import { electronContentTraceWhenAsked } from './performance/e2e-content-trace';
-import {
-    openAddPlaylist,
-    openBarTab,
-    switchOnInGeneral,
-} from './workspace-bar.helpers';
+import { openAddPlaylist, openBarTab } from './workspace-bar.helpers';
 import { navigateWithinWorkspace } from './workspace-route.e2e-support';
 
 export const workspaceRoot = resolve(__dirname, '../../..');
@@ -977,10 +973,36 @@ export async function addStalkerPortal(
  * « Est-ce qu'il n'y a pas moyen juste de le désactiver? […] dans un
  * paramètre ou quoi, je vais le réactiver »): off by default in Settings →
  * General, it hides Stalker where an account is added until it is switched
- * on or a portal is already there.
+ * on or a portal is already there. Settings → General by the app's router,
+ * the switch on and saved, then back to the page the test was on.
  */
 export async function showStalkerPortals(page: Page): Promise<void> {
-    await switchOnInGeneral(page, 'show-stalker-portals-toggle');
+    const url = new URL(page.url());
+    const at = url.pathname.lastIndexOf('/workspace');
+    const back = at >= 0 ? url.pathname.slice(at) : null;
+    const settings = '/workspace/settings/general';
+    const toggle = page.locator(
+        '[data-test-id="show-stalker-portals-toggle"] [role="switch"]'
+    );
+    // Right after a launch, the router's first navigation (and its redirect)
+    // can land after this one: tried again until Settings is there.
+    for (let attempt = 1; ; attempt++) {
+        await navigateWithinWorkspace(page, settings);
+        try {
+            await toggle.waitFor({ state: 'visible', timeout: 5_000 });
+            break;
+        } catch (error) {
+            if (attempt === 3) throw error;
+        }
+    }
+    // Already on: nothing to save (the save bar only comes with a change).
+    if (!(await toggle.isChecked())) {
+        await setSwitch(toggle, true);
+        await saveSettings(page);
+    }
+    if (back && back !== settings) {
+        await navigateWithinWorkspace(page, back);
+    }
 }
 
 /**

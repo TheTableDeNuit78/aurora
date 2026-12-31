@@ -57,9 +57,11 @@ surfaces visible unless they explicitly turn them off.
 The order of the rails, the hero apart, lives on `Settings.dashboardRailOrder`
 (idea 195); without it they stand in `DASHBOARD_RAIL_DEFAULT_ORDER`.
 
-The page itself is always there: no setting hides it any more (Hugo, 30 Dec
-2026, #3332), and a « hidden » saved before is forgotten
-(`RETIRED_SETTINGS`, `settings-store.defaults.ts`).
+The global `showDashboard` flag remains a top-level `Settings` property because
+workspace startup and route guards already depend on that contract. The Settings
+UI groups `showDashboard` and the per-surface checkboxes in the Dashboard
+section. When `showDashboard` is off, the per-surface checkboxes are disabled
+because the dashboard route itself is hidden.
 
 ## Navigation
 

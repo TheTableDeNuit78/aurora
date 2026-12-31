@@ -19,11 +19,7 @@ import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { of, Subject } from 'rxjs';
-import {
-    M3uPlaylistsShownService,
-    selectAllPlaylistsMeta,
-    selectPlaylistsLoadingFlag,
-} from '@iptvnator/m3u-state';
+import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import { SourceStatusService } from '@iptvnator/portal/shared/data-access';
 import { PwaXtreamDataSource } from '@iptvnator/portal/xtream/data-access';
 import { SourceRemovalService } from '@iptvnator/playlist/shared/ui';
@@ -145,9 +141,6 @@ const M3U_ONLY = [
 ] as PlaylistMeta[];
 
 describe('WorkspaceSourcesComponent', () => {
-    // « Playlists M3U » (#3309): shown here unless a test hides it.
-    const m3uShown = signal(true);
-    beforeEach(() => m3uShown.set(true));
     let fixture: ComponentFixture<WorkspaceSourcesComponent>;
     let setSortOptions: jest.Mock;
     let factsRead: jest.Mock;
@@ -203,7 +196,6 @@ describe('WorkspaceSourcesComponent', () => {
                 provideMockStore({
                     selectors: [
                         { selector: selectAllPlaylistsMeta, value: PLAYLISTS },
-                        { selector: selectPlaylistsLoadingFlag, value: true },
                     ],
                 }),
                 // T-TEL-COMPTES-CATALOGUE: the phone asks the PC's server.
@@ -269,10 +261,6 @@ describe('WorkspaceSourcesComponent', () => {
                 {
                     provide: CATALOG_LIST_SEARCH,
                     useValue: { query: typed, input: jest.fn() },
-                },
-                {
-                    provide: M3uPlaylistsShownService,
-                    useValue: { shown: m3uShown },
                 },
                 {
                     provide: SortService,
@@ -414,24 +402,6 @@ describe('WorkspaceSourcesComponent', () => {
         // Its sort and Clean up stay.
         expect(element.querySelector('.sort-trigger')).not.toBeNull();
         expect(element.querySelector('.cleanup-trigger')).not.toBeNull();
-    });
-
-    // #3309: « Playlists M3U » kept from before, M3U hidden since — no tab
-    // leads there any more.
-    it('opens on « Comptes » when M3U is hidden, once the library is read', () => {
-        const store = TestBed.inject(MockStore);
-        store.overrideSelector(selectPlaylistsLoadingFlag, false);
-        store.refreshState();
-        const viewState = TestBed.inject(SourcesViewStateService);
-        viewState.setType('m3u');
-        m3uShown.set(false);
-        fixture.detectChanges();
-        expect(viewState.type()).toBe('m3u');
-
-        store.overrideSelector(selectPlaylistsLoadingFlag, true);
-        store.refreshState();
-        fixture.detectChanges();
-        expect(viewState.type()).toBe('all');
     });
 
     it('keeps the « Playlists M3U » title over its empty screen (T18)', async () => {

@@ -80,6 +80,42 @@ test.describe('Electron Settings', () => {
             await selectSettingsOption(page, 'select-language', 'fr');
             await saveSettings(page);
             await expect(downloadsTab).toContainText('Téléchargements');
+            // For one run only: the settings that left, the hidden M3U.
+            const picture = async (name: string, row?: string) => {
+                if (row) {
+                    const last = page.locator(row).last();
+                    await expect(last).toBeVisible({ timeout: 30_000 });
+                    await last.evaluate((e) =>
+                        e.scrollIntoView({
+                            block: 'center',
+                            behavior: 'instant',
+                        })
+                    );
+                }
+                await page.mouse.move(0, 0);
+                const { CAPTURE_DIR: dir, CAPTURE_TAG: tag } = process.env;
+                await page.screenshot({
+                    path: `${dir}/${name}-${tag}.png`,
+                    animations: 'disabled',
+                });
+            };
+            await page.setViewportSize({ width: 1600, height: 900 });
+            await picture(
+                'OPTION-SUSPENDRE-REQUETES-F5',
+                '[data-setting-id="wait-during-games"]'
+            );
+            await openSettingsSection(page, 'playback');
+            await picture('OPTION-FORMAT-DU-FLUX-F5', '.settings-section');
+            await openSettingsSection(page, 'dashboard');
+            await picture(
+                'OPTION-TABLEAU-DE-BORD-F5',
+                '[data-setting-id="dashboard-hero"]'
+            );
+            await goToDashboard(page);
+            await picture(
+                'IDEE-M3U-CACHE-REGLAGE-F5',
+                '[data-test-id="welcome-account"]'
+            );
             // The base still names the renderer's directory, deep in a route.
             expect(await page.evaluate(() => document.baseURI)).toMatch(
                 /\/dist\/apps\/web\/$/
@@ -176,8 +212,8 @@ test.describe('Electron Settings', () => {
             await setSwitch(sharedControlsCheckbox, false);
             await selectSettingsOption(
                 firstLaunch.mainWindow,
-                'select-film-picture-format',
-                'picture-format-cover'
+                'select-stream-format',
+                'ts'
             );
             await openSettingsSection(firstLaunch.mainWindow, 'epg');
             await firstLaunch.mainWindow
@@ -238,10 +274,8 @@ test.describe('Electron Settings', () => {
                     .locator('[role="switch"]')
             ).not.toBeChecked();
             await expect(
-                secondLaunch.mainWindow.getByTestId(
-                    'select-film-picture-format'
-                )
-            ).toContainText('Remplie');
+                secondLaunch.mainWindow.getByTestId('select-stream-format')
+            ).toContainText('ts');
             // MPV and VLC are gone: no « now playing footer » switch (nor its
             // « Desktop » section) is left to save.
             await expect(
@@ -516,11 +550,7 @@ test.describe('Electron Settings', () => {
             // longer offered (offeredAppLanguages keeps the default and the
             // languages already seen).
             await openSettingsSection(page, 'playback');
-            await selectSettingsOption(
-                page,
-                'select-film-picture-format',
-                'picture-format-cover'
-            );
+            await selectSettingsOption(page, 'select-stream-format', 'ts');
             await expect(
                 page.getByTestId('settings-unsaved-bar')
             ).toBeVisible();
@@ -568,14 +598,82 @@ test.describe('Electron Settings', () => {
             await openSettings(lastLaunch.mainWindow);
             await openSettingsSection(lastLaunch.mainWindow, 'playback');
             await expect(
-                lastLaunch.mainWindow.getByTestId('select-film-picture-format')
-            ).toContainText('Remplie');
+                lastLaunch.mainWindow.getByTestId('select-stream-format')
+            ).toContainText('ts');
         } finally {
             await closeElectronApp(lastLaunch);
         }
     });
 
-    test('@settings @dashboard @electron hides an individually disabled dashboard rail, and puts the rails in the order he chose', async ({
+    test('@settings @electron starts on sources when dashboard is disabled', async ({
+        dataDir,
+    }) => {
+        const firstLaunch = await launchElectronApp(dataDir);
+
+        try {
+            await openSettings(firstLaunch.mainWindow);
+            await openSettingsSection(firstLaunch.mainWindow, 'dashboard');
+            await firstLaunch.mainWindow
+                .locator(
+                    'mat-slide-toggle[formcontrolname="showDashboard"] [role="switch"]'
+                )
+                .click();
+            for (const toggleId of [
+                'toggle-dashboard-hero',
+                'toggle-dashboard-rail-continue-watching',
+                'toggle-dashboard-rail-live-favorites',
+                'toggle-dashboard-rail-recently-watched-live',
+                'toggle-dashboard-rail-favorite-movies-and-series',
+                'toggle-dashboard-rail-xtream-recently-added',
+                'toggle-dashboard-rail-tmdb-trending',
+                'toggle-dashboard-rail-tmdb-recommendations',
+            ]) {
+                await expect(
+                    firstLaunch.mainWindow
+                        .getByTestId(toggleId)
+                        .locator('[role="switch"]')
+                ).toBeDisabled();
+            }
+            // No « Recently used sources » switch: that rail never shows on
+            // the Home page (Hugo, 17 Nov 2026 at 21:13).
+            await expect(
+                firstLaunch.mainWindow.getByTestId(
+                    'toggle-dashboard-rail-recent-sources'
+                )
+            ).toHaveCount(0);
+            await saveSettings(firstLaunch.mainWindow);
+        } finally {
+            await closeElectronApp(firstLaunch);
+        }
+
+        const secondLaunch = await launchElectronApp(dataDir);
+
+        try {
+            await secondLaunch.mainWindow.waitForURL(/\/workspace\/sources$/);
+            await expect(
+                secondLaunch.mainWindow.getByRole('link', {
+                    name: 'Dashboard',
+                    exact: true,
+                })
+            ).toHaveCount(0);
+            // The bar has no Home tab, and none of its tabs leads there.
+            await expect(
+                secondLaunch.mainWindow.getByTestId('bar-tab-home')
+            ).toHaveCount(0);
+            await expect(
+                secondLaunch.mainWindow.locator(
+                    'nav.rail-scroller a[href$="/workspace/dashboard"]'
+                )
+            ).toHaveCount(0);
+            await expect(
+                secondLaunch.mainWindow.locator('nav.rail-scroller a.bar-tab')
+            ).not.toHaveCount(0);
+        } finally {
+            await closeElectronApp(secondLaunch);
+        }
+    });
+
+    test('@settings @dashboard @electron hides an individually disabled dashboard rail while dashboard remains enabled, and puts the rails in the order he chose', async ({
         dataDir,
         request,
     }) => {
@@ -644,13 +742,6 @@ test.describe('Electron Settings', () => {
 
             await openSettings(page);
             await openSettingsSection(page, 'dashboard');
-            // Home is always there, and no « Recently used sources » switch:
-            // that rail never shows on it (Hugo, 17 Nov 2026 at 21:13).
-            for (const gone of [
-                'toggle-show-dashboard',
-                'toggle-dashboard-rail-recent-sources',
-            ])
-                await expect(page.getByTestId(gone)).toHaveCount(0);
             const lines = page.getByTestId('dashboard-rail-order-item');
             await expect(lines).toHaveCount(8);
             for (let place = 4; place >= 0; place--) {
@@ -680,6 +771,11 @@ test.describe('Electron Settings', () => {
                 .filter({ hasText: 'Dashboard' })
                 .first()
                 .click();
+            await expect(
+                app.mainWindow
+                    .getByTestId('toggle-show-dashboard')
+                    .locator('[role="switch"]')
+            ).toBeChecked();
             await setSwitch(
                 app.mainWindow
                     .getByTestId('toggle-dashboard-rail-xtream-recently-added')

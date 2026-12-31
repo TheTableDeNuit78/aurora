@@ -19,6 +19,9 @@ export const MINI_FLOAT_KEPT_WIDTH = 'MINI_FLOAT_KEPT_WIDTH';
  */
 export const STARTUP_WINDOW_MODE = 'STARTUP_WINDOW_MODE';
 
+/** Desktop portal request cooldown; absent means enabled. */
+export const PORTAL_CONNECTIVITY_GUARD = 'PORTAL_CONNECTIVITY_GUARD';
+
 /** Idea 148: downloads and updates wait while he plays; absent means on. */
 export const WAIT_DURING_GAMES = 'WAIT_DURING_GAMES';
 
@@ -88,6 +91,7 @@ export type StoreType = {
     [WINDOW_BOUNDS]: Electron.Rectangle;
     [MINI_FLOAT_KEPT_WIDTH]: number;
     [STARTUP_WINDOW_MODE]: StartupWindowMode;
+    [PORTAL_CONNECTIVITY_GUARD]: boolean;
     [WAIT_DURING_GAMES]: boolean;
     [FRENCH_CONTENT_ONLY]: boolean;
     [NATIVE_THEME_MODE]: NativeThemeMode;

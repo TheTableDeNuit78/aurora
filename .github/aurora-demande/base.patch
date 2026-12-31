@@ -1,95 +1,100 @@
-diff --git a/apps/electron-backend-e2e/src/aurora-live-playing-speed.e2e.ts b/apps/electron-backend-e2e/src/aurora-live-playing-speed.e2e.ts
-index b5f66413c..87ff84b8f 100644
---- a/apps/electron-backend-e2e/src/aurora-live-playing-speed.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-live-playing-speed.e2e.ts
-@@ -96,7 +96,7 @@ async function startPlayablePortal() {
-                 hostname: upstream.hostname,
-                 method: request.method,
-                 path: (request.url ?? '/').replace(
--                    '/ts.user1/pass1/',
-+                    '/user1/pass1/',
-                     '/debut/debut/'
-                 ),
-                 port: upstream.port,
-diff --git a/apps/electron-backend-e2e/src/aurora-live-start-over.e2e.ts b/apps/electron-backend-e2e/src/aurora-live-start-over.e2e.ts
-index 4279f47a4..183d6a0fb 100644
---- a/apps/electron-backend-e2e/src/aurora-live-start-over.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-live-start-over.e2e.ts
-@@ -223,7 +223,7 @@ test.describe('Aurora: Direct replays the programme on air (idea 17)', () => {
-                     ),
-                 });
-                 const archive = page.waitForRequest((sent) =>
--                    sent.url().includes('/timeshift/ts.debut/debut/')
-+                    sent.url().includes('/timeshift/debut/debut/')
-                 );
-                 await guideStartOver.click();
-                 await archive;
-@@ -297,7 +297,7 @@ test.describe('Aurora: Direct replays the programme on air (idea 17)', () => {
-                 // It replays out of the archive; the button goes, the focus
-                 // stays in the sheet, on « Fermer le guide ».
-                 const archive = page.waitForRequest((sent) =>
--                    sent.url().includes('/timeshift/ts.debut/debut/')
-+                    sent.url().includes('/timeshift/debut/debut/')
-                 );
-                 await guideStartOver.click();
-                 await archive;
-diff --git a/apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts b/apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts
-index 3ea317e56..747078583 100644
---- a/apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts
-@@ -148,7 +148,7 @@ test.describe('Aurora: a channel sent twice under one name (idea 3)', () => {
-             const streams: { id: string; status: number }[] = [];
-             page.on('response', (response) => {
-                 const path = new URL(response.url()).pathname;
--                if (path.startsWith('/live/ts.jumelles/jumelles/'))
-+                if (path.startsWith('/live/jumelles/jumelles/'))
-                     streams.push({
-                         id: path.split('/').pop()?.split('.')[0] ?? '',
-                         status: response.status(),
-diff --git a/apps/electron-backend-e2e/src/aurora-player-network-return.e2e.ts b/apps/electron-backend-e2e/src/aurora-player-network-return.e2e.ts
-index 326746fcf..4062e4b3c 100644
---- a/apps/electron-backend-e2e/src/aurora-player-network-return.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-player-network-return.e2e.ts
-@@ -42,7 +42,7 @@ test.describe('Aurora: the network that comes back restarts playback (idea 37)',
-         const page = app.mainWindow;
-         const streamRequests: string[] = [];
-         page.on('request', (sent) => {
--            if (new URL(sent.url()).pathname.startsWith('/live/ts.debut/'))
-+            if (new URL(sent.url()).pathname.startsWith('/live/debut/'))
-                 streamRequests.push(sent.url());
-         });
-         try {
-diff --git a/apps/electron-backend-e2e/src/aurora-player-server-busy.e2e.ts b/apps/electron-backend-e2e/src/aurora-player-server-busy.e2e.ts
-index 3182afaaa..5347eef8f 100644
---- a/apps/electron-backend-e2e/src/aurora-player-server-busy.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-player-server-busy.e2e.ts
-@@ -33,7 +33,7 @@ test.describe('Aurora: the player names a busy server (idea 11)', () => {
-         const page = app.mainWindow;
-         const refused: number[] = [];
-         page.on('response', (response) => {
--            if (new URL(response.url()).pathname.startsWith('/live/ts.occupe/'))
-+            if (new URL(response.url()).pathname.startsWith('/live/occupe/'))
-                 refused.push(response.status());
-         });
-         try {
-diff --git a/apps/web-e2e/src/xtream-favorites-availability.e2e.ts b/apps/web-e2e/src/xtream-favorites-availability.e2e.ts
-index 21e2def5f..641e00466 100644
---- a/apps/web-e2e/src/xtream-favorites-availability.e2e.ts
-+++ b/apps/web-e2e/src/xtream-favorites-availability.e2e.ts
-@@ -901,16 +901,6 @@ test('@xtream @collections cold shared live playback records the selected favori
-         .pop();
-     if (!rawId) throw new Error('Missing playlist ID');
-     const id = decodeURIComponent(rawId);
--    // Favoris reads there the formats the account said: left before it said
--    // them, the channel would be asked as a list, which this account refuses.
--    await expect
--        .poll(() =>
--            page.evaluate(
--                (id) => localStorage.getItem(`xtream-live-formats:v1:${id}`),
--                id
--            )
--        )
--        .toContain('["ts"]');
-     await page.goto('/workspace/global-favorites');
-     await page.evaluate((id) => {
-         const played = {
+diff --git a/apps/electron-backend-e2e/src/settings.e2e.ts b/apps/electron-backend-e2e/src/settings.e2e.ts
+index f09178f4c..77f2fbd17 100644
+--- a/apps/electron-backend-e2e/src/settings.e2e.ts
++++ b/apps/electron-backend-e2e/src/settings.e2e.ts
+@@ -80,42 +80,6 @@ test.describe('Electron Settings', () => {
+             await selectSettingsOption(page, 'select-language', 'fr');
+             await saveSettings(page);
+             await expect(downloadsTab).toContainText('Téléchargements');
+-            // For one run only: the settings that left, the hidden M3U.
+-            const picture = async (name: string, row?: string) => {
+-                if (row) {
+-                    const last = page.locator(row).last();
+-                    await expect(last).toBeVisible({ timeout: 30_000 });
+-                    await last.evaluate((e) =>
+-                        e.scrollIntoView({
+-                            block: 'center',
+-                            behavior: 'instant',
+-                        })
+-                    );
+-                }
+-                await page.mouse.move(0, 0);
+-                const { CAPTURE_DIR: dir, CAPTURE_TAG: tag } = process.env;
+-                await page.screenshot({
+-                    path: `${dir}/${name}-${tag}.png`,
+-                    animations: 'disabled',
+-                });
+-            };
+-            await page.setViewportSize({ width: 1600, height: 900 });
+-            await picture(
+-                'OPTION-SUSPENDRE-REQUETES-F5',
+-                '[data-setting-id="wait-during-games"]'
+-            );
+-            await openSettingsSection(page, 'playback');
+-            await picture('OPTION-FORMAT-DU-FLUX-F5', '.settings-section');
+-            await openSettingsSection(page, 'dashboard');
+-            await picture(
+-                'OPTION-TABLEAU-DE-BORD-F5',
+-                '[data-setting-id="dashboard-hero"]'
+-            );
+-            await goToDashboard(page);
+-            await picture(
+-                'IDEE-M3U-CACHE-REGLAGE-F5',
+-                '[data-test-id="welcome-account"]'
+-            );
+             // The base still names the renderer's directory, deep in a route.
+             expect(await page.evaluate(() => document.baseURI)).toMatch(
+                 /\/dist\/apps\/web\/$/
+diff --git a/apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts b/apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts
+index c4bd35568..c686e29a0 100644
+--- a/apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts
+@@ -62,48 +62,6 @@ test.describe('@telephone la Bienvenue au téléphone tenu debout', () => {
+     );
+     test.use({ viewport: TELEPHONE, hasTouch: true, isMobile: true });
+ 
+-    // For one run only: the settings that left, the hidden M3U, in the app.
+-    for (const [name, address, row] of [
+-        [
+-            'OPTION-FORMAT-DU-FLUX-F5-TEL',
+-            '/workspace/settings/playback',
+-            '.settings-section',
+-        ],
+-        [
+-            'OPTION-TABLEAU-DE-BORD-F5-TEL',
+-            '/workspace/settings/dashboard',
+-            '[data-setting-id="dashboard-hero"]',
+-        ],
+-        [
+-            'IDEE-M3U-CACHE-REGLAGE-F5-TEL',
+-            '/workspace/dashboard',
+-            '[data-test-id="welcome-account"]',
+-        ],
+-    ]) {
+-        test(`capture : ${name}`, async ({ page }) => {
+-            await page.route(/^https:\/\//, (route) => route.abort());
+-            await page.addInitScript(() => {
+-                localStorage.setItem('iptvnator:preferred-language', 'fr');
+-                Object.assign(window, {
+-                    AuroraPhone: { tell: () => undefined },
+-                });
+-            });
+-            await page.goto(address);
+-            const last = page.locator(row).last();
+-            await expect(last).toBeVisible({ timeout: 30_000 });
+-            if (row === '.settings-section') {
+-                await last.evaluate((e) =>
+-                    e.scrollIntoView({ block: 'center', behavior: 'instant' })
+-                );
+-            }
+-            const { CAPTURE_DIR: dir, CAPTURE_TAG: tag } = process.env;
+-            await page.screenshot({
+-                path: `${dir}/${name}-${tag}.png`,
+-                animations: 'disabled',
+-            });
+-        });
+-    }
+-
+     test('la Bienvenue : la marge et le titre, Xtream, le bas de la page, M3U, puis « Portails Stalker » allumé', async ({
+         page,
+     }) => {

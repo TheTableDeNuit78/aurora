@@ -59,6 +59,7 @@ export class WebPlayerLiveAutoFormat {
     private readonly intent = computed(() => {
         void this.deps.intent();
         void this.deps.player();
+        void this.deps.autoEnabled();
         return Symbol();
     });
     // On its own, so that a metadata refresh leaves the running TS alone.
@@ -112,6 +113,7 @@ export class WebPlayerLiveAutoFormat {
             sessionKey: Signal<string>;
             player: Signal<VideoPlayer>;
             intent: () => unknown;
+            autoEnabled: () => boolean;
             injector: Injector;
         }
     ) {}
@@ -161,11 +163,12 @@ export class WebPlayerLiveAutoFormat {
         return this.remount(true, [...tried, ts], !black);
     }
 
-    /** The TS of the channel, when it may be read. */
+    /** The TS of the channel, when « Auto » may read it. */
     private readable(): string | null {
         const source = this.deps.playback();
         const ts = source?.liveAutoTsUrl;
         return ts &&
+            this.deps.autoEnabled() &&
             this.deps.sessionKey() &&
             source?.isLive === true &&
             !source.contentInfo &&

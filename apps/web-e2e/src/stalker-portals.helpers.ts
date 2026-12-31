@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
+import { setSwitch } from './e2e-helpers';
 import { expect } from './fixtures';
-import { openAddPlaylist, switchOnInGeneral } from './workspace-bar.helpers';
+import { openAddPlaylist } from './workspace-bar.helpers';
 
 /**
  * « Stalker portals » (C546 D, 3R-STALKER-REGLAGE-D-F1 — Hugo, 14 Dec 2026:
@@ -14,9 +15,45 @@ import { openAddPlaylist, switchOnInGeneral } from './workspace-bar.helpers';
 /** The add dialog's « Stalker portal » method, in English or French. */
 export const STALKER_METHOD = /^\s*Stalker( portal)?\s*$/i;
 
-/** « Stalker portals » switched on in Settings → General, then back. */
+/**
+ * Settings → General, « Stalker portals » switched on and saved, then back to
+ * the page the test was on. Both moves go through the app's router (the
+ * popstate it hears): nothing reloads, and a phone's bar, where Settings is
+ * not a tab, is never needed.
+ */
 export async function showStalkerPortals(page: Page): Promise<void> {
-    await switchOnInGeneral(page, 'show-stalker-portals-toggle');
+    const back = new URL(page.url());
+    const settings = '/workspace/settings/general';
+    const goTo = (path: string) =>
+        page.evaluate((target) => {
+            window.history.pushState(null, '', target);
+            window.dispatchEvent(new PopStateEvent('popstate'));
+        }, path);
+    const toggle = page.locator(
+        '[data-test-id="show-stalker-portals-toggle"] [role="switch"]'
+    );
+    // Right after a page load, the router's first navigation (and its
+    // redirect) can land after this one: tried again until Settings is there.
+    for (let attempt = 1; ; attempt++) {
+        await goTo(settings);
+        try {
+            await toggle.waitFor({ state: 'visible', timeout: 5_000 });
+            break;
+        } catch (error) {
+            if (attempt === 3) throw error;
+        }
+    }
+    // Already on: nothing to save (the save bar only comes with a change).
+    if (!(await toggle.isChecked())) {
+        await setSwitch(toggle, true);
+        const save = page.locator('[data-test-id="save-settings"]');
+        // A native submit Angular cancels: no navigation to wait for.
+        await save.click({ noWaitAfter: true });
+        await expect(save).toBeHidden();
+    }
+    // Back where the test was; the app may still redirect from there.
+    await goTo(`${back.pathname}${back.search}`);
+    await page.waitForURL((url) => url.pathname !== settings);
 }
 
 /**

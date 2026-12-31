@@ -3,11 +3,6 @@ import { pictureForCase } from './case-picture.helpers';
 import { setSwitch } from './e2e-helpers';
 import { expect, test } from './fixtures';
 import { showStalkerPortals, STALKER_METHOD } from './stalker-portals.helpers';
-import {
-    closeBarMore,
-    openBarMore,
-    showM3uPlaylists,
-} from './workspace-bar.helpers';
 
 /**
  * « Portails Stalker » (C546 D, 3R-STALKER-REGLAGE-D-F1 — Hugo, 14 Dec 2026
@@ -18,9 +13,6 @@ import {
  * dialog's pill — until the row in Settings → General switches it on (or a
  * portal is already there: jest, `portal-account-playlist.utils.spec.ts`).
  * The backup's « remove all » counts portals only when there are some.
- * « Playlists M3U » the same (Hugo, 30 Dec 2026, #3309: « cache les trucs M3U
- * et le reactiver dans les reglages et tout s'affiche »): the Welcome's two
- * kinds, the dialog's three methods, « ⋯ »; a playlist there is never hidden.
  *
  * The screens are captured before each check (the old code's « before »
  * shots come from the same steps): checks of what is hidden are soft, so a
@@ -31,15 +23,7 @@ test.use({ serviceWorkers: 'block', testIdAttribute: 'data-test-id' });
 
 const PC = { width: 1280, height: 800 };
 const TELEPHONE = { width: 390, height: 844 };
-/** The settings that hide a kind of account, both off by default. */
-const HIDDEN_KINDS = [
-    { id: 'show-stalker-portals', search: 'stalker', title: 'Stalker portals' },
-    { id: 'show-m3u-playlists', search: 'm3u', title: 'M3U playlists' },
-] as const;
-type HiddenKind = (typeof HIDDEN_KINDS)[number]['id'];
-
-const toggleOf = (page: Page, id: HiddenKind) =>
-    page.locator(`[data-test-id="${id}-toggle"] [role="switch"]`);
+const TOGGLE = '[data-test-id="show-stalker-portals-toggle"] [role="switch"]';
 
 async function shoot(page: Page, testInfo: TestInfo, name: string) {
     await page.screenshot({
@@ -75,15 +59,6 @@ async function openFromWelcome(page: Page, touch = false): Promise<Locator> {
 async function closeDialog(page: Page, dialog: Locator): Promise<void> {
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
-}
-
-/** Settings → General, the switch off and saved. */
-async function switchOff(page: Page, id: HiddenKind): Promise<void> {
-    await page.goto('/workspace/settings/general');
-    await setSwitch(toggleOf(page, id), false);
-    const save = page.getByTestId('save-settings');
-    await save.click({ noWaitAfter: true });
-    await expect(save).toBeHidden();
 }
 
 /**
@@ -145,64 +120,21 @@ async function addTextPlaylist(page: Page): Promise<void> {
 }
 
 test.describe('@stalker « Portails Stalker » (C546 D)', () => {
-    test('au PC, éteints : Stalker et M3U cachés partout où l’on ajoute, leurs lignes dans Général ; allumés : les genres, puis le lien qui ouvre Stalker, six façons, gardé au rechargement ; éteints à nouveau : la sauvegarde ne compte pas Stalker, une liste déjà là garde « ⋯ »', async ({
+    test('au PC, éteint : Stalker caché partout où l’on ajoute, sa ligne dans Général ; allumé : le lien de l’accueil ouvre Stalker, six façons, et il tient au rechargement ; éteint à nouveau : la sauvegarde ne le compte pas', async ({
         page,
     }, testInfo) => {
         test.setTimeout(120_000);
         await page.setViewportSize(PC);
         await welcome(page);
 
-        await test.step('éteints : à l’accueil, ni lien Stalker ni genres, Xtream seul', async () => {
+        await test.step('éteint : ni lien à l’accueil, ni façon dans la fenêtre', async () => {
+            // The Welcome: no Stalker link under the kinds.
             await shoot(page, testInfo, 'stalker-accueil-pc.png');
-            await pictureForCase(page, 'IDEE-M3U-CACHE-REGLAGE-F5');
-            for (const hidden of [
-                'welcome-stalker',
-                'welcome-kind-m3u',
-                'welcome-kind-xtream',
-            ]) {
-                await expect.soft(page.getByTestId(hidden)).toHaveCount(0);
-            }
-            await expect.soft(page.getByTestId('welcome-server')).toBeVisible();
-        });
+            await expect
+                .soft(page.getByTestId('welcome-stalker'))
+                .toHaveCount(0);
 
-        for (const { id, search: words, title } of HIDDEN_KINDS) {
-            await test.step(`éteint : la ligne « ${title} » dans Général, et la recherche y mène`, async () => {
-                // Settings → General: the row, after « Channels », switched off.
-                await page.goto('/workspace/settings/general');
-                await expect(
-                    page.locator('[data-setting-id]').first()
-                ).toBeVisible({ timeout: 15_000 });
-                const row = page.locator(`[data-setting-id="${id}"]`);
-                // The old code has no row: the page is shot as it is.
-                if ((await row.count()) > 0) await row.scrollIntoViewIfNeeded();
-                await shoot(page, testInfo, `${id}-general-pc.png`);
-                await expect(row).toBeVisible();
-                await expect(row.locator('h4')).toHaveText(title);
-                await expect(toggleOf(page, id)).toHaveAttribute(
-                    'aria-checked',
-                    'false'
-                );
-                await expect(
-                    page.getByTestId('account-kinds-setting')
-                ).toContainText('Account types');
-
-                // Settings search finds it from another section, and leads to it.
-                await page.goto('/workspace/settings/playback');
-                await page.getByTestId('settings-page-search').fill(words);
-                const result = page.getByTestId(`settings-search-result-${id}`);
-                await expect(result).toBeVisible();
-                await result.click();
-                await expect(page).toHaveURL(/\/workspace\/settings\/general$/);
-                await expect(row).toBeFocused();
-                await expect(row).toHaveClass(/setting-item--revealed/);
-            });
-        }
-
-        await test.step('M3U allumé : les deux genres, la fenêtre à cinq façons, aucune Stalker', async () => {
-            await welcome(page);
-            await showM3uPlaylists(page);
-            await expect(page.getByTestId('welcome-kind-m3u')).toBeVisible();
-
+            // The dialog: five methods, none of them Stalker.
             const dialog = await openFromWelcome(page);
             await shoot(page, testInfo, 'stalker-dialogue-pc.png');
             await expect
@@ -213,7 +145,45 @@ test.describe('@stalker « Portails Stalker » (C546 D)', () => {
             await closeDialog(page, dialog);
         });
 
-        await test.step('Stalker allumé : le lien ouvre Stalker, six façons, gardé au rechargement', async () => {
+        await test.step('éteint : sa ligne dans Général, et la recherche y mène', async () => {
+            // Settings → General: the row, after « Channels », switched off.
+            await page.goto('/workspace/settings/general');
+            await expect(page.locator('[data-setting-id]').first()).toBeVisible(
+                {
+                    timeout: 15_000,
+                }
+            );
+            const row = page.locator(
+                '[data-setting-id="show-stalker-portals"]'
+            );
+            // The old code has no row: the page is shot as it is.
+            if ((await row.count()) > 0) await row.scrollIntoViewIfNeeded();
+            await shoot(page, testInfo, 'stalker-general-pc.png');
+            await expect(row).toBeVisible();
+            await expect(row.locator('h4')).toHaveText('Stalker portals');
+            await expect(page.locator(TOGGLE)).toHaveAttribute(
+                'aria-checked',
+                'false'
+            );
+            await expect(
+                page.getByTestId('account-kinds-setting')
+            ).toContainText('Account types');
+
+            // Settings search finds it from another section, and leads to it.
+            await page.goto('/workspace/settings/playback');
+            const search = page.getByTestId('settings-page-search');
+            await search.fill('stalker');
+            const result = page.getByTestId(
+                'settings-search-result-show-stalker-portals'
+            );
+            await expect(result).toBeVisible();
+            await result.click();
+            await expect(page).toHaveURL(/\/workspace\/settings\/general$/);
+            await expect(row).toBeFocused();
+            await expect(row).toHaveClass(/setting-item--revealed/);
+        });
+
+        await test.step('allumé : le lien ouvre Stalker, six façons, gardé au rechargement', async () => {
             await welcome(page);
             await showStalkerPortals(page);
 
@@ -230,8 +200,12 @@ test.describe('@stalker « Portails Stalker » (C546 D)', () => {
             await closeDialog(page, dialog);
         });
 
-        await test.step('éteints à nouveau : Stalker caché, et la sauvegarde ne le compte pas ; la liste déjà là garde « ⋯ »', async () => {
-            await switchOff(page, 'show-stalker-portals');
+        await test.step('éteint à nouveau : caché, et la sauvegarde ne le compte pas', async () => {
+            await page.goto('/workspace/settings/general');
+            await setSwitch(page.locator(TOGGLE), false);
+            const save = page.getByTestId('save-settings');
+            await save.click({ noWaitAfter: true });
+            await expect(save).toBeHidden();
             await page.goto('/workspace/dashboard');
             await expect(page.getByTestId('welcome-account')).toBeVisible({
                 timeout: 30_000,
@@ -241,13 +215,6 @@ test.describe('@stalker « Portails Stalker » (C546 D)', () => {
             // Settings → Backup, with an M3U list and no portal: « remove all »
             // counts M3U and Xtream only.
             await addTextPlaylist(page);
-
-            // M3U off with that list there: nothing of it hides (#3309).
-            await switchOff(page, 'show-m3u-playlists');
-            await openBarMore(page);
-            await expect(page.getByTestId('rail-more-tab-m3u')).toBeVisible();
-            await closeBarMore(page);
-
             await page.goto('/workspace/settings/backup');
             const removeAll = page.locator(
                 '[data-setting-id="remove-all-playlists"]'
@@ -292,8 +259,6 @@ test.describe('@telephone @stalker « Portails Stalker » au téléphone', () =>
         await welcome(page);
         await expect.soft(page.getByTestId('welcome-stalker')).toHaveCount(0);
 
-        // Its two kinds show with « M3U playlists » (#3309).
-        await showM3uPlaylists(page);
         let dialog = await openFromWelcome(page, true);
         await shoot(page, testInfo, 'stalker-dialogue-telephone.png');
         await expect.soft(dialog.getByRole('radio')).toHaveCount(5);

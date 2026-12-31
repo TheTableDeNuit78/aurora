@@ -20,7 +20,10 @@ import {
 } from './electron-test-fixtures';
 import { reloadFromMainProcess } from './renderer-reload.support';
 import { enterAccount } from './support/open-active-account';
-import { liveChannels } from './xtream-live-format.fixture';
+import {
+    configureLiveFormat,
+    liveChannels,
+} from './xtream-live-format.fixture';
 
 // The phone server's fixed port: never two such e2e at once (e2e-locks.ts).
 test.describe.configure({ lock: HOSTED_SERVER_PORT_LOCK });
@@ -60,6 +63,7 @@ test('@compte-plein @electron the place Hugo’s phone just let go is his: no «
     const origin = `http://127.0.0.1:${HOSTED_SERVER_PORT}`;
     try {
         const page = app.mainWindow;
+        await configureLiveFormat(page, 'html5');
         await addXtreamPortal(page, ONE_PLACE);
         await waitForXtreamWorkspaceReady(page);
 

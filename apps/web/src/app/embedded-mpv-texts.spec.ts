@@ -11,8 +11,9 @@ import { join, resolve } from 'node:path';
  * 3R-LECTEURS-TEXTES-MPV-RESTANTS-F4: the last texts that still named MPV or
  * VLC. The keyboard shortcuts drive the HTML5 player
  * (html-video-player.component.html mounts its controls, whose
- * ControlsShortcuts read the keys), so their labels stay, without « MPV ».
- * EMBEDDED_MPV.PLAYER.NOT_AVAILABLE was read by no code, and XTREAM.RESUME_TOOLTIP was the resume hint of an
+ * ControlsShortcuts read the keys), so their labels stay, without « MPV » —
+ * and so does the stream-format help. EMBEDDED_MPV.PLAYER.NOT_AVAILABLE was
+ * read by no code, and XTREAM.RESUME_TOOLTIP was the resume hint of an
  * outside player (start over through « ⋯ »): only RESUME_TOOLTIP_INLINE is
  * read (vod-details-hero.presenter.ts).
  */
@@ -66,6 +67,8 @@ const LEFT_WITH_IT = [
     'EMBEDDED_MPV.PLAYER.NOT_AVAILABLE',
 ];
 
+const NAMES_A_PLAYER_THAT_LEFT = /\b(MPV|VLC)\b/i;
+
 describe('the embedded MPV texts (3R-LECTEURS-MPV-CLES-I18N)', () => {
     const fr = read('fr');
     const en = read('en');
@@ -117,6 +120,14 @@ describe('the embedded MPV texts (3R-LECTEURS-MPV-CLES-I18N)', () => {
         expect(at(fr, 'EMBEDDED_MPV.PLAYER.RESTART_FROM_START')).toBe(
             'Recommencer à 0:00'
         );
+    });
+
+    it('names MPV or VLC in no stream-format help (3R-LECTEURS-TEXTES-MPV-RESTANTS-F4)', () => {
+        for (const texts of [fr, en]) {
+            const help = at(texts, 'SETTINGS.STREAM_FORMAT_DESCRIPTION');
+            expect(typeof help).toBe('string');
+            expect(String(help)).not.toMatch(NAMES_A_PLAYER_THAT_LEFT);
+        }
     });
 
     it('keeps only the resume hint of the app player (3R-LECTEURS-TEXTES-MPV-RESTANTS-F4)', () => {

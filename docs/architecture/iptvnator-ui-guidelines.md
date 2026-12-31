@@ -1844,9 +1844,7 @@ the source with Enter, and deletes and undoes a source keyboard-only.
 
 Both tabs open `workspace-sources.component`. « Comptes » is the account's
 poster; « Playlists M3U », and « Comptes » without an account, the cards of
-`app-source-row`, two by row. « Playlists M3U » is there only while M3U shows
-(`m3u-playlist-module.md`, « Hidden Until Switched On »); hidden, the page never
-opens on it. IPTVnator's own « Sources » —
+`app-source-row`, two by row. IPTVnator's own « Sources » —
 every source counted, with a column of type and status filters — left with
 C577 B (19 Dec 2026), and with it the row's regular look, its provider tile
 (`app-source-tile`) and its actions on hover: the card is the only look. The

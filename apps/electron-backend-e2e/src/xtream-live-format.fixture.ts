@@ -28,14 +28,30 @@ export async function choosePlayer(page: Page): Promise<void> {
 export const liveFormatMock = xtreamMockServer;
 export type LiveFormatPlayer = 'html5';
 
-/**
- * The same account of the mock, giving its channels in `.ts` alone
- * (`ts-only-accounts.ts`): one plays at once, no list asked first.
- */
-export const tsOnly = <T extends { username: string }>(account: T): T => ({
-    ...account,
-    username: `ts.${account.username}`,
-});
+export async function configureLiveFormat(
+    page: Page,
+    player: LiveFormatPlayer,
+    format = 'auto'
+) {
+    await page.getByRole('link', { name: 'Open settings' }).click();
+    await page.locator('[data-test-id="settings-section-playback"]').click();
+    await page.locator('[data-test-id="select-stream-format"]').click();
+    await page.getByRole('option', { name: format, exact: true }).click();
+    // C316 b: auto is the default; choosing it saves nothing. HTML5 is the
+    // only player (3R-LECTEURS-HTML5-SEUL-F5): no choice left to click.
+    if (format !== 'auto') {
+        const save = page.getByRole('button', { name: 'Save changes' });
+        await expect(save).toBeVisible();
+        await save.click();
+        await expect(save).toBeHidden();
+    }
+    // Back from a settings page is their summary, then the page before.
+    const back = page.getByRole('button', { name: 'Back', exact: true });
+    await back.click();
+    await page.waitForURL(/\/workspace\/settings\/overview$/);
+    await back.click();
+    await page.waitForURL((url) => !url.href.includes('/workspace/settings'));
+}
 
 /** What no list plays of a channel, as broadcasts carry it. */
 const UNREAD = {

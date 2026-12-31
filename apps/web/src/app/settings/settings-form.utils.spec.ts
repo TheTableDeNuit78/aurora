@@ -15,6 +15,16 @@ import {
 describe('settings form utils — strip country prefix', () => {
     const formBuilder = new FormBuilder();
 
+    it('defaults portal request pauses on and preserves an explicit opt-out', () => {
+        const form = createSettingsForm(new FormBuilder(), true);
+        expect(form.get('portalConnectivityGuard')?.value).toBe(true);
+        form.patchValue({ portalConnectivityGuard: false });
+        expect(
+            createSettingsFromFormValue(form, {} as Settings)
+                .portalConnectivityGuard
+        ).toBe(false);
+    });
+
     // Idea 148, « Pendant un jeu, Aurora se fait oublier ».
     it('defaults the wait during games on and preserves an explicit opt-out', () => {
         const form = createSettingsForm(new FormBuilder(), true);
@@ -142,22 +152,19 @@ describe('settings form utils — strip country prefix', () => {
         expect(saved()).toBe(false);
     });
 
-    // C546 D and #3309: « Portails Stalker » and « Playlists M3U », off
-    // unless the settings say on.
-    it.each(['showStalkerPortals', 'showM3uPlaylists'] as const)(
-        'defaults %s off and carries an opt-in',
-        (key) => {
-            const form = createSettingsForm(new FormBuilder(), true);
-            expect(form.get(key)?.value).toBe(false);
-            const saved = () =>
-                createSettingsFromFormValue(form, {} as Settings)[key];
-            expect(saved()).toBe(false);
-            form.patchValue({ [key]: true });
-            expect(saved()).toBe(true);
-            form.patchValue({ [key]: null as unknown as boolean });
-            expect(saved()).toBe(false);
-        }
-    );
+    // C546 D: « Portails Stalker », off unless the settings say on.
+    it('defaults the Stalker portals off and carries an opt-in', () => {
+        const form = createSettingsForm(new FormBuilder(), true);
+        expect(form.get('showStalkerPortals')?.value).toBe(false);
+        const saved = () =>
+            createSettingsFromFormValue(form, {} as Settings)
+                .showStalkerPortals;
+        expect(saved()).toBe(false);
+        form.patchValue({ showStalkerPortals: true });
+        expect(saved()).toBe(true);
+        form.patchValue({ showStalkerPortals: null as unknown as boolean });
+        expect(saved()).toBe(false);
+    });
 
     // 3B-GENERIQUE-SUPPRIMER (Hugo, 3 Dec 2026 at 18:00: « supprime tout ce
     // qui fait là pour passage générique »).
