@@ -134,27 +134,29 @@ async function dansLApp(page: Page) {
 
 /** Rien ne dépasse de l'écran, ni la page ni ce qu'elle montre. */
 async function tientEnLargeur(page: Page) {
-    expect(
-        await page.evaluate(() => {
-            const large = document.documentElement.clientWidth;
-            const sortis = Array.from(
-                document.querySelectorAll(
-                    '.downloads button, .downloads article, .downloads h1, .downloads__folder, .download-queue__item, .library-list__row, .library-list__bar'
-                )
-            ).filter((e) => {
-                const { left, right, width } = e.getBoundingClientRect();
-                // Les filtres et les onglets défilent sur le côté.
-                const defile = e.closest(
-                    '.downloads__filter-track, .downloads__tabs'
-                );
-                return width > 0 && !defile && (left < 0 || right > large);
-            });
-            return {
-                page: document.documentElement.scrollWidth <= large,
-                sortis: sortis.map((e) => e.className),
-            };
-        })
-    ).toEqual({ page: true, sortis: [] });
+    await expect
+        .poll(() =>
+            page.evaluate(() => {
+                const large = document.documentElement.clientWidth;
+                const sortis = Array.from(
+                    document.querySelectorAll(
+                        '.downloads button, .downloads article, .downloads h1, .downloads__folder, .download-queue__item, .library-list__row, .library-list__bar'
+                    )
+                ).filter((e) => {
+                    const { left, right, width } = e.getBoundingClientRect();
+                    // Les filtres et les onglets défilent sur le côté.
+                    const defile = e.closest(
+                        '.downloads__filter-track, .downloads__tabs'
+                    );
+                    return width > 0 && !defile && (left < 0 || right > large);
+                });
+                return {
+                    page: document.documentElement.scrollWidth <= large,
+                    sortis: sortis.map((e) => e.className),
+                };
+            })
+        )
+        .toEqual({ page: true, sortis: [] });
 }
 
 test.describe('dans l’app du téléphone (6.3)', () => {
