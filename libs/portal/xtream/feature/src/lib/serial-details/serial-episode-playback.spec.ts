@@ -66,6 +66,50 @@ describe('buildSerialEpisodePlayback (C329 a, the announced sound)', () => {
     );
 });
 
+// « Changer de source tout seul » for the series (Hugo, 31 Dec 2026).
+it('reads the file of another copy as its account and its sheet say, and stays the episode he opened', () => {
+    const opened = {
+        ...request({ audio: { codec_name: 'aac' }, duration: '00:40:00' }),
+        knownDurationSeconds: 2400,
+    };
+    const copy = {
+        sourceId: 'playlist-2:xtream:77',
+        playlist: { id: 'playlist-2', userAgent: 'Other/1.0' },
+        seriesId: 77,
+        episode: {
+            ...opened.episode,
+            id: '70',
+            info: { audio: { codec_name: 'eac3' }, duration: '00:43:21' },
+        },
+        streamUrl: 'http://other.example/70.mkv',
+    } as unknown as SerialEpisodePlaybackRequest['copy'];
+
+    const own = buildSerialEpisodePlayback(opened).playback;
+    expect(own).toMatchObject({
+        audioCodec: 'aac',
+        knownDurationSeconds: 2400,
+    });
+    expect('readFrom' in own).toBe(false);
+
+    const { playback } = buildSerialEpisodePlayback({ ...opened, copy });
+    expect(playback).toMatchObject({
+        title: 'S01E02',
+        contentInfo: own.contentInfo,
+        readFrom: {
+            playlistId: 'playlist-2',
+            contentXtreamId: 70,
+            contentType: 'episode',
+            seriesXtreamId: 77,
+            seasonNumber: 1,
+            episodeNumber: 2,
+        },
+        userAgent: 'Other/1.0',
+        audioCodec: 'eac3',
+        // Never the length measured on the other file.
+        knownDurationSeconds: 2601,
+    });
+});
+
 describe('buildSerialEpisodePlayback (3R-DBZ-NAL-3-OCTETS, the picture’s NAL length size)', () => {
     it('carries the size the scan states for an H.264 picture (Dragon Ball Z, episode 1: "3")', () => {
         const { playback } = buildSerialEpisodePlayback(

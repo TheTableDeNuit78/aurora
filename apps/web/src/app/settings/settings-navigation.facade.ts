@@ -6,11 +6,7 @@ import {
     WORKSPACE_HISTORY_NAVIGATION,
     WorkspaceBackNavigationService,
 } from '@iptvnator/portal/shared/data-access';
-import { RuntimeCapabilitiesService } from '@iptvnator/services';
-import {
-    touchPhone,
-    WorkspaceStartupPreferencesService,
-} from '@iptvnator/workspace/shell/util';
+import { touchPhone } from '@iptvnator/workspace/shell/util';
 import { map } from 'rxjs';
 import { SettingsFormFacade } from './settings-form.facade';
 import { buildSettingsSectionNavItems } from './settings-options';
@@ -39,13 +35,9 @@ const PAGE_SEARCH_FIELD = 'input[data-test-id="settings-page-search"]';
 export class SettingsNavigationFacade {
     private readonly route = inject(ActivatedRoute);
     private readonly router = inject(Router);
-    private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly search = inject(SettingsSearchFacade);
     private readonly backNavigation = inject(WorkspaceBackNavigationService);
     private readonly history = inject(WORKSPACE_HISTORY_NAVIGATION);
-    private readonly startupPreferences = inject(
-        WorkspaceStartupPreferencesService
-    );
 
     /**
      * Read once, when the settings open: a phone held upright has no Backup
@@ -142,8 +134,7 @@ export class SettingsNavigationFacade {
 
     /**
      * Back from a section page is the summary; from the summary it leaves
-     * the settings — to the previous page, or to the first workspace view
-     * (the dashboard, or the sources when it is hidden) when the settings
+     * the settings — to the previous page, or to Home when the settings
      * opened the session.
      */
     goBack(): void {
@@ -151,9 +142,7 @@ export class SettingsNavigationFacade {
             this.openSection(SETTINGS_OVERVIEW_SECTION);
             return;
         }
-        this.backNavigation.back(() =>
-            this.startupPreferences.resolveDashboardPath()
-        );
+        this.backNavigation.back(() => ['/workspace/dashboard']);
     }
 
     /**

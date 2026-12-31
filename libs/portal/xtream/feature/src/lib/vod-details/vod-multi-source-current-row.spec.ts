@@ -1,4 +1,4 @@
-import { audioDiffersFactually } from '@iptvnator/portal/shared/data-access';
+import { dubMayDiffer } from '@iptvnator/portal/shared/data-access';
 import type { VodSourceCandidate } from '@iptvnator/shared/interfaces';
 import { currentSourceRow } from './vod-multi-source-current-row';
 import { resolveVodMultiSourceMovie } from './vod-multi-source-identity';
@@ -77,12 +77,12 @@ describe('currentSourceRow', () => {
 
         const row = currentSourceRow(movie as never);
 
-        // `audioDiffersFactually` needs a fact on BOTH sides, so an empty
+        // `dubMayDiffer` needs a language on BOTH sides, so an empty
         // route row made the warning structurally unreachable on the
         // commonest switch there is — route to alternative. It only ever
         // fired between two alternatives that had both been resolved.
-        expect(audioDiffersFactually(row, alternative('en'))).toBe(true);
-        expect(audioDiffersFactually(row, alternative('ru'))).toBe(false);
+        expect(dubMayDiffer(row, alternative('en'))).toBe(true);
+        expect(dubMayDiffer(row, alternative('ru'))).toBe(false);
     });
 
     it('reads the language off the route category, title prefix first', () => {
@@ -112,6 +112,32 @@ describe('currentSourceRow', () => {
         ).toBeNull();
     });
 
+    it('keeps what the list says once the sheet has dropped it', () => {
+        // The sheet's name is « Dune »: without the list's, the failover
+        // compares the other copies to one that says nothing.
+        const row = (metadata: object | null) =>
+            currentSourceRow(
+                resolveVodMultiSourceMovie({
+                    ...MOVIE,
+                    catalogItem: { title: 'FR - Dune 4K' },
+                    vodInfo: metadata as never,
+                    categoryName: 'VOD - ACTION [FR]',
+                }) as never
+            );
+
+        expect(row({ name: 'Dune' })).toEqual(
+            expect.objectContaining({
+                rawTitle: 'Dune',
+                categoryLanguage: 'FR',
+                quality: { value: '2160p', provenance: 'parsed' },
+            })
+        );
+        // The provider's own measure wins over the name.
+        expect(
+            row({ name: 'Dune', video: { width: 1920, height: 1080 } }).quality
+        ).toEqual({ value: '1080p', provenance: 'api' });
+    });
+
     it('does not call a codec change a dub change', () => {
         const movie = resolveVodMultiSourceMovie({
             ...MOVIE,
@@ -125,6 +151,6 @@ describe('currentSourceRow', () => {
         // and warning anyway trains people to ignore the one that matters.
         expect(row.audio?.value).toBe('ac3');
         expect(row.audioLanguage).toBeUndefined();
-        expect(audioDiffersFactually(row, alternative('en'))).toBe(false);
+        expect(dubMayDiffer(row, alternative('en'))).toBe(false);
     });
 });

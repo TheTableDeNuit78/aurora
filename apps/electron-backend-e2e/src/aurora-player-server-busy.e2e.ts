@@ -10,7 +10,6 @@ import {
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
-import { configureLiveFormat } from './xtream-live-format.fixture';
 
 // ---------------------------------------------------------------------------
 // Idea 11 (CHOISIES.md:48-51; Hugo, 22 Nov 2026 at 14:56, C105, then 15:09
@@ -34,15 +33,14 @@ test.describe('Aurora: the player names a busy server (idea 11)', () => {
         const page = app.mainWindow;
         const refused: number[] = [];
         page.on('response', (response) => {
-            if (new URL(response.url()).pathname.startsWith('/live/occupe/'))
+            if (new URL(response.url()).pathname.startsWith('/live/ts.occupe/'))
                 refused.push(response.status());
         });
         try {
             await page.setViewportSize({ width: 1600, height: 900 });
             // Hugo's player, on the provider's own MPEG-TS.
-            await configureLiveFormat(page, 'html5', 'ts');
             await addXtreamPortal(page, {
-                username: 'occupe',
+                username: 'ts.occupe',
                 password: 'occupe',
             });
             await waitForXtreamWorkspaceReady(page);

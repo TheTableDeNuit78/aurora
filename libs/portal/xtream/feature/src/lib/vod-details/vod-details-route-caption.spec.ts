@@ -1,5 +1,4 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
 import { VodDetailsPlaybackService } from './vod-details-playback.service';
 import { VodDetailsRouteComponent } from './vod-details-route.component';
 import {
@@ -8,6 +7,7 @@ import {
     resetVodDetailsRouteStubs,
     silenceRouteLogging,
 } from './vod-details-route.harness';
+import type { VodMultiSourceBindings } from './vod-multi-source-host.service';
 
 /**
  * What the page CLAIMS is playing.
@@ -159,19 +159,23 @@ describe('VodDetailsRouteComponent — source caption', () => {
         // The exact callback `switchToSource` invokes once it has resolved a
         // new source. Standing up the resolver here would test the host, not
         // the route's half of the seam.
+        const start = jest.spyOn(playback, 'startResolvedPlayback');
+        const isCurrent = () => true;
         await (
             component.multiSource as unknown as {
-                bindings: {
-                    startPlayback: (
-                        playback: ResolvedPortalPlayback
-                    ) => Promise<boolean>;
-                };
+                bindings: VodMultiSourceBindings;
             }
-        ).bindings.startPlayback({
-            streamUrl: 'http://example.com/alt.mkv',
-            title: 'Example',
-            startTime: 3,
-        });
+        ).bindings.startPlayback(
+            {
+                streamUrl: 'http://example.com/alt.mkv',
+                title: 'Example',
+                startTime: 3,
+            },
+            isCurrent,
+            true
+        );
+        // Whether somebody asked for it goes through too.
+        expect(start).toHaveBeenCalledWith(expect.anything(), isCurrent, true);
 
         expect(playback.inlinePlayback()?.streamUrl).toBe(
             'http://example.com/alt.mkv'

@@ -658,6 +658,7 @@ describe('findFilmSources, in the phone app', () => {
     const find = (
         more: {
             title?: string;
+            kind?: 'movie' | 'series';
             currentContentId?: number;
             keepContentId?: number;
         } = {}
@@ -778,6 +779,49 @@ describe('findFilmSources, in the phone app', () => {
         await expect(ids({ title: 'FR - Dune (2021)' })).resolves.toEqual([
             11, 15, 2,
         ]);
+    });
+
+    // « Changer de source tout seul » for the series (Hugo, 31 Dec 2026).
+    it('offers the copies of a series among the series alone, each with its poster', async () => {
+        const keep = (playlistId: string, rows: [number, string][]) => {
+            source.categoryCache.set(`${playlistId}-series-categories`, [
+                {
+                    category_id: '301',
+                    category_name: 'FR | Séries',
+                    parent_id: 0,
+                },
+            ]);
+            return keepProviderLists(
+                source,
+                store,
+                playlistId,
+                credentials,
+                'series',
+                rows.map(([series_id, name]) => ({
+                    series_id,
+                    name,
+                    category_id: '301',
+                }))
+            );
+        };
+        // Named as the film, one under the same number.
+        await keep('pl-1', [
+            [1, 'FR - Dune (2021)'],
+            [8, 'FR - Dune (2021) 4K'],
+        ]);
+        await keep('pl-2', [[21, 'FR - Dune (2021)']]);
+        source.contentCache.set('pl-1-series-content', [
+            { xtream_id: 8, poster_url: 'http://p.example/s8.jpg' },
+        ]);
+
+        const found = await find({ kind: 'series' });
+        expect(
+            found.map(({ xtreamId, posterUrl }) => [xtreamId, posterUrl])
+        ).toEqual([
+            [21, null],
+            [8, 'http://p.example/s8.jpg'],
+        ]);
+        await expect(ids()).resolves.toEqual([11, 12, 15, 2]);
     });
 
     it('gives each its poster, as the session holds it, else the open film’s', async () => {

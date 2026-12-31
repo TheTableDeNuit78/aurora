@@ -66,6 +66,11 @@ export async function routePlayableStreams(
  * `seconds` of real stream time — longer than the two seconds after which
  * the app records the item. Elements already on the page are ignored, so a
  * still-mounted previous player cannot satisfy the wait.
+ *
+ * Only what really played counts (`played`), as for the app: a film resumed
+ * at 9 s and seen at 0 just before that seek had « played » nine seconds, and
+ * the test closed it before the app had recorded anything
+ * (5-INSTABLE-E2E-SELECTION-PRESERVATION-F2).
  */
 export async function startAndConfirmPlayback(
     page: Page,
@@ -95,13 +100,15 @@ export async function startAndConfirmPlayback(
                         if (media.paused || media.readyState < 2) {
                             return false;
                         }
-                        if (!starts.has(media)) {
-                            starts.set(media, media.currentTime);
+                        let played = 0;
+                        for (let i = 0; i < media.played.length; i++) {
+                            played +=
+                                media.played.end(i) - media.played.start(i);
                         }
-                        return (
-                            media.currentTime - (starts.get(media) ?? 0) >=
-                            minimum
-                        );
+                        if (!starts.has(media)) {
+                            starts.set(media, played);
+                        }
+                        return played - (starts.get(media) ?? 0) >= minimum;
                     });
                 }, seconds),
             { timeout: 45_000 }

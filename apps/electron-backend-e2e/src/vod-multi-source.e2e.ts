@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import {
     addXtreamPortal,
     clickCategoryByNameExact,
@@ -8,8 +9,11 @@ import {
     resetMockServers,
     test,
     waitForXtreamWorkspaceReady,
+    workspaceRoot,
 } from './electron-test-fixtures';
+import { closeInlinePlayer } from './playable-stream-fixture';
 import {
+    fetchXtreamSeriesFixture,
     fetchXtreamVodFixture,
     getXtreamTitle,
     pickDistinctTitles,
@@ -19,23 +23,69 @@ import { expectTextContrast } from './theme-contrast';
 /**
  * `multisrc1` and `multisrc2` are two distinct credential pairs that share one
  * faker seed, so both portals generate an IDENTICAL catalog. That overlap is
- * the whole premise of this feature: the same movie in two playlists.
+ * the whole premise of this feature: the same movie in two playlists, and the
+ * same series.
  */
 const portalA = { username: 'multisrc1', password: 'multisrc1' };
 const portalB = { username: 'multisrc2', password: 'multisrc2' };
 
 test.describe('VOD multi-source', () => {
-    test('offers no other sources when only one playlist has the movie, then the same movie from another playlist and switches to it', async ({
+    test('offers no other sources when only one playlist has the movie, then the same movie from another playlist and switches to it, as an episode does', async ({
         dataDir,
         request,
     }) => {
+        // A silent movie, then a silent episode: twelve seconds each.
+        test.setTimeout(120_000);
         await resetMockServers(request, ['xtream']);
         const vodFixture = await fetchXtreamVodFixture(request, portalA);
         const [movieTitle] = pickDistinctTitles(
             vodFixture.items,
             getXtreamTitle
         );
+        const seriesFixture = await fetchXtreamSeriesFixture(request, portalA);
+        const [seriesTitle] = pickDistinctTitles(
+            seriesFixture.items,
+            getXtreamTitle
+        );
         const app = await launchElectronApp(dataDir);
+        const message = app.mainWindow.locator('mat-snack-bar-container');
+        /** B's copy lets the request in, then sends nothing: A's follows. */
+        const silenceB = async (kind: 'movie' | 'series') => {
+            await app.mainWindow.route(
+                `**/${kind}/multisrc2/**`,
+                () => undefined
+            );
+            await app.mainWindow.route(`**/${kind}/multisrc1/**`, (route) =>
+                route.fulfill({
+                    path: join(
+                        workspaceRoot,
+                        'apps/web-e2e/src/fixtures/playback/episode.webm'
+                    ),
+                    contentType: 'video/webm',
+                })
+            );
+        };
+        const expectSwitchToA = async (what: string, clickedAt: number) => {
+            await expect(message).toContainText('Multi Source A', {
+                timeout: 25_000,
+            });
+            await expect
+                .poll(
+                    () =>
+                        app.mainWindow
+                            .locator('app-portal-inline-player video')
+                            .evaluate(
+                                (video: HTMLVideoElement) => video.currentTime
+                            ),
+                    { timeout: 10_000 }
+                )
+                .toBeGreaterThan(0);
+            const withoutPicture = (Date.now() - clickedAt) / 1_000;
+            console.log(`SEEN silent ${what}: ${withoutPicture} s`);
+            // Twelve seconds of silence, then the other copy opens.
+            expect(withoutPicture).toBeGreaterThan(11);
+            expect(withoutPicture).toBeLessThan(20);
+        };
         const openMovie = async () => {
             await app.mainWindow
                 .getByRole('link', { name: 'Movies', exact: true })
@@ -113,6 +163,13 @@ test.describe('VOD multi-source', () => {
                 rows.filter({ hasText: 'Multi Source B' })
             ).toHaveCount(1);
 
+            // In a new profile, the app changes source by itself.
+            await expect(
+                app.mainWindow
+                    .locator('app-vod-sources-menu')
+                    .getByRole('switch')
+            ).toBeChecked();
+
             // The sources are wider than the menu they replace: the panel is
             // placed again, whole inside the window.
             const panel = app.mainWindow.locator(
@@ -127,7 +184,9 @@ test.describe('VOD multi-source', () => {
 
             await app.mainWindow.keyboard.press('Escape');
             await expect(panel).toHaveCount(0);
+            await silenceB('movie');
             await app.mainWindow.locator('.play-btn').first().click();
+            const clickedAt = Date.now();
             const trigger = app.mainWindow.locator(
                 'app-portal-inline-player .sources-chip'
             );
@@ -139,6 +198,26 @@ test.describe('VOD multi-source', () => {
             await expectTextContrast(trigger.locator('.sources-chip__count'));
             await app.mainWindow.keyboard.press('Escape');
             await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+            await expectSwitchToA('movie', clickedAt);
+
+            // An episode too, though its page lists no source. The movie's
+            // message is gone first: the episode's says the same name.
+            await closeInlinePlayer(app.mainWindow);
+            await expect(message).toHaveCount(0, { timeout: 15_000 });
+            await silenceB('series');
+            await app.mainWindow
+                .getByRole('link', { name: 'Series', exact: true })
+                .click();
+            await clickCategoryByNameExact(
+                app.mainWindow,
+                seriesFixture.categoryName
+            );
+            await clickGridListCardByTitle(app.mainWindow, seriesTitle);
+            const episode = app.mainWindow.locator('.episode-item').first();
+            await expect(episode).toBeVisible({ timeout: 20_000 });
+            await episode.click();
+            await expectSwitchToA('episode', Date.now());
         } finally {
             await closeElectronApp(app);
         }

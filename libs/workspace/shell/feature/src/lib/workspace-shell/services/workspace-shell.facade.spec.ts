@@ -134,11 +134,8 @@ describe('WorkspaceShellFacade', () => {
         typeof signal<XtreamRefreshPreparationState | null>
     >;
     let stalkerStore: MockStalkerStore;
-    let showDashboardSignal: ReturnType<typeof signal<boolean>>;
     let startupPreferences: {
-        getFirstAvailableWorkspacePath: jest.Mock;
         persistLastRestorablePath: jest.Mock;
-        showDashboard: jest.Mock;
     };
     let runtime: {
         isElectron: boolean;
@@ -147,7 +144,6 @@ describe('WorkspaceShellFacade', () => {
 
     beforeEach(() => {
         navigationTrigger = 'imperative';
-        showDashboardSignal = signal(true);
         runtime = {
             isElectron: true,
             supportsDownloads: true,
@@ -203,11 +199,7 @@ describe('WorkspaceShellFacade', () => {
             }),
         };
         startupPreferences = {
-            getFirstAvailableWorkspacePath: jest.fn((showDashboard: boolean) =>
-                showDashboard ? '/workspace/dashboard' : '/workspace/sources'
-            ),
             persistLastRestorablePath: jest.fn(),
-            showDashboard: jest.fn(() => showDashboardSignal()),
         };
         storeDispatch = jest.fn();
         stalkerStore = new MockStalkerStore();

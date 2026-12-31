@@ -2,6 +2,7 @@ import { inject } from '@angular/core';
 import {
     AccountFullCheckService,
     type AccountFullPlaylist,
+    type StartWanted,
 } from './account-full-check.service';
 
 /**
@@ -22,28 +23,33 @@ export class AccountPlaceGate {
      * `null`: go on now — nothing to ask, or `again` coming back after
      * « Lancer quand même ». Otherwise the sheet's promise: on « Lancer quand
      * même » it runs `again` (the same start, which then passes), unless a
-     * newer start came meanwhile or the page shows another visit.
+     * newer start came meanwhile or the page shows another visit. `wanted`:
+     * what more its caller knows of it (another copy that follows a failure).
      */
     ask<R>(
         playlist: AccountFullPlaylist | null | undefined,
         streamUrl: string,
-        again: () => R | PromiseLike<R>
+        again: () => R | PromiseLike<R>,
+        wanted?: StartWanted
     ): Promise<R | undefined> | null {
         const allowed = this.allowed === streamUrl;
         this.allowed = null;
         const mine = ++this.latest;
         if (allowed) return null;
         const token = this.pageToken();
+        const still = () =>
+            mine === this.latest &&
+            this.pageToken() === token &&
+            wanted?.still() !== false;
         // 3R-ROND-ATTENTE-MOT-QUITTE: a wait for the provider ends as soon as
         // its answer would be dropped below (no word left up, no sheet).
         const place = this.check.beforeStart(playlist, streamUrl, {
-            still: () => mine === this.latest && this.pageToken() === token,
+            ...wanted,
+            still,
         });
         if (place === true) return null;
         return place.then((go) => {
-            if (!go || mine !== this.latest || this.pageToken() !== token) {
-                return undefined;
-            }
+            if (!go || !still()) return undefined;
             // Open for `again`'s own call only, made in this same tick.
             this.allowed = streamUrl;
             try {

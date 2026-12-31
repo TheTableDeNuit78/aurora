@@ -1,7 +1,7 @@
 import type { VodSourceCandidate } from '@iptvnator/shared/interfaces';
+import { dubMayDiffer } from './vod-source-failover-order';
 import {
     applyApiMetadata,
-    audioDiffersFactually,
     factualOnly,
     parseTitleMetadata,
 } from './vod-source-metadata.util';
@@ -53,6 +53,7 @@ describe('parseTitleMetadata', () => {
         ['Dune 4K', '2160p'],
         ['Dune UHD', '2160p'],
         ['Dune 1080i', '1080p'],
+        ['Dune FHD', '1080p'],
         ['Dune 720P', '720p'],
     ])('normalizes quality tag %s', (title, expected) => {
         expect(parseTitleMetadata(title).quality?.value).toBe(expected);
@@ -293,7 +294,7 @@ describe('applyApiMetadata', () => {
 });
 
 describe('factualOnly', () => {
-    it('hides guessed values from ranking decisions', () => {
+    it('keeps what the provider stated, never a guess', () => {
         const mixed = candidate({
             quality: { value: '2160p', provenance: 'parsed' },
             container: { value: 'mp4', provenance: 'api' },
@@ -301,8 +302,7 @@ describe('factualOnly', () => {
 
         const facts = factualOnly(mixed);
 
-        // The whole point: a filename claiming 4K must not outrank a source
-        // we actually verified.
+        // The whole point: a filename claiming 4K states nothing.
         expect(facts.quality).toBeUndefined();
         expect(facts.container).toEqual({ value: 'mp4', provenance: 'api' });
     });
@@ -319,8 +319,8 @@ describe('factualOnly', () => {
     });
 });
 
-describe('audioDiffersFactually', () => {
-    it('warns only when both sides are known facts that differ', () => {
+describe('dubMayDiffer', () => {
+    it('warns when both sides state a different language', () => {
         const from = candidate({
             audioLanguage: { value: 'rus', provenance: 'api' },
         });
@@ -328,18 +328,22 @@ describe('audioDiffersFactually', () => {
             audioLanguage: { value: 'eng', provenance: 'api' },
         });
 
-        expect(audioDiffersFactually(from, to)).toBe(true);
+        expect(dubMayDiffer(from, to)).toBe(true);
     });
 
-    it('stays silent when either side is only a guess', () => {
-        const from = candidate({
-            audioLanguage: { value: 'rus', provenance: 'api' },
-        });
-        const guessed = candidate({
-            audioLanguage: { value: 'eng', provenance: 'parsed' },
-        });
-
-        expect(audioDiffersFactually(from, guessed)).toBe(false);
+    it.each([
+        ['VF, then VOSTFR', 'FR - Dune', 'FR - Dune VOSTFR', true],
+        ['French, then English', 'FR - Dune', 'EN - Dune', true],
+        ['two spellings of French', 'FR - Dune', 'VF - Dune', false],
+        ['a name that says none', 'FR - Dune', 'Dune', false],
+        ['« MULTI », French may be in it', 'FR - Dune', 'MULTI | Dune', false],
+    ])('reads the names too: %s', (_case, from, to, expected) => {
+        expect(
+            dubMayDiffer(
+                candidate({ rawTitle: from }),
+                candidate({ rawTitle: to })
+            )
+        ).toBe(expected);
     });
 
     it('stays silent when either side is unknown', () => {
@@ -347,9 +351,9 @@ describe('audioDiffersFactually', () => {
             audioLanguage: { value: 'rus', provenance: 'api' },
         });
 
-        expect(audioDiffersFactually(known, candidate())).toBe(false);
-        expect(audioDiffersFactually(candidate(), known)).toBe(false);
-        expect(audioDiffersFactually(null, known)).toBe(false);
+        expect(dubMayDiffer(known, candidate())).toBe(false);
+        expect(dubMayDiffer(candidate(), known)).toBe(false);
+        expect(dubMayDiffer(null, known)).toBe(false);
     });
 
     it('stays silent when two panels spell one language differently', () => {
@@ -363,7 +367,7 @@ describe('audioDiffersFactually', () => {
             applyApiMetadata(candidate(), { audioLanguage: 'en-US' })
         );
 
-        expect(audioDiffersFactually(from, to)).toBe(false);
+        expect(dubMayDiffer(from, to)).toBe(false);
     });
 
     it('stays silent when one side reports an undetermined language', () => {
@@ -376,7 +380,7 @@ describe('audioDiffersFactually', () => {
             applyApiMetadata(candidate(), { audioLanguage: 'eng' })
         );
 
-        expect(audioDiffersFactually(from, to)).toBe(false);
+        expect(dubMayDiffer(from, to)).toBe(false);
     });
 
     it.each(['und', 'und-US', 'UND'])(
@@ -397,8 +401,8 @@ describe('audioDiffersFactually', () => {
                 });
 
                 expect(unknown.audioLanguage).toBeUndefined();
-                expect(audioDiffersFactually(unknown, known)).toBe(false);
-                expect(audioDiffersFactually(known, unknown)).toBe(false);
+                expect(dubMayDiffer(unknown, known)).toBe(false);
+                expect(dubMayDiffer(known, unknown)).toBe(false);
             } finally {
                 language.mockRestore();
             }
@@ -413,6 +417,6 @@ describe('audioDiffersFactually', () => {
             audioLanguage: { value: 'rus', provenance: 'api' },
         });
 
-        expect(audioDiffersFactually(from, to)).toBe(false);
+        expect(dubMayDiffer(from, to)).toBe(false);
     });
 });

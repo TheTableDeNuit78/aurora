@@ -130,10 +130,12 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
                 },
             ],
         }).compileComponents();
-
-        open();
     });
 
+    // Each test opens its page itself, never `beforeEach`: with no zone a page
+    // draws itself as soon as it is created, and one drawn before the first
+    // test began had read the files of the lines already
+    // (5-INSTABLE-JEST-LIGNE-AUTRE-LANGUE-F2).
     function open(): void {
         fixture = TestBed.createComponent(WorkspaceContextPanelComponent);
         fixture.componentRef.setInput('context', {
@@ -147,6 +149,7 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
     // langue » came once the list was painted, and the line pushed it down.
     // The first test here: Angular reads that file once, for all of them.
     it('keeps the place of the line under « Tout » while it comes', async () => {
+        open();
         const list = categoryListRequest('playlist-1', 'vod');
         if (!list) throw new Error('no list');
         const every = TestBed.inject(EveryXtreamCategoryService);
@@ -255,6 +258,7 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
     });
 
     it('gives the 3 shown when 5 exist, reading every film category of the account', async () => {
+        open();
         fixture.componentRef.setInput('showcase', true);
         fixture.detectChanges();
         await settle();
@@ -266,6 +270,7 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
     // R6 (18 Nov 2026, R1's measure): opening Films read every category
     // twice before the first page — the empty list, then the loaded one.
     it('reads once, when the categories and the section are loaded', async () => {
+        open();
         ready.set('loading');
         loadingCategories.set(true);
         const loaded = shown();
@@ -290,6 +295,7 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
     });
 
     it('gives nothing when none is masked', async () => {
+        open();
         everyCategory.mockResolvedValue(new Array(3).fill({}));
         fixture.componentRef.setInput('showcase', true);
         fixture.detectChanges();
@@ -299,6 +305,7 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
     });
 
     it('reads again once the manage dialog changed what shows', async () => {
+        open();
         fixture.componentRef.setInput('showcase', true);
         fixture.detectChanges();
         await settle();
@@ -316,15 +323,18 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
     // 5-CATEGORIES-OUVRE-SUR-LA-LISTE-DEJA-LUE-F3: the dialog read this same
     // list again before it drew a row.
     it('hands the manage dialog the list it read, while the column shows what it was read with', async () => {
+        open();
         const every = [1, 2, 3, 4, 5].map((id) => ({ id }));
         everyCategory.mockResolvedValue(every);
         const panel = fixture.componentInstance;
         panel.loadXtreamCategoryDialog = async () => class DialogStub {};
-        const open = TestBed.inject(MatDialog).open as jest.Mock;
+        const dialog = TestBed.inject(MatDialog).open as jest.Mock;
         const known = async (closedWith = false) => {
-            open.mockReturnValueOnce({ afterClosed: () => of(closedWith) });
+            dialog.mockReturnValueOnce({
+                afterClosed: () => of(closedWith),
+            });
             await panel.openManageCategories();
-            return open.mock.lastCall?.[1].data.known;
+            return dialog.mock.lastCall?.[1].data.known;
         };
         fixture.componentRef.setInput('showcase', true);
         fixture.detectChanges();
@@ -362,6 +372,7 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
     // 5-CATEGORIES-LIGNE-AUTRE-LANGUE-TARD-F3: at each visit the button came
     // without its number, and the dialog read its list, until the base spoke.
     it('has its number, and the dialog its list, from the first image of another visit', async () => {
+        open();
         const reopen = () => {
             fixture.destroy();
             open();
@@ -389,6 +400,7 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
     // 5-FILMS-1ER-CLIC-PROFIL-NEUF-F7: at the first click of every launch
     // the button came without its number, the last thing to change on Films.
     it('has its number from the first image of the next launch, before the base speaks', async () => {
+        open();
         /** A launch: what the app keeps in memory is gone. */
         const launch = (section = 'vod') => {
             fixture.destroy();
@@ -440,6 +452,7 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
     });
 
     it('shares its read with the line and the notice; the last one asked has the last word', async () => {
+        open();
         const every = TestBed.inject(EveryXtreamCategoryService);
         const films = categoryListRequest(
             'playlist-1',
@@ -467,6 +480,7 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
     });
 
     it('reads the series of the account on Series, the channels on Direct', async () => {
+        open();
         fixture.componentRef.setInput('showcase', true);
         fixture.componentRef.setInput('section', 'series');
         fixture.detectChanges();
@@ -482,6 +496,7 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
     });
 
     it("reads nothing in IPTVnator's own column (no showcase)", async () => {
+        open();
         fixture.componentRef.setInput('showcase', false);
         fixture.detectChanges();
         await settle();

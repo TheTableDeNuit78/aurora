@@ -138,30 +138,8 @@ describe('SettingsComponent form', () => {
         );
     });
 
-    it('stages the desktop portal pause setting until Save', async () => {
-        const checkbox = (fixture.nativeElement as HTMLElement).querySelector(
-            '[data-test-id="portal-connectivity-toggle"] button[role="switch"]'
-        ) as HTMLButtonElement;
-        expect(checkbox).not.toBeNull();
-        expect(checkbox.getAttribute('aria-checked')).toBe('true');
-        checkbox.click();
-        fixture.detectChanges();
-        expect(
-            component.settingsForm.get('portalConnectivityGuard')?.value
-        ).toBe(false);
-        expect(window.electron.updateSettings).not.toHaveBeenCalled();
-        component.form.hydrateFromStore();
-        fixture.detectChanges();
-        expect(checkbox.getAttribute('aria-checked')).toBe('true');
-        checkbox.click();
-        await component.form.save(() => undefined);
-        expect(window.electron.updateSettings).toHaveBeenCalledWith(
-            expect.objectContaining({ portalConnectivityGuard: false })
-        );
-    });
-
     // Hugo, 17 Nov 2026: « Français seul, coché d'office ».
-    it('saves French-only content and announces it once the desktop backend applied it', async () => {
+    it('stages French-only content until Save, and announces it once the desktop backend applied it', async () => {
         const order: string[] = [];
         const announced = () => order.push('announced');
         window.addEventListener('aurora-content-language-changed', announced);
@@ -189,6 +167,12 @@ describe('SettingsComponent form', () => {
             expect(
                 component.settingsForm.get('showFrenchContentOnly')?.value
             ).toBe(false);
+            expect(order).toEqual(['backend']);
+            // Given up, it comes back as it was saved.
+            component.form.hydrateFromStore();
+            fixture.detectChanges();
+            expect(toggle.getAttribute('aria-checked')).toBe('true');
+            toggle.click();
             await component.form.save(() => undefined);
             expect(window.electron.updateSettings).toHaveBeenLastCalledWith(
                 expect.objectContaining({ showFrenchContentOnly: false })
@@ -236,16 +220,17 @@ describe('SettingsComponent form', () => {
         );
     });
 
-    it('hides the portal pause setting when the desktop bridge is unavailable', () => {
+    it('hides the report of errors when the desktop bridge is unavailable', () => {
+        const row = () =>
+            (fixture.nativeElement as HTMLElement).querySelector(
+                '[data-setting-id="error-report"]'
+            );
+        expect(row()).not.toBeNull();
         fixture.destroy();
         (window as { electron?: typeof window.electron }).electron = undefined;
         fixture = TestBed.createComponent(SettingsComponent);
         fixture.detectChanges();
-        expect(
-            (fixture.nativeElement as HTMLElement).querySelector(
-                '[data-test-id="portal-connectivity-setting"]'
-            )
-        ).toBeNull();
+        expect(row()).toBeNull();
     });
 
     // 5-REGLAGES-SAUVEGARDE-ET-TELEPHONE-VIDES-D-ABORD-F3
@@ -336,7 +321,7 @@ describe('SettingsComponent form', () => {
         it.each([
             ['general', { showFrenchContentOnly: false }],
             ['appearance', { coverSize: 'large', showCoverTitles: false }],
-            ['dashboard', { showDashboard: false }],
+            ['dashboard', { dashboardRails: { hero: false } }],
             ['playback', { webPlayerSharedControls: false }],
             ['epg', { epgViewMode: 'list', epgEnabled: false }],
         ])(
@@ -419,11 +404,13 @@ describe('SettingsComponent form', () => {
 
             const nativeElement = fixture.nativeElement as HTMLElement;
 
+            // Home is always there (OPTION-TABLEAU-DE-BORD-F5, Hugo, 30 Dec
+            // 2026, #3332): its rails alone are chosen.
             expect(
                 nativeElement.querySelector(
-                    '[data-test-id="toggle-show-dashboard"]'
+                    '[data-setting-id="show-dashboard"]'
                 )
-            ).not.toBeNull();
+            ).toBeNull();
             expect(
                 nativeElement.querySelector(
                     '[data-test-id="toggle-dashboard-hero"]'
@@ -444,7 +431,6 @@ describe('SettingsComponent form', () => {
                     '[data-test-id="toggle-dashboard-rail-favorite-movies-and-series"]'
                 )
             ).not.toBeNull();
-            expect(component.settingsForm.value.showDashboard).toBe(true);
             expect(component.settingsForm.value.dashboardRails).toEqual(
                 DEFAULT_DASHBOARD_RAILS
             );
@@ -454,31 +440,6 @@ describe('SettingsComponent form', () => {
             expect(component.settingsForm.value.startupWindowMode).toBe(
                 'normal'
             );
-        });
-
-        it('disables dashboard surface controls when the dashboard is off', async () => {
-            const showDashboard = component.settingsForm.get('showDashboard');
-            const dashboardRails = component.settingsForm.get('dashboardRails');
-
-            showDashboard?.setValue(false);
-            await fixture.whenStable();
-
-            expect(dashboardRails?.disabled).toBe(true);
-            expect(
-                component.settingsForm.get('dashboardRails.hero')?.disabled
-            ).toBe(true);
-            expect(
-                component.settingsForm.get('dashboardRails.continueWatching')
-                    ?.disabled
-            ).toBe(true);
-
-            showDashboard?.setValue(true);
-            await fixture.whenStable();
-
-            expect(dashboardRails?.enabled).toBe(true);
-            expect(
-                component.settingsForm.get('dashboardRails.hero')?.enabled
-            ).toBe(true);
         });
 
         // Idea 195: « dans les Réglages, tu montes ou descends chaque rangée ».
@@ -555,10 +516,6 @@ describe('SettingsComponent form', () => {
 
                 rails({ [origin[1]]: true });
                 expect(listed()).toEqual(origin.slice(0, 2));
-
-                component.settingsForm.get('showDashboard')?.setValue(false);
-                fixture.detectChanges();
-                expect(at('list')).toBeNull();
             });
         });
     });
@@ -1142,7 +1099,6 @@ describe('SettingsComponent form', () => {
         it('finds again what was changed and not saved', async () => {
             const changes = {
                 showCaptions: !captions(),
-                showDashboard: false,
                 'dashboardRails.hero': false,
                 'tmdb.apiKey': 'a-key',
             };
@@ -1160,9 +1116,6 @@ describe('SettingsComponent form', () => {
             for (const [path, value] of Object.entries(changes))
                 expect(component.settingsForm.get(path)?.value).toBe(value);
             expect(component.settingsForm.dirty).toBe(true);
-            expect(component.settingsForm.get('dashboardRails')?.disabled).toBe(
-                true
-            );
 
             // A browser has its own question on closing, and keeps nothing.
             delete page.AuroraPhone;
