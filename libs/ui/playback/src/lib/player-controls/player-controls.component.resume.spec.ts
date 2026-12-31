@@ -346,21 +346,16 @@ describe('PlayerControlsComponent — « Recommencer depuis le début » (C143 a
             play();
             find('player-open-elsewhere')?.click();
             refresh();
-            const sent = tell.mock.calls.filter(
-                ([order]) => order === 'openExternal'
-            );
-            const said = sent[0][4] as string;
-            const handed = JSON.parse(said);
-            expect(sent).toEqual([
-                ['openExternal', FILM, 'Fight Club', 5025, said],
-            ]);
-            expect(handed).toEqual({
+            const handed = {
                 url: FILM,
                 content: CONTENT,
                 startSeconds: 5025,
                 durationSeconds: 7200,
-                handedAt: expect.any(Number),
-            });
+            };
+            const said = JSON.stringify(handed);
+            expect(
+                tell.mock.calls.filter(([order]) => order === 'openExternal')
+            ).toEqual([['openExternal', FILM, 'Fight Club', 5025, said]]);
             expect(find('player-sound-unread')).toBeNull();
 
             const closed = (film: string, seconds: number, openMs = 0) =>

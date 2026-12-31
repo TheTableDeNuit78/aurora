@@ -2,7 +2,6 @@ import { TestBed } from '@angular/core/testing';
 import { FormControl, FormGroup } from '@angular/forms';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { CoverSize } from '@iptvnator/shared/interfaces';
-import { MiniPlayerObstacles } from '@iptvnator/ui/components/mini-player-keep-clear';
 import type { SettingsLook } from './settings-form.facade';
 import { SETTINGS_COVER_SIZE_OPTIONS } from './settings-options';
 import {
@@ -90,12 +89,12 @@ describe('SettingsTrialPanelComponent (T20 R3)', () => {
         );
         expect(text('save-settings')).toBe('Garder');
         expect(text('discard-settings')).toBe('Revenir à Petite');
-        // Keep is the form's submit, as the bar's Save was; as that bar, it
-        // is never under the mini-player, a phone's neither.
-        const keep = root.querySelector('[data-test-id="save-settings"]');
-        expect(keep?.getAttribute('type')).toBe('submit');
-        const [box] = TestBed.inject(MiniPlayerObstacles).bars.elements();
-        expect(box?.contains(keep)).toBe(true);
+        // Keep is the form's submit, as the bar's Save was.
+        expect(
+            root
+                .querySelector('[data-test-id="save-settings"]')
+                ?.getAttribute('type')
+        ).toBe('submit');
     });
 
     it('draws as many covers as the staged size puts in a row, with their titles', async () => {

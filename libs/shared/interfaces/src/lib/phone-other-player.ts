@@ -8,9 +8,6 @@ import { isRefusalClip, leastTitleSeconds } from './refusal-clip';
 /** Pauses and waits of a film watched to its end in another player. */
 const PAUSES_MAX_SECONDS = 600;
 
-/** A pause this long may have given the place away (`LONG_PAUSE_MS`). */
-const LONG_PAUSE_SECONDS = 180;
-
 /**
  * A title handed to the phone's other player (VLC), as the app keeps it until
  * that player is closed, then says it again with where it stopped
@@ -24,8 +21,6 @@ export interface PhoneHandedFilm {
     readonly startSeconds: number;
     /** Its length, by what is known before it plays; 0: nobody knows. */
     readonly durationSeconds: number;
-    /** When it was handed over: a phone's sleep is a pause too. */
-    readonly handedAt?: number;
     /**
      * What the history keeps of it, by the sheet it left from. None from our
      * own player: its start holds it (`PlaybackHistoryGate`).
@@ -39,12 +34,6 @@ export interface PhoneFilmBack {
     readonly position: PlaybackPositionData;
     /** When the other player was closed (`Date.now()`). */
     readonly at: number;
-    /**
-     * He closed it while it was read, or saw it to its end: its provider still
-     * counts it for minutes, as one closed here. Not said of a film left in
-     * pause for long: somebody may have taken its place.
-     */
-    readonly wasRead: boolean;
 }
 
 /**
@@ -69,7 +58,6 @@ export function phoneHandedFilm(
         content: contentInfo,
         startSeconds: startTime ?? 0,
         durationSeconds: knownDurationSeconds ?? 0,
-        handedAt: Date.now(),
         seen,
     };
     return JSON.stringify(film);
@@ -150,12 +138,11 @@ export function handedFilmBack({
             positionSeconds: seconds,
             durationSeconds: fileSeconds || durationSeconds || undefined,
         };
-        return { film, position, at, wasRead: readUntil(film, seconds, at) };
+        return { film, position, at };
     }
     // VLC says zero of a film played to its end (it forgets both before it
-    // closes), of one cut on the way, and of one closed before it began, or
-    // began again after he had left it: open for as long as was left, and
-    // hardly more, it was played.
+    // closes), and of one closed before it began, or began again after he had
+    // left it: open for as long as was left, and hardly more, it was played.
     const left = durationSeconds - startSeconds;
     const pauses = (at - since) / 1000 - left;
     if (durationSeconds <= 0 || left <= 0) return null;
@@ -165,19 +152,5 @@ export function handedFilmBack({
         positionSeconds: durationSeconds,
         durationSeconds,
     };
-    return { film, position, at, wasRead: true };
-}
-
-/**
- * Whether no long pause can hide between the two: open for less than one, or
- * for about what the film moved by. A longer jump, either way, hides them.
- */
-function readUntil(
-    { handedAt = NaN, startSeconds }: PhoneHandedFilm,
-    seconds: number,
-    at: number
-): boolean {
-    const open = (at - handedAt) / 1000;
-    const moved = seconds - startSeconds;
-    return Math.min(open, Math.abs(open - moved)) < LONG_PAUSE_SECONDS;
+    return { film, position, at };
 }

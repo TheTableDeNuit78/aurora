@@ -75,7 +75,7 @@ describe('watchMiniObstacles (4b-1, what the PC mini must not cover moves)', () 
     it('follows a mark that comes later, and the buttons that come and go in a row', async () => {
         const sizes = start();
         const row = child(page);
-        obstacles.add(row, 'parts');
+        obstacles.add(row, true);
         await Promise.resolve();
         expect(changed).toHaveBeenCalledTimes(1);
 
@@ -121,7 +121,7 @@ describe('watchMiniObstacles (4b-1, what the PC mini must not cover moves)', () 
 
     it('lets go of everything once the mini is gone', async () => {
         const row = child(page);
-        obstacles.add(row, 'parts');
+        obstacles.add(row, true);
         const sizes = start();
         stop?.();
 

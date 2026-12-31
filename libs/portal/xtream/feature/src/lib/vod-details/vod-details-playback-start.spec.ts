@@ -313,7 +313,6 @@ describe('VodDetailsPlaybackService — the start handoff', () => {
                 },
                 startSeconds: 1980,
                 durationSeconds: 7200,
-                handedAt: expect.any(Number),
                 seen: {
                     backdropUrl: 'http://img/back.jpg',
                     playedContent: expect.objectContaining({
