@@ -3,7 +3,11 @@ import { join } from 'node:path';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
-import { DIALOG_WIDTHS, dialogSize } from './dialog-size';
+import {
+    DIALOG_CLOSES_AT_ONCE,
+    DIALOG_WIDTHS,
+    dialogSize,
+} from './dialog-size';
 
 @Component({ template: '<button>Fermer</button>' })
 class AnyDialogComponent {}
@@ -53,6 +57,7 @@ describe('dialogSize', () => {
         'owns the width and the viewport limits of the %s preset',
         (size) => {
             expect(dialogSize(size)).toEqual({
+                ...DIALOG_CLOSES_AT_ONCE,
                 width: DIALOG_WIDTHS[size],
                 maxWidth: 'calc(100vw - 32px)',
                 maxHeight: 'calc(100vh - 32px)',
@@ -70,8 +75,10 @@ describe('dialogSize', () => {
 
     // Material keeps a closed dialog 75 ms for its fade, and what follows
     // the answer with it; the old Aurora closed at once.
-    it('closes a dialog at once, and leaves its opening animated', () => {
+    // And it lays the page out to ask whether the window scrolls: never here.
+    it('closes a dialog at once, and leaves its opening animated and the window alone', () => {
         jest.useFakeTimers();
+        const laidOut = jest.spyOn(Element.prototype, 'scrollHeight', 'get');
         try {
             const ref = TestBed.inject(MatDialog).open(
                 AnyDialogComponent,
@@ -84,6 +91,9 @@ describe('dialogSize', () => {
             expect(veil?.classList).not.toContain(
                 'cdk-overlay-backdrop-noop-animation'
             );
+            expect(laidOut.mock.contexts).not.toContain(
+                document.documentElement
+            );
 
             ref.close();
             jest.advanceTimersByTime(20);
@@ -91,6 +101,7 @@ describe('dialogSize', () => {
             // The veil with it, no fade of its own to wait for.
             expect(document.querySelector('.cdk-overlay-backdrop')).toBeNull();
         } finally {
+            laidOut.mockRestore();
             jest.useRealTimers();
         }
     });

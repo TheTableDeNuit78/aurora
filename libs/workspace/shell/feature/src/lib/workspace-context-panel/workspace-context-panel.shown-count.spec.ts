@@ -369,6 +369,52 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
         expect(await known()).toBeNull();
     });
 
+    // 5-TEL-FILMS-BOITE-CATEGORIES-177MS-F6: on a phone the dialog opened on
+    // a spinner, then read a list already in memory.
+    it('on a phone, reads the dialog its list while its code loads; empty, late or refused, the dialog reads it', async () => {
+        open();
+        const panel = fixture.componentInstance;
+        panel.loadXtreamCategoryDialog = async () => class DialogStub {};
+        const dialog = TestBed.inject(MatDialog).open as jest.Mock;
+        const phoneList = async () => {
+            dialog.mockClear();
+            dialog.mockReturnValueOnce({ afterClosed: () => of(false) });
+            await panel.openManageCategories();
+            expect(dialog).toHaveBeenCalledTimes(1);
+            return dialog.mock.lastCall?.[1].data.phoneList;
+        };
+        const all = [{ id: 1 }, { id: 2 }];
+        everyCategory.mockResolvedValue(all);
+        expect(await phoneList()).toEqual({ pc: null, all });
+        expect(everyCategory).toHaveBeenLastCalledWith('playlist-1', 'movies');
+
+        // Its PC's list, or its own choices: never the provider's beside it.
+        everyCategory.mockClear();
+        const pc = [{ xtreamId: 1, name: 'FR', hidden: false, fr: 1 }];
+        const read = jest.fn().mockResolvedValue(pc);
+        Object.assign(TestBed.inject(XTREAM_DATA_SOURCE), {
+            pcCategoryLists: async () => ({ read }),
+        });
+        expect(await phoneList()).toEqual({ pc, all: [] });
+        expect(read).toHaveBeenCalledWith('playlist-1', 'movies');
+        expect(everyCategory).not.toHaveBeenCalled();
+
+        for (const answer of [
+            () => Promise.resolve([]),
+            () => new Promise(() => undefined),
+            () => Promise.reject(new Error('offline')),
+        ]) {
+            read.mockImplementation(answer);
+            expect(await phoneList()).toBeNull();
+        }
+
+        // The PC's dialog opens on `known`, then its base speaks.
+        read.mockClear();
+        runtime.supportsXtreamSqliteDataSource = true;
+        expect(await phoneList()).toBeNull();
+        expect(read).not.toHaveBeenCalled();
+    });
+
     // 5-CATEGORIES-LIGNE-AUTRE-LANGUE-TARD-F3: at each visit the button came
     // without its number, and the dialog read its list, until the base spoke.
     it('has its number, and the dialog its list, from the first image of another visit', async () => {

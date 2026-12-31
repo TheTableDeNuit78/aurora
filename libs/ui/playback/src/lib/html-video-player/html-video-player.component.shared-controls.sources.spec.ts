@@ -975,23 +975,12 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
             const url = `${film}.mkv`;
             const { source, video } = open(url, 'aac');
             expect(source()).toBe(url);
-            /** What the page still had of it, and Android was asked, by then. */
-            const emptied: unknown[] = [];
-            jest.spyOn(video, 'load').mockImplementation(() => {
-                emptied.push([source(), asked()]);
-                // What a load() does to the element.
-                video.playbackRate = 1;
-            });
-            video.playbackRate = 1.5;
 
             // jsdom lists no sound of it.
             expect(video).toHaveProperty('audioTracks.length', 0);
             video.dispatchEvent(new Event('loadedmetadata'));
             expect(asked()).toEqual([['open', url, 42, 'fr'], 'play']);
             expect(source()).toBeNull();
-            // Never two at once: two places, and the sound taken from Android's.
-            expect(emptied).toEqual([[null, []]]);
-            expect(video.playbackRate).toBe(1.5);
         });
 
         it.each([

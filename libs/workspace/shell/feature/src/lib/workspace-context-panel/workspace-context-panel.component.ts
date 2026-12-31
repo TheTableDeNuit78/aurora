@@ -708,7 +708,11 @@ export class WorkspaceContextPanelComponent {
                 : section === 'live'
                   ? 'live'
                   : 'vod';
-        const dialogComponent = await this.loadXtreamCategoryDialog();
+        const request = categoryListRequest(context.playlistId, section);
+        const [dialogComponent, phoneList] = await Promise.all([
+            this.loadXtreamCategoryDialog(),
+            request && this.everyXtreamCategory.phoneList(request),
+        ]);
         if (!unchanged()) {
             return;
         }
@@ -719,6 +723,7 @@ export class WorkspaceContextPanelComponent {
                 contentType,
                 itemCounts: this.xtreamStore.getCategoryItemCounts(),
                 known: this.knownXtreamCategories(),
+                phoneList,
             },
             // The old `.modalBox` (films.md § 5.5).
             width: '480px',
