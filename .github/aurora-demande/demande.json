@@ -1,47 +1,67 @@
 {
- "source": "801e333bbe5ea9828abbbe445c966358d6aa8a48",
+ "source": "3458e8e86e862dc79514bccedced28452a34a2e6",
  "lots": [
   "commit",
-  "telephone-passages.test.cjs",
-  "telephone-61e97d956b.json"
+  "dialog-size.spec.ts",
+  "e2e.json"
  ],
- "base": "3458e8e86e862dc79514bccedced28452a34a2e6",
+ "base": "61e97d956b2ef57dd2d09a42a30a4f8f399642f8",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-telephone-compte-normal.e2e.ts",
-   "sorte": "electron",
+   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "sorte": "web",
    "telephone": false,
-   "images": []
+   "images": [],
+   "machine": 1
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-telephone-compte-reduit.e2e.ts",
-   "sorte": "electron",
+   "e2e": "apps/web-e2e/src/aurora-telephone-categories-gerer.e2e.ts",
+   "sorte": "web",
    "telephone": false,
    "images": [],
    "machine": 2
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-telephone-reste-normal.e2e.ts",
+   "e2e": "apps/web-e2e/src/add-source-forms.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [],
+   "machine": 2
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-barre-du-haut.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [],
+   "machine": 2
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-categories-window.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "images": [],
    "machine": 3
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-telephone-reste-reduit.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-add-account.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "images": [],
-   "machine": 4
+   "machine": 3
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "tools/aurora-speed/telephone-passages.test.cjs"
+   "libs/ui/components/src/lib/dialog-shell/dialog-size.spec.ts"
   ],
   "fausses": [],
-  "formes": []
+  "formes": [
+   "apps/electron-backend-e2e/src/aurora-categories-window.e2e.ts",
+   "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "libs/ui/components/src/lib/dialog-shell/dialog-size.spec.ts",
+   "libs/ui/components/src/lib/dialog-shell/dialog-size.ts"
+  ]
  }
 }
