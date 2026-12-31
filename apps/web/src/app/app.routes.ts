@@ -33,16 +33,6 @@ const inPhoneApp = () => 'AuroraPhone' in window;
 const workspaceEntryRedirect = async () =>
     inject(WorkspaceStartupPreferencesService).resolveInitialWorkspacePath();
 
-const dashboardAccessGuard = async () => {
-    const startupPreferences = inject(WorkspaceStartupPreferencesService);
-    const router = inject(Router);
-    const redirectPath = await startupPreferences.resolveDashboardPath();
-
-    return redirectPath === '/workspace/dashboard'
-        ? true
-        : router.parseUrl(redirectPath);
-};
-
 /**
  * R3 (Hugo, 29 Nov 2026 at 20:42 and 20:48, C215 a): the « global search »
  * page left the app. Its old address leads to the search page of the open
@@ -202,7 +192,6 @@ export const routes: Routes = [
             },
             {
                 path: 'dashboard',
-                canActivate: [dashboardAccessGuard],
                 // Back from a detail: the page and its rails where they were
                 // left (Hugo, 18 Nov 2026 at 02:13).
                 data: { [WORKSPACE_KEEP_SCROLL_ON_BACK]: true },

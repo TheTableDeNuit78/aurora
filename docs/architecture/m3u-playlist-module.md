@@ -13,6 +13,18 @@ The M3U playlist module provides:
 - Per-playlist group visibility management in the groups view
 - Video playback with multiple player backends
 
+## Hidden Until Switched On
+
+Settings → General, "M3U playlists" (`showM3uPlaylists`, off by default) decides
+whether M3U shows: its page under « ⋯ », its kind on the welcome screen and in
+« Add an account », the add dialog's methods, and its row in Metadata. A playlist
+already there always shows it. The module itself ignores the setting: a `.m3u`
+file dropped on the app, or shared with the phone, is added as before.
+
+- The rule: `m3uPlaylistsShown` (`@iptvnator/shared/interfaces`)
+- The answer each screen reads: `M3uPlaylistsShownService`
+  (`@iptvnator/m3u-state`)
+
 ## In-memory playlist state
 
 The NgRx playlist entity map holds metadata only. Parsed channels live in the

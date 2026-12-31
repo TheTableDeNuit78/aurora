@@ -69,6 +69,7 @@ import {
 } from '@iptvnator/workspace/shell/util';
 import { AccountFactsService } from './account-facts.service';
 import { CatalogueCountsMemory } from './catalogue-counts-memory';
+import { leaveHiddenM3uPage } from './hidden-m3u-page';
 import { keepPosterAccountActive } from './poster-account-activation';
 import {
     isCatalogueAsked,
@@ -294,6 +295,8 @@ export class WorkspaceSourcesComponent {
     );
 
     constructor() {
+        leaveHiddenM3uPage();
+
         // C188 b: what « Nettoyer les sources inactives » counts comes from
         // the sources' checks, which IPTVnator's list started for the whole
         // library (`keepSourcesChecked`). S2-6 took the list off the poster:

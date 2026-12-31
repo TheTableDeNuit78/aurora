@@ -1,7 +1,10 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngrx/store';
-import { StalkerPortalsShownService } from '@iptvnator/m3u-state';
+import {
+    M3uPlaylistsShownService,
+    StalkerPortalsShownService,
+} from '@iptvnator/m3u-state';
 import { DataService, SettingsStore } from '@iptvnator/services';
 import {
     NavigationEnd,
@@ -42,6 +45,10 @@ describe('EmptyStateComponent', () => {
                 // « Portails Stalker » (C546 D): its link drawn here.
                 {
                     provide: StalkerPortalsShownService,
+                    useValue: { shown: signal(true) },
+                },
+                {
+                    provide: M3uPlaylistsShownService,
                     useValue: { shown: signal(true) },
                 },
             ],

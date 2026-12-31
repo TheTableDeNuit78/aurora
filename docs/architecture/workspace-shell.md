@@ -126,8 +126,9 @@ The shell is intentionally split into four persistent regions:
        C215 a, 29 Nov 2026): search happens inside an account.
     3. The header (below), projected after the screens.
     4. « ⋯ » (`rail-more`), a disclosure of links: the screens that do not
-       fit, Downloads with its count, and « Playlists M3U ». Not drawn when
-       it would be empty (before an account, in a wide window). No account
+       fit, Downloads with its count, and « Playlists M3U » while M3U shows
+       ([hidden until switched on](m3u-playlist-module.md#hidden-until-switched-on)).
+       Not drawn when it would be empty (in a wide window, M3U hidden). No account
        switcher, no « Add source » (C206 a, C215 a), no keyboard shortcuts.
     5. In [server storage mode](pwa-self-hosted.md#server-storage-mode) a
        server status round: its dot shows online, offline or sign-in

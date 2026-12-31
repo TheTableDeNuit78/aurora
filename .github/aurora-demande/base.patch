@@ -1,5 +1,5 @@
 diff --git a/apps/electron-backend-e2e/src/settings.e2e.ts b/apps/electron-backend-e2e/src/settings.e2e.ts
-index f09178f4c..77f2fbd17 100644
+index 6ffae33ce..5d65e963b 100644
 --- a/apps/electron-backend-e2e/src/settings.e2e.ts
 +++ b/apps/electron-backend-e2e/src/settings.e2e.ts
 @@ -80,42 +80,6 @@ test.describe('Electron Settings', () => {
@@ -46,10 +46,10 @@ index f09178f4c..77f2fbd17 100644
              expect(await page.evaluate(() => document.baseURI)).toMatch(
                  /\/dist\/apps\/web\/$/
 diff --git a/apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts b/apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts
-index c4bd35568..c686e29a0 100644
+index 41bd13d29..b89cfa7f6 100644
 --- a/apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts
 +++ b/apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts
-@@ -62,48 +62,6 @@ test.describe('@telephone la Bienvenue au téléphone tenu debout', () => {
+@@ -64,48 +64,6 @@ test.describe('@telephone la Bienvenue au téléphone tenu debout', () => {
      );
      test.use({ viewport: TELEPHONE, hasTouch: true, isMobile: true });
  

@@ -30,7 +30,7 @@ import {
 import { fetchXtreamEpgFixture } from './portal-mock-fixtures';
 import { readVisibleSidebarCategories } from './sidebar-categories.e2e-support';
 import {
-    configureLiveFormat,
+    tsOnly,
     expectLiveFormatPlaying,
     liveChannels,
 } from './xtream-live-format.fixture';
@@ -156,8 +156,7 @@ test.describe('Aurora: Direct while a channel plays, its speed locks (series 5)'
             const page = app.mainWindow;
             try {
                 await page.setViewportSize({ width: 1600, height: 900 });
-                await configureLiveFormat(page, 'html5', 'ts');
-                await addXtreamPortal(page, account);
+                await addXtreamPortal(page, tsOnly(account));
                 await waitForXtreamWorkspaceReady(page);
                 await page.getByTestId('bar-tab-live').click();
                 await measure(page, async (round) => {

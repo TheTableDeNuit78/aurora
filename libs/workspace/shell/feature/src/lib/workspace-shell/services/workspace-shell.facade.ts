@@ -31,7 +31,6 @@ export class WorkspaceShellFacade {
     /** What the bar's field shows: on Films and Series, its own (C61 1 B). */
     readonly searchQuery = this.search.barQuery;
     readonly currentUrl = this.routeState.currentUrl;
-    readonly showDashboard = this.routeState.showDashboard;
     readonly currentContext = this.routeState.currentContext;
     readonly currentSection = this.routeState.currentSection;
     readonly isDashboardRoute = this.routeState.isDashboardRoute;

@@ -1,34 +1,34 @@
 {
- "source": "137e8ea766305599a662d49292b91809bdff7812",
+ "source": "babfc4630b46151323d25b55af1eadac038b1222",
  "lots": [
   "commit",
   "portal-detail-shell.bar-mark.spec.ts",
-  "avant.json"
+  "apres.json"
  ],
- "base": "5f90d12a5bb915b1970a3124c9691fdfffabdea0",
+ "base": "07173c21f011c1f5de2eff3555e450500a483d3e",
  "copie": null,
  "verts": [
   {
    "e2e": "apps/electron-backend-e2e/src/settings.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "captures": "avant",
+   "captures": "apres",
    "images": [
-    "OPTION-SUSPENDRE-REQUETES-F5-avant.png",
-    "OPTION-FORMAT-DU-FLUX-F5-avant.png",
-    "OPTION-TABLEAU-DE-BORD-F5-avant.png",
-    "IDEE-M3U-CACHE-REGLAGE-F5-avant.png"
+    "OPTION-SUSPENDRE-REQUETES-F5-apres.png",
+    "OPTION-FORMAT-DU-FLUX-F5-apres.png",
+    "OPTION-TABLEAU-DE-BORD-F5-apres.png",
+    "IDEE-M3U-CACHE-REGLAGE-F5-apres.png"
    ]
   },
   {
    "e2e": "apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "captures": "avant",
+   "captures": "apres",
    "images": [
-    "OPTION-FORMAT-DU-FLUX-F5-TEL-avant.png",
-    "OPTION-TABLEAU-DE-BORD-F5-TEL-avant.png",
-    "IDEE-M3U-CACHE-REGLAGE-F5-TEL-avant.png"
+    "OPTION-FORMAT-DU-FLUX-F5-TEL-apres.png",
+    "OPTION-TABLEAU-DE-BORD-F5-TEL-apres.png",
+    "IDEE-M3U-CACHE-REGLAGE-F5-TEL-apres.png"
    ]
   }
  ],

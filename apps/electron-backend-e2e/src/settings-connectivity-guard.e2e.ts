@@ -1,5 +1,7 @@
 import { Page } from '@playwright/test';
+import { readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
+import { join } from 'node:path';
 import { HOST_UNREACHABLE_MESSAGE } from '@iptvnator/shared/interfaces/host-unreachable';
 import {
     closeElectronApp,
@@ -34,7 +36,7 @@ async function unusedLocalOrigin(): Promise<string> {
     return `http://127.0.0.1:${address.port}`;
 }
 
-/** Real IPC/network failure: both protocols must share the saved policy. */
+/** Real IPC/network failure: both protocols share the same pause. */
 async function requestFailure(page: Page, origin: string, stalker = false) {
     return page.evaluate(
         async ({ origin, stalker }) => {
@@ -124,20 +126,32 @@ async function expectErrorReport(
     await row.screenshot({ path: test.info().outputPath('error-report.png') });
 }
 
-test('@settings @electron saves the portal cooldown preference and applies it without restart', async ({
+/** One failure of each protocol, then neither asks the portal again. */
+async function expectPause(page: Page, origin: string): Promise<void> {
+    for (const stalker of [false, true]) {
+        const failure = await requestFailure(page, origin, stalker);
+        expect(failure).toContain(networkFailure);
+        expect(failure).not.toContain(new URL(origin).host);
+    }
+    for (const stalker of [false, true])
+        expect(await requestFailure(page, origin, stalker)).toContain(
+            pausedMessage
+        );
+}
+
+test('@settings @electron pauses a portal that does not answer at every start, whatever an older version saved', async ({
     dataDir,
 }) => {
     const origin = await unusedLocalOrigin();
-    let app = await launchElectronApp(dataDir, {
-        omitEnvKeys: ['IPTVNATOR_DISABLE_CONNECTIVITY_GUARD'],
-    });
+    const launch = () =>
+        launchElectronApp(dataDir, {
+            omitEnvKeys: ['IPTVNATOR_DISABLE_CONNECTIVITY_GUARD'],
+        });
+    let app = await launch();
     try {
+        await expectPause(app.mainWindow, origin);
         await openSettings(app.mainWindow);
         await openSettingsSection(app.mainWindow, 'general');
-        let checkbox = app.mainWindow
-            .getByTestId('portal-connectivity-toggle')
-            .getByRole('switch');
-        await expect(checkbox).toBeChecked();
         // Idea 148: only Windows says that he plays; on unless he says no.
         const games = () => app.mainWindow.getByTestId('games-setting');
         const onWindows = process.platform === 'win32';
@@ -146,97 +160,39 @@ test('@settings @electron saves the portal cooldown preference and applies it wi
             await expect(games().getByRole('switch')).toBeChecked();
             await games().scrollIntoViewIfNeeded();
             await app.mainWindow.screenshot({
-                path: test.info().outputPath('pendant-un-jeu-apres.png'),
-            });
-            // The page as it was: the same one, without its card.
-            await games().evaluate((card) => {
-                card.style.display = 'none';
-            });
-            await app.mainWindow.screenshot({
-                path: test.info().outputPath('pendant-un-jeu-avant.png'),
-            });
-            await games().evaluate((card) => {
-                card.style.removeProperty('display');
+                path: test.info().outputPath('pendant-un-jeu.png'),
             });
             await setSwitch(games().getByRole('switch'), false);
+            await saveSettings(app.mainWindow);
         }
-        await requestFailure(app.mainWindow, origin);
-        await requestFailure(app.mainWindow, origin);
-        expect(await requestFailure(app.mainWindow, origin, true)).toContain(
-            pausedMessage
-        );
 
-        await setSwitch(checkbox, false);
-        // An unsaved edit cannot alter backend policy.
-        expect(await requestFailure(app.mainWindow, origin)).toContain(
-            pausedMessage
-        );
-        await saveSettings(app.mainWindow);
-        for (const stalker of [false, true, false]) {
-            const failure = await requestFailure(
-                app.mainWindow,
-                origin,
-                stalker
-            );
-            expect(failure).toContain(networkFailure);
-            expect(failure).not.toContain(new URL(origin).host);
-        }
-        await expect(
-            app.mainWindow.locator('mat-snack-bar-container')
-        ).toBeHidden();
-        await app.mainWindow
-            .getByTestId('portal-connectivity-setting')
-            .screenshot({
-                path: test.info().outputPath('portal-connections.png'),
-            });
-
+        // Hugo, 30 Dec 2026 (#3332): the switch of the pause left Settings. An
+        // « off » an older version saved goes at the start, and stops nothing.
         await closeElectronApp(app);
-        app = await launchElectronApp(dataDir, {
-            omitEnvKeys: ['IPTVNATOR_DISABLE_CONNECTIVITY_GUARD'],
-        });
-        // Check the cold-start mirror before opening Settings or saving again.
-        for (let index = 0; index < 3; index++) {
-            expect(await requestFailure(app.mainWindow, origin)).toContain(
-                networkFailure
-            );
-        }
+        const config = join(dataDir, 'config', 'config.json');
+        const kept = async () => JSON.parse(await readFile(config, 'utf8'));
+        await writeFile(
+            config,
+            JSON.stringify({
+                ...(await kept()),
+                PORTAL_CONNECTIVITY_GUARD: false,
+            })
+        );
+        app = await launch();
+        expect(await kept()).not.toHaveProperty('PORTAL_CONNECTIVITY_GUARD');
         await openSettings(app.mainWindow);
         await openSettingsSection(app.mainWindow, 'general');
-        checkbox = app.mainWindow
-            .getByTestId('portal-connectivity-toggle')
-            .getByRole('switch');
-        await expect(checkbox).not.toBeChecked();
         if (onWindows)
             await expect(games().getByRole('switch')).not.toBeChecked();
-        await setSwitch(checkbox, true);
-        await saveSettings(app.mainWindow);
-        expect(await requestFailure(app.mainWindow, origin)).toContain(
-            networkFailure
-        );
-        expect(await requestFailure(app.mainWindow, origin, true)).toContain(
-            networkFailure
-        );
-        expect(await requestFailure(app.mainWindow, origin)).toContain(
-            pausedMessage
-        );
-        // An unrelated save: the cover size, since Aurora is the only theme
-        // (C99 A, Hugo, 20 Nov 2026 at 20:49).
+        await expectPause(app.mainWindow, origin);
+        // A save of anything (the cover size) leaves the pause as it is.
         await app.mainWindow.getByTestId('settings-section-appearance').click();
         await app.mainWindow.getByTestId('cover-size-large').click();
         await saveSettings(app.mainWindow);
-        await expect(
-            app.mainWindow.locator('mat-snack-bar-container')
-        ).toBeHidden();
-        await app.mainWindow.getByTestId('settings-section-general').click();
-        await app.mainWindow
-            .getByTestId('portal-connectivity-setting')
-            .screenshot({
-                path: test.info().outputPath('portal-connections.png'),
-            });
-        // Unrelated saves (such as the cover size) must preserve the cooldown.
         expect(await requestFailure(app.mainWindow, origin)).toContain(
             pausedMessage
         );
+        await app.mainWindow.getByTestId('settings-section-general').click();
         await expectErrorReport(app, origin);
     } finally {
         await closeElectronApp(app);

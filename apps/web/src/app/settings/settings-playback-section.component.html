@@ -487,46 +487,4 @@
             </div>
         </div>
     </section>
-
-    <section class="settings-section">
-        <div class="settings-section__header">
-            <h3>{{ 'SETTINGS.CARD_XTREAM' | translate }}</h3>
-        </div>
-        <div class="settings-card">
-            <div class="setting-item" data-setting-id="stream-format">
-                <div class="setting-item__meta">
-                    <h4 id="stream-format-label">
-                        {{ 'SETTINGS.STREAM_FORMAT' | translate }}
-                    </h4>
-                    <p>
-                        {{ 'SETTINGS.STREAM_FORMAT_DESCRIPTION' | translate }}
-                    </p>
-                </div>
-                <div class="setting-item__control">
-                    <mat-form-field
-                        class="settings-select"
-                        appearance="outline"
-                        subscriptSizing="dynamic"
-                    >
-                        <mat-select
-                            formControlName="streamFormat"
-                            aria-labelledby="stream-format-label"
-                            data-test-id="select-stream-format"
-                        >
-                            @for (
-                                streamFormat of streamFormatEnum() | keyvalue;
-                                track streamFormat
-                            ) {
-                                <mat-option
-                                    [value]="streamFormat.value"
-                                    [attr.data-test-id]="streamFormat.value"
-                                    >{{ streamFormat.value }}
-                                </mat-option>
-                            }
-                        </mat-select>
-                    </mat-form-field>
-                </div>
-            </div>
-        </div>
-    </section>
 </section>

@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Store } from '@ngrx/store';
 import { TranslateModule } from '@ngx-translate/core';
 import {
+    M3uPlaylistsShownService,
     PlaylistActions,
     StalkerPortalsShownService,
 } from '@iptvnator/m3u-state';
@@ -38,6 +39,8 @@ describe('WelcomeAccountComponent', () => {
     let emitted: string[];
     // « Portails Stalker » (C546 D): shown here unless a test hides it.
     const stalkerShown = signal(true);
+    // « Playlists M3U » (#3309): the same.
+    const m3uShown = signal(true);
 
     const el = (id: string) =>
         fixture.nativeElement.querySelector(
@@ -82,6 +85,7 @@ describe('WelcomeAccountComponent', () => {
         dispatch = jest.fn();
         updateSettings = jest.fn().mockResolvedValue(undefined);
         stalkerShown.set(true);
+        m3uShown.set(true);
         TestBed.configureTestingModule({
             imports: [WelcomeAccountComponent, TranslateModule.forRoot()],
             providers: [
@@ -105,6 +109,10 @@ describe('WelcomeAccountComponent', () => {
                 {
                     provide: StalkerPortalsShownService,
                     useValue: { shown: stalkerShown },
+                },
+                {
+                    provide: M3uPlaylistsShownService,
+                    useValue: { shown: m3uShown },
                 },
             ],
         });
@@ -393,6 +401,22 @@ describe('WelcomeAccountComponent', () => {
         fixture.detectChanges();
         click('welcome-stalker');
         expect(emitted).toEqual(['stalker']);
+    });
+
+    // #3309: « Playlists M3U » off, and no playlist yet — an account is the
+    // one kind there is: nothing to choose, its form alone.
+    it('offers the two kinds only while « Playlists M3U » shows M3U', () => {
+        m3uShown.set(false);
+        fixture.detectChanges();
+        expect(el('welcome-kind-m3u')).toBeNull();
+        expect(el('welcome-kind-xtream')).toBeNull();
+        expect(el('welcome-server')).not.toBeNull();
+        expect(el('welcome-stalker')).not.toBeNull();
+
+        m3uShown.set(true);
+        fixture.detectChanges();
+        click('welcome-kind-m3u');
+        expect(el('welcome-m3u-url')).not.toBeNull();
     });
 
     // (10)

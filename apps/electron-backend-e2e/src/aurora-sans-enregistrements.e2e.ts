@@ -23,6 +23,7 @@ import {
     expectRendererReloadedOnRoute,
     reloadFromRenderer,
 } from './renderer-reload.support';
+import { showM3uPlaylists } from './workspace-bar.helpers';
 
 // ---------------------------------------------------------------------------
 // C125 (Hugo, 24 Nov 2026 at 18:32: « l'option enregistrement, en vrai, je
@@ -87,6 +88,8 @@ test.describe('Aurora records nothing: no door to recordings is left (C125)', ()
                 page.locator('app-workspace-shell-header'),
                 'the bar'
             );
+            // Empty, « ⋯ » is not drawn: « M3U playlists » shown (#3309).
+            await showM3uPlaylists(page);
             await page.locator('[data-test-id="rail-more"]').click();
             const more = page.locator('[data-test-id="rail-more-panel"]');
             await expect(more).toBeVisible();
