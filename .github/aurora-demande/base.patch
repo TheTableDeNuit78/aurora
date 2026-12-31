@@ -1,2700 +1,466 @@
-diff --git a/apps/electron-backend-e2e/src/aurora-add-account.e2e.ts b/apps/electron-backend-e2e/src/aurora-add-account.e2e.ts
-index ffe8bace1..5a4ec6211 100644
---- a/apps/electron-backend-e2e/src/aurora-add-account.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-add-account.e2e.ts
-@@ -11,7 +11,6 @@ import {
-     test,
-     xtreamMockServer,
- } from './electron-test-fixtures';
--import { showM3uPlaylists } from './workspace-bar.helpers';
+diff --git a/libs/portal/shared/util/src/lib/navigation/portal-rail-links.spec.ts b/libs/portal/shared/util/src/lib/navigation/portal-rail-links.spec.ts
+index 863d4ce2f..18e8d6d28 100644
+--- a/libs/portal/shared/util/src/lib/navigation/portal-rail-links.spec.ts
++++ b/libs/portal/shared/util/src/lib/navigation/portal-rail-links.spec.ts
+@@ -1,24 +1,25 @@
+ import { buildPortalRailLinks } from './portal-rail-links';
  
- /**
-  * 3R-AJOUTER-COMPTE-NOTRE-ECRAN-F5 (Hugo, 19 Dec 2026 at 01:17: « Et ajouter
-@@ -105,9 +104,6 @@ test('Comptes: « Add an account » opens our own welcome in a box, adds the sec
-         const page = app.mainWindow;
-         const id = (name: string) => page.getByTestId(name);
- 
--        // Its « M3U playlist » kind, further down, shows with this (#3309).
--        await showM3uPlaylists(page);
--
-         // Ours, under one title; IPTVnator's dialog is not there.
-         const box = await openAddAccount(page);
-         await expect(page.locator('app-add-playlist')).toHaveCount(0);
-diff --git a/apps/electron-backend-e2e/src/aurora-sans-enregistrements.e2e.ts b/apps/electron-backend-e2e/src/aurora-sans-enregistrements.e2e.ts
-index c0730db57..8792a3cb8 100644
---- a/apps/electron-backend-e2e/src/aurora-sans-enregistrements.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-sans-enregistrements.e2e.ts
-@@ -23,7 +23,6 @@ import {
-     expectRendererReloadedOnRoute,
-     reloadFromRenderer,
- } from './renderer-reload.support';
--import { showM3uPlaylists } from './workspace-bar.helpers';
- 
- // ---------------------------------------------------------------------------
- // C125 (Hugo, 24 Nov 2026 at 18:32: « l'option enregistrement, en vrai, je
-@@ -88,8 +87,6 @@ test.describe('Aurora records nothing: no door to recordings is left (C125)', ()
-                 page.locator('app-workspace-shell-header'),
-                 'the bar'
-             );
--            // Empty, « ⋯ » is not drawn: « M3U playlists » shown (#3309).
--            await showM3uPlaylists(page);
-             await page.locator('[data-test-id="rail-more"]').click();
-             const more = page.locator('[data-test-id="rail-more-panel"]');
-             await expect(more).toBeVisible();
-diff --git a/apps/electron-backend-e2e/src/aurora-top-bar-escape-busy.e2e.ts b/apps/electron-backend-e2e/src/aurora-top-bar-escape-busy.e2e.ts
-index 3cc4a7cd3..c33d246d6 100644
---- a/apps/electron-backend-e2e/src/aurora-top-bar-escape-busy.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-top-bar-escape-busy.e2e.ts
-@@ -8,7 +8,6 @@ import {
-     waitForXtreamWorkspaceReady,
- } from './electron-test-fixtures';
- import type { Page } from '@playwright/test';
--import { showM3uPlaylists } from './workspace-bar.helpers';
- 
- /**
-  * 3R-E2E-BARRE-ECHAP-CHARGE (4 Dec 2026): under the load of the full e2e,
-@@ -18,8 +17,8 @@ import { showM3uPlaylists } from './workspace-bar.helpers';
-  * Here the page's thread is held 400 ms right after the click, and Escape is
-  * pressed meanwhile — a loaded machine, every time. Before the fix: still
-  * open with the tooltip shown, closed without it
-- * (notes/fenetre-5-3r/barre-echap/preuve-1240.txt). With an account and
-- * « M3U playlists » shown (#3309): « ⋯ » would be empty and is not drawn.
-+ * (notes/fenetre-5-3r/barre-echap/preuve-1240.txt). With an account: before
-+ * any, « ⋯ » would be empty and is not drawn.
-  */
- async function escapeWhileBusy(
-     page: Page,
-@@ -69,7 +68,6 @@ test('@electron Escape closes « ⋯ » even when it comes before the opening is
-         const page = app.mainWindow;
-         await addXtreamPortal(page);
-         await waitForXtreamWorkspaceReady(page);
--        await showM3uPlaylists(page);
-         await page.locator('[data-test-id="rail-more"]').waitFor({
-             state: 'visible',
-         });
-diff --git a/apps/electron-backend-e2e/src/aurora-top-bar.e2e.ts b/apps/electron-backend-e2e/src/aurora-top-bar.e2e.ts
-index 563f5149d..b16ae6789 100644
---- a/apps/electron-backend-e2e/src/aurora-top-bar.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-top-bar.e2e.ts
-@@ -9,7 +9,7 @@ import {
-     waitForXtreamWorkspaceReady,
- } from './electron-test-fixtures';
- import type { Page } from '@playwright/test';
--import { openBarMore, showM3uPlaylists } from './workspace-bar.helpers';
-+import { openBarMore } from './workspace-bar.helpers';
- 
- /**
-  * The narrowest desktop bar: at 640 px it turns mobile
-@@ -48,14 +48,13 @@ const drawsTooltip = ([, , opacity, visibility]: MoreFrame): boolean =>
-  * either —, and the page's old address opens « Sur le disque », the bar on
-  * « Téléchargements ». Before any account « ⋯ » would be empty (the keyboard
-  * list, always in it, left the app: 3R-ENLEVER-RACCOURCIS-ET-TOUCHES-F4), so
-- * it is not drawn; with one, « Playlists M3U » switched on in Settings (#3309)
-- * is in it, at any width.
-+ * it is not drawn; an account brings « Playlists M3U » into it, at any width.
-  *
-  * R3-bulle-plus (seen on the case captures of 30 Nov 2026 at 01:10, wide and
-  * narrow): the « ⋯ » button's tooltip, « Les autres écrans », was drawn under
-  * its open menu. From the frame the menu opens until it closes, no frame
-- * draws the tooltip. With « Playlists M3U » shown: it lives under « ⋯ » at any
-- * width, and an empty « ⋯ » is not drawn.
-+ * draws the tooltip. With an account: « Playlists M3U », which comes with it,
-+ * lives under « ⋯ » at any width, and an empty « ⋯ » is not drawn.
-  *
-  * 3B-PETITES-CHOSES, the focus after « ⋯ » (seen by the 5 on 29 Nov 2026 at
-  * 09:16: « focus":"body" » once « Plus » closed, so the keyboard needed one
-@@ -114,11 +113,9 @@ test('@electron @downloads no « Bibliothèque » tab is left, « ⋯ » hides i
-             }
+ describe('buildPortalRailLinks', () => {
+-    it('builds Xtream links with scoped tooltip labels', () => {
++    it('builds Xtream links with scoped tooltip labels when downloads are supported', () => {
+         const links = buildPortalRailLinks({
+             provider: 'xtreams',
+             playlistId: 'xtream-1',
++            supportsDownloads: true,
++            workspace: false,
          });
  
--        // An account, M3U shown: « ⋯ » is drawn, « Playlists M3U » in it at
--        // any width.
-+        // An account: « ⋯ » is drawn, « Playlists M3U » in it at any width.
-         await addXtreamPortal(page);
-         await waitForXtreamWorkspaceReady(page);
--        await showM3uPlaylists(page);
+-        expect(links.map((link) => link.section)).toEqual([
++        expect(links.primary.map((link) => link.section)).toEqual([
+             'vod',
+             'live',
+             'series',
+         ]);
+-        expect(links.map((link) => link.path.join('/'))).toEqual([
+-            '/workspace/xtreams/xtream-1/vod',
+-            '/workspace/xtreams/xtream-1/live',
+-            '/workspace/xtreams/xtream-1/series',
++        expect(links.secondary.map((link) => link.section)).toEqual([
++            'downloads',
+         ]);
  
-         // The window's own widths first: once a viewport is emulated
-         // (NARROW_DESKTOP, below), it stays so.
-diff --git a/apps/electron-backend-e2e/src/aurora-welcome-account.e2e.ts b/apps/electron-backend-e2e/src/aurora-welcome-account.e2e.ts
-index 32100770a..a9ea4bbf4 100644
---- a/apps/electron-backend-e2e/src/aurora-welcome-account.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-welcome-account.e2e.ts
-@@ -11,7 +11,6 @@ import {
-     expectRendererReloadedOnRoute,
-     reloadFromRenderer,
- } from './renderer-reload.support';
--import { showM3uPlaylists } from './workspace-bar.helpers';
- 
- /**
-  * 3B-BIENVENUE-MAQUETTE (C270 idée 3, C331 b, C332 a, C343 1b + 2a): with no
-@@ -43,8 +42,6 @@ test('with no account, the welcome checks an M3U list address, then an Xtream ac
-         );
-         await expect(id('bar-tab-favorites')).toHaveCount(0);
-         await expect(id('bar-tab-accounts')).toHaveCount(0);
--        // Two kinds to choose from once M3U shows (#3309), kept at a reload.
--        await showM3uPlaylists(page);
-         await expect(id('welcome-kind-xtream')).toHaveAttribute(
-             'aria-pressed',
-             'true'
-diff --git a/apps/electron-backend-e2e/src/electron-test-fixtures.ts b/apps/electron-backend-e2e/src/electron-test-fixtures.ts
-index 02522e69f..287e91fc8 100644
---- a/apps/electron-backend-e2e/src/electron-test-fixtures.ts
-+++ b/apps/electron-backend-e2e/src/electron-test-fixtures.ts
-@@ -39,11 +39,7 @@ import { findMainWindow } from './electron-main-window';
- import { workerMockPort } from './e2e-mock-ports';
- import { startElectronTraceWhenAsked } from './e2e-trace';
- import { electronContentTraceWhenAsked } from './performance/e2e-content-trace';
--import {
--    openAddPlaylist,
--    openBarTab,
--    switchOnInGeneral,
--} from './workspace-bar.helpers';
-+import { openAddPlaylist, openBarTab } from './workspace-bar.helpers';
- import { navigateWithinWorkspace } from './workspace-route.e2e-support';
- 
- export const workspaceRoot = resolve(__dirname, '../../..');
-@@ -977,10 +973,36 @@ export async function addStalkerPortal(
-  * « Est-ce qu'il n'y a pas moyen juste de le désactiver? […] dans un
-  * paramètre ou quoi, je vais le réactiver »): off by default in Settings →
-  * General, it hides Stalker where an account is added until it is switched
-- * on or a portal is already there.
-+ * on or a portal is already there. Settings → General by the app's router,
-+ * the switch on and saved, then back to the page the test was on.
-  */
- export async function showStalkerPortals(page: Page): Promise<void> {
--    await switchOnInGeneral(page, 'show-stalker-portals-toggle');
-+    const url = new URL(page.url());
-+    const at = url.pathname.lastIndexOf('/workspace');
-+    const back = at >= 0 ? url.pathname.slice(at) : null;
-+    const settings = '/workspace/settings/general';
-+    const toggle = page.locator(
-+        '[data-test-id="show-stalker-portals-toggle"] [role="switch"]'
-+    );
-+    // Right after a launch, the router's first navigation (and its redirect)
-+    // can land after this one: tried again until Settings is there.
-+    for (let attempt = 1; ; attempt++) {
-+        await navigateWithinWorkspace(page, settings);
-+        try {
-+            await toggle.waitFor({ state: 'visible', timeout: 5_000 });
-+            break;
-+        } catch (error) {
-+            if (attempt === 3) throw error;
-+        }
-+    }
-+    // Already on: nothing to save (the save bar only comes with a change).
-+    if (!(await toggle.isChecked())) {
-+        await setSwitch(toggle, true);
-+        await saveSettings(page);
-+    }
-+    if (back && back !== settings) {
-+        await navigateWithinWorkspace(page, back);
-+    }
- }
- 
- /**
-diff --git a/apps/electron-backend-e2e/src/workspace-bar.helpers.ts b/apps/electron-backend-e2e/src/workspace-bar.helpers.ts
-index 42a824940..09e0a0913 100644
---- a/apps/electron-backend-e2e/src/workspace-bar.helpers.ts
-+++ b/apps/electron-backend-e2e/src/workspace-bar.helpers.ts
-@@ -30,71 +30,6 @@ export async function openBarMore(page: Page): Promise<void> {
- const LOADING_OVER_PAGE =
-     '.workspace-loading-overlay, .aurora-loading-placeholder, [data-test-id="aurora-loading-screen"]';
- 
--/** « Playlists M3U » under "More", open or not: there while M3U shows. */
--const M3U_UNDER_MORE = '#rail-more-panel [data-test-id="rail-more-tab-m3u"]';
--
--/**
-- * Settings → General by the app's router, the switch `toggleId` on and saved,
-- * then back to the page the test was on. (The web e2e's own copy does the
-- * same.)
-- */
--export async function switchOnInGeneral(
--    page: Page,
--    toggleId: string
--): Promise<void> {
--    const url = new URL(page.url());
--    const at = url.pathname.lastIndexOf('/workspace');
--    const back = at >= 0 ? url.pathname.slice(at) : null;
--    const settings = '/workspace/settings/general';
--    const toggle = page.locator(`[data-test-id="${toggleId}"] [role="switch"]`);
--    // Right after a launch, the router's first navigation (and its redirect)
--    // can land after this one: tried again until Settings is there.
--    for (let attempt = 1; ; attempt++) {
--        await navigateWithinWorkspace(page, settings);
--        try {
--            await toggle.waitFor({ state: 'visible', timeout: 5_000 });
--            break;
--        } catch (error) {
--            if (attempt === 3) throw error;
--        }
--    }
--    // Already on: nothing to save (the save bar only comes with a change).
--    if (!(await toggle.isChecked())) {
--        await toggle.click();
--        const save = page.locator('[data-test-id="save-settings"]');
--        // A native submit Angular cancels: no navigation to wait for.
--        await save.click({ noWaitAfter: true });
--        await save.waitFor({ state: 'hidden' });
--    }
--    if (back && back !== settings) {
--        await navigateWithinWorkspace(page, back);
--    }
--}
--
--/**
-- * « M3U playlists » (Hugo, 30 Dec 2026, #3309: « cache les trucs M3U et le
-- * reactiver dans les reglages et tout s'affiche »): off by default, it hides
-- * M3U everywhere until it is switched on or a playlist is there. A test that
-- * needs M3U first switches it on, as Hugo would.
-- */
--export async function showM3uPlaylists(page: Page): Promise<void> {
--    await switchOnInGeneral(page, 'show-m3u-playlists-toggle');
--}
--
--/**
-- * Whether "More" has « Playlists M3U »: a moment for the sources to be read,
-- * a playlist among them shows it with its setting off (#3309).
-- */
--function showsM3uTab(page: Page): Promise<boolean> {
--    return page
--        .locator(M3U_UNDER_MORE)
--        .waitFor({ state: 'attached', timeout: 2_000 })
--        .then(
--            () => true,
--            () => false
--        );
--}
--
- /** The add-a-source dialog's first method, in English or French. */
- const M3U_URL_METHOD = /^\s*(M3U URL|URL M3U)\s*$/;
- 
-@@ -102,7 +37,7 @@ const M3U_URL_METHOD = /^\s*(M3U URL|URL M3U)\s*$/;
-  * The welcome's own door to the dialog: its « M3U playlist » kind, then the
-  * « or a file on this PC » link that kind shows (`openDialog('file')`). Not
-  * its « A Stalker portal? » link: 3R-STALKER-REGLAGE-D-F1 hides Stalker until
-- * it is switched on. M3U is hidden too since #3309: `showM3uPlaylists` first.
-+ * it is switched on, and the M3U list is always there.
-  */
- async function openWelcomeFileDoor(page: Page, timeout: number): Promise<void> {
-     const kind = page.locator('[data-test-id="welcome-kind-m3u"]');
-@@ -126,8 +61,6 @@ async function openWelcomeFileDoor(page: Page, timeout: number): Promise<void> {
- export async function openAddPlaylist(page: Page): Promise<void> {
-     const dialog = page.locator('mat-dialog-container app-add-playlist');
-     const welcome = page.locator('[data-test-id="welcome-kind-m3u"]');
--    // The welcome, its M3U kind drawn or not (#3309).
--    const noAccount = page.locator('[data-test-id="welcome-account"]');
-     const card = page.locator('[data-test-id="m3u-add-card"] button');
-     const bar = page.locator('nav.rail-scroller, .rail-pinned');
-     const greyed = bar.locator('a.bar-tab[aria-disabled="true"]');
-@@ -140,9 +73,6 @@ export async function openAddPlaylist(page: Page): Promise<void> {
-             if (!(await dialog.isVisible())) {
-                 if (await welcome.isVisible()) {
-                     await openWelcomeFileDoor(page, 2_000);
--                } else if (await noAccount.isVisible()) {
--                    await showM3uPlaylists(page);
--                    await openWelcomeFileDoor(page, 5_000);
-                 } else {
-                     await bar
-                         .locator('a.bar-tab')
-@@ -154,13 +84,6 @@ export async function openAddPlaylist(page: Page): Promise<void> {
-                             page,
-                             NO_ACCOUNT_ROUTES['Sources']
-                         );
--                        await noAccount.waitFor({
--                            state: 'visible',
--                            timeout: 5_000,
--                        });
--                        if ((await welcome.count()) === 0) {
--                            await showM3uPlaylists(page);
--                        }
-                         await openWelcomeFileDoor(page, 5_000);
-                     } else {
-                         if (!(await card.isVisible())) {
-@@ -341,7 +264,6 @@ export async function openBarTab(
-     // « Playlists M3U » lives under "More" only (3B-COMPTES-VISIBLE): no
-     // 3 s spent looking for it in the bar first.
-     if (UNDER_MORE_ONLY.has(name)) {
--        if (!(await showsM3uTab(page))) await showM3uPlaylists(page);
-         await openBarMore(page);
-         await clickAndLand(
-             page,
-diff --git a/apps/electron-backend-e2e/src/workspace-visual-consistency.e2e.ts b/apps/electron-backend-e2e/src/workspace-visual-consistency.e2e.ts
-index 07b83d178..be57848a0 100644
---- a/apps/electron-backend-e2e/src/workspace-visual-consistency.e2e.ts
-+++ b/apps/electron-backend-e2e/src/workspace-visual-consistency.e2e.ts
-@@ -11,11 +11,7 @@ import {
-     expectTextContrast,
-     measureBackdropTextContrast,
- } from './theme-contrast';
--import {
--    openBarMore,
--    openBarTab,
--    showM3uPlaylists,
--} from './workspace-bar.helpers';
-+import { openBarMore, openBarTab } from './workspace-bar.helpers';
- 
- test('keeps compact navigation and source/category text legible in Aurora, the only theme', async ({
-     dataDir,
-@@ -67,8 +63,6 @@ test('keeps compact navigation and source/category text legible in Aurora, the o
-         await expectTextContrast(label);
-         await expectTextContrast(detail);
- 
--        // « M3U playlists » under "More", with its setting on (#3309).
--        await showM3uPlaylists(page);
-         for (const width of [768, 390]) {
-             await page.setViewportSize({ width, height: 844 });
-             // Narrow, « Sources » stays in the bar, pinned (3B-COMPTES-VISIBLE;
-diff --git a/apps/web-e2e/src/aurora-barre-du-haut.e2e.ts b/apps/web-e2e/src/aurora-barre-du-haut.e2e.ts
-index 86eba7d5b..c4a5513b7 100644
---- a/apps/web-e2e/src/aurora-barre-du-haut.e2e.ts
-+++ b/apps/web-e2e/src/aurora-barre-du-haut.e2e.ts
-@@ -1,7 +1,6 @@
- import type { Locator, Page } from '@playwright/test';
- import { expect, test } from './fixtures';
- import { configureMockProviderBackend } from './provider-target-route';
--import { showM3uPlaylists } from './workspace-bar.helpers';
- import {
-     addXtreamPortal,
-     interceptXtreamRequests,
-@@ -241,12 +240,6 @@ test('@barre la barre du haut : ses écrans, « ⋯ » à la souris et au clavie
-         ).toEqual([false, false]);
+-        expect(links[0]?.tooltip).toBe('Movies (this playlist)');
++        expect(links.primary[0]?.tooltip).toBe('Movies (this playlist)');
++        expect(links.secondary[0]?.tooltip).toBe('Downloads (this playlist)');
      });
  
--    await test.step('« ⋯ », vide, n’est pas dessiné ; « Playlists M3U » allumé dans Général (#3309), il revient', async () => {
--        await expect(plus(page)).toBeHidden();
--        await showM3uPlaylists(page);
--        await expect(plus(page)).toBeVisible();
--    });
--
-     await test.step('« ⋯ » ne garde que des écrans : ni raccourcis, ni compte, ni ajout, ni recherches', async () => {
-         await plus(page).click();
-         await expect(panneau(page)).toBeVisible();
-diff --git a/apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts b/apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts
-index b89cfa7f6..c686e29a0 100644
---- a/apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-bienvenue.e2e.ts
-@@ -1,8 +1,6 @@
- import type { Locator, Page } from '@playwright/test';
--import { pictureForCase } from './case-picture.helpers';
- import { expect, test } from './fixtures';
- import { showStalkerPortals } from './stalker-portals.helpers';
--import { showM3uPlaylists } from './workspace-bar.helpers';
- 
- /**
-  * Le premier lancement au téléphone tenu debout (Hugo, 8 déc. 2026 à 01:41 :
-@@ -68,17 +66,6 @@ test.describe('@telephone la Bienvenue au téléphone tenu debout', () => {
-         page,
-     }) => {
-         test.setTimeout(120_000);
--        await test.step('« Playlists M3U » éteint (#3309) : Xtream seul, aucun genre à choisir ; allumé, les deux', async () => {
--            await bienvenue(page);
--            await pictureForCase(page, 'IDEE-M3U-CACHE-REGLAGE-F5-TEL');
--            await expect(page.getByTestId('welcome-server')).toBeVisible();
--            for (const genre of ['welcome-kind-xtream', 'welcome-kind-m3u']) {
--                await expect(page.getByTestId(genre)).toHaveCount(0);
--            }
--            await showM3uPlaylists(page);
--            await expect(page.getByTestId('welcome-kind-m3u')).toBeVisible();
--        });
--
-         for (const adresse of ['/workspace/dashboard', '/workspace/sources']) {
-             await test.step(`${adresse} : la marge, le titre, les genres côte à côte, rien de côté`, async () => {
-                 await bienvenue(page, adresse);
-@@ -227,7 +214,6 @@ test.describe('@telephone la Bienvenue garde sa taille ailleurs', () => {
-         ).not.toBe('30px');
-         await expect(page.getByTestId('welcome-restore-backup')).toBeVisible();
-         // Au PC, le fichier de « ce PC », jamais celui du téléphone.
--        await showM3uPlaylists(page);
-         await page.getByTestId('welcome-kind-m3u').click();
-         const mots = await page
-             .getByTestId('welcome-m3u-file')
-diff --git a/apps/web-e2e/src/aurora-telephone-comptes.e2e.ts b/apps/web-e2e/src/aurora-telephone-comptes.e2e.ts
-index d8c76e0bc..f75c8132f 100644
---- a/apps/web-e2e/src/aurora-telephone-comptes.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-comptes.e2e.ts
-@@ -5,7 +5,6 @@ import { configureMockProviderBackend } from './provider-target-route';
- import { settleDialog } from './sources-pwa.helpers';
- import { importFini } from './telephone-import.fixture';
- import { tropPetits } from './touch-target.fixture';
--import { showM3uPlaylists } from './workspace-bar.helpers';
- import {
-     addXtreamPortal,
-     interceptXtreamRequests,
-@@ -341,8 +340,6 @@ test.describe('@telephone Comptes, téléphone tenu debout', () => {
-         // Bienvenue dans une boîte, à la taille du téléphone, jamais la boîte
-         // aux six tuiles d'IPTVnator.
-         await test.step('« Ajouter un compte » ouvre notre écran, à la largeur du téléphone', async () => {
--            // Xtream | M3U côte à côte : « Playlists M3U » allumé (#3309).
--            await showM3uPlaylists(page);
-             await page.getByTestId('account-add').tap();
-             const fenetre = page.getByRole('dialog');
-             const bloc = fenetre.getByTestId('welcome-account');
-diff --git a/apps/web-e2e/src/hls-live-recovery.e2e.ts b/apps/web-e2e/src/hls-live-recovery.e2e.ts
-index 253e60234..2024c4ff1 100644
---- a/apps/web-e2e/src/hls-live-recovery.e2e.ts
-+++ b/apps/web-e2e/src/hls-live-recovery.e2e.ts
-@@ -395,14 +395,9 @@ test('@web a live channel whose playlist is refused: for a few seconds while it
-     });
- 
-     await test.step('down for longer, it says so, and comes back by itself once the provider answers (IDEE-46)', async () => {
--        // By Settings, as Hugo would: they were saved to show M3U (#3309),
--        // and the language saved with them wins over the start's hint.
--        await page.goto('/workspace/settings/general');
--        await page.locator('[data-test-id="select-language"]').click();
--        await page.locator('mat-option[data-test-id="fr"]').click();
--        const save = page.locator('[data-test-id="save-settings"]');
--        await save.click();
--        await expect(save).toBeHidden();
-+        await page.evaluate(() =>
-+            localStorage.setItem('iptvnator:preferred-language', 'fr')
-+        );
-         await page.goto(listUrl);
-         await m3uChannels(page).first().click();
-         await expect
-diff --git a/apps/web-e2e/src/self-hosted.e2e.ts b/apps/web-e2e/src/self-hosted.e2e.ts
-index e05f7c311..9799d3348 100644
---- a/apps/web-e2e/src/self-hosted.e2e.ts
-+++ b/apps/web-e2e/src/self-hosted.e2e.ts
-@@ -13,7 +13,6 @@ import {
-     openAddPlaylist,
-     openBarMore,
-     openBarTab,
--    showM3uPlaylists,
- } from './workspace-bar.helpers';
- import { m3uChannel } from './m3u-channels.helpers';
- 
-@@ -378,8 +377,6 @@ test('@self-hosted Xtream explains a catalog over the server limit, then loads t
-                 bar.getByRole('link', { name, exact: true })
-             ).toBeVisible();
+     // Hugo, 29 Nov 2026 at 20:42 (C215 a): « je veux complètement qu'ils
+@@ -26,46 +27,69 @@ describe('buildPortalRailLinks', () => {
+     it.each(['xtreams', 'stalker', 'playlists'] as const)(
+         'offers no door to « Récemment ajoutés » or the account search (%s)',
+         (provider) => {
+-            const sections = buildPortalRailLinks({
+-                provider,
+-                playlistId: 'p-1',
+-            }).map((link) => link.section);
+-            expect(sections).not.toContain('recently-added');
+-            expect(sections).not.toContain('search');
+-            // R3: the Xtream « Library » section left with them.
+-            expect(sections).not.toContain('library');
+-            // A tab of the bar itself, never listed a second time.
+-            expect(sections).not.toContain('downloads');
++            for (const supportsDownloads of [false, true]) {
++                const { primary, secondary } = buildPortalRailLinks({
++                    provider,
++                    playlistId: 'p-1',
++                    supportsDownloads,
++                    workspace: true,
++                });
++                const sections = [...primary, ...secondary].map(
++                    (link) => link.section
++                );
++                expect(sections).not.toContain('recently-added');
++                expect(sections).not.toContain('search');
++                // R3: the Xtream « Library » section left with them.
++                expect(sections).not.toContain('library');
++            }
          }
--        // Empty, « ⋯ » is not drawn: « M3U playlists » shown (#3309).
--        await showM3uPlaylists(page);
-         await openBarMore(page);
-         const more = page.locator('#rail-more-panel');
-         await expect(more).toBeVisible();
-diff --git a/apps/web-e2e/src/stalker-portals-setting.e2e.ts b/apps/web-e2e/src/stalker-portals-setting.e2e.ts
-index 94278bad2..3b9a787fd 100644
---- a/apps/web-e2e/src/stalker-portals-setting.e2e.ts
-+++ b/apps/web-e2e/src/stalker-portals-setting.e2e.ts
-@@ -3,11 +3,6 @@ import { pictureForCase } from './case-picture.helpers';
- import { setSwitch } from './e2e-helpers';
- import { expect, test } from './fixtures';
- import { showStalkerPortals, STALKER_METHOD } from './stalker-portals.helpers';
--import {
--    closeBarMore,
--    openBarMore,
--    showM3uPlaylists,
--} from './workspace-bar.helpers';
+     );
  
- /**
-  * « Portails Stalker » (C546 D, 3R-STALKER-REGLAGE-D-F1 — Hugo, 14 Dec 2026
-@@ -18,9 +13,6 @@ import {
-  * dialog's pill — until the row in Settings → General switches it on (or a
-  * portal is already there: jest, `portal-account-playlist.utils.spec.ts`).
-  * The backup's « remove all » counts portals only when there are some.
-- * « Playlists M3U » the same (Hugo, 30 Dec 2026, #3309: « cache les trucs M3U
-- * et le reactiver dans les reglages et tout s'affiche »): the Welcome's two
-- * kinds, the dialog's three methods, « ⋯ »; a playlist there is never hidden.
-  *
-  * The screens are captured before each check (the old code's « before »
-  * shots come from the same steps): checks of what is hidden are soft, so a
-@@ -31,15 +23,7 @@ test.use({ serviceWorkers: 'block', testIdAttribute: 'data-test-id' });
- 
- const PC = { width: 1280, height: 800 };
- const TELEPHONE = { width: 390, height: 844 };
--/** The settings that hide a kind of account, both off by default. */
--const HIDDEN_KINDS = [
--    { id: 'show-stalker-portals', search: 'stalker', title: 'Stalker portals' },
--    { id: 'show-m3u-playlists', search: 'm3u', title: 'M3U playlists' },
--] as const;
--type HiddenKind = (typeof HIDDEN_KINDS)[number]['id'];
--
--const toggleOf = (page: Page, id: HiddenKind) =>
--    page.locator(`[data-test-id="${id}-toggle"] [role="switch"]`);
-+const TOGGLE = '[data-test-id="show-stalker-portals-toggle"] [role="switch"]';
- 
- async function shoot(page: Page, testInfo: TestInfo, name: string) {
-     await page.screenshot({
-@@ -77,15 +61,6 @@ async function closeDialog(page: Page, dialog: Locator): Promise<void> {
-     await expect(dialog).toHaveCount(0);
- }
- 
--/** Settings → General, the switch off and saved. */
--async function switchOff(page: Page, id: HiddenKind): Promise<void> {
--    await page.goto('/workspace/settings/general');
--    await setSwitch(toggleOf(page, id), false);
--    const save = page.getByTestId('save-settings');
--    await save.click({ noWaitAfter: true });
--    await expect(save).toBeHidden();
--}
--
- /**
-  * Every method's pill whole: its words not cut, none off the track's sides,
-  * each at least `least` px high.
-@@ -145,64 +120,21 @@ async function addTextPlaylist(page: Page): Promise<void> {
- }
- 
- test.describe('@stalker « Portails Stalker » (C546 D)', () => {
--    test('au PC, éteints : Stalker et M3U cachés partout où l’on ajoute, leurs lignes dans Général ; allumés : les genres, puis le lien qui ouvre Stalker, six façons, gardé au rechargement ; éteints à nouveau : la sauvegarde ne compte pas Stalker, une liste déjà là garde « ⋯ »', async ({
-+    test('au PC, éteint : Stalker caché partout où l’on ajoute, sa ligne dans Général ; allumé : le lien de l’accueil ouvre Stalker, six façons, et il tient au rechargement ; éteint à nouveau : la sauvegarde ne le compte pas', async ({
-         page,
-     }, testInfo) => {
-         test.setTimeout(120_000);
-         await page.setViewportSize(PC);
-         await welcome(page);
- 
--        await test.step('éteints : à l’accueil, ni lien Stalker ni genres, Xtream seul', async () => {
-+        await test.step('éteint : ni lien à l’accueil, ni façon dans la fenêtre', async () => {
-+            // The Welcome: no Stalker link under the kinds.
-             await shoot(page, testInfo, 'stalker-accueil-pc.png');
--            await pictureForCase(page, 'IDEE-M3U-CACHE-REGLAGE-F5');
--            for (const hidden of [
--                'welcome-stalker',
--                'welcome-kind-m3u',
--                'welcome-kind-xtream',
--            ]) {
--                await expect.soft(page.getByTestId(hidden)).toHaveCount(0);
--            }
--            await expect.soft(page.getByTestId('welcome-server')).toBeVisible();
--        });
--
--        for (const { id, search: words, title } of HIDDEN_KINDS) {
--            await test.step(`éteint : la ligne « ${title} » dans Général, et la recherche y mène`, async () => {
--                // Settings → General: the row, after « Channels », switched off.
--                await page.goto('/workspace/settings/general');
--                await expect(
--                    page.locator('[data-setting-id]').first()
--                ).toBeVisible({ timeout: 15_000 });
--                const row = page.locator(`[data-setting-id="${id}"]`);
--                // The old code has no row: the page is shot as it is.
--                if ((await row.count()) > 0) await row.scrollIntoViewIfNeeded();
--                await shoot(page, testInfo, `${id}-general-pc.png`);
--                await expect(row).toBeVisible();
--                await expect(row.locator('h4')).toHaveText(title);
--                await expect(toggleOf(page, id)).toHaveAttribute(
--                    'aria-checked',
--                    'false'
--                );
--                await expect(
--                    page.getByTestId('account-kinds-setting')
--                ).toContainText('Account types');
--
--                // Settings search finds it from another section, and leads to it.
--                await page.goto('/workspace/settings/playback');
--                await page.getByTestId('settings-page-search').fill(words);
--                const result = page.getByTestId(`settings-search-result-${id}`);
--                await expect(result).toBeVisible();
--                await result.click();
--                await expect(page).toHaveURL(/\/workspace\/settings\/general$/);
--                await expect(row).toBeFocused();
--                await expect(row).toHaveClass(/setting-item--revealed/);
--            });
--        }
--
--        await test.step('M3U allumé : les deux genres, la fenêtre à cinq façons, aucune Stalker', async () => {
--            await welcome(page);
--            await showM3uPlaylists(page);
--            await expect(page.getByTestId('welcome-kind-m3u')).toBeVisible();
-+            await expect
-+                .soft(page.getByTestId('welcome-stalker'))
-+                .toHaveCount(0);
- 
-+            // The dialog: five methods, none of them Stalker.
-             const dialog = await openFromWelcome(page);
-             await shoot(page, testInfo, 'stalker-dialogue-pc.png');
-             await expect
-@@ -213,7 +145,45 @@ test.describe('@stalker « Portails Stalker » (C546 D)', () => {
-             await closeDialog(page, dialog);
-         });
- 
--        await test.step('Stalker allumé : le lien ouvre Stalker, six façons, gardé au rechargement', async () => {
-+        await test.step('éteint : sa ligne dans Général, et la recherche y mène', async () => {
-+            // Settings → General: the row, after « Channels », switched off.
-+            await page.goto('/workspace/settings/general');
-+            await expect(page.locator('[data-setting-id]').first()).toBeVisible(
-+                {
-+                    timeout: 15_000,
-+                }
-+            );
-+            const row = page.locator(
-+                '[data-setting-id="show-stalker-portals"]'
-+            );
-+            // The old code has no row: the page is shot as it is.
-+            if ((await row.count()) > 0) await row.scrollIntoViewIfNeeded();
-+            await shoot(page, testInfo, 'stalker-general-pc.png');
-+            await expect(row).toBeVisible();
-+            await expect(row.locator('h4')).toHaveText('Stalker portals');
-+            await expect(page.locator(TOGGLE)).toHaveAttribute(
-+                'aria-checked',
-+                'false'
-+            );
-+            await expect(
-+                page.getByTestId('account-kinds-setting')
-+            ).toContainText('Account types');
-+
-+            // Settings search finds it from another section, and leads to it.
-+            await page.goto('/workspace/settings/playback');
-+            const search = page.getByTestId('settings-page-search');
-+            await search.fill('stalker');
-+            const result = page.getByTestId(
-+                'settings-search-result-show-stalker-portals'
-+            );
-+            await expect(result).toBeVisible();
-+            await result.click();
-+            await expect(page).toHaveURL(/\/workspace\/settings\/general$/);
-+            await expect(row).toBeFocused();
-+            await expect(row).toHaveClass(/setting-item--revealed/);
+-    it('builds Stalker links with scoped tooltip labels', () => {
++    it('builds workspace Xtream content links on web without downloads', () => {
++        const links = buildPortalRailLinks({
++            provider: 'xtreams',
++            playlistId: 'xtream-web',
++            supportsDownloads: false,
++            workspace: true,
 +        });
 +
-+        await test.step('allumé : le lien ouvre Stalker, six façons, gardé au rechargement', async () => {
-             await welcome(page);
-             await showStalkerPortals(page);
- 
-@@ -230,8 +200,12 @@ test.describe('@stalker « Portails Stalker » (C546 D)', () => {
-             await closeDialog(page, dialog);
++        expect(links.primary.map((link) => link.section)).toEqual([
++            'vod',
++            'live',
++            'series',
++        ]);
++        expect(links.secondary).toEqual([]);
++    });
++
++    it('builds workspace Stalker links with scoped tooltip labels on web', () => {
+         const links = buildPortalRailLinks({
+             provider: 'stalker',
+             playlistId: 'portal-1',
++            supportsDownloads: false,
++            workspace: true,
          });
  
--        await test.step('éteints à nouveau : Stalker caché, et la sauvegarde ne le compte pas ; la liste déjà là garde « ⋯ »', async () => {
--            await switchOff(page, 'show-stalker-portals');
-+        await test.step('éteint à nouveau : caché, et la sauvegarde ne le compte pas', async () => {
-+            await page.goto('/workspace/settings/general');
-+            await setSwitch(page.locator(TOGGLE), false);
-+            const save = page.getByTestId('save-settings');
-+            await save.click({ noWaitAfter: true });
-+            await expect(save).toBeHidden();
-             await page.goto('/workspace/dashboard');
-             await expect(page.getByTestId('welcome-account')).toBeVisible({
-                 timeout: 30_000,
-@@ -241,13 +215,6 @@ test.describe('@stalker « Portails Stalker » (C546 D)', () => {
-             // Settings → Backup, with an M3U list and no portal: « remove all »
-             // counts M3U and Xtream only.
-             await addTextPlaylist(page);
--
--            // M3U off with that list there: nothing of it hides (#3309).
--            await switchOff(page, 'show-m3u-playlists');
--            await openBarMore(page);
--            await expect(page.getByTestId('rail-more-tab-m3u')).toBeVisible();
--            await closeBarMore(page);
--
-             await page.goto('/workspace/settings/backup');
-             const removeAll = page.locator(
-                 '[data-setting-id="remove-all-playlists"]'
-@@ -292,8 +259,6 @@ test.describe('@telephone @stalker « Portails Stalker » au téléphone', () =>
-         await welcome(page);
-         await expect.soft(page.getByTestId('welcome-stalker')).toHaveCount(0);
- 
--        // Its two kinds show with « M3U playlists » (#3309).
--        await showM3uPlaylists(page);
-         let dialog = await openFromWelcome(page, true);
-         await shoot(page, testInfo, 'stalker-dialogue-telephone.png');
-         await expect.soft(dialog.getByRole('radio')).toHaveCount(5);
-diff --git a/apps/web-e2e/src/stalker-portals.helpers.ts b/apps/web-e2e/src/stalker-portals.helpers.ts
-index e2cf8a32d..aa8691771 100644
---- a/apps/web-e2e/src/stalker-portals.helpers.ts
-+++ b/apps/web-e2e/src/stalker-portals.helpers.ts
-@@ -1,6 +1,7 @@
- import type { Locator, Page } from '@playwright/test';
-+import { setSwitch } from './e2e-helpers';
- import { expect } from './fixtures';
--import { openAddPlaylist, switchOnInGeneral } from './workspace-bar.helpers';
-+import { openAddPlaylist } from './workspace-bar.helpers';
- 
- /**
-  * « Stalker portals » (C546 D, 3R-STALKER-REGLAGE-D-F1 — Hugo, 14 Dec 2026:
-@@ -14,9 +15,45 @@ import { openAddPlaylist, switchOnInGeneral } from './workspace-bar.helpers';
- /** The add dialog's « Stalker portal » method, in English or French. */
- export const STALKER_METHOD = /^\s*Stalker( portal)?\s*$/i;
- 
--/** « Stalker portals » switched on in Settings → General, then back. */
-+/**
-+ * Settings → General, « Stalker portals » switched on and saved, then back to
-+ * the page the test was on. Both moves go through the app's router (the
-+ * popstate it hears): nothing reloads, and a phone's bar, where Settings is
-+ * not a tab, is never needed.
-+ */
- export async function showStalkerPortals(page: Page): Promise<void> {
--    await switchOnInGeneral(page, 'show-stalker-portals-toggle');
-+    const back = new URL(page.url());
-+    const settings = '/workspace/settings/general';
-+    const goTo = (path: string) =>
-+        page.evaluate((target) => {
-+            window.history.pushState(null, '', target);
-+            window.dispatchEvent(new PopStateEvent('popstate'));
-+        }, path);
-+    const toggle = page.locator(
-+        '[data-test-id="show-stalker-portals-toggle"] [role="switch"]'
-+    );
-+    // Right after a page load, the router's first navigation (and its
-+    // redirect) can land after this one: tried again until Settings is there.
-+    for (let attempt = 1; ; attempt++) {
-+        await goTo(settings);
-+        try {
-+            await toggle.waitFor({ state: 'visible', timeout: 5_000 });
-+            break;
-+        } catch (error) {
-+            if (attempt === 3) throw error;
-+        }
-+    }
-+    // Already on: nothing to save (the save bar only comes with a change).
-+    if (!(await toggle.isChecked())) {
-+        await setSwitch(toggle, true);
-+        const save = page.locator('[data-test-id="save-settings"]');
-+        // A native submit Angular cancels: no navigation to wait for.
-+        await save.click({ noWaitAfter: true });
-+        await expect(save).toBeHidden();
-+    }
-+    // Back where the test was; the app may still redirect from there.
-+    await goTo(`${back.pathname}${back.search}`);
-+    await page.waitForURL((url) => url.pathname !== settings);
- }
- 
- /**
-diff --git a/apps/web-e2e/src/workspace-bar-more-cover.e2e.ts b/apps/web-e2e/src/workspace-bar-more-cover.e2e.ts
-index 49a84c7cf..1f001a3a9 100644
---- a/apps/web-e2e/src/workspace-bar-more-cover.e2e.ts
-+++ b/apps/web-e2e/src/workspace-bar-more-cover.e2e.ts
-@@ -1,9 +1,5 @@
- import { expect, test } from './fixtures';
--import {
--    closeBarMore,
--    openBarMore,
--    showM3uPlaylists,
--} from './workspace-bar.helpers';
-+import { closeBarMore, openBarMore } from './workspace-bar.helpers';
- import { addXtreamPortal } from './xtream-series-playback.fixture';
- 
- /**
-@@ -22,9 +18,8 @@ test('@barre closing More survives a cover that comes up over its button', async
-     page,
- }) => {
-     await page.goto('/');
--    // Empty, « ⋯ » is not drawn: an account, then « M3U playlists » (#3309).
-+    // Before any account « ⋯ » would be empty and is not drawn.
-     await addXtreamPortal(page);
--    await showM3uPlaylists(page);
-     await openBarMore(page);
-     // The cover comes up while the pointer reaches the button: after
-     // Playwright found the button free, before it pressed.
-diff --git a/apps/web-e2e/src/workspace-bar.helpers.ts b/apps/web-e2e/src/workspace-bar.helpers.ts
-index b8cf60988..821207e44 100644
---- a/apps/web-e2e/src/workspace-bar.helpers.ts
-+++ b/apps/web-e2e/src/workspace-bar.helpers.ts
-@@ -1,5 +1,4 @@
- import { expect, type Locator, type Page } from '@playwright/test';
--import { setSwitch } from './e2e-helpers';
- 
- /**
-  * The old Aurora's single top bar (Hugo, 17 Nov 2026 at 14:09: "tu fais
-@@ -109,68 +108,6 @@ async function barName(page: Page, tab: 'M3U' | 'ACCOUNTS'): Promise<string> {
-     return french ? 'Comptes' : 'Sources';
- }
- 
--/** « Playlists M3U » under "More", open or not: there while M3U shows. */
--const M3U_UNDER_MORE = '#rail-more-panel [data-test-id="rail-more-tab-m3u"]';
--
--/** The bar's « Playlists M3U », in English or French. */
--const M3U_TAB_NAMES: ReadonlySet<string> = new Set([
--    'M3U playlists',
--    'Playlists M3U',
--]);
--
--/**
-- * Settings → General, the switch `toggleId` on and saved, then back to the
-- * page the test was on. Both moves go through the app's router (the popstate
-- * it hears): nothing reloads, and a phone's bar, where Settings is not a tab,
-- * is never needed.
-- */
--export async function switchOnInGeneral(
--    page: Page,
--    toggleId: string
--): Promise<void> {
--    const back = new URL(page.url());
--    const settings = '/workspace/settings/general';
--    const goTo = (path: string) =>
--        page.evaluate((target) => {
--            window.history.pushState(null, '', target);
--            window.dispatchEvent(new PopStateEvent('popstate'));
--        }, path);
--    const toggle = page.locator(`[data-test-id="${toggleId}"] [role="switch"]`);
--    // Right after a page load, the router's first navigation (and its
--    // redirect) can land after this one: tried again until Settings is there.
--    for (let attempt = 1; ; attempt++) {
--        await goTo(settings);
--        try {
--            await toggle.waitFor({ state: 'visible', timeout: 5_000 });
--            break;
--        } catch (error) {
--            if (attempt === 3) throw error;
--        }
--    }
--    // Already on: nothing to save (the save bar only comes with a change).
--    if (!(await toggle.isChecked())) {
--        await setSwitch(toggle, true);
--        const save = page.locator('[data-test-id="save-settings"]');
--        // A native submit Angular cancels: no navigation to wait for.
--        await save.click({ noWaitAfter: true });
--        await expect(save).toBeHidden();
--    }
--    if (back.pathname === settings) return;
--    // Back where the test was; the app may still redirect from there.
--    await goTo(`${back.pathname}${back.search}`);
--    await page.waitForURL((url) => url.pathname !== settings);
--}
--
--/**
-- * « M3U playlists » (Hugo, 30 Dec 2026, #3309: « cache les trucs M3U et le
-- * reactiver dans les reglages et tout s'affiche »): off by default, it hides
-- * M3U everywhere until it is switched on or a playlist is there. A test that
-- * needs M3U first switches it on, as Hugo would.
-- */
--export async function showM3uPlaylists(page: Page): Promise<void> {
--    await switchOnInGeneral(page, 'show-m3u-playlists-toggle');
--}
--
- /** The add-a-source dialog's first method, in English or French. */
- const M3U_URL_METHOD = /^\s*(M3U URL|URL M3U)\s*$/;
- 
-@@ -178,7 +115,7 @@ const M3U_URL_METHOD = /^\s*(M3U URL|URL M3U)\s*$/;
-  * The welcome's own door to the dialog: its « M3U playlist » kind, then the
-  * « or a file on this PC » link that kind shows (`openDialog('file')`). Not
-  * its « A Stalker portal? » link: 3R-STALKER-REGLAGE-D-F1 hides Stalker until
-- * it is switched on. M3U is hidden too since #3309: `showM3uPlaylists` first.
-+ * it is switched on, and the M3U list is always there.
-  */
- async function openWelcomeFileDoor(page: Page, timeout: number): Promise<void> {
-     // The web config has no `testIdAttribute`: the attribute, spelt out.
-@@ -205,8 +142,6 @@ async function openWelcomeFileDoor(page: Page, timeout: number): Promise<void> {
- export async function openAddPlaylist(page: Page): Promise<void> {
-     const dialog = page.locator('mat-dialog-container app-add-playlist');
-     const welcome = page.locator('[data-test-id="welcome-kind-m3u"]');
--    // The welcome, its M3U kind drawn or not (#3309).
--    const noAccount = page.locator('[data-test-id="welcome-account"]');
-     const greyed = page.locator(
-         'nav.rail-scroller a.bar-tab[aria-disabled="true"]'
-     );
-@@ -216,17 +151,11 @@ export async function openAddPlaylist(page: Page): Promise<void> {
-         if (await dialog.isVisible()) return;
-         if (await welcome.isVisible()) {
-             await openWelcomeFileDoor(page, 2_000);
--        } else if (await noAccount.isVisible()) {
--            await showM3uPlaylists(page);
--            await openWelcomeFileDoor(page, 5_000);
-         } else if ((await greyed.count()) > 0) {
-             // No source: the welcome is on « Sources », by its route.
-             await openByRoute(page, NO_ACCOUNT_ROUTES['Sources']);
--            await noAccount.waitFor({ state: 'visible', timeout: 5_000 });
--            if ((await welcome.count()) === 0) await showM3uPlaylists(page);
-             await openWelcomeFileDoor(page, 5_000);
-         } else if (await phoneBar.isVisible()) {
--            await showM3uPlaylists(page);
-             await openByRoute(page, NO_ACCOUNT_ROUTES['Sources']);
-             await page
-                 .locator('[data-test-id="account-add"]')
-@@ -425,14 +354,6 @@ export async function openBarTab(
-             await openByRoute(page, noAccountRoute);
-             return;
-         }
--        // Never near the loop's end: a round given up goes on by itself.
--        if (
--            M3U_TAB_NAMES.has(name) &&
--            end - Date.now() > 10_000 &&
--            !(await showsM3uTab(page))
--        ) {
--            await showM3uPlaylists(page);
--        }
-         if (await tab.isVisible()) {
-             clicked.landing = await landingOf(tab);
-             if (await clickReachesLink(page, tab, press())) return;
-@@ -454,20 +375,6 @@ export async function openBarTab(
-         .waitFor({ state: 'attached', timeout: options.timeout ?? 30_000 });
- }
- 
--/**
-- * Whether "More" has « Playlists M3U »: a moment for the sources to be read,
-- * a playlist among them shows it with its setting off (#3309).
-- */
--function showsM3uTab(page: Page): Promise<boolean> {
--    return page
--        .locator(M3U_UNDER_MORE)
--        .waitFor({ state: 'attached', timeout: 2_000 })
--        .then(
--            () => true,
--            () => false
+         // Aurora has no radio (Hugo, 17 Nov 2026 at 03:28): no Radio link.
+-        expect(links.map((link) => link.section)).toEqual([
++        expect(links.primary.map((link) => link.section)).toEqual([
+             'vod',
+             'itv',
+             'series',
+         ]);
+-        expect(links[1]?.path.join('/')).toBe(
+-            '/workspace/stalker/portal-1/itv'
 -        );
--}
--
- /** IPTVnator's downloads button, now the bar's "Downloads" tab. */
- export async function openDownloads(page: Page): Promise<void> {
-     await openBarTab(page, 'Downloads');
-diff --git a/apps/web/src/app/settings/settings-backup-section.component.html b/apps/web/src/app/settings/settings-backup-section.component.html
-index b7b9fef81..676b666a1 100644
---- a/apps/web/src/app/settings/settings-backup-section.component.html
-+++ b/apps/web/src/app/settings/settings-backup-section.component.html
-@@ -233,23 +233,18 @@
-                             {{ 'SETTINGS.REMOVE_ALL_DESCRIPTION' | translate }}
-                         </p>
-                         <div class="danger-zone__summary" aria-live="polite">
--                            @if (playlistDeleteSummary().m3u > 0) {
--                                <span
--                                    class="danger-zone__summary-pill"
--                                    data-test-id="remove-all-m3u-count"
--                                >
--                                    <mat-icon
--                                        class="danger-zone__summary-icon"
--                                        [svgIcon]="sourceIcons.m3u"
--                                    />
--                                    <span class="danger-zone__summary-label">{{
--                                        'HOME.PLAYLIST_TYPES.M3U' | translate
--                                    }}</span>
--                                    <span class="danger-zone__summary-count">{{
--                                        playlistDeleteSummary().m3u
--                                    }}</span>
--                                </span>
--                            }
-+                            <span class="danger-zone__summary-pill">
-+                                <mat-icon
-+                                    class="danger-zone__summary-icon"
-+                                    [svgIcon]="sourceIcons.m3u"
-+                                />
-+                                <span class="danger-zone__summary-label">{{
-+                                    'HOME.PLAYLIST_TYPES.M3U' | translate
-+                                }}</span>
-+                                <span class="danger-zone__summary-count">{{
-+                                    playlistDeleteSummary().m3u
-+                                }}</span>
-+                            </span>
-                             <span class="danger-zone__summary-pill">
-                                 <mat-icon
-                                     class="danger-zone__summary-icon"
-diff --git a/apps/web/src/app/settings/settings-backup-section.component.spec.ts b/apps/web/src/app/settings/settings-backup-section.component.spec.ts
-index ce1350496..61ec38670 100644
---- a/apps/web/src/app/settings/settings-backup-section.component.spec.ts
-+++ b/apps/web/src/app/settings/settings-backup-section.component.spec.ts
-@@ -104,44 +104,39 @@ describe('SettingsBackupSectionComponent in the phone app', () => {
-     });
- });
++        expect(links.secondary).toEqual([]);
  
--// « Remove all » counts Stalker portals (C546 D) and M3U playlists (#3309)
--// only when there are some.
--describe.each(['stalker', 'm3u'] as const)(
--    'SettingsBackupSectionComponent %s count',
--    (kind) => {
--        async function pill(count: number) {
--            await TestBed.configureTestingModule({
--                imports: [
--                    SettingsBackupSectionComponent,
--                    TranslateModule.forRoot(),
--                ],
--            }).compileComponents();
--            const fixture = TestBed.createComponent(
--                SettingsBackupSectionComponent
--            );
--            fixture.componentRef.setInput('playlistDeleteSummary', {
--                total: 1 + count,
--                m3u: 0,
--                xtream: 1,
--                stalker: 0,
--                [kind]: count,
--            });
--            fixture.detectChanges();
--            await fixture.whenStable();
--            return (fixture.nativeElement as HTMLElement).querySelector(
--                `[data-test-id="remove-all-${kind}-count"]`
--            );
--        }
--
--        it('draws no count while there is none', async () => {
--            expect(await pill(0)).toBeNull();
--        });
--
--        it('counts those about to go', async () => {
--            expect((await pill(2))?.textContent).toContain('2');
-+// C546 D: « Remove all » counts Stalker portals only when there are some.
-+describe('SettingsBackupSectionComponent Stalker count', () => {
-+    async function stalkerPill(stalker: number) {
-+        await TestBed.configureTestingModule({
-+            imports: [
-+                SettingsBackupSectionComponent,
-+                TranslateModule.forRoot(),
-+            ],
-+        }).compileComponents();
-+        const fixture = TestBed.createComponent(SettingsBackupSectionComponent);
-+        fixture.componentRef.setInput('playlistDeleteSummary', {
-+            total: 1 + stalker,
-+            m3u: 0,
-+            xtream: 1,
-+            stalker,
-         });
-+        fixture.detectChanges();
-+        await fixture.whenStable();
-+        return (fixture.nativeElement as HTMLElement).querySelector(
-+            '[data-test-id="remove-all-stalker-count"]'
-+        );
-     }
--);
-+
-+    it('draws no Stalker count while there is no portal', async () => {
-+        const pill = await stalkerPill(0);
-+        expect(pill).toBeNull();
-+    });
-+
-+    it('counts the portals about to go', async () => {
-+        const pill = await stalkerPill(2);
-+        expect(pill?.textContent).toContain('2');
-+    });
-+});
- 
- // 3R-SAUVEGARDE-DOSSIER-CHOISIR (Hugo, 7 Dec 2026 at 03:14): under the summary
- // of a restore, the backup's download folder and « Choose this folder ».
-diff --git a/apps/web/src/app/settings/settings-change-tracking.ts b/apps/web/src/app/settings/settings-change-tracking.ts
-index 46bfb6767..69cb94920 100644
---- a/apps/web/src/app/settings/settings-change-tracking.ts
-+++ b/apps/web/src/app/settings/settings-change-tracking.ts
-@@ -13,7 +13,6 @@ export const SETTINGS_CONTROL_SECTIONS: Readonly<Record<string, string>> = {
-     showLiveSectionTitles: 'general',
-     oneLinePerChannel: 'general',
-     showStalkerPortals: 'general',
--    showM3uPlaylists: 'general',
-     showFrenchContentOnly: 'general',
-     xtreamUpdatePeriod: 'general',
-     phoneUpdatePeriod: 'general',
-diff --git a/apps/web/src/app/settings/settings-form.utils.spec.ts b/apps/web/src/app/settings/settings-form.utils.spec.ts
-index 715fb9d97..8212419b6 100644
---- a/apps/web/src/app/settings/settings-form.utils.spec.ts
-+++ b/apps/web/src/app/settings/settings-form.utils.spec.ts
-@@ -142,22 +142,19 @@ describe('settings form utils — strip country prefix', () => {
-         expect(saved()).toBe(false);
+-        expect(links[1]?.tooltip).toBe('Live TV (this playlist)');
+-        expect(links[2]?.tooltip).toBe('Series (this playlist)');
++        expect(links.primary[1]?.tooltip).toBe('Live TV (this playlist)');
++        expect(links.primary[2]?.tooltip).toBe('Series (this playlist)');
      });
  
--    // C546 D and #3309: « Portails Stalker » and « Playlists M3U », off
--    // unless the settings say on.
--    it.each(['showStalkerPortals', 'showM3uPlaylists'] as const)(
--        'defaults %s off and carries an opt-in',
--        (key) => {
--            const form = createSettingsForm(new FormBuilder(), true);
--            expect(form.get(key)?.value).toBe(false);
--            const saved = () =>
--                createSettingsFromFormValue(form, {} as Settings)[key];
--            expect(saved()).toBe(false);
--            form.patchValue({ [key]: true });
--            expect(saved()).toBe(true);
--            form.patchValue({ [key]: null as unknown as boolean });
--            expect(saved()).toBe(false);
--        }
--    );
-+    // C546 D: « Portails Stalker », off unless the settings say on.
-+    it('defaults the Stalker portals off and carries an opt-in', () => {
-+        const form = createSettingsForm(new FormBuilder(), true);
-+        expect(form.get('showStalkerPortals')?.value).toBe(false);
-+        const saved = () =>
-+            createSettingsFromFormValue(form, {} as Settings)
-+                .showStalkerPortals;
-+        expect(saved()).toBe(false);
-+        form.patchValue({ showStalkerPortals: true });
-+        expect(saved()).toBe(true);
-+        form.patchValue({ showStalkerPortals: null as unknown as boolean });
-+        expect(saved()).toBe(false);
-+    });
- 
-     // 3B-GENERIQUE-SUPPRIMER (Hugo, 3 Dec 2026 at 18:00: « supprime tout ce
-     // qui fait là pour passage générique »).
-diff --git a/apps/web/src/app/settings/settings-form.utils.ts b/apps/web/src/app/settings/settings-form.utils.ts
-index d95255aca..f7f3551cc 100644
---- a/apps/web/src/app/settings/settings-form.utils.ts
-+++ b/apps/web/src/app/settings/settings-form.utils.ts
-@@ -99,7 +99,6 @@ export function createSettingsForm(
-         showLiveSectionTitles: false,
-         oneLinePerChannel: true,
-         showStalkerPortals: false,
--        showM3uPlaylists: false,
-         waitDuringGames: true,
-         showFrenchContentOnly: true,
-         coverSize: 'medium' as CoverSize,
-@@ -247,7 +246,6 @@ export function createSettingsFromFormValue(
-         showLiveSectionTitles: value.showLiveSectionTitles === true,
-         oneLinePerChannel: value.oneLinePerChannel !== false,
-         showStalkerPortals: value.showStalkerPortals === true,
--        showM3uPlaylists: value.showM3uPlaylists === true,
-         waitDuringGames: value.waitDuringGames !== false,
-         showFrenchContentOnly: value.showFrenchContentOnly !== false,
-         coverSize: value.coverSize ?? 'medium',
-diff --git a/apps/web/src/app/settings/settings-general-section.component.html b/apps/web/src/app/settings/settings-general-section.component.html
-index 65ebc31d5..e1ef35cc7 100644
---- a/apps/web/src/app/settings/settings-general-section.component.html
-+++ b/apps/web/src/app/settings/settings-general-section.component.html
-@@ -321,8 +321,7 @@
-     </section>
- 
-     <!-- C546 D: Stalker hidden where an account is added until switched on
--         here; a portal already there always shows (stalkerPortalsShown). M3U
--         the same, everywhere (#3309, m3uPlaylistsShown). -->
-+         here; a portal already there always shows (stalkerPortalsShown). -->
-     <section class="settings-section" data-test-id="account-kinds-setting">
-         <div class="settings-section__header">
-             <h3>{{ 'SETTINGS.CARD_ACCOUNT_KINDS' | translate }}</h3>
-@@ -349,27 +348,6 @@
-                     ></mat-slide-toggle>
-                 </div>
-             </div>
--            <div class="setting-item" data-setting-id="show-m3u-playlists">
--                <div class="setting-item__meta">
--                    <h4 id="show-m3u-playlists-label">
--                        {{ 'SETTINGS.SHOW_M3U_PLAYLISTS' | translate }}
--                    </h4>
--                    <p id="show-m3u-playlists-description">
--                        {{
--                            'SETTINGS.SHOW_M3U_PLAYLISTS_DESCRIPTION'
--                                | translate
--                        }}
--                    </p>
--                </div>
--                <div class="setting-item__control setting-item__toggle">
--                    <mat-slide-toggle
--                        formControlName="showM3uPlaylists"
--                        aria-labelledby="show-m3u-playlists-label"
--                        aria-describedby="show-m3u-playlists-description"
--                        data-test-id="show-m3u-playlists-toggle"
--                    ></mat-slide-toggle>
--                </div>
--            </div>
-         </div>
-     </section>
- 
-diff --git a/apps/web/src/app/settings/settings-general-section.component.spec.ts b/apps/web/src/app/settings/settings-general-section.component.spec.ts
-index 03b385c54..28127422c 100644
---- a/apps/web/src/app/settings/settings-general-section.component.spec.ts
-+++ b/apps/web/src/app/settings/settings-general-section.component.spec.ts
-@@ -39,7 +39,6 @@ describe('SettingsGeneralSectionComponent language select', () => {
-             showLiveSectionTitles: new FormControl(false),
-             oneLinePerChannel: new FormControl(true),
-             showStalkerPortals: new FormControl(false),
--            showM3uPlaylists: new FormControl(false),
-             ...extra,
+     it('builds M3U playlist links with scoped tooltip labels', () => {
+         const links = buildPortalRailLinks({
+             provider: 'playlists',
+             playlistId: 'm3u-1',
++            supportsDownloads: true,
++            workspace: true,
          });
-         const fixture = TestBed.createComponent(
-@@ -150,39 +149,35 @@ describe('SettingsGeneralSectionComponent language select', () => {
  
-     // C546 D (Hugo, 14 Dec 2026 at 13:28: « juste le désactiver […] dans un
-     // paramètre », 13:35: « Je valide pour Stalker »): its own card, off.
--    // « Playlists M3U » beside it (Hugo, 30 Dec 2026, #3309), off too.
--    it.each([
--        ['show-stalker-portals', 'showStalkerPortals'],
--        ['show-m3u-playlists', 'showM3uPlaylists'],
--    ])(
--        'shows « %s » off in the accounts card, under its search anchor, and turns it on in the form',
--        async (id, control) => {
--            const { fixture, form } = await render(Language.FRENCH);
--            const toggle = await TestbedHarnessEnvironment.loader(
--                fixture
--            ).getHarness(
--                MatSlideToggleHarness.with({
--                    selector: `[data-test-id="${id}-toggle"]`,
--                })
--            );
--            const card = (fixture.nativeElement as HTMLElement).querySelector(
--                '[data-test-id="account-kinds-setting"]'
--            );
--            const row = card?.querySelector(`[data-setting-id="${id}"]`);
-+    it('shows the Stalker portals switch off in its own card, under its search anchor, and turns it on in the form', async () => {
-+        const { fixture, form } = await render(Language.FRENCH);
-+        const toggle = await TestbedHarnessEnvironment.loader(
-+            fixture
-+        ).getHarness(
-+            MatSlideToggleHarness.with({
-+                selector: '[data-test-id="show-stalker-portals-toggle"]',
-+            })
-+        );
-+        const host = fixture.nativeElement as HTMLElement;
-+        const card = host.querySelector(
-+            '[data-test-id="account-kinds-setting"]'
-+        );
-+        const row = card?.querySelector(
-+            '[data-setting-id="show-stalker-portals"]'
-+        );
- 
--            expect(card?.querySelector('h3')?.textContent?.trim()).toBe(
--                'SETTINGS.CARD_ACCOUNT_KINDS'
--            );
--            expect(row?.querySelector('h4')?.id).toBe(`${id}-label`);
--            expect(
--                row?.querySelector(`[data-test-id="${id}-toggle"]`)
--            ).not.toBeNull();
--            // read once: the harness waits for the fixture to settle first
--            expect(await toggle.isChecked()).toBe(false);
--            await toggle.toggle();
--            expect(form.get(control)?.value).toBe(true);
--        }
--    );
-+        expect(card?.querySelector('h3')?.textContent?.trim()).toBe(
-+            'SETTINGS.CARD_ACCOUNT_KINDS'
-+        );
-+        expect(row?.querySelector('h4')?.id).toBe('show-stalker-portals-label');
-+        expect(
-+            row?.querySelector('[data-test-id="show-stalker-portals-toggle"]')
-+        ).not.toBeNull();
-+        // read once: the harness waits for the fixture to settle first
-+        expect(await toggle.isChecked()).toBe(false);
-+        await toggle.toggle();
-+        expect(form.value.showStalkerPortals).toBe(true);
-+    });
- 
-     // Idea 148, « Pendant un jeu, Aurora se fait oublier ».
-     it('shows the games switch on where Windows can tell, under its search anchor, and turns it off in the form', async () => {
-diff --git a/apps/web/src/app/settings/settings-search-hint.spec.ts b/apps/web/src/app/settings/settings-search-hint.spec.ts
-index d24890054..103b939f2 100644
---- a/apps/web/src/app/settings/settings-search-hint.spec.ts
-+++ b/apps/web/src/app/settings/settings-search-hint.spec.ts
-@@ -1,10 +1,8 @@
- import { existsSync, readFileSync } from 'node:fs';
- import { join, resolve } from 'node:path';
--import { signal } from '@angular/core';
- import { TestBed } from '@angular/core/testing';
- import { Router } from '@angular/router';
- import { TranslateService } from '@ngx-translate/core';
--import { M3uPlaylistsShownService } from '@iptvnator/m3u-state';
- import { VodSourceDiscoveryService } from '@iptvnator/portal/shared/data-access';
- import { RuntimeCapabilitiesService } from '@iptvnator/services';
- import { SettingsSearchService } from '@iptvnator/workspace/shell/util/settings-search';
-@@ -91,10 +89,6 @@ function searchService(
-                     'isAvailable'
-                 >,
-             },
--            {
--                provide: M3uPlaylistsShownService,
--                useValue: { shown: signal(true) },
--            },
+-        expect(links).toEqual([
++        expect(links.primary).toEqual([
              {
-                 provide: Router,
-                 useValue: {
-diff --git a/apps/web/src/app/settings/settings-tmdb-section.component.spec.ts b/apps/web/src/app/settings/settings-tmdb-section.component.spec.ts
-index 15f778746..7cd88cbef 100644
---- a/apps/web/src/app/settings/settings-tmdb-section.component.spec.ts
-+++ b/apps/web/src/app/settings/settings-tmdb-section.component.spec.ts
-@@ -1,10 +1,8 @@
- import { AgeRatingPresentationService } from '@iptvnator/services/age-rating';
--import { signal } from '@angular/core';
- import { ComponentFixture, TestBed } from '@angular/core/testing';
- import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
- import { NoopAnimationsModule } from '@angular/platform-browser/animations';
- import { TranslateModule, TranslateService } from '@ngx-translate/core';
--import { M3uPlaylistsShownService } from '@iptvnator/m3u-state';
- import { TmdbApiService, TmdbCacheService } from '@iptvnator/services';
- import { ConfirmDialogData, DialogService } from '@iptvnator/ui/components';
- import { SettingsTmdbSectionComponent } from './settings-tmdb-section.component';
-@@ -27,8 +25,6 @@ describe('SettingsTmdbSectionComponent', () => {
-     let fixture: ComponentFixture<SettingsTmdbSectionComponent>;
-     let getStats: jest.Mock;
-     let clear: jest.Mock;
--    // « Playlists M3U » (#3309): shown here unless a test hides it.
--    const m3uShown = signal(true);
-     /** The questions asked, in order; answering one is calling its onConfirm. */
-     let asked: ConfirmDialogData[];
-     let openConfirmDialog: jest.MockedFunction<
-@@ -83,7 +79,6 @@ describe('SettingsTmdbSectionComponent', () => {
-         getStats = jest.fn().mockResolvedValue({ entries: 42, bytes: 2048 });
-         clear = jest.fn().mockResolvedValue(42);
-         asked = [];
--        m3uShown.set(true);
-         // Opening resolves without answering: the dialog stays up until the
-         // test answers it, like the real one.
-         openConfirmDialog = jest.fn(async (data: ConfirmDialogData) => {
-@@ -108,10 +103,6 @@ describe('SettingsTmdbSectionComponent', () => {
-                         countryName: (code: string) => code,
-                     },
-                 },
--                {
--                    provide: M3uPlaylistsShownService,
--                    useValue: { shown: m3uShown },
--                },
-                 {
-                     provide: TmdbCacheService,
-                     useValue: { getStats, clear },
-@@ -204,18 +195,6 @@ describe('SettingsTmdbSectionComponent', () => {
-         expect(queryByTestId('tmdb-m3u-vod-details')).toBeNull();
+                 icon: 'tv',
+                 tooltip: 'All channels (this playlist)',
+@@ -81,5 +105,6 @@ describe('buildPortalRailLinks', () => {
+                 section: 'groups',
+             },
+         ]);
++        expect(links.secondary).toEqual([]);
      });
- 
--    it('hides the M3U toggle while M3U is hidden (#3309)', async () => {
--        await settle();
--
--        m3uShown.set(false);
--        fixture.detectChanges();
--        expect(queryByTestId('tmdb-m3u-vod-details')).toBeNull();
--
--        m3uShown.set(true);
--        fixture.detectChanges();
--        expect(queryByTestId('tmdb-m3u-vod-details')).not.toBeNull();
--    });
--
-     it('hides the M3U toggle row when the host form lacks the control', async () => {
-         fixture.destroy();
-         fixture = TestBed.createComponent(SettingsTmdbSectionComponent);
-diff --git a/apps/web/src/app/settings/settings-tmdb-section.component.ts b/apps/web/src/app/settings/settings-tmdb-section.component.ts
-index d301ce7cc..6f7cd00d4 100644
---- a/apps/web/src/app/settings/settings-tmdb-section.component.ts
-+++ b/apps/web/src/app/settings/settings-tmdb-section.component.ts
-@@ -16,7 +16,6 @@ import { MatInputModule } from '@angular/material/input';
- import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
- import { MatSlideToggleModule } from '@angular/material/slide-toggle';
- import { TranslateModule, TranslateService } from '@ngx-translate/core';
--import { M3uPlaylistsShownService } from '@iptvnator/m3u-state';
- import { DialogService } from '@iptvnator/ui/components';
- import {
-     injectByteSizeText,
-@@ -99,8 +98,6 @@ export class SettingsTmdbSectionComponent {
-     private readonly dialogService = inject(DialogService);
-     private readonly translate = inject(TranslateService);
- 
--    private readonly m3uShown = inject(M3uPlaylistsShownService).shown;
--
-     readonly form = input.required<FormGroup>();
-     readonly ageRatings = inject(AgeRatingPresentationService);
- 
-@@ -136,11 +133,9 @@ export class SettingsTmdbSectionComponent {
-      * player-layout preference, not part of the persisted `tmdb` group this
-      * section's `formGroupName` wraps), so the template binds it via
-      * `[formControl]` instead of a group-relative `formControlName`.
--     * Nullable: the template hides the row for a form without the control,
--     * and while M3U is hidden (#3309).
-+     * Nullable: the template hides the row for a form without the control.
-      */
-     get m3uVodDetailsControl(): FormControl | null {
--        if (!this.m3uShown()) return null;
-         const control = this.form().get('m3uVodDetails');
-         return control instanceof FormControl ? control : null;
-     }
-diff --git a/apps/web/src/app/settings/test-stubs/settings-test-harness.stub.ts b/apps/web/src/app/settings/test-stubs/settings-test-harness.stub.ts
-index a339225e5..ca5e64e17 100644
---- a/apps/web/src/app/settings/test-stubs/settings-test-harness.stub.ts
-+++ b/apps/web/src/app/settings/test-stubs/settings-test-harness.stub.ts
-@@ -107,7 +107,6 @@ export const DEFAULT_SETTINGS = {
-     showLiveSectionTitles: false,
-     oneLinePerChannel: true,
-     showStalkerPortals: false,
--    showM3uPlaylists: false,
-     epgEnabled: true,
-     epgUrl: [] as string[],
-     waitDuringGames: true,
-diff --git a/apps/web/src/app/stalker-portals-texts.spec.ts b/apps/web/src/app/stalker-portals-texts.spec.ts
-index 09f254b54..6f187bbe0 100644
---- a/apps/web/src/app/stalker-portals-texts.spec.ts
-+++ b/apps/web/src/app/stalker-portals-texts.spec.ts
-@@ -8,7 +8,6 @@ import { join, resolve } from 'node:path';
-  * texts every library shows — Settings' descriptions, the empty favorites —
-  * say « your accounts » (Xtream and Stalker are accounts in the app, #29),
-  * right with the setting on or off. The setting's own row says what it does.
-- * « Playlists M3U » the same (Hugo, 30 Dec 2026, #3309).
-  */
- // The web tests run as ES modules (no __dirname): from the workspace root, as
- // Nx runs them, or from apps/web — as french-tu.spec.ts finds them.
-@@ -46,9 +45,9 @@ describe.each(['en', 'fr'])('« Portails Stalker » texts (%s)', (language) => {
-     );
- 
-     it.each(SHOWN_WITHOUT_A_PORTAL)(
--        '%s never names Stalker nor M3U, shown without either',
-+        '%s never names Stalker, shown without a portal',
-         (key) => {
--            expect(textAt(json, key)).not.toMatch(/stalker|ministra|m3u/i);
-+            expect(textAt(json, key)).not.toMatch(/stalker|ministra/i);
-         }
-     );
- 
-@@ -61,13 +60,6 @@ describe.each(['en', 'fr'])('« Portails Stalker » texts (%s)', (language) => {
-         ).toMatch(/stalker/i);
-         expect(textAt(json, 'SETTINGS.CARD_ACCOUNT_KINDS')).toBeTruthy();
-     });
--
--    it('names M3U in the setting that brings it back', () => {
--        expect(textAt(json, 'SETTINGS.SHOW_M3U_PLAYLISTS')).toMatch(/m3u/i);
--        expect(textAt(json, 'SETTINGS.SHOW_M3U_PLAYLISTS_DESCRIPTION')).toMatch(
--            /m3u/i
--        );
--    });
  });
- 
- it('says « tes comptes » for Xtream and Stalker in French', () => {
-diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
-index 57514b63c..520745ab4 100644
---- a/apps/web/src/assets/i18n/en.json
-+++ b/apps/web/src/assets/i18n/en.json
-@@ -710,8 +710,6 @@
-         "SHOW_LIVE_SECTION_TITLES_DESCRIPTION": "The separators like \"##### SPORT #####\" your provider lists among channels, in Live TV, the guide and the search. Hidden by default: they play nothing.",
-         "SHOW_STALKER_PORTALS": "Stalker portals",
-         "SHOW_STALKER_PORTALS_DESCRIPTION": "Shows Stalker when you add an account. Off, it stays hidden while you have no Stalker portal.",
--        "SHOW_M3U_PLAYLISTS": "M3U playlists",
--        "SHOW_M3U_PLAYLISTS_DESCRIPTION": "Shows everything M3U playlists use: their page under “⋯”, their choice when you add an account, their setting in Metadata. Off, it all stays hidden while you have no M3U playlist.",
-         "SHOW_FRENCH_CONTENT_ONLY": "Show French content only",
-         "FRENCH_SWITCH_SHOWN_ONE": "Settings saved · 1 hidden category shows again",
-         "FRENCH_SWITCH_SHOWN_MANY": "Settings saved · {{count}} hidden categories show again",
-@@ -729,7 +727,7 @@
-         "XTREAM_UPDATE_PERIOD_12H": "Every 12 hours",
-         "XTREAM_UPDATE_PERIOD_24H": "Every 24 hours",
-         "IMPORT_EXPORT_DATA": "Import/export playlist backups",
--        "IMPORT_EXPORT_DATA_DESCRIPTION": "Export or restore backups including your playlists, account connection metadata, user state, and EPG source URLs.",
-+        "IMPORT_EXPORT_DATA_DESCRIPTION": "Export or restore playlist backups including M3U snapshots, account connection metadata, user state, and EPG source URLs.",
-         "IMPORT_DATA_DESCRIPTION": "An Aurora backup file: it brings back your accounts, your favorites and your history.",
-         "IMPORT_DATA": "Import",
-         "EXPORT_DATA": "Export",
-@@ -741,7 +739,7 @@
-         "BACKUP_EXPORT_FAILED": "Playlist backup export failed.",
-         "REMOVE_ALL": "Delete all playlists and playlist data",
-         "REMOVE_ALL_BUTTON": "Delete all",
--        "REMOVE_ALL_DESCRIPTION": "Delete every source and account stored in the app.",
-+        "REMOVE_ALL_DESCRIPTION": "Delete every M3U playlist and account stored in the app.",
-         "REMOVE_DIALOG": {
-             "TITLE": "Delete all playlists?",
-             "TITLE_ONE": "Delete the only playlist?",
-@@ -2904,7 +2902,7 @@
-             "NO_RESULTS": "No results",
-             "NO_RESULTS_HINT": "Try a different search term",
-             "EMPTY_TITLE": "No live TV favorites yet",
--            "EMPTY_HINT": "Star live channels from your accounts to see them here.",
-+            "EMPTY_HINT": "Star live channels from your M3U playlists or accounts to see them here.",
-             "NO_PLAYLISTS_TITLE": "No favorites to show",
-             "NO_PLAYLISTS_BODY": "Add a playlist to start collecting favorites from live channels, movies, and series.",
-             "NO_ITEMS_TITLE": "No favorites yet",
-diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
-index 454f0905a..811921c1a 100644
---- a/apps/web/src/assets/i18n/fr.json
-+++ b/apps/web/src/assets/i18n/fr.json
-@@ -710,8 +710,6 @@
-         "SHOW_LIVE_SECTION_TITLES_DESCRIPTION": "Les séparateurs comme « ##### SPORT ##### » que ton fournisseur range parmi les chaînes, dans Direct, le guide et la recherche. Cachés d'office : ils ne lancent rien.",
-         "SHOW_STALKER_PORTALS": "Portails Stalker",
-         "SHOW_STALKER_PORTALS_DESCRIPTION": "Montre Stalker quand tu ajoutes un compte. Éteint, il reste caché tant que tu n'as aucun portail Stalker.",
--        "SHOW_M3U_PLAYLISTS": "Playlists M3U",
--        "SHOW_M3U_PLAYLISTS_DESCRIPTION": "Montre tout ce qui sert aux playlists M3U : leur page dans « ⋯ », leur choix quand tu ajoutes un compte, leur réglage dans Métadonnées. Éteint, tout reste caché tant que tu n'as aucune playlist M3U.",
-         "SHOW_FRENCH_CONTENT_ONLY": "N'afficher que le français",
-         "FRENCH_SWITCH_SHOWN_ONE": "Réglages enregistrés · 1 catégorie cachée se montre de nouveau",
-         "FRENCH_SWITCH_SHOWN_MANY": "Réglages enregistrés · {{count}} catégories cachées se montrent de nouveau",
-@@ -729,7 +727,7 @@
-         "XTREAM_UPDATE_PERIOD_12H": "Toutes les 12 h",
-         "XTREAM_UPDATE_PERIOD_24H": "Toutes les 24 h",
-         "IMPORT_EXPORT_DATA": "Importer/exporter des sources",
--        "IMPORT_EXPORT_DATA_DESCRIPTION": "Exporte ou restaure des sauvegardes de sources, y compris tes playlists, les métadonnées de connexion de tes comptes, l’état utilisateur et les URL des sources EPG.",
-+        "IMPORT_EXPORT_DATA_DESCRIPTION": "Exporte ou restaure des sauvegardes de sources, y compris les instantanés M3U, les métadonnées de connexion de tes comptes, l’état utilisateur et les URL des sources EPG.",
-         "IMPORT_DATA_DESCRIPTION": "Un fichier de sauvegarde d'Aurora : il rend tes comptes, tes favoris et ton historique.",
-         "IMPORT_DATA": "Importer",
-         "EXPORT_DATA": "Exporter",
-@@ -741,7 +739,7 @@
-         "BACKUP_EXPORT_FAILED": "Échec de l'exportation de la sauvegarde des sources.",
-         "REMOVE_ALL": "Supprimer toutes les sources et leurs données",
-         "REMOVE_ALL_BUTTON": "Tout supprimer",
--        "REMOVE_ALL_DESCRIPTION": "Supprime toutes les sources et tous les comptes stockés dans l’application.",
-+        "REMOVE_ALL_DESCRIPTION": "Supprime toutes les sources M3U et tous les comptes stockés dans l’application.",
-         "REMOVE_DIALOG": {
-             "TITLE": "Supprimer toutes les sources ?",
-             "TITLE_ONE": "Supprimer la seule source ?",
-@@ -2904,7 +2902,7 @@
-             "NO_RESULTS": "Aucun résultat",
-             "NO_RESULTS_HINT": "Essaie un autre terme de recherche",
-             "EMPTY_TITLE": "Aucun favori TV en direct pour le moment",
--            "EMPTY_HINT": "Mets en favori des chaînes en direct depuis tes comptes pour les voir ici.",
-+            "EMPTY_HINT": "Mets en favori des chaînes en direct depuis tes playlists M3U ou tes comptes pour les voir ici.",
-             "NO_PLAYLISTS_TITLE": "Aucun favori à afficher",
-             "NO_PLAYLISTS_BODY": "Ajoute une source pour commencer à collecter des favoris parmi les chaînes en direct, les films et les séries.",
-             "NO_ITEMS_TITLE": "Rien en favori pour l’instant",
-diff --git a/libs/m3u-state/src/index.ts b/libs/m3u-state/src/index.ts
-index 207c7e622..7dd95d8a3 100644
---- a/libs/m3u-state/src/index.ts
-+++ b/libs/m3u-state/src/index.ts
-@@ -2,7 +2,6 @@ export * from './lib/actions';
- export * from './lib/channel-epg-lookup.util';
- export * from './lib/effects';
- export * from './lib/external-player-payload.util';
--export * from './lib/m3u-playlists-shown.service';
- export * from './lib/reducers';
- export * from './lib/selectors';
- export * from './lib/stalker-portals-shown.service';
-diff --git a/libs/m3u-state/src/lib/stalker-portals-shown.service.spec.ts b/libs/m3u-state/src/lib/stalker-portals-shown.service.spec.ts
-index 06229aaa7..474e139e1 100644
---- a/libs/m3u-state/src/lib/stalker-portals-shown.service.spec.ts
-+++ b/libs/m3u-state/src/lib/stalker-portals-shown.service.spec.ts
-@@ -3,14 +3,12 @@ import { TestBed } from '@angular/core/testing';
- import { Store } from '@ngrx/store';
- import { SettingsStore } from '@iptvnator/services';
- import { PlaylistMeta } from '@iptvnator/shared/interfaces';
--import { M3uPlaylistsShownService } from './m3u-playlists-shown.service';
- import { selectAllPlaylistsMeta } from './selectors';
- import { StalkerPortalsShownService } from './stalker-portals-shown.service';
- 
- /**
-  * C546 D: one answer for every screen that shows Stalker where an account
-- * is added — the setting, or a Stalker account already there. M3U's answer,
-- * `M3uPlaylistsShownService` (#3309), is built the same and checked last.
-+ * is added — the setting, or a Stalker account already there.
-  */
- describe('StalkerPortalsShownService', () => {
-     const portal = {
-@@ -24,26 +22,16 @@ describe('StalkerPortalsShownService', () => {
- 
-     function setup(setting: boolean | undefined, metas: PlaylistMeta[]) {
-         const showStalkerPortals = signal(setting);
--        const showM3uPlaylists = signal(setting);
-         const playlists = signal(metas);
-         const selectSignal = jest.fn(() => playlists);
-         TestBed.configureTestingModule({
-             providers: [
-                 { provide: Store, useValue: { selectSignal } },
--                {
--                    provide: SettingsStore,
--                    useValue: { showStalkerPortals, showM3uPlaylists },
--                },
-+                { provide: SettingsStore, useValue: { showStalkerPortals } },
-             ],
-         });
-         const service = TestBed.inject(StalkerPortalsShownService);
--        return {
--            service,
--            showStalkerPortals,
--            showM3uPlaylists,
--            playlists,
--            selectSignal,
--        };
-+        return { service, showStalkerPortals, playlists, selectSignal };
-     }
- 
-     afterEach(() => TestBed.resetTestingModule());
-@@ -84,29 +72,4 @@ describe('StalkerPortalsShownService', () => {
-         playlists.set([xtream]);
-         expect(service.shown()).toBe(false);
-     });
--
--    it('answers for M3U by its own setting, or a playlist already there (#3309)', () => {
--        const list = {
--            _id: 'list',
--            url: 'http://list.test/a.m3u',
--        } as PlaylistMeta;
--        const { showStalkerPortals, showM3uPlaylists, playlists } = setup(
--            undefined,
--            [xtream, portal]
--        );
--        const { shown } = TestBed.inject(M3uPlaylistsShownService);
--
--        expect(shown()).toBe(false);
--        showStalkerPortals.set(true);
--        expect(shown()).toBe(false);
--        showM3uPlaylists.set(true);
--        expect(shown()).toBe(true);
--        showM3uPlaylists.set(false);
--        expect(shown()).toBe(false);
--        // A playlist he has is never hidden, the setting off.
--        playlists.set([xtream, list]);
--        expect(shown()).toBe(true);
--        playlists.set([xtream]);
--        expect(shown()).toBe(false);
--    });
- });
-diff --git a/libs/playlist/import/feature/src/lib/add-account-dialog/add-account-dialog.component.spec.ts b/libs/playlist/import/feature/src/lib/add-account-dialog/add-account-dialog.component.spec.ts
-index 44f1b5883..9395e9cd4 100644
---- a/libs/playlist/import/feature/src/lib/add-account-dialog/add-account-dialog.component.spec.ts
-+++ b/libs/playlist/import/feature/src/lib/add-account-dialog/add-account-dialog.component.spec.ts
-@@ -4,10 +4,7 @@ import { MatDialogRef } from '@angular/material/dialog';
- import { By } from '@angular/platform-browser';
- import { Store } from '@ngrx/store';
- import { TranslateModule } from '@ngx-translate/core';
--import {
--    M3uPlaylistsShownService,
--    StalkerPortalsShownService,
--} from '@iptvnator/m3u-state';
-+import { StalkerPortalsShownService } from '@iptvnator/m3u-state';
- import { WelcomeAccountComponent } from '@iptvnator/playlist/shared/ui';
- import { DataService, SettingsStore } from '@iptvnator/services';
- import { AddAccountDialogComponent } from './add-account-dialog.component';
-@@ -36,10 +33,6 @@ describe('AddAccountDialogComponent', () => {
-                     provide: StalkerPortalsShownService,
-                     useValue: { shown: signal(true) },
-                 },
--                {
--                    provide: M3uPlaylistsShownService,
--                    useValue: { shown: signal(true) },
--                },
-                 {
-                     provide: DataService,
-                     useValue: {
-diff --git a/libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.render.spec.ts b/libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.render.spec.ts
-index f752eb158..7eaaed661 100644
---- a/libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.render.spec.ts
-+++ b/libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.render.spec.ts
-@@ -12,10 +12,7 @@ import {
-     RuntimeCapabilitiesService,
- } from '@iptvnator/services';
- import { StalkerPortalDiscoveryService } from '@iptvnator/portal/stalker/data-access';
--import {
--    M3uPlaylistsShownService,
--    StalkerPortalsShownService,
--} from '@iptvnator/m3u-state';
-+import { StalkerPortalsShownService } from '@iptvnator/m3u-state';
- import { AddPlaylistDialogComponent } from './add-playlist-dialog.component';
- 
- /**
-@@ -56,10 +53,6 @@ describe('AddPlaylistDialogComponent with the real URL form', () => {
-                     provide: StalkerPortalsShownService,
-                     useValue: { shown: signal(true) },
-                 },
--                {
--                    provide: M3uPlaylistsShownService,
--                    useValue: { shown: signal(true) },
--                },
-             ],
-         }).compileComponents();
- 
-diff --git a/libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.spec.ts b/libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.spec.ts
-index bfc7f10b0..816a5b79c 100644
---- a/libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.spec.ts
-+++ b/libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.spec.ts
-@@ -8,7 +8,6 @@ import { MatSnackBar } from '@angular/material/snack-bar';
- import { Store } from '@ngrx/store';
- import { TranslateModule, TranslateService } from '@ngx-translate/core';
- import {
--    M3uPlaylistsShownService,
-     PlaylistActions,
-     StalkerPortalsShownService,
- } from '@iptvnator/m3u-state';
-@@ -44,12 +43,9 @@ describe('AddPlaylistDialogComponent', () => {
-     let store: { dispatch: jest.Mock };
-     // « Portails Stalker » (C546 D): shown here unless a test hides it.
-     let stalkerShown: WritableSignal<boolean>;
--    // « Playlists M3U » (#3309): shown here unless a test hides it.
--    let m3uShown: WritableSignal<boolean>;
- 
-     beforeEach(() => {
-         stalkerShown = signal(true);
--        m3uShown = signal(true);
-         dataService = {
-             sendIpcEvent: jest.fn(),
-             fetchPlaylistDefinition: jest
-@@ -98,10 +94,6 @@ describe('AddPlaylistDialogComponent', () => {
-                     provide: StalkerPortalsShownService,
-                     useValue: { shown: stalkerShown },
-                 },
--                {
--                    provide: M3uPlaylistsShownService,
--                    useValue: { shown: m3uShown },
--                },
-             ],
-         });
- 
-@@ -296,10 +288,6 @@ describe('AddPlaylistDialogComponent', () => {
-                         provide: StalkerPortalsShownService,
-                         useValue: { shown: stalkerShown },
-                     },
--                    {
--                        provide: M3uPlaylistsShownService,
--                        useValue: { shown: m3uShown },
--                    },
-                 ],
-             });
-             const deepLinked = TestBed.runInInjectionContext(
-@@ -398,10 +386,6 @@ describe('AddPlaylistDialogComponent', () => {
-                         provide: StalkerPortalsShownService,
-                         useValue: { shown: stalkerShown },
-                     },
--                    {
--                        provide: M3uPlaylistsShownService,
--                        useValue: { shown: m3uShown },
--                    },
-                 ],
-             });
-             const deepLinked = TestBed.runInInjectionContext(
-@@ -415,41 +399,6 @@ describe('AddPlaylistDialogComponent', () => {
-         });
-     });
- 
--    describe('« Playlists M3U » hidden (#3309)', () => {
--        const values = () =>
--            component.visibleMethodOptions().map((option) => option.value);
--
--        beforeEach(() => {
--            m3uShown.set(false);
--            component = TestBed.runInInjectionContext(
--                () => new AddPlaylistDialogComponent()
--            );
--        });
--
--        it('opens on an Xtream account, with no M3U method', () => {
--            expect(component.method()).toBe('xtream');
--            expect(values()).toEqual(['xtream', 'stalker', 'auto']);
--        });
--
--        it('draws the M3U methods once a pasted list opens one of them, to the end', () => {
--            component.onCandidateSelected({
--                kind: 'm3u-url',
--                confidence: 'high',
--            } as ProviderImportCandidate);
--            expect(component.method()).toBe('url');
--
--            component.selectMethod('auto');
--            expect(values()).toEqual([
--                'url',
--                'file',
--                'xtream',
--                'stalker',
--                'text',
--                'auto',
--            ]);
--        });
--    });
--
-     describe('auto-detect candidate handoff', () => {
-         const applyPrefill = () =>
-             (
-@@ -621,8 +570,7 @@ describe('AddPlaylistDialogComponent actions', () => {
-     function render(
-         type: PlaylistType,
-         stalkerShown = true,
--        shared: { text?: string; file?: File } = {},
--        m3uShown = true
-+        shared: { text?: string; file?: File } = {}
-     ) {
-         TestBed.configureTestingModule({
-             imports: [AddPlaylistDialogComponent, TranslateModule.forRoot()],
-@@ -647,10 +595,6 @@ describe('AddPlaylistDialogComponent actions', () => {
-                     provide: StalkerPortalsShownService,
-                     useValue: { shown: signal(stalkerShown) },
-                 },
--                {
--                    provide: M3uPlaylistsShownService,
--                    useValue: { shown: signal(m3uShown) },
--                },
-             ],
-         });
-         const fixture = TestBed.createComponent(AddPlaylistDialogComponent);
-@@ -750,16 +694,6 @@ describe('AddPlaylistDialogComponent actions', () => {
-         expect(drawn).not.toContain('HOME.ADD_PLAYLIST.METHOD_STALKER_LABEL');
-     });
- 
--    // #3309: a file shared with the phone opens though M3U is hidden.
--    it('opens the method a caller asks for, and draws it, while M3U is hidden', () => {
--        const fixture = render('file', false, {}, false);
--
--        expect(fixture.componentInstance.method()).toBe('file');
--        expect(pills(fixture.nativeElement)).toContain(
--            'HOME.ADD_PLAYLIST.METHOD_FILE_LABEL'
--        );
--    });
--
-     // APK-MOBILE.md, 6.6: filled in with what the phone was given to share.
-     it('recognises the account in a shared message, and adds nothing by itself', () => {
-         const text =
-diff --git a/libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.ts b/libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.ts
-index ab828a687..764050383 100644
---- a/libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.ts
-+++ b/libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.ts
-@@ -39,7 +39,6 @@ import {
-     UrlXtreamSuggestion,
- } from '@iptvnator/playlist/shared/ui';
- import {
--    M3uPlaylistsShownService,
-     PlaylistActions,
-     StalkerPortalsShownService,
- } from '@iptvnator/m3u-state';
-@@ -52,8 +51,6 @@ import { TextImportComponent } from '../text-import/text-import.component';
- import { UrlUploadComponent } from '../url-upload/url-upload.component';
- import { XtreamCodeImportComponent } from '../xtream-code-import/xtream-code-import.component';
- import {
--    drawnMethods,
--    M3U_METHODS,
-     METHOD_BY_CANDIDATE_KIND,
-     PLAYLIST_METHOD_OPTIONS,
- } from './add-playlist-methods';
-@@ -118,7 +115,9 @@ export class AddPlaylistDialogComponent {
-     readonly offersGuide = computed(
-         () => phoneApp() === null && this.epgEnabled()
-     );
--    readonly isM3uImport = computed(() => M3U_METHODS.includes(this.method()));
-+    readonly isM3uImport = computed(() =>
-+        ['url', 'file', 'text'].includes(this.method())
-+    );
-     readonly canReturnToM3u = signal(false);
-     readonly urlImport = createUrlPlaylistImport();
-     private readonly urlFeedback =
-@@ -152,18 +151,16 @@ export class AddPlaylistDialogComponent {
-      * switches between two reads would lose it.
-      */
-     private readonly stalkerOpened = signal(false);
--    private readonly m3uShown = inject(M3uPlaylistsShownService).shown;
--    /** The same for M3U (#3309): a list pasted, or shared with the phone. */
--    private readonly m3uOpened = signal(false);
-     /**
-      * The methods drawn (C546 D): Stalker only while « Portails Stalker » is on
-      * or a portal is already there — or once its form has been open here.
--     * M3U's three the same, by « Playlists M3U » (#3309).
-      */
-     readonly visibleMethodOptions = computed(() =>
--        drawnMethods(
--            this.stalkerShown() || this.stalkerOpened(),
--            this.m3uShown() || this.m3uOpened()
-+        this.methodOptions.filter(
-+            (option) =>
-+                option.value !== 'stalker' ||
-+                this.stalkerShown() ||
-+                this.stalkerOpened()
-         )
-     );
- 
-@@ -191,10 +188,7 @@ export class AddPlaylistDialogComponent {
-             (this.data.type !== 'stalker' || this.stalkerShown())
-         ) {
-             this.method.set(this.data.type);
--        } else if (!this.m3uShown()) {
--            this.method.set('xtream');
-         }
--        if (this.isM3uImport()) this.m3uOpened.set(true);
-         this.autoDetectText.set(this.data?.text ?? '');
-         const file = this.data?.file;
-         if (file) afterNextRender(() => this.fileUpload()?.setFile(file));
-@@ -263,7 +257,6 @@ export class AddPlaylistDialogComponent {
-         this.urlImport.clearError();
-         this.stalkerImport()?.cancelPendingImport?.();
-         if (method === 'stalker') this.stalkerOpened.set(true);
--        if (M3U_METHODS.includes(method)) this.m3uOpened.set(true);
-         this.method.set(method);
-         this.drafts.request(method);
-     }
-diff --git a/libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-methods.ts b/libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-methods.ts
-index daa58488a..5beb0601c 100644
---- a/libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-methods.ts
-+++ b/libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-methods.ts
-@@ -10,9 +10,6 @@ export interface PlaylistMethodOption {
-     subKey: string;
+diff --git a/libs/portal/shared/util/src/lib/navigation/portal-rail-links.ts b/libs/portal/shared/util/src/lib/navigation/portal-rail-links.ts
+index a2e2024cb..d87e811a7 100644
+--- a/libs/portal/shared/util/src/lib/navigation/portal-rail-links.ts
++++ b/libs/portal/shared/util/src/lib/navigation/portal-rail-links.ts
+@@ -22,23 +22,103 @@ export interface PortalRailLink {
+ interface BuildPortalRailLinksOptions {
+     provider: PortalProvider;
+     playlistId: string;
++    supportsDownloads: boolean;
++    workspace: boolean;
  }
  
--/** The methods that add an M3U playlist. */
--export const M3U_METHODS: readonly PlaylistType[] = ['url', 'file', 'text'];
--
- /** The import form a picked auto-detect candidate prefills. */
- export const METHOD_BY_CANDIDATE_KIND: Record<
-     ProviderImportCandidate['kind'],
-@@ -63,13 +60,3 @@ export const PLAYLIST_METHOD_OPTIONS: readonly PlaylistMethodOption[] = [
-         subKey: 'HOME.ADD_PLAYLIST.METHOD_AUTO_SUB',
-     },
- ];
--
--/** The methods drawn: Stalker's and M3U's, each while it shows. */
--export function drawnMethods(
--    stalker: boolean,
--    m3u: boolean
--): PlaylistMethodOption[] {
--    return PLAYLIST_METHOD_OPTIONS.filter(({ value }) =>
--        value === 'stalker' ? stalker : m3u || !M3U_METHODS.includes(value)
--    );
--}
-diff --git a/libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.spec.ts b/libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.spec.ts
-index 316d5f2ce..abf652566 100644
---- a/libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.spec.ts
-+++ b/libs/playlist/shared/ui/src/lib/recent-playlists/empty-state/empty-state.component.spec.ts
-@@ -1,10 +1,7 @@
- import { Component, signal } from '@angular/core';
- import { TestBed } from '@angular/core/testing';
- import { Store } from '@ngrx/store';
--import {
--    M3uPlaylistsShownService,
--    StalkerPortalsShownService,
--} from '@iptvnator/m3u-state';
-+import { StalkerPortalsShownService } from '@iptvnator/m3u-state';
- import { DataService, SettingsStore } from '@iptvnator/services';
- import {
-     NavigationEnd,
-@@ -47,10 +44,6 @@ describe('EmptyStateComponent', () => {
-                     provide: StalkerPortalsShownService,
-                     useValue: { shown: signal(true) },
-                 },
--                {
--                    provide: M3uPlaylistsShownService,
--                    useValue: { shown: signal(true) },
--                },
-             ],
-         });
-         const fixture = TestBed.createComponent(EmptyStateComponent);
-diff --git a/libs/playlist/shared/ui/src/lib/recent-playlists/welcome-account/welcome-account.component.html b/libs/playlist/shared/ui/src/lib/recent-playlists/welcome-account/welcome-account.component.html
-index c265e1947..05f6fe0e9 100644
---- a/libs/playlist/shared/ui/src/lib/recent-playlists/welcome-account/welcome-account.component.html
-+++ b/libs/playlist/shared/ui/src/lib/recent-playlists/welcome-account/welcome-account.component.html
-@@ -38,52 +38,50 @@
-         </h2>
-     }
-     <div class="welcome-account__kinds-column">
--        @if (m3uShown()) {
--            <div
--                class="welcome-account__kinds"
--                role="group"
--                [attr.aria-label]="'WELCOME.ACCOUNT.KINDS' | translate"
-+        <div
-+            class="welcome-account__kinds"
-+            role="group"
-+            [attr.aria-label]="'WELCOME.ACCOUNT.KINDS' | translate"
-+        >
-+            <button
-+                type="button"
-+                class="welcome-kind"
-+                data-test-id="welcome-kind-xtream"
-+                [class.is-active]="kind() === 'xtream'"
-+                [attr.aria-pressed]="kind() === 'xtream'"
-+                [disabled]="m3u.importer.pending()"
-+                (click)="selectKind('xtream')"
-             >
--                <button
--                    type="button"
--                    class="welcome-kind"
--                    data-test-id="welcome-kind-xtream"
--                    [class.is-active]="kind() === 'xtream'"
--                    [attr.aria-pressed]="kind() === 'xtream'"
--                    [disabled]="m3u.importer.pending()"
--                    (click)="selectKind('xtream')"
-+                <svg
-+                    class="welcome-kind__icon"
-+                    viewBox="0 0 24 24"
-+                    aria-hidden="true"
-                 >
--                    <svg
--                        class="welcome-kind__icon"
--                        viewBox="0 0 24 24"
--                        aria-hidden="true"
--                    >
--                        <rect x="3" y="4" width="18" height="6" rx="2" />
--                        <rect x="3" y="14" width="18" height="6" rx="2" />
--                        <path d="M7 7h.01M7 17h.01" />
--                    </svg>
--                    {{ 'WELCOME.ACCOUNT.KIND_XTREAM' | translate }}
--                </button>
--                <button
--                    type="button"
--                    class="welcome-kind"
--                    data-test-id="welcome-kind-m3u"
--                    [class.is-active]="kind() === 'm3u'"
--                    [attr.aria-pressed]="kind() === 'm3u'"
--                    [disabled]="m3u.importer.pending()"
--                    (click)="selectKind('m3u')"
-+                    <rect x="3" y="4" width="18" height="6" rx="2" />
-+                    <rect x="3" y="14" width="18" height="6" rx="2" />
-+                    <path d="M7 7h.01M7 17h.01" />
-+                </svg>
-+                {{ 'WELCOME.ACCOUNT.KIND_XTREAM' | translate }}
-+            </button>
-+            <button
-+                type="button"
-+                class="welcome-kind"
-+                data-test-id="welcome-kind-m3u"
-+                [class.is-active]="kind() === 'm3u'"
-+                [attr.aria-pressed]="kind() === 'm3u'"
-+                [disabled]="m3u.importer.pending()"
-+                (click)="selectKind('m3u')"
-+            >
-+                <svg
-+                    class="welcome-kind__icon"
-+                    viewBox="0 0 24 24"
-+                    aria-hidden="true"
-                 >
--                    <svg
--                        class="welcome-kind__icon"
--                        viewBox="0 0 24 24"
--                        aria-hidden="true"
--                    >
--                        <path d="M21 5H3M11 12H3M11 19H3M15 12v7l6-3.5z" />
--                    </svg>
--                    {{ 'WELCOME.ACCOUNT.KIND_M3U' | translate }}
--                </button>
--            </div>
--        }
-+                    <path d="M21 5H3M11 12H3M11 19H3M15 12v7l6-3.5z" />
-+                </svg>
-+                {{ 'WELCOME.ACCOUNT.KIND_M3U' | translate }}
-+            </button>
-+        </div>
-         @if (stalkerShown()) {
-             <button
-                 type="button"
-diff --git a/libs/playlist/shared/ui/src/lib/recent-playlists/welcome-account/welcome-account.component.spec.ts b/libs/playlist/shared/ui/src/lib/recent-playlists/welcome-account/welcome-account.component.spec.ts
-index 4df9a8f66..90d52b3b7 100644
---- a/libs/playlist/shared/ui/src/lib/recent-playlists/welcome-account/welcome-account.component.spec.ts
-+++ b/libs/playlist/shared/ui/src/lib/recent-playlists/welcome-account/welcome-account.component.spec.ts
-@@ -3,7 +3,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
- import { Store } from '@ngrx/store';
- import { TranslateModule } from '@ngx-translate/core';
- import {
--    M3uPlaylistsShownService,
-     PlaylistActions,
-     StalkerPortalsShownService,
- } from '@iptvnator/m3u-state';
-@@ -39,8 +38,6 @@ describe('WelcomeAccountComponent', () => {
-     let emitted: string[];
-     // « Portails Stalker » (C546 D): shown here unless a test hides it.
-     const stalkerShown = signal(true);
--    // « Playlists M3U » (#3309): the same.
--    const m3uShown = signal(true);
- 
-     const el = (id: string) =>
-         fixture.nativeElement.querySelector(
-@@ -85,7 +82,6 @@ describe('WelcomeAccountComponent', () => {
-         dispatch = jest.fn();
-         updateSettings = jest.fn().mockResolvedValue(undefined);
-         stalkerShown.set(true);
--        m3uShown.set(true);
-         TestBed.configureTestingModule({
-             imports: [WelcomeAccountComponent, TranslateModule.forRoot()],
-             providers: [
-@@ -110,10 +106,6 @@ describe('WelcomeAccountComponent', () => {
-                     provide: StalkerPortalsShownService,
-                     useValue: { shown: stalkerShown },
-                 },
--                {
--                    provide: M3uPlaylistsShownService,
--                    useValue: { shown: m3uShown },
--                },
-             ],
-         });
-         fixture = TestBed.createComponent(WelcomeAccountComponent);
-@@ -403,22 +395,6 @@ describe('WelcomeAccountComponent', () => {
-         expect(emitted).toEqual(['stalker']);
-     });
- 
--    // #3309: « Playlists M3U » off, and no playlist yet — an account is the
--    // one kind there is: nothing to choose, its form alone.
--    it('offers the two kinds only while « Playlists M3U » shows M3U', () => {
--        m3uShown.set(false);
--        fixture.detectChanges();
--        expect(el('welcome-kind-m3u')).toBeNull();
--        expect(el('welcome-kind-xtream')).toBeNull();
--        expect(el('welcome-server')).not.toBeNull();
--        expect(el('welcome-stalker')).not.toBeNull();
--
--        m3uShown.set(true);
--        fixture.detectChanges();
--        click('welcome-kind-m3u');
--        expect(el('welcome-m3u-url')).not.toBeNull();
--    });
--
-     // (10)
-     it('shows only French by default, and the box turns it off', () => {
-         const box = input('welcome-french-only');
-diff --git a/libs/playlist/shared/ui/src/lib/recent-playlists/welcome-account/welcome-account.component.ts b/libs/playlist/shared/ui/src/lib/recent-playlists/welcome-account/welcome-account.component.ts
-index 6d9731b7f..4b5e1cf53 100644
---- a/libs/playlist/shared/ui/src/lib/recent-playlists/welcome-account/welcome-account.component.ts
-+++ b/libs/playlist/shared/ui/src/lib/recent-playlists/welcome-account/welcome-account.component.ts
-@@ -13,7 +13,6 @@ import { MatIcon } from '@angular/material/icon';
- import { Store } from '@ngrx/store';
- import { TranslatePipe, TranslateService } from '@ngx-translate/core';
- import {
--    M3uPlaylistsShownService,
-     PlaylistActions,
-     StalkerPortalsShownService,
- } from '@iptvnator/m3u-state';
-@@ -68,8 +67,6 @@ export class WelcomeAccountComponent {
-     readonly accountAdded = output<void>();
-     /** « Portails Stalker » (C546 D): the Stalker link, only when shown. */
-     readonly stalkerShown = inject(StalkerPortalsShownService).shown;
--    /** « Playlists M3U » (#3309): hidden, an Xtream account is the only kind. */
--    readonly m3uShown = inject(M3uPlaylistsShownService).shown;
- 
-     readonly kind = signal<WelcomeKind>('xtream');
-     readonly xtream = createWelcomeXtreamChecks((ms) =>
-diff --git a/libs/services/src/lib/settings-store.defaults.ts b/libs/services/src/lib/settings-store.defaults.ts
-index 6f041079e..df881e586 100644
---- a/libs/services/src/lib/settings-store.defaults.ts
-+++ b/libs/services/src/lib/settings-store.defaults.ts
-@@ -65,7 +65,6 @@ export const DEFAULT_SETTINGS = {
-     oneLinePerChannel: true,
-     // C546 D: Stalker hidden until switched on or a portal is there.
-     showStalkerPortals: false,
--    showM3uPlaylists: false,
-     coverSize: 'medium',
-     showCoverTitles: true,
-     // Idea 4 (4-20): the top bar in its order of origin.
-diff --git a/libs/shared/interfaces/src/lib/portal-account-playlist.utils.spec.ts b/libs/shared/interfaces/src/lib/portal-account-playlist.utils.spec.ts
-index 7b9a77097..20efbac26 100644
---- a/libs/shared/interfaces/src/lib/portal-account-playlist.utils.spec.ts
-+++ b/libs/shared/interfaces/src/lib/portal-account-playlist.utils.spec.ts
-@@ -1,25 +1,4 @@
--import {
--    m3uPlaylistsShown,
--    stalkerPortalsShown,
--} from './portal-account-playlist.utils';
--
--/** #3309: « Playlists M3U », off by default, never hides a playlist. */
--describe('m3uPlaylistsShown', () => {
--    const xtream = { serverUrl: 'http://xtream.test', macAddress: undefined };
--    const m3u = { serverUrl: undefined, macAddress: undefined };
--    const portal = { serverUrl: undefined, macAddress: '00:1A:79:00:00:01' };
--
--    it.each([
--        [undefined, [], false],
--        [false, [xtream, portal], false],
--        [true, [], true],
--        [true, [xtream], true],
--        [false, [xtream, m3u], true],
--        [undefined, [m3u], true],
--    ])('setting %s, sources %j: %s', (setting, playlists, shown) => {
--        expect(m3uPlaylistsShown(setting, playlists)).toBe(shown);
--    });
--});
-+import { stalkerPortalsShown } from './portal-account-playlist.utils';
- 
- /** C546 D: « Portails Stalker », off by default, never hides a portal. */
- describe('stalkerPortalsShown', () => {
-diff --git a/libs/shared/interfaces/src/lib/portal-account-playlist.utils.ts b/libs/shared/interfaces/src/lib/portal-account-playlist.utils.ts
-index 80f9b1fc8..bfe744be7 100644
---- a/libs/shared/interfaces/src/lib/portal-account-playlist.utils.ts
-+++ b/libs/shared/interfaces/src/lib/portal-account-playlist.utils.ts
-@@ -49,21 +49,3 @@ export function stalkerPortalsShown(
-         )
-     );
- }
--
 -/**
-- * Whether anything of M3U shows (IDEE-M3U-CACHE-REGLAGE-F5; Hugo, 30 Dec 2026,
-- * #3309: « cache les trucs M3U et le reactiver dans les reglages et tout
-- * s'affiche »): the « Playlists M3U » setting is on, or an M3U playlist is
-- * already there. A playlist he has is never hidden.
+- * An account's own pages, for the bar to place. « Récemment ajoutés » and
+- * « Recherche avancée » left them for good (Hugo, 29 Nov 2026 at 19:47 and
+- * 20:42, C206 a, C215 a): the home page shows the new films and series, and
+- * the search box opens the account's search on Enter. « Téléchargements » is
+- * a tab of the bar itself.
 - */
--export function m3uPlaylistsShown(
--    setting: boolean | undefined,
--    playlists: readonly Pick<PlaylistMeta, 'macAddress' | 'serverUrl'>[]
--): boolean {
--    return (
--        setting === true ||
--        playlists.some(
--            (playlist) => resolvePlaylistSourceKind(playlist) === 'm3u'
--        )
--    );
--}
-diff --git a/libs/shared/interfaces/src/lib/settings.interface.ts b/libs/shared/interfaces/src/lib/settings.interface.ts
-index 01afd8361..1420d7db4 100644
---- a/libs/shared/interfaces/src/lib/settings.interface.ts
-+++ b/libs/shared/interfaces/src/lib/settings.interface.ts
-@@ -395,12 +395,6 @@ export interface Settings {
-      * code stays, and an account already there always shows.
-      */
-     showStalkerPortals?: boolean;
--    /**
--     * « Playlists M3U » (Hugo, 30 Dec 2026, #3309): everything of M3U shows.
--     * Default off: hidden while no M3U playlist is there
--     * (`m3uPlaylistsShown`); its code stays.
--     */
--    showM3uPlaylists?: boolean;
-     /** Cover/poster sizing preset applied across grids and rails */
-     coverSize?: CoverSize;
-     /**
-diff --git a/libs/workspace/shell/feature/src/lib/playlist-drop-overlay/playlist-drop-overlay.component.spec.ts b/libs/workspace/shell/feature/src/lib/playlist-drop-overlay/playlist-drop-overlay.component.spec.ts
-index e49eedc1f..417824384 100644
---- a/libs/workspace/shell/feature/src/lib/playlist-drop-overlay/playlist-drop-overlay.component.spec.ts
-+++ b/libs/workspace/shell/feature/src/lib/playlist-drop-overlay/playlist-drop-overlay.component.spec.ts
-@@ -1,7 +1,5 @@
--import { signal } from '@angular/core';
- import { TestBed } from '@angular/core/testing';
- import { TranslateModule } from '@ngx-translate/core';
--import { M3uPlaylistsShownService } from '@iptvnator/m3u-state';
- import {
-     PlaylistDropOverlayComponent,
-     PlaylistDropOverlayState,
-@@ -10,15 +8,9 @@ import {
- // 3B-SAUVEGARDE-FICHIER: the card says what the dropped file does — a
- // playlist added, or the backup taken back — and why one is refused.
- describe('PlaylistDropOverlayComponent', () => {
--    function render(state: PlaylistDropOverlayState, m3uShown = true) {
-+    function render(state: PlaylistDropOverlayState) {
-         TestBed.configureTestingModule({
-             imports: [PlaylistDropOverlayComponent, TranslateModule.forRoot()],
--            providers: [
--                {
--                    provide: M3uPlaylistsShownService,
--                    useValue: { shown: signal(m3uShown) },
--                },
--            ],
-         });
-         const fixture = TestBed.createComponent(PlaylistDropOverlayComponent);
-         fixture.componentRef.setInput('state', state);
-@@ -102,22 +94,4 @@ describe('PlaylistDropOverlayComponent', () => {
-         expect(shown.rejected).toBe(rejected);
-         expect(shown.el.getAttribute('aria-hidden')).toBe('false');
-     });
--
--    // #3309: M3U hidden, the card speaks of the backup alone.
--    it.each<[PlaylistDropOverlayState, string, string]>([
--        [
--            { kind: 'dragging' },
--            'WORKSPACE.SHELL.DROP_BACKUP_TITLE',
--            'WORKSPACE.SHELL.DROP_BACKUP_BODY',
--        ],
--        [
--            { kind: 'rejected', reason: 'unsupported' },
--            'WORKSPACE.SHELL.DROP_OVERLAY_REJECTED_UNSUPPORTED',
--            'WORKSPACE.SHELL.DROP_BACKUP_REJECTED_BODY',
--        ],
--    ])('names no playlist while M3U is hidden: %o', (state, title, body) => {
--        const shown = render(state, false);
--        expect(shown.title).toBe(title);
--        expect(shown.body).toBe(body);
--    });
- });
-diff --git a/libs/workspace/shell/feature/src/lib/playlist-drop-overlay/playlist-drop-overlay.component.ts b/libs/workspace/shell/feature/src/lib/playlist-drop-overlay/playlist-drop-overlay.component.ts
-index 83d3b5742..831d96b58 100644
---- a/libs/workspace/shell/feature/src/lib/playlist-drop-overlay/playlist-drop-overlay.component.ts
-+++ b/libs/workspace/shell/feature/src/lib/playlist-drop-overlay/playlist-drop-overlay.component.ts
-@@ -1,12 +1,6 @@
--import {
--    ChangeDetectionStrategy,
--    Component,
--    inject,
--    input,
--} from '@angular/core';
-+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
- import { MatIcon } from '@angular/material/icon';
- import { TranslatePipe } from '@ngx-translate/core';
--import { M3uPlaylistsShownService } from '@iptvnator/m3u-state';
+-export function buildPortalRailLinks({
+-    provider,
+-    playlistId,
+-}: BuildPortalRailLinksOptions): PortalRailLink[] {
+-    const root = ['/workspace', provider, playlistId];
++interface PortalRailLinkGroups {
++    primary: PortalRailLink[];
++    secondary: PortalRailLink[];
++}
++
++export function buildPortalRailLinks(
++    options: BuildPortalRailLinksOptions
++): PortalRailLinkGroups {
++    const { provider, playlistId, supportsDownloads, workspace } = options;
++    const root = workspace
++        ? ['/workspace', provider, playlistId]
++        : [`/${provider}`, playlistId];
++
++    if (provider === 'xtreams') {
++        const primary: PortalRailLink[] = [];
++        const secondary: PortalRailLink[] = [];
++
++        primary.push(
++            {
++                icon: 'movie',
++                tooltip: 'Movies (this playlist)',
++                path: [...root, 'vod'],
++                section: 'vod',
++            },
++            {
++                icon: 'live_tv',
++                tooltip: 'Live TV (this playlist)',
++                path: [...root, 'live'],
++                section: 'live',
++            },
++            {
++                icon: 'tv',
++                tooltip: 'Series (this playlist)',
++                path: [...root, 'series'],
++                section: 'series',
++            }
++        );
++
++        // Hugo, 29 Nov 2026 at 19:47 and 20:42 (C206 a, C215 a): « Récemment
++        // ajoutés » and « Recherche avancée » leave « ⋯ » for good — the home
++        // page shows the new films and series, and the search box opens the
++        // account's search on Enter.
++        if (supportsDownloads) {
++            secondary.push({
++                icon: 'download',
++                tooltip: 'Downloads (this playlist)',
++                path: [...root, 'downloads'],
++                section: 'downloads',
++            });
++        }
++
++        return { primary, secondary };
++    }
++
++    if (provider === 'stalker') {
++        const primary: PortalRailLink[] = [
++            {
++                icon: 'movie',
++                tooltip: 'Movies (this playlist)',
++                path: [...root, 'vod'],
++                section: 'vod',
++            },
++            {
++                icon: 'live_tv',
++                tooltip: 'Live TV (this playlist)',
++                path: [...root, 'itv'],
++                section: 'itv',
++            },
++            {
++                icon: 'tv',
++                tooltip: 'Series (this playlist)',
++                path: [...root, 'series'],
++                section: 'series',
++            },
++        ];
++
++        // « Recherche avancée » left « ⋯ » (C206 a): the search box opens it.
++        const secondary: PortalRailLink[] = [];
++
++        if (supportsDownloads) {
++            secondary.push({
++                icon: 'download',
++                tooltip: 'Downloads (this playlist)',
++                path: [...root, 'downloads'],
++                section: 'downloads',
++            });
++        }
++
++        return { primary, secondary };
++    }
  
- export type PlaylistDropRejection =
-     | 'unsupported'
-@@ -44,11 +38,6 @@ const REJECTION_TITLES: Record<PlaylistDropRejection, string> = {
- })
- export class PlaylistDropOverlayComponent {
-     readonly state = input<PlaylistDropOverlayState>({ kind: 'idle' });
--    /**
--     * Hidden (#3309), the card names the backup alone; a playlist dropped is
--     * still added, and shows all of M3U.
--     */
--    private readonly m3uShown = inject(M3uPlaylistsShownService).shown;
- 
-     readonly isVisible = (): boolean => this.state().kind !== 'idle';
- 
-@@ -60,7 +49,7 @@ export class PlaylistDropOverlayComponent {
-             case 'idle':
-                 return '';
-             case 'dragging':
--                return current.backup || !this.m3uShown()
-+                return current.backup
-                     ? 'WORKSPACE.SHELL.DROP_BACKUP_TITLE'
-                     : 'WORKSPACE.SHELL.DROP_OVERLAY_TITLE';
-             case 'restoring':
-@@ -76,15 +65,14 @@ export class PlaylistDropOverlayComponent {
-             case 'idle':
-                 return '';
-             case 'dragging':
--                return current.backup || !this.m3uShown()
-+                return current.backup
-                     ? 'WORKSPACE.SHELL.DROP_BACKUP_BODY'
-                     : 'WORKSPACE.SHELL.DROP_OVERLAY_BODY';
-             case 'restoring':
-                 return 'WORKSPACE.SHELL.DROP_BACKUP_RESTORING_BODY';
-             case 'rejected':
-                 return current.reason === 'not-backup' ||
--                    current.reason === 'restore-failed' ||
--                    !this.m3uShown()
-+                    current.reason === 'restore-failed'
-                     ? 'WORKSPACE.SHELL.DROP_BACKUP_REJECTED_BODY'
-                     : 'WORKSPACE.SHELL.DROP_OVERLAY_REJECTED_BODY';
-         }
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-bar-tabs.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-bar-tabs.spec.ts
-index e2ba3c251..0196217b8 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-bar-tabs.spec.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-bar-tabs.spec.ts
-@@ -357,14 +357,6 @@ describe('« Comptes » ends the bar, « Playlists M3U » lives under « ⋯ »'
-         ).toEqual(['WORKSPACE.SHELL.BAR.M3U']);
-     });
- 
--    it('gives « ⋯ » no « Playlists M3U » entry while M3U is hidden (#3309), the bar unchanged', () => {
--        const hidden = { ...avecCompte, showsM3u: false };
--        expect(buildWorkspaceMoreTabs(hidden)).toEqual([]);
--        expect(buildWorkspaceBarTabs(hidden)).toEqual(
--            buildWorkspaceBarTabs(avecCompte)
--        );
--    });
--
-     it('gives « ⋯ » no « Playlists M3U » entry before an account', () => {
-         expect(buildWorkspaceMoreTabs(sansCompte)).toEqual([]);
-         expect(
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-bar-tabs.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-bar-tabs.ts
-index b7bdb23c0..13c9e70f7 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-bar-tabs.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-bar-tabs.ts
-@@ -57,8 +57,6 @@ export interface WorkspaceBarTabsInput {
-      * welcome. Absent or false, the bar is the usual one.
-      */
-     readonly noAccount?: boolean;
--    /** False: nothing of M3U shows (`M3uPlaylistsShownService`, #3309). */
--    readonly showsM3u?: boolean;
-     /**
-      * The screens' order chosen in Settings ▸ Appearance (idea 4, 4-20);
-      * absent, the order of origin. A screen this bar lacks (an M3U
-@@ -173,13 +171,12 @@ export function buildWorkspaceBarTabs(
- /**
-  * The screens « ⋯ » always lists, after the ones the bar cannot fit:
-  * « Playlists M3U » (the Sources page with its M3U filter, set by the
-- * shell as the bar's tab did). None before an account (the welcome), nor
-- * while M3U is hidden (#3309).
-+ * shell as the bar's tab did). None before an account (the welcome).
-  */
- export function buildWorkspaceMoreTabs(
-     input: WorkspaceBarTabsInput
- ): WorkspaceBarTab[] {
--    if (input.noAccount === true || input.showsM3u === false) {
-+    if (input.noAccount === true) {
-         return [];
+     if (provider === 'playlists') {
+-        return [
++        const primary: PortalRailLink[] = [
+             {
+                 icon: 'tv',
+                 tooltip: 'All channels (this playlist)',
+@@ -54,27 +134,12 @@ export function buildPortalRailLinks({
+                 section: 'groups',
+             },
+         ];
++
++        return {
++            primary,
++            secondary: [],
++        };
      }
-     return [
+ 
+-    const live = provider === 'stalker' ? 'itv' : 'live';
+-    return [
+-        {
+-            icon: 'movie',
+-            tooltip: 'Movies (this playlist)',
+-            path: [...root, 'vod'],
+-            section: 'vod',
+-        },
+-        {
+-            icon: 'live_tv',
+-            tooltip: 'Live TV (this playlist)',
+-            path: [...root, live],
+-            section: live,
+-        },
+-        {
+-            icon: 'tv',
+-            tooltip: 'Series (this playlist)',
+-            path: [...root, 'series'],
+-            section: 'series',
+-        },
+-    ];
++    return { primary: [], secondary: [] };
+ }
 diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.phone-title.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.phone-title.spec.ts
-index fa48bd954..ee2ebd3e4 100644
+index 988e1bbf2..fa48bd954 100644
 --- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.phone-title.spec.ts
 +++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.phone-title.spec.ts
-@@ -2,7 +2,6 @@ import { computed, signal } from '@angular/core';
- import { TestBed } from '@angular/core/testing';
- import { Router, provideRouter } from '@angular/router';
- import { TranslateModule } from '@ngx-translate/core';
--import { M3uPlaylistsShownService } from '@iptvnator/m3u-state';
- import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
- import {
-     WorkspaceBackTarget,
-@@ -96,10 +95,6 @@ describe('WorkspaceBarService on a phone held upright', () => {
-                     provide: WorkspaceShellHeaderService,
-                     useValue: { headerShortcut: signal(null) },
+@@ -88,7 +88,8 @@ describe('WorkspaceBarService on a phone held upright', () => {
+                         noAccount: signal(false),
+                         barOrder: signal(undefined),
+                         restoresLastView: signal(false),
+-                        contextLinks: signal([]),
++                        primaryContextLinks: signal([]),
++                        secondaryContextLinks: signal([]),
+                     },
                  },
--                {
--                    provide: M3uPlaylistsShownService,
--                    useValue: { shown: signal(true) },
--                },
                  {
-                     provide: RuntimeCapabilitiesService,
-                     useValue: { supportsDownloads: false, isElectron: false },
 diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts
-index 998e27a0a..593564061 100644
+index a98000c22..998e27a0a 100644
 --- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts
 +++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts
-@@ -8,7 +8,6 @@ import {
-     WorkspaceBackTarget,
-     WorkspaceHeaderAction,
- } from '@iptvnator/portal/shared/util';
--import { M3uPlaylistsShownService } from '@iptvnator/m3u-state';
- import { SourcesViewStateService } from '@iptvnator/playlist/shared/util';
- import { RuntimeCapabilitiesService } from '@iptvnator/services';
- import {
-@@ -52,7 +51,6 @@ describe('WorkspaceBarService', () => {
+@@ -47,7 +47,8 @@ describe('WorkspaceBarService', () => {
+     let toTop: jest.SpyInstance;
+     const url = signal('/workspace/dashboard');
+     const context = signal<WorkspacePortalContext | null>(XTREAM);
+-    const links = signal<PortalRailLink[]>([]);
++    const primary = signal<PortalRailLink[]>([]);
++    const secondary = signal<PortalRailLink[]>([]);
      const shortcut = signal<WorkspaceHeaderAction | null>(null);
      const back = signal<WorkspaceBackTarget | null>(null);
      const noAccount = signal(false);
--    const m3uShown = signal(true);
-     const barOrder = signal<BarScreenKey[]>([...BAR_SCREEN_DEFAULT_ORDER]);
-     const restoresLastView = signal(false);
-     const runtime = { supportsDownloads: true, isElectron: false };
-@@ -90,7 +88,6 @@ describe('WorkspaceBarService', () => {
+@@ -84,7 +85,8 @@ describe('WorkspaceBarService', () => {
+         localStorage.clear();
+         url.set('/workspace/dashboard');
+         context.set(XTREAM);
+-        links.set([]);
++        primary.set([]);
++        secondary.set([]);
          shortcut.set(null);
          back.set(null);
          noAccount.set(false);
--        m3uShown.set(true);
-         barOrder.set([...BAR_SCREEN_DEFAULT_ORDER]);
-         restoresLastView.set(false);
-         runtime.supportsDownloads = true;
-@@ -121,10 +118,6 @@ describe('WorkspaceBarService', () => {
-                     useValue: { headerShortcut: shortcut },
+@@ -110,7 +112,8 @@ describe('WorkspaceBarService', () => {
+                         noAccount,
+                         barOrder,
+                         restoresLastView,
+-                        contextLinks: links,
++                        primaryContextLinks: primary,
++                        secondaryContextLinks: secondary,
+                     },
                  },
-                 { provide: RuntimeCapabilitiesService, useValue: runtime },
--                {
--                    provide: M3uPlaylistsShownService,
--                    useValue: { shown: m3uShown },
--                },
                  {
-                     provide: WorkspaceBackNavigationService,
-                     useValue: { target: back },
-@@ -162,11 +155,6 @@ describe('WorkspaceBarService', () => {
-                 .filter((tab) => tab.moreOnly === true)
-                 .map((tab) => tab.key)
-         ).toEqual(['m3u']);
--        // Hidden (#3309), it leaves; a playlist added brings it back.
--        m3uShown.set(false);
--        expect(service.tabs().some((tab) => tab.key === 'm3u')).toBe(false);
--        m3uShown.set(true);
--        expect(service.tabs().some((tab) => tab.key === 'm3u')).toBe(true);
+@@ -528,7 +531,7 @@ describe('WorkspaceBarService', () => {
      });
  
-     // 4-20 (idea 4; Hugo, 9 Dec 2026 at 20:29: « Numéro 4. Je le veux. »):
+     it('lists under "More" the account pages without a tab', () => {
+-        links.set([
++        primary.set([
+             {
+                 icon: 'tv',
+                 tooltip: 'All channels',
+@@ -553,7 +556,7 @@ describe('WorkspaceBarService', () => {
+         'offers no door to the global search (Electron: %s)',
+         (isElectron) => {
+             runtime.isElectron = isElectron;
+-            links.set([
++            primary.set([
+                 {
+                     icon: 'movie',
+                     tooltip: 'Movies',
 diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts
-index 2373cc0cb..d1d56b70d 100644
+index 2e4c93c82..2373cc0cb 100644
 --- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts
 +++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts
-@@ -17,7 +17,6 @@ import {
-     WorkspaceHeaderContextService,
-     WorkspacePhoneBarAction,
- } from '@iptvnator/portal/shared/util';
--import { M3uPlaylistsShownService } from '@iptvnator/m3u-state';
- import { SourcesViewStateService } from '@iptvnator/playlist/shared/util';
- import {
-     injectTranslationTick,
-@@ -82,7 +81,6 @@ export class WorkspaceBarService {
-     private readonly header = inject(WorkspaceShellHeaderService);
-     private readonly runtime = inject(RuntimeCapabilitiesService);
-     private readonly sourcesView = inject(SourcesViewStateService);
--    private readonly m3uShown = inject(M3uPlaylistsShownService).shown;
-     private readonly translate = inject(TranslateService);
-     private readonly backNavigation = inject(WorkspaceBackNavigationService);
-     private readonly scrollMemory = inject(WorkspaceScrollMemoryService);
-@@ -98,7 +96,6 @@ export class WorkspaceBarService {
-             context: this.routeState.railContext(),
-             supportsDownloads: this.runtime.supportsDownloads,
-             noAccount: this.routeState.noAccount(),
--            showsM3u: this.m3uShown(),
-             order: this.routeState.barOrder(),
-             translate: (key, params) => this.translate.instant(key, params),
-         };
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts
-index 2e1c8ea5b..326050ee1 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts
-@@ -19,11 +19,7 @@ import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
- import { MockStore, provideMockStore } from '@ngrx/store/testing';
- import { TranslatePipe, TranslateService } from '@ngx-translate/core';
- import { of, Subject } from 'rxjs';
--import {
--    M3uPlaylistsShownService,
--    selectAllPlaylistsMeta,
--    selectPlaylistsLoadingFlag,
--} from '@iptvnator/m3u-state';
-+import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
- import { SourceStatusService } from '@iptvnator/portal/shared/data-access';
- import { PwaXtreamDataSource } from '@iptvnator/portal/xtream/data-access';
- import { SourceRemovalService } from '@iptvnator/playlist/shared/ui';
-@@ -145,9 +141,6 @@ const M3U_ONLY = [
- ] as PlaylistMeta[];
+@@ -67,6 +67,7 @@ const SECTIONS_IN_BAR: ReadonlySet<PortalRailSection> = new Set([
+     'live',
+     'itv',
+     'all',
++    'downloads',
+ ]);
  
- describe('WorkspaceSourcesComponent', () => {
--    // « Playlists M3U » (#3309): shown here unless a test hides it.
--    const m3uShown = signal(true);
--    beforeEach(() => m3uShown.set(true));
-     let fixture: ComponentFixture<WorkspaceSourcesComponent>;
-     let setSortOptions: jest.Mock;
-     let factsRead: jest.Mock;
-@@ -203,7 +196,6 @@ describe('WorkspaceSourcesComponent', () => {
-                 provideMockStore({
-                     selectors: [
-                         { selector: selectAllPlaylistsMeta, value: PLAYLISTS },
--                        { selector: selectPlaylistsLoadingFlag, value: true },
-                     ],
-                 }),
-                 // T-TEL-COMPTES-CATALOGUE: the phone asks the PC's server.
-@@ -270,10 +262,6 @@ describe('WorkspaceSourcesComponent', () => {
-                     provide: CATALOG_LIST_SEARCH,
-                     useValue: { query: typed, input: jest.fn() },
-                 },
--                {
--                    provide: M3uPlaylistsShownService,
--                    useValue: { shown: m3uShown },
--                },
-                 {
-                     provide: SortService,
-                     useValue: {
-@@ -416,24 +404,6 @@ describe('WorkspaceSourcesComponent', () => {
-         expect(element.querySelector('.cleanup-trigger')).not.toBeNull();
-     });
- 
--    // #3309: « Playlists M3U » kept from before, M3U hidden since — no tab
--    // leads there any more.
--    it('opens on « Comptes » when M3U is hidden, once the library is read', () => {
--        const store = TestBed.inject(MockStore);
--        store.overrideSelector(selectPlaylistsLoadingFlag, false);
--        store.refreshState();
--        const viewState = TestBed.inject(SourcesViewStateService);
--        viewState.setType('m3u');
--        m3uShown.set(false);
--        fixture.detectChanges();
--        expect(viewState.type()).toBe('m3u');
--
--        store.overrideSelector(selectPlaylistsLoadingFlag, true);
--        store.refreshState();
--        fixture.detectChanges();
--        expect(viewState.type()).toBe('all');
--    });
--
-     it('keeps the « Playlists M3U » title over its empty screen (T18)', async () => {
-         const store = TestBed.inject(MockStore);
-         store.overrideSelector(selectAllPlaylistsMeta, []);
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts
-index 13d3dfdf0..28df8670b 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts
-@@ -69,7 +69,6 @@ import {
- } from '@iptvnator/workspace/shell/util';
- import { AccountFactsService } from './account-facts.service';
- import { CatalogueCountsMemory } from './catalogue-counts-memory';
--import { leaveHiddenM3uPage } from './hidden-m3u-page';
- import { keepPosterAccountActive } from './poster-account-activation';
- import {
-     isCatalogueAsked,
-@@ -295,8 +294,6 @@ export class WorkspaceSourcesComponent {
+ /**
+@@ -268,11 +269,10 @@ export class WorkspaceBarService {
+      * 20:42, C206 a, C215 a): the search box at the top replaces it.
+      */
+     readonly moreLinks = computed<PortalRailLink[]>(() =>
+-        this.routeState
+-            .contextLinks()
+-            .filter(
+-                (link) => !link.section || !SECTIONS_IN_BAR.has(link.section)
+-            )
++        [
++            ...this.routeState.primaryContextLinks(),
++            ...this.routeState.secondaryContextLinks(),
++        ].filter((link) => !link.section || !SECTIONS_IN_BAR.has(link.section))
      );
  
-     constructor() {
--        leaveHiddenM3uPage();
--
-         // C188 b: what « Nettoyer les sources inactives » counts comes from
-         // the sources' checks, which IPTVnator's list started for the whole
-         // library (`keepSourcesChecked`). S2-6 took the list off the poster:
-diff --git a/libs/workspace/shell/util/src/lib/settings-search/settings-search-entries-general.ts b/libs/workspace/shell/util/src/lib/settings-search/settings-search-entries-general.ts
-index 98a3dd086..0fa5d3f5e 100644
---- a/libs/workspace/shell/util/src/lib/settings-search/settings-search-entries-general.ts
-+++ b/libs/workspace/shell/util/src/lib/settings-search/settings-search-entries-general.ts
-@@ -114,14 +114,6 @@ export const GENERAL_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
-             'compte',
-         ],
-     },
--    {
--        // #3309: M3U hidden everywhere, until here.
--        id: 'show-m3u-playlists',
--        section: 'general',
--        labelKey: 'SETTINGS.SHOW_M3U_PLAYLISTS',
--        descriptionKey: 'SETTINGS.SHOW_M3U_PLAYLISTS_DESCRIPTION',
--        keywords: ['m3u', 'm3u8', 'playlist', 'file', 'link'],
--    },
-     {
-         // Idea 148.
-         id: 'wait-during-games',
-diff --git a/libs/workspace/shell/util/src/lib/settings-search/settings-search-entries.ts b/libs/workspace/shell/util/src/lib/settings-search/settings-search-entries.ts
-index 22f3e6ad6..71cb1f2b7 100644
---- a/libs/workspace/shell/util/src/lib/settings-search/settings-search-entries.ts
-+++ b/libs/workspace/shell/util/src/lib/settings-search/settings-search-entries.ts
-@@ -132,7 +132,6 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
-         labelKey: 'SETTINGS.TMDB_M3U_VOD_DETAILS',
-         descriptionKey: 'SETTINGS.TMDB_M3U_VOD_DETAILS_DESCRIPTION',
-         keywords: ['tmdb', 'm3u', 'movies', 'details'],
--        requires: ['m3u-playlists'],
-         fallbackId: 'tmdb-enable',
-     },
-     {
-diff --git a/libs/workspace/shell/util/src/lib/settings-search/settings-search-tmdb-mention.spec.ts b/libs/workspace/shell/util/src/lib/settings-search/settings-search-tmdb-mention.spec.ts
-index 4b8037eed..a1f5d9b0c 100644
---- a/libs/workspace/shell/util/src/lib/settings-search/settings-search-tmdb-mention.spec.ts
-+++ b/libs/workspace/shell/util/src/lib/settings-search/settings-search-tmdb-mention.spec.ts
-@@ -1,10 +1,8 @@
- import { readFileSync } from 'node:fs';
- import { join, resolve } from 'node:path';
--import { signal } from '@angular/core';
- import { TestBed } from '@angular/core/testing';
- import { Router } from '@angular/router';
- import { TranslateService } from '@ngx-translate/core';
--import { M3uPlaylistsShownService } from '@iptvnator/m3u-state';
- import { VodSourceDiscoveryService } from '@iptvnator/portal/shared/data-access';
- import { RuntimeCapabilitiesService } from '@iptvnator/services';
- import { TOUCH_PHONE_MEDIA } from '../touch-phone';
-@@ -72,10 +70,6 @@ function searchSettings(query: string, pc = true): SettingsSearchEntry[] {
-                     'isAvailable'
-                 >,
-             },
--            {
--                provide: M3uPlaylistsShownService,
--                useValue: { shown: signal(true) },
--            },
-             {
-                 provide: Router,
-                 useValue: {
-@@ -179,7 +173,6 @@ describe('Settings search by the words people type', () => {
-                     sauvgarde: 'firebase-backup-pc',
-                     'taille des affiches': 'cover-size',
-                     menu: 'bar-order',
--                    m3u: 'show-m3u-playlists',
-                     'sous-titres': 'show-captions',
-                     'couper le son': 'subtitles-when-muted',
-                     'épisode suivant': 'series-autoplay',
-diff --git a/libs/workspace/shell/util/src/lib/settings-search/settings-search-words-fr.ts b/libs/workspace/shell/util/src/lib/settings-search/settings-search-words-fr.ts
-index 09bfd6f6a..e9162f8c0 100644
---- a/libs/workspace/shell/util/src/lib/settings-search/settings-search-words-fr.ts
-+++ b/libs/workspace/shell/util/src/lib/settings-search/settings-search-words-fr.ts
-@@ -25,7 +25,6 @@ const WORDS: Readonly<Record<string, string>> = {
-         'séparateurs, titres, catégories, chaînes, lignes, dièse, cacher',
-     'one-line-per-channel':
-         'chaînes, doublons, qualités, regrouper, en double, plusieurs fois, SD, UHD',
--    'show-m3u-playlists': 'liste, fichier, lien, chaînes, montrer, cacher',
-     'show-stalker-portals':
-         'portails, adresse mac, boîtier, box, MAG, type de compte',
-     'wait-during-games':
-diff --git a/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts b/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts
-index c214742d2..055cb20e9 100644
---- a/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts
-+++ b/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts
-@@ -1,8 +1,6 @@
--import { signal } from '@angular/core';
- import { TestBed } from '@angular/core/testing';
- import { Router } from '@angular/router';
- import { TranslateService } from '@ngx-translate/core';
--import { M3uPlaylistsShownService } from '@iptvnator/m3u-state';
- import { VodSourceDiscoveryService } from '@iptvnator/portal/shared/data-access';
- import { RuntimeCapabilitiesService } from '@iptvnator/services';
- import { SettingsRevealService } from '../settings-reveal.service';
-@@ -35,8 +33,7 @@ type RuntimeStub = Pick<
- 
- function setup(
-     runtime: Partial<RuntimeStub> = {},
--    translations: Record<string, string> = {},
--    m3uShown = signal(true)
-+    translations: Record<string, string> = {}
- ) {
-     const router = {
-         navigate: jest
-@@ -68,10 +65,6 @@ function setup(
-                     'isAvailable'
-                 >,
-             },
--            {
--                provide: M3uPlaylistsShownService,
--                useValue: { shown: m3uShown },
--            },
-             { provide: Router, useValue: router },
-             {
-                 provide: TranslateService,
-@@ -116,21 +109,6 @@ describe('SettingsSearchService', () => {
-         expect(keys).not.toContain('SETTINGS.SUPPORT_TITLE');
-     });
- 
--    // #3309: what M3U alone uses is not found while M3U is hidden; the
--    // setting that brings it back always is.
--    it('finds the M3U rows only while M3U shows, and its setting always', () => {
--        const m3uShown = signal(false);
--        const { service } = setup({}, {}, m3uShown);
--        const found = () =>
--            service.search('m3u', 50).map(({ entry }) => entry.id);
--
--        expect(found()).toContain('show-m3u-playlists');
--        expect(found()).not.toContain('tmdb-m3u-vod-details');
--        m3uShown.set(true);
--        expect(found()).toContain('show-m3u-playlists');
--        expect(found()).toContain('tmdb-m3u-vod-details');
--    });
--
-     it('offers no About page (Hugo, 17 Nov 2026 at 02:42)', () => {
-         expect(
-             SETTINGS_SECTION_DEFINITIONS.map((section) => section.id)
-diff --git a/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.ts b/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.ts
-index 0411599b8..ad605977e 100644
---- a/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.ts
-+++ b/libs/workspace/shell/util/src/lib/settings-search/settings-search.service.ts
-@@ -1,6 +1,5 @@
- import { inject, Injectable } from '@angular/core';
- import { TranslateService } from '@ngx-translate/core';
--import { M3uPlaylistsShownService } from '@iptvnator/m3u-state';
- import { VodSourceDiscoveryService } from '@iptvnator/portal/shared/data-access';
- import { RuntimeCapabilitiesService } from '@iptvnator/services';
- import { phoneApp } from '@iptvnator/shared/interfaces';
-@@ -32,7 +31,6 @@ import {
- export class SettingsSearchService {
-     private readonly runtime = inject(RuntimeCapabilitiesService);
-     private readonly vodSourceDiscovery = inject(VodSourceDiscoveryService);
--    private readonly m3uShown = inject(M3uPlaylistsShownService).shown;
-     private readonly revealer = inject(SettingsRevealService);
-     private readonly translate = inject(TranslateService);
-     /** A phone held upright, followed when it turns (`TOUCH_PHONE_MEDIA`). */
-@@ -63,7 +61,6 @@ export class SettingsSearchService {
-             'startup-window-mode': runtime.supportsStartupWindowMode,
-             'wait-during-games': runtime.supportsWaitDuringGames,
-             'vod-multi-source': this.vodSourceDiscovery.isAvailable,
--            'm3u-playlists': this.m3uShown(),
-             'pc-layout': !this.phone(),
-             'backup-page': !this.phone() || phoneApp() !== null,
-             'hover-pointer': !this.fingerPhone(),
-diff --git a/libs/workspace/shell/util/src/lib/settings-search/settings-search.types.ts b/libs/workspace/shell/util/src/lib/settings-search/settings-search.types.ts
-index 44d76b62b..f902e9e6e 100644
---- a/libs/workspace/shell/util/src/lib/settings-search/settings-search.types.ts
-+++ b/libs/workspace/shell/util/src/lib/settings-search/settings-search.types.ts
-@@ -14,8 +14,6 @@ export type SettingsSearchRequirement =
-     | 'startup-window-mode'
-     | 'wait-during-games'
-     | 'vod-multi-source'
--    /** M3U shows (`m3uPlaylistsShown`): the setting, or a playlist there. */
--    | 'm3u-playlists'
      /**
-      * Not a phone held upright (`TOUCH_PHONE_MEDIA`). There, in server mode,
-      * the accounts are the PC's: Backup's « remove all » would wipe them
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-route-state.service.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-route-state.service.spec.ts
+index f3bc349c7..0c05f7de1 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-route-state.service.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-route-state.service.spec.ts
+@@ -7,6 +7,7 @@ import { EMPTY, Subject } from 'rxjs';
+ import { selectPlaylistsLoadingFlag } from '@iptvnator/m3u-state';
+ import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
+ import { CatalogSheetService } from '@iptvnator/portal/shared/util';
++import { RuntimeCapabilitiesService } from '@iptvnator/services';
+ import { StartupBehavior } from '@iptvnator/shared/interfaces';
+ import { WorkspaceStartupPreferencesService } from '@iptvnator/workspace/shell/util';
+ import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
+@@ -56,6 +57,10 @@ function setup(
+                     onTranslationChange: EMPTY,
+                 },
+             },
++            {
++                provide: RuntimeCapabilitiesService,
++                useValue: { isElectron: true },
++            },
+         ],
+     });
+     const service = TestBed.inject(WorkspaceShellRouteStateService);
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-route-state.service.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-route-state.service.ts
+index 7c9686afa..32cd6dccd 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-route-state.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-route-state.service.ts
+@@ -20,7 +20,10 @@ import {
+     selectAllPlaylistsMeta,
+     selectPlaylistsLoadingFlag,
+ } from '@iptvnator/m3u-state';
+-import { injectTranslationTick } from '@iptvnator/services';
++import {
++    injectTranslationTick,
++    RuntimeCapabilitiesService,
++} from '@iptvnator/services';
+ import { StartupBehavior } from '@iptvnator/shared/interfaces';
+ import {
+     parseWorkspaceShellRoute,
+@@ -40,6 +43,7 @@ export class WorkspaceShellRouteStateService {
+     );
+     private readonly translate = inject(TranslateService);
+     private readonly destroyRef = inject(DestroyRef);
++    private readonly runtime = inject(RuntimeCapabilitiesService);
+     private readonly catalogSheet = inject(CatalogSheetService);
+ 
+     private readonly languageTick = injectTranslationTick();
+@@ -150,7 +154,25 @@ export class WorkspaceShellRouteStateService {
+             this.currentContext() !== null &&
+             this.currentSection() !== null
+     );
+-    readonly contextLinks = computed<PortalRailLink[]>(() => {
++    readonly primaryContextLinks = computed<PortalRailLink[]>(() => {
++        this.languageTick();
++
++        const context = this.railContext();
++        if (!context) {
++            return [];
++        }
++
++        return translateRailLinks(
++            buildPortalRailLinks({
++                provider: context.provider,
++                playlistId: context.playlistId,
++                supportsDownloads: this.runtime.supportsDownloads,
++                workspace: true,
++            }).primary,
++            (key, params) => this.translateText(key, params)
++        );
++    });
++    readonly secondaryContextLinks = computed<PortalRailLink[]>(() => {
+         this.languageTick();
+ 
+         const context = this.railContext();
+@@ -162,7 +184,9 @@ export class WorkspaceShellRouteStateService {
+             buildPortalRailLinks({
+                 provider: context.provider,
+                 playlistId: context.playlistId,
+-            }),
++                supportsDownloads: this.runtime.supportsDownloads,
++                workspace: true,
++            }).secondary.filter((link) => link.section !== 'downloads'),
+             (key, params) => this.translateText(key, params)
+         );
+     });

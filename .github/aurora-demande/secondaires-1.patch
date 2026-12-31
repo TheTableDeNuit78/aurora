@@ -1,0 +1,16 @@
+diff --git a/libs/portal/shared/util/src/lib/navigation/portal-rail-links.ts b/libs/portal/shared/util/src/lib/navigation/portal-rail-links.ts
+index a2e2024cb..3d32c806c 100644
+--- a/libs/portal/shared/util/src/lib/navigation/portal-rail-links.ts
++++ b/libs/portal/shared/util/src/lib/navigation/portal-rail-links.ts
+@@ -76,5 +76,11 @@ export function buildPortalRailLinks({
+             path: [...root, 'series'],
+             section: 'series',
+         },
++        {
++            icon: 'download',
++            tooltip: 'Downloads (this playlist)',
++            path: [...root, 'downloads'],
++            section: 'downloads',
++        },
+     ];
+ }

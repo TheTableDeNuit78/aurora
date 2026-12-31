@@ -20,10 +20,7 @@ import {
     selectAllPlaylistsMeta,
     selectPlaylistsLoadingFlag,
 } from '@iptvnator/m3u-state';
-import {
-    injectTranslationTick,
-    RuntimeCapabilitiesService,
-} from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services';
 import { StartupBehavior } from '@iptvnator/shared/interfaces';
 import {
     parseWorkspaceShellRoute,
@@ -43,7 +40,6 @@ export class WorkspaceShellRouteStateService {
     );
     private readonly translate = inject(TranslateService);
     private readonly destroyRef = inject(DestroyRef);
-    private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly catalogSheet = inject(CatalogSheetService);
 
     private readonly languageTick = injectTranslationTick();
@@ -154,7 +150,7 @@ export class WorkspaceShellRouteStateService {
             this.currentContext() !== null &&
             this.currentSection() !== null
     );
-    readonly primaryContextLinks = computed<PortalRailLink[]>(() => {
+    readonly contextLinks = computed<PortalRailLink[]>(() => {
         this.languageTick();
 
         const context = this.railContext();
@@ -166,27 +162,7 @@ export class WorkspaceShellRouteStateService {
             buildPortalRailLinks({
                 provider: context.provider,
                 playlistId: context.playlistId,
-                supportsDownloads: this.runtime.supportsDownloads,
-                workspace: true,
-            }).primary,
-            (key, params) => this.translateText(key, params)
-        );
-    });
-    readonly secondaryContextLinks = computed<PortalRailLink[]>(() => {
-        this.languageTick();
-
-        const context = this.railContext();
-        if (!context) {
-            return [];
-        }
-
-        return translateRailLinks(
-            buildPortalRailLinks({
-                provider: context.provider,
-                playlistId: context.playlistId,
-                supportsDownloads: this.runtime.supportsDownloads,
-                workspace: true,
-            }).secondary.filter((link) => link.section !== 'downloads'),
+            }),
             (key, params) => this.translateText(key, params)
         );
     });

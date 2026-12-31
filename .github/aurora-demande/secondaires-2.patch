@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/util/src/lib/navigation/portal-rail-links.ts b/libs/portal/shared/util/src/lib/navigation/portal-rail-links.ts
+index a2e2024cb..8ae251fd3 100644
+--- a/libs/portal/shared/util/src/lib/navigation/portal-rail-links.ts
++++ b/libs/portal/shared/util/src/lib/navigation/portal-rail-links.ts
+@@ -56,7 +56,7 @@ export function buildPortalRailLinks({
+         ];
+     }
+ 
+-    const live = provider === 'stalker' ? 'itv' : 'live';
++    const live = provider === 'stalker' ? 'live' : 'live';
+     return [
+         {
+             icon: 'movie',

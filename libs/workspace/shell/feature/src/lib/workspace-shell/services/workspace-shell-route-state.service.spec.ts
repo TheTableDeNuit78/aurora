@@ -7,7 +7,6 @@ import { EMPTY, Subject } from 'rxjs';
 import { selectPlaylistsLoadingFlag } from '@iptvnator/m3u-state';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import { CatalogSheetService } from '@iptvnator/portal/shared/util';
-import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { StartupBehavior } from '@iptvnator/shared/interfaces';
 import { WorkspaceStartupPreferencesService } from '@iptvnator/workspace/shell/util';
 import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
@@ -56,10 +55,6 @@ function setup(
                     onDefaultLangChange: EMPTY,
                     onTranslationChange: EMPTY,
                 },
-            },
-            {
-                provide: RuntimeCapabilitiesService,
-                useValue: { isElectron: true },
             },
         ],
     });

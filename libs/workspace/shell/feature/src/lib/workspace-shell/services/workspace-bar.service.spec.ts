@@ -47,8 +47,7 @@ describe('WorkspaceBarService', () => {
     let toTop: jest.SpyInstance;
     const url = signal('/workspace/dashboard');
     const context = signal<WorkspacePortalContext | null>(XTREAM);
-    const primary = signal<PortalRailLink[]>([]);
-    const secondary = signal<PortalRailLink[]>([]);
+    const links = signal<PortalRailLink[]>([]);
     const shortcut = signal<WorkspaceHeaderAction | null>(null);
     const back = signal<WorkspaceBackTarget | null>(null);
     const noAccount = signal(false);
@@ -85,8 +84,7 @@ describe('WorkspaceBarService', () => {
         localStorage.clear();
         url.set('/workspace/dashboard');
         context.set(XTREAM);
-        primary.set([]);
-        secondary.set([]);
+        links.set([]);
         shortcut.set(null);
         back.set(null);
         noAccount.set(false);
@@ -112,8 +110,7 @@ describe('WorkspaceBarService', () => {
                         noAccount,
                         barOrder,
                         restoresLastView,
-                        primaryContextLinks: primary,
-                        secondaryContextLinks: secondary,
+                        contextLinks: links,
                     },
                 },
                 {
@@ -531,7 +528,7 @@ describe('WorkspaceBarService', () => {
     });
 
     it('lists under "More" the account pages without a tab', () => {
-        primary.set([
+        links.set([
             {
                 icon: 'tv',
                 tooltip: 'All channels',
@@ -556,7 +553,7 @@ describe('WorkspaceBarService', () => {
         'offers no door to the global search (Electron: %s)',
         (isElectron) => {
             runtime.isElectron = isElectron;
-            primary.set([
+            links.set([
                 {
                     icon: 'movie',
                     tooltip: 'Movies',

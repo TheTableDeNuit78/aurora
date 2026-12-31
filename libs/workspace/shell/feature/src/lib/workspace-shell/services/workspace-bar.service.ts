@@ -67,7 +67,6 @@ const SECTIONS_IN_BAR: ReadonlySet<PortalRailSection> = new Set([
     'live',
     'itv',
     'all',
-    'downloads',
 ]);
 
 /**
@@ -269,10 +268,11 @@ export class WorkspaceBarService {
      * 20:42, C206 a, C215 a): the search box at the top replaces it.
      */
     readonly moreLinks = computed<PortalRailLink[]>(() =>
-        [
-            ...this.routeState.primaryContextLinks(),
-            ...this.routeState.secondaryContextLinks(),
-        ].filter((link) => !link.section || !SECTIONS_IN_BAR.has(link.section))
+        this.routeState
+            .contextLinks()
+            .filter(
+                (link) => !link.section || !SECTIONS_IN_BAR.has(link.section)
+            )
     );
 
     /**
