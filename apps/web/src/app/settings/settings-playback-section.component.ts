@@ -1,4 +1,3 @@
-import { CommonModule } from '@angular/common';
 import {
     Component,
     input,
@@ -14,10 +13,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { injectTranslationTick } from '@iptvnator/services';
-import {
-    type StartPictureFormat,
-    StreamFormat,
-} from '@iptvnator/shared/interfaces';
+import type { StartPictureFormat } from '@iptvnator/shared/interfaces';
 import { trackLanguageOptions } from './settings-track-languages';
 import { markSectionForCheckOnFormEvents } from './settings-section-form-render';
 import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
@@ -39,7 +35,6 @@ const PICTURE_FORMAT_OPTIONS: ReadonlyArray<{
     providers: [provideFormFieldDefaults()],
     imports: [
         SettingChangedDirective,
-        CommonModule,
         MatFormFieldModule,
         MatIconModule,
         MatSelectModule,
@@ -57,7 +52,6 @@ export class SettingsPlaybackSectionComponent {
     /** A phone held upright: the fullscreen list opens under the finger. */
     readonly phone = touchPhone();
 
-    readonly streamFormatEnum = input.required<typeof StreamFormat>();
     /**
      * Cross-playlist movie matching is Electron-only, so the auto-failover
      * toggle would control nothing in the PWA.

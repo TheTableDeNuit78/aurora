@@ -36,6 +36,12 @@ export interface VodMultiSourceMovie {
      * `metadata`: it describes presentation, not which film this is.
      */
     categoryName?: string | null;
+    /**
+     * The copy's name in the provider's list (« FR - Dune 4K »): `title` is
+     * the sheet's as soon as it lands, and the sheet may drop the tags that
+     * say the language and the quality. Outside the key too.
+     */
+    catalogTitle?: string | null;
 }
 
 type CatalogItem =
@@ -66,10 +72,9 @@ export function resolveVodMultiSourceMovie(input: {
         return null;
     }
 
-    const title =
-        vodInfo?.name?.trim() ||
-        catalogItem?.title?.trim() ||
-        catalogItem?.name?.trim();
+    const catalogTitle =
+        catalogItem?.title?.trim() || catalogItem?.name?.trim() || null;
+    const title = vodInfo?.name?.trim() || catalogTitle;
     if (!title) {
         return null;
     }
@@ -87,6 +92,7 @@ export function resolveVodMultiSourceMovie(input: {
         year: extractYear(vodInfo?.releasedate) ?? releaseTagYear(title),
         tmdbId: vodInfo?.tmdb_id,
         categoryName: input.categoryName ?? null,
+        catalogTitle,
         // Only once `get_vod_info` has landed. Before that the row simply
         // states nothing, which is the honest reading of "not known yet".
         metadata: vodInfo

@@ -1,32 +1,32 @@
 {
- "source": "64084076e0c1cd01096f801b3005e97e419f8ee5",
+ "source": "dc6f142565a474013f5271c95a36f516c482e3e3",
  "lots": [
   "commit",
-  "fausses-4.cjs",
-  "ecran-4.json"
+  "category-content-view.component.spec.ts",
+  "e2e.json"
  ],
- "base": "f205a1faf7bcabbbc70240849d5ec525649ada76",
+ "base": "7a4bdc6b5683a023354b557cb5b2dba569836bd3",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
-   "sorte": "web",
-   "telephone": true,
+   "e2e": "apps/electron-backend-e2e/src/activity-sync.e2e.ts",
+   "sorte": "synchro",
+   "telephone": false,
    "machine": 1
   }
  ],
  "fausses": [
   {
-   "id": "vitrine-navigateur",
-   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
-   "sorte": "web",
-   "telephone": true,
+   "id": "pastille-vu-otee",
+   "e2e": "apps/electron-backend-e2e/src/activity-sync.e2e.ts",
+   "sorte": "synchro",
+   "telephone": false,
    "machine": 2,
-   "nom": "la vitrine dans un navigateur",
+   "nom": "la pastille « Vu » ôtée des cartes",
    "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
-    "de": 1377,
-    "a": 1380
+    "fichier": "apps/electron-backend-e2e/src/activity-sync.e2e.ts",
+    "de": 291,
+    "a": 294
    }
   }
  ],
@@ -34,26 +34,15 @@
   "verts": [
    "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "ancienne-page-essais-1",
-    "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts"
-    ],
-    "tombe": "starts the new list right under the title when the reset key changes",
-    "dit": "une liste neuve repart tout en haut, sur le titre"
-   },
-   {
-    "id": "ancienne-page-essais-2",
-    "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts"
-    ],
-    "tombe": "changes the reset identity for a new status but not a repeated selection",
-    "dit": "un filtre neuf ne remonte plus la liste"
-   }
-  ],
+  "fausses": [],
   "formes": [
-   "apps/web-e2e/src/aurora-telephone-films.e2e.ts"
+   "apps/electron-backend-e2e/src/activity-sync.e2e.ts",
+   "apps/electron-backend-e2e/src/stalker-watched-badges.e2e.ts",
+   "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "apps/web-e2e/src/stalker-watched-badges.e2e.ts",
+   "apps/web-e2e/src/ui-consistency.e2e.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/testing/category-infinite-scroll.cases.ts"
   ]
  }
 }

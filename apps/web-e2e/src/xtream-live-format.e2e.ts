@@ -2,7 +2,6 @@ import { expect, test } from './fixtures';
 import { interceptProviderTargetRegistration } from './provider-target-route';
 import {
     addLiveFormatPortal,
-    configureLiveFormat,
     expectLiveFormatPlaying,
     liveChannels,
     liveFormatMock,
@@ -35,7 +34,6 @@ test('@web @xtream Auto live format: a refused segment or manifest plays its TS 
     page,
 }) => {
     const media = observeLiveFormatMedia(page);
-    await configureLiveFormat(page, 'html5');
     await addLiveFormatPortal(page);
     const liveUrl = page.url();
 
@@ -115,34 +113,6 @@ test('@web @xtream Auto live format: a refused segment or manifest plays its TS 
     });
 });
 
-test('@web @xtream Auto live format: manual ts then m3u8 wins', async ({
-    page,
-}) => {
-    const media = observeLiveFormatMedia(page);
-    await configureLiveFormat(page, 'html5', 'ts');
-    await addLiveFormatPortal(page);
-    const liveUrl = page.url();
-
-    await test.step('manual ts wins', async () => {
-        await liveChannels(page).first().click();
-        await expectLiveFormatPlaying(page, 'html5');
-        expect(media.some((r) => r.file.endsWith('.m3u8'))).toBe(false);
-    });
-
-    await test.step('manual m3u8 wins', async () => {
-        await configureLiveFormat(page, 'html5', 'm3u8');
-        // Afresh on the category: a channel left while it plays would stay, small.
-        await page.goto(liveUrl);
-        // The answers of this part only.
-        media.length = 0;
-        await liveChannels(page).first().click();
-        await expect(
-            page.locator('[data-test-id="playback-diagnostic-banner"]')
-        ).toBeVisible(REFUSAL_SHOWN);
-        expect(media.some((r) => r.file === '10000.ts')).toBe(false);
-    });
-});
-
 test('@web @xtream Auto live format: no TS advertisement means no downgrade', async ({
     page,
 }) => {
@@ -156,7 +126,6 @@ test('@web @xtream Auto live format: no TS advertisement means no downgrade', as
         await route.fulfill({ response, json });
     });
     const media = observeLiveFormatMedia(page);
-    await configureLiveFormat(page, 'html5');
     await addLiveFormatPortal(page);
     await liveChannels(page).first().click();
     await expect(

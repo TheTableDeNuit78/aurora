@@ -13,7 +13,7 @@ import {
  *
  * The language a row filters on is `vodSourceLanguage`: the stream title's
  * own prefix ("EN| Movie") when it has one, else the language its categories
- * unambiguously carry ("EN | Netflix") — both parsed guesses, both browse-only.
+ * unambiguously carry ("EN | Netflix") — both parsed guesses.
  */
 
 export { titleLanguagePrefix, vodSourceLanguage };

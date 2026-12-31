@@ -1,7 +1,6 @@
 import type { Page } from '@playwright/test';
 
 import { enterAccount } from '../support/open-active-account';
-import { configureLiveFormat } from '../xtream-live-format.fixture';
 import {
     JOURNEY_CLICK_QUIET_MS,
     waitForJourneyClickQuiet,
@@ -64,15 +63,15 @@ export const PLAYBACK_JOURNEY_MAIN_IPC_STATE_KEY =
 export const PLAYBACK_JOURNEY_PORTAL_NAME = 'Journey live portal';
 const ERROR_PREFIX = 'playback-journey';
 
-/** Seeds J2's profile with the local-media portal and the HTML5 player. */
+/** Seeds J2's profile with the local-media portal. */
 export const PLAYBACK_JOURNEY_SEED: LaunchJourneySeedOptions = {
-    // The built-in HTML5 player with the `ts` stream format: live URLs end
-    // in `.ts`, which the mock serves from the local fixture.
-    configure: (page) => configureLiveFormat(page, 'html5', 'ts'),
     portal: {
         name: PLAYBACK_JOURNEY_PORTAL_NAME,
         password: 'journey-live',
-        username: 'journey-live',
+        // The account gives its channels in `.ts` alone (the mock's
+        // `ts-only-accounts.ts`): live URLs end in `.ts`, which the mock
+        // serves from the local fixture.
+        username: 'ts.journey-live',
     },
 };
 

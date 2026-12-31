@@ -1738,6 +1738,8 @@ export interface ElectronBridgeApi
     /** VOD multi-source: the same movie in the user's other Xtream playlists */
     dbFindTitleSources: (request: {
         title: string;
+        /** A film's copies, or a series': a film when not said. */
+        kind?: 'movie' | 'series';
         year?: number | null;
         excludePlaylistId?: string | null;
         /** A stream id inside the excluded playlist to keep anyway (a pin). */

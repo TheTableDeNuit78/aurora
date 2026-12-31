@@ -115,7 +115,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
     readonly placeAwaited = input(false);
     /** Asked before a cut stream opens again (`PlaceBeforeRestart`). */
     readonly askPlace = input<AskPlaceBeforeRestart | null>(null);
-    /** Another version may follow a channel that sends nothing. */
+    /** Another version may follow a channel or a film that sends nothing. */
     readonly anotherVersion = input<(() => boolean) | null>(null);
     /** Told of a list that plays without its sound: a `.ts` may have it. */
     readonly playTs = input<HtmlVideoMpegTsConfig['playTs']>();
@@ -489,6 +489,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
             sourceAnsweredEmpty: () => this.mpegTs.answeredEmpty,
             isFilm: () => !this.isLive(),
             closedLongAgo: () => this.phone.closedLongAgo(),
+            anotherVersion: this.engineConfig.anotherVersion,
         });
         return this.videoSession;
     }
