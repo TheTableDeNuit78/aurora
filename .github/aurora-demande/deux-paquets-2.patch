@@ -1,0 +1,12 @@
+diff --git a/libs/ui/components/src/lib/content-hero/content-hero.component.spec.ts b/libs/ui/components/src/lib/content-hero/content-hero.component.spec.ts
+index 91a912815..e7c49c634 100644
+--- a/libs/ui/components/src/lib/content-hero/content-hero.component.spec.ts
++++ b/libs/ui/components/src/lib/content-hero/content-hero.component.spec.ts
+@@ -453,6 +453,7 @@ describe('ContentHeroComponent cinematic layout', () => {
+         expect(
+             skeleton?.querySelectorAll('.action-buttons > .skeleton')
+         ).toHaveLength(3);
++        require('@angular/platform-browser-dynamic');
+ 
+         // What stands under the title: the category's line, then the chips —
+         // the star the old series sheet had there is gone.
