@@ -210,6 +210,9 @@ export class SettingsFormFacade {
                 currentSettings.dashboardRailOrder
             ),
         });
+        this.syncDashboardControlsEnabledState(
+            currentSettings.showDashboard ?? true
+        );
 
         if (this.supportsEpg && currentSettings.epgUrl) {
             this.epgUrl.clear();
@@ -222,6 +225,15 @@ export class SettingsFormFacade {
             (control) => this.form.get(control)?.value
         );
         this.refreshRestartPending();
+    }
+
+    bindDashboardControlsEnabledState(): void {
+        this.form
+            .get('showDashboard')
+            ?.valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe((showDashboard) =>
+                this.syncDashboardControlsEnabledState(showDashboard ?? true)
+            );
     }
 
     /**
@@ -531,5 +543,18 @@ export class SettingsFormFacade {
         this.form.get(controlName)?.markAsDirty();
         this.form.markAsDirty();
         this.form.patchValue(value);
+    }
+
+    private syncDashboardControlsEnabledState(showDashboard: boolean): void {
+        const dashboardRails = this.form.get('dashboardRails');
+        if (!dashboardRails) {
+            return;
+        }
+
+        if (showDashboard) {
+            dashboardRails.enable({ emitEvent: false });
+        } else {
+            dashboardRails.disable({ emitEvent: false });
+        }
     }
 }

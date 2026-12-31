@@ -10,9 +10,6 @@ export interface PlaylistMethodOption {
     subKey: string;
 }
 
-/** The methods that add an M3U playlist. */
-export const M3U_METHODS: readonly PlaylistType[] = ['url', 'file', 'text'];
-
 /** The import form a picked auto-detect candidate prefills. */
 export const METHOD_BY_CANDIDATE_KIND: Record<
     ProviderImportCandidate['kind'],
@@ -63,13 +60,3 @@ export const PLAYLIST_METHOD_OPTIONS: readonly PlaylistMethodOption[] = [
         subKey: 'HOME.ADD_PLAYLIST.METHOD_AUTO_SUB',
     },
 ];
-
-/** The methods drawn: Stalker's and M3U's, each while it shows. */
-export function drawnMethods(
-    stalker: boolean,
-    m3u: boolean
-): PlaylistMethodOption[] {
-    return PLAYLIST_METHOD_OPTIONS.filter(({ value }) =>
-        value === 'stalker' ? stalker : m3u || !M3U_METHODS.includes(value)
-    );
-}

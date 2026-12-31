@@ -428,8 +428,8 @@ export class VodSourceResolverService {
  *
  * Shared with the ROUTE's source row, which the page can build from details it
  * has already loaded. Without it the row the user is switching *from* carries
- * no facts at all, so `dubMayDiffer` has only its name to compare on the
- * commonest switch there is.
+ * no facts at all, so `audioDiffersFactually` has nothing to compare and the
+ * "dub may differ" warning cannot fire on the commonest switch there is.
  */
 export function providerVodMetadataOf(
     vodDetails:

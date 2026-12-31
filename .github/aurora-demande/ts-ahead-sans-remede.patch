@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts b/libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts
+index 041f4c4..2ac015b 100644
+--- a/libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts
++++ b/libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts
+@@ -304,7 +304,6 @@ describe.each(['on the page', 'in its worker (C702)'])(
+         it.each(Array.from({ length: 20 }, (_, n) => n + 1))('gives it too when it was there before the click, %i', async () => {
+             // Its worker reads mpegts.js meanwhile: on a slow machine, longer
+             // than the 500 ms the stream is kept for the click.
+-            jest.useFakeTimers();
+             ahead.ask(PROGRAMME);
+             asked[0].answers(200);
+             for (const until = performance.now() + 600; performance.now() < until; );

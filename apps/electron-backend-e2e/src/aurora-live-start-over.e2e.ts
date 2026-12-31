@@ -13,7 +13,10 @@ import {
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
 import { fetchXtreamEpgFixture } from './portal-mock-fixtures';
-import { tsOnly, expectLiveFormatPlaying } from './xtream-live-format.fixture';
+import {
+    configureLiveFormat,
+    expectLiveFormatPlaying,
+} from './xtream-live-format.fixture';
 
 // ---------------------------------------------------------------------------
 // Idea 17 (CHOISIES.md:80-83; Hugo, 22 Nov 2026 at 14:56, C105, then 15:09
@@ -51,7 +54,8 @@ test.describe('Aurora: Direct replays the programme on air (idea 17)', () => {
         try {
             await page.setViewportSize({ width: 1600, height: 900 });
             // Hugo's player, on the provider's own MPEG-TS.
-            await addXtreamPortal(page, tsOnly(credentials));
+            await configureLiveFormat(page, 'html5', 'ts');
+            await addXtreamPortal(page, credentials);
             await waitForXtreamWorkspaceReady(page);
 
             // The suite runs in English (e2e-english-ui.preload.cjs); Hugo
@@ -223,7 +227,7 @@ test.describe('Aurora: Direct replays the programme on air (idea 17)', () => {
                     ),
                 });
                 const archive = page.waitForRequest((sent) =>
-                    sent.url().includes('/timeshift/ts.debut/debut/')
+                    sent.url().includes('/timeshift/debut/debut/')
                 );
                 await guideStartOver.click();
                 await archive;
@@ -297,7 +301,7 @@ test.describe('Aurora: Direct replays the programme on air (idea 17)', () => {
                 // It replays out of the archive; the button goes, the focus
                 // stays in the sheet, on « Fermer le guide ».
                 const archive = page.waitForRequest((sent) =>
-                    sent.url().includes('/timeshift/ts.debut/debut/')
+                    sent.url().includes('/timeshift/debut/debut/')
                 );
                 await guideStartOver.click();
                 await archive;

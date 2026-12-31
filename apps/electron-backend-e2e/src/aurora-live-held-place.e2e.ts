@@ -7,6 +7,7 @@ import {
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
+import { configureLiveFormat } from './xtream-live-format.fixture';
 
 // ---------------------------------------------------------------------------
 // 3R-C361A-E2E-PLACE-GARDEE: on Hugo's account of one place, a dead channel
@@ -42,6 +43,7 @@ test.describe('Aurora: a dead channel whose provider keeps the only place a whil
             // format left on « auto », as Hugo's: the `.m3u8` first, whose
             // empty 200 the player reads as a failure « HTTP 200 » (his exe,
             // `b-lecteur.png`) — a `.ts` read as nothing is another failure.
+            await configureLiveFormat(page, 'html5');
             await addXtreamPortal(page, {
                 username: 'garde',
                 password: 'garde',

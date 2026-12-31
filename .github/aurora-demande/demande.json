@@ -1,0 +1,28 @@
+{
+ "source": "c9af04800d37780a38d0751ec5123318267dedf2",
+ "lots": [
+  "commit",
+  "fausses.json",
+  "ts-ahead.spec.ts"
+ ],
+ "base": "1c476609489a29925b5d92195deb6b4dc65f4df6",
+ "copie": null,
+ "verts": [],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
+  ],
+  "fausses": [
+   {
+    "id": "ts-ahead-sans-remede",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
+    ],
+    "tombe": "gives it too when it was there before the click",
+    "dit": "l'horloge de l'essai court de nouveau : la machine figée 600 ms perd le flux gardé 500"
+   }
+  ],
+  "formes": []
+ }
+}

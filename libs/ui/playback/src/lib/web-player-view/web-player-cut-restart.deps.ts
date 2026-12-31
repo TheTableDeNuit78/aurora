@@ -35,8 +35,6 @@ export interface WebPlayerCutRestartDeps {
     readonly letGo: () => void;
     /** Shows the failure, as if it had just come. */
     readonly giveUp: (issue: PlaybackDiagnostic) => void;
-    /** A try is about to start: what would follow it can be readied. */
-    readonly filmCut: () => void;
 }
 
 /** The second a cut is noted at; null: the player gave none. */

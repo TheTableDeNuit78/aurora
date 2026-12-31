@@ -129,7 +129,7 @@ export function setupVodMultiSourceHost() {
     /** Whatever is on screen; the pin path distinguishes it from selection. */
     const playbackLive = signal(false);
     const playbackStartBlocked = signal(false);
-    const autoFailover = signal(false);
+    const vodAutoFailover = signal(false);
     const startPlayback = jest.fn();
     const discovery = { isAvailable: true, discover: jest.fn() };
     const resolver = { resolve: jest.fn(), askAhead: jest.fn() };
@@ -140,7 +140,7 @@ export function setupVodMultiSourceHost() {
         movie,
         playbackLive,
         playbackStartBlocked,
-        autoFailover,
+        vodAutoFailover,
         startPlayback,
         discovery,
         resolver,
@@ -155,7 +155,7 @@ export function setupVodMultiSourceHost() {
             movie.set(null);
             playbackLive.set(false);
             playbackStartBlocked.set(false);
-            autoFailover.set(false);
+            vodAutoFailover.set(false);
             discovery.isAvailable = true;
             discovery.discover.mockResolvedValue({
                 sources: [],
@@ -174,7 +174,7 @@ export function setupVodMultiSourceHost() {
                     { provide: VodSourcePinService, useValue: pins },
                     { provide: StreamProbeService, useValue: probes },
                     FREE_PLACE_STUB,
-                    { provide: SettingsStore, useValue: { autoFailover } },
+                    { provide: SettingsStore, useValue: { vodAutoFailover } },
                 ],
             });
 

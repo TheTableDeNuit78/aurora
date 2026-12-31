@@ -301,9 +301,14 @@ describe.each(['on the page', 'in its worker (C702)'])(
             expect(urls()).toEqual([PROGRAMME, PROGRAMME]);
         });
 
-        it('gives it too when it was there before the click', async () => {
+        it.each(Array.from({ length: 20 }, (_, n) => n + 1))('gives it too when it was there before the click, %i', async () => {
+            // Its worker reads mpegts.js meanwhile: on a slow machine, longer
+            // than the 500 ms the stream is kept for the click.
+            jest.useFakeTimers();
             ahead.ask(PROGRAMME);
             asked[0].answers(200);
+            for (const until = performance.now() + 600; performance.now() < until; );
+            await new Promise((done) => node.setTimeout(done, 20));
             await settle();
 
             const { told } = click(PROGRAMME);

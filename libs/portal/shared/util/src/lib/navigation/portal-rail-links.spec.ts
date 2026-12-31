@@ -1,24 +1,25 @@
 import { buildPortalRailLinks } from './portal-rail-links';
 
 describe('buildPortalRailLinks', () => {
-    it('builds Xtream links with scoped tooltip labels', () => {
+    it('builds Xtream links with scoped tooltip labels when downloads are supported', () => {
         const links = buildPortalRailLinks({
             provider: 'xtreams',
             playlistId: 'xtream-1',
+            supportsDownloads: true,
+            workspace: false,
         });
 
-        expect(links.map((link) => link.section)).toEqual([
+        expect(links.primary.map((link) => link.section)).toEqual([
             'vod',
             'live',
             'series',
         ]);
-        expect(links.map((link) => link.path.join('/'))).toEqual([
-            '/workspace/xtreams/xtream-1/vod',
-            '/workspace/xtreams/xtream-1/live',
-            '/workspace/xtreams/xtream-1/series',
+        expect(links.secondary.map((link) => link.section)).toEqual([
+            'downloads',
         ]);
 
-        expect(links[0]?.tooltip).toBe('Movies (this playlist)');
+        expect(links.primary[0]?.tooltip).toBe('Movies (this playlist)');
+        expect(links.secondary[0]?.tooltip).toBe('Downloads (this playlist)');
     });
 
     // Hugo, 29 Nov 2026 at 20:42 (C215 a): « je veux complètement qu'ils
@@ -26,46 +27,69 @@ describe('buildPortalRailLinks', () => {
     it.each(['xtreams', 'stalker', 'playlists'] as const)(
         'offers no door to « Récemment ajoutés » or the account search (%s)',
         (provider) => {
-            const sections = buildPortalRailLinks({
-                provider,
-                playlistId: 'p-1',
-            }).map((link) => link.section);
-            expect(sections).not.toContain('recently-added');
-            expect(sections).not.toContain('search');
-            // R3: the Xtream « Library » section left with them.
-            expect(sections).not.toContain('library');
-            // A tab of the bar itself, never listed a second time.
-            expect(sections).not.toContain('downloads');
+            for (const supportsDownloads of [false, true]) {
+                const { primary, secondary } = buildPortalRailLinks({
+                    provider,
+                    playlistId: 'p-1',
+                    supportsDownloads,
+                    workspace: true,
+                });
+                const sections = [...primary, ...secondary].map(
+                    (link) => link.section
+                );
+                expect(sections).not.toContain('recently-added');
+                expect(sections).not.toContain('search');
+                // R3: the Xtream « Library » section left with them.
+                expect(sections).not.toContain('library');
+            }
         }
     );
 
-    it('builds Stalker links with scoped tooltip labels', () => {
+    it('builds workspace Xtream content links on web without downloads', () => {
+        const links = buildPortalRailLinks({
+            provider: 'xtreams',
+            playlistId: 'xtream-web',
+            supportsDownloads: false,
+            workspace: true,
+        });
+
+        expect(links.primary.map((link) => link.section)).toEqual([
+            'vod',
+            'live',
+            'series',
+        ]);
+        expect(links.secondary).toEqual([]);
+    });
+
+    it('builds workspace Stalker links with scoped tooltip labels on web', () => {
         const links = buildPortalRailLinks({
             provider: 'stalker',
             playlistId: 'portal-1',
+            supportsDownloads: false,
+            workspace: true,
         });
 
         // Aurora has no radio (Hugo, 17 Nov 2026 at 03:28): no Radio link.
-        expect(links.map((link) => link.section)).toEqual([
+        expect(links.primary.map((link) => link.section)).toEqual([
             'vod',
             'itv',
             'series',
         ]);
-        expect(links[1]?.path.join('/')).toBe(
-            '/workspace/stalker/portal-1/itv'
-        );
+        expect(links.secondary).toEqual([]);
 
-        expect(links[1]?.tooltip).toBe('Live TV (this playlist)');
-        expect(links[2]?.tooltip).toBe('Series (this playlist)');
+        expect(links.primary[1]?.tooltip).toBe('Live TV (this playlist)');
+        expect(links.primary[2]?.tooltip).toBe('Series (this playlist)');
     });
 
     it('builds M3U playlist links with scoped tooltip labels', () => {
         const links = buildPortalRailLinks({
             provider: 'playlists',
             playlistId: 'm3u-1',
+            supportsDownloads: true,
+            workspace: true,
         });
 
-        expect(links).toEqual([
+        expect(links.primary).toEqual([
             {
                 icon: 'tv',
                 tooltip: 'All channels (this playlist)',
@@ -81,5 +105,6 @@ describe('buildPortalRailLinks', () => {
                 section: 'groups',
             },
         ]);
+        expect(links.secondary).toEqual([]);
     });
 });

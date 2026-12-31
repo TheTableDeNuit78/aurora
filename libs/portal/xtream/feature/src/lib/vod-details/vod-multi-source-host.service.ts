@@ -37,8 +37,7 @@ import { createVodSourceCounts } from './vod-multi-source-counts';
 import { createCheckQueue } from './vod-multi-source-check-queue';
 import {
     currentSourceRow,
-    routeListedLanguage,
-    routeListedQuality,
+    routeCategoryLanguage,
 } from './vod-multi-source-current-row';
 import { probeSource } from './vod-multi-source-probe';
 import {
@@ -80,12 +79,11 @@ export interface VodMultiSourceBindings {
     /**
      * Applies a playback in the app's player. False leaves the controller
      * on its current source. (U1: no `player` argument forces MPV or VLC
-     * any more.) `unasked`: a failover, that nobody clicked.
+     * any more.)
      */
     startPlayback: (
         playback: ResolvedPortalPlayback,
-        isCurrent: () => boolean,
-        unasked?: boolean
+        isCurrent: () => boolean
     ) => Promise<boolean>;
     /** The movie on screen, or null while its identity is not yet knowable. */
     movie: Signal<VodMultiSourceMovie | null>;
@@ -167,9 +165,9 @@ export class VodMultiSourceHostService {
     readonly alternativeCount = this.counts.alternativeCount;
     readonly alternativePlaylistCount = this.counts.alternativePlaylistCount;
 
-    /** On unless he turned it off; every switch is announced, never silent. */
+    /** Opt-in and off by default — a silent switch is never acceptable. */
     readonly autoFailoverEnabled = computed(
-        () => this.settingsStore.autoFailover?.() === true
+        () => this.settingsStore.vodAutoFailover?.() === true
     );
 
     /**
@@ -243,13 +241,9 @@ export class VodMultiSourceHostService {
 
         let next = existing;
 
-        const categoryLanguage = routeListedLanguage(movie);
+        const categoryLanguage = routeCategoryLanguage(movie);
         if ((existing.categoryLanguage ?? null) !== categoryLanguage) {
             next = { ...next, categoryLanguage };
-        }
-        const quality = existing.quality ?? routeListedQuality(movie);
-        if (quality !== existing.quality) {
-            next = { ...next, quality };
         }
 
         const facts = movie.metadata;
@@ -526,22 +520,6 @@ export class VodMultiSourceHostService {
         );
     }
 
-    /** Asked by the player of a film that sends nothing: it waits less. */
-    readonly anotherCopyFollows = (): boolean =>
-        this.autoFailoverEnabled() &&
-        this.controller.pickFailoverTarget() !== null;
-
-    /**
-     * BASCULE-AUTO-6: a cut film is about to start again. Should it not, the
-     * copy that follows starts sooner: its page is asked now, never its
-     * stream, which would take the account's place.
-     */
-    askNextAhead(): void {
-        const next =
-            this.autoFailoverEnabled() && this.controller.pickFailoverTarget();
-        if (next) this.askAhead(next.id);
-    }
-
     /**
      * Move to the best untried source after a playback failure. Null when
      * auto-failover is off or every source has been tried, and the caller
@@ -571,7 +549,7 @@ export class VodMultiSourceHostService {
         }
 
         const switched = await runFailover(this.controller, (candidate) =>
-            this.switchTo(candidate, true)
+            this.switchTo(candidate)
         );
         return switched ? this._lastSwitch() : null;
     }
@@ -613,10 +591,7 @@ export class VodMultiSourceHostService {
         this.controller.seedResumeSeconds(seconds);
     }
 
-    private switchTo(
-        candidate: VodSourceCandidate,
-        unasked = false
-    ): Promise<SwitchOutcome> {
+    private switchTo(candidate: VodSourceCandidate): Promise<SwitchOutcome> {
         const bindings = this.bindings;
         if (!bindings || bindings.playbackStartBlocked()) {
             return Promise.resolve('superseded');
@@ -630,9 +605,7 @@ export class VodMultiSourceHostService {
             resolve: (target, options) =>
                 this.resolver.resolve(target, options),
             startPlayback: (playback, isCurrent) =>
-                unasked
-                    ? bindings.startPlayback(playback, isCurrent, true)
-                    : bindings.startPlayback(playback, isCurrent),
+                bindings.startPlayback(playback, isCurrent),
             isCurrent: () => this.isCurrentSwitch(session, attempt),
             setPreviousSource: (id) => this._previousSourceId.set(id),
             setNotice: (notice) => this._lastSwitch.set(notice),

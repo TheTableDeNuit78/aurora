@@ -242,11 +242,8 @@ describe('VodDetailsPlaybackService — the start handoff', () => {
                 streamUrl: 'https://example.com/alt.mkv',
                 title: 'Example Movie',
             },
-            () => ownsSwitch,
-            true
+            () => ownsSwitch
         );
-        // A copy that follows a failure says so: no sheet for it.
-        expect(beforeStart.mock.calls[0][2].unasked).toBe(true);
         ownsSwitch = false;
         answer(true);
 

@@ -11,7 +11,6 @@ import {
     expectRendererReloadedOnRoute,
     reloadFromRenderer,
 } from './renderer-reload.support';
-import { showM3uPlaylists } from './workspace-bar.helpers';
 
 /**
  * 3B-BIENVENUE-MAQUETTE (C270 idée 3, C331 b, C332 a, C343 1b + 2a): with no
@@ -43,8 +42,6 @@ test('with no account, the welcome checks an M3U list address, then an Xtream ac
         );
         await expect(id('bar-tab-favorites')).toHaveCount(0);
         await expect(id('bar-tab-accounts')).toHaveCount(0);
-        // Two kinds to choose from once M3U shows (#3309), kept at a reload.
-        await showM3uPlaylists(page);
         await expect(id('welcome-kind-xtream')).toHaveAttribute(
             'aria-pressed',
             'true'

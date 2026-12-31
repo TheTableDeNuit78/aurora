@@ -1,7 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
-import { showM3uPlaylists } from './workspace-bar.helpers';
 import {
     addXtreamPortal,
     interceptXtreamRequests,
@@ -239,12 +238,6 @@ test('@barre la barre du haut : ses écrans, « ⋯ » à la souris et au clavie
                 () => (window as unknown as { touchesK: boolean[] }).touchesK
             )
         ).toEqual([false, false]);
-    });
-
-    await test.step('« ⋯ », vide, n’est pas dessiné ; « Playlists M3U » allumé dans Général (#3309), il revient', async () => {
-        await expect(plus(page)).toBeHidden();
-        await showM3uPlaylists(page);
-        await expect(plus(page)).toBeVisible();
     });
 
     await test.step('« ⋯ » ne garde que des écrans : ni raccourcis, ni compte, ni ajout, ni recherches', async () => {

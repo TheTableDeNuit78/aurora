@@ -21,7 +21,8 @@ import { MatListModule } from '@angular/material/list';
 import { TranslatePipe } from '@ngx-translate/core';
 import { CatalogShowcaseLayoutService } from '@iptvnator/portal/shared/util';
 import { stripCategoryLabel } from '@iptvnator/shared/interfaces';
-import { touchPhone } from '@iptvnator/workspace/shell/util';
+import { followMedia, touchPhone } from '@iptvnator/workspace/shell/util';
+import { CONTEXT_DRAWER_MEDIA } from '../../workspace-shell/components/workspace-shell-context-sidebar/drawer-layout';
 import { keepListEndInWindow } from './category-list-room';
 import { groupCategoriesByPrefix } from './category-prefix-groups';
 import { WorkspaceContextErrorViewComponent } from './workspace-context-error-view.component';
@@ -165,6 +166,19 @@ export class WorkspaceContextCategoryViewComponent {
         // foot with it. It is judged again as that height comes, until the
         // list is touched or the page left (a sheet's Back finds it as it was).
         const layout = inject(CatalogShowcaseLayoutService);
+        // Films and Séries on a phone: this column is a drawer no button opens,
+        // their categories are a dialog. Looking at its lines laid the whole
+        // page out at each chip tapped, before the picture of its films
+        // (5-TEL-FILMS-CATEGORIE-123MS-F1). Direct's slides in; wider than a
+        // drawer, the column is in the page.
+        const drawer = followMedia(CONTEXT_DRAWER_MEDIA);
+        const neverShown = computed(
+            () =>
+                this.showcase() &&
+                this.phone() &&
+                drawer() &&
+                !layout.fixedLead()
+        );
         let following = false;
         let revealedLead = 0;
         const measureRoom = keepListEndInWindow({
@@ -185,6 +199,11 @@ export class WorkspaceContextCategoryViewComponent {
         // render instead, and leave a fully visible row where it is.
         let revealedSelection: string | number | null | undefined;
         afterRenderEffect(() => {
+            if (neverShown()) {
+                // Shown again, it goes to its line as at its first render.
+                revealedSelection = undefined;
+                return;
+            }
             const selectedCategory = this.selectedCategoryId();
             // Track the rows too: while they are still loading there is no
             // selected row to reveal, and their arrival must retry.

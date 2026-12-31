@@ -115,14 +115,6 @@ export const GENERAL_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         ],
     },
     {
-        // #3309: M3U hidden everywhere, until here.
-        id: 'show-m3u-playlists',
-        section: 'general',
-        labelKey: 'SETTINGS.SHOW_M3U_PLAYLISTS',
-        descriptionKey: 'SETTINGS.SHOW_M3U_PLAYLISTS_DESCRIPTION',
-        keywords: ['m3u', 'm3u8', 'playlist', 'file', 'link'],
-    },
-    {
         // Idea 148.
         id: 'wait-during-games',
         section: 'general',
@@ -139,6 +131,14 @@ export const GENERAL_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
             'téléchargement',
         ],
         requires: ['wait-during-games'],
+    },
+    {
+        id: 'portal-connectivity-guard',
+        section: 'general',
+        labelKey: 'SETTINGS.PORTAL_CONNECTIVITY_GUARD',
+        descriptionKey: 'SETTINGS.PORTAL_CONNECTIVITY_GUARD_DESCRIPTION',
+        keywords: ['network', 'offline', 'connection', 'internet', 'vpn'],
+        requires: ['portal-connectivity-guard'],
     },
     {
         // « Masquer ce titre » (C73 B): the list, on this device, web too.

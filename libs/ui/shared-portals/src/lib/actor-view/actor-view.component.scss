@@ -217,13 +217,10 @@
             color: var(--actor-ink);
             font-weight: 600;
         }
-    }
 
-    // « 2ᵉ »: its raised letter comes with the translation, out of this
-    // sheet's reach, and made its line 2px taller than the place kept for it.
-    // The line keeps its own height, whatever this part holds.
-    &__billing {
-        line-height: 0;
+        sup {
+            font-size: 0.75em;
+        }
     }
 
     // Over the sheet the viewer came from.

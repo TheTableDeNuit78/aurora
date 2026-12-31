@@ -128,15 +128,11 @@ function personFixture(catalogTitles: string[], extraCast: object[] = []) {
     };
 }
 
-/** `whileAsked`: once the page is open, before TMDB answers it. */
 async function openActorSheet(
     page: Page,
     catalogTitles: string[],
-    extraCast: object[] = [],
-    whileAsked: () => Promise<void> = async () => undefined
+    extraCast: object[] = []
 ) {
-    let answer: () => void = () => undefined;
-    const answered = new Promise<void>((resolve) => (answer = resolve));
     // The sheet she is opened from is one of her credits: the same TMDB id.
     const harborIndex = catalogTitles.indexOf('Black Harbor');
     expect(harborIndex).toBeGreaterThanOrEqual(0);
@@ -158,10 +154,9 @@ async function openActorSheet(
             crew: [],
         },
     };
-    await page.route('https://api.themoviedb.org/**', async (route) => {
+    await page.route('https://api.themoviedb.org/**', (route) => {
         const path = new URL(route.request().url()).pathname;
         if (path.includes('/person/')) {
-            await answered;
             return route.fulfill({
                 json: personFixture(catalogTitles, extraCast),
             });
@@ -210,17 +205,10 @@ async function openActorSheet(
             `/actor/${PERSON_ID}\\?from=movie-${catalogCreditId(harborIndex)}$`
         )
     );
-    // Whom the viewer clicked on, before TMDB answers: it was a spinner
-    // alone (5-ACTEUR-PAGE-VIDE-ATTEND-INTERNET-F6).
     await expect(page.locator('app-actor-view h1')).toHaveText('Mara Delvaux', {
         timeout: 20_000,
     });
     await page.mouse.move(1, 1);
-    await whileAsked();
-    answer();
-    await expect(
-        page.locator('app-actor-view .actor-card').first()
-    ).toBeVisible({ timeout: 20_000 });
 }
 
 /** What the page asks the database: TMDB's answers kept there. */
@@ -242,34 +230,11 @@ test('@electron @aurora draws the head of an actor sheet, then the IPTV row and 
     const page = app.mainWindow;
     try {
         await page.setViewportSize({ width: 1280, height: 800 });
-        const face = async () => [
-            await box(page.locator('.actor-view__photo')),
-            await box(page.locator('.actor-view h1')),
-        ];
-        let asked: Box[] = [];
         await openActorSheet(
             page,
             ['Black Harbor', ...titles],
-            [SERIES_CREDIT],
-            async () => {
-                await expect(
-                    page.locator('.actor-view[aria-busy="true"] mat-spinner')
-                ).toBeVisible();
-                asked = await face();
-                await page.screenshot({
-                    path: test.info().outputPath('actor-asked-1280.png'),
-                });
-            }
+            [SERIES_CREDIT]
         );
-        // TMDB's answer moves neither the photo nor the name.
-        const moved = (await face()).map(({ x, y }, index) => [
-            Math.abs(x - asked[index].x) < 1,
-            Math.abs(y - asked[index].y) < 1,
-        ]);
-        expect(moved).toEqual([
-            [true, true],
-            [true, true],
-        ]);
         await page.screenshot({
             path: test.info().outputPath('actor-1280.png'),
         });
@@ -362,21 +327,6 @@ test('@electron @aurora draws the head of an actor sheet, then the IPTV row and 
         await expect(from).toHaveText(
             /^\s*Cast of\s+Black Harbor\s*·\s*role: Marthe Kessler\s*·\s*billed #2\s*$/
         );
-        // In French, « 2ᵉ »: its raised letter leaves the line its height, so
-        // the photo and the name stay there too when TMDB answers.
-        // read once: the line is written, measured and put back in one go.
-        expect(
-            await from.evaluate((line: HTMLElement) => {
-                const billing = line.querySelector('.actor-view__billing');
-                if (!billing) throw new Error('Expected the billing');
-                const plain = line.getBoundingClientRect().height;
-                const said = billing.innerHTML;
-                billing.innerHTML = '2<sup>e</sup> nom de l’affiche';
-                const raised = line.getBoundingClientRect().height;
-                billing.innerHTML = said;
-                return raised - plain;
-            })
-        ).toBe(0);
         await expect(from).toHaveCSS('font-size', '13px');
         await expect(from).toHaveCSS('color', 'rgb(148, 148, 164)');
         const fromTitle = from.locator('b');

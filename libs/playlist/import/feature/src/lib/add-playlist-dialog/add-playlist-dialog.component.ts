@@ -39,7 +39,6 @@ import {
     UrlXtreamSuggestion,
 } from '@iptvnator/playlist/shared/ui';
 import {
-    M3uPlaylistsShownService,
     PlaylistActions,
     StalkerPortalsShownService,
 } from '@iptvnator/m3u-state';
@@ -52,8 +51,6 @@ import { TextImportComponent } from '../text-import/text-import.component';
 import { UrlUploadComponent } from '../url-upload/url-upload.component';
 import { XtreamCodeImportComponent } from '../xtream-code-import/xtream-code-import.component';
 import {
-    drawnMethods,
-    M3U_METHODS,
     METHOD_BY_CANDIDATE_KIND,
     PLAYLIST_METHOD_OPTIONS,
 } from './add-playlist-methods';
@@ -118,7 +115,9 @@ export class AddPlaylistDialogComponent {
     readonly offersGuide = computed(
         () => phoneApp() === null && this.epgEnabled()
     );
-    readonly isM3uImport = computed(() => M3U_METHODS.includes(this.method()));
+    readonly isM3uImport = computed(() =>
+        ['url', 'file', 'text'].includes(this.method())
+    );
     readonly canReturnToM3u = signal(false);
     readonly urlImport = createUrlPlaylistImport();
     private readonly urlFeedback =
@@ -152,18 +151,16 @@ export class AddPlaylistDialogComponent {
      * switches between two reads would lose it.
      */
     private readonly stalkerOpened = signal(false);
-    private readonly m3uShown = inject(M3uPlaylistsShownService).shown;
-    /** The same for M3U (#3309): a list pasted, or shared with the phone. */
-    private readonly m3uOpened = signal(false);
     /**
      * The methods drawn (C546 D): Stalker only while « Portails Stalker » is on
      * or a portal is already there — or once its form has been open here.
-     * M3U's three the same, by « Playlists M3U » (#3309).
      */
     readonly visibleMethodOptions = computed(() =>
-        drawnMethods(
-            this.stalkerShown() || this.stalkerOpened(),
-            this.m3uShown() || this.m3uOpened()
+        this.methodOptions.filter(
+            (option) =>
+                option.value !== 'stalker' ||
+                this.stalkerShown() ||
+                this.stalkerOpened()
         )
     );
 
@@ -191,10 +188,7 @@ export class AddPlaylistDialogComponent {
             (this.data.type !== 'stalker' || this.stalkerShown())
         ) {
             this.method.set(this.data.type);
-        } else if (!this.m3uShown()) {
-            this.method.set('xtream');
         }
-        if (this.isM3uImport()) this.m3uOpened.set(true);
         this.autoDetectText.set(this.data?.text ?? '');
         const file = this.data?.file;
         if (file) afterNextRender(() => this.fileUpload()?.setFile(file));
@@ -263,7 +257,6 @@ export class AddPlaylistDialogComponent {
         this.urlImport.clearError();
         this.stalkerImport()?.cancelPendingImport?.();
         if (method === 'stalker') this.stalkerOpened.set(true);
-        if (M3U_METHODS.includes(method)) this.m3uOpened.set(true);
         this.method.set(method);
         this.drafts.request(method);
     }
