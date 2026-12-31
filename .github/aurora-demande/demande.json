@@ -1,59 +1,72 @@
 {
- "source": "a2952e415cb155b21d0279efffa9b40d80209fc4",
+ "source": "a36951073abae0629fc576d6d59724af3640826b",
  "lots": [
   "commit",
-  "telephone-passages.test.cjs",
-  "e2e.json"
+  "actor-view.component.spec.ts",
+  "xtream-actor-route.component.spec.ts",
+  "xtream-detail-navigation.spec.ts",
+  "search-results-slots.spec.ts",
+  "apres.json"
  ],
- "base": "b7ed57a036087f45918e3087e92988575fe48066",
+ "base": "d6793d170672311ae843ae421466ddb6c124c162",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f6-selection-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-actor-look.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "images": []
+   "images": [
+    "actor-asked-1280.png"
+   ],
+   "machine": 1
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f6-selection-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f6-acteur-photos.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "images": [],
+   "images": [
+    "acteur-attend-1280.png",
+    "acteur-arrive-1280.png"
+   ],
    "machine": 2
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f6-selection-3.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [],
-   "machine": 3
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f6-selection-4.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [],
-   "machine": 4
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f6-selection-5.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [],
-   "machine": 5
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f6-selection-6.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [],
-   "machine": 6
   }
  ],
- "fausses": [],
+ "fausses": [
+  {
+   "id": "sans-la-personne",
+   "e2e": "apps/electron-backend-e2e/src/aurora-actor-look.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "patch": "sans-la-personne.patch",
+   "nom": "la page ne reçoit plus la personne cliquée",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-actor-look.e2e.ts",
+    "de": 215,
+    "a": 218
+   }
+  },
+  {
+   "id": "nom-qui-descend",
+   "e2e": "apps/electron-backend-e2e/src/aurora-actor-look.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 4,
+   "patch": "nom-qui-descend.patch",
+   "nom": "la place de la carrière n’est plus gardée : le nom descend quand TMDB répond",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-actor-look.e2e.ts",
+    "de": 269,
+    "a": 273
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "tools/aurora-speed/telephone-passages.test.cjs"
+   "libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-detail-navigation.spec.ts",
+   "libs/ui/shared-portals/src/lib/actor-view/actor-view.component.spec.ts"
   ],
   "fausses": [],
   "formes": []
