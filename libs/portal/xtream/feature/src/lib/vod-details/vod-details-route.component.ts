@@ -405,10 +405,11 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
         this.multiSource.bind({
             // Route every switch through the same start path a normal Play
             // uses, so the two paths cannot drift apart.
-            startPlayback: async (playback, isCurrent) => {
+            startPlayback: async (playback, isCurrent, unasked) => {
                 const started = await this.playback.startResolvedPlayback(
                     playback,
-                    isCurrent
+                    isCurrent,
+                    unasked
                 );
                 if (started) {
                     // A switch mounts a DIFFERENT stream in the same host, so

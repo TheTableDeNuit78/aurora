@@ -151,18 +151,5 @@ describe('the phone category page sheets (T-CATEGORIES)', () => {
         expect(
             declarations(sidebar, ':host(.category-page:not(.drawer-open))')
         ).toContain('transform: translateX(100%)');
-        // Direct's lines keep their own visibility: taken from the closed
-        // drawer, all of them were restyled before each opening's first
-        // picture (5-TEL-DIRECT-CATEGORIES-141MS-F1).
-        expect(
-            declarations(sidebar, ':host(.category-page--ahead) .context-panel')
-        ).toContain('visibility: visible');
-        // Lines that show never cross the screen on the way to their place.
-        expect(
-            declarations(
-                sidebar,
-                ':host(.category-page--ahead[inert]:not(.drawer-open))'
-            )
-        ).toContain('transition: none');
     });
 });

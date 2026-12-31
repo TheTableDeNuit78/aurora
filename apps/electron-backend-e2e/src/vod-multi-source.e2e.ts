@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import {
     addXtreamPortal,
     clickCategoryByNameExact,
@@ -8,6 +9,7 @@ import {
     resetMockServers,
     test,
     waitForXtreamWorkspaceReady,
+    workspaceRoot,
 } from './electron-test-fixtures';
 import {
     fetchXtreamVodFixture,
@@ -113,6 +115,13 @@ test.describe('VOD multi-source', () => {
                 rows.filter({ hasText: 'Multi Source B' })
             ).toHaveCount(1);
 
+            // In a new profile, the app changes source by itself.
+            await expect(
+                app.mainWindow
+                    .locator('app-vod-sources-menu')
+                    .getByRole('switch')
+            ).toBeChecked();
+
             // The sources are wider than the menu they replace: the panel is
             // placed again, whole inside the window.
             const panel = app.mainWindow.locator(
@@ -127,7 +136,22 @@ test.describe('VOD multi-source', () => {
 
             await app.mainWindow.keyboard.press('Escape');
             await expect(panel).toHaveCount(0);
+            // B's copy lets the request in, then sends nothing: A's follows.
+            await app.mainWindow.route(
+                '**/movie/multisrc2/**',
+                () => undefined
+            );
+            await app.mainWindow.route('**/movie/multisrc1/**', (route) =>
+                route.fulfill({
+                    path: join(
+                        workspaceRoot,
+                        'apps/web-e2e/src/fixtures/playback/episode.webm'
+                    ),
+                    contentType: 'video/webm',
+                })
+            );
             await app.mainWindow.locator('.play-btn').first().click();
+            const clickedAt = Date.now();
             const trigger = app.mainWindow.locator(
                 'app-portal-inline-player .sources-chip'
             );
@@ -139,6 +163,26 @@ test.describe('VOD multi-source', () => {
             await expectTextContrast(trigger.locator('.sources-chip__count'));
             await app.mainWindow.keyboard.press('Escape');
             await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+            await expect(
+                app.mainWindow.locator('mat-snack-bar-container')
+            ).toContainText('Multi Source A', { timeout: 25_000 });
+            await expect
+                .poll(
+                    () =>
+                        app.mainWindow
+                            .locator('app-portal-inline-player video')
+                            .evaluate(
+                                (video: HTMLVideoElement) => video.currentTime
+                            ),
+                    { timeout: 10_000 }
+                )
+                .toBeGreaterThan(0);
+            const withoutPicture = (Date.now() - clickedAt) / 1_000;
+            console.log(`SEEN silent copy: ${withoutPicture} s`);
+            // Twelve seconds of silence, then the other copy opens.
+            expect(withoutPicture).toBeGreaterThan(11);
+            expect(withoutPicture).toBeLessThan(20);
         } finally {
             await closeElectronApp(app);
         }

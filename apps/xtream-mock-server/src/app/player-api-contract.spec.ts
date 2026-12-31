@@ -160,6 +160,31 @@ describe('the Xtream mock player_api contract', () => {
         expect(Array.isArray(body.user_info.allowed_output_formats)).toBe(true);
     });
 
+    // OPTION-FORMAT-DU-FLUX-F5: no setting chooses a channel's format any more.
+    it('an account behind « ts. » is the same one, giving its channels in .ts alone', async () => {
+        const formats = async (path: string) => {
+            const body = await (await get(path)).json();
+            return (body.payload ?? body).user_info.allowed_output_formats;
+        };
+        const as = (user: string) =>
+            `username=${user}&password=${EPG_PASSWORD}`;
+        for (const path of ['/player_api.php?', '/xtream?url=none&']) {
+            expect(await formats(path + as('ts.epg'))).toEqual(['ts']);
+            expect(await formats(path + as('epg'))).toContain('m3u8');
+        }
+        const channels = async (user: string) =>
+            (
+                await playerApi('&action=get_live_streams', user, EPG_PASSWORD)
+            ).json();
+        expect(await channels('ts.epg')).toEqual(await channels('epg'));
+
+        // Its streams are the account's own, under its own name.
+        const refused = '/live-fallback/live-fallback/10002.ts';
+        expect((await get(`/live/ts.${refused.slice(1)}`)).status).toBe(403);
+        const { asked } = await (await get('/streams-asked')).json();
+        expect(asked.at(-1)).toBe(`/live${refused}`);
+    });
+
     // One date, two answers: the app believes the status, not the date.
     it.each([
         ['expired', 'Expired'],

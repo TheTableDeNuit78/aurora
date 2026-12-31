@@ -1,5 +1,7 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
+import { M3uPlaylistsShownService } from '@iptvnator/m3u-state';
 import {
     PlaylistDropOverlayComponent,
     PlaylistDropOverlayState,
@@ -8,9 +10,15 @@ import {
 // 3B-SAUVEGARDE-FICHIER: the card says what the dropped file does — a
 // playlist added, or the backup taken back — and why one is refused.
 describe('PlaylistDropOverlayComponent', () => {
-    function render(state: PlaylistDropOverlayState) {
+    function render(state: PlaylistDropOverlayState, m3uShown = true) {
         TestBed.configureTestingModule({
             imports: [PlaylistDropOverlayComponent, TranslateModule.forRoot()],
+            providers: [
+                {
+                    provide: M3uPlaylistsShownService,
+                    useValue: { shown: signal(m3uShown) },
+                },
+            ],
         });
         const fixture = TestBed.createComponent(PlaylistDropOverlayComponent);
         fixture.componentRef.setInput('state', state);
@@ -93,5 +101,23 @@ describe('PlaylistDropOverlayComponent', () => {
         expect(shown.body).toBe(body);
         expect(shown.rejected).toBe(rejected);
         expect(shown.el.getAttribute('aria-hidden')).toBe('false');
+    });
+
+    // #3309: M3U hidden, the card speaks of the backup alone.
+    it.each<[PlaylistDropOverlayState, string, string]>([
+        [
+            { kind: 'dragging' },
+            'WORKSPACE.SHELL.DROP_BACKUP_TITLE',
+            'WORKSPACE.SHELL.DROP_BACKUP_BODY',
+        ],
+        [
+            { kind: 'rejected', reason: 'unsupported' },
+            'WORKSPACE.SHELL.DROP_OVERLAY_REJECTED_UNSUPPORTED',
+            'WORKSPACE.SHELL.DROP_BACKUP_REJECTED_BODY',
+        ],
+    ])('names no playlist while M3U is hidden: %o', (state, title, body) => {
+        const shown = render(state, false);
+        expect(shown.title).toBe(title);
+        expect(shown.body).toBe(body);
     });
 });

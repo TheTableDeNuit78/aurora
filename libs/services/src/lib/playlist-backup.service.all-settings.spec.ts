@@ -7,7 +7,6 @@ import {
     PLAYLIST_BACKUP_VERSION,
     Settings,
     StartupBehavior,
-    StreamFormat,
     VideoPlayer,
 } from '@iptvnator/shared/interfaces';
 import { EpgPreferencesService } from './epg-preferences.service';
@@ -62,7 +61,6 @@ const handPicked: Partial<Settings> = {
     filmPictureFormat: 'cover',
     seriesPictureFormat: 'zoom',
     channelPictureFormat: 'cover',
-    streamFormat: StreamFormat.M3u8StreamFormat,
     language: Language.ENGLISH,
     startupBehavior: StartupBehavior.RestoreLastView,
     startupWindowMode: 'maximized',

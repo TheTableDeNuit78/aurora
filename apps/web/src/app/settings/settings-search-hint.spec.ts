@@ -1,8 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
+import { M3uPlaylistsShownService } from '@iptvnator/m3u-state';
 import { VodSourceDiscoveryService } from '@iptvnator/portal/shared/data-access';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { SettingsSearchService } from '@iptvnator/workspace/shell/util/settings-search';
@@ -70,7 +72,6 @@ function searchService(
                     supportsEpg: isElectron,
                     supportsProviderEpg: isElectron,
                     supportsStartupWindowMode: isElectron,
-                    supportsPortalConnectivityGuard: isElectron,
                     supportsWaitDuringGames: isElectron,
                 } satisfies Pick<
                     RuntimeCapabilitiesService,
@@ -80,7 +81,6 @@ function searchService(
                     | 'supportsEpg'
                     | 'supportsProviderEpg'
                     | 'supportsStartupWindowMode'
-                    | 'supportsPortalConnectivityGuard'
                     | 'supportsWaitDuringGames'
                 >,
             },
@@ -90,6 +90,10 @@ function searchService(
                     VodSourceDiscoveryService,
                     'isAvailable'
                 >,
+            },
+            {
+                provide: M3uPlaylistsShownService,
+                useValue: { shown: signal(true) },
             },
             {
                 provide: Router,

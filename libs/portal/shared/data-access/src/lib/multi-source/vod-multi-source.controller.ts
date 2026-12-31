@@ -4,7 +4,7 @@ import type {
     VodSourceDescriptor,
     VodSourceProbeResult,
 } from '@iptvnator/shared/interfaces';
-import { factualOnly } from './vod-source-metadata.util';
+import { bestCopyAfter } from './vod-source-failover-order';
 
 /**
  * Per-movie multi-source session state.
@@ -150,54 +150,17 @@ export class VodMultiSourceController {
     /**
      * The best source to fail over to, or null when the options are exhausted.
      *
-     * Ranking deliberately ignores guessed metadata — a filename claiming 4K
-     * must not outrank a source we actually reached. Order:
-     *   1. never tried this session (a hard filter, not a preference)
-     *   2. pinned by the user for this movie
-     *   3. probed reachable
-     *   4. not known to have failed recently
-     *   5. richer FACTUAL metadata
-     *   6. exact title match over fuzzy
+     * Never one already tried this session: a hard filter, not a preference.
+     * Among the others, the closest to the one on screen, which just failed:
+     * `bestCopyAfter`.
      */
     pickFailoverTarget(): VodSourceDescriptor | null {
         const untried = this.sources().filter(
             (source) => !source.isActive && !source.isTried
         );
-        if (untried.length === 0) {
-            return null;
-        }
-
-        return [...untried].sort((a, b) => score(b) - score(a))[0];
+        return bestCopyAfter(
+            this.findSource(this._activeSourceId() ?? ''),
+            untried
+        );
     }
-}
-
-function score(source: VodSourceDescriptor): number {
-    let value = 0;
-
-    // An explicit user choice outranks anything we inferred about the others.
-    if (source.isPinned) {
-        value += 1000;
-    }
-
-    if (source.probe.status === 'ok') {
-        value += 100;
-    }
-    if (source.probe.status === 'fail') {
-        value -= 100;
-    }
-    if (source.lastFailedAt) {
-        value -= 50;
-    }
-    if (source.matchConfidence === 'exact') {
-        value += 10;
-    }
-
-    // Only verified metadata counts toward "richer". A parsed guess adds
-    // nothing here by construction — factualOnly() cannot return one.
-    const facts = factualOnly(source);
-    value += [facts.quality, facts.codec, facts.container, facts.audio].filter(
-        Boolean
-    ).length;
-
-    return value;
 }
