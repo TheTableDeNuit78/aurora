@@ -1,28 +1,47 @@
 {
- "source": "c9af04800d37780a38d0751ec5123318267dedf2",
+ "source": "2c5e3b5b81ee83197b096b75cf279e445f17fe86",
  "lots": [
   "commit",
-  "fausses.json",
-  "ts-ahead.spec.ts"
+  "telephone-passages.test.cjs",
+  "telephone-257506a121.json"
  ],
- "base": "1c476609489a29925b5d92195deb6b4dc65f4df6",
+ "base": "b7aa97fe87cff961faa5272ffc4bb89b8721d1f3",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-telephone-compte-normal.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-telephone-compte-reduit.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [],
+   "machine": 2
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-telephone-reste-normal.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [],
+   "machine": 3
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-telephone-reste-reduit.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [],
+   "machine": 4
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
+   "tools/aurora-speed/telephone-passages.test.cjs"
   ],
-  "fausses": [
-   {
-    "id": "ts-ahead-sans-remede",
-    "specs": [
-     "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
-    ],
-    "tombe": "gives it too when it was there before the click",
-    "dit": "l'horloge de l'essai court de nouveau : la machine figée 600 ms perd le flux gardé 500"
-   }
-  ],
+  "fausses": [],
   "formes": []
  }
 }

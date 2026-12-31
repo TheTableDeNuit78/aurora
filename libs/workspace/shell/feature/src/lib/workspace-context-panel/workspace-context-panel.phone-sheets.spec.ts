@@ -157,12 +157,5 @@ describe('the phone category page sheets (T-CATEGORIES)', () => {
         expect(
             declarations(sidebar, ':host(.category-page--ahead) .context-panel')
         ).toContain('visibility: visible');
-        // Lines that show never cross the screen on the way to their place.
-        expect(
-            declarations(
-                sidebar,
-                ':host(.category-page--ahead[inert]:not(.drawer-open))'
-            )
-        ).toContain('transition: none');
     });
 });

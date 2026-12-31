@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { ColumnDrag } from '@iptvnator/ui/components';
 import { GridColumnDrag } from './grid-column-drag';
+import { oncePainted } from './grid-first-screen';
 import { GridRest, HeldGridRows, MeasuredCards } from './grid-held-rows';
 import {
     canKeepNearRows,
@@ -31,15 +32,12 @@ import {
     screenGridRows,
 } from './grid-near-rows';
 import {
-    cellsOf,
     DrawnRows,
     firstCards,
     GridCell,
     GridRowsView,
     itemOf,
-    shownItems,
 } from './grid-rows-view';
-import { GridScreenFirst } from './grid-screen-first';
 import { gridCards } from './grid-window';
 import { createGridWindow } from './grid-window.controller';
 
@@ -106,7 +104,15 @@ export function createGridRows<T extends object>(
     /** Counts the rows that joined it at rest: the range is read again. */
     const joined = signal(0);
     const measured = new MeasuredCards();
-    const screenFirst = new GridScreenFirst(items, touch);
+    /**
+     * 5-FILMS-GRILLE-L-ECRAN-D-ABORD-F3 (Hugo, 25 Dec 2026: what takes more
+     * than 80 ms, as short as it can be). Films drew 32 cards before its first
+     * picture, 6 to 18 of them on screen. True until that picture is painted:
+     * the rows on screen alone, the near ones join them right after. Once per
+     * grid, as Direct does (`grid-first-screen.ts`).
+     */
+    const screenAlone = signal(true);
+    let cancelPainted: (() => void) | null = null;
     /** The layout is the last page's: this one's is not read yet. */
     let guessed = false;
     /** The grid's width as last read. */
@@ -132,7 +138,7 @@ export function createGridRows<T extends object>(
             const place = focused();
             joined();
             const y = scrollTop() - gridOffset;
-            const nearest = screenFirst.alone()
+            const nearest = screenAlone()
                 ? screenGridRows(tops(), y, viewportHeight)
                 : nearGridRows(tops(), y, viewportHeight, touch);
             const rows = drawnGridRows(
@@ -156,24 +162,26 @@ export function createGridRows<T extends object>(
         },
         { equal: sameGridRows }
     );
-    /** The places a new list is written at first; null: all of them. */
-    const firstPlaces = computed(() => {
-        const now = layout();
-        if (!now || whole() || !screenFirst.writing()) return null;
-        const y = scrollTop() - now.gridOffset;
-        const { start, end } = screenGridRows(tops(), y, now.viewportHeight);
-        return { start: start * now.columns, end: end * now.columns };
-    });
     let cells: readonly GridCell<T>[] = [];
     const rendered = computed<readonly (T | GridCell<T>)[]>(() => {
-        if (!near()) return items();
-        cells = cellsOf(items(), range().parts, cells, firstPlaces());
-        return cells;
+        const list = items();
+        if (!near()) return list;
+        const known = new Map(cells.map((cell) => [cell.at, cell]));
+        const next: GridCell<T>[] = [];
+        for (const { start, end } of range().parts) {
+            for (let at = start; at < end; at++) {
+                const cell = known.get(at);
+                const same = cell && cell.item === list[at];
+                next.push(same ? cell : new GridCell(at, list[at]));
+            }
+        }
+        cells = next;
+        return next;
     });
 
     let drawn: DrawnRows<T> = { items: [], cells: [], window: firstCards(0) };
     const noteDrawn = () => {
-        drawn = { items: shownItems(items(), cells), cells, window: range() };
+        drawn = { items: items(), cells, window: range() };
     };
     /** The page brought up to the signals, before the next frame. */
     const draw = () => {
@@ -366,7 +374,6 @@ export function createGridRows<T extends object>(
     /** The rows as the signals want them, once they are measured. */
     const ready = (): boolean => {
         if (destroyRef.destroyed || !untracked(near)) return false;
-        screenFirst.settle();
         draw();
         measure();
         return untracked(layout) !== null && !untracked(whole);
@@ -394,7 +401,7 @@ export function createGridRows<T extends object>(
         if (near() && layout()) {
             // Moved, not put back at its place: the event of that comes too.
             if (Math.abs(host.scrollTop - scrollTop()) >= 1) {
-                screenFirst.moved();
+                screenAlone.set(false);
             }
             follow();
         }
@@ -410,7 +417,7 @@ export function createGridRows<T extends object>(
     host.addEventListener('focusout', onFocusOut);
     destroyRef.onDestroy(() => {
         rest.stop();
-        screenFirst.stop();
+        cancelPainted?.();
         resizeObserver?.disconnect();
         host.removeEventListener('scroll', onScroll);
         host.removeEventListener('focusin', onFocusIn);
@@ -440,7 +447,9 @@ export function createGridRows<T extends object>(
             measure();
             const { defaultView } = page;
             if (!defaultView || !untracked(layout) || untracked(whole)) return;
-            screenFirst.watch(defaultView);
+            cancelPainted ??= oncePainted(defaultView, () =>
+                screenAlone.set(false)
+            );
         },
     });
 
