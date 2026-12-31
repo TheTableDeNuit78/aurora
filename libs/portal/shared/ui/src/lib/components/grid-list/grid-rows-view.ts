@@ -1,4 +1,4 @@
-import { Signal } from '@angular/core';
+import { computed, Signal } from '@angular/core';
 import { GridRowsWindow } from './grid-near-rows';
 import { GridWindowView } from './grid-window.controller';
 
@@ -45,6 +45,23 @@ export interface GridRowsView<T> extends Omit<
 
 export const itemOf = <T>(cell: T | GridCell<T>): T =>
     cell instanceof GridCell ? cell.item : cell;
+
+/** The grid's spacers, from the rows drawn; none with every card drawn. */
+export function rowSpacers(
+    near: Signal<boolean>,
+    range: Signal<GridRowsWindow>
+): Pick<GridRowsView<unknown>, 'topSpacer' | 'bottomSpacer' | 'middleSpacer'> {
+    const spacer = (pick: (all: readonly number[]) => number) =>
+        computed(() => (near() ? pick(range().spacers) || null : null));
+    return {
+        topSpacer: spacer((all) => all[0]),
+        bottomSpacer: spacer((all) => all[all.length - 1]),
+        middleSpacer: computed(() => {
+            if (!near() || range().parts.length < 2) return null;
+            return { px: range().spacers[1], row: range().middleRow };
+        }),
+    };
+}
 
 /** What the page shows now: the signals may already be a render ahead. */
 export interface DrawnRows<T> {

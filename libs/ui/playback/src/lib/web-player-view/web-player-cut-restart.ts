@@ -1,7 +1,6 @@
 import { signal } from '@angular/core';
 import {
     PlaybackDiagnosticCode,
-    PlaybackPhase,
     type PlaybackDiagnostic,
 } from '@iptvnator/playback/util';
 import type { PlaceAfterCut } from '@iptvnator/services';
@@ -16,8 +15,6 @@ import {
     type WebPlayerCutRestartDeps,
     wholeSeconds,
 } from './web-player-cut-restart.deps';
-
-const LOADING = PlaybackPhase.Load;
 
 /** How long each try waits before it asks for the place and starts again. */
 export const CUT_RESTART_DELAYS_MS: readonly number[] = [1_000, 2_000, 3_000];
@@ -435,8 +432,6 @@ export class WebPlayerCutRestart {
             this.played &&
             !this.deps.isLive() &&
             issue.code === PlaybackDiagnosticCode.NetworkError &&
-            // Opened, and silent: opening it once more gains nothing.
-            !(issue.stalledSeconds && issue.moment?.phase === LOADING) &&
             getDiagnosticHttpStatus(issue) === undefined &&
             readsOverNetwork(issue.sourceUrl)
         );
@@ -451,7 +446,6 @@ export class WebPlayerCutRestart {
         this.attempts += 1;
         this.awaited = issue;
         this.phaseState.set('waiting');
-        this.deps.filmCut();
         this.later(delay, (ticket) => this.tryAgain(issue, ticket));
         return true;
     }

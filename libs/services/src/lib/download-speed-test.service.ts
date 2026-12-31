@@ -1,6 +1,5 @@
 import { inject, Injectable } from '@angular/core';
 import type { ElectronDownloadSpeedTestResult } from '@iptvnator/shared/interfaces';
-import { downloader } from './downloader';
 import { DownloadsService } from './downloads.service';
 import { StreamProbeService } from './stream-probe.service';
 
@@ -24,7 +23,7 @@ export class DownloadSpeedTestService {
         { orCatalogue = false } = {}
     ): Promise<ElectronDownloadSpeedTestResult> {
         const test = this.downloads.isAvailable()
-            ? downloader().downloadsSpeedTest
+            ? window.electron.downloadsSpeedTest
             : undefined;
         if (!test) return { ok: false, reason: 'failed' };
         try {
@@ -47,7 +46,7 @@ export class DownloadSpeedTestService {
     /** Cuts the test under way, its place on the account freed at once. */
     cancel(): void {
         if (!this.downloads.isAvailable()) return;
-        void downloader()
+        void window.electron
             .downloadsCancelSpeedTest?.()
             .catch(() => undefined);
     }

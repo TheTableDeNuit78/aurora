@@ -14,8 +14,7 @@ import { titledName } from './accessible-names';
 // tells it. Before: `stalker-hide-watched.e2e.ts`, which read the same marks
 // through the cards it hid.
 
-// « Watched », the pill of every account's card (the page is one since #3306).
-const BADGE = '[data-test-id="grid-card-seen"]';
+const BADGE = 'app-watched-badge .watched-badge';
 
 test('@electron @stalker @persistence the watched badge follows a favorite marked and unmarked, SQLite marks and external-player progress events, and nothing hides', async ({
     dataDir,
@@ -66,6 +65,10 @@ test('@electron @stalker @persistence the watched badge follows a favorite marke
         }
 
         // The same film, unmarked, in its catalog.
+        await expect(cards.first()).toHaveAttribute('aria-label', /\S/);
+        const title = (await cards
+            .first()
+            .getAttribute('aria-label')) as string;
         const playlistId = new URL(page.url()).pathname.match(
             /stalker\/([^/]+)/
         )?.[1];
@@ -73,11 +76,12 @@ test('@electron @stalker @persistence the watched badge follows a favorite marke
         // Nothing left to hide them with.
         await expect(page.locator('.refine-action')).toHaveCount(0);
         await expect(page.getByTestId('catalog-hide-watched')).toHaveCount(0);
-        const card = grid.getByRole('button', { name: titledName(film) });
-        await expect(card).toHaveCount(1);
+        const card = page
+            .locator('app-grid-list')
+            .getByRole('button', { name: title, exact: true });
         await expect(card.locator(BADGE)).toHaveCount(0);
 
-        await card.click();
+        await cards.first().click();
         const watched = page.locator('[data-testid="vod-watched-toggle"]');
         await expect(watched).toBeEnabled();
         await watched.click();

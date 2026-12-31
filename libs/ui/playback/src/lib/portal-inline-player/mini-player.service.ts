@@ -12,7 +12,14 @@ import { OpenPlayerService } from '@iptvnator/services';
 import { MiniPlayerObstacles } from '@iptvnator/ui/components/mini-player-keep-clear';
 import type { Subscription } from 'rxjs';
 import { MiniPlayerBackHold } from './mini-player-back-hold';
-import { MiniPlayerBox, readMiniStorage } from './mini-player-box';
+import {
+    MiniPlayerBox,
+    clampMiniBox,
+    placedMiniBox,
+    readMiniStorage,
+    readMiniViewport,
+    saveMiniBox,
+} from './mini-player-box';
 import { MiniDesktopPlace, goesOnSmall } from './mini-player-desktop-place';
 import {
     addFullEntry,
@@ -22,7 +29,6 @@ import {
 } from './mini-player-full-entry';
 import { createMiniParking } from './mini-player-parking';
 import { tellPhoneApp } from './mini-player-phone-app';
-import { MiniPhonePlace } from './mini-player-phone-place';
 
 export { MINI_PARKING_CLASS } from './mini-player-parking';
 
@@ -106,7 +112,6 @@ export function leaveSheet(
 export class MiniPlayerService {
     private readonly document = inject(DOCUMENT);
     private readonly injector = inject(Injector);
-    private readonly obstacles = inject(MiniPlayerObstacles);
     private readonly stateSignal = signal<MiniPlayerState>('off');
     private readonly clientSignal = signal<MiniPlayerClient | null>(null);
     private readonly urlSignal = signal<string | null>(null);
@@ -144,12 +149,7 @@ export class MiniPlayerService {
         () => readMiniStorage(this.document),
         (box) => this.boxSignal.set(box),
         () => this.desktop && this.stateSignal() === 'mini',
-        this.obstacles
-    );
-    private readonly phone = new MiniPhonePlace(
-        this.document,
-        this.obstacles.bars,
-        (box) => this.boxSignal.set(box)
+        inject(MiniPlayerObstacles)
     );
 
     constructor() {
@@ -276,7 +276,6 @@ export class MiniPlayerService {
         this.stateSignal.set('off');
         this.urlSignal.set(null);
         this.pc.clear();
-        this.phone.stop();
         const wasDesktop = this.desktop;
         this.desktop = false;
         this.desktopHome = null;
@@ -301,7 +300,7 @@ export class MiniPlayerService {
         if (this.desktop) {
             this.pc.open();
         } else {
-            this.phone.open();
+            this.placeOnPhone();
         }
         this.stateSignal.set('mini');
         this.park();
@@ -318,7 +317,6 @@ export class MiniPlayerService {
             return;
         }
         this.pc.stop();
-        this.phone.stop();
         this.stateSignal.set('full');
         if (this.sheetBack?.()) {
             return;
@@ -381,9 +379,13 @@ export class MiniPlayerService {
         this.clientSignal()?.togglePlay();
     }
 
-    /** The phone's box moved or resized (kept on `save`, at the end of a gesture). */
+    /** The box moved or resized (kept on `save`, at the end of a gesture). */
     moveTo(box: MiniPlayerBox, save = false): void {
-        this.phone.move(box, save);
+        const placed = clampMiniBox(box, readMiniViewport(this.document));
+        this.boxSignal.set(placed);
+        if (save) {
+            saveMiniBox(readMiniStorage(this.document), placed);
+        }
     }
 
     /**
@@ -525,16 +527,26 @@ export class MiniPlayerService {
             return;
         }
         if (this.boxSignal() && !this.desktop) {
-            this.phone.put();
+            this.placeOnPhone();
             // The bottom bar comes back just after an upright turn: the
             // frame that shows it places the mini above it.
             this.document.defaultView?.requestAnimationFrame(() => {
                 if (this.boxSignal() && !this.desktop) {
-                    this.phone.put();
+                    this.placeOnPhone();
                 }
             });
         }
     };
+
+    /**
+     * The phone's mini where it belongs on this screen: its kept place, else
+     * bottom right. Worked out again at every turn: left from the full
+     * screen, it opens on a phone still turned, and that place (240 px,
+     * halfway up once upright) must not stay.
+     */
+    private placeOnPhone(): void {
+        this.boxSignal.set(placedMiniBox(this.document));
+    }
 
     /** Another film, episode or channel starts: it replaces the mini. */
     private readonly onPlay = (event: Event): void => {

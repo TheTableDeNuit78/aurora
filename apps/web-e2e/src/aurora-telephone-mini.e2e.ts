@@ -15,10 +15,9 @@ import {
  * en plein écran le met en petit, en bas à droite, sans couper le film ; le
  * 2e retour quitte la fiche et le mini reste ; « en grand » ramène la fiche
  * gardée telle quelle, même après une autre fiche ouverte entre-temps ; ✕
- * ferme. Il se pose au-dessus de la barre qui porte « Enregistrer ». L'image
- * tirée vers le bas fait comme ‹ (idée 179). ‹ touché téléphone tourné :
- * redressé, le mini est à sa place de debout. Sur le PC, rien ne change :
- * « Fermer le lecteur » ferme.
+ * ferme. L'image tirée vers le bas fait comme ‹ (idée 179). ‹ touché
+ * téléphone tourné : redressé, le mini est à sa place de debout. Sur le PC,
+ * rien ne change : « Fermer le lecteur » ferme.
  *
  * Lancer : `pnpm nx run web-e2e:e2e -- --project=chromium aurora-telephone-mini`
  * (avec `PLAYWRIGHT_BROWSERS_PATH=.outils/ms-playwright` sur ce PC).
@@ -263,34 +262,6 @@ test.describe('@telephone le mini-lecteur au téléphone', () => {
         // Le film attend sous body, seul.
         await expect(page.locator('.mini-parking video')).toHaveCount(1);
         await expect(page.locator('video')).toHaveCount(1);
-
-        // « Enregistrer » n'est jamais sous lui
-        // (DEFAUT-TELEPHONE-MINI-COUVRE-ENREGISTRER-F5) : il se pose à 12 px
-        // au-dessus de sa barre, et revient à sa place quand elle part.
-        await auDebut(page);
-        const liste = page.url();
-        await page.getByTestId('bar-settings').tap();
-        await page.getByTestId('settings-section-playback').tap();
-        const barre = page.getByTestId('settings-unsaved-bar');
-        await page
-            .locator('[data-setting-id="show-captions"]')
-            .getByRole('switch')
-            .tap();
-        await expect(barre).toBeVisible();
-        await pictureForCase(page, 'tel-mini-enregistrer');
-        await expect
-            .poll(async () => {
-                const m = await mini(page).boundingBox();
-                const b = await barre.boundingBox();
-                return m && b ? Math.round(b.y - m.y - m.height) : null;
-            })
-            .toBe(12);
-        await page.getByTestId('discard-settings').tap();
-        await expect(barre).toHaveCount(0);
-        await expect.poll(() => placeDuMini(page)).toEqual([212, 12, 12]);
-        await page.goBack();
-        await page.goBack();
-        await expect.poll(() => page.url()).toBe(liste);
 
         await (await boutonDuMini(page, 'mini-expand')).click();
         await page.waitForURL(adresse, { timeout: 15_000 });

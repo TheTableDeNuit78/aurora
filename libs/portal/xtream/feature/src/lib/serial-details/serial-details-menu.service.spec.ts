@@ -430,7 +430,6 @@ describe('SerialDetailsMenuService', () => {
             },
             startSeconds: 640,
             durationSeconds: 2600,
-            handedAt: expect.any(Number),
             seen: {
                 playedContent: expect.objectContaining({ title: 'La Série' }),
             },

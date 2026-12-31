@@ -126,7 +126,6 @@ import {
 } from '../portal-channels-list/portal-channels-list.component';
 import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
 import {
-    downloadsOnPhone,
     EpgPreferencesService,
     EpgSourceSettingsService,
     RuntimeCapabilitiesService,
@@ -294,11 +293,7 @@ export class LiveStreamLayoutComponent
     );
     private readonly archiveDownloads = inject(EpgArchiveDownloadService);
     readonly archiveDownloadsAvailable = computed(
-        () =>
-            this.runtime.supportsDownloads &&
-            // The phone keeps films and episodes alone, for now (6.5).
-            !downloadsOnPhone() &&
-            this.archivePlaybackAvailable()
+        () => this.runtime.supportsDownloads && this.archivePlaybackAvailable()
     );
     private readonly archiveCopy = inject(EpgArchiveCopyService);
     private readonly xtreamUrlService = inject(XtreamUrlService);

@@ -1,8 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import {
-    AccountFullCheckService,
-    type StartWanted,
-} from './account-full-check.service';
+import { AccountFullCheckService } from './account-full-check.service';
 import { AccountPlaceGate } from './account-place-gate';
 
 const PLAYLIST = {
@@ -69,24 +66,6 @@ describe('AccountPlaceGate (compte plein, an episode)', () => {
         expect(second.still()).toBe(true);
         token = 'series-8#1.2';
         expect(second.still()).toBe(false);
-    });
-
-    it('passes on what its caller knows of the start, which may drop it too', async () => {
-        const answer = sheet(beforeStart);
-        const again = jest.fn();
-        let wanted = true;
-        const asking = gate.ask(PLAYLIST, EPISODE, again, {
-            still: () => wanted,
-            unasked: true,
-        });
-        const told = beforeStart.mock.calls[0][2] as StartWanted;
-        expect(told.unasked).toBe(true);
-        expect(told.still()).toBe(true);
-        wanted = false;
-        expect(told.still()).toBe(false);
-        answer(true);
-        await expect(asking).resolves.toBeUndefined();
-        expect(again).not.toHaveBeenCalled();
     });
 
     it('runs the start again on « Lancer quand même », and lets that call through', async () => {

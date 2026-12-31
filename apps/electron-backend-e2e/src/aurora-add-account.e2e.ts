@@ -11,7 +11,6 @@ import {
     test,
     xtreamMockServer,
 } from './electron-test-fixtures';
-import { showM3uPlaylists } from './workspace-bar.helpers';
 
 /**
  * 3R-AJOUTER-COMPTE-NOTRE-ECRAN-F5 (Hugo, 19 Dec 2026 at 01:17: « Et ajouter
@@ -104,9 +103,6 @@ test('Comptes: « Add an account » opens our own welcome in a box, adds the sec
         app = await restartElectronApp(app, dataDir);
         const page = app.mainWindow;
         const id = (name: string) => page.getByTestId(name);
-
-        // Its « M3U playlist » kind, further down, shows with this (#3309).
-        await showM3uPlaylists(page);
 
         // Ours, under one title; IPTVnator's dialog is not there.
         const box = await openAddAccount(page);

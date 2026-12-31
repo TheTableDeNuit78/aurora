@@ -1,7 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
     PlaybackDiagnosticCode,
-    PlaybackPhase,
     type PlaybackDiagnostic,
 } from '@iptvnator/playback/util';
 import type { PlaceAfterCut } from '@iptvnator/services';
@@ -50,13 +49,8 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
     });
 
     it('starts again at the same second once the account has a place', async () => {
-        // BASCULE-AUTO-6: told at once, for its host to ready what follows.
-        const told = jest.fn();
-        component.filmCut.subscribe(told);
         plays(2918);
-        expect(told).not.toHaveBeenCalled();
         cut();
-        expect(told).toHaveBeenCalledTimes(1);
         expect(shown()).toEqual({ round: true, panel: false });
         expect(component.playbackInteractionEnabled()).toBe(false);
         // The player knows why, and keeps the full screen.
@@ -199,27 +193,6 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
         component.retryPlayback();
         await after(0);
         expect(component.reloadToken()).toBe(3);
-    });
-
-    it('shows the failure as soon as its player says it silent: another copy may follow', async () => {
-        plays(2918);
-        cut();
-        await after(13_000);
-        expect(shown()).toEqual({ round: true, panel: false });
-        cut({
-            stalledSeconds: 12,
-            moment: {
-                phase: PlaybackPhase.Load,
-                positionSeconds: 2918,
-                durationSeconds: 0,
-                positionBuffered: false,
-            },
-        });
-        expect(shown()).toEqual({ round: false, panel: true });
-        expect(failures).toEqual([PlaybackDiagnosticCode.NetworkError]);
-        await after(60_000);
-        expect(component.reloadToken()).toBe(1);
-        expect(ends()).toEqual([['failed', 'free', 1]]);
     });
 
     // Seen by the 5th window, 22 Dec 2026: the provider that stayed silent
@@ -595,8 +568,6 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
     // « Lecture » — the same second, never an error.
     describe('a film cut while he had it paused', () => {
         it('says nothing; his « Lecture » asks for the place, then starts it at the same second', async () => {
-            const told = jest.fn();
-            component.filmCut.subscribe(told);
             plays(60);
             cutInPause();
             expect(shown()).toEqual({ round: false, panel: false });
@@ -604,12 +575,10 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
             expect(ends()).toEqual([['paused', null, 0]]);
             await after(3_600_000);
             expect(ask).not.toHaveBeenCalled();
-            expect(told).not.toHaveBeenCalled();
             expect(component.reloadToken()).toBe(0);
 
             pressPlay();
             expect(shown()).toEqual({ round: true, panel: false });
-            expect(told).toHaveBeenCalledTimes(1);
             await after(0);
             expect(ask).toHaveBeenCalledTimes(1);
             expect(component.reloadToken()).toBe(1);

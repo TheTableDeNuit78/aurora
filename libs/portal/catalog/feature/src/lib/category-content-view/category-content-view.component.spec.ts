@@ -34,6 +34,7 @@ import {
 } from '@iptvnator/portal/shared/util';
 import { CATALOG_PAGE_PARTS } from './catalog-page-parts';
 import { CategoryContentViewComponent } from './category-content-view.component';
+import { registerFeaturedCases } from './testing/category-featured.cases';
 import { registerPositionsLoadCases } from './testing/category-positions-load.cases';
 import { registerInfiniteScrollCases } from './testing/category-infinite-scroll.cases';
 import { registerDetailLeaveCases } from './testing/category-detail-leave.cases';
@@ -249,7 +250,7 @@ describe('CategoryContentViewComponent', () => {
             .overrideComponent(CategoryContentViewComponent, {
                 set: {
                     imports: [
-                        // The cards' menu (C73 B), the empty list, the platforms.
+                        // The featured title and the cards' menu (C73 B).
                         CATALOG_PAGE_PARTS,
                         NgComponentOutlet,
                         NgTemplateOutlet,
@@ -314,15 +315,13 @@ describe('CategoryContentViewComponent', () => {
         );
     });
 
-    it('titles the every-item grid with the translated label', () => {
-        catalog.selectedCategoryTitle.set(null);
-        fixture.detectChanges();
-
-        const title = fixture.nativeElement.querySelector(
-            '.category-title'
-        ) as HTMLElement | null;
-
-        expect(title?.textContent?.trim()).toBe('PORTALS.ALL_ITEMS');
+    registerFeaturedCases({
+        getFixture: () => fixture,
+        getRouter: () => router,
+        catalog,
+        isPaginatedContentLoading,
+        watchStateFilter,
+        queryParamMap$,
     });
 
     // 5-FILMS-F3: every card had a new object at each page more, and the grid,
@@ -366,7 +365,11 @@ describe('CategoryContentViewComponent', () => {
         fixture.detectChanges();
 
         const subtitle = () =>
-            fixture.componentInstance.categoryItemSubtitle().key;
+            (
+                fixture.nativeElement.querySelector(
+                    '.category-subtitle'
+                ) as HTMLElement | null
+            )?.textContent?.trim();
 
         expect(subtitle()).toBe('WORKSPACE.CONTEXT.ITEM_COUNT_ONE');
 
@@ -434,18 +437,19 @@ describe('CategoryContentViewComponent', () => {
                 fixture.debugElement
                     .query(By.directive(MockGridListComponent))
                     .componentInstance.emptyTemplate() !== null;
+            expect(ownEmptyList()).toBe(false);
 
             buttons()[1].click();
             expect(choose).toHaveBeenLastCalledWith('netflix');
-            expect(line()).toBe('WORKSPACE.SHOWCASE_TOOLBAR.RESULTS');
-            // Nothing of it here: said so by the page's own empty list.
+            expect(line()).toBe('WORKSPACE.CONTEXT.ITEM_COUNT_OTHER');
+            // Nothing of it here: said so without a showcase too.
             expect(ownEmptyList()).toBe(true);
             expect(pressed().map(([, on]) => on)).toEqual(['false', 'true']);
             // Another list: the grid starts from its top.
             expect(fixture.componentInstance.gridResetKey()).not.toBe(every);
 
             more.set(true);
-            expect(line()).toBe('WORKSPACE.SHOWCASE_TOOLBAR.RESULTS_MORE');
+            expect(line()).toBe('WORKSPACE.CONTEXT.ITEM_COUNT_MORE');
             searching.set(true);
             isPaginatedContentLoading.set(true);
             expect(line()).toBe('WORKSPACE.PLATFORMS.SEARCHING');
@@ -499,7 +503,7 @@ describe('CategoryContentViewComponent', () => {
         fixture.detectChanges();
 
         const controls = fixture.nativeElement.querySelector(
-            '[data-test-id="catalog-toolbar-tools"]'
+            '[data-test-id="catalog-header-controls"]'
         ) as HTMLElement | null;
         expect(
             Array.from(controls?.querySelectorAll('select') ?? [], (list) =>
@@ -1089,19 +1093,12 @@ describe('CategoryContentViewComponent', () => {
             fixture.detectChanges();
             const grid = fixture.nativeElement.querySelector('app-grid-list');
             const scrollTo = jest.fn();
-            Object.defineProperties(grid, {
-                scrollTo: { value: scrollTo },
-                scrollTop: { value: 420 },
-            });
-            // The page's title and tools, 100px tall, scrolled out of sight.
-            grid.querySelector(
-                '[data-test-id="catalog-showcase-lead"]'
-            ).getBoundingClientRect = () => ({ bottom: 100 - 420 }) as DOMRect;
+            Object.defineProperty(grid, 'scrollTo', { value: scrollTo });
             watchStateFilter.set('in-progress');
             fixture.detectChanges();
             const filtered = fixture.componentInstance.gridResetKey();
             expect(filtered).not.toBe(initial);
-            expect(scrollTo).toHaveBeenCalledWith({ top: 100 });
+            expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
             scrollTo.mockClear();
             watchStateFilter.set('in-progress');
             fixture.detectChanges();
@@ -1156,6 +1153,11 @@ describe('CategoryContentViewComponent', () => {
             ) as HTMLElement;
             expect(
                 header.firstElementChild?.matches('.catalog-list-search')
+            ).toBe(true);
+            expect(
+                header.classList.contains(
+                    'category-content-header--list-search'
+                )
             ).toBe(true);
             expect(field()?.type).toBe('search');
             expect(field()?.value).toBe('matrix');
@@ -1217,6 +1219,11 @@ describe('CategoryContentViewComponent', () => {
             fixture.detectChanges();
 
             expect(field()).toBeNull();
+            expect(
+                fixture.nativeElement.querySelector(
+                    '.category-content-header--list-search'
+                )
+            ).toBeNull();
         });
     });
 

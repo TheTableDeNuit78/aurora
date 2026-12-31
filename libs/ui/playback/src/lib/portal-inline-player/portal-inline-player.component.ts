@@ -361,8 +361,6 @@ export class PortalInlinePlayerComponent {
     readonly alternativeSources = input<VodSourceDescriptor[]>([]);
     /** C425 B: the provider sends nothing for it — the error screen says so. */
     readonly providerSilent = input(false);
-    /** Another copy would follow a film that sends nothing. */
-    readonly anotherVersion = input<(() => boolean) | null>(null);
     /** Every source incl. the playing one — powers the in-player picker. */
     readonly allSources = input<VodSourceDescriptor[]>([]);
     /** Formatted resume timecode shown in the picker header. */
@@ -382,8 +380,6 @@ export class PortalInlinePlayerComponent {
     readonly alternativeSourceRequested = output<string>();
     /** Relayed playback failure, so hosts can offer/auto-pick a source. */
     readonly playbackFailed = output<PlaybackDiagnosticCode>();
-    /** {@link WebPlayerViewComponent.filmCut}. */
-    readonly filmCut = output<void>();
     /**
      * Relayed first picture (3R-EPISODE-ROND-DEMARRAGE-F4): the playback
      * whose time first moved, so a host ends the start it shows on its own

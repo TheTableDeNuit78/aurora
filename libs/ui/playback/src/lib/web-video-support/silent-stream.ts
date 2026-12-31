@@ -42,8 +42,7 @@ export interface SilentStreamOptions {
 }
 
 /**
- * Watches a live channel from its opening to its end, and a film until its
- * first picture (`HtmlVideoElementSession`). What it holds ahead is
+ * Watches a live channel from its opening to its end. What it holds ahead is
  * shown first: a picture that moves is never cut, however silent its server
  * (DEFAUT-CHAINE-QUI-JOUAIT-FIGEE-SANS-RELANCE: one that played, then received
  * nothing any more, stayed frozen for ever, without a word).

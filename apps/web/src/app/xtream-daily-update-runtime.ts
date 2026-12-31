@@ -488,9 +488,10 @@ function followPlayback(injector: Injector): Promise<PlaybackFollower> {
 
 /**
  * What plays — this app's players, the TV included, and Hugo's phone
- * (`PlayingAnywhereService`), VLC opened from a sheet too — and when it last
- * stopped. Made in an injection context; its effect and its timers end with
- * that injector.
+ * (`PlayingAnywhereService`) — and when it last stopped. MPV and VLC left the
+ * app (P18f E2): no external-player session is ever active, so none is read
+ * here. Made in an injection context; its effect and its timers end with that
+ * injector.
  */
 class PlaybackFollower {
     private readonly wakers = new Set<() => void>();

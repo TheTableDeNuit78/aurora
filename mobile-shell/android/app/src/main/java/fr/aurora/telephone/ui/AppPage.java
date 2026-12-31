@@ -108,9 +108,6 @@ final class AppPage extends PhonePart {
             case "openBattery":
                 openBattery();
                 return true;
-            case "makeRoom":
-                if (!args.isEmpty() && args.get(0) instanceof Number) makeRoom(((Number) args.get(0)).longValue());
-                return true;
             default:
                 return false;
         }
@@ -249,18 +246,6 @@ final class AppPage extends PhonePart {
             } catch (ActivityNotFoundException | SecurityException e) { // not a Samsung, or one without it
                 Log.w(ShellApp.TAG, "no such page: " + page.getAction());
             }
-        }
-    }
-
-    // -------------------------------------------------- « Faire de la place »
-    /** Android's own page, told how much a film waits for (6.3); the page of the app asks again once he is back. */
-    private void makeRoom(long bytes) {
-        try {
-            app.startActivity(new Intent(StorageManager.ACTION_MANAGE_STORAGE)
-                .putExtra(StorageManager.EXTRA_UUID, StorageManager.UUID_DEFAULT)
-                .putExtra(StorageManager.EXTRA_REQUESTED_BYTES, bytes));
-        } catch (ActivityNotFoundException | SecurityException e) { // a phone that has its own
-            app.startActivity(new Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS));
         }
     }
 

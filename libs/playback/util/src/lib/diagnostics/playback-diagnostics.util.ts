@@ -116,16 +116,14 @@ export function classifyNativePlaybackIssue(
  */
 export function classifyNativePlaybackStall(
     metadata: PlaybackSourceMetadata,
-    stalledSeconds: number,
-    /** False: silent from its opening, never read here before. */
-    sourceReadBefore = true
+    stalledSeconds: number
 ): PlaybackDiagnostic {
     return {
         ...createPlaybackDiagnostic({
             code: DiagnosticCode.NetworkError,
             source: DiagnosticSource.Native,
             metadata,
-            sourceReadBefore,
+            sourceReadBefore: true,
         }),
         stalledSeconds,
     };

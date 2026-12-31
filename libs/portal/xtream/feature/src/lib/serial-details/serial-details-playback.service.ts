@@ -2,19 +2,23 @@ import { observeActivityChanges } from '@iptvnator/services/activity-changes';
 import {
     computed,
     DestroyRef,
+    effect,
     inject,
     Injectable,
     Signal,
     signal,
+    untracked,
 } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import {
     type InlinePlaybackTime,
     PORTAL_EXTERNAL_PLAYBACK,
     PORTAL_PLAYBACK_POSITIONS,
+    clearPlayOnArrival,
     createInlinePlaybackPositionWriter,
     getSeriesQuickStartAction,
     portalStartSeconds,
+    readPlayOnArrival,
 } from '@iptvnator/portal/shared/util';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import {
@@ -39,19 +43,14 @@ import {
     inlineSeriesEpisodeState,
     type SeriesPlaybackEpisodeState,
 } from '@iptvnator/ui/playback';
-import type { StartWanted } from '../account-full/account-full-check.service';
 import { AccountPlaceGate } from '../account-full/account-place-gate';
 import {
     injectXtreamRecentHistory,
     xtreamSeen,
 } from '../xtream-recent-history';
-import { SerialDetailsArrival } from './serial-details-arrival';
 import { SerialDetailsEpisodeStart } from './serial-details-episode-start';
 import { SerialDetailsLocalEpisodes } from './serial-details-local-episodes';
-import {
-    type EpisodeOfCopy,
-    SerialDetailsOtherCopy,
-} from './serial-details-other-copy';
+import { XTREAM_SERIES_RESUME_TARGET } from './serial-details-resume-target.token';
 import { injectKnownSeriesRows } from './serial-details-known-rows';
 import { SerialDetailsPlaybackPositionState } from './serial-details-playback-position-state';
 import {
@@ -67,19 +66,6 @@ export type XtreamSerieDetailsView = XtreamSerieDetails & {
 
 interface SerialDetailsPlaybackBindings {
     readonly selectedItem: Signal<XtreamSerieDetailsView | null>;
-}
-
-/** Where an episode starts, and from which file. */
-interface EpisodeStart {
-    readonly fromStart: boolean;
-    /** The mark « Compte plein » just let through. */
-    readonly answered?: object | null;
-    /** Its file on a disk. */
-    readonly local?: LocalFilmCopy | null;
-    /** Another copy of the series, and the second it goes on from. */
-    readonly copy?: EpisodeOfCopy | null;
-    readonly at?: number;
-    readonly wanted?: StartWanted;
 }
 
 /** Page instances created so far: a recreated page must not reuse a token. */
@@ -101,24 +87,9 @@ export class SerialDetailsPlaybackService {
         positionOf: (id) => this.episodePlaybackPositions().get(id) ?? null,
         showStarting: (episode) =>
             void this.episodeStart.show(Number(episode.id), {}),
-        start: (episode, fromStart, local) =>
-            this.startEpisode(episode, {
-                fromStart,
-                local,
-                copy: local ? null : this.otherCopy.kept(episode),
-            }),
+        start: (episode, fromStart, copy) =>
+            this.startEpisode(episode, fromStart, null, copy),
     });
-    /** « Changer de source tout seul »: the other copies of this series. */
-    private readonly otherCopy = new SerialDetailsOtherCopy({
-        playlist: () => this.xtreamStore.currentPlaylist(),
-        series: () => this.selectedItem(),
-        visit: () => this.pageToken(),
-        start: (episode, copy, at, wanted) =>
-            this.startEpisode(episode, { fromStart: false, copy, at, wanted }),
-    });
-    /** Whether another copy would follow the episode that plays. */
-    readonly anotherCopyFollows = this.otherCopy.follows;
-    readonly askNextCopyAhead = this.otherCopy.askNextAhead;
     private readonly route = inject(ActivatedRoute);
     private readonly xtreamStore = inject(XtreamStore);
     /**
@@ -139,6 +110,17 @@ export class SerialDetailsPlaybackService {
     readonly externalPlayback = inject(PORTAL_EXTERNAL_PLAYBACK);
     private readonly recordRecentItem = injectXtreamRecentHistory();
     private readonly filmAhead = injectFilmAhead();
+    private readonly resumeTarget = inject(XTREAM_SERIES_RESUME_TARGET);
+    /**
+     * « ▶ Lire » on an actor's sheet (A2b), read once on arrival — from the
+     * navigation under way, or the history entry it left: the series plays
+     * its quick start (the episode in progress, else the first) once its
+     * positions are known. Never for a series the page moves to afterwards.
+     */
+    private playOnArrival = readPlayOnArrival(
+        inject(Router, { optional: true })?.currentNavigation?.()?.extras
+            .state ?? window.history.state
+    );
     private readonly seasonWatch = inject(SerialDetailsSeasonWatchService);
     private readonly savePosition = (
         playlistId: string,
@@ -184,7 +166,7 @@ export class SerialDetailsPlaybackService {
         signal<SeriesPlaybackEpisodeState<XtreamSerieEpisode> | null>(null);
     /** The episode on its way: its row's spinner, and what waits for its picture. */
     private readonly episodeStart = new SerialDetailsEpisodeStart(() =>
-        this.arrival.asked()
+        this.askedOnArrival()
     );
     readonly startingEpisodeId = this.episodeStart.episodeId.asReadonly();
     readonly pictureAwaited = this.episodeStart.pictureAwaited;
@@ -219,14 +201,6 @@ export class SerialDetailsPlaybackService {
             this.settingsStore.seriesAutoplay?.() !== false
         )
     );
-    /** The page opened to play an episode: « Reprendre », « ▶ Lire ». */
-    private readonly arrival = new SerialDetailsArrival({
-        playlistId: () => this.currentPlaylistId(),
-        series: () => this.selectedItem(),
-        quickStart: () => this.quickStartAction(),
-        positions: this.playbackPositionState,
-        play: (episode) => void this.playEpisode(episode),
-    });
 
     constructor() {
         inject(DestroyRef).onDestroy(
@@ -240,6 +214,49 @@ export class SerialDetailsPlaybackService {
         // A start still waiting on « Compte plein » must not outlive the
         // page: its visit token changes, the sheet's answer is dropped.
         inject(DestroyRef).onDestroy(() => this.bindings.set(null));
+
+        effect(() => {
+            const target = this.resumeTarget();
+            const selectedItem = this.selectedItem();
+            const playlistId = this.currentPlaylistId();
+
+            if (!target || !selectedItem || !playlistId) {
+                return;
+            }
+
+            const episode = this.playbackPositionState.takeResumeEpisode({
+                playlistId,
+                selectedItem,
+                target,
+            });
+            if (!episode) {
+                return;
+            }
+
+            untracked(() => this.playEpisode(episode));
+        });
+
+        effect(() => {
+            const selectedItem = this.selectedItem();
+            const playlistId = this.currentPlaylistId();
+            const action = this.quickStartAction();
+            if (
+                !this.playOnArrival ||
+                !selectedItem ||
+                !playlistId ||
+                !action ||
+                action.disabled ||
+                !this.playbackPositionState.isLoaded(
+                    playlistId,
+                    Number(selectedItem.series_id)
+                )
+            ) {
+                return;
+            }
+            this.playOnArrival = false;
+            clearPlayOnArrival();
+            untracked(() => this.playEpisode(action.episode));
+        });
 
         const unsubscribePositionUpdates =
             this.playbackPositionBridge.onPlaybackPositionUpdate((data) =>
@@ -259,7 +276,8 @@ export class SerialDetailsPlaybackService {
 
     /** Clears all playback state when switching to another series. */
     resetForNewSeries(): void {
-        if (this.pageGeneration++ > 0) this.arrival.movedOn();
+        // The request was for the series the page opened on.
+        if (this.pageGeneration++ > 0) this.playOnArrival = false;
         this.closeInlinePlayer();
         this.playbackPositionState.reset();
     }
@@ -275,7 +293,6 @@ export class SerialDetailsPlaybackService {
         episode: XtreamSerieEpisode,
         fromStart = false
     ): Promise<void> | void {
-        this.otherCopy.leave();
         return this.local.play(episode, fromStart);
     }
 
@@ -284,7 +301,6 @@ export class SerialDetailsPlaybackService {
         episode: XtreamSerieEpisode,
         localFile: string
     ): Promise<boolean> {
-        this.otherCopy.leave();
         return this.local.playFile(episode, localFile);
     }
 
@@ -295,10 +311,11 @@ export class SerialDetailsPlaybackService {
      */
     private startEpisode(
         episode: XtreamSerieEpisode,
-        start: EpisodeStart
+        fromStart: boolean,
+        answered: object | null,
+        copy: LocalFilmCopy | null = null
     ): Promise<void> | void {
         this.local.started();
-        const { copy = null, local = null } = start;
         const playlist = this.xtreamStore.currentPlaylist();
         const selectedItem = this.selectedItem();
         if (!playlist || !selectedItem) {
@@ -306,7 +323,6 @@ export class SerialDetailsPlaybackService {
         }
 
         const streamUrl =
-            local?.streamUrl ??
             copy?.streamUrl ??
             this.xtreamStore.constructEpisodeStreamUrl(episode);
         // « Compte plein » (the mock-up of 17 Nov 2026): the first start on
@@ -314,12 +330,8 @@ export class SerialDetailsPlaybackService {
         // « Annuler » leaves both as they were; the next episode, while this
         // app reads from the account, starts in the same tick as before.
         const mark = {};
-        const account = copy?.playlist ?? playlist;
-        const asking = this.place.ask(
-            account,
-            streamUrl,
-            () => this.startEpisode(episode, { ...start, answered: mark }),
-            start.wanted
+        const asking = this.place.ask(playlist, streamUrl, () =>
+            this.startEpisode(episode, fromStart, mark, copy)
         );
         if (asking) {
             // « Annuler », a newer start or another visit: nothing started,
@@ -332,7 +344,7 @@ export class SerialDetailsPlaybackService {
                 }
             );
         }
-        const keepsMark = this.episodeStart.keeps(start.answered ?? null);
+        const keepsMark = this.episodeStart.keeps(answered);
         this.recordView(streamUrl, selectedItem);
         const position = this.episodePlaybackPositions().get(
             Number(episode.id)
@@ -342,27 +354,20 @@ export class SerialDetailsPlaybackService {
             selectedItem,
             episode,
             streamUrl,
-            startTime:
-                start.at ??
-                (start.fromStart ? 0 : portalStartSeconds(position)),
+            startTime: fromStart ? 0 : portalStartSeconds(position),
             knownDurationSeconds: position?.durationSeconds,
-            copy,
         });
-        const playback = local ? { ...built, ...local } : built;
-        this.otherCopy.plays(playback, episode, copy);
+        const playback = copy ? { ...built, ...copy } : built;
         return this.startPlayback(playback, episodeState, keepsMark);
     }
 
     /** Its first picture: the start shown on its row ends (3R-EPISODE-ROND-DEMARRAGE-F4). */
     handleInlinePlaybackStarted(playback: ResolvedPortalPlayback): void {
         this.episodeStart.pictureCame(playback);
-        this.otherCopy.pictureCame(playback);
     }
 
     handleInlinePlaybackFailed(): void {
-        const failed = this.inlinePlayback();
-        this.episodeStart.failed(failed);
-        void this.otherCopy.failed(failed);
+        this.episodeStart.failed(this.inlinePlayback());
     }
 
     /**
@@ -417,7 +422,6 @@ export class SerialDetailsPlaybackService {
     }
 
     closeInlinePlayer(): void {
-        this.otherCopy.closed();
         // Where the viewer left off, even within the throttle's 15s.
         this.positionWriter.flush();
         this.episodeStart.end();
@@ -427,8 +431,7 @@ export class SerialDetailsPlaybackService {
     }
 
     handleInlineTimeUpdate(event: InlinePlaybackTime): void {
-        if (this.positionWriter.handleTimeUpdate(event))
-            this.otherCopy.reached(event.currentTime);
+        this.positionWriter.handleTimeUpdate(event);
     }
 
     handlePlaybackToggleRequested(
@@ -458,6 +461,20 @@ export class SerialDetailsPlaybackService {
 
     selectedItem(): XtreamSerieDetailsView | null {
         return this.bindings()?.selectedItem() ?? null;
+    }
+
+    /**
+     * The page was opened to play an episode (« Reprendre », « ▶ Lire »),
+     * whose start waits for the rows read. Once they are, it goes in the same
+     * pass; the read failed, it never does.
+     */
+    private askedOnArrival(): boolean {
+        return (
+            !this.episodePositionsRead() &&
+            (this.playOnArrival ||
+                this.resumeTarget()?.seriesXtreamId ===
+                    Number(this.selectedItem()?.series_id))
+        );
     }
 
     /** Distinguishes this page instance from one that replaced it. */

@@ -88,25 +88,6 @@ describe('WebPlayerSoundsHeard', () => {
         });
     });
 
-    // « Changer de source tout seul » for the series (Hugo, 31 Dec 2026).
-    it('says the copy whose file plays, never the series he opened', () => {
-        const { sounds } = open({
-            ...EPISODE,
-            readFrom: {
-                playlistId: 'p2',
-                contentXtreamId: 70,
-                contentType: 'episode',
-                seriesXtreamId: 77,
-            },
-        });
-        sounds.begin()?.(SOUNDS);
-        expect(note.mock.calls[0][0]).toMatchObject({
-            playlistId: 'p2',
-            type: 'series',
-            xtreamId: 77,
-        });
-    });
-
     it('keeps the title its controls play when the next one is asked', () => {
         const { view, sounds } = open(FILM);
         const tell = sounds.begin();

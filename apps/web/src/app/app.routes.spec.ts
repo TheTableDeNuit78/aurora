@@ -476,15 +476,12 @@ describe('app routes', () => {
         expect(typeof workspaceDefaultRoute?.redirectTo).toBe('function');
     });
 
-    it('always opens the home page: no setting hides it any more', () => {
-        // Hugo, 30 Dec 2026 at 15:55 (#3332): « Afficher le tableau de bord »
-        // left the settings, and the guard of this route with it.
+    it('protects the dashboard route behind a visibility guard', async () => {
         const dashboardRoute = workspaceChildren.find(
             (route) => route.path === 'dashboard'
         );
 
-        expect(dashboardRoute).toBeDefined();
-        expect(dashboardRoute?.canActivate).toBeUndefined();
+        expect(dashboardRoute?.canActivate).toHaveLength(1);
     });
 
     it('keeps the place of the home page and of Downloads on a Back, and no other page’s of the shell’s own', () => {

@@ -129,7 +129,7 @@
 
     // A choice: its title, and at its right end its value and a chevron, no
     // box (`.ligne-fin`); its sentence under both, the line's whole width — a
-    // long value would leave it a narrow column
+    // long value (« Première vue disponible ») would leave it a narrow column
     // (C473 A). The whole line opens it.
     .setting-item:has(
         > .setting-item__control > .mat-mdc-form-field .mat-mdc-select

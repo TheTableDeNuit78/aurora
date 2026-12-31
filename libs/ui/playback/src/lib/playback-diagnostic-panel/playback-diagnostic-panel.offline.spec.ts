@@ -7,7 +7,6 @@ import { TranslateModule } from '@ngx-translate/core';
 import {
     PlaybackDiagnosticCode,
     PlaybackDiagnosticSource,
-    PlaybackRecommendationReason,
     type PlaybackDiagnostic,
     type PlaybackRecommendation,
 } from '@iptvnator/playback/util';
@@ -47,9 +46,8 @@ const FAILED: PlaybackDiagnostic = {
 
 const RETRY: PlaybackRecommendation = {
     action: 'retry',
-    reason: PlaybackRecommendationReason.RetryTransientFailure,
     priority: 'primary',
-};
+} as PlaybackRecommendation;
 
 function item(
     status: DownloadItem['status'],
@@ -184,21 +182,6 @@ describe('PlaybackDiagnosticPanelComponent offline (4-27)', () => {
         shown('playback-open-outside')?.click();
         expect(openOutside).toHaveBeenCalledWith('dune');
         expect(downloads.playDownload).toHaveBeenCalledTimes(1);
-
-        // A film the phone keeps (6.3): no other player reaches it.
-        const app = globalThis as { AuroraPhone?: unknown };
-        app.AuroraPhone = { tell: jest.fn(), downloads: {} };
-        try {
-            fixture.componentRef.setInput('playback', {
-                ...PLAYBACK,
-                localFile: '7/Brothers.mkv',
-            });
-            fixture.detectChanges();
-            expect(shown('playback-open-outside')).toBeNull();
-            expect(shown('playback-copy-url')).toBeNull();
-        } finally {
-            delete app.AuroraPhone;
-        }
         fixture.componentRef.setInput('playback', {
             ...PLAYBACK,
             localFile: 'C:/Films/7.mkv',

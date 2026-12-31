@@ -13,7 +13,6 @@ import {
     openAddPlaylist,
     openBarMore,
     openBarTab,
-    showM3uPlaylists,
 } from './workspace-bar.helpers';
 import { m3uChannel } from './m3u-channels.helpers';
 
@@ -378,8 +377,6 @@ test('@self-hosted Xtream explains a catalog over the server limit, then loads t
                 bar.getByRole('link', { name, exact: true })
             ).toBeVisible();
         }
-        // Empty, « ⋯ » is not drawn: « M3U playlists » shown (#3309).
-        await showM3uPlaylists(page);
         await openBarMore(page);
         const more = page.locator('#rail-more-panel');
         await expect(more).toBeVisible();

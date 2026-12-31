@@ -30,6 +30,7 @@ import {
     sameGridRowsLayout,
     screenGridRows,
 } from './grid-near-rows';
+import { GridRowPace } from './grid-row-pace';
 import {
     cellsOf,
     DrawnRows,
@@ -37,6 +38,7 @@ import {
     GridCell,
     GridRowsView,
     itemOf,
+    rowSpacers,
     shownItems,
 } from './grid-rows-view';
 import { GridScreenFirst } from './grid-screen-first';
@@ -107,6 +109,8 @@ export function createGridRows<T extends object>(
     const joined = signal(0);
     const measured = new MeasuredCards();
     const screenFirst = new GridScreenFirst(items, touch);
+    /** By touch, a row that comes near is built in two frames. */
+    const pace = touch ? new GridRowPace() : null;
     /** The layout is the last page's: this one's is not read yet. */
     let guessed = false;
     /** The grid's width as last read. */
@@ -132,25 +136,30 @@ export function createGridRows<T extends object>(
             const place = focused();
             joined();
             const y = scrollTop() - gridOffset;
-            const nearest = screenFirst.alone()
-                ? screenGridRows(tops(), y, viewportHeight)
+            const seen = screenGridRows(tops(), y, viewportHeight);
+            const due = screenFirst.alone()
+                ? seen
                 : nearGridRows(tops(), y, viewportHeight, touch);
+            const last = Math.min(count, due.end * columns);
+            const end = pace?.upTo(last, seen.end * columns, columns) ?? last;
+            const nearest = { ...due, end: Math.ceil(end / columns) };
             const rows = drawnGridRows(
                 held?.hold(nearest, items(), look) ?? nearest,
                 place === null ? null : Math.floor(place / columns),
                 tops().length - 1
             );
             const spacers = gridSpacers(tops(), gap, rows);
-            const [{ start, end }] = rows;
+            const [first] = rows;
             return {
                 parts: rows.map((part) => ({
                     start: part.start * columns,
-                    end: Math.min(count, part.end * columns),
+                    // By touch, a single part: the focus keeps no row there.
+                    end: Math.min(pace ? end : count, part.end * columns),
                 })),
                 spacers,
                 middleRow:
                     rows.length > 1
-                        ? (spacers[0] > 0 ? 2 : 1) + end - start
+                        ? (spacers[0] > 0 ? 2 : 1) + first.end - first.start
                         : 0,
             };
         },
@@ -411,6 +420,7 @@ export function createGridRows<T extends object>(
     destroyRef.onDestroy(() => {
         rest.stop();
         screenFirst.stop();
+        pace?.stop();
         resizeObserver?.disconnect();
         host.removeEventListener('scroll', onScroll);
         host.removeEventListener('focusin', onFocusIn);
@@ -441,21 +451,15 @@ export function createGridRows<T extends object>(
             const { defaultView } = page;
             if (!defaultView || !untracked(layout) || untracked(whole)) return;
             screenFirst.watch(defaultView);
+            pace?.drawn(defaultView, drawn.window.parts[0].end);
         },
     });
 
-    const spacer = (pick: (all: readonly number[]) => number) =>
-        computed(() => (near() ? pick(range().spacers) || null : null));
     return {
         ...tv,
         near,
         rendered,
-        topSpacer: spacer((all) => all[0]),
-        bottomSpacer: spacer((all) => all[all.length - 1]),
-        middleSpacer: computed(() => {
-            if (!near() || range().parts.length < 2) return null;
-            return { px: range().spacers[1], row: range().middleRow };
-        }),
+        ...rowSpacers(near, range),
         itemOf,
         trackKey: (index, cell) => (cell instanceof GridCell ? cell.at : index),
         synchronize() {

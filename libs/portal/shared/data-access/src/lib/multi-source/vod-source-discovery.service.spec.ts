@@ -83,12 +83,12 @@ describe('VodSourceDiscoveryService — candidate mapping', () => {
         delete (window as { electron?: unknown }).electron;
     });
 
-    it('derives the category language and quality, leaving conflicts and noise empty', async () => {
+    it('derives the category language, leaving conflicts and noise empty', async () => {
         (window as { electron?: unknown }).electron = {
             dbFindTitleSources: jest
                 .fn()
                 .mockResolvedValue([
-                    row(1, ['EN | Netflix', 'EN | 4K']),
+                    row(1, ['EN | Netflix', 'EN | Action']),
                     row(2, ['EN | Netflix', 'DE | Cinema']),
                     row(3, ['TOP | 250']),
                     row(4, undefined),
@@ -104,13 +104,6 @@ describe('VodSourceDiscoveryService — candidate mapping', () => {
         expect(result.sources.map((source) => source.categoryLanguage)).toEqual(
             ['EN', null, null, null]
         );
-        // « VOD - 4K » says it when the title does not: a guess, as from it.
-        expect(result.sources.map((source) => source.quality)).toEqual([
-            { value: '2160p', provenance: 'parsed' },
-            undefined,
-            undefined,
-            undefined,
-        ]);
     });
 
     function row(id: number, categoryNames: string[] | undefined) {
@@ -163,12 +156,6 @@ describe('VodSourceDiscoveryService without the parental lock', () => {
             title: 'Dune',
             currentPlaylistId: 'playlist-0',
         });
-        await createService().discover({
-            title: 'Foundation',
-            kind: 'series',
-            currentPlaylistId: 'playlist-0',
-            currentContentId: 501,
-        });
 
         expect(
             dbFindTitleSources.mock.calls.map(([request]) => request)
@@ -186,14 +173,6 @@ describe('VodSourceDiscoveryService without the parental lock', () => {
                 excludePlaylistId: 'playlist-0',
                 keepContentId: null,
                 currentContentId: null,
-            },
-            {
-                title: 'Foundation',
-                kind: 'series',
-                year: null,
-                excludePlaylistId: 'playlist-0',
-                keepContentId: null,
-                currentContentId: 501,
             },
         ]);
     });

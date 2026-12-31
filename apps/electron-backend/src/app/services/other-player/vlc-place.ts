@@ -6,15 +6,6 @@ import { createServer } from 'node:net';
 const READ_EVERY_MS = 2000;
 /** What the film moves between two places said while it goes on. */
 const SAY_EVERY_SECONDS = 30;
-/**
- * In pause for this long, its place is given back to his downloads: as a film
- * of our own player (`LONG_PAUSE_MS`, IDEE-160), or VLC left there for the
- * night would keep them waiting until the morning.
- */
-export const VLC_LONG_PAUSE_MS = 3 * 60_000;
-
-/** Stopped this near its end, a film was watched to it. */
-const END_WITHIN_SECONDS = 30;
 
 /** VLC's own web page, for this PC alone, with a password of the moment. */
 export interface VlcDoor {
@@ -62,23 +53,17 @@ export function vlcDoorArgs({ port, password }: VlcDoor): string[] {
  * Aurora closed before VLC loses half a minute at most.
  *
  * @param say `goesOn`: still there, and already said once.
- * @param reads whether VLC still reads it, at each change: it does from its
- * opening on, until a long pause or its end (`ended`). One that does not
- * answer changes nothing.
  */
 export function followVlc(
     door: VlcDoor,
     vlc: ChildProcess,
-    say: (place: VlcPlace, goesOn: boolean) => void,
-    reads: (now: boolean, ended?: boolean) => void
+    say: (place: VlcPlace, goesOn: boolean) => void
 ): void {
     // His film is the first item VLC plays; any other is not his film.
     let film: number | null = null;
     let last: VlcPlace | null = null;
     let said: VlcPlace | null = null;
     let open = true;
-    let playedAt = Date.now();
-    let reading = true;
 
     const over = () => {
         if (last) say(last, false);
@@ -89,11 +74,7 @@ export function followVlc(
         // Not there yet, or busy: the next time.
         if (!open || !now) return;
         if (now.item !== null) film ??= now.item;
-        const itsFilm = now.item === film;
-        if (itsFilm && now.plays) playedAt = Date.now();
-        const still = itsFilm && Date.now() - playedAt < VLC_LONG_PAUSE_MS;
-        if (still !== reading) reads((reading = still), isAtItsEnd(last));
-        if (!itsFilm) return over();
+        if (now.item !== film) return over();
         if (now.seconds <= 0) return;
         last = { seconds: now.seconds, fileSeconds: now.fileSeconds };
         if (said && Math.abs(last.seconds - said.seconds) < SAY_EVERY_SECONDS)
@@ -108,20 +89,11 @@ export function followVlc(
     });
 }
 
-function isAtItsEnd(place: VlcPlace | null): boolean {
-    return (
-        !!place?.fileSeconds &&
-        place.fileSeconds - place.seconds < END_WITHIN_SECONDS
-    );
-}
-
-/** `item`: what is on, in VLC's own numbers; null: nothing is. */
+/** `item`: what plays, in VLC's own numbers; null: nothing does. */
 async function askVlc({
     port,
     password,
-}: VlcDoor): Promise<
-    (VlcPlace & { item: number | null; plays: boolean }) | null
-> {
+}: VlcDoor): Promise<(VlcPlace & { item: number | null }) | null> {
     try {
         const answer = await fetch(
             `http://127.0.0.1:${port}/requests/status.json`,
@@ -137,7 +109,6 @@ async function askVlc({
             (await answer.json()) as Record<string, unknown>;
         return {
             item: state === 'stopped' ? null : Number(currentplid) || 0,
-            plays: state === 'playing',
             seconds: Number(time) || 0,
             fileSeconds: Math.max(Number(length) || 0, 0),
         };

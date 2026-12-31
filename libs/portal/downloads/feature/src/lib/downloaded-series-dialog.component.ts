@@ -10,11 +10,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import {
-    downloadsOnPhone,
-    injectByteSizeText,
-    type DownloadItem,
-} from '@iptvnator/services';
+import { injectByteSizeText, type DownloadItem } from '@iptvnator/services';
 import { TranslatePipe } from '@ngx-translate/core';
 import type {
     DownloadItemAction,
@@ -50,8 +46,6 @@ export class DownloadedSeriesDialogComponent {
         () => EMPTY_PENDING_IDS
     );
     readonly itemAction = output<DownloadItemAction>();
-    /** No folder, no other player, no recycle bin there. */
-    protected readonly onPhone = downloadsOnPhone();
     protected readonly currentMembers = computed(() => this.members()());
     private readonly sizeText = injectByteSizeText();
     private readonly seasonUnknown = computed(

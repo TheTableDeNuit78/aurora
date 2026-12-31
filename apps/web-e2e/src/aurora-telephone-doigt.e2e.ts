@@ -3,7 +3,6 @@ import { expect, test } from './fixtures';
 import { chainesQuiJouent } from './live-channels-playing.fixture';
 import { configureMockProviderBackend } from './provider-target-route';
 import { sansNom, tropPetits } from './touch-target.fixture';
-import { showM3uPlaylists } from './workspace-bar.helpers';
 import {
     addXtreamPortal,
     interceptXtreamRequests,
@@ -671,21 +670,10 @@ test.describe('@telephone chaque bouton se touche sur 48 points, chaque texte ti
             LANGUE
         );
         await juger(page, [
-            [
-                'Ajoute ton abonnement',
-                () => ouvrir(page, '/', '[data-test-id="welcome-account"]'),
-            ],
+            ['Ajoute ton abonnement', () => ouvrir(page, '/', '.welcome-kind')],
             [
                 'Ajoute ton abonnement, M3U',
-                // Caché d'office (#3309) : allumé d'abord, son petit message
-                // parti avant la mesure.
-                async () => {
-                    await showM3uPlaylists(page);
-                    await expect(
-                        page.locator('mat-snack-bar-container')
-                    ).toHaveCount(0, CHARGE);
-                    await page.locator('.welcome-kind').last().click();
-                },
+                () => page.locator('.welcome-kind').last().click(),
             ],
         ]);
     });

@@ -8,7 +8,7 @@ import {
     batchFileBytes,
     episodeFileBytes,
 } from '@iptvnator/portal/shared/util';
-import { downloader, injectByteSizeText } from '@iptvnator/services';
+import { injectByteSizeText } from '@iptvnator/services';
 import type { XtreamSerieEpisode } from '@iptvnator/shared/interfaces';
 import { TranslateService } from '@ngx-translate/core';
 import { DialogService } from '../confirm-dialog/dialog.service';
@@ -153,7 +153,7 @@ function bySeason(one: string, other: string): number {
 /** `null` where nothing says it. */
 async function freeDiskBytes(): Promise<number | null> {
     try {
-        const space = await downloader()?.downloadsDiskSpace?.();
+        const space = await window.electron?.downloadsDiskSpace?.();
         return typeof space?.freeBytes === 'number' ? space.freeBytes : null;
     } catch {
         return null;

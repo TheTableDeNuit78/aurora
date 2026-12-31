@@ -10,6 +10,16 @@ describe('RuntimeCapabilitiesService', () => {
         testWindow.electron = originalElectron;
     });
 
+    it('offers the portal cooldown setting only with both desktop bridge methods', () => {
+        const service = new RuntimeCapabilitiesService();
+        testWindow.electron = { updateSettings: jest.fn() };
+        expect(service.supportsPortalConnectivityGuard).toBe(false);
+        testWindow.electron['resetHostConnectivityGuard'] = jest.fn();
+        expect(service.supportsPortalConnectivityGuard).toBe(true);
+        testWindow.electron = undefined;
+        expect(service.supportsPortalConnectivityGuard).toBe(false);
+    });
+
     // Idea 148, « Pendant un jeu, Aurora se fait oublier ».
     it('offers to wait during games on Windows only, with both bridge methods', () => {
         const service = new RuntimeCapabilitiesService();
@@ -535,19 +545,6 @@ describe('RuntimeCapabilitiesService', () => {
         };
 
         expect(service.supportsDownloads).toBe(true);
-
-        // The phone app's own queue (6.3), with no bridge of the PC.
-        const app = globalThis as { AuroraPhone?: unknown };
-        testWindow.electron = undefined;
-        try {
-            app.AuroraPhone = { tell: jest.fn() };
-            expect(service.supportsDownloads).toBe(false);
-            app.AuroraPhone = { tell: jest.fn(), downloads: {} };
-            expect(service.supportsDownloads).toBe(true);
-            expect(service.isElectron).toBe(false);
-        } finally {
-            delete app.AuroraPhone;
-        }
     });
 
     // C125 (Hugo, 24 Nov 2026 at 18:32: « si on peut totalement la

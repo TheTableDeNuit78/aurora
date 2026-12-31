@@ -20,7 +20,10 @@ import {
     selectAllPlaylistsMeta,
     selectPlaylistsLoadingFlag,
 } from '@iptvnator/m3u-state';
-import { injectTranslationTick } from '@iptvnator/services';
+import {
+    injectTranslationTick,
+    RuntimeCapabilitiesService,
+} from '@iptvnator/services';
 import { StartupBehavior } from '@iptvnator/shared/interfaces';
 import {
     parseWorkspaceShellRoute,
@@ -40,6 +43,7 @@ export class WorkspaceShellRouteStateService {
     );
     private readonly translate = inject(TranslateService);
     private readonly destroyRef = inject(DestroyRef);
+    private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly catalogSheet = inject(CatalogSheetService);
 
     private readonly languageTick = injectTranslationTick();
@@ -64,6 +68,9 @@ export class WorkspaceShellRouteStateService {
     );
     readonly currentContext = computed(() => this.currentRoute().context);
     readonly currentSection = computed(() => this.currentRoute().section);
+    readonly showDashboard = computed(() =>
+        this.startupPreferences.showDashboard()
+    );
     /** The top bar's order (idea 4, 4-20), followed at each save. */
     readonly barOrder = computed(() => this.startupPreferences.barOrder());
     /** « Restore the last view » at the start, followed at each save. */
@@ -150,7 +157,7 @@ export class WorkspaceShellRouteStateService {
             this.currentContext() !== null &&
             this.currentSection() !== null
     );
-    readonly contextLinks = computed<PortalRailLink[]>(() => {
+    readonly primaryContextLinks = computed<PortalRailLink[]>(() => {
         this.languageTick();
 
         const context = this.railContext();
@@ -162,7 +169,27 @@ export class WorkspaceShellRouteStateService {
             buildPortalRailLinks({
                 provider: context.provider,
                 playlistId: context.playlistId,
-            }),
+                supportsDownloads: this.runtime.supportsDownloads,
+                workspace: true,
+            }).primary,
+            (key, params) => this.translateText(key, params)
+        );
+    });
+    readonly secondaryContextLinks = computed<PortalRailLink[]>(() => {
+        this.languageTick();
+
+        const context = this.railContext();
+        if (!context) {
+            return [];
+        }
+
+        return translateRailLinks(
+            buildPortalRailLinks({
+                provider: context.provider,
+                playlistId: context.playlistId,
+                supportsDownloads: this.runtime.supportsDownloads,
+                workspace: true,
+            }).secondary.filter((link) => link.section !== 'downloads'),
             (key, params) => this.translateText(key, params)
         );
     });

@@ -68,11 +68,11 @@ export class SettingsDashboardSectionComponent {
         );
     }
 
-    /** The rails switched on, as staged. */
+    /** The rails switched on, as staged; none once Home is switched off. */
     shownRails(): DashboardRailKey[] {
-        const switches = normalizeDashboardRailsSettings(
-            this.form().value.dashboardRails
-        );
+        const { showDashboard, dashboardRails } = this.form().value;
+        if (showDashboard === false) return [];
+        const switches = normalizeDashboardRailsSettings(dashboardRails);
         return this.railOrder().filter((key) => switches[key]);
     }
 }

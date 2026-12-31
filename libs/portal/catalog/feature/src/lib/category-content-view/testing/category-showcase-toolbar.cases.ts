@@ -281,27 +281,31 @@ export function registerShowcaseToolbarCases({
             expect(button('catalog-refresh')).not.toBeNull();
         });
 
-        // Hugo, 30 Dec 2026 at 14:54 (#3306): a Stalker portal has this
-        // toolbar too. Two buttons could never serve it: not there, rather
-        // than grey for ever.
-        it('has all but Refresh and Categories on a Stalker portal', async () => {
+        // Series has the showcase too (T7b): a Stalker portal keeps
+        // IPTVnator's page.
+        it("keeps IPTVnator's header outside the showcase", async () => {
             catalog.provider = 'stalker';
             try {
                 await render();
-                expect(query('.category-content-header')?.classList).toContain(
-                    'catalog-toolbar'
-                );
-                expect(button('catalog-refresh')).toBeNull();
-                expect(button('catalog-manage-categories')).toBeNull();
-                for (const kept of [
-                    'catalog-sort-select',
-                    'catalog-view-toggle',
-                    'catalog-size-toggle',
-                    'catalog-result-count',
-                ]) {
-                    expect(query(`[data-test-id="${kept}"]`)).not.toBeNull();
-                }
+                const header = query('.category-content-header');
+                expect(header?.classList).not.toContain('catalog-toolbar');
+                // Its header keeps the sort list, where Affiner held it
+                // (C170 a): no chip, no Refine, no « Hide watched ».
+                expect(
+                    query(
+                        '[data-test-id="catalog-header-controls"] [data-test-id="catalog-sort-select"]'
+                    )
+                ).not.toBeNull();
+                expect(query('[data-test-id="catalog-refresh"]')).toBeNull();
+                expect(query('.sort-refinement-chip')).toBeNull();
+                expect(query('.refine-action')).toBeNull();
                 expect(button('catalog-hide-watched')).toBeNull();
+                expect(query('.category-title')?.classList).not.toContain(
+                    'visually-hidden'
+                );
+                expect(
+                    query('.category-subtitle')?.getAttribute('data-test-id')
+                ).toBeNull();
             } finally {
                 catalog.provider = 'xtream';
             }

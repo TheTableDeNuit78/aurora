@@ -26,79 +26,59 @@
                         (valueInput)="list.input($event)"
                     />
                 }
-                @if (!onPhone) {
-                    <div
-                        class="downloads__folder"
-                        data-test-id="downloads-folder"
-                        [matTooltip]="
-                            downloadFolder() ||
-                            ('DOWNLOADS.NO_FOLDER' | translate)
-                        "
-                        [attr.title]="downloadFolder() || null"
-                    >
-                        <mat-icon aria-hidden="true" svgIcon="folder_open" />
-                        @if (downloadFolder(); as folder) {
-                            <span
-                                class="downloads__folder-path"
-                                [attr.aria-label]="folder"
-                            >
-                                @if (downloadFolderParts().prefix) {
-                                    <span
-                                        class="downloads__folder-prefix"
-                                        aria-hidden="true"
-                                    >
-                                        {{ downloadFolderParts().prefix }}
-                                    </span>
-                                }
+                <div
+                    class="downloads__folder"
+                    data-test-id="downloads-folder"
+                    [matTooltip]="
+                        downloadFolder() || ('DOWNLOADS.NO_FOLDER' | translate)
+                    "
+                    [attr.title]="downloadFolder() || null"
+                >
+                    <mat-icon aria-hidden="true" svgIcon="folder_open" />
+                    @if (downloadFolder(); as folder) {
+                        <span
+                            class="downloads__folder-path"
+                            [attr.aria-label]="folder"
+                        >
+                            @if (downloadFolderParts().prefix) {
                                 <span
-                                    class="downloads__folder-tail"
+                                    class="downloads__folder-prefix"
                                     aria-hidden="true"
                                 >
-                                    {{ downloadFolderParts().tail }}
-                                </span>
-                            </span>
-                            @if (freeSpace(); as free) {
-                                <span
-                                    class="downloads__folder-free"
-                                    data-test-id="downloads-free-space"
-                                    [class.is-low]="free.low"
-                                >
-                                    {{
-                                        'DOWNLOADS.SPACE.FREE'
-                                            | translate: { size: free.size }
-                                    }}
+                                    {{ downloadFolderParts().prefix }}
                                 </span>
                             }
-                        } @else {
-                            <span>{{ 'DOWNLOADS.NO_FOLDER' | translate }}</span>
-                        }
-                    </div>
-                    <button
-                        type="button"
-                        class="downloads__btn downloads__btn--ghost"
-                        data-test-id="downloads-change-folder"
-                        (click)="changeFolder()"
-                    >
-                        {{ 'DOWNLOADS.CHANGE_FOLDER' | translate }}
-                    </button>
-                } @else if (freeSpace(); as free) {
-                    <div
-                        class="downloads__folder"
-                        data-test-id="downloads-folder"
-                    >
-                        <mat-icon aria-hidden="true" svgIcon="smartphone" />
-                        <span
-                            class="downloads__folder-free"
-                            data-test-id="downloads-free-space"
-                            [class.is-low]="free.low"
-                        >
-                            {{
-                                'DOWNLOADS.SPACE.FREE'
-                                    | translate: { size: free.size }
-                            }}
+                            <span
+                                class="downloads__folder-tail"
+                                aria-hidden="true"
+                            >
+                                {{ downloadFolderParts().tail }}
+                            </span>
                         </span>
-                    </div>
-                }
+                        @if (freeSpace(); as free) {
+                            <span
+                                class="downloads__folder-free"
+                                data-test-id="downloads-free-space"
+                                [class.is-low]="free.low"
+                            >
+                                {{
+                                    'DOWNLOADS.SPACE.FREE'
+                                        | translate: { size: free.size }
+                                }}
+                            </span>
+                        }
+                    } @else {
+                        <span>{{ 'DOWNLOADS.NO_FOLDER' | translate }}</span>
+                    }
+                </div>
+                <button
+                    type="button"
+                    class="downloads__btn downloads__btn--ghost"
+                    data-test-id="downloads-change-folder"
+                    (click)="changeFolder()"
+                >
+                    {{ 'DOWNLOADS.CHANGE_FOLDER' | translate }}
+                </button>
                 <!-- « Effacer les échoués » (C214 a): what failed, was
                      canceled or left the disk — never a file on the disk. -->
                 @if (tab() === 'active' && model().hasClearable) {
@@ -191,13 +171,11 @@
                     class="downloads__throughput"
                     [snapshot]="throughput()"
                 >
-                    @if (!onPhone) {
-                        <app-download-speed-test
-                            [playlistId]="playlistId()"
-                            [record]="throughput().record"
-                            [busy]="throughput().busy"
-                        />
-                    }
+                    <app-download-speed-test
+                        [playlistId]="playlistId()"
+                        [record]="throughput().record"
+                        [busy]="throughput().busy"
+                    />
                 </app-download-throughput-panel>
             }
 

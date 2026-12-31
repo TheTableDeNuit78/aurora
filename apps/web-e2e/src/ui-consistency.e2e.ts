@@ -141,7 +141,7 @@ test('@ui @xtream selected channel text stays readable on actual theme gradients
     expect(categories[0]).toBeGreaterThan(200);
 });
 
-test('@ui @m3u navigation uses one font and one size across native group and provider buttons', async ({
+test('@ui @m3u navigation uses one font role across native group and provider buttons', async ({
     page,
 }) => {
     await page.route(
@@ -172,9 +172,7 @@ test('@ui @m3u navigation uses one font and one size across native group and pro
     const provider = page.locator('.category-item:not(.selected)').first();
     await expect(provider).toHaveCSS('font-family', family);
     await expect(provider).toHaveCSS('font-size', '14px');
-    // The categories' column is the old Aurora's for every account (#3306):
-    // plain, the chosen one alone in bold (`_showcase-category-button.scss`).
-    await expect(provider).toHaveCSS('font-weight', '400');
+    await expect(provider).toHaveCSS('font-weight', '500');
 });
 
 test('@ui @a11y @m3u group keyboard focus shares the selected edge in Aurora', async ({

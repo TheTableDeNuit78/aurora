@@ -44,11 +44,6 @@ export interface StartWanted {
     readonly still: () => boolean;
     /** Aborted when the caller drops the start. */
     readonly dropped?: AbortSignal;
-    /**
-     * Nobody asked for this start (another copy that follows a failure): it
-     * takes a free place, and opens no sheet when there is none.
-     */
-    readonly unasked?: boolean;
 }
 
 /**
@@ -314,7 +309,6 @@ export class AccountFullCheckService {
             ({ sheet, others } = this.weigh(account, userInfo));
         }
         if (!sheet) return this.goes(account, userInfo, others);
-        if (wanted?.unasked) return false;
         const ref = this.dialog.open(
             AccountFullSheetComponent,
             accountFullDialogConfig(sheet)

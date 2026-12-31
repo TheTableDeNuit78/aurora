@@ -3,7 +3,6 @@ import { TranslateService } from '@ngx-translate/core';
 import { spaceNeeded } from '@iptvnator/shared/interfaces';
 import { byteSizeText } from './byte-size/byte-size-text';
 import { DownloadPlaceService } from './download-place.service';
-import { downloader } from './downloader';
 import { DownloadRetries } from './download-retries';
 import type { DownloadItem } from './downloads.models';
 import { LazySnackBar } from './lazy-snack-bar/lazy-snack-bar';
@@ -103,7 +102,7 @@ export class DownloadWatch {
         const waits = (item?: DownloadItem) =>
             item !== undefined && spaceNeeded(item) !== null;
         if (this.place.taken() || !this.owner.downloads().some(waits)) return;
-        const space = await downloader()?.downloadsDiskSpace?.();
+        const space = await window.electron?.downloadsDiskSpace?.();
         for (const id of space?.ready ?? []) {
             // Meanwhile a film may have started, or the user cancelled it.
             if (this.place.taken()) return;

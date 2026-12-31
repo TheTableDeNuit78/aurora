@@ -28,7 +28,6 @@ describe('ServerSpeedService (4-19)', () => {
     let run: jest.Mock;
     let cancel: jest.Mock;
     let service: ServerSpeedService;
-    const page = globalThis as { AuroraPhone?: unknown };
 
     beforeEach(() => {
         playingNow.set([]);
@@ -64,10 +63,6 @@ describe('ServerSpeedService (4-19)', () => {
         service = TestBed.inject(ServerSpeedService);
     });
 
-    afterEach(() => {
-        delete page.AuroraPhone;
-    });
-
     it('reads the account again, then a film of it', async () => {
         const order: string[] = [];
         read.mockImplementation(async () => void order.push('read'));
@@ -98,12 +93,6 @@ describe('ServerSpeedService (4-19)', () => {
         ['a film plays, here or on the phone', () => playingNow.set(['u'])],
         ['a download runs', () => downloads.set([{ status: 'downloading' }])],
         ['no file can be read here', () => available.set(false)],
-        [
-            'the phone downloads by itself (6.3)',
-            () => {
-                page.AuroraPhone = { tell: jest.fn(), downloads: {} };
-            },
-        ],
     ])('measures nothing while %s', async (_why, set) => {
         set();
         await service.measure(SALON);

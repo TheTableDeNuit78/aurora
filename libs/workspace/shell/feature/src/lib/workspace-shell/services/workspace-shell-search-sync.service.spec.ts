@@ -136,7 +136,9 @@ describe('WorkspaceShellSearchSyncService', () => {
                 {
                     provide: WorkspaceStartupPreferencesService,
                     useValue: {
+                        getFirstAvailableWorkspacePath: jest.fn(() => '/'),
                         persistLastRestorablePath: jest.fn(),
+                        showDashboard: jest.fn(() => true),
                     },
                 },
                 {

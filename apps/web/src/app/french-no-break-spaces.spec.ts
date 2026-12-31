@@ -15,8 +15,9 @@ const root =
     roots.find((candidate) =>
         existsSync(join(candidate, 'apps/web/src/assets/i18n/fr.json'))
     ) ?? roots[0];
-const read = (file: string): unknown =>
-    JSON.parse(readFileSync(join(root, 'apps/web/src/assets', file), 'utf8'));
+const fr: unknown = JSON.parse(
+    readFileSync(join(root, 'apps/web/src/assets/i18n/fr.json'), 'utf8')
+);
 
 /** Every French text, with its dotted key. */
 function texts(value: unknown, key = ''): Array<[string, string]> {
@@ -34,11 +35,7 @@ const PLAIN_BEFORE_SIGN = / [;:!?](?=[\s»)\]]|$)/;
 const PLAIN_IN_QUOTES = /« | »/;
 
 describe('the French texts keep their signs on their line (3R-FR-INSECABLE-PONCTUATION)', () => {
-    const all = [
-        ...texts(read('i18n/fr.json')),
-        // The phone app's own, over them (`phone-words.ts`).
-        ...texts(read('phone-words/fr.json'), 'phone-words'),
-    ];
+    const all = texts(fr);
 
     it('reads every French text', () => {
         expect(all.length).toBeGreaterThan(2000);

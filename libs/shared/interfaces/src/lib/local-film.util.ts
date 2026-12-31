@@ -1,11 +1,5 @@
-import { phoneApp } from './phone-app';
-
-/**
- * The address this PC gives a downloaded film (`local-film.server.ts`), or the
- * phone app one it keeps (`KeptFilms.java`).
- */
-const LOCAL_FILM_URL =
-    /^http:\/\/127\.0\.0\.1:\d+\/(?:film\/[\w-]{24}|kept\/[0-9a-f]{32})\//;
+/** The address this PC gives a downloaded film (`local-film.server.ts`). */
+const LOCAL_FILM_URL = /^http:\/\/127\.0\.0\.1:\d+\/film\/[\w-]{24}\//;
 
 /** Whether the player reads a downloaded film, which needs no network. */
 export function isLocalFilmUrl(url: string | null | undefined): boolean {
@@ -80,18 +74,12 @@ export function comingFilePath(
     return there ? (row.filePath ?? undefined) : undefined;
 }
 
-/**
- * The files Chromium opens; the others stay with the system's player. The phone
- * app has no other: its own tries them all, and says what it cannot read.
- */
+/** The files Chromium opens; the others stay with the system's player. */
 const PLAYED_HERE = new Set(['m4v', 'mkv', 'mov', 'mp4', 'ts', 'webm']);
 
 export function playsInApp(filePath: string | null | undefined): boolean {
     const extension = /\.([^.\\/]+)$/.exec(filePath ?? '')?.[1];
-    return (
-        !!extension &&
-        (!!phoneApp()?.downloads || PLAYED_HERE.has(extension.toLowerCase()))
-    );
+    return !!extension && PLAYED_HERE.has(extension.toLowerCase());
 }
 
 /**

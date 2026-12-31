@@ -99,6 +99,7 @@
                     @case ('playback') {
                         <app-settings-playback-section
                             [form]="settingsForm"
+                            [streamFormatEnum]="streamFormatEnum"
                             [supportsVodMultiSource]="supportsVodMultiSource"
                         />
                     }
@@ -189,6 +190,9 @@
                             [startupWindowModeOptions]="
                                 startupWindowModeOptions
                             "
+                            [supportsPortalConnectivityGuard]="
+                                supportsPortalConnectivityGuard
+                            "
                             [supportsWaitDuringGames]="supportsWaitDuringGames"
                             [supportsStartupWindowMode]="
                                 supportsStartupWindowMode
@@ -207,13 +211,12 @@
              whichever section page — and vanishes once saved or discarded.
              It floats over the content column and counts the staged
              changes; the navigation marks the pages they are on. On
-             Appearance, a trial panel takes its place (`showsTrial`). The
-             mini-player stands over it, never on « Enregistrer » (4b-1), on a
-             phone too (`bar`). -->
+             Appearance, a trial panel takes its place (`showsTrial`). The PC's
+             mini-player stands over it, never on « Enregistrer » (4b-1). -->
         @if (!settingsForm.pristine && !showsTrial()) {
             <footer
                 class="unsaved-bar"
-                appMiniPlayerKeepClear="bar"
+                appMiniPlayerKeepClear
                 data-test-id="settings-unsaved-bar"
             >
                 <span class="unsaved-bar__dot" aria-hidden="true"></span>

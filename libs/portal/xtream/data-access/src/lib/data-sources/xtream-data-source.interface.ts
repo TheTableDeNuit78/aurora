@@ -659,8 +659,6 @@ export interface IXtreamDataSource {
 /** The film whose other copies « Sources » offers. */
 export interface FilmSourcesRequest {
     readonly title: string;
-    /** A film's copies, or a series': a film when not said. */
-    readonly kind?: 'movie' | 'series';
     readonly year?: number | null;
     /** The account open. */
     readonly currentPlaylistId: string;

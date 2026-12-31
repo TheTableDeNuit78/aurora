@@ -18,7 +18,10 @@ import {
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
 import { fetchXtreamEpgFixture } from './portal-mock-fixtures';
-import { tsOnly, expectLiveFormatPlaying } from './xtream-live-format.fixture';
+import {
+    configureLiveFormat,
+    expectLiveFormatPlaying,
+} from './xtream-live-format.fixture';
 
 const LOOPED = { username: 'debut', password: 'debut' };
 const CHANNEL = 'Timezone News';
@@ -36,7 +39,8 @@ test('a live channel whose clock restarts plays on, picture and sound', async ({
 
     try {
         const page = app.mainWindow;
-        await addXtreamPortal(page, tsOnly(LOOPED));
+        await configureLiveFormat(page, 'html5', 'ts');
+        await addXtreamPortal(page, LOOPED);
         await waitForXtreamWorkspaceReady(page);
         await page.getByTestId('bar-tab-live').click();
         await clickCategoryByNameExact(page, fixture.categoryName);

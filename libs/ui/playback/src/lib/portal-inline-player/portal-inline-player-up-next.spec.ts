@@ -22,7 +22,6 @@ class StubWebPlayerViewComponent {
     readonly seriesNavigation = input<unknown>(null);
     readonly alternativeSources = input<unknown[]>([]);
     readonly providerSilent = input(false);
-    readonly anotherVersion = input<(() => boolean) | null>(null);
     readonly hearTime = input<
         ((event: { currentTime: number; duration: number }) => void) | null
     >(null);

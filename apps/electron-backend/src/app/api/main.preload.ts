@@ -22,7 +22,6 @@ import type {
     FirebaseBackupSignIn,
     FirebaseBackupStatus,
     OtherPlayerPlace,
-    OtherPlayerReads,
     OtherPlayerRequest,
     ElectronBridgeFavoriteReorderUpdate,
     XtreamFavoriteRemovalRef,
@@ -750,14 +749,6 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.on('OTHER_PLAYER:PLACE', handler);
         return () => ipcRenderer.off('OTHER_PLAYER:PLACE', handler);
     },
-    onOtherPlayerReads: (callback: (reads: OtherPlayerReads) => void) => {
-        const handler = (
-            _event: Electron.IpcRendererEvent,
-            reads: OtherPlayerReads
-        ) => callback(reads);
-        ipcRenderer.on('OTHER_PLAYER:READS', handler);
-        return () => ipcRenderer.off('OTHER_PLAYER:READS', handler);
-    },
     xtreamRequest: (payload: {
         userAgent?: string;
         probe?: SourceProbeContext;
@@ -1189,7 +1180,6 @@ const electronApi: ElectronBridgeApi = {
     // VOD multi-source
     dbFindTitleSources: (request: {
         title: string;
-        kind?: 'movie' | 'series';
         year?: number | null;
         excludePlaylistId?: string | null;
         keepContentId?: number | null;

@@ -8,18 +8,11 @@ import java.util.function.Supplier;
 /**
  * What the page asks of the films kept on the phone, one order at a time:
  * <pre>
- *   {"do": "list", "seen": its revision}                    {"revision": …, "films": [as the PC says its own]}; seen already, how far one is
- *                                                           with « pictures » as long as some still come
+ *   {"do": "list"}                                          {"films": [as the PC says its own]}
  *   {"do": "start", "film": what the page asks of the PC}   {"success": …, "id": …, "error": …}
- *                                                           with « movedSites »: where its pictures are now
  *   {"do": "pause" | "resume" | "retry" | "cancel" | "remove", "id": …}
- *   {"do": "again", "id": …}                                from its start
- *   {"do": "describe", "id": …, "sheet": …}
- *   {"do": "clear", "account": … or none}                   those that are not here
- *   {"do": "space"}                                         {"freeBytes": …, "ready": [those that have their room now]}
  *   {"do": "move", "id": …, "position": "first" | "before" | "after", "target": …}
  *   {"do": "watches", "accounts": [those with no place left for a film]}
- *   {"do": "open", "id": …}                                 {"success": true, "url": from the root of the app's server}
  * </pre>
  */
 public final class FilmOrders {
@@ -28,12 +21,10 @@ public final class FilmOrders {
     public static final int MAX_BODY_BYTES = 256 * 1024;
 
     private final Supplier<FilmDownloads> films;
-    private final KeptFilms kept;
 
     /** @param films asked at the first order only: they are read from the storage. */
-    public FilmOrders(Supplier<FilmDownloads> films, KeptFilms kept) {
+    public FilmOrders(Supplier<FilmDownloads> films) {
         this.films = films;
-        this.kept = kept;
     }
 
     /** One order, one answer; never throws for what the page sent. */
@@ -50,16 +41,9 @@ public final class FilmOrders {
         long id = number(asked, "id");
         switch (order) {
             case "list":
-                return WebBackend.json(200, films.get().list(number(asked, "seen"), kept.place()));
-            case "space":
-                return WebBackend.json(200, films.get().space());
-            case "clear":
-                return WebBackend.json(200, films.get().clear(Json.optString(asked, "account")));
-            case "describe":
-                if (!(asked.get("sheet") instanceof Map)) return refused();
-                return WebBackend.json(200, films.get().describe(id, (Map<String, Object>) asked.get("sheet")));
-            case "again":
-                return WebBackend.json(200, films.get().again(id));
+                Map<String, Object> said = Json.object();
+                said.put("films", films.get().list());
+                return WebBackend.json(200, said);
             case "start":
                 if (!(asked.get("film") instanceof Map)) return refused();
                 return WebBackend.json(200, films.get().start((Map<String, Object>) asked.get("film")));
@@ -77,13 +61,6 @@ public final class FilmOrders {
                 String position = Json.optString(asked, "position");
                 if (position == null || !position.matches("first|before|after")) return refused();
                 return WebBackend.json(200, films.get().move(id, position, number(asked, "target")));
-            case "open":
-                String address = kept.addressOf(id);
-                Map<String, Object> found = Json.object();
-                found.put("success", address != null);
-                // The PC's own words, that the page knows.
-                found.put(address != null ? "url" : "error", address != null ? address : "File not found");
-                return WebBackend.json(200, found);
             case "watches":
                 if (!(asked.get("accounts") instanceof List)) return refused();
                 List<String> accounts = new ArrayList<>();

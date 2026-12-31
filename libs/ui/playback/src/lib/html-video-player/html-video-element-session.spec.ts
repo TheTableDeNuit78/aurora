@@ -90,9 +90,8 @@ describe('HtmlVideoElementSession', () => {
         // 3R-DIAG-SANS-CAUSE-F5 added `seeking` and `seeked`;
         // 3R-SAUT-BLOQUE-SANS-MESSAGE-F4 `waiting`, `progress`, `pause` and
         // `emptied` (html-video-element-session.stall.spec.ts);
-        // 3R-LECTURE-APRES-PAUSE-PREND-LA-PLACE-F1 `play` and `filmwanted`;
-        // BASCULE-AUTO-4 `loadstart`.
-        expect(removeEventListener).toHaveBeenCalledTimes(16);
+        // 3R-LECTURE-APRES-PAUSE-PREND-LA-PLACE-F1 `play` and `filmwanted`.
+        expect(removeEventListener).toHaveBeenCalledTimes(15);
     });
 
     // 3R-FILM-PETITE-FENETRE-REPART-PAS-SEUL-F1: Chromium lets a video in

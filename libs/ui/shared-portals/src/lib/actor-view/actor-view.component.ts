@@ -78,9 +78,6 @@ export interface ActorCard {
     progress: number | null;
 }
 
-/** What the sheet or the search that opens the page already shows of them. */
-export type ActorKnown = Pick<ActorProfile, 'name' | 'photoUrl'>;
-
 const POSTER_TONES = 6;
 
 /**
@@ -111,11 +108,6 @@ export class ActorViewComponent {
     private readonly place = this.places.back;
 
     readonly profile = input<ActorProfile | null>(null);
-    /**
-     * 5-ACTEUR-PAGE-VIDE-ATTEND-INTERNET-F6: drawn in the page's first
-     * picture, while TMDB is asked for the rest; without it, a spinner alone.
-     */
-    readonly known = input<ActorKnown | null>(null);
     readonly items = input<ActorViewItem[]>([]);
     readonly isLoading = input(false);
     /** The person did not come; the page asks again by itself */
@@ -163,20 +155,11 @@ export class ActorViewComponent {
         }
     );
 
-    /** The person, once TMDB's answer is there. */
-    readonly person = computed(() =>
-        this.isLoading() ? null : this.profile()
-    );
-    /** Whom the head draws: the photo and the name stay when it comes. */
-    readonly head = computed<ActorKnown | null>(
-        () => this.person() ?? this.known()
-    );
-
     /** « Devant la caméra depuis 2004 · 46 rôles · 2 réalisations » */
-    readonly career = computed(() => careerTexts(this.person()?.career));
+    readonly career = computed(() => careerTexts(this.profile()?.career));
     /** « Naissance : 12 mars 1979 », « 47 ans », « Lyon, France » */
     readonly facts = computed(() => {
-        const person = this.person();
+        const person = this.profile();
         return person ? factTexts(person, this.language(), new Date()) : [];
     });
 
@@ -310,7 +293,8 @@ export class ActorViewComponent {
 
     /** Its place is noted as it is left, and given back before it is painted. */
     private keepPlace(): void {
-        const waits = () => !this.person() || this.matchingVisible();
+        const waits = () =>
+            !this.profile() || this.isLoading() || this.matchingVisible();
         const stop = this.places.watch(() =>
             waits()
                 ? null

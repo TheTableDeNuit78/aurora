@@ -73,10 +73,6 @@ abstract class PhonePart {
     void onSmallWindow(boolean on) {
     }
 
-    /** The app has the keys, or something of Android's over it took them: the recent apps, its notifications. */
-    void onWindowFocus(boolean on) {
-    }
-
     /** Turned, resized or split: the page is never reloaded for it. */
     void onConfigurationChanged(Configuration configuration) {
     }
