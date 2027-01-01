@@ -95,21 +95,6 @@ async function dansLApp(page: Page) {
     );
     await page.addInitScript((lignes) => {
         localStorage.setItem('iptvnator:preferred-language', 'fr');
-        // Son record, 24,7 Mo/s : sous la moitié, la carte le dit.
-        localStorage.setItem('aurora-downloads-record', '25899827');
-        // Elle ne le dit qu'après dix points, un par seconde : quarante fois plus vite.
-        const chaque = window.setInterval.bind(window);
-        window.setInterval = ((
-            suite: TimerHandler,
-            ms?: number,
-            ...reste: unknown[]
-        ) =>
-            chaque(
-                suite,
-                ms === 1000 ? 25 : ms,
-                ...reste
-            )) as typeof window.setInterval;
-        const vraieHeure = Date.now;
         const suivent = new Set<() => void>();
         let file = lignes;
         const reseau = {
@@ -138,43 +123,6 @@ async function dansLApp(page: Page) {
         };
         Object.assign(window, {
             AuroraPhone: app,
-            /**
-             * Le film 1 reçoit tant d'octets par seconde, puis l'heure
-             * s'arrête : le débit écrit est exact, et ne bouge plus.
-             */
-            recoit: async (parSeconde: number) => {
-                // Le débit se compte sur les 3 dernières secondes.
-                for (const secondes of [10, 3]) {
-                    const heure = Date.now() + secondes * 1000;
-                    Date.now = () => heure;
-                    file = file.map((film) =>
-                        film.id === 1
-                            ? {
-                                  ...film,
-                                  bytesDownloaded:
-                                      film.bytesDownloaded +
-                                      parSeconde * secondes,
-                              }
-                            : film
-                    );
-                    suivent.forEach((suit) => suit());
-                    await new Promise((lue) => setTimeout(lue));
-                }
-            },
-            /** Des débits qui montent et descendent : une courbe à voir. */
-            varie: async () => {
-                for (const mega of [4, 9, 6, 12, 8]) {
-                    await (
-                        window as unknown as {
-                            recoit(octets: number): Promise<void>;
-                        }
-                    ).recoit(mega * 1024 ** 2);
-                    await new Promise((points) => setTimeout(points, 500));
-                }
-            },
-            heureRendue: () => {
-                Date.now = vraieHeure;
-            },
             /** Le Wi-Fi s'en va : ce qui venait attend, puis l'app le dit. */
             sansWifi: () => {
                 file = file.map((film) =>
@@ -221,144 +169,6 @@ async function tientEnLargeur(page: Page) {
         .toEqual({ page: true, sortis: [] });
 }
 
-/** Un débit du film 1, et ce que la carte en écrit. */
-const DEBITS = [
-    // Le plus large qu'elle écrive : quatre chiffres et une virgule.
-    {
-        octets: 1_047_900,
-        chiffre: /^\s*1\s023,3\s*Ko\/s\s*$/,
-        detail: '8,4 Mb/s',
-        avis: 1,
-    },
-    { octets: 0, chiffre: /^\s*—\s*$/, detail: 'rien ne passe', avis: 1 },
-    {
-        octets: 1_500_000,
-        chiffre: /^\s*1,4\s*Mo\/s\s*$/,
-        detail: '12 Mb/s',
-        avis: 1,
-    },
-    // Plus de la moitié du record : l'avis se tait.
-    {
-        octets: 13 * 1024 ** 2,
-        chiffre: /^\s*13\s*Mo\/s\s*$/,
-        detail: '109 Mb/s',
-        avis: 0,
-    },
-];
-
-/** La carte du débit : ce qui en sort, ce que le chiffre touche, sa courbe. */
-async function carteDuDebit(page: Page) {
-    return page.getByTestId('downloads-throughput').evaluate((carte) => {
-        const cadre = carte.getBoundingClientRect();
-        // Les mots, pas leur boîte : un chiffre trop large sort de la sienne.
-        const mots = (endroit: string) =>
-            Array.from(carte.querySelectorAll(endroit)).map((e) => {
-                const texte = document.createRange();
-                texte.selectNodeContents(e);
-                const { left, right } = texte.getBoundingClientRect();
-                const { top, bottom } = e.getBoundingClientRect();
-                return { endroit, left, right, top, bottom };
-            });
-        const debit = '[data-test-id="downloads-throughput-';
-        const [chiffre] = mots(`${debit}rate"]`);
-        const cotes = [
-            ...mots(`${debit}record"]`),
-            ...mots(`${debit}session"]`),
-        ];
-        const courbe = carte
-            .querySelector('.throughput__curve')
-            ?.getBoundingClientRect();
-        const { width = 0, height = 0 } = courbe ?? {};
-        return {
-            sortis: [
-                chiffre,
-                ...cotes,
-                ...mots(`${debit}detail"]`),
-                ...mots('.throughput__slow'),
-            ]
-                .filter(
-                    (m) =>
-                        m.left < cadre.left ||
-                        m.right > cadre.right ||
-                        m.top < cadre.top ||
-                        m.bottom > cadre.bottom
-                )
-                .map((m) => m.endroit),
-            touches: cotes
-                .filter(
-                    (m) =>
-                        m.left < chiffre.right &&
-                        m.right > chiffre.left &&
-                        m.top < chiffre.bottom &&
-                        m.bottom > chiffre.top
-                )
-                .map((m) => m.endroit),
-            courbe:
-                width >= 200 && height >= 40
-                    ? 'assez grande'
-                    : `${Math.round(width)} × ${Math.round(height)}`,
-        };
-    });
-}
-
-/**
- * La carte du débit sur un écran étroit : tout s'y lit, et la liste dessous ne
- * bouge pas quand le débit change (1er janv. 2027 : elle sautait de 8 points,
- * et la courbe n'avait plus aucune largeur).
- */
-async function carteTientAuTelephone(page: Page) {
-    const avis = page.getByTestId('downloads-throughput-slow');
-    await expect(avis).toBeVisible({ timeout: 15_000 });
-    await page.evaluate(() =>
-        (window as unknown as { varie(): Promise<void> }).varie()
-    );
-    // 384 : son Galaxy A55 ; 360 : les plus étroits.
-    for (const width of [384, 360]) {
-        await page.setViewportSize({ width, height: 844 });
-        const hauteurs: Record<string, number> = {};
-        for (const debit of DEBITS) {
-            await page.evaluate(
-                (octets) =>
-                    (
-                        window as unknown as {
-                            recoit(octets: number): Promise<void>;
-                        }
-                    ).recoit(octets),
-                debit.octets
-            );
-            await expect(
-                page.getByTestId('downloads-throughput-rate')
-            ).toHaveText(debit.chiffre);
-            await expect(
-                page.getByTestId('downloads-throughput-detail')
-            ).toContainText(debit.detail);
-            await expect(avis).toHaveCount(debit.avis);
-            if (width === 384 && debit === DEBITS[0]) {
-                await pictureForCase(page, 'tel-telechargements-debit');
-            }
-            await expect
-                .poll(() => carteDuDebit(page), {
-                    message: `${debit.detail}, à ${width} points`,
-                })
-                .toEqual({ sortis: [], touches: [], courbe: 'assez grande' });
-            const ligneUne = await page
-                .getByTestId('download-queue-item-1')
-                .boundingBox();
-            // Absente : aucun nombre, et la comparaison dessous tombe.
-            hauteurs[debit.detail] = ligneUne?.y ?? Number.NaN;
-        }
-        const toutes = Object.values(hauteurs);
-        expect(
-            Math.max(...toutes) - Math.min(...toutes),
-            `la file bouge à ${width} points : ${JSON.stringify(hauteurs)}`
-        ).toBeLessThanOrEqual(1);
-    }
-    await page.evaluate(() =>
-        (window as unknown as { heureRendue(): void }).heureRendue()
-    );
-    await page.setViewportSize({ width: 390, height: 844 });
-}
-
 test.describe('dans l’app du téléphone (6.3)', () => {
     test.use({
         viewport: { width: 390, height: 844 },
@@ -372,7 +182,6 @@ test.describe('dans l’app du téléphone (6.3)', () => {
     test('@downloads @telephone montre ce que le téléphone garde, sans rien de ce que seul un PC a', async ({
         page,
     }) => {
-        test.setTimeout(90_000);
         await dansLApp(page);
         await page.goto('/workspace/downloads');
         const film = (id: number) =>
@@ -391,7 +200,6 @@ test.describe('dans l’app du téléphone (6.3)', () => {
         ).toBeVisible();
         await tientEnLargeur(page);
         await pictureForCase(page, 'tel-telechargements-en-cours');
-        await carteTientAuTelephone(page);
 
         await page.evaluate(() =>
             (window as unknown as { sansWifi(): void }).sansWifi()

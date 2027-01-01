@@ -782,6 +782,16 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
             await expect(
                 page.locator('app-workspace-shell-context-sidebar')
             ).not.toHaveClass(/drawer-open/);
+            // La fenêtre n'a rien à faire défiler sous la boîte, qui ne le lui
+            // demande plus (dialog-size.ts).
+            await expect
+                .poll(() =>
+                    page.evaluate(
+                        () =>
+                            document.documentElement.scrollHeight - innerHeight
+                    )
+                )
+                .toBeLessThanOrEqual(0);
             // La barre du haut n'a plus de bouton vers la page.
             await expect(page.getByTestId('context-drawer-toggle')).toHaveCount(
                 0
@@ -810,17 +820,13 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
             await expect(dialogue).toHaveCount(0);
             expect(page.url()).toBe(adresse);
             // La page est « user-select: none » : une sélection peut s'y dire
-            // « None » et y être. « text » remis un instant, elle se montre.
-            const reste = await page.evaluate(() => {
-                const styles = [document.documentElement, document.body].map(
-                    (e) => e.style
-                );
-                styles.forEach((s) => (s.userSelect = 'text'));
-                const type = getSelection()?.type;
-                styles.forEach((s) => (s.userSelect = ''));
-                return type;
+            // « None » et y être. Choisir un texte permis, elle se montre.
+            await page.addStyleTag({
+                content: 'html, body { user-select: text !important }',
             });
-            expect(reste, 'rien du curseur de la boîte').toBe('None');
+            await expect
+                .poll(() => page.evaluate(() => getSelection()?.type))
+                .toBe('None');
             await page.getByTestId('bottom-tab-series').tap();
             await expect(page).toHaveURL(/\/series/);
         });
