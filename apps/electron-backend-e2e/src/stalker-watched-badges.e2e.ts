@@ -82,16 +82,20 @@ test('@electron @stalker @persistence the watched badge follows a favorite marke
         await expect(watched).toBeEnabled();
         await watched.click();
         await expect(watched).toHaveAttribute('aria-pressed', 'true');
-        const positions = await page.evaluate(
-            async (id) => window.electron.dbGetAllPlaybackPositions(id),
-            playlistId as string
-        );
-        const marked = positions.find(
-            (row) =>
-                row.contentType === 'vod' &&
-                row.positionSeconds >= (row.durationSeconds ?? Infinity)
-        );
-        expect(marked).toBeTruthy();
+        // « Watched » shows at the click, the base follows.
+        const readMarked = async () =>
+            (
+                await page.evaluate(
+                    (id) => window.electron.dbGetAllPlaybackPositions(id),
+                    playlistId as string
+                )
+            ).find(
+                (row) =>
+                    row.contentType === 'vod' &&
+                    row.positionSeconds >= (row.durationSeconds ?? Infinity)
+            );
+        await expect.poll(readMarked).toBeTruthy();
+        const marked = await readMarked();
         await page.getByTestId('workspace-header-back').click();
         await expect(card).toHaveCount(1);
         await expect(card.locator(BADGE)).toBeVisible();

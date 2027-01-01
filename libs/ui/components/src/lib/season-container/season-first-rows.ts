@@ -12,6 +12,7 @@ import {
     untracked,
 } from '@angular/core';
 import type { XtreamSerieEpisode } from '@iptvnator/shared/interfaces';
+import { WindowSize } from '../window-size/window-size';
 import type { EpisodeMetaState } from './episode-meta-state.util';
 import type { EpisodeViewMode } from './episode-view-mode';
 
@@ -73,7 +74,7 @@ export function createSeasonFirstRows(list: {
     const view = inject(DOCUMENT).defaultView;
     const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     const page = inject(ChangeDetectorRef);
-    const windowHeight = view?.innerHeight ?? 0;
+    const windowHeight = inject(WindowSize).innerHeight;
     const shown =
         !view || list.phone()
             ? Number.POSITIVE_INFINITY

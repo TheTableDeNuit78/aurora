@@ -12,6 +12,11 @@ import {
 } from './stalker-portal.fixture';
 import { filmsGardes, importFini } from './telephone-import.fixture';
 import {
+    dessinsFinis,
+    guetterLesDessins,
+    lecteurAndroid,
+} from './telephone-vitesse.fixture';
+import {
     addXtreamPortal,
     interceptXtreamRequests,
     MOCK_SERVER,
@@ -81,6 +86,7 @@ const LISTE = `app-grid-list, ${T('catalog-empty')}`;
 const PASTILLE = T('catalog-category-pill');
 const RESUME = '.details__description-toggle';
 const CHAINES = 'app-grid-list#live-channel-tiles mat-card';
+const GRILLE = 'app-grid-list:not(#live-channel-tiles) mat-card';
 
 /** Un tour. Films (142 catégories) ouvre sa boîte à cocher, le Direct (369) sa page des catégories ; la fiche, son résumé ; puis l'Accueil. */
 const XTREAM: Etape[] = [
@@ -554,6 +560,133 @@ async function unDefilement(
     );
 }
 
+/** Un film ouvert, mis en petit, et sa fiche quittée : le petit lecteur reste seul au-dessus de la liste des films. */
+async function filmEnPetit(page: Page): Promise<void> {
+    const vu = (etat: string) =>
+        expect(page.locator(`html[data-phone-film="${etat}"]`)).toHaveCount(1, {
+            timeout: 20_000,
+        });
+    await page.locator('app-grid-list mat-card').first().tap();
+    await page
+        .locator('[data-testid="vod-primary-action"]')
+        .tap({ timeout: 20_000 });
+    await vu('big');
+    // La barre du haut se cache 2,5 s après le dernier geste : un toucher sur l'image, loin du milieu, la ramène.
+    await expect(async () => {
+        if (await page.locator('.player-shell__phone-top--hidden').count()) {
+            const b = await page.locator('video').boundingBox();
+            if (b)
+                await page.touchscreen.tap(
+                    b.x + b.width / 2,
+                    b.y + b.height * 0.15
+                );
+        }
+        await page
+            .locator('[data-testid="inline-player-phone-back"]')
+            .tap({ timeout: 1_500 });
+    }).toPass({ timeout: 15_000 });
+    await vu('mini');
+    await page.goBack();
+    await expect(page.locator(TOUTES)).toBeVisible({ timeout: 20_000 });
+    await vu('mini');
+}
+
+/** Un vrai doigt (CDP) promène le petit lecteur, 90 places en 1,5 s, et le repose où il l'a pris. */
+async function unePromenade(page: Page): Promise<Resultat> {
+    const b = await page.locator('[data-testid="mini-player"]').boundingBox();
+    if (!b) return { erreur: 'pas de petit lecteur' };
+    await page.evaluate(() => {
+        const petit = document.querySelector(
+            '[data-testid="mini-player"]'
+        ) as HTMLElement;
+        const de = petit.getBoundingClientRect();
+        const images: { t: number; ms: number }[] = [];
+        let premier = 0;
+        let dernier = 0;
+        let suivi = 0;
+        let pris = false;
+        let vivant = true;
+        let avant: number | null = null;
+        const bouge = () => {
+            dernier = performance.now();
+            premier ||= dernier;
+        };
+        const perdu = () => (pris = true);
+        const options = { capture: true, passive: true };
+        addEventListener('pointermove', bouge, options);
+        addEventListener('pointercancel', perdu, options);
+        const tour = (t: number) => {
+            if (avant !== null) images.push({ t, ms: t - avant });
+            avant = t;
+            if (premier && !suivi) {
+                const a = petit.getBoundingClientRect();
+                if (a.left !== de.left || a.top !== de.top)
+                    suivi = performance.now() - premier;
+            }
+            if (vivant) requestAnimationFrame(tour);
+        };
+        requestAnimationFrame(tour);
+        Object.assign(window, {
+            __finirPromenade: () => {
+                vivant = false;
+                removeEventListener('pointermove', bouge, options);
+                removeEventListener('pointercancel', perdu, options);
+                const vues = images
+                    .filter(({ t }) => t >= premier && t <= dernier + 100)
+                    .map(({ ms }) => ms);
+                const racine = document.querySelector('app-root');
+                const r: Record<string, unknown> = {
+                    contenu: suivi ? Math.round(suivi) : null,
+                    pireImage: Math.round(Math.max(0, ...vues)),
+                    images: vues.length,
+                    manquees: vues.filter((ms) => ms > 25).length,
+                    duree: Math.round(dernier - premier),
+                };
+                if (pris) r['erreur'] = 'le navigateur a pris le doigt';
+                else if (!suivi)
+                    r['erreur'] = 'le petit lecteur n’a pas suivi le doigt';
+                else if (
+                    !racine ||
+                    getComputedStyle(racine).clipPath === 'none'
+                )
+                    r['erreur'] = 'la page n’a pas de trou pour le film';
+                return r;
+            },
+        });
+    });
+    const cdp = await liaison(page);
+    const doigt = (type: 'touchStart' | 'touchMove' | 'touchEnd', n?: number) =>
+        cdp.send('Input.dispatchTouchEvent', {
+            type,
+            touchPoints:
+                n === undefined
+                    ? []
+                    : [
+                          {
+                              // Son bord gauche, à mi-hauteur : aucun bouton là.
+                              x: b.x + 16 - 150 * zigzag(n, 30),
+                              y: b.y + b.height / 2 - 400 * zigzag(n, 90),
+                          },
+                      ],
+        });
+    await doigt('touchStart', 0);
+    for (let n = 1; n <= 90; n++) {
+        await pause(16);
+        await doigt('touchMove', n);
+    }
+    await pause(80);
+    await doigt('touchEnd');
+    await pause(500);
+    return page.evaluate(() =>
+        (
+            window as unknown as { __finirPromenade: () => Resultat }
+        ).__finirPromenade()
+    );
+}
+/** De 0 à 1, puis de 1 à 0, tous les `tour` pas. */
+const zigzag = (n: number, tour: number) =>
+    1 - Math.abs((2 * (n % tour)) / tour - 1);
+
 /** Les tests d'un même passage : chacun écrit ses lignes, et tombe à la fin s'il lui en manque une. */
 function carnet(n: number, mode: string) {
     const rates: string[] = [];
@@ -592,6 +725,16 @@ function carnet(n: number, mode: string) {
     };
 }
 
+/** Hors du temps : un toucher, jusqu'à ce que l'écran voulu soit là. */
+async function aller(page: Page, va: string, jusqua: string): Promise<void> {
+    await page.locator(va).first().tap({ timeout: 20_000 });
+    await page
+        .locator(jusqua)
+        .first()
+        .waitFor({ state: 'visible', timeout: 20_000 });
+    await pause(1200);
+}
+
 async function jouer(
     page: Page,
     etapes: Etape[],
@@ -600,19 +743,14 @@ async function jouer(
     for (const tour of [1, 2]) {
         for (const e of etapes) {
             if ('va' in e) {
-                const rate = await (async () => {
-                    await page.locator(e.va).first().tap({ timeout: 20_000 });
-                    await page
-                        .locator(e.jusqua)
-                        .first()
-                        .waitFor({ state: 'visible', timeout: 20_000 });
-                    return null;
-                })().catch(phrase);
+                const rate = await aller(page, e.va, e.jusqua).then(
+                    () => null,
+                    phrase
+                );
                 if (rate)
                     await c.noter(page, `aller ${e.va}`, null, tour, {
                         erreur: rate,
                     });
-                await pause(1200);
             } else if ('pret' in e) {
                 // Hors du temps : un bouton encore gris ne se mesure pas.
                 const rate = await expect(page.locator(e.pret))
@@ -651,18 +789,7 @@ async function jouer(
 // taper, ouvrir une chaîne. Un vrai doigt (CDP), posé 80 ms puis levé : ce que l'app prépare dès qu'il se pose compte.
 // ---------------------------------------------------------------------------
 import { writeFileSync } from 'node:fs';
-import {
-    CODE,
-    leCode,
-    lesPlaces,
-    lesRaisons,
-    lesSelecteurs,
-    PLACES,
-    RAISONS,
-    relever,
-    SELECTEURS,
-    type Evenement,
-} from './f5-tel-prix';
+import { profiler, tracer } from './f6-deux-trace';
 
 const MODE = process.env['SONDE_MODE'] ?? 'normal';
 const TOURS = Number(process.env['SONDE_TOURS'] ?? 3);
@@ -680,10 +807,11 @@ interface Quotidien {
     plein?: string;
     /** Rien à toucher : un mot est tapé dans `sur` (un autre à chaque tour). */
     tape?: true;
+    /** La combien de celles qui se voient (0 : la première). */
+    rang?: number;
     /** Pour s'y remettre après un raté, depuis l'Accueil : ce qu'on touche, dans l'ordre. */
     depuis?: string[];
 }
-const GRILLE = 'app-grid-list:not(#live-channel-tiles) mat-card';
 const TUILES = 'app-grid-list#live-channel-tiles mat-card';
 const TITRE =
     'app-content-hero .hero__content:not(.hero__content--skeleton) .details__title';
@@ -757,7 +885,7 @@ const CHAINE: Quotidien = {
 
 interface Guet {
     armer: (x: { vu: string; plein?: string }) => string | null;
-    ou: (sur: string) => { x: number; y: number } | null;
+    ou: (x: { sur: string; rang: number }) => { x: number; y: number } | null;
     taper: (x: { sur: string; texte: string }) => void;
     fin: () => Promise<Resultat>;
 }
@@ -767,10 +895,10 @@ const guetDe = (page: Page) => ({
             (x) => (window as unknown as { __f5: Guet }).__f5.armer(x),
             x
         ),
-    ou: (sur: string) =>
+    ou: (sur: string, rang = 0) =>
         page.evaluate(
-            (sur) => (window as unknown as { __f5: Guet }).__f5.ou(sur),
-            sur
+            (x) => (window as unknown as { __f5: Guet }).__f5.ou(x),
+            { sur, rang }
         ),
     taper: (x: { sur: string; texte: string }) =>
         page.evaluate(
@@ -847,7 +975,8 @@ function guetDansLaPage(trace: boolean): void {
     } as PerformanceObserverInit);
     let attendu: Promise<Record<string, unknown>> | null = null;
     (window as unknown as { __f5: unknown }).__f5 = {
-        ou(sur: string) {
+        ou({ sur, rang }: { sur: string; rang: number }) {
+            let reste = rang;
             for (const e of document.querySelectorAll(sur)) {
                 if (!vis(e)) continue;
                 const r = e.getBoundingClientRect();
@@ -855,8 +984,9 @@ function guetDansLaPage(trace: boolean): void {
                 const y = r.top + r.height / 2;
                 const dessus = document.elementFromPoint(x, y);
                 // Sous une barre, ou à moitié dehors : la suivante.
-                if (dessus && (e.contains(dessus) || dessus.contains(e)))
-                    return { x, y };
+                if (!dessus || !(e.contains(dessus) || dessus.contains(e)))
+                    continue;
+                if (reste-- <= 0) return { x, y };
             }
             return null;
         },
@@ -961,7 +1091,7 @@ async function unQuotidien(
     mot: string
 ): Promise<Resultat> {
     const guet = guetDe(page);
-    let ou = e.tape ? null : await guet.ou(e.sur);
+    let ou = e.tape ? null : await guet.ou(e.sur, e.rang);
     if (!e.tape && !ou) {
         // Films et Séries s'ouvrent sur leur vitrine : on descend d'abord jusqu'aux affiches, hors du temps.
         await page
@@ -969,7 +1099,7 @@ async function unQuotidien(
             .first()
             .evaluate((x) => x.scrollIntoView({ block: 'center' }));
         await pause(1500);
-        ou = await guet.ou(e.sur);
+        ou = await guet.ou(e.sur, e.rang);
     }
     if (!e.tape && !ou) return { erreur: `rien à toucher : ${e.sur}` };
     const refus = await guet.armer({ vu: e.vu, plein: e.plein });
@@ -991,130 +1121,140 @@ async function unQuotidien(
 }
 
 const DIRECT = T('bottom-tab-live');
-/** Ce qu'on rejoue en rond, d'où l'on part, et ce qui se dit. */
-const PROFILS: Record<
-    string,
-    { avant: string[]; suite: string[]; dits: string[] }
-> = {
-    films: {
-        avant: [],
-        suite: ['onglet-films', 'onglet-accueil'],
-        dits: ['onglet-films', 'onglet-accueil'],
-    },
-    direct: {
-        avant: [SERIES],
-        suite: ['onglet-direct', 'onglet-series'],
-        dits: ['onglet-direct', 'onglet-series'],
-    },
-    film: {
-        avant: [FILMS],
-        suite: ['fiche-film', 'fiche-film-retour'],
-        dits: ['fiche-film', 'fiche-film-retour'],
-    },
-    serie: {
-        avant: [SERIES],
-        suite: ['fiche-serie', 'fiche-serie-retour'],
-        dits: ['fiche-serie', 'fiche-serie-retour'],
-    },
-    recherche: {
-        avant: [],
-        suite: [
-            'recherche-ouvrir',
-            'recherche-taper',
-            'recherche-vers-accueil',
-        ],
-        dits: ['recherche-ouvrir', 'recherche-taper'],
-    },
-    chaine: {
-        avant: [DIRECT],
-        suite: ['chaine-ouvrir'],
-        dits: ['chaine-ouvrir'],
-    },
-};
+/** Combien de chaînes s'ouvrent dans la même page, chacune une autre tuile. */
+const FOIS = 3;
+/** « tour » : les onze gestes, trois fois, puis une chaîne ; « chaine » : les dessins d'avance finis, puis trois chaînes. */
+const SUJET = process.env['SONDE_SUJET'] ?? 'tour';
+/** Ce que la trace et le profil gardent après le doigt (ms). */
+const DUREE = 650;
 
-/** Où passe le temps : chaque geste joué deux fois pour rien, puis deux fois tracé (la 2e se dit), puis trois fois sous profil. */
-async function unProfil(page: Page, mots: string[]): Promise<void> {
-    const p = PROFILS[QUOI];
-    const suite = p.suite.map(
-        (nom) =>
-            [...TOUR, CHAINE].find((e) => e.nom === nom) as Quotidien
-    );
+/** Les dessins d'avance que l'app a finis avant qu'on quitte l'Accueil ; sans celui du film, la « 1re » chaîne ne dit rien. */
+let repetitions = '';
+
+/** Compte les boîtes des dessins d'avance (`data-rehearsal`) posées sur la page. */
+function compterLesRepetitions(): void {
+    const w = window as unknown as {
+        __dessins: string[];
+        __boite: number;
+    };
+    w.__dessins = [];
+    w.__boite = 0;
+    const dessin = (n: Node) =>
+        n instanceof HTMLElement && 'rehearsal' in n.dataset;
+    addEventListener('DOMContentLoaded', () => {
+        const vu = new MutationObserver((liste) => {
+            for (const { addedNodes, removedNodes, target } of liste) {
+                // La chaîne se pose à côté de `body` ; le film a sa taille à lui ; une page sinon.
+                for (const n of addedNodes)
+                    if (n instanceof HTMLElement && dessin(n))
+                        w.__dessins.push(
+                            target === document.documentElement
+                                ? 'chaîne'
+                                : n.style.width === '960px'
+                                  ? 'film'
+                                  : 'page'
+                        );
+                for (const n of [...addedNodes, ...removedNodes])
+                    if (dessin(n)) w.__boite = performance.now();
+            }
+        });
+        // Une boîte se pose dans `body`, ou à côté de lui.
+        for (const ou of [document.body, document.documentElement])
+            vu.observe(ou, { childList: true });
+    });
+}
+
+async function auDirect(page: Page): Promise<void> {
+    const finies = () =>
+        page.evaluate(() => {
+            const w = window as unknown as {
+                __dessins: string[];
+                __boite: number;
+            };
+            // Finis : le lecteur d'un film dessiné, et plus de boîte depuis huit secondes (l'app attend un moment calme cinq secondes au plus).
+            return document.querySelector('[data-rehearsal]') ||
+                !w.__dessins.includes('film') ||
+                performance.now() - w.__boite < 8000
+                ? ''
+                : w.__dessins.join('+');
+        });
+    for (let i = 0; i < 40 && !(await finies()); i++) await pause(1000);
+    repetitions = (await finies()) || 'pas finis';
+    await page.locator(DIRECT).tap({ timeout: 20_000 });
+    await pause(3000);
+}
+
+/** Arrêter la chaîne, hors du temps : ‹ (le petit lecteur), le toucher (ses boutons), ✕ ; puis un repos. */
+async function fermer(page: Page): Promise<void> {
+    await page
+        .locator('[data-testid="live-player-phone-back"]')
+        .evaluate((e) => (e as HTMLElement).click());
+    const mini = page.locator('[data-testid="mini-player"]');
+    await expect(mini).toBeVisible({ timeout: 20_000 });
+    const croix = page.locator('[data-testid="mini-close"]');
+    await expect(async () => {
+        // ✕ touché, le petit lecteur peut partir avant que le clic le dise.
+        if (!(await mini.count())) return;
+        if (!(await croix.isVisible())) await mini.click({ timeout: 3000 });
+        await croix.click({ timeout: 3000 });
+    }).toPass({ timeout: 25_000 });
+    await expect(page.locator('.video-player')).toHaveCount(0, {
+        timeout: 20_000,
+    });
+    await pause(1500);
+}
+
+/** Où passe le temps de la 1re chaîne, puis de la 2e, sous le même outil et dans la même page. */
+async function uneEtDeux(page: Page): Promise<void> {
     const lignes: Record<string, string[]> = {};
     const rates: string[] = [];
-    let coups = 0;
-    const jouer = async (e: Quotidien) => {
+    const jouer = async (rang: number): Promise<Resultat> => {
         const r: Resultat = await unQuotidien(
             page,
-            e,
-            mots[coups++ % mots.length]
+            { ...CHAINE, rang },
+            ''
         ).catch((x) => ({ erreur: phrase(x) }));
-        if (r.erreur) {
-            rates.push(`${e.nom} : ${r.erreur} ; ${await ouEnEst(page)}`);
-            await page
-                .screenshot({ path: join(SORTIE, `${e.nom}-${coups}.png`) })
-                .catch(() => undefined);
-        }
+        if (r.erreur)
+            rates.push(
+                `chaîne ${rang + 1} : ${r.erreur} ; ${await ouEnEst(page)}`
+            );
         await pause(900);
         return r;
     };
-    const dire = (e: Quotidien, ...l: string[]) => {
-        if (p.dits.includes(e.nom)) (lignes[e.nom] ??= []).push(...l);
-    };
     try {
-        for (const sur of p.avant) {
-            await page.locator(sur).first().tap({ timeout: 20_000 });
-            await pause(3000);
-        }
+        await auDirect(page);
         const cdp = await liaison(page);
-        const DUREE = 650;
-        const une = suite.length === 1;
-        // V3 : la toute première ouverture de la page, avant tout le reste, puis la suivante.
-        if (QUOI === 'films') {
-            await page.reload();
-            await expect(page.locator('.rails-page')).toBeVisible({
-                timeout: 60_000,
-            });
-            await pause(6000);
-            await ralentir(page);
-        }
-        for (const quand of ['1re fois', '2e fois'])
-            for (const e of suite) {
-                let lu: Resultat = {};
-                const tour = await relever(cdp, CODE, 3000, async () => {
-                    lu = await jouer(e);
-                });
-                dire(e, ...leCode(quand, tour, Number(lu['contenu'] ?? 0)));
-            }
-        if (!une)
-            for (let tour = 1; tour <= 2; tour++)
-                for (const e of suite) {
-                    const r = await jouer(e);
-                    dire(
-                        e,
-                        `tour ${tour} : contenu ${r['contenu']}, complet ${r['complet']}, trou ${r['trou']}, reponse ${r['reponse']}`
-                    );
-                }
-        // Une trace par question : les sélecteurs (trois passages), les raisons, ce que contient une mise en page.
-        const releves = async (familles: string[], tours: number) => {
-            const lus = new Map<string, Evenement[][]>();
-            for (let tour = 1; tour <= tours; tour++)
-                for (const e of suite)
-                    lus.set(e.nom, [
-                        ...(lus.get(e.nom) ?? []),
-                        await relever(cdp, familles, DUREE, () => jouer(e)),
-                    ]);
-            return lus;
-        };
-        const selecteurs = await releves(SELECTEURS, 3);
-        const raisons = await releves(RAISONS, 1);
-        const places = await releves(PLACES, 1);
-        for (const e of suite)
-            dire(
-                e,
-                ...lesSelecteurs(e.nom, selecteurs.get(e.nom) ?? []),
-                ...lesRaisons(e.nom, raisons.get(e.nom)?.[0] ?? []).slice(0, 65),
-                ...lesPlaces(e.nom, places.get(e.nom)?.[0] ?? []).slice(0, 60)
+        for (const rang of [0, 1]) {
+            const nom = `chaine-${rang + 1}`;
+            let r: Resultat = {};
+            const geste = async () => {
+                r = await jouer(rang);
+            };
+            if (OUTIL === 'trace') {
+                const t = await tracer(cdp, DUREE, 1, geste);
+                lignes[nom] = [
+                    `=== TRACE : ${t.compte}`,
+                    ...t.sommes,
+                    ...t.trous.slice(0, 18),
+                    '--- au fil du temps',
+                    ...t.lignes.slice(0, 45),
+                ];
+            } else
+                lignes[nom] = await profiler(
+                    cdp,
+                    nom,
+                    DUREE,
+                    1,
+                    BATI,
+                    geste,
+                    async () => undefined
+                );
+            lignes[nom].unshift(
+                `${OUTIL} : ${repetitions} dessins d'avance finis ; contenu ${r['contenu']}, trou ${r['trou']}, reponse ${r['reponse']}`
             );
+            if (rates.length) break;
+            await fermer(page);
+        }
     } finally {
         writeFileSync(join(SORTIE, 'lignes.json'), JSON.stringify(lignes));
     }
@@ -1132,6 +1272,7 @@ test.use({
 test.beforeEach(async ({ page }) => {
     mkdirSync(SORTIE, { recursive: true });
     await page.addInitScript(guetDansLaPage, QUOI !== '');
+    await page.addInitScript(compterLesRepetitions);
     await page.route(/^https:\/\//, (route) =>
         /picsum\.photos/.test(route.request().url())
             ? route.fulfill({ contentType: 'image/svg+xml', body: IMAGE })
@@ -1141,7 +1282,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 if (!SONDE || !SORTIE)
-    test.skip('une mesure : f5-tel-quotidien.e2e.ts la lance', () => undefined);
+    test.skip('une mesure : f6-deux-<sorte>.e2e.ts la lance', () => undefined);
 else
     test('les gestes de tous les jours', async ({ page, request }) => {
         test.setTimeout(600_000);
@@ -1181,7 +1322,7 @@ else
         await pause(6000);
         await ralentir(page);
 
-        if (QUOI) return unProfil(page, mots);
+        if (QUOI) return uneEtDeux(page);
         const rates: string[] = [];
         const temps: Record<string, unknown>[] = [];
         let perdu = false;
@@ -1191,7 +1332,7 @@ else
             if (Date.now() - debut > 420_000) return;
             const r: Resultat = await (async () => {
                 if (perdu) await remettre(page, e);
-                return unQuotidien(page, e, mots[tour - 1]);
+                return unQuotidien(page, e, mots[tour - 1] ?? '');
             })().catch((x) => ({ erreur: phrase(x) }));
             perdu = !!r.erreur;
             temps.push({
@@ -1199,6 +1340,7 @@ else
                 geste: e.nom,
                 tour,
                 mode: MODE,
+                repetitions,
                 ...(r.erreur ? { la: await ouEnEst(page) } : {}),
             });
             if (r.erreur) {
@@ -1209,11 +1351,27 @@ else
             }
             await pause(1200);
         };
-        for (let tour = 1; tour <= TOURS; tour++)
-            for (const e of TOUR) await faire(e, tour);
-        // La chaîne part du Direct : on s'y met comme après un raté.
-        perdu = true;
-        await faire(CHAINE, 1);
+        if (SUJET === 'chaine') {
+            await auDirect(page);
+            for (let tour = 1; tour <= FOIS; tour++) {
+                await faire(
+                    {
+                        ...CHAINE,
+                        nom: tour === 1 ? 'chaine-prete' : 'chaine-suivante',
+                        rang: tour - 1,
+                    },
+                    tour
+                );
+                if (perdu) break;
+                await fermer(page);
+            }
+        } else {
+            for (let tour = 1; tour <= TOURS; tour++)
+                for (const e of TOUR) await faire(e, tour);
+            // La chaîne part du Direct : on s'y met comme après un raté.
+            perdu = true;
+            await faire(CHAINE, 1);
+        }
         const boucle = await vitesse(page);
         await ralentir(page, 1);
         const libre = await vitesse(page);

@@ -6,7 +6,7 @@ import {
     linkedSignal,
     type Signal,
 } from '@angular/core';
-import { afterTheImage } from '@iptvnator/ui/components';
+import { afterTheImage, WindowSize } from '@iptvnator/ui/components';
 
 /** The least from one row's top to the next (`_episode-row.scss`): 8 px, its still, 8 px, its line. */
 export const EPISODE_ROW_STEP = 80;
@@ -46,7 +46,8 @@ export function episodeRowsNearPlaying<T extends EpisodeRow>(
     // The TV shell draws them all, as before.
     const whole =
         !view || document.documentElement.classList.contains('tv-shell');
-    const height = whole ? Infinity : tallest(view.innerHeight);
+    const { innerHeight } = inject(WindowSize);
+    const height = whole ? Infinity : tallest(innerHeight);
     /** The rows a list left at its top shows. */
     const fit = Math.ceil(height / EPISODE_ROW_STEP);
     /** The rows seen on each side of the one the list is centred on. */

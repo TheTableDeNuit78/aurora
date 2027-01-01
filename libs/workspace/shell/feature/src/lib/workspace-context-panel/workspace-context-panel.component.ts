@@ -66,6 +66,12 @@ import { formatLocalizedNumber } from '../workspace-shell/services/helpers/works
 
 /** The loading screen's counts, the phone's category page says them too. */
 const PHONE_COUNT_KEY = 'WORKSPACE.SHELL.AURORA_LOADING';
+/** What each section's categories hold. */
+const PHONE_COUNTED: Readonly<Record<string, string>> = {
+    live: 'COUNT_CHANNELS',
+    vod: 'COUNT_MOVIES',
+    series: 'COUNT_SERIES',
+};
 
 type WorkspaceProvider = 'xtreams' | 'stalker' | 'playlists';
 
@@ -504,14 +510,7 @@ export class WorkspaceContextPanelComponent {
                 (sum, pill) => sum + (counts.get(Number(pill.id)) ?? 0),
                 0
             );
-            line.push(
-                words(
-                    this.section() === 'series'
-                        ? 'COUNT_SERIES'
-                        : 'COUNT_MOVIES',
-                    total
-                )
-            );
+            line.push(words(PHONE_COUNTED[this.section()], total));
         }
         return line.join(' · ');
     });

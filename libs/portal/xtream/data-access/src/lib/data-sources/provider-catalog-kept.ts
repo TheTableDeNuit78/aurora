@@ -47,7 +47,10 @@ import {
 } from './provider-replaced-titles';
 import type { XtreamCachedContentItem } from './pwa-cached-content';
 import type { PwaCatalogLists, PwaCatalogStore } from './pwa-catalog-cache';
-import { normalizePwaCatalogContent } from './pwa-content-metadata';
+import {
+    lightPwaCatalogContent,
+    slimProviderRows,
+} from './pwa-content-metadata';
 import type { PwaXtreamDataSource } from './pwa-xtream-data-source';
 import {
     XTREAM_CONTENT_TYPES,
@@ -67,11 +70,12 @@ export { UNTOUCHED_MS } from './provider-catalog-quiet';
  * behind, as often as he chose (`provider-catalog-due`), as the PC does with
  * its own.
  *
- * Whole and as the provider gave them: « Show French content only » is
- * applied when they are read (`provider-catalog-language`), so the box may
- * change. Beside the PC's catalogs, in the same database — the app's copy
- * leaves it out, too big and downloaded again (`phone-copy.ts`) — but under
- * keys of their own: whoever reads the PC's never meets these.
+ * Every title, in every language, less what no screen reads of a list
+ * (`slimProviderRows`): « Show French content only » is applied when they are
+ * read (`provider-catalog-language`), so the box may change. Beside the PC's
+ * catalogs, in the same database — the app's copy leaves it out, too big and
+ * downloaded again (`phone-copy.ts`) — but under keys of their own: whoever
+ * reads the PC's never meets these.
  *
  * In parts: 107,249 films read back in one block hold the page for 523 ms on
  * the PC, 15 ms at worst in parts of 1,000 (192 ms in all; writing, 2 ms
@@ -272,8 +276,10 @@ export function askProviderLists(
             categoryTypeOf(type),
             quiet
         );
-        const rows: readonly XtreamCachedContentItem[] =
-            await owner.apiService.getStreams(asked, type, quiet);
+        const rows = slimProviderRows(
+            await owner.apiService.getStreams(asked, type, quiet),
+            type
+        );
         const followed = followings.get(owner)?.lists.get(key);
         if (
             rows.length > 0 &&
@@ -310,7 +316,7 @@ export function askProviderLists(
         if (followed) followed.savedAt = Date.now();
         void keepInTheBase(owner, playlistId, type);
         lookForMovedPictures(owner, store, playlistId);
-        const items = normalizePwaCatalogContent(rows, type);
+        const items = lightPwaCatalogContent(rows, type);
         // Left by the session meanwhile: its next opening reads them.
         if (owner.contentCache.has(`${playlistId}-${type}-content`))
             owner.applyAuroraCatalog(playlistId, type, { categories, items });
@@ -460,7 +466,7 @@ export async function keepProviderLists(
         credentials,
         type,
         categories,
-        rows
+        slimProviderRows(rows, type)
     );
     if (taken) follow(owner, store, { playlistId, type, savedAt: Date.now() });
 }

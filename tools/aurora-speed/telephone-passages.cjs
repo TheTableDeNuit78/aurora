@@ -3,7 +3,7 @@
 //   node telephone-passages.cjs <raw dir> <out dir> <passes>   → <out dir>/telephone-normal and telephone-reduit, passage-N.json
 // Exit: 0 written; 1 a gesture failed, is missing or has no time, or the processor was no longer slowed down: said, nothing written.
 // The witness is the slowed loop itself, in ms: none of the app's code runs in it, so it only tells how loaded the machine was.
-// A gesture done once (joining the PC, the finger) is given to both rounds: the judge and the ceilings read the second one.
+// A gesture done once (joining the PC, the finger, the first channel) is given to both rounds: the judge and the ceilings read the second one.
 // Its test: node --test tools/aurora-speed/telephone-passages.test.cjs
 'use strict';
 const fs = require('node:fs');
@@ -23,6 +23,8 @@ const TWO_ROUNDS = [
     'fiche-resume-replier',
     'films-ouvrir-app-rouverte',
     'recherche-coller-app-rouverte',
+    'films-mini-glisser',
+    'accueil-mini-glisser',
     'direct-categories-ouvrir',
     'direct-categories-fermer',
     'direct-defiler',
@@ -46,15 +48,20 @@ const ONE_ROUND = [
     'pc-code-refuse',
     'pc-connexion-dite',
     'pc-relie',
+    'fiche-serie-ouvrir',
+    'fiche-serie-rouvrir',
+    'chaine-ouvrir',
     'frein-compte',
     'frein-app-rouverte',
+    'frein-petit-lecteur',
+    'frein-ouvrir',
     'frein-tiroir',
     'frein-pc',
     'frein-copies',
 ];
 /** What each kind of gesture must have measured, besides `contenu`. */
 const ALSO = [
-    [/-(defiler|remonter)$/, ['pireImage']],
+    [/-(defiler|remonter|glisser)$/, ['pireImage']],
     [/-categories-(ouvrir|fermer)$|^tiroir-/, ['pose']],
     [/^pc-relie$/, ['demande']],
 ];

@@ -5,7 +5,7 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
 import { MockComponent, MockPipe } from 'ng-mocks';
 import { SettingsStore } from '@iptvnator/services';
-import { PicturesKept } from '@iptvnator/ui/components';
+import { PicturesKept, WindowSize } from '@iptvnator/ui/components';
 import { drawnIcon, iconDrawing } from '@iptvnator/ui/icons/testing';
 import { formatGridRating, resolveGridRating } from './grid-card-rating';
 import { GridListComponent } from './grid-list.component';
@@ -90,6 +90,18 @@ describe('GridListComponent', () => {
         fixture.componentRef.setInput('isLoading', false);
         fixture.detectChanges();
         expect(ghosts()).toBe(0);
+
+        // Nor did it ask for the window's size, which a phone lays the whole
+        // page out to tell: the first to ask is told the size of now.
+        const { innerHeight } = window;
+        Object.assign(window, { innerHeight: innerHeight + 1 });
+        try {
+            expect(TestBed.inject(WindowSize).innerHeight).toBe(
+                innerHeight + 1
+            );
+        } finally {
+            Object.assign(window, { innerHeight });
+        }
     });
 
     // C514 A (Hugo, 11 Dec 2026): IPTVnator's hidden "open on double-click"

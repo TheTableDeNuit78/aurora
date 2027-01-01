@@ -549,6 +549,28 @@
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
+            "nom": "Téléphone, Films, déplacer le petit lecteur, la plus longue image",
+            "ligne": 13,
+            "ecran": "films-mini-glisser",
+            "tour": 2,
+            "mesure": "pireImage",
+            "coutMax": 36,
+            "reduitMax": 37,
+            "mesure_du": "9b98c920f9, 2027-01-01 08:31 : normal 33 (17–150), sans animations 17 (17–33)",
+            "raison": "posé à la mesure de GitHub plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; avant la correction : normal 133 (117–133), sans animations 150 (117–150)"
+        },
+        {
+            "nom": "Téléphone, Accueil, déplacer le petit lecteur, la plus longue image",
+            "ligne": 13,
+            "ecran": "accueil-mini-glisser",
+            "tour": 2,
+            "mesure": "pireImage",
+            "coutMax": 20,
+            "reduitMax": 37,
+            "mesure_du": "9b98c920f9, 2027-01-01 08:31 : normal 17 (17–67), sans animations 17 (17–17)",
+            "raison": "posé à la mesure de GitHub plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; avant la correction : normal 100 (100–100), sans animations 117 (100–133)"
+        },
+        {
             "nom": "Téléphone, se relier au PC, « Ton PC » à l’écran, l’app repart",
             "ligne": 7,
             "ecran": "pc-relie",
@@ -568,6 +590,28 @@
             "coutMax": 203,
             "reduitMax": 1589,
             "mesure_du": "45d5be14c9, 2027-01-01 03:05 : normal 1536 (1529–1732), sans animations 1362 (1166–1508)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Téléphone, la Recherche, l’app juste rouverte, la 1re fois",
+            "ligne": 11,
+            "ecran": "recherche-coller-app-rouverte",
+            "tour": 1,
+            "mesure": "contenu",
+            "coutMax": 223,
+            "reduitMax": 1826,
+            "mesure_du": "8ef92e2599, 2027-01-01 10:21 : normal 1756 (1446–1812), sans animations 1565 (1438–1659)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Téléphone, la Recherche, l’app juste rouverte",
+            "ligne": 11,
+            "ecran": "recherche-coller-app-rouverte",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 95,
+            "reduitMax": 1658,
+            "mesure_du": "8ef92e2599, 2027-01-01 10:21 : normal 1496 (1454–1499), sans animations 1421 (1407–1428)",
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         }
     ]
