@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/kept-tab-pages.ts b/apps/web/src/app/kept-tab-pages.ts
+index 3a39909d6..6537dc9e0 100644
+--- a/apps/web/src/app/kept-tab-pages.ts
++++ b/apps/web/src/app/kept-tab-pages.ts
+@@ -68,7 +68,7 @@ export class KeptTabPages {
+         const kept = route.routeConfig
+             ? this.pages.get(route.routeConfig)
+             : undefined;
+-        return kept?.path === routePath(route) ? kept.handle : null;
++        return kept ? kept.handle : null;
+     }
+ 
+     /** The router puts it back: told before it is in the page again. */

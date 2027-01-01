@@ -6,7 +6,10 @@ import {
 } from '@angular/core';
 import { Route, UrlMatcher } from '@angular/router';
 import { XtreamSheetPrefetch } from '@iptvnator/portal/xtream/data-access';
-import { WORKSPACE_KEEP_SCROLL_ON_BACK } from '@iptvnator/shared/interfaces';
+import {
+    KEPT_TAB,
+    WORKSPACE_KEEP_SCROLL_ON_BACK,
+} from '@iptvnator/shared/interfaces';
 import { firstValueFrom, isObservable } from 'rxjs';
 import { provideXtreamCatalogFacade } from './xtream-catalog-facade.service';
 import { provideXtreamWorkspaceRouteSession } from './xtream-workspace-route-session.service';
@@ -221,10 +224,13 @@ export function createXtreamRoutes(): Route[] {
                 },
                 {
                     path: '',
+                    // On a phone, kept with its tabs' pages (`KeptTabPages`).
+                    data: { [KEPT_TAB]: true },
                     loadComponent: loadXtreamContentGateComponent,
                     children: [
                         {
                             matcher: matchLiveRoute,
+                            data: { [KEPT_TAB]: true },
                             loadComponent: loadLiveStreamLayoutComponent,
                         },
                         {
@@ -233,6 +239,7 @@ export function createXtreamRoutes(): Route[] {
                             children: [
                                 {
                                     matcher: matchCatalogListRoute,
+                                    data: { [KEPT_TAB]: true },
                                     loadComponent:
                                         loadCategoryContentViewComponent,
                                 },
@@ -248,6 +255,7 @@ export function createXtreamRoutes(): Route[] {
                             children: [
                                 {
                                     matcher: matchCatalogListRoute,
+                                    data: { [KEPT_TAB]: true },
                                     loadComponent:
                                         loadCategoryContentViewComponent,
                                 },

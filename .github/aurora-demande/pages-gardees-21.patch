@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts
+index be9d8b3ca..6d322d856 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts
+@@ -283,7 +283,7 @@ export function injectLiveTileEpg(): LiveTileEpg {
+     // finished one is replaced from what was heard last, however old, and
+     // refetched once. When nothing has come after it, its tile is emptied.
+     const collect = (): EpgRefreshContribution | null => {
+-        if (aside) return null;
++        
+         const now = clockMs();
+         dropProgramsLongOver(now);
+         const account = playlist();

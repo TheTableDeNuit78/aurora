@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/live-page/live-catalog-showcase.ts b/libs/portal/shared/ui/src/lib/live-page/live-catalog-showcase.ts
+index 966606938..eadc6daa3 100644
+--- a/libs/portal/shared/ui/src/lib/live-page/live-catalog-showcase.ts
++++ b/libs/portal/shared/ui/src/lib/live-page/live-catalog-showcase.ts
+@@ -49,7 +49,7 @@ export function createLiveCatalogShowcase(page: {
+         const observer = new ResizeObserver(() => {
+             // Kept out of the document, it has no height: the frame is then
+             // another page's.
+-            if (lead.isConnected) layout.measureLead(lead.offsetHeight);
++            layout.measureLead(lead.offsetHeight);
+         });
+         observer.observe(lead);
+         onCleanup(() => observer.disconnect());

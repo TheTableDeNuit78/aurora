@@ -32,7 +32,9 @@ export function createCatalogPhoneRefinements(
     catalog: Pick<
         PortalCatalogFacade<unknown, unknown, unknown>,
         'playlist' | 'refinements' | 'restoreRefinements'
-    >
+    >,
+    /** The page is kept out of the document: the entry is another page's. */
+    aside: () => boolean = () => false
 ): { listOpened(): void } {
     const { refinements } = catalog;
     if (!phoneApp() || !refinements) return { listOpened: () => undefined };
@@ -56,7 +58,7 @@ export function createCatalogPhoneRefinements(
     inject(Router)
         .events.pipe(takeUntilDestroyed())
         .subscribe((event) => {
-            if (opened && event instanceof NavigationEnd) keep();
+            if (opened && !aside() && event instanceof NavigationEnd) keep();
         });
 
     return {

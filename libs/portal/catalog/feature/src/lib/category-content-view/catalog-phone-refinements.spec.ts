@@ -40,14 +40,18 @@ describe('createCatalogPhoneRefinements', () => {
         );
     const inEntry = () => history.state.auroraPlace?.refinements;
     const build = (
-        own: { refinements?: typeof refinements } = { refinements }
+        own: { refinements?: typeof refinements } = { refinements },
+        aside?: () => boolean
     ) =>
         TestBed.runInInjectionContext(() =>
-            createCatalogPhoneRefinements({
-                playlist,
-                restoreRefinements,
-                ...own,
-            })
+            createCatalogPhoneRefinements(
+                {
+                    playlist,
+                    restoreRefinements,
+                    ...own,
+                },
+                aside
+            )
         );
     const open = (page = build()) => {
         page.listOpened();
@@ -84,6 +88,23 @@ describe('createCatalogPhoneRefinements', () => {
 
         entry();
         events.next(new NavigationEnd(5, '/vod/8', '/vod/8'));
+        expect(inEntry()).toEqual(NARROWED);
+    });
+
+    // 5-TEL-ONGLETS-LENTS-F5: the page is kept out of the document.
+    it('writes nothing in the entry of the page that took its place, and its own again once back', () => {
+        let aside = false;
+        open(build(undefined, () => aside));
+        refinements.set(NARROWED);
+        TestBed.tick();
+
+        aside = true;
+        entry();
+        events.next(new NavigationEnd(5, '/series', '/series'));
+        expect(inEntry()).toBeUndefined();
+
+        aside = false;
+        events.next(new NavigationEnd(6, '/vod', '/vod'));
         expect(inEntry()).toEqual(NARROWED);
     });
 

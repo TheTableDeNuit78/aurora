@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/kept-tab-pages.ts b/apps/web/src/app/kept-tab-pages.ts
+index 3a39909d6..ac7ef009d 100644
+--- a/apps/web/src/app/kept-tab-pages.ts
++++ b/apps/web/src/app/kept-tab-pages.ts
+@@ -43,7 +43,7 @@ export class KeptTabPages {
+      */
+     keeps(route: ActivatedRouteSnapshot): boolean {
+         if (!route.routeConfig?.data?.[KEPT_TAB]) return false;
+-        if (this.onPhone()) return true;
++        if (this.onPhone() || this.pages.size >= 0) return true;
+         this.clear();
+         return false;
+     }

@@ -19,6 +19,9 @@ import {
 // path (app.config.ts), and the index would bring the whole library there
 // (+63,227 bytes measured, 8 Dec 2026; the startup bytes ratchet).
 import { SheetUnderBarService } from '@iptvnator/portal/shared/util/sheet-under-bar';
+import { KeptTabPages } from './kept-tab-pages';
+import { onPhone } from './on-phone';
+import { routePath } from './route-path';
 // Types only: the app loads the player's library lazily (`main.ts`), so
 // the mini connects itself (`connectMiniPlayer`) once a player exists.
 import type {
@@ -72,20 +75,7 @@ interface ParkedSheet {
     readonly handle: DetachedRouteHandle;
 }
 
-/** `/xtreams/1/vod/5`: a snapshot's path, segments decoded, no matrix. */
-export function routePath(route: ActivatedRouteSnapshot): string {
-    const segments: string[] = [];
-    for (const step of route.pathFromRoot) {
-        for (const segment of step.url) {
-            if (segment.path) {
-                segments.push(segment.path);
-            }
-        }
-    }
-    return '/' + segments.join('/');
-}
-
-/** The same for `Router.url`: no query, fragment nor matrix parameters. */
+/** {@link routePath} for `Router.url`: no query, fragment nor matrix parameters. */
 export function urlPath(url: string): string {
     const bare = url.split('?')[0].split('#')[0];
     const segments = bare
@@ -113,6 +103,9 @@ export function urlPath(url: string): string {
  * leaves the host view's « attached to a ViewContainer » flag up (only
  * `destroy()` lowers it), so `attachView` throws 902 at once. The sheet aside
  * is checked after each render instead (`afterEveryRender`), public API only.
+ *
+ * On a phone, the tabs' pages are kept too, still (`KeptTabPages`): the small
+ * player's page comes first, always.
  */
 @Injectable()
 export class MiniPlayerRouteReuseStrategy
@@ -124,15 +117,32 @@ export class MiniPlayerRouteReuseStrategy
     private readonly injector = inject(Injector);
     private parked: ParkedSheet | null = null;
     private keepAlive: AfterRenderRef | null = null;
+    private readonly tabs = new KeptTabPages(onPhone);
 
     constructor() {
         super();
-        inject(DestroyRef).onDestroy(() => this.destroyParked());
+        // Nobody looks at the phone's app any more: its memory goes back to
+        // Android (`SpareMemory.java`), the pages kept aside first.
+        const onApp = (event: Event) => {
+            if ((event as CustomEvent).detail?.order === 'memory') {
+                this.tabs.clear();
+            }
+        };
+        window.addEventListener('aurora:app', onApp);
+        inject(DestroyRef).onDestroy(() => {
+            window.removeEventListener('aurora:app', onApp);
+            this.destroyParked();
+            this.tabs.clear();
+        });
     }
 
     /** Called by the mini-player service (root) when it is created. */
     connectMiniPlayer(mini: MiniPlayerService): void {
         this.mini = mini;
+    }
+
+    override shouldDetach(route: ActivatedRouteSnapshot): boolean {
+        return this.isMiniSheet(route) || this.tabs.keeps(route);
     }
 
     /**
@@ -141,7 +151,7 @@ export class MiniPlayerRouteReuseStrategy
      * the mini first (a category of the same page never comes here: the
      * route is reused, `shouldReuseRoute`).
      */
-    override shouldDetach(route: ActivatedRouteSnapshot): boolean {
+    private isMiniSheet(route: ActivatedRouteSnapshot): boolean {
         if (!route.component || route.children.length !== 0) {
             return false;
         }
@@ -163,13 +173,19 @@ export class MiniPlayerRouteReuseStrategy
         handle: DetachedRouteHandle | null
     ): void {
         if (handle === null) {
-            if (this.parked && routePath(route) === this.parked.path) {
+            if (this.isParked(route)) {
                 this.consume();
+            } else {
+                this.tabs.taken(route);
             }
             return;
         }
-        if (!this.shouldDetach(route)) {
-            destroyDetachedRouteHandle(handle);
+        if (!this.isMiniSheet(route)) {
+            if (this.tabs.keeps(route)) {
+                this.tabs.store(route, handle);
+            } else {
+                destroyDetachedRouteHandle(handle);
+            }
             return;
         }
         this.destroyParked();
@@ -184,19 +200,23 @@ export class MiniPlayerRouteReuseStrategy
     }
 
     override shouldAttach(route: ActivatedRouteSnapshot): boolean {
-        return (
-            !!this.parked &&
-            route.children.length === 0 &&
-            routePath(route) === this.parked.path
-        );
+        return this.retrieve(route) !== null;
     }
 
     override retrieve(
         route: ActivatedRouteSnapshot
     ): DetachedRouteHandle | null {
-        return this.shouldAttach(route) && this.parked
+        return this.isParked(route) && this.parked
             ? this.parked.handle
-            : null;
+            : this.tabs.find(route);
+    }
+
+    private isParked(route: ActivatedRouteSnapshot): boolean {
+        return (
+            !!this.parked &&
+            route.children.length === 0 &&
+            routePath(route) === this.parked.path
+        );
     }
 
     /**
@@ -236,9 +256,12 @@ export class MiniPlayerRouteReuseStrategy
         return super.shouldReuseRoute(future, curr);
     }
 
-    /** Lets the router's injector cleanup spare the sheet aside. */
+    /** Lets the router's injector cleanup spare the pages aside. */
     retrieveStoredRouteHandles(): DetachedRouteHandle[] {
-        return this.parked ? [this.parked.handle] : [];
+        return [
+            ...(this.parked ? [this.parked.handle] : []),
+            ...this.tabs.handles(),
+        ];
     }
 
     /** The router took the sheet back: home again once it is drawn. */

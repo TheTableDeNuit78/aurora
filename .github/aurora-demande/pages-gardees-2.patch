@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/kept-tab-pages.ts b/apps/web/src/app/kept-tab-pages.ts
+index 3a39909d6..8275746a2 100644
+--- a/apps/web/src/app/kept-tab-pages.ts
++++ b/apps/web/src/app/kept-tab-pages.ts
+@@ -52,7 +52,7 @@ export class KeptTabPages {
+         const config = route.routeConfig;
+         const path = routePath(route);
+         const page = pageOf(handle);
+-        if (!config || page.mayStayAside?.() === false) {
++        if (!config) {
+             this.dropUnder(path);
+             destroyDetachedRouteHandle(handle);
+             return;

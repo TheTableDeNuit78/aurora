@@ -202,7 +202,9 @@ try {
             window.syntheticPlayed = detail.playing.length;
         });
         window.syntheticLeft = false;
+        window.syntheticSpared = 0;
         window.addEventListener('aurora:app', ({ detail: { order } }) => {
+            if (order === 'memory') window.syntheticSpared++;
             if (order === 'leave' || order === 'back')
                 window.syntheticLeft = order === 'leave';
         });
@@ -351,6 +353,10 @@ try {
         (now) => now < windowed + 15,
         `Under the small window, what is not used is given back (${windowed} MB before).`,
         60
+    );
+    assert.ok(
+        await page.evaluate(() => window.syntheticSpared > 0),
+        'The page must be told, to let go of the screens it keeps aside.'
     );
     await moves('It must go on playing once the memory is given back.');
     assert.equal((await read()).cuts, cuts, 'It must not be cut meanwhile.');

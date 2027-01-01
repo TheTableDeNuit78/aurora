@@ -1212,6 +1212,54 @@ describe('GridListComponent, the rows near the screen', () => {
         });
     });
 
+    // 5-TEL-ONGLETS-LENTS-F5: the grid of a page kept aside returns by itself
+    // to its old place, after its page has said where it opens.
+    it('stands where its page puts it as it comes back, not where it was left', async () => {
+        await openKnown(movies(300, 90_000));
+        await scrollTo(OFFSET + 3000);
+        const place = host.parentElement;
+        const away = (out: boolean) => {
+            layout.hidden = out;
+            if (out) host.remove();
+            else place?.append(host);
+            // The browser forgets it, and tells no scroll.
+            host.scrollTop = 0;
+        };
+
+        away(true);
+        FakeResizeObserver.resized();
+        away(false);
+        FakeResizeObserver.resized();
+        expect(host.scrollTop).toBe(OFFSET + 3000);
+
+        // A title put back at its place (Films), the list moved since.
+        const grid = fixture.componentInstance;
+        await scrollTo(OFFSET + 6000);
+        const title = grid.topTitle.anchor();
+        await scrollTo(OFFSET + 3000);
+        away(true);
+        FakeResizeObserver.resized();
+        away(false);
+        expect(title && grid.topTitle.restore(title)).toBe(true);
+        FakeResizeObserver.resized();
+        expect(host.scrollTop).toBe(OFFSET + 6000);
+
+        // The top: asked for by its page's list (Films), or by its tab (Direct).
+        for (const open of [
+            () => grid.restoreScrollPosition(0),
+            () => grid.openAtTop(),
+        ]) {
+            await scrollTo(OFFSET + 3000);
+            away(true);
+            FakeResizeObserver.resized();
+            away(false);
+            open();
+            FakeResizeObserver.resized();
+            await render();
+            expect(host.scrollTop).toBe(0);
+        }
+    });
+
     it('does nothing more once destroyed', async () => {
         await open(movies(300, 23_000));
         const { componentInstance } = fixture;

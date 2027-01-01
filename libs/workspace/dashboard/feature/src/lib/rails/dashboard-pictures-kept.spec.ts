@@ -117,7 +117,9 @@ describe('PicturesKept', () => {
 
 describe('the home page keeps its pictures once he leaves it', () => {
     /** The home page made in the test module's injector: gone with it. */
-    function homePage(host: HTMLElement | null): void {
+    function homePage(
+        host: HTMLElement | null
+    ): WorkspaceDashboardRailsComponent {
         TestBed.resetTestingModule();
         TestBed.configureTestingModule({
             providers: [
@@ -154,6 +156,7 @@ describe('the home page keeps its pictures once he leaves it', () => {
                         playlists: signal([]),
                         reloadGlobalRecentItems: jest.fn(),
                         reloadGlobalFavorites: jest.fn(),
+                        reloadPlaybackPositions: jest.fn(),
                     },
                 },
                 {
@@ -162,10 +165,25 @@ describe('the home page keeps its pictures once he leaves it', () => {
                 },
             ],
         });
-        TestBed.runInInjectionContext(
+        return TestBed.runInInjectionContext(
             () => new WorkspaceDashboardRailsComponent()
         );
     }
+
+    // 5-TEL-ONGLETS-LENTS-F5: a phone keeps the page itself (`KeptTabPages`).
+    it('kept whole and back, asks again what was watched, how far, and the favorites', () => {
+        const home = homePage(null);
+        const data = TestBed.inject(DashboardDataService);
+        const asked = [
+            data.reloadGlobalRecentItems,
+            data.reloadGlobalFavorites,
+            data.reloadPlaybackPositions,
+        ].map((ask) => ask as unknown as jest.Mock);
+        asked.forEach((ask) => ask.mockClear());
+
+        home.routeBack();
+        expect(asked.map((ask) => ask.mock.calls.length)).toEqual([1, 1, 1]);
+    });
 
     it('keeps a poster it drew, as an image of its own, after the page is gone', () => {
         const host = document.createElement('div');

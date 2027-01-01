@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/mini-player-route-reuse.ts b/apps/web/src/app/mini-player-route-reuse.ts
+index 0d084546a..d5e805dc8 100644
+--- a/apps/web/src/app/mini-player-route-reuse.ts
++++ b/apps/web/src/app/mini-player-route-reuse.ts
+@@ -180,7 +180,7 @@ export class MiniPlayerRouteReuseStrategy
+             }
+             return;
+         }
+-        if (!this.isMiniSheet(route)) {
++        if (!this.isMiniSheet(route) || this.tabs.keeps(route)) {
+             if (this.tabs.keeps(route)) {
+                 this.tabs.store(route, handle);
+             } else {

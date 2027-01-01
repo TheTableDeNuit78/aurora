@@ -8,6 +8,7 @@ import {
     untracked,
 } from '@angular/core';
 import {
+    type KeptTabPage,
     normalizeDashboardRailOrder,
     normalizeDashboardRailsSettings,
     phoneApp,
@@ -151,7 +152,7 @@ export const CLEAR_RECENT_UNDO_MS = 10_000;
         provideWorkspaceSheetPrefetch(),
     ],
 })
-export class WorkspaceDashboardRailsComponent {
+export class WorkspaceDashboardRailsComponent implements KeptTabPage {
     readonly data = inject(DashboardDataService);
     /** One facade for both live-EPG sources: uploaded XMLTV and the portal. */
     readonly liveEpg = inject(DashboardLiveEpgPresenter);
@@ -464,8 +465,7 @@ export class WorkspaceDashboardRailsComponent {
         // Re-entering the dashboard should pick up any DB-backed recent/favorite
         // changes made while viewing details, including newly backfilled
         // backdrops that do not change recency ordering.
-        void this.data.reloadGlobalRecentItems();
-        void this.data.reloadGlobalFavorites();
+        this.readHistory();
 
         // Its pictures stay loaded once he leaves: back here, they draw in
         // the first frame (3R-ACCUEIL-SERIES-LENTEUR-HORS-VITRINE-F2).
@@ -502,6 +502,20 @@ export class WorkspaceDashboardRailsComponent {
             trendingService: this.trendingService,
             recommendationsService: this.recommendationsService,
         });
+    }
+
+    /**
+     * 5-TEL-ONGLETS-LENTS-F5: a phone keeps this page as it is left
+     * (`KeptTabPages`); back on it, what a page made anew asks.
+     */
+    routeBack(): void {
+        this.readHistory();
+        void this.data.reloadPlaybackPositions();
+    }
+
+    private readHistory(): void {
+        void this.data.reloadGlobalRecentItems();
+        void this.data.reloadGlobalFavorites();
     }
 
     onAddPlaylist(type?: WorkspacePlaylistType): void {

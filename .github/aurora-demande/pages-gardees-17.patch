@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-rotation-clock.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-rotation-clock.ts
+index 4da9b45c6..9da0fb35d 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-rotation-clock.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-rotation-clock.ts
+@@ -42,7 +42,7 @@ export class HeroRotationClock {
+      * else the time spent elsewhere would end it at once.
+      */
+     follow(fill: object): void {
+-        if (this.fill && this.fill !== fill) this.restart(false);
++        
+         this.fill = fill;
+     }
+ 

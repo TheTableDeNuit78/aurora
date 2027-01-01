@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts b/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts
+index 6531a8c48..73254e64e 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts
+@@ -510,7 +510,6 @@ export class WorkspaceDashboardRailsComponent implements KeptTabPage {
+      */
+     routeBack(): void {
+         this.readHistory();
+-        void this.data.reloadPlaybackPositions();
+     }
+ 
+     private readHistory(): void {

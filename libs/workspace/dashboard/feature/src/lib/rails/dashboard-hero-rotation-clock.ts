@@ -19,6 +19,8 @@ export class HeroRotationClock {
     private startedAt: number;
     private pausedAt: number | null = null;
     private pausedTotal = 0;
+    /** The fill of the title on screen, as last seen running. */
+    private fill: object | null = null;
 
     constructor(private readonly now: () => number) {
         this.startedAt = now();
@@ -30,6 +32,18 @@ export class HeroRotationClock {
         this.startedAt = time;
         this.pausedTotal = 0;
         this.pausedAt = paused ? time : null;
+        this.fill = null;
+    }
+
+    /**
+     * The fill running now. Another one for the same title: its page was kept
+     * out of the document and is back (5-TEL-ONGLETS-LENTS-F5), where the
+     * browser starts its animations anew. The title's time starts with it,
+     * else the time spent elsewhere would end it at once.
+     */
+    follow(fill: object): void {
+        if (this.fill && this.fill !== fill) this.restart(false);
+        this.fill = fill;
     }
 
     setPaused(paused: boolean): void {

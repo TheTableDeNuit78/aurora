@@ -46,17 +46,38 @@ export function createLiveCatalogShowcase(page: {
             return;
         }
         // On the shell in the same frame, not at the next detection.
-        const observer = new ResizeObserver(() =>
-            layout.measureLead(lead.offsetHeight)
-        );
+        const observer = new ResizeObserver(() => {
+            // Kept out of the document, it has no height: the frame is then
+            // another page's.
+            if (lead.isConnected) layout.measureLead(lead.offsetHeight);
+        });
         observer.observe(lead);
         onCleanup(() => observer.disconnect());
     });
-    inject(DestroyRef).onDestroy(() => {
-        layout.active.set(false);
-        layout.fixedLead.set(false);
+    // Kept for its way back (`KeptTabPages`), the page gives the shell's frame
+    // up as one that goes, and takes it again as it returns. Gone meanwhile, it
+    // touches nothing: the frame is another page's by then.
+    let aside: { readonly leadHeight: number } | null = null;
+    const giveUp = () => {
+        tell(false);
         layout.leadHeight.set(0);
+    };
+    inject(DestroyRef).onDestroy(() => {
+        if (!aside) giveUp();
     });
 
-    return { mode };
+    return {
+        mode,
+        /** 5-TEL-ONGLETS-LENTS-F5: kept, out of the document. */
+        leaveFrame(): void {
+            aside = { leadHeight: untracked(layout.leadHeight) };
+            giveUp();
+        },
+        /** Back in the document. */
+        takeFrame(): void {
+            tell(untracked(mode));
+            layout.leadHeight.set(aside?.leadHeight ?? 0);
+            aside = null;
+        },
+    };
 }

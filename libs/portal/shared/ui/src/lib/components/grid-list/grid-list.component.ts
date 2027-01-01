@@ -156,7 +156,8 @@ export class GridListComponent {
      */
     readonly topTitle = createGridTopTitleKeeper(
         this.host,
-        () => this.gridWindow
+        () => this.gridWindow,
+        () => this.detour.comeBackAt(this.host.scrollTop)
     );
     /** The card's picture, and what broke (C160 b: its TMDB twin). */
     protected readonly artwork = new GridPosterArtwork(inject(PosterTwins));
@@ -490,18 +491,27 @@ export class GridListComponent {
         Array.from({ length: 18 }, (_, index) => index)
     );
 
+    private readonly detour: ReturnType<typeof keepScrollThroughDetour>;
+
     constructor() {
         // Back on this screen, its posters draw in the first frame.
         keepPictures(() => this.type() || 'cards');
         // The phone's channels, come back to beside the mini.
-        keepScrollThroughDetour(this.host);
+        this.detour = keepScrollThroughDetour(this.host);
         onTileAboutToOpen(this.host, this.gridWindow, this.tileAboutToOpen);
     }
 
     restoreScrollPosition(top: number): void {
+        // Its page just back in the document, it would return to its old place.
+        this.detour.comeBackAt(top);
         this.gridWindow.prepare(top);
         this.host.scrollTo({ top });
         this.gridWindow.synchronize();
+    }
+
+    /** Its page is back from aside: at its top, not where it was left. */
+    openAtTop(): void {
+        this.detour.comeBackAt(0);
     }
 
     /** The card focus came back to, whole in the view (`grid-top-title.ts`). */

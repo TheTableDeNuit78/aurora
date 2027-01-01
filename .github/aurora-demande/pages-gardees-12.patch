@@ -1,0 +1,13 @@
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.ts b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.ts
+index bc8dc197d..6f0d210db 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.ts
+@@ -427,7 +427,7 @@ export class CategoryContentViewComponent
+         // At its first check, as a page made anew: now, the store is still on
+         // the section the reader comes from.
+         this.routeCategory.update((category) => category && { ...category });
+-        this.oldPlace = this.listPlace.reopen();
++        
+         this.hasAttemptedScrollRestore = false;
+         this.backs.update((count) => count + 1);
+     }

@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/app.routes.ts b/apps/web/src/app/app.routes.ts
+index e10a74303..d96645efb 100644
+--- a/apps/web/src/app/app.routes.ts
++++ b/apps/web/src/app/app.routes.ts
+@@ -127,7 +127,7 @@ export const routes: Routes = [
+                 // itself is kept (`KeptTabPages`).
+                 data: {
+                     [WORKSPACE_KEEP_SCROLL_ON_BACK]: true,
+-                    [KEPT_TAB]: true,
++                    
+                 },
+                 loadComponent: () =>
+                     import('@iptvnator/workspace/dashboard/feature').then(

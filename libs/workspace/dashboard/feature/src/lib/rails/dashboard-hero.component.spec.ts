@@ -275,6 +275,28 @@ describe('DashboardHeroComponent', () => {
         expect(activeTitle()).toBe('First');
     });
 
+    // 5-TEL-ONGLETS-LENTS-F5: a phone keeps the page out of the document and
+    // puts it back; the browser then starts the fill anew, from nothing.
+    it('leaves the title its whole time when its page comes back from aside', () => {
+        render();
+        fakeActiveFill(0);
+        keepClock();
+
+        now = 60_000;
+        const fill = fakeActiveFill(0);
+        keepClock();
+        expect(fill.currentTime).toBe(0);
+        expect(activeTitle()).toBe('First');
+
+        // By the clock again, from there.
+        now = 63_000;
+        keepClock();
+        expect(fill.currentTime).toBe(3000);
+        now = 66_000;
+        keepClock();
+        expect(activeTitle()).toBe('Second');
+    });
+
     // The second cause, measured on 18 Nov 2026 at 00:16: no frame drawn for
     // 1.3 s, the fill stood still and the title lasted 7.2 s.
     it('moves a fill that fell behind the clock, and ends the title on time', () => {
