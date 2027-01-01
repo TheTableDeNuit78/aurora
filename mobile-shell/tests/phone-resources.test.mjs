@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { homeFiles, playerFiles } from '../scripts/ready-player-code.mjs';
 
 const MAIN = fileURLToPath(
     new URL('../android/app/src/main/', import.meta.url)
@@ -221,4 +222,58 @@ test('the page says where it keeps the time’s room, and the app leaves it ther
     assert.match(screen, /int top = pageHears && pageTop \? kept\.top : 0;/);
     assert.match(screen, /setPadding\(kept\.left, kept\.top - top,/);
     assert.match(screen, /Insets\.of\(0, top, 0, /);
+});
+
+// 5-TEL-OUVRIR-CHAINE-LENT-F5: the first channel waited for the player's code to be prepared.
+test('the player’s code is prepared as it arrives, never what the home page waits for', () => {
+    const index = '<script src="main-A1.js" type="module"></script>';
+    const page = {
+        'main-A1.js':
+            'import"./shared.js";var r=[()=>import(`./frame.js`).then(r=>r.WorkspaceShellComponent),' +
+            '()=>import(`./home.js`).then(n=>n.t).then(r=>r.WorkspaceDashboardRailsComponent),' +
+            '()=>import(`./live.js`).then(r=>r.LivePage)]',
+        'shared.js': 'export{}',
+        'frame.js':
+            'import{a}from"./tiles.js";var x=()=>import(`./live.js`).then(t=>t.Dialog)',
+        'home.js': 'import"./rails.js"',
+        'rails.js': 'import"./shared.js"',
+        'tiles.js': 'var a="#live-channel-tiles"',
+        'live.js': 'import"./player.js";var b="live-channel-tiles"',
+        'player.js': 'var c="live-player-phone-back",d="hlsManifestParsed"',
+    };
+    const marked = (changed) =>
+        playerFiles(new Map(Object.entries({ ...page, ...changed })), index);
+    assert.deepEqual(
+        [...homeFiles(new Map(Object.entries(page)), index)].sort(),
+        [
+            'frame.js',
+            'home.js',
+            'main-A1.js',
+            'rails.js',
+            'shared.js',
+            'tiles.js',
+        ]
+    );
+    assert.deepEqual(marked({}), ['live.js', 'player.js']);
+    assert.throws(
+        () => marked({ 'rails.js': 'import"./player.js"' }),
+        /the home page now waits for live-player-phone-back/
+    );
+    assert.throws(
+        () => marked({ 'player.js': 'var c="live-player-phone-back"' }),
+        /no script holds hlsManifestParsed/
+    );
+    assert.throws(
+        () => marked({ 'main-A1.js': 'import`./frame.js`' }),
+        /no script opens WorkspaceShellComponent/
+    );
+    // In the app once its page is there, as the last step.
+    const script = readFileSync(
+        new URL('../scripts/bundle-pwa.sh', import.meta.url),
+        'utf8'
+    );
+    assert.match(
+        script,
+        /cp -R "\$SRC"[\s\S]*\nnode "\$HERE\/ready-player-code\.mjs" "\$DEST"\n/
+    );
 });

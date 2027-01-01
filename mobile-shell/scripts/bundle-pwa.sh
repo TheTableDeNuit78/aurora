@@ -27,4 +27,6 @@ asked="$(grep -rhoE --include='*.js' --include='*.css' --include='*.html' --incl
 for icon in "$DEST"/assets/icons/*; do
   grep -qxF "assets/icons/$(basename "$icon")" <<<"$asked" || rm -f "$icon"
 done
+# The first channel opened never waits for the player's code to be prepared.
+node "$HERE/ready-player-code.mjs" "$DEST"
 echo "PWA bundled into $DEST ($(du -sh "$DEST" | cut -f1), $(find "$DEST" -type f | wc -l) files)"

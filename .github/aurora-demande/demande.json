@@ -1,0 +1,75 @@
+{
+ "source": "5e24c7067edc93fc82c582021ac03dcf7cf392d6",
+ "lots": [
+  "commit",
+  "telephone-passages.test.cjs",
+  "e2e.json"
+ ],
+ "base": "3144949293441cd4de8c91bebd9f2a67b4235aec",
+ "copie": null,
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/f6-deux-reduit4.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f6-deux-reduit4b.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [],
+   "machine": 2
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f6-deux-normal4.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [],
+   "machine": 3
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f6-deux-normal4b.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [],
+   "machine": 4
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f6-deux-reduit2.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [],
+   "machine": 5
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f6-deux-reduit2b.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [],
+   "machine": 6
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f6-deux-normal2.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [],
+   "machine": 7
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f6-deux-normal2b.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [],
+   "machine": 8
+  }
+ ],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "tools/aurora-speed/telephone-passages.test.cjs"
+  ],
+  "fausses": [],
+  "formes": []
+ }
+}

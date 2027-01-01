@@ -1,4 +1,28 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { ModuleKind, ScriptTarget, transpileModule } from 'typescript';
 import { createDevLogger } from './dev-logger.util';
+
+/**
+ * The file as a production build leaves it: Angular's builder writes `false` for
+ * the bare name `ngDevMode`, and nobody sets it on `globalThis`.
+ */
+function builtForProduction(): typeof import('./dev-logger.util') {
+    const source = readFileSync(join(__dirname, 'dev-logger.util.ts'), 'utf8');
+    const { outputText } = transpileModule(source, {
+        compilerOptions: {
+            module: ModuleKind.CommonJS,
+            target: ScriptTarget.ES2022,
+        },
+    });
+    const built = { exports: {} as typeof import('./dev-logger.util') };
+    new Function('ngDevMode', 'require', 'exports', outputText)(
+        false,
+        require,
+        built.exports
+    );
+    return built.exports;
+}
 
 describe('createDevLogger', () => {
     const globalWithNgDevMode = globalThis as typeof globalThis & {
@@ -35,9 +59,8 @@ describe('createDevLogger', () => {
         });
     });
 
-    it('suppresses debug output in Angular production mode', () => {
-        globalWithNgDevMode.ngDevMode = false;
-        const debug = createDevLogger('Scope');
+    it('suppresses debug output once built for production', () => {
+        const debug = builtForProduction().createDevLogger('Scope');
 
         debug('message');
 

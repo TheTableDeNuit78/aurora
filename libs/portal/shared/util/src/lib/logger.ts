@@ -12,12 +12,15 @@ export interface Logger {
     error: (...args: unknown[]) => void;
 }
 
-function isProductionBuild(): boolean {
-    const globalWithNgDevMode = globalThis as typeof globalThis & {
-        ngDevMode?: boolean;
-    };
+/**
+ * Angular's own flag. A production build writes `false` for this bare name and
+ * sets nothing on `globalThis`: read there, it left every log below on in the
+ * shipped app, each portal answer masked and written for nobody.
+ */
+declare const ngDevMode: unknown;
 
-    return globalWithNgDevMode.ngDevMode === false;
+function isProductionBuild(): boolean {
+    return typeof ngDevMode !== 'undefined' && !ngDevMode;
 }
 
 export function createLogger(scope: string): Logger {

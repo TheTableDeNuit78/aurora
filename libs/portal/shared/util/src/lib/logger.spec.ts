@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { ModuleKind, ScriptTarget, transpileModule } from 'typescript';
 import {
     createPortalDebugErrorEvent,
     createPortalDebugRequestContext,
@@ -5,6 +8,27 @@ import {
     logPortalDebugEvent,
     logPortalDebugRequest,
 } from './logger';
+
+/**
+ * The file as a production build leaves it: Angular's builder writes `false` for
+ * the bare name `ngDevMode`, and nobody sets it on `globalThis`.
+ */
+function builtForProduction(): typeof import('./logger') {
+    const source = readFileSync(join(__dirname, 'logger.ts'), 'utf8');
+    const { outputText } = transpileModule(source, {
+        compilerOptions: {
+            module: ModuleKind.CommonJS,
+            target: ScriptTarget.ES2022,
+        },
+    });
+    const built = { exports: {} as typeof import('./logger') };
+    new Function('ngDevMode', 'require', 'exports', outputText)(
+        false,
+        require,
+        built.exports
+    );
+    return built.exports;
+}
 
 describe('portal debug logger', () => {
     const globalWithNgDevMode = globalThis as typeof globalThis & {
@@ -27,23 +51,34 @@ describe('portal debug logger', () => {
         jest.restoreAllMocks();
     });
 
-    it('does not log when production is enabled', () => {
-        globalWithNgDevMode.ngDevMode = false;
+    it('logs neither a portal nor a debug line once built for production', () => {
+        const debug = jest.spyOn(console, 'debug').mockImplementation();
+        const info = jest.spyOn(console, 'info').mockImplementation();
+        const warn = jest.spyOn(console, 'warn').mockImplementation();
+        const built = builtForProduction();
 
-        const context = createPortalDebugRequestContext({
+        const logger = built.createLogger('Scope');
+        logger.debug('message');
+        logger.info('message');
+        logger.warn('kept');
+
+        const context = built.createPortalDebugRequestContext({
             provider: 'xtream',
             operation: 'get_account_info',
             transport: 'pwa-http',
             request: { url: '/xtream' },
         });
 
-        logPortalDebugRequest(context);
-        logPortalDebugEvent(
-            createPortalDebugSuccessEvent(context, { ok: true })
+        built.logPortalDebugRequest(context);
+        built.logPortalDebugEvent(
+            built.createPortalDebugSuccessEvent(context, { ok: true })
         );
 
         expect(console.groupCollapsed).not.toHaveBeenCalled();
         expect(console.log).not.toHaveBeenCalled();
+        expect(debug).not.toHaveBeenCalled();
+        expect(info).not.toHaveBeenCalled();
+        expect(warn).toHaveBeenCalledWith('[Scope]', 'kept');
     });
 
     it('includes request id and duration in success events', () => {

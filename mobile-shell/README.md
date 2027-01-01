@@ -250,7 +250,8 @@ Un second processus (`android:process`) relancerait `ShellApp`, donc un second s
   chaîne, qui décode l'image et le son, et chaque saut à son heure (`Skips.java`, essayé dans `backend`), gardé
   d'une ouverture à l'autre (appui long sur l'icône d'Aurora) ; `android/decoders` : le décodeur des sons qu'un téléphone n'a pas.
 - `devserver` : le même serveur en Node et un faux fournisseur ; `tests` : les essais ; `tools`, `scripts` : ce qui
-  fabrique les listes d'essai, et copie la page dans l'app.
+  fabrique les listes d'essai, et copie la page dans l'app, le code du lecteur marqué pour que Chrome le prépare d'avance
+  (`scripts/ready-player-code.mjs`).
 
 ## Fabriquer et essayer
 
