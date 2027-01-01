@@ -1,11 +1,11 @@
 {
- "source": "36989c8e3644722f17b2211dfc5b8e01a516e059",
+ "source": "92c2e5d13d546575cd3b22f22404f66a131ceab2",
  "lots": [
   "commit",
   "telephone-passages.test.cjs",
   "e2e.json"
  ],
- "base": "afbf8eaf34ab2929408f329412044a4b6780ce0e",
+ "base": "a15b05f15d54fc0f1862efe967cf0cdd45e33c9a",
  "copie": null,
  "verts": [
   {
@@ -22,14 +22,14 @@
    "machine": 2
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f6-tel-remede-normal3.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f6-tel-remede-reduit.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "images": [],
    "machine": 3
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f6-tel-remede-normal4.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f6-tel-remede-reduit2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "images": [],

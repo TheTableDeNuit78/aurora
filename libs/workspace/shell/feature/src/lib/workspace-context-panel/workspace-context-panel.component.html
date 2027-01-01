@@ -19,17 +19,14 @@
             <h2 [class.visually-hidden]="showcase() && !phone()">
                 {{ title() | translate }}
             </h2>
-            @if (
-                showcase() &&
-                phone() &&
-                isXtreamCategories() &&
-                !isXtreamCategoryLoading()
-            ) {
+            <!-- Empty while the categories load: coming with them, its line
+                 would push the field and the list down. -->
+            @if (showcase() && phone() && isXtreamCategories()) {
                 <p
                     class="context-count"
                     data-test-id="context-category-page-count"
                 >
-                    {{ showcaseCountLine() }}
+                    {{ isXtreamCategoryLoading() ? '' : showcaseCountLine() }}
                 </p>
             }
             <!-- The old column's filter, always open (films.md § 2.4); the

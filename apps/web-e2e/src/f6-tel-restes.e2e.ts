@@ -958,32 +958,55 @@ else
             if ('defile' in e) temps[temps.length - 1]['lente'] = await plusLongue(page);
         };
 
-        const cycles = async (debut: string, combien: number) => {
-            const paire = XTREAM.filter((e) => nomDe(e).startsWith(debut));
-            if (paire.length !== 2) throw new Error(`les gestes de ${debut} ont changé`);
-            for (let i = 0; i < combien; i++)
-                for (const e of paire) await jouerUn(e);
-        };
-        // Le doigt, une fois, pas compté ; puis dix fois.
-        await page.locator(TOUTES).tap();
-        const lus = page.locator(`${BOITE} .category-item`);
-        await expect(lus.first()).toBeVisible();
-        await expect(lus).toHaveCount(CATEGORIES.vod);
-        await page.locator(`${BOITE} button[mat-button]`).tap();
-        await expect(page.locator(BOITE)).toHaveCount(0);
-        await pause(700);
-        await cycles('films-boite-', 10);
+        await noter('1 avant la boîte');
+        const boite = XTREAM.filter((e) => nomDe(e).startsWith('films-boite-'));
+        if (boite.length !== 2) throw new Error('les gestes de la boîte ont changé');
+        if (AVEC) {
+            // Le doigt, une fois, comme la mesure ; puis son tour.
+            await page.locator(TOUTES).tap();
+            const lus = page.locator(`${BOITE} .category-item`);
+            await expect(lus.first()).toBeVisible();
+            await expect(lus).toHaveCount(CATEGORIES.vod);
+            await page.locator(`${BOITE} button[mat-button]`).tap();
+            await expect(page.locator(BOITE)).toHaveCount(0);
+            await pause(700);
+            for (const e of boite) await jouerUn(e);
+        } else await pause(TEMPS_DE_LA_BOITE);
+        await noter('2 après la boîte');
 
-        await page.locator(T('bottom-tab-live')).first().tap({ timeout: 20_000 });
-        await page.locator(CHAINES).first().waitFor({ state: 'visible', timeout: 20_000 });
-        await pause(1200);
-        await page.locator(T('context-drawer-toggle')).first().tap();
-        await expect(page.locator(CATEGORIES_LUES).first()).toBeVisible();
-        await pause(1200);
-        await page.locator(T('context-category-page-back')).first().tap();
-        await expect(page.locator(OUVERTE)).toHaveCount(0);
-        await pause(1200);
-        await cycles('direct-categories-', 6);
+        for (const e of XTREAM) {
+            const nom = nomDe(e);
+            if (nom.startsWith('films-boite-')) continue;
+            if ('va' in e) {
+                await page.locator(e.va).first().tap({ timeout: 20_000 });
+                await page
+                    .locator(e.jusqua)
+                    .first()
+                    .waitFor({ state: 'visible', timeout: 20_000 });
+                await pause(1200);
+                continue;
+            }
+            if (nom === 'direct-defiler') await noter('3 avant de défiler le Direct');
+            if (EN_TRACE && nom.startsWith('direct-') && 'defile' in e) {
+                const t = await tracer(cdp, 2300, 6, async () => {
+                    await page.evaluate(() =>
+                        (window as unknown as Fenetre).__f6.depart()
+                    );
+                    await jouerUn(e);
+                    await page.evaluate(() =>
+                        (window as unknown as Fenetre).__f6.fin()
+                    );
+                });
+                lignes.push(
+                    `=== ${nom} : ${t.compte}`,
+                    ...t.sommes,
+                    ...t.trous.slice(0, 36)
+                );
+                continue;
+            }
+            await jouerUn(e);
+        }
+        await noter('4 à la fin, sur l’Accueil');
 
         const boucle = await vitesse(page);
         await ralentir(page, 1);

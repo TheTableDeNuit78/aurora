@@ -311,7 +311,7 @@ test.describe('Ce que la boîte des catégories laisse', () => {
             bati = Math.round((Date.now() - started) / 1000);
 
             const CAS = APPS.flatMap((app, rang) =>
-                ['avec'].map((boite) => ({
+                ['sans', 'avec'].map((boite) => ({
                     rang,
                     boite,
                     nom: `${app}-${boite}`,
@@ -319,9 +319,8 @@ test.describe('Ce que la boîte des catégories laisse', () => {
             );
             const lus = new Map<string, Lu[]>(CAS.map(({ nom }) => [nom, []]));
             const freins: string[] = [];
-            const parTour: string[] = [];
             let tours = 0;
-            for (; tours < 12; tours++) {
+            for (; tours < 6; tours++) {
                 if (Date.now() - started > LAST_TIMED_MS) break;
                 // Chaque tour part d'un autre cas : aucun n'a toujours la même place.
                 for (let k = 0; k < CAS.length; k++) {
@@ -336,13 +335,6 @@ test.describe('Ce que la boîte des catégories laisse', () => {
                     if (rate) rates.push(rate);
                     else if (lu) {
                         lus.get(cas.nom)?.push(lu);
-                        for (const geste of new Set(lu.temps.map((t) => String(t['geste']))))
-                            parTour.push(
-                                `T ${tours} ${APPS[cas.rang]} ${geste} : ${lu.temps
-                                    .filter((t) => t['geste'] === geste)
-                                    .map((t) => (typeof t['contenu'] === 'number' ? t['contenu'] : '-'))
-                                    .join(' ')}`
-                            );
                         freins.push(`${lu.frein} (${lu.boucles.join('>')})`);
                     }
                 }
@@ -380,7 +372,91 @@ test.describe('Ce que la boîte des catégories laisse', () => {
                 }
             announce(`Remede ${SORTE} temps`, lignes.join('\n'), 3);
 
-            announce(`Remede ${SORTE} tours`, parTour.join('\n'), 5);
+            const lentes: string[] = [];
+            for (const geste of ['films-remonter', 'direct-defiler', 'direct-remonter', 'films-defiler'])
+                for (const { nom } of CAS) {
+                    const vues = (lus.get(nom) ?? [])
+                        .flatMap((x) => x.temps)
+                        .filter((t) => t['geste'] === geste)
+                        .map((t) => t['lente'] as Lente | null | undefined);
+                    const pires = vues
+                        .filter((x): x is Lente => !!x)
+                        .sort((a, b) => b.duree - a.duree);
+                    lentes.push(
+                        `${geste} ${nom}, une par tour, ms : ${vues.map((x) => x?.duree ?? '-').join(' ')}`,
+                        ...pires.slice(0, 2).map((x) => `    ${x.dit}`)
+                    );
+                }
+            announce(`Remede ${SORTE} lentes`, lentes.join('\n'), 3);
+
+            // L'état de la page, au premier passage de chaque cas ; les chiffres, au milieu de tous.
+            const dits: string[] = [];
+            const moments = Object.keys(
+                lus.get(CAS[0].nom)?.[0]?.etats ?? {}
+            );
+            for (const moment of moments) {
+                dits.push(`=== ${moment}`);
+                for (const { nom } of CAS) {
+                    const tous = (lus.get(nom) ?? [])
+                        .map((x) => x.etats[moment])
+                        .filter(Boolean);
+                    const e = tous[0];
+                    if (!e) continue;
+                    const m = (f: (x: Etat) => number) => milieu(tous.map(f));
+                    dits.push(
+                        `${nom} : ${m((x) => x.feuilles.length)} feuilles, ${m((x) => x.morceaux)} morceaux, ${m((x) => x.animations.length)} animation(s), ${m((x) => x.voiles.length)} sous les voiles ; 1 s au repos : ${m((x) => x.repos.images)} images et ${m((x) => x.repos.minuteries)} minuteries demandées, ${m((x) => x.repos.refait['RecalcStyleCount'])} styles, ${m((x) => x.repos.refait['LayoutCount'])} mises en page, ${m((x) => x.repos.refait['TaskDuration'])} ms de travail ; actif ${e.actif} ; racine ${e.racine}`,
+                        ...e.repos.demandes
+                            .slice(0, 4)
+                            .map((d) => `    demande : ${d}`),
+                        ...[...new Set(e.animations)]
+                            .slice(0, 5)
+                            .map((a) => `    animation : ${a}`)
+                    );
+                    const sans = lus.get(nom.replace('-avec', '-sans'))?.[0]
+                        ?.etats[moment];
+                    if (!nom.endsWith('-avec') || !sans) continue;
+                    const comparees: [string, string[], string[]][] = [
+                        ['feuille', e.feuilles, sans.feuilles],
+                        ['corps', e.corps, sans.corps],
+                        ['voile', e.voiles, sans.voiles],
+                    ];
+                    for (const [quoi, a, b] of comparees) {
+                        const plus = enPlus(a, b);
+                        const moins = enPlus(b, a);
+                        if (plus.length)
+                            dits.push(
+                                `    + ${plus.length} ${quoi}(s) : ${plus.slice(0, 7).join(' ; ')}`
+                            );
+                        if (moins.length)
+                            dits.push(
+                                `    - ${moins.length} ${quoi}(s) : ${moins.slice(0, 7).join(' ; ')}`
+                            );
+                    }
+                }
+            }
+            announce(`Remede ${SORTE} page`, dits.join('\n'), 1);
+
+            // Le défilement du Direct, en trace : un passage par cas, ses temps ne comptent pas.
+            const traces: string[] = [];
+            for (const cas of SANS_TRACE) {
+                if (Date.now() - started > LAST_START_MS) break;
+                const { lu, rate } = await jouer(
+                    `${cas.nom}-trace`,
+                    cas.rang,
+                    { SONDE_BOITE: cas.boite, SONDE_TRACE: '1' }
+                );
+                if (rate) rates.push(rate);
+                // La place manque sur la page du run : le défilement, pas le retour.
+                const de = lu?.lignes ?? [];
+                const suite = de.findIndex((x) =>
+                    x.startsWith('=== direct-remonter')
+                );
+                traces.push(
+                    `##### ${cas.nom}`,
+                    ...(suite < 0 ? de : de.slice(0, suite)).slice(0, 62)
+                );
+            }
+            if (traces.length) announce(`Remede ${SORTE} trace`, traces.join('\n'), 2);
         } finally {
             announce(
                 `Machine remede ${SORTE}`,
