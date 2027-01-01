@@ -1,5 +1,6 @@
 import { AURORA_PLAYING_STOPPED_MS } from '@iptvnator/shared/interfaces';
 import {
+    HEARD_FROM_ANDROID,
     NEEDED_BY_ANDROID,
     NO_TRACKS,
     PLAYED_BY_ANDROID,
@@ -12,6 +13,7 @@ import {
     timeRanges,
 } from './phone-video.model';
 import { PhoneVideoClock } from './phone-video-clock';
+import { PhoneVideoPlays } from './phone-video-plays';
 import * as fromReport from './phone-video-read';
 import type { SubtitleCuePicture } from '../web-video-support/web-video-subtitle-pictures';
 
@@ -61,10 +63,7 @@ export class PhoneVideo {
     private readonly clock = new PhoneVideoClock(() => this.say('timeupdate'));
     /** What the page was told of this film, for each event to leave once. */
     private readonly told = new Map<string, unknown>();
-    private plays: Array<{
-        readonly resolve: () => void;
-        readonly reject: (reason: DOMException) => void;
-    }> = [];
+    private readonly plays = new PhoneVideoPlays();
     private readonly face: PropertyDescriptorMap;
 
     constructor(private readonly config: PhoneVideoConfig) {
@@ -164,8 +163,20 @@ export class PhoneVideo {
             report.moving,
             report.duration ?? Infinity
         );
-        if (report.state === 'failed') this.fail(report);
-        else if (report.state !== 'opening') this.sayWhatChanged(report);
+        if (report.state === 'failed') return this.fail(report);
+        if (!this.sayArrivals(report)) return;
+        if (report.state !== 'opening') this.sayWhatChanged(report);
+    }
+
+    /**
+     * As a browser says each arrival, before there is anything to show: a film
+     * that opens is left only once nothing comes (`HtmlVideoOpeningWatch`).
+     */
+    private sayArrivals({ heard }: PhoneVideoReport): boolean {
+        if (heard === undefined) return true;
+        HEARD_FROM_ANDROID.add(this.config.video);
+        if (!heard || this.told.has('shown')) return true;
+        return !this.isNew('heard', heard) || this.say('progress');
     }
 
     /** None before the film is read. */
@@ -217,6 +228,7 @@ export class PhoneVideo {
         this.empty();
         const { video } = this.config;
         PLAYED_BY_ANDROID.delete(video);
+        HEARD_FROM_ANDROID.delete(video);
         NEEDED_BY_ANDROID.delete(video);
         video.removeEventListener('volumechange', this.tellVolume);
         video.removeEventListener('ratechange', this.tellSpeed);
@@ -269,7 +281,7 @@ export class PhoneVideo {
         }
         if (wanted === this.paused) {
             this.paused = !wanted;
-            if (!wanted) this.dropPlays('AbortError');
+            if (!wanted) this.plays.drop('AbortError');
             if (!this.say(wanted ? 'play' : 'pause')) return;
         }
         const waits = state === 'waiting' && !this.paused;
@@ -277,7 +289,7 @@ export class PhoneVideo {
             return;
         }
         if (this.isNew('moving', moving) && moving) {
-            this.plays.splice(0).forEach(({ resolve }) => resolve());
+            this.plays.keep();
             this.say('playing');
         }
     }
@@ -287,7 +299,7 @@ export class PhoneVideo {
         if (this.isDealtWith(null)) return;
         const played = !this.paused;
         this.paused = true;
-        this.plays.splice(0).forEach(({ resolve }) => resolve());
+        this.plays.keep();
         if (played) this.ask('pause');
         if (!this.say('timeupdate')) return;
         if (played && !this.say('pause')) return;
@@ -298,7 +310,7 @@ export class PhoneVideo {
         const why = error ?? { code: 4, message: '' };
         if (this.isDealtWith(why)) return;
         this.error = why;
-        this.dropPlays('NotSupportedError');
+        this.plays.drop('NotSupportedError');
         this.say('error');
     }
 
@@ -320,9 +332,7 @@ export class PhoneVideo {
             );
         }
         if (this.clock.moves) return Promise.resolve();
-        const played = new Promise<void>((resolve, reject) =>
-            this.plays.push({ resolve, reject })
-        );
+        const played = this.plays.wait();
         if (this.error) {
             // Cut in his pause: wanted again, as Chromium says it. What hears
             // it asks for the place, then opens the film again
@@ -349,7 +359,7 @@ export class PhoneVideo {
         this.paused = true;
         this.clock.moveTo(this.clock.now());
         this.told.delete('moving');
-        this.dropPlays('AbortError');
+        this.plays.drop('AbortError');
         this.ask('pause');
         this.sayLater('timeupdate');
         this.sayLater('pause');
@@ -405,7 +415,7 @@ export class PhoneVideo {
         this.cut = false;
         this.told.clear();
         this.clock.restart();
-        this.dropPlays('AbortError');
+        this.plays.drop('AbortError');
         this.say('emptied');
     }
 
@@ -445,14 +455,6 @@ export class PhoneVideo {
     private played(): TimeRanges {
         const seconds = this.clock.played();
         return timeRanges(0, seconds > 0 ? seconds : null);
-    }
-
-    private dropPlays(name: 'AbortError' | 'NotSupportedError'): void {
-        this.plays
-            .splice(0)
-            .forEach(({ reject }) =>
-                reject(new DOMException('The film did not play', name))
-            );
     }
 
     private ask(

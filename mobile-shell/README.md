@@ -161,6 +161,11 @@ c'est le lecteur d'Android qui ouvre le film, avec ses menus (`phone-films.ts`, 
 `/film`, sur cette même connexion (en ouvrir une seconde coûtait 100 ms avant la première image), et chez son fournisseur les fois
 d'après, sans plus rien demander. Sans réponse, la page le joue comme avant.
 
+**Un fournisseur qui prend la question, puis n'envoie rien** : au bout de 12 secondes, comme sur le PC, la page passe à l'autre
+version du film s'il y en a une. Les deux demandes ci-dessus portent sa patience (`&patience=12`) et répondent alors « rien ne vient » ;
+la page rend la place (`/film/leave`), ou redemande, et l'app attend encore sur la même connexion : un fournisseur lent n'est jamais
+demandé deux fois. Le lecteur d'Android, lui, dit dans chaque rapport si quelque chose arrive (`heard`, `FilmWeight`).
+
 **Pourquoi un titre ne se lit pas** : après un échec, et seulement là, la page le demande au petit serveur, qui demande au
 fournisseur (`StreamProbe`, sans le PC) : personne ne laisse entrer, un refus, un film sans un octet, ou rien de su.
 

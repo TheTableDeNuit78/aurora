@@ -40,6 +40,7 @@ const ROUTES = [
     ['GET', '/film?u=http%3A%2F%2Fprovider.example%2Ffilm.mkv'],
     ['GET', '/film/tracks?u=http%3A%2F%2Fprovider.example%2Ffilm.mkv'],
     ['GET', '/film/languages?u=http%3A%2F%2Fprovider.example%2Ffilm.mkv'],
+    ['GET', '/film/leave?u=http%3A%2F%2Fprovider.example%2Ffilm.mkv'],
     ['GET', '/film/subtitles?u=http%3A%2F%2Fprovider.example%2Ffilm.mkv'],
     ['GET', '/film/subtitle/1.png'],
     ['GET', '/api/health'],
@@ -422,7 +423,10 @@ try {
     assert.equal(lengthSaid(film), -1, 'The film itself must not say it.');
     const plain = plainFilm();
     const asked = [];
+    /** Those of « /mute.mkv », which takes the question and says nothing. */
+    const silences = [];
     provider = createServer((ask, answer) => {
+        if (ask.url === '/mute.mkv') return void silences.push(answer);
         asked.push(ask.headers.range);
         const sent = ask.url === '/plain.mkv' ? plain : film;
         const from = Number(/bytes=(\d+)-/.exec(ask.headers.range)?.[1] ?? 0);
@@ -518,6 +522,33 @@ try {
         kept: false,
     });
     console.log('PASS the sounds and subtitles of a film are counted');
+
+    const mute = url.replace('film.mkv', 'mute.mkv');
+    for (const ask of ['filmLanguages', 'filmTracks']) {
+        silences.length = 0;
+        const said = await page.evaluate(
+            async ({ ask, mute }) => {
+                const since = performance.now();
+                const question = () => window.AuroraPhone[ask](mute, 1);
+                const answers = [await question(), await question()];
+                return { answers, ms: performance.now() - since };
+            },
+            { ask, mute }
+        );
+        assert.deepEqual(said.answers, [{ silent: true }, { silent: true }]);
+        assert.ok(said.ms > 1900 && said.ms < 6000, `${ask}: ${said.ms} ms`);
+        assert.equal(
+            silences.length,
+            1,
+            `${ask}: a silent provider is asked once`
+        );
+        const gone = once(silences[0], 'close', {
+            signal: AbortSignal.timeout(5000),
+        });
+        await page.evaluate((mute) => window.AuroraPhone.filmLeft(mute), mute);
+        await gone;
+    }
+    console.log('PASS a provider that says nothing is told, then left');
     for (const played of [noise, silence])
         assert.ok(
             played.seconds > FILM_SECONDS - 0.5 && played.sound > 0,

@@ -385,6 +385,7 @@ public final class PhoneFilm implements Player.Listener {
         out.put("heldTo", Math.max(at, player.getBufferedPosition() + before) / 1000.0);
         // In pieces (HLS), each answer is a piece's, and nothing says what the whole weighs.
         out.put("bytes", player.getCurrentManifest() == null ? weight.bytes() : 0);
+        out.put("heard", weight.heard());
         shape(out);
         out.put("sounds", tracks(C.TRACK_TYPE_AUDIO));
         out.put("captions", tracks(C.TRACK_TYPE_TEXT));

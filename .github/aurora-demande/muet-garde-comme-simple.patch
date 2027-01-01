@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/phone-player/phone-films.ts b/libs/ui/playback/src/lib/phone-player/phone-films.ts
+index 67a7966..beb79fd 100644
+--- a/libs/ui/playback/src/lib/phone-player/phone-films.ts
++++ b/libs/ui/playback/src/lib/phone-player/phone-films.ts
+@@ -300,7 +300,7 @@ export class PhoneFilms {
+         return count.then(
+             (found) => {
+                 if (!found) return { more: false };
+-                if ('silent' in found) return found;
++                if ('silent' in found) return { more: false };
+                 const more = found.sounds > 1 || found.subtitles > 0;
+                 if (!more) plain.add(url);
+                 return { more, address: found.address };

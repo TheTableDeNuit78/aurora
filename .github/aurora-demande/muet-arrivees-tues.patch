@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/phone-player/phone-video.ts b/libs/ui/playback/src/lib/phone-player/phone-video.ts
+index a5c19b8..a7623c2 100644
+--- a/libs/ui/playback/src/lib/phone-player/phone-video.ts
++++ b/libs/ui/playback/src/lib/phone-player/phone-video.ts
+@@ -176,7 +176,7 @@ export class PhoneVideo {
+         if (heard === undefined) return true;
+         HEARD_FROM_ANDROID.add(this.config.video);
+         if (!heard || this.told.has('shown')) return true;
+-        return !this.isNew('heard', heard) || this.say('progress');
++        return true;
+     }
+ 
+     /** None before the film is read. */

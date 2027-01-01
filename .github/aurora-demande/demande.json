@@ -1,101 +1,101 @@
 {
- "source": "bff63f224fc25723851b56403ac11797aa56c54d",
+ "source": "499c738de3cd3e4e0f1a7888bea5e8b6855d6436",
  "lots": [
   "commit",
-  "jest.json",
-  "ecran.json"
+  "jest.json"
  ],
- "base": "f0546b17d85bf4bb0a404713f49d0321f7536e44",
+ "base": "bff63f224fc25723851b56403ac11797aa56c54d",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 1,
-   "captures": "apres",
-   "images": [
-    "tel-emission-en-cours-apres.png",
-    "tel-emission-avant-apres.png",
-    "tel-emission-long-resume-apres.png",
-    "tel-emission-avant-couche-apres.png",
-    "tel-direct-fiche-emission-apres.png"
-   ]
-  }
- ],
- "fausses": [
-  {
-   "id": "ecran-rangee-bouge",
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 2,
-   "patch": "ecran-rangee-bouge.patch",
-   "nom": "la rangée bouge sous le doigt d’une émission à l’autre",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-    "de": 708,
-    "a": 709
-   }
-  },
-  {
-   "id": "ecran-boutons-dessous",
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 3,
-   "patch": "ecran-boutons-dessous.patch",
-   "nom": "un long résumé pousse les boutons sous le bord de la fiche",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-    "de": 724,
-    "a": 726
-   }
-  },
-  {
-   "id": "ecran-vide-remis",
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 4,
-   "patch": "ecran-vide-remis.patch",
-   "nom": "un résumé court laisse un vide au-dessus des boutons",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-    "de": 720,
-    "a": 721
-   }
-  }
- ],
+ "verts": [],
+ "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/french-no-break-spaces.spec.ts",
-   "libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.spec.ts",
-   "libs/ui/epg/src/lib/epg-programme-dialog.service.spec.ts",
-   "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts"
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.phone-films.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-films.spec.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-video.spec.ts"
   ],
   "fausses": [
    {
-    "id": "fiche-resume-pas-remis",
+    "id": "muet-quitte-sans-autre",
     "specs": [
-     "libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.phone-films.spec.ts"
     ],
-    "tombe": "goes to the programme before, then back",
-    "dit": "le résumé de l’émission d’avant s’ouvre déjà défilé"
+    "tombe": "is left once another copy may follow",
+    "dit": "le film est quitté sans autre version à essayer"
    },
    {
-    "id": "fiche-espace-ordinaire",
+    "id": "muet-quitte-dans-la-poche",
     "specs": [
-     "apps/web/src/app/french-no-break-spaces.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.phone-films.spec.ts"
     ],
-    "tombe": "puts a no-break space before",
-    "dit": "une espace ordinaire devant « : »"
+    "tombe": "is waited for in his pocket",
+    "dit": "l'app cachée ouvre l'autre version toute seule"
+   },
+   {
+    "id": "muet-dit-un-film-quitte",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.phone-films.spec.ts"
+    ],
+    "tombe": "says nothing of a film he left meanwhile",
+    "dit": "la panne d’un film déjà quitté est dite quand même"
+   },
+   {
+    "id": "muet-garde-comme-simple",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/phone-films.spec.ts"
+    ],
+    "tombe": "counts the languages of an .mkv once",
+    "dit": "un silence passe pour « rien à choisir »"
+   },
+   {
+    "id": "muet-arrivees-tues",
+    "specs": [
+     "libs/ui/playback/src/lib/phone-player/phone-video.spec.ts"
+    ],
+    "tombe": "opens at its place, then says each step",
+    "dit": "la page ne dit pas ce qui arrive du film d’Android"
+   },
+   {
+    "id": "muet-android-toujours-laisse",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts"
+    ],
+    "tombe": "to Android: another copy may follow",
+    "dit": "le film d’Android garde ses 30 s malgré une autre version"
+   },
+   {
+    "id": "muet-android-quitte-sans-autre",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts"
+    ],
+    "tombe": "to Android: none may",
+    "dit": "le film d’Android est quitté sans autre version à essayer"
+   },
+   {
+    "id": "muet-vieille-app-quittee",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts"
+    ],
+    "tombe": "to Android: its app, from before, never says what comes",
+    "dit": "une app d’avant, qui ne dit rien de ce qui arrive, fait quitter un film lent"
    }
   ],
   "formes": [
-   "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-   "libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.scss",
-   "libs/ui/epg/src/lib/epg-programme-dialog.service.ts"
+   "libs/shared/interfaces/src/lib/phone-app.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-opening-watch.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.phone-films.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
+   "libs/ui/playback/src/lib/phone-player/html-video-phone-films.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-film-sounds.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-films.spec.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-films.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-video-plays.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-video.model.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-video.spec.ts",
+   "libs/ui/playback/src/lib/phone-player/phone-video.ts"
   ]
  }
 }

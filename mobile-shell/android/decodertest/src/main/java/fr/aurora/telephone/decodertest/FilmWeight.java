@@ -16,6 +16,7 @@ final class FilmWeight {
 
     private final boolean channel;
     private volatile long bytes;
+    private volatile long heard;
 
     FilmWeight(boolean channel) {
         this.channel = channel;
@@ -23,6 +24,7 @@ final class FilmWeight {
 
     /** A film: all of it, wherever it is asked from; 0 when its provider does not say. */
     void opened(Map<String, List<String>> answer) {
+        heard++;
         if (channel) {
             bytes = 0;
             return;
@@ -39,10 +41,19 @@ final class FilmWeight {
 
     /** A channel has no end: what came of it since it opened. */
     void came(int more) {
+        heard += more;
         if (channel) bytes += more;
     }
 
     long bytes() {
         return bytes;
+    }
+
+    /**
+     * It rises each time its provider says anything, its answers and its bytes: before a picture, nothing else tells the page a
+     * slow one from one that stays silent. Two of its pieces at once may lose some of it: only that it rises is read.
+     */
+    long heard() {
+        return heard;
     }
 }
