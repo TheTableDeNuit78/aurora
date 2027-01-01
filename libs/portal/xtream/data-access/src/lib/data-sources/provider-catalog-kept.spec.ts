@@ -104,9 +104,6 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
         category_id: '201',
         stream_icon: `https://img.example/${index}.jpg`,
         rating: 7,
-        container_extension: 'mkv',
-        // No screen reads it of a list (C781).
-        plot: 'A long story',
         ...more,
     });
     const films = (count: number) =>
@@ -191,11 +188,6 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
         expect(apiService.getStreams).toHaveBeenCalledTimes(1);
         // Kept as the provider gave them: the screens' are another copy.
         expect(given).toEqual(films(2_500));
-        expect(
-            ['0', '1', '2'].flatMap((part) =>
-                copy(fake.records.get(`${HEAD}:${part}`) as object[])
-            )
-        ).toEqual(given);
         // In parts, which the page reads without holding still.
         expect(parts().sort()).toEqual(['', ':0', ':1', ':2']);
         expect(JSON.stringify([...fake.records])).not.toContain(
@@ -208,27 +200,10 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
         expect(again).toEqual(first);
         // The one phase that never raises the loading screen.
         expect(onPhaseChange.mock.calls).toEqual([['loading-cached']]);
-        // C781: the screens hold none of the provider's whole rows, twice as
-        // heavy, but a small one each, and a field the provider left out is
-        // not there, not even empty.
+        // 5-TEL-PREMIERS-FILMS-2-A-7-S-F7: the very rows read, never a copy
+        // of each: 1.2 s of the phone for the films of a real account.
         const read = new Set(fake.answered.flat());
-        expect(again.some((film) => read.has(film))).toBe(false);
-        for (const [film] of [first, again]) {
-            expect(film).toStrictEqual({
-                id: 50,
-                xtream_id: 50,
-                type: 'movie',
-                title: 'Film 0',
-                name: 'Film 0',
-                poster_url: 'https://img.example/0.jpg',
-                rating: '7',
-                added: '',
-                category_id: '201',
-                stream_id: 50,
-                stream_icon: 'https://img.example/0.jpg',
-                container_extension: 'mkv',
-            });
-        }
+        expect(again.every((film) => read.has(film))).toBe(true);
         newPage();
         await expect(
             dataSource.getCategories(ACCOUNT, credentials, 'vod')
@@ -249,84 +224,6 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
         expect(apiService.getStreams).not.toHaveBeenCalled();
         expect(apiService.getCategories).not.toHaveBeenCalled();
     });
-
-    it.each([
-        [
-            'movie' as const,
-            {
-                stream_id: 7,
-                name: 'A film',
-                stream_icon: 'https://img.example/7.jpg',
-                container_extension: 'mkv',
-                direct_source: '',
-                added: '',
-                // The Home reads both of a film too (provider-recent.ts).
-                last_modified: '1700000000',
-                backdrop_path: ['https://img.example/behind.jpg'],
-                category_id: '201',
-                rating: 7.5,
-            },
-            { rating: '7.5', poster_url: 'https://img.example/7.jpg' },
-        ],
-        [
-            'series' as const,
-            {
-                series_id: 7,
-                name: 'A series',
-                cover: 'https://img.example/7.jpg',
-                last_modified: '1700000000',
-                releaseDate: '2024-02-01',
-                backdrop_path: ['https://img.example/behind.jpg'],
-                category_id: '201',
-                rating: '8',
-            },
-            { added: '1700000000', poster_url: 'https://img.example/7.jpg' },
-        ],
-        [
-            'live' as const,
-            {
-                stream_id: 7,
-                name: 'A channel',
-                stream_icon: 'https://img.example/7.png',
-                num: 12,
-                epg_channel_id: null,
-                tv_archive: 1,
-                tv_archive_duration: '3',
-                direct_source: '',
-                added: '1700000000',
-                category_id: '201',
-            },
-            { rating: '', poster_url: 'https://img.example/7.png' },
-        ],
-    ])(
-        '%s: each field a screen reads of a list, and no other; the phone keeps them all (C781)',
-        async (type, read, filled) => {
-            const whole = {
-                ...read,
-                plot: 'A long story',
-                custom_sid: '',
-                youtube_trailer: '',
-                category_ids: [201],
-            };
-            providerGives([whole]);
-            const ask = () => dataSource.getContent(ACCOUNT, credentials, type);
-            const held = {
-                ...read,
-                ...filled,
-                id: 7,
-                xtream_id: 7,
-                type,
-                title: read.name,
-            };
-            expect(await ask()).toStrictEqual([held]);
-            await settle();
-            newPage();
-            expect(await ask()).toStrictEqual([held]);
-            expect(
-                copy(fake.records.get(`provider:${ACCOUNT}:${type}:0`))
-            ).toEqual([whole]);
-        }
-    );
 
     it('kept in every language: the box decides when they are read (3.38)', async () => {
         const english = { category_id: '2', category_name: '|AS| ENGLISH' };
@@ -687,9 +584,7 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
         await pass(100);
         expect(mine.reloadCategories).toHaveBeenCalledTimes(1);
         expect(mine.reloadCachedContent).toHaveBeenCalledTimes(1);
-        const renewed = await timed(movies());
-        expect(renewed).toHaveLength(2_000);
-        expect(renewed.some((row) => 'plot' in row)).toBe(false);
+        expect(await timed(movies())).toHaveLength(2_000);
         // The parts no list uses any more left the phone.
         expect(parts().sort()).toEqual(['', ':0', ':1']);
         expect(fake.records.get(HEAD)).toMatchObject({ parts: 2 });

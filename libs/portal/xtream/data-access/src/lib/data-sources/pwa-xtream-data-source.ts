@@ -757,9 +757,9 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             | XtreamContentItem[],
         type: 'live' | 'movie' | 'series'
     ): Promise<XtreamContentItem[]> {
-        const { lightPwaCatalogContent } =
+        const { normalizePwaCatalogContent } =
             await import('./pwa-content-metadata');
-        return lightPwaCatalogContent(streams, type);
+        return normalizePwaCatalogContent(streams, type);
     }
 
     // =========================================================================
