@@ -2,7 +2,7 @@
 // played by tools/aurora-speed/telephone-gestes.sh only; alone, it says so and plays nothing. No real account, nothing leaves the PC.
 // NOT HUGO’S PHONE: these times are compared with each other (before, after, a ceiling), never with what he feels on his.
 import type { APIRequestContext, CDPSession, Page } from '@playwright/test';
-import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
@@ -47,9 +47,10 @@ type Etape =
     | { pret: string }
     | { defile: string; ligne: number; vers: 'bas' | 'haut' };
 
-const SONDE = join(__dirname, '../../../tools/aurora-speed');
-const SORTIE = join(__dirname, '../../../dist/f6-ouvrir');
-const PASSAGES = 2;
+const SONDE = process.env['SONDE_DOSSIER'] ?? '';
+const SORTIE = process.env['SONDE_SORTIE'] ?? '';
+const PASSAGES =
+    SONDE && SORTIE ? Number(process.env['SONDE_PASSAGES'] ?? 1) : 0;
 /** Le processeur ralenti autant de fois ; 1 : tel quel. */
 const FREIN = Number(process.env['SONDE_FREIN'] ?? 4);
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -782,46 +783,456 @@ async function jouer(
     }
 }
 
-/** Un faux PC (aurora-telephone-reglages-section.e2e.ts:42-80) : il se nomme, puis répond au bon code ; `retard` : il réfléchit d'abord. */
-const PC = 'http://127.0.0.1:49990';
-const CODE = 'synthetic-setup-token';
-async function fauxPc(
-    page: Page,
-    capabilities = ['sources-v1']
-): Promise<{ retard: number }> {
-    const reglage = { retard: 0 };
-    await page.route(`${PC}/api/v1/**`, async (route) => {
-        const demande = route.request();
-        const headers = {
-            'Access-Control-Allow-Origin': '*',
-            'Access-Control-Allow-Headers':
-                'Authorization, X-IPTVnator-Instance-Id',
-        };
-        if (demande.method() === 'OPTIONS')
-            return route.fulfill({ status: 204, headers });
-        if (reglage.retard) await pause(reglage.retard);
-        if (demande.url().endsWith('/instance')) {
-            const json = {
-                service: 'iptvnator',
-                apiVersion: 1,
-                storage: 'server',
-                instanceId: 'pc-du-salon',
-                auth: 'token',
-                capabilities,
-            };
-            return route.fulfill({ json, headers });
+// ---------------------------------------------------------------------------
+// LA 5, 1er janv. 2027 : tout ce qui précède vient de aurora-telephone-gestes-vitesse.e2e.ts, tel quel (faire.cjs). Ici, les gestes de tous
+// les jours, que ce banc joue sans les chronométrer : toucher un onglet du bas, ouvrir une fiche et en revenir, ouvrir la Recherche et y
+// taper, ouvrir une chaîne. Un vrai doigt (CDP), posé 80 ms puis levé : ce que l'app prépare dès qu'il se pose compte.
+// ---------------------------------------------------------------------------
+import { writeFileSync } from 'node:fs';
+import { profiler, tracer } from './f6-tel-compil-trace';
+
+const MODE = process.env['SONDE_MODE'] ?? 'normal';
+const TOURS = Number(process.env['SONDE_TOURS'] ?? 3);
+/** Un profil au lieu des temps : films, direct, film, serie, recherche ou chaine. */
+const QUOI = process.env['SONDE_QUOI'] ?? '';
+const OUTIL = process.env['SONDE_OUTIL'] ?? '';
+const BATI = process.env['SONDE_BATI'] ?? '';
+const POSE_MS = 80;
+
+/** Un geste : ce qu'on touche, ce qui doit se voir d'abord, puis ce qui dit que tout y est. */
+interface Quotidien {
+    nom: string;
+    sur: string;
+    vu: string;
+    plein?: string;
+    /** Rien à toucher : un mot est tapé dans `sur` (un autre à chaque tour). */
+    tape?: true;
+    /** La combien de celles qui se voient (0 : la première). */
+    rang?: number;
+    /** Pour s'y remettre après un raté, depuis l'Accueil : ce qu'on touche, dans l'ordre. */
+    depuis?: string[];
+}
+const TUILES = 'app-grid-list#live-channel-tiles mat-card';
+const TITRE =
+    'app-content-hero .hero__content:not(.hero__content--skeleton) .details__title';
+const RETOUR = T('workspace-header-back');
+const CHAMP = '#workspace-shell-search-input';
+
+const FILMS = T('bottom-tab-movies');
+const SERIES = T('bottom-tab-series');
+const ACCUEIL = T('bottom-tab-home');
+const LOUPE = T('workspace-search-loupe');
+
+const TOUR: Quotidien[] = [
+    { nom: 'onglet-films', sur: FILMS, vu: GRILLE },
+    {
+        nom: 'fiche-film',
+        sur: GRILLE,
+        vu: 'app-content-hero',
+        plein: TITRE,
+        depuis: [FILMS],
+    },
+    {
+        nom: 'fiche-film-retour',
+        sur: RETOUR,
+        vu: GRILLE,
+        depuis: [FILMS, GRILLE],
+    },
+    { nom: 'onglet-direct', sur: T('bottom-tab-live'), vu: TUILES },
+    { nom: 'onglet-series', sur: SERIES, vu: GRILLE },
+    {
+        nom: 'fiche-serie',
+        sur: GRILLE,
+        vu: 'app-content-hero',
+        plein: TITRE,
+        depuis: [SERIES],
+    },
+    {
+        nom: 'fiche-serie-retour',
+        sur: RETOUR,
+        vu: GRILLE,
+        depuis: [SERIES, GRILLE],
+    },
+    {
+        nom: 'onglet-accueil',
+        sur: ACCUEIL,
+        vu: '.rails-page',
+        depuis: [SERIES],
+    },
+    { nom: 'recherche-ouvrir', sur: LOUPE, vu: CHAMP },
+    {
+        nom: 'recherche-taper',
+        sur: CHAMP,
+        tape: true,
+        vu: T('search-phone-count'),
+        plein: 'app-search-results .results-grid app-content-card',
+        depuis: [LOUPE],
+    },
+    {
+        nom: 'recherche-vers-accueil',
+        sur: ACCUEIL,
+        vu: '.rails-page',
+        depuis: [LOUPE],
+    },
+];
+/** Une seule fois par page : le petit lecteur reste ensuite sur les pages. */
+const CHAINE: Quotidien = {
+    nom: 'chaine-ouvrir',
+    sur: TUILES,
+    vu: 'app-live-stream-layout .video-player',
+    depuis: [T('bottom-tab-live')],
+};
+
+interface Guet {
+    armer: (x: { vu: string; plein?: string }) => string | null;
+    ou: (x: { sur: string; rang: number }) => { x: number; y: number } | null;
+    taper: (x: { sur: string; texte: string }) => void;
+    fin: () => Promise<Resultat>;
+}
+const guetDe = (page: Page) => ({
+    armer: (x: { vu: string; plein?: string }) =>
+        page.evaluate(
+            (x) => (window as unknown as { __f5: Guet }).__f5.armer(x),
+            x
+        ),
+    ou: (sur: string, rang = 0) =>
+        page.evaluate(
+            (x) => (window as unknown as { __f5: Guet }).__f5.ou(x),
+            { sur, rang }
+        ),
+    taper: (x: { sur: string; texte: string }) =>
+        page.evaluate(
+            (x) => (window as unknown as { __f5: Guet }).__f5.taper(x),
+            x
+        ),
+    fin: () =>
+        page.evaluate(() => (window as unknown as { __f5: Guet }).__f5.fin()),
+});
+
+/** Dans la page : un guet à chaque image, du doigt qui se lève à ce qui se voit ; et ce que Chromium dit de la réponse (« event »). */
+function guetDansLaPage(trace: boolean): void {
+    // Le nom et les marques que f5-tel-trace.ts cherche ; trois millisecondes, pour que le profil voie passer le doigt.
+    function f6Clic(): void {
+        if (!trace) return;
+        performance.mark('f6-geste');
+        const t = performance.now();
+        while (performance.now() - t < 3);
+    }
+    const vis = (e: Element) => {
+        const r = e.getBoundingClientRect();
+        if (
+            !r.width ||
+            !r.height ||
+            r.bottom <= 0 ||
+            r.top >= innerHeight ||
+            r.right <= 0 ||
+            r.left >= innerWidth
+        )
+            return false;
+        for (
+            let n: Element | null = e;
+            n && n !== document.body;
+            n = n.parentElement
+        ) {
+            const s = getComputedStyle(n);
+            if (
+                s.visibility === 'hidden' ||
+                s.display === 'none' ||
+                Number(s.opacity) < 0.05
+            )
+                return false;
         }
-        const bonCode = demande.headers()['authorization'] === `Bearer ${CODE}`;
-        return route.fulfill({
-            status: bonCode ? 200 : 401,
-            json: { entries: [] },
-            headers: { ...headers, ETag: '"relie"' },
-        });
+        return true;
+    };
+    const voir = (sel: string) =>
+        [...document.querySelectorAll(sel)].slice(0, 40).some(vis);
+    let pose = 0;
+    let leve = 0;
+    addEventListener('touchstart', (e) => (pose = e.timeStamp), {
+        capture: true,
+        passive: true,
     });
-    return reglage;
+    addEventListener(
+        'touchend',
+        (e) => {
+            leve = e.timeStamp;
+            f6Clic();
+        },
+        { capture: true, passive: true }
+    );
+    const reponses: { nom: string; debut: number; duree: number }[] = [];
+    new PerformanceObserver((liste) => {
+        for (const e of liste.getEntries())
+            reponses.push({
+                nom: e.name,
+                debut: e.startTime,
+                duree: e.duration,
+            });
+    }).observe({
+        type: 'event',
+        durationThreshold: 16,
+        buffered: false,
+    } as PerformanceObserverInit);
+    let attendu: Promise<Record<string, unknown>> | null = null;
+    (window as unknown as { __f5: unknown }).__f5 = {
+        ou({ sur, rang }: { sur: string; rang: number }) {
+            let reste = rang;
+            for (const e of document.querySelectorAll(sur)) {
+                if (!vis(e)) continue;
+                const r = e.getBoundingClientRect();
+                const x = r.left + r.width / 2;
+                const y = r.top + r.height / 2;
+                const dessus = document.elementFromPoint(x, y);
+                // Sous une barre, ou à moitié dehors : la suivante.
+                if (!dessus || !(e.contains(dessus) || dessus.contains(e)))
+                    continue;
+                if (reste-- <= 0) return { x, y };
+            }
+            return null;
+        },
+        taper({ sur, texte }: { sur: string; texte: string }) {
+            const champ = document.querySelector<HTMLInputElement>(sur);
+            if (!champ) return;
+            pose = leve = performance.now();
+            f6Clic();
+            champ.value = texte;
+            champ.dispatchEvent(new Event('input', { bubbles: true }));
+        },
+        armer({ vu, plein }: { vu: string; plein?: string }) {
+            if (voir(vu)) return 'l’effet attendu est déjà là avant le geste';
+            pose = leve = 0;
+            reponses.length = 0;
+            attendu = new Promise((fin) => {
+                const r: Record<string, unknown> = {
+                    contenu: null,
+                    complet: null,
+                    trou: 0,
+                };
+                const armeA = performance.now();
+                let avant = 0;
+                const tour = (t: number) => {
+                    const la = performance.now();
+                    if (trace) performance.mark('f6-image');
+                    if (leve && avant)
+                        r['trou'] = Math.max(
+                            Number(r['trou']),
+                            Math.round(t - avant)
+                        );
+                    avant = t;
+                    if (leve && r['contenu'] === null && voir(vu)) {
+                        r['contenu'] = Math.round(la - leve);
+                        r['doigt'] = Math.round(leve - pose);
+                    }
+                    if (
+                        r['contenu'] !== null &&
+                        r['complet'] === null &&
+                        (!plein || voir(plein))
+                    )
+                        r['complet'] = Math.round(la - leve);
+                    const fini =
+                        r['complet'] !== null &&
+                        la - leve > Number(r['complet']) + 400;
+                    if (!fini && la - armeA < 12_000)
+                        return void requestAnimationFrame(tour);
+                    if (r['contenu'] === null)
+                        r['erreur'] = leve
+                            ? 'rien de ce qui était attendu en 12 s'
+                            : 'le doigt n’est pas arrivé';
+                    else if (r['complet'] === null)
+                        r['erreur'] = 'jamais tout affiché en 12 s';
+                    const miennes = reponses.filter((x) => x.debut >= pose - 1);
+                    r['reponse'] = Math.round(
+                        Math.max(0, ...miennes.map((x) => x.duree))
+                    );
+                    fin(r);
+                };
+                requestAnimationFrame(tour);
+            });
+            return null;
+        },
+        fin: () =>
+            attendu ?? Promise.resolve({ erreur: 'le guet n’est pas armé' }),
+    };
 }
 
-const DEPART = 'sonde-telephone-depart';
+/** Où en est la page quand un geste rate : son adresse, et les repères qu'on y voit. */
+async function ouEnEst(page: Page): Promise<string> {
+    return page
+        .evaluate(() => {
+            const vus = new Set<string>();
+            for (const e of document.querySelectorAll('[data-test-id]')) {
+                const r = e.getBoundingClientRect();
+                if (r.width && r.height && r.bottom > 0 && r.top < innerHeight)
+                    vus.add(String(e.getAttribute('data-test-id')));
+            }
+            const combien = (sel: string) =>
+                document.querySelectorAll(sel).length;
+            return `${location.pathname}${location.search} ; grilles ${combien('app-grid-list')}, cartes ${combien('app-grid-list mat-card')} ; ${[...vus].slice(0, 25).join(' ')}`;
+        })
+        .catch((x) => phrase(x));
+}
+
+/** Après un raté : l'Accueil, puis ce qui mène au geste suivant ; hors du temps. */
+async function remettre(page: Page, e: Quotidien): Promise<void> {
+    const accueil = page.locator(ACCUEIL);
+    if (!(await accueil.isVisible())) await page.goto('/');
+    await accueil.tap({ timeout: 20_000 });
+    await expect(page.locator('.rails-page')).toBeVisible({ timeout: 20_000 });
+    await pause(1500);
+    for (const sur of e.depuis ?? []) {
+        await page.locator(sur).first().tap({ timeout: 20_000 });
+        await pause(2500);
+    }
+}
+
+async function unQuotidien(
+    page: Page,
+    e: Quotidien,
+    mot: string
+): Promise<Resultat> {
+    const guet = guetDe(page);
+    let ou = e.tape ? null : await guet.ou(e.sur, e.rang);
+    if (!e.tape && !ou) {
+        // Films et Séries s'ouvrent sur leur vitrine : on descend d'abord jusqu'aux affiches, hors du temps.
+        await page
+            .locator(e.sur)
+            .first()
+            .evaluate((x) => x.scrollIntoView({ block: 'center' }));
+        await pause(1500);
+        ou = await guet.ou(e.sur, e.rang);
+    }
+    if (!e.tape && !ou) return { erreur: `rien à toucher : ${e.sur}` };
+    const refus = await guet.armer({ vu: e.vu, plein: e.plein });
+    if (refus) return { erreur: refus };
+    if (e.tape) await guet.taper({ sur: e.sur, texte: mot });
+    else if (ou) {
+        const cdp = await liaison(page);
+        await cdp.send('Input.dispatchTouchEvent', {
+            type: 'touchStart',
+            touchPoints: [ou],
+        });
+        await pause(POSE_MS);
+        await cdp.send('Input.dispatchTouchEvent', {
+            type: 'touchEnd',
+            touchPoints: [],
+        });
+    }
+    return guet.fin();
+}
+
+const DIRECT = T('bottom-tab-live');
+/** Combien de chaînes s'ouvrent dans la même page, chacune une autre tuile. */
+const FOIS = 2;
+/** Ce que la trace et le profil gardent après le doigt (ms). */
+const DUREE = 650;
+
+/** Combien de dessins d'avance (la grille, puis le lecteur) l'app a finis avant qu'on quitte l'Accueil : 2, sinon la « 1re » chaîne ment. */
+let repetitions = -1;
+
+/** Compte les boîtes des dessins d'avance (`data-rehearsal`) posées sur la page. */
+function compterLesRepetitions(): void {
+    const w = window as unknown as { __repetitions: number };
+    w.__repetitions = 0;
+    addEventListener('DOMContentLoaded', () =>
+        new MutationObserver((liste) => {
+            for (const { addedNodes } of liste)
+                for (const n of addedNodes)
+                    if (n instanceof HTMLElement && 'rehearsal' in n.dataset)
+                        w.__repetitions++;
+        }).observe(document.body, { childList: true })
+    );
+}
+
+async function auDirect(page: Page): Promise<void> {
+    const finies = () =>
+        page.evaluate(() =>
+            document.querySelector('[data-rehearsal]')
+                ? 0
+                : (window as unknown as { __repetitions: number }).__repetitions
+        );
+    for (let i = 0; i < 20 && (await finies()) < 1; i++) await pause(1000);
+    repetitions = await finies();
+    await page.locator(DIRECT).tap({ timeout: 20_000 });
+    await pause(3000);
+}
+
+/** Arrêter la chaîne, hors du temps : ‹ (le petit lecteur), le toucher (ses boutons), ✕ ; puis un repos. */
+async function fermer(page: Page): Promise<void> {
+    await page
+        .locator('[data-testid="live-player-phone-back"]')
+        .evaluate((e) => (e as HTMLElement).click());
+    const mini = page.locator('[data-testid="mini-player"]');
+    await expect(mini).toBeVisible({ timeout: 20_000 });
+    const croix = page.locator('[data-testid="mini-close"]');
+    await expect(async () => {
+        // ✕ touché, le petit lecteur peut partir avant que le clic le dise.
+        if (!(await mini.count())) return;
+        if (!(await croix.isVisible())) await mini.click({ timeout: 3000 });
+        await croix.click({ timeout: 3000 });
+    }).toPass({ timeout: 25_000 });
+    await expect(page.locator('.video-player')).toHaveCount(0, {
+        timeout: 20_000,
+    });
+    await pause(1500);
+}
+
+/** Où passe le temps de la 1re chaîne, puis de la 2e, sous le même outil et dans la même page. */
+async function uneEtDeux(page: Page): Promise<void> {
+    const lignes: Record<string, string[]> = {};
+    const rates: string[] = [];
+    const jouer = async (rang: number): Promise<Resultat> => {
+        const r: Resultat = await unQuotidien(
+            page,
+            { ...CHAINE, rang },
+            ''
+        ).catch((x) => ({ erreur: phrase(x) }));
+        if (r.erreur)
+            rates.push(
+                `chaîne ${rang + 1} : ${r.erreur} ; ${await ouEnEst(page)}`
+            );
+        await pause(900);
+        return r;
+    };
+    try {
+        await auDirect(page);
+        const cdp = await liaison(page);
+        for (const rang of [0, 1]) {
+            const nom = `chaine-${rang + 1}`;
+            let r: Resultat = {};
+            const geste = async () => {
+                r = await jouer(rang);
+            };
+            if (OUTIL === 'trace') {
+                const t = await tracer(cdp, DUREE, 1, geste);
+                lignes[nom] = [
+                    `=== TRACE : ${t.compte}`,
+                    t.prepare,
+                    ...t.sommes,
+                    ...t.trous.slice(0, 6),
+                    '--- au fil du temps',
+                    ...t.lignes.slice(0, 22),
+                ];
+            } else
+                lignes[nom] = await profiler(
+                    cdp,
+                    nom,
+                    DUREE,
+                    1,
+                    BATI,
+                    geste,
+                    async () => undefined
+                );
+            lignes[nom].unshift(
+                `${OUTIL} : ${repetitions} dessins d'avance finis ; contenu ${r['contenu']}, trou ${r['trou']}, reponse ${r['reponse']}`
+            );
+            if (rates.length) break;
+            await fermer(page);
+        }
+    } finally {
+        writeFileSync(join(SORTIE, 'lignes.json'), JSON.stringify(lignes));
+    }
+    expect(rates).toEqual([]);
+}
 
 test.use({
     serviceWorkers: 'block',
@@ -832,11 +1243,9 @@ test.use({
 });
 
 test.beforeEach(async ({ page }) => {
-    mkdirSync(join(SORTIE, 'images'), { recursive: true });
-    await page.addInitScript({
-        content: `window.__sonde = { geste: ${gesteDansLaPage}, quandPose: ${DANS_LA_PAGE.quandPose}, armer: ${DANS_LA_PAGE.armerDefilement} };
-(${DANS_LA_PAGE.guetApresRechargement})(${JSON.stringify({ cle: DEPART, vu: T('server-phone') })});`,
-    });
+    mkdirSync(SORTIE, { recursive: true });
+    await page.addInitScript(guetDansLaPage, QUOI !== '');
+    await page.addInitScript(compterLesRepetitions);
     await page.route(/^https:\/\//, (route) =>
         /picsum\.photos/.test(route.request().url())
             ? route.fulfill({ contentType: 'image/svg+xml', body: IMAGE })
@@ -845,169 +1254,93 @@ test.beforeEach(async ({ page }) => {
     await configureMockProviderBackend(page);
 });
 
-if (!PASSAGES)
-    test.skip('a measure: tools/aurora-speed/telephone-gestes.sh', () =>
-        undefined);
-for (let n = 1; n <= PASSAGES; n++) {
-    for (const mode of ['normal', 'reduit'] as const) {
-        const media = async (page: Page) =>
-            page.emulateMedia({
-                reducedMotion: mode === 'reduit' ? 'reduce' : 'no-preference',
-            });
-
-        test(`${n} ${mode} : le petit lecteur promené sous le doigt`, async ({
-            page,
-            request,
-        }) => {
-            test.setTimeout(300_000);
-            const c = carnet(n, mode);
-            await media(page);
-            await request.post(
-                `${MOCK_SERVER}/reset?username=${COMPTE.username}&password=${COMPTE.password}`
-            );
-            await lecteurAndroid(page);
-            await page.goto('/');
-            await interceptXtreamRequests(page);
-            await commeSonCompte(page);
-            await addXtreamPortal(page, COMPTE);
-            await importFini(page);
-            await semerAccueil(page, request);
-            await enFrancais(page);
-            await page.reload();
-            await expect(page.locator(TOUTES)).toBeVisible({ timeout: 60_000 });
-            await importFini(page);
-            await filmEnPetit(page);
-            await ralentir(page);
-            const promenades = [
-                {
-                    geste: 'films-mini-glisser',
-                    ligne: 13,
-                    onglet: T('bottom-tab-movies'),
-                    vu: TOUTES,
-                },
-                {
-                    geste: 'accueil-mini-glisser',
-                    ligne: 13,
-                    onglet: T('bottom-tab-home'),
-                    vu: '.rails-page',
-                },
-            ];
-            for (const tour of [1, 2]) {
-                for (const { geste, ligne, onglet, vu } of promenades) {
-                    await page.locator(onglet).tap();
-                    await expect(page.locator(vu)).toBeVisible({
-                        timeout: 20_000,
-                    });
-                    await pause(1500);
-                    await c.noter(
-                        page,
-                        geste,
-                        ligne,
-                        tour,
-                        await unePromenade(page).catch((x) => ({
-                            erreur: phrase(x),
-                        }))
-                    );
-                }
-            }
-            await freinTient(page, c, 'petit-lecteur');
-            expect(c.rates).toEqual([]);
+if (!SONDE || !SORTIE)
+    test.skip('une mesure : f6-tel-compil-temps.e2e.ts la lance', () => undefined);
+else
+    test('la 1re chaîne contre les suivantes', async ({ page, request }) => {
+        test.setTimeout(600_000);
+        await page.emulateMedia({
+            reducedMotion: MODE === 'reduit' ? 'reduce' : 'no-preference',
         });
-
-        // 5-TEL-OUVRIR-CHAINE-LENT-F5, 5-TEL-OUVRIR-FICHE-LENT-F5. Une seule fois chacun, dans une page à eux : seule la 1re chaîne d'une
-        // séance dit si son lecteur était prêt, et un lecteur ouvert changerait le temps des autres gestes. La fiche, deux fois : à froid,
-        // puis rouverte, quand toute sa saison arrive dans l'image du toucher.
-        test(`${n} ${mode} : une fiche de série, puis la 1re chaîne`, async ({
-            page,
-            request,
-        }) => {
-            test.setTimeout(300_000);
-            const c = carnet(n, mode);
-            await media(page);
-            await request.post(
-                `${MOCK_SERVER}/reset?username=${COMPTE.username}&password=${COMPTE.password}`
-            );
-            await page.addInitScript(guetterLesDessins);
-            await page.goto('/');
-            await interceptXtreamRequests(page);
-            await commeSonCompte(page);
-            await addXtreamPortal(page, COMPTE);
-            await importFini(page);
-            await semerAccueil(page, request);
-            await enFrancais(page);
-            await aller(page, T('bottom-tab-home'), '.rails-page');
-            await page.goto('/');
-            await expect(page.locator('.rails-page')).toBeVisible({
-                timeout: 60_000,
-            });
-            // Sans le frein, et avant tout toucher : un toucher ôte le dessin en cours, et la « 1re » chaîne ne dirait plus rien.
-            await expect
-                .poll(() => dessinsFinis(page), {
-                    message: 'les dessins d’avance de l’app, finis',
-                    timeout: 60_000,
-                })
-                .toBe(true);
-            await ralentir(page);
-
-            await aller(page, T('bottom-tab-series'), GRILLE);
-            const fiche = { ligne: 48, sur: GRILLE, defiler: true };
-            const vu = 'app-content-hero';
-            await c.noter(
-                page,
-                'fiche-serie-ouvrir',
-                fiche.ligne,
-                1,
-                await unGeste(page, {
-                    geste: 'fiche-serie-ouvrir',
-                    ...fiche,
-                    vu,
-                })
-            );
-            await aller(page, T('workspace-header-back'), GRILLE);
-            await c.noter(
-                page,
-                'fiche-serie-rouvrir',
-                fiche.ligne,
-                1,
-                await unGeste(page, {
-                    geste: 'fiche-serie-rouvrir',
-                    ...fiche,
-                    vu,
-                })
-            );
-            await aller(page, T('workspace-header-back'), GRILLE);
-            await aller(page, T('bottom-tab-live'), CHAINES);
-            await c.noter(
-                page,
-                'chaine-ouvrir',
-                72,
-                1,
-                await unGeste(page, {
-                    geste: 'chaine-ouvrir',
-                    ligne: 72,
-                    sur: CHAINES,
-                    vu: 'app-live-stream-layout .video-player',
-                })
-            );
-            await freinTient(page, c, 'ouvrir');
-            expect(c.rates).toEqual([]);
-        });
-    }
-}
-
-test('les chiffres de tous les passages', () => {
-    const lignes = readFileSync(join(SORTIE, 'brut.ndjson'), 'utf8')
-        .split('\n')
-        .filter(Boolean)
-        .map((l) => JSON.parse(l) as Record<string, unknown>);
-    console.log(
-        `\n::notice title=Ouvrir 1 sur 1::${lignes
-            .map(
-                (l) =>
-                    `${l['passage']} ${l['mode']} ${l['geste']} : contenu ${l['contenu']}, complet ${l['complet']}, rapport ${l['rapport']}, boucle ${l['boucle']}${l['erreur'] ? ` — ${String(l['erreur'])}` : ''}`
+        await request.post(
+            `${MOCK_SERVER}/reset?username=${COMPTE.username}&password=${COMPTE.password}`
+        );
+        await page.goto('/');
+        await interceptXtreamRequests(page);
+        await commeSonCompte(page);
+        await addXtreamPortal(page, COMPTE);
+        await importFini(page);
+        await semerAccueil(page, request);
+        await enFrancais(page);
+        await page.reload();
+        await expect(page.locator(TOUTES)).toBeVisible({ timeout: 60_000 });
+        await importFini(page);
+        await page.locator(T('bottom-tab-home')).tap();
+        await expect(page.locator('.rails-page')).toBeVisible();
+        // Un mot d'un vrai titre du compte, un autre à chaque tour : ce que Hugo taperait.
+        const films = (await (
+            await request.get(
+                `${MOCK_SERVER}/player_api.php?username=${COMPTE.username}&password=${COMPTE.password}&action=get_vod_streams`
             )
-            .join('%0A')}`
-    );
-    expect(lignes).toHaveLength(PASSAGES * 2 * 9);
-    expect(lignes.filter((l) => l['erreur'])).toEqual([]);
-});
+        ).json()) as Array<{ name: string }>;
+        const mots = [
+            ...new Set(
+                films
+                    .slice(-60)
+                    .flatMap((f) => f.name.match(/[A-Za-z]{5,}/g) ?? [])
+            ),
+        ].slice(0, TOURS);
+        expect(mots).toHaveLength(TOURS);
+        // Le temps que l'app finisse ses avances.
+        await pause(6000);
+        await ralentir(page);
+
+        if (QUOI) return uneEtDeux(page);
+        const rates: string[] = [];
+        const temps: Record<string, unknown>[] = [];
+        let perdu = false;
+        const debut = Date.now();
+        const faire = async (e: Quotidien, tour: number) => {
+            // Sept minutes de gestes au plus : le reste du passage tient dans sa limite.
+            if (Date.now() - debut > 420_000) return;
+            const r: Resultat = await (async () => {
+                if (perdu) await remettre(page, e);
+                return unQuotidien(page, e, '');
+            })().catch((x) => ({ erreur: phrase(x) }));
+            perdu = !!r.erreur;
+            temps.push({
+                ...r,
+                geste: e.nom,
+                tour,
+                mode: MODE,
+                repetitions,
+                ...(r.erreur ? { la: await ouEnEst(page) } : {}),
+            });
+            if (r.erreur) {
+                rates.push(`${e.nom}, tour ${tour} : ${r.erreur}`);
+                await page
+                    .screenshot({ path: join(SORTIE, `${e.nom}-${tour}.png`) })
+                    .catch(() => undefined);
+            }
+            await pause(1200);
+        };
+        await auDirect(page);
+        for (let tour = 1; tour <= FOIS; tour++) {
+            await faire({ ...CHAINE, rang: tour - 1 }, tour);
+            if (perdu) break;
+            await fermer(page);
+        }
+        const boucle = await vitesse(page);
+        await ralentir(page, 1);
+        const libre = await vitesse(page);
+        writeFileSync(
+            join(SORTIE, 'temps.json'),
+            JSON.stringify({
+                temps,
+                frein: Math.round((boucle / libre) * 10) / 10,
+                boucle: Math.round(boucle),
+                libre: Math.round(libre),
+            })
+        );
+        expect(rates).toEqual([]);
+    });
