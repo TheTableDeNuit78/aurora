@@ -1,4 +1,4 @@
-import { computed, signal } from '@angular/core';
+import { computed, Injector, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
@@ -22,6 +22,10 @@ import {
 } from './every-xtream-category.service';
 import { WorkspaceContextPanelComponent } from './workspace-context-panel.component';
 import { WorkspaceShellSearchSyncService } from '../workspace-shell/services/workspace-shell-search-sync.service';
+import {
+    warmBarPages,
+    xtreamFeature,
+} from '../workspace-shell/warm-player-chunk';
 
 /**
  * C69 A (Hugo, 18 Nov 2026 at 14:00): the old « Catégories (N) », lit while
@@ -147,7 +151,7 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
 
     // 5-FILMS-1RE-OUVERTURE-LIGNE-PREVUE-F6: the file of « 122 d'une autre
     // langue » came once the list was painted, and the line pushed it down.
-    // Read once for the app, and each test has its own: in any order.
+    // The first test here: Angular reads that file once, for all of them.
     it('keeps the place of the line under « Tout » while it comes', async () => {
         open();
         const list = categoryListRequest('playlist-1', 'vod');
@@ -367,6 +371,91 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
         expect(await known()).not.toBeNull();
         shown.update((list) => [...list]);
         expect(await known()).toBeNull();
+    });
+
+    // 5-TEL-FILMS-BOITE-CATEGORIES-177MS-F6: on a phone the dialog opened on
+    // a spinner, then read a list already in memory.
+    it('on a phone, reads the dialog its list while its code loads; empty, late or refused, the dialog reads it', async () => {
+        open();
+        const panel = fixture.componentInstance;
+        panel.loadXtreamCategoryDialog = async () => class DialogStub {};
+        const dialog = TestBed.inject(MatDialog).open as jest.Mock;
+        const phoneList = async () => {
+            dialog.mockClear();
+            dialog.mockReturnValueOnce({ afterClosed: () => of(false) });
+            await panel.openManageCategories();
+            expect(dialog).toHaveBeenCalledTimes(1);
+            return dialog.mock.lastCall?.[1].data.phoneList;
+        };
+        const all = [{ id: 1 }, { id: 2 }];
+        everyCategory.mockResolvedValue(all);
+        expect(await phoneList()).toEqual({ pc: null, all });
+        expect(everyCategory).toHaveBeenLastCalledWith('playlist-1', 'movies');
+
+        // Its PC's list, or its own choices: never the provider's beside it.
+        everyCategory.mockClear();
+        const pc = [{ xtreamId: 1, name: 'FR', hidden: false, fr: 1 }];
+        const read = jest.fn().mockResolvedValue(pc);
+        Object.assign(TestBed.inject(XTREAM_DATA_SOURCE), {
+            pcCategoryLists: async () => ({ read }),
+        });
+        expect(await phoneList()).toEqual({ pc, all: [] });
+        expect(read).toHaveBeenCalledWith('playlist-1', 'movies');
+        expect(everyCategory).not.toHaveBeenCalled();
+
+        for (const answer of [
+            () => Promise.resolve([]),
+            () => new Promise(() => undefined),
+            () => Promise.reject(new Error('offline')),
+        ]) {
+            read.mockImplementation(answer);
+            expect(await phoneList()).toBeNull();
+        }
+
+        // The PC's dialog opens on `known`, then its base speaks.
+        read.mockClear();
+        runtime.supportsXtreamSqliteDataSource = true;
+        expect(await phoneList()).toBeNull();
+        expect(read).not.toHaveBeenCalled();
+    });
+
+    // The same: `import()` answers a task later even once the code is there,
+    // and the page drew an image without the dialog meanwhile.
+    it('opens the dialog from the code already loaded, at rest or by a first tap, and never keeps a load that failed', async () => {
+        class DialogStub {}
+        const barPageLoaders = jest.fn(() => []);
+        const code = {
+            CategoryManagementDialogComponent: DialogStub,
+            barPageLoaders,
+            loadBarPages: () => new Promise(() => undefined),
+        } as unknown as Awaited<ReturnType<typeof xtreamFeature>>;
+        const load = jest
+            .fn(async () => code)
+            .mockRejectedValueOnce(new Error('offline'));
+        await expect(xtreamFeature(load)).rejects.toThrow('offline');
+        expect(await xtreamFeature(load)).toBe(code);
+        expect(await xtreamFeature(load)).toBe(code);
+        expect(load).toHaveBeenCalledTimes(2);
+
+        open();
+        const dialog = TestBed.inject(MatDialog).open as jest.Mock;
+        dialog.mockReturnValueOnce({ afterClosed: () => of(false) });
+        await fixture.componentInstance.openManageCategories();
+        expect(dialog.mock.lastCall?.[0]).toBe(DialogStub);
+
+        // The rest loads that same code: the first tap finds it there.
+        warmBarPages(
+            {
+                config: [],
+                events: new Subject(),
+                navigated: true,
+            } as unknown as Router,
+            TestBed.inject(Injector),
+            undefined,
+            (run) => run()
+        );
+        await settle();
+        expect(barPageLoaders).toHaveBeenCalledTimes(1);
     });
 
     // 5-CATEGORIES-LIGNE-AUTRE-LANGUE-TARD-F3: at each visit the button came

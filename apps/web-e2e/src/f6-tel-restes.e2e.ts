@@ -2,7 +2,7 @@
 // played by tools/aurora-speed/telephone-gestes.sh only; alone, it says so and plays nothing. No real account, nothing leaves the PC.
 // NOT HUGO’S PHONE: these times are compared with each other (before, after, a ceiling), never with what he feels on his.
 import type { APIRequestContext, CDPSession, Page } from '@playwright/test';
-import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
@@ -42,9 +42,10 @@ type Etape =
     | { pret: string }
     | { defile: string; ligne: number; vers: 'bas' | 'haut' };
 
-const SONDE = join(__dirname, '../../../tools/aurora-speed');
-const SORTIE = join(__dirname, '../../../dist/f6-ouvrir');
-const PASSAGES = 2;
+const SONDE = process.env['SONDE_DOSSIER'] ?? '';
+const SORTIE = process.env['SONDE_SORTIE'] ?? '';
+const PASSAGES =
+    SONDE && SORTIE ? Number(process.env['SONDE_PASSAGES'] ?? 1) : 0;
 /** Le processeur ralenti autant de fois ; 1 : tel quel. */
 const FREIN = Number(process.env['SONDE_FREIN'] ?? 4);
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -66,7 +67,7 @@ const RESUME_LONG =
     'Une phrase assez longue pour dépasser les trois lignes que la fiche montre au téléphone. '
         .repeat(8)
         .trim();
-const IMAGE =
+const IMAGE_AFFICHE =
     '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="450"><rect width="300" height="450" fill="#2b3a5c"/></svg>';
 
 const COLONNE = 'app-workspace-shell-context-sidebar';
@@ -80,7 +81,6 @@ const LISTE = `app-grid-list, ${T('catalog-empty')}`;
 const PASTILLE = T('catalog-category-pill');
 const RESUME = '.details__description-toggle';
 const CHAINES = 'app-grid-list#live-channel-tiles mat-card';
-const GRILLE = 'app-grid-list:not(#live-channel-tiles) mat-card';
 
 /** Un tour. Films (142 catégories) ouvre sa boîte à cocher, le Direct (369) sa page des catégories ; la fiche, son résumé ; puis l'Accueil. */
 const XTREAM: Etape[] = [
@@ -592,51 +592,6 @@ function carnet(n: number, mode: string) {
     };
 }
 
-/** Hors du temps : un toucher, jusqu'à ce que l'écran voulu soit là. */
-async function aller(page: Page, va: string, jusqua: string): Promise<void> {
-    await page.locator(va).first().tap({ timeout: 20_000 });
-    await page
-        .locator(jusqua)
-        .first()
-        .waitFor({ state: 'visible', timeout: 20_000 });
-    await pause(1200);
-}
-
-interface Dessins {
-    /** Combien de fois la boîte du lecteur d'un film est venue ou partie, et l'heure du dernier changement de n'importe quelle boîte. */
-    __lecteurs: number;
-    __dessin: number;
-}
-/** Dans la page, avant l'app : les écrans qu'elle dessine d'avance au repos (`data-rehearsal`), posés dans `body` ou à côté de lui. */
-function guetterLesDessins(): void {
-    const w = window as unknown as Dessins;
-    w.__lecteurs = 0;
-    w.__dessin = 0;
-    addEventListener('DOMContentLoaded', () => {
-        const guet = new MutationObserver((liste) => {
-            for (const { addedNodes, removedNodes } of liste)
-                for (const n of [...addedNodes, ...removedNodes]) {
-                    if (!(n instanceof HTMLElement)) continue;
-                    if (!('rehearsal' in n.dataset)) continue;
-                    w.__dessin = performance.now();
-                    if (n.style.width === '960px') w.__lecteurs++;
-                }
-        });
-        for (const ou of [document.body, document.documentElement])
-            guet.observe(ou, { childList: true });
-    });
-}
-/** Finis : le lecteur d'un film dessiné, et plus de boîte depuis huit secondes (l'app attend un moment calme cinq secondes au plus). */
-const dessinsFinis = (page: Page) =>
-    page.evaluate(() => {
-        const w = window as unknown as Dessins;
-        return (
-            w.__lecteurs > 0 &&
-            !document.querySelector('[data-rehearsal]') &&
-            performance.now() - w.__dessin > 8000
-        );
-    });
-
 async function jouer(
     page: Page,
     etapes: Etape[],
@@ -645,14 +600,19 @@ async function jouer(
     for (const tour of [1, 2]) {
         for (const e of etapes) {
             if ('va' in e) {
-                const rate = await aller(page, e.va, e.jusqua).then(
-                    () => null,
-                    phrase
-                );
+                const rate = await (async () => {
+                    await page.locator(e.va).first().tap({ timeout: 20_000 });
+                    await page
+                        .locator(e.jusqua)
+                        .first()
+                        .waitFor({ state: 'visible', timeout: 20_000 });
+                    return null;
+                })().catch(phrase);
                 if (rate)
                     await c.noter(page, `aller ${e.va}`, null, tour, {
                         erreur: rate,
                     });
+                await pause(1200);
             } else if ('pret' in e) {
                 // Hors du temps : un bouton encore gris ne se mesure pas.
                 const rate = await expect(page.locator(e.pret))
@@ -685,46 +645,207 @@ async function jouer(
     }
 }
 
-/** Un faux PC (aurora-telephone-reglages-section.e2e.ts:42-80) : il se nomme, puis répond au bon code ; `retard` : il réfléchit d'abord. */
-const PC = 'http://127.0.0.1:49990';
-const CODE = 'synthetic-setup-token';
-async function fauxPc(
-    page: Page,
-    capabilities = ['sources-v1']
-): Promise<{ retard: number }> {
-    const reglage = { retard: 0 };
-    await page.route(`${PC}/api/v1/**`, async (route) => {
-        const demande = route.request();
-        const headers = {
-            'Access-Control-Allow-Origin': '*',
-            'Access-Control-Allow-Headers':
-                'Authorization, X-IPTVnator-Instance-Id',
-        };
-        if (demande.method() === 'OPTIONS')
-            return route.fulfill({ status: 204, headers });
-        if (reglage.retard) await pause(reglage.retard);
-        if (demande.url().endsWith('/instance')) {
-            const json = {
-                service: 'iptvnator',
-                apiVersion: 1,
-                storage: 'server',
-                instanceId: 'pc-du-salon',
-                auth: 'token',
-                capabilities,
-            };
-            return route.fulfill({ json, headers });
-        }
-        const bonCode = demande.headers()['authorization'] === `Bearer ${CODE}`;
-        return route.fulfill({
-            status: bonCode ? 200 : 401,
-            json: { entries: [] },
-            headers: { ...headers, ETag: '"relie"' },
-        });
-    });
-    return reglage;
+// ---------------------------------------------------------------------------
+// LA 6, 1er janv. 2027 : tout ce qui précède vient de aurora-telephone-gestes-vitesse.e2e.ts, tel quel (faire.cjs). Ici, CE QUE LA BOÎTE DES
+// CATÉGORIES LAISSE DERRIÈRE ELLE : le même parcours avec elle (le doigt d'avant compris) ou sans, un seul tour. SONDE_BOITE : avec ou sans ;
+// SONDE_MODE : normal ou reduit ; SONDE_TRACE : 1, le défilement du Direct en trace (ses temps ne comptent pas).
+// ---------------------------------------------------------------------------
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { GESTE, IMAGE, tracer } from './f6-tel-trace';
+
+const MODE = process.env['SONDE_MODE'] ?? 'normal';
+const AVEC = process.env['SONDE_BOITE'] === 'avec';
+const EN_TRACE = process.env['SONDE_TRACE'] === '1';
+const BATI = process.env['SONDE_BATI'] ?? '';
+/** Le temps des trois gestes de la boîte : « sans » l'attend à leur place, les gestes d'après partent au même âge de la page. */
+const TEMPS_DE_LA_BOITE = 6000;
+
+const nomDe = (e: Etape) =>
+    'geste' in e ? e.geste : 'defile' in e ? e.defile : '';
+
+interface Etat {
+    feuilles: string[];
+    morceaux: number;
+    corps: string[];
+    voiles: string[];
+    animations: string[];
+    actif: string;
+    racine: string;
+}
+interface ImageLongue extends PerformanceEntry {
+    blockingDuration: number;
+    renderStart: number;
+    styleAndLayoutStart: number;
+    scripts: {
+        duration: number;
+        forcedStyleAndLayoutDuration: number;
+        invoker: string;
+        sourceCharPosition: number;
+        sourceFunctionName: string;
+        sourceURL: string;
+    }[];
+}
+interface Fenetre {
+    __longues: ImageLongue[];
+    __f6: { depart: () => void; fin: () => void };
+    __repos: Record<string, number> | null;
 }
 
-const DEPART = 'sonde-telephone-depart';
+/** Ce qu'il y a dans la page, à cet instant. */
+const etatDe = (page: Page): Promise<Etat> =>
+    page.evaluate(() => {
+        const dire = (e: Element | null) =>
+            e
+                ? `${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : ''}.${(e.getAttribute('class') ?? '').trim().replace(/\s+/g, '.')}`.slice(
+                      0,
+                      110
+                  )
+                : 'rien';
+        const feuille = (f: CSSStyleSheet) => {
+            try {
+                const r = f.cssRules;
+                return `${r.length} règles ${(r[0]?.cssText ?? '').replace(/\s+/g, ' ').slice(0, 80)}`;
+            } catch {
+                return 'illisible';
+            }
+        };
+        return {
+            feuilles: [
+                ...Array.from(document.styleSheets),
+                ...document.adoptedStyleSheets,
+            ].map(feuille),
+            morceaux: document.querySelectorAll('*').length,
+            corps: Array.from(document.body.children).map(dire),
+            voiles: Array.from(
+                document.querySelectorAll('.cdk-overlay-container *')
+            )
+                .slice(0, 25)
+                .map(dire),
+            animations: document.getAnimations().map((a) => {
+                const quoi = a as unknown as {
+                    animationName?: string;
+                    transitionProperty?: string;
+                };
+                const effet = a.effect as KeyframeEffect | null;
+                return `${quoi.animationName ?? quoi.transitionProperty ?? a.id} sur ${dire(effet?.target ?? null)}${effet?.pseudoElement ?? ''} : ${a.playState}, ${String(effet?.getTiming().iterations)} fois`;
+            }),
+            actif: dire(document.activeElement),
+            racine: `${document.documentElement.className} | ${document.body.className} | ${document.documentElement.style.cssText} | ${document.body.style.cssText}`,
+        };
+    });
+
+const COMPTEURS = [
+    'LayoutCount',
+    'RecalcStyleCount',
+    'LayoutDuration',
+    'RecalcStyleDuration',
+    'ScriptDuration',
+    'TaskDuration',
+] as const;
+/** Ce que Chrome compte pour la page depuis son début : deux lectures, leur écart. */
+async function compteurs(page: Page): Promise<Record<string, number>> {
+    const { metrics } = await (
+        await liaison(page)
+    ).send('Performance.getMetrics');
+    return Object.fromEntries(metrics.map((m) => [m.name, m.value]));
+}
+const ecart = (a: Record<string, number>, b: Record<string, number>) =>
+    Object.fromEntries(
+        COMPTEURS.map((c) => {
+            const d = (b[c] ?? 0) - (a[c] ?? 0);
+            return [c, c.endsWith('Duration') ? Math.round(d * 1000) : d];
+        })
+    );
+
+/** Une place dans l'app bâtie, avec le texte qui s'y trouve : les noms n'y sont plus. */
+function enClair(pile: string): string {
+    const lu = /([\w.-]+\.js)(?:\?[^:]*)?:(\d+):(\d+)/.exec(pile);
+    if (!lu) return pile.slice(0, 120);
+    const f = join(BATI, lu[1]);
+    const ligne = existsSync(f)
+        ? (readFileSync(f, 'utf8').split('\n')[Number(lu[2]) - 1] ?? '')
+        : '';
+    const colonne = Number(lu[3]);
+    return `${lu[1]} «${ligne.slice(Math.max(0, colonne - 60), colonne + 50).replace(/\s+/g, ' ')}»`;
+}
+
+/** La plus longue image depuis la dernière lecture, et ce qui l'a faite. */
+async function plusLongue(page: Page): Promise<{ duree: number; dit: string } | null> {
+    const vu = await page.evaluate(() => {
+        const f = window as unknown as Fenetre;
+        const [e] = f.__longues.sort((a, b) => b.duration - a.duration);
+        const combien = f.__longues.length;
+        f.__longues = [];
+        if (!e) return null;
+        const fin = e.startTime + e.duration;
+        const ms = (x: number) => Math.round(x);
+        return {
+            combien,
+            duree: ms(e.duration),
+            avant: e.renderStart ? ms(e.renderStart - e.startTime) : ms(e.duration),
+            images: e.renderStart && e.styleAndLayoutStart ? ms(e.styleAndLayoutStart - e.renderStart) : 0,
+            dessin: e.styleAndLayoutStart ? ms(fin - e.styleAndLayoutStart) : 0,
+            scripts: [...e.scripts]
+                .sort((a, b) => b.duration - a.duration)
+                .slice(0, 3)
+                .map((s) => ({
+                    duree: ms(s.duration),
+                    force: ms(s.forcedStyleAndLayoutDuration),
+                    qui: s.invoker.slice(0, 50),
+                    nom: s.sourceFunctionName,
+                    ou: s.sourceURL.split('/').pop() ?? '',
+                    place: s.sourceCharPosition,
+                })),
+        };
+    });
+    if (!vu) return null;
+    const code = (ou: string, place: number) => {
+        const f = join(BATI, ou);
+        if (!ou || place < 0 || !existsSync(f)) return ou;
+        return `${ou} «${readFileSync(f, 'utf8').slice(Math.max(0, place - 30), place + 60).replace(/\s+/g, ' ')}»`;
+    };
+    return {
+        duree: vu.duree,
+        dit: `${vu.duree} ms (${vu.combien} longue(s)) : ${vu.avant} avant l'image, ${vu.images} de rappels d'image, ${vu.dessin} de styles, mise en page et dessin ; ${vu.scripts.map((s) => `${s.duree} ms ${s.qui} ${s.nom} ${code(s.ou, s.place)}${s.force ? ` (mise en page forcée ${s.force})` : ''}`).join(' ; ') || 'aucun script'}`,
+    };
+}
+
+/** Une seconde sans rien toucher : qui demande encore une image ou une minuterie, et ce que Chrome refait. */
+async function auRepos(page: Page): Promise<{
+    demandes: string[];
+    images: number;
+    minuteries: number;
+    refait: Record<string, number>;
+}> {
+    const avant = await compteurs(page);
+    await page.evaluate(
+        () => ((window as unknown as Fenetre).__repos = {})
+    );
+    await pause(1000);
+    const vu = await page.evaluate(() => {
+        const f = window as unknown as Fenetre;
+        const r = f.__repos ?? {};
+        f.__repos = null;
+        return r;
+    });
+    const refait = ecart(avant, await compteurs(page));
+    const de = (sorte: string) =>
+        Object.entries(vu)
+            .filter(([k]) => k.startsWith(sorte))
+            .reduce((somme, [, n]) => somme + n, 0);
+    return {
+        demandes: Object.entries(vu)
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 8)
+            .map(
+                ([k, n]) =>
+                    `${n} × ${k.split(' ')[0]} ${enClair(k.slice(k.indexOf(' ') + 1))}`
+            ),
+        images: de('image '),
+        minuteries: de('minuterie '),
+        refait,
+    };
+}
 
 test.use({
     serviceWorkers: 'block',
@@ -735,120 +856,150 @@ test.use({
 });
 
 test.beforeEach(async ({ page }) => {
-    mkdirSync(join(SORTIE, 'images'), { recursive: true });
+    mkdirSync(SORTIE, { recursive: true });
     await page.addInitScript({
         content: `window.__sonde = { geste: ${gesteDansLaPage}, quandPose: ${DANS_LA_PAGE.quandPose}, armer: ${DANS_LA_PAGE.armerDefilement} };
-(${DANS_LA_PAGE.guetApresRechargement})(${JSON.stringify({ cle: DEPART, vu: T('server-phone') })});`,
+{
+    // Chaque image de plus de 50 ms, racontée par Chrome.
+    window.__longues = [];
+    new PerformanceObserver((vu) => window.__longues.push(...vu.getEntries())).observe({ type: 'long-animation-frame' });
+    // Qui demande une image ou une minuterie, compté seulement pendant la seconde de repos.
+    window.__repos = null;
+    const compter = (sorte) => {
+        const r = window.__repos;
+        if (!r) return;
+        // zone.js est entre les deux : dix lignes ne vont pas jusqu'au code de l'app.
+        const limite = Error.stackTraceLimit;
+        Error.stackTraceLimit = 40;
+        const pile = (new Error().stack || '').split('\\n').slice(3).filter((l) => !/polyfills/.test(l));
+        Error.stackTraceLimit = limite;
+        const cle = sorte + ' ' + (pile[0] || '?').trim().replace(/^at /, '');
+        r[cle] = (r[cle] || 0) + 1;
+    };
+    const image = window.requestAnimationFrame;
+    const minuterie = window.setTimeout;
+    window.requestAnimationFrame = function (f) { compter('image'); return image.call(window, f); };
+    window.setTimeout = function (...a) { compter('minuterie'); return minuterie.apply(window, a); };
+    addEventListener('touchstart', () => performance.mark('${GESTE}'), { capture: true, passive: true });
+    // La trace seule s'en sert : chaque image de la page, une marque.
+    let vivant = false;
+    const tour = () => {
+        performance.mark('${IMAGE}');
+        if (vivant) image.call(window, tour);
+    };
+    window.__f6 = {
+        depart() { vivant = true; image.call(window, tour); },
+        fin() { vivant = false; performance.clearMarks(); },
+    };
+}`,
     });
     await page.route(/^https:\/\//, (route) =>
         /picsum\.photos/.test(route.request().url())
-            ? route.fulfill({ contentType: 'image/svg+xml', body: IMAGE })
+            ? route.fulfill({ contentType: 'image/svg+xml', body: IMAGE_AFFICHE })
             : route.abort()
     );
     await configureMockProviderBackend(page);
 });
 
-if (!PASSAGES)
-    test.skip('a measure: tools/aurora-speed/telephone-gestes.sh', () =>
-        undefined);
-for (let n = 1; n <= PASSAGES; n++) {
-    for (const mode of ['normal', 'reduit'] as const) {
-        const media = async (page: Page) =>
-            page.emulateMedia({
-                reducedMotion: mode === 'reduit' ? 'reduce' : 'no-preference',
-            });
-
-        test(`${n} ${mode} : une fiche de série, puis la 1re chaîne`, async ({
-            page,
-            request,
-        }) => {
-            test.setTimeout(300_000);
-            const c = carnet(n, mode);
-            await media(page);
-            await request.post(
-                `${MOCK_SERVER}/reset?username=${COMPTE.username}&password=${COMPTE.password}`
-            );
-            await page.addInitScript(guetterLesDessins);
-            await page.goto('/');
-            await interceptXtreamRequests(page);
-            await commeSonCompte(page);
-            await addXtreamPortal(page, COMPTE);
-            await importFini(page);
-            await semerAccueil(page, request);
-            await enFrancais(page);
-            await aller(page, T('bottom-tab-home'), '.rails-page');
-            await page.goto('/');
-            await expect(page.locator('.rails-page')).toBeVisible({
-                timeout: 60_000,
-            });
-            // Sans le frein, et avant tout toucher : un toucher ôte le dessin en cours, et la « 1re » chaîne ne dirait plus rien.
-            await expect
-                .poll(() => dessinsFinis(page), {
-                    message: 'les dessins d’avance de l’app, finis',
-                    timeout: 60_000,
-                })
-                .toBe(true);
-            await ralentir(page);
-
-            await aller(page, T('bottom-tab-series'), GRILLE);
-            const fiche = { ligne: 48, sur: GRILLE, defiler: true };
-            const vu = 'app-content-hero';
-            await c.noter(
-                page,
-                'fiche-serie-ouvrir',
-                fiche.ligne,
-                1,
-                await unGeste(page, {
-                    geste: 'fiche-serie-ouvrir',
-                    ...fiche,
-                    vu,
-                })
-            );
-            await aller(page, T('workspace-header-back'), GRILLE);
-            await c.noter(
-                page,
-                'fiche-serie-rouvrir',
-                fiche.ligne,
-                1,
-                await unGeste(page, {
-                    geste: 'fiche-serie-rouvrir',
-                    ...fiche,
-                    vu,
-                })
-            );
-            await aller(page, T('workspace-header-back'), GRILLE);
-            await aller(page, T('bottom-tab-live'), CHAINES);
-            await c.noter(
-                page,
-                'chaine-ouvrir',
-                72,
-                1,
-                await unGeste(page, {
-                    geste: 'chaine-ouvrir',
-                    ligne: 72,
-                    sur: CHAINES,
-                    vu: 'app-live-stream-layout .video-player',
-                })
-            );
-            await freinTient(page, c, 'ouvrir');
-            expect(c.rates).toEqual([]);
+if (!SONDE || !SORTIE)
+    test.skip('une mesure : f6-tel-restes-*.e2e.ts la lance', () => undefined);
+else
+    test('ce que la boîte laisse', async ({ page, request }) => {
+        test.setTimeout(420_000);
+        await page.emulateMedia({
+            reducedMotion: MODE === 'reduit' ? 'reduce' : 'no-preference',
         });
-    }
-}
+        await request.post(
+            `${MOCK_SERVER}/reset?username=${COMPTE.username}&password=${COMPTE.password}`
+        );
+        await page.goto('/');
+        await interceptXtreamRequests(page);
+        await commeSonCompte(page);
+        await addXtreamPortal(page, COMPTE);
+        await importFini(page);
+        await semerAccueil(page, request);
+        await enFrancais(page);
+        await page.reload();
+        await expect(page.locator(TOUTES)).toBeVisible({ timeout: 60_000 });
+        await expect(page.locator(TOUTES)).toContainText(
+            `(${CATEGORIES.vod})`
+        );
+        await importFini(page);
+        const cdp = await liaison(page);
+        await cdp.send('Performance.enable');
+        await ralentir(page);
 
-test('les chiffres de tous les passages', () => {
-    const lignes = readFileSync(join(SORTIE, 'brut.ndjson'), 'utf8')
-        .split('\n')
-        .filter(Boolean)
-        .map((l) => JSON.parse(l) as Record<string, unknown>);
-    console.log(
-        `\n::notice title=Ouvrir 1 sur 1::${lignes
-            .map(
-                (l) =>
-                    `${l['passage']} ${l['mode']} ${l['geste']} : contenu ${l['contenu']}, complet ${l['complet']}, rapport ${l['rapport']}, boucle ${l['boucle']}${l['erreur'] ? ` — ${String(l['erreur'])}` : ''}`
-            )
-            .join('%0A')}`
-    );
-    expect(lignes).toHaveLength(PASSAGES * 2 * 4);
-    expect(lignes.filter((l) => l['erreur'])).toEqual([]);
-});
+        const rates: string[] = [];
+        const temps: Record<string, unknown>[] = [];
+        const etats: Record<string, unknown> = {};
+        const lignes: string[] = [];
+        const noter = async (ou: string) => {
+            etats[ou] = {
+                ...(await etatDe(page)),
+                repos: await auRepos(page),
+            };
+        };
+        const jouerUn = async (e: Etape) => {
+            await plusLongue(page);
+            const de = await compteurs(page);
+            const r = await (
+                'defile' in e
+                    ? unDefilement(page, e.vers)
+                    : unGeste(page, e as Geste)
+            ).catch((x) => ({ erreur: phrase(x) }) as Resultat);
+            temps.push({
+                geste: nomDe(e),
+                ...r,
+                ...ecart(de, await compteurs(page)),
+            });
+            if (r.erreur) rates.push(`${nomDe(e)} : ${r.erreur}`);
+            await pause(700);
+            // Chrome la dit après coup : lue une fois la page posée.
+            if ('defile' in e) temps[temps.length - 1]['lente'] = await plusLongue(page);
+        };
+
+        const cycles = async (debut: string, combien: number) => {
+            const paire = XTREAM.filter((e) => nomDe(e).startsWith(debut));
+            if (paire.length !== 2) throw new Error(`les gestes de ${debut} ont changé`);
+            for (let i = 0; i < combien; i++)
+                for (const e of paire) await jouerUn(e);
+        };
+        // Le doigt, une fois, pas compté ; puis dix fois.
+        await page.locator(TOUTES).tap();
+        const lus = page.locator(`${BOITE} .category-item`);
+        await expect(lus.first()).toBeVisible();
+        await expect(lus).toHaveCount(CATEGORIES.vod);
+        await page.locator(`${BOITE} button[mat-button]`).tap();
+        await expect(page.locator(BOITE)).toHaveCount(0);
+        await pause(700);
+        await cycles('films-boite-', 10);
+
+        await page.locator(T('bottom-tab-live')).first().tap({ timeout: 20_000 });
+        await page.locator(CHAINES).first().waitFor({ state: 'visible', timeout: 20_000 });
+        await pause(1200);
+        await page.locator(T('context-drawer-toggle')).first().tap();
+        await expect(page.locator(CATEGORIES_LUES).first()).toBeVisible();
+        await pause(1200);
+        await page.locator(T('context-category-page-back')).first().tap();
+        await expect(page.locator(OUVERTE)).toHaveCount(0);
+        await pause(1200);
+        await cycles('direct-categories-', 6);
+
+        const boucle = await vitesse(page);
+        await ralentir(page, 1);
+        const avant = await vitesse(page);
+        const frein = Math.round((boucle / avant) * 10) / 10;
+        if (frein < FREIN * 0.6)
+            rates.push(`le processeur n’est plus ralenti (${frein} fois)`);
+        writeFileSync(
+            join(SORTIE, 'restes.json'),
+            JSON.stringify({
+                temps,
+                etats,
+                lignes,
+                frein,
+                boucles: [Math.round(avant * 10) / 10, Math.round(boucle * 10) / 10],
+            })
+        );
+        expect(rates).toEqual([]);
+    });

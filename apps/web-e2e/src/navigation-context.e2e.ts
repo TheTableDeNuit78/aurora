@@ -86,8 +86,9 @@ test('@web @xtream searched foreign favorites retain their tab and All playlists
     });
     await expect(page.locator('app-grid-list mat-card').first()).toBeVisible();
     await page.locator('app-grid-list mat-card').first().click();
-    // The sheet's own star: each card of the list has one of the same name.
-    await page.locator('[data-testid="vod-favorite-toggle"]').click();
+    await page
+        .getByRole('button', { name: 'Add to favorites', exact: true })
+        .click();
     // Back to A, as Hugo does since R3: its row is gone, its card on
     // « Comptes » chooses it, then « Movies » (where the row led).
     await enterAccount(page, 'Synthetic Source A');

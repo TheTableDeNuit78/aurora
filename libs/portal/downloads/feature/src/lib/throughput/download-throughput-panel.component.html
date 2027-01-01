@@ -92,16 +92,11 @@
             </dd>
         </div>
     </dl>
-    @if (live()) {
-        <!-- Its place is kept while it has nothing to say: a rate goes under half the record and back many times, and the list below moved under the finger each time. -->
-        <p
-            class="throughput__slow"
-            [class.throughput__slow--quiet]="!isSlow()"
-            [attr.data-test-id]="isSlow() ? 'downloads-throughput-slow' : null"
-        >
+    @if (live() && isSlow()) {
+        <p class="throughput__slow" data-test-id="downloads-throughput-slow">
             {{
                 'DOWNLOADS.THROUGHPUT.SLOW'
-                    | translate: { percent: isSlow() ? slowPercent() : 49 }
+                    | translate: { percent: slowPercent() }
             }}
         </p>
     }

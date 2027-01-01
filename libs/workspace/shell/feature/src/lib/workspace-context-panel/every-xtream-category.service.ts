@@ -11,6 +11,7 @@ import {
     type IXtreamDataSource,
     XTREAM_DATA_SOURCE,
     type XtreamCategoryFromDb,
+    type XtreamPhoneCategoryList,
 } from '@iptvnator/portal/xtream/data-access';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 
@@ -18,6 +19,9 @@ import { RuntimeCapabilitiesService } from '@iptvnator/services';
 export const FOREIGN_HIDDEN_KEY = 'aurora:categories:foreign-hidden';
 /** And how many categories it has in all, the hidden ones too. */
 export const EVERY_COUNT_KEY = 'aurora:categories:every';
+
+/** What a phone's manage dialog waits for its list, before it opens on a wait. */
+const PHONE_LIST_LATE_MS = 100;
 
 /** An account's films, series or channels. */
 export interface CategoryListRequest {
@@ -149,6 +153,36 @@ export class EveryXtreamCategoryService {
             });
         this.reads.set(key, { shown, categories });
         return categories;
+    }
+
+    /**
+     * 5-TEL-FILMS-BOITE-CATEGORIES-177MS-F6: on a phone, the manage dialog's
+     * list, read while its code loads — both are in memory. It opened on a
+     * spinner, read the list, then drew itself again. Null on the PC, whose
+     * dialog opens on `known`; and for a list that is empty, late or refused:
+     * the dialog then reads it itself, as before.
+     */
+    phoneList({
+        playlistId,
+        type,
+    }: CategoryListRequest): Promise<XtreamPhoneCategoryList | null> {
+        const { dataSource } = this;
+        if (!dataSource || this.runtime.supportsXtreamSqliteDataSource)
+            return Promise.resolve(null);
+        const read = async () => {
+            const lists = await dataSource.pcCategoryLists?.();
+            const pc = (await lists?.read(playlistId, type)) ?? null;
+            const all = pc
+                ? []
+                : await dataSource.getAllCategories(playlistId, type);
+            return (pc ?? all).length ? { pc, all } : null;
+        };
+        return Promise.race([
+            read().catch(() => null),
+            new Promise<null>((resolve) =>
+                setTimeout(() => resolve(null), PHONE_LIST_LATE_MS)
+            ),
+        ]);
     }
 
     /** How many categories this list had at its last read, in any launch. */
