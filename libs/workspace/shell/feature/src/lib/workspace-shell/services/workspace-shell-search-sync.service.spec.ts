@@ -343,10 +343,18 @@ describe('WorkspaceShellSearchSyncService', () => {
 
     // 3R-FILTRE-LISTE-ATTEND-FIN-DE-FRAPPE-F4: the filter of a list acted
     // 300 ms after the last letter only. 5-RECHERCHE-FILTRES-F3: so did the
-    // account's Recherche, on the PC too.
-    it.each(['vod', 'series', 'live', 'search'])(
-        'follows each letter in the %s of an Xtream account, the URL once the typing pauses',
-        (section) => {
+    // account's Recherche, on the PC; then on the phone
+    // (5-TEL-TAPER-RECHERCHE-ATTENTE-F5), whose lists are in memory.
+    it.each([
+        ['vod', true],
+        ['series', true],
+        ['live', true],
+        ['search', true],
+        ['search', false],
+    ])(
+        'follows each letter in the %s of an Xtream account (the PC: %s), the URL once the typing pauses',
+        (section, isPc) => {
+            runtime.supportsXtreamSqliteDataSource = isPc;
             const url = `/workspace/xtreams/pl-1/${section}`;
             const store = TestBed.inject(XtreamStore);
             const setTerm = (
@@ -375,25 +383,6 @@ describe('WorkspaceShellSearchSyncService', () => {
             });
         }
     );
-
-    it('waits for the typing to pause in the Recherche off the PC, which asks a server', () => {
-        runtime.supportsXtreamSqliteDataSource = false;
-        navigateTo('/workspace/xtreams/pl-1/search');
-        TestBed.flushEffects();
-        const setTerm = TestBed.inject(XtreamStore).setSearchTerm as jest.Mock;
-        setTerm.mockClear();
-
-        for (const typed of ['ame', 'amel']) {
-            service.onSearchInput(typed);
-            TestBed.flushEffects();
-            jest.advanceTimersByTime(SEARCH_INPUT_DEBOUNCE_MS - 1);
-        }
-        expect(setTerm).not.toHaveBeenCalled();
-
-        jest.advanceTimersByTime(1);
-        TestBed.flushEffects();
-        expect(setTerm.mock.calls).toEqual([['amel']]);
-    });
 
     // 5-FAVORIS-HISTORIQUE-CHAQUE-LETTRE-F6: a list follows each letter, its
     // address the pause after the last one only. A title opened in between

@@ -4,23 +4,32 @@ import {
     createReadStream,
     existsSync,
     mkdirSync,
-    readdirSync,
     readFileSync,
     rmSync,
     statSync,
     writeFileSync,
 } from 'node:fs';
 import { createServer, type Server } from 'node:http';
-import { extname, join, sep } from 'node:path';
+import { basename, extname, join, sep } from 'node:path';
 import { expect, test, workspaceRoot } from './electron-test-fixtures';
 
-// UNE MESURE JETABLE, jamais commitée (la 7, 1er janv. 2027) : taper dans la Recherche au téléphone, avant et après, chez GitHub. Le lanceur
-// vient de la 6, puis de la 5 (f5-tel-quotidien). Rien ne se juge ici : des chiffres, écrits sur la page du run (« ::notice »), le seul chemin de retour.
-const TREES = join(workspaceRoot, 'dist/f7-telephone');
+// UNE MESURE JETABLE, jamais commitée (la 6, 1er janv. 2027) : au téléphone, l'app d'avant un remède contre l'app d'après, chez GitHub.
+// Le nom du fichier dit la sorte : f6-deux-reduit4, -reduit4b, -normal4, -normal4b, -reduit2, … (le mode, le frein, la 2e machine).
+// f6-deux.json : pour l'app d'avant, les fichiers à remettre. Rien ne se juge ici : des chiffres, écrits sur la page du run (« ::notice »), le seul chemin de retour.
+const SORTE = /^f6-deux-(\w+)\./.exec(basename(__filename))?.[1] ?? '';
+const MODE = SORTE.startsWith('normal') ? 'normal' : 'reduit';
+const FREIN = /\d/.exec(SORTE)?.[0] ?? '4';
+const APPS = ['avant', 'apres'];
+const PLAN = JSON.parse(
+    readFileSync(join(__dirname, 'f6-deux.json'), 'utf8')
+) as Record<string, string | null>;
+const TREES = join(workspaceRoot, 'dist/f6-telephone-deux');
 const BUILT = join(workspaceRoot, 'dist/apps/web');
 const PLAYWRIGHT = join(workspaceRoot, 'node_modules/@playwright/test/cli.js');
 const PORT = 4387;
-const LAST_START_MS = 33 * 60_000;
+/** Un tour entier prend six minutes : le dernier part au plus tard ici, la limite est à 44. */
+const LAST_START_MS = 35 * 60_000;
+const TOURS = 8;
 
 function run(
     args: string[],
@@ -139,6 +148,7 @@ interface Lu {
 
 async function jouer(
     nom: string,
+    rang: number,
     env: Record<string, string>
 ): Promise<Lu> {
     const folder = join(TREES, 'passages', nom);
@@ -152,14 +162,15 @@ async function jouer(
             '--retries=0',
             '--workers=1',
             `--output=${join(TREES, 'sorties')}`,
-            '[\\\\/]f7-tel-taper-page\\.e2e\\.ts$',
+            '[\\\\/]f6-deux-page\\.e2e\\.ts$',
         ],
         {
             cwd: join(workspaceRoot, 'apps/web-e2e'),
             env: cleanEnvironment({
-                BASE_URL: `http://localhost:${PORT}`,
+                BASE_URL: `http://localhost:${PORT + rang}`,
                 SONDE_DOSSIER: join(workspaceRoot, 'tools/aurora-speed'),
-                SONDE_FREIN: '4',
+                SONDE_FREIN: FREIN,
+                SONDE_MODE: MODE,
                 SONDE_PASSAGES: '1',
                 SONDE_SORTIE: folder,
                 // this test holds 3210 and 3211
@@ -171,7 +182,7 @@ async function jouer(
                 AURORA_STORAGE_BACKEND_PORT: '3465',
                 ...env,
             }),
-            ms: 9 * 60_000,
+            ms: 11 * 60_000,
         }
     );
     const lire = (f: string) =>
@@ -199,59 +210,63 @@ async function jouer(
     };
 }
 
-const milieu = (l: number[]) =>
-    [...l].sort((a, b) => a - b)[Math.floor((l.length - 1) / 2)];
-const APPS = ['avant', 'apres'] as const;
-const MESURES = [
-    'contenu',
-    'reponse',
-    'trou',
-    'attente',
-    'suivies',
-    'cartes',
-    'ecart',
-] as const;
+const MESURES = ['contenu', 'complet', 'reponse', 'trou'];
 
-test.describe('Taper dans la Recherche au téléphone', () => {
-    test('avant et après', async () => {
+/** Les fichiers de l'app tels que « avant » les avait ; rend ce qui remet ceux du commit. */
+function goBack(files: Record<string, string | null>): () => void {
+    const after = Object.keys(files).map((file) => {
+        const path = join(workspaceRoot, file);
+        return { content: existsSync(path) ? readFileSync(path) : null, path };
+    });
+    for (const [file, content] of Object.entries(files)) {
+        const path = join(workspaceRoot, file);
+        if (content === null) rmSync(path);
+        else {
+            mkdirSync(join(path, '..'), { recursive: true });
+            writeFileSync(path, content);
+        }
+    }
+    return () => {
+        for (const { content, path } of after)
+            if (content === null) rmSync(path, { force: true });
+            else writeFileSync(path, content);
+    };
+}
+
+async function batir(): Promise<void> {
+    const { code, text } = await run(
+        [
+            join(workspaceRoot, 'node_modules/nx/dist/bin/nx.js'),
+            'run',
+            'web:build:pwa',
+            '--output-style=static',
+            '--skip-nx-cache',
+        ],
+        {
+            cwd: workspaceRoot,
+            env: { ...process.env, NX_DAEMON: 'false' },
+            ms: 12 * 60_000,
+        }
+    );
+    expect(code, text.slice(-1500)).toBe(0);
+}
+
+test.describe('Au téléphone, deux apps sur les gestes de tous les jours', () => {
+    test(`${SORTE} : ${APPS.join(' et ')}`, async () => {
         test.setTimeout(44 * 60_000);
         const started = Date.now();
         const kept = join(TREES, 'electron');
         const rates: string[] = [];
         const servers: Server[] = [];
-        const remede = JSON.parse(
-            readFileSync(
-                join(
-                    workspaceRoot,
-                    'apps/electron-backend-e2e/src/f7-tel-taper-apres.json'
-                ),
-                'utf8'
-            )
-        ) as Record<string, string>;
-        const anciens = new Map<string, string>();
+        const passages: string[] = [];
+        // geste → mesure → app → un tour par case, et dedans ses temps
+        const lus = new Map<string, Map<string, number[][][]>>();
+        let bati = 0;
+        let tours = 0;
         rmSync(TREES, { force: true, recursive: true });
         mkdirSync(join(TREES, 'passages'), { recursive: true });
         // the web app of the Electron essays is in the same folder
         if (existsSync(BUILT)) cpSync(BUILT, kept, { recursive: true });
-        const batir = async (nom: string) => {
-            const bati = await run(
-                [
-                    join(workspaceRoot, 'node_modules/nx/dist/bin/nx.js'),
-                    'run',
-                    'web:build:pwa',
-                    '--output-style=static',
-                    '--skip-nx-cache',
-                ],
-                {
-                    cwd: workspaceRoot,
-                    env: { ...process.env, NX_DAEMON: 'false' },
-                    ms: 12 * 60_000,
-                }
-            );
-            expect(bati.code, `${nom} : ${bati.text.slice(-1500)}`).toBe(0);
-            cpSync(BUILT, join(TREES, nom), { recursive: true });
-            servers.push(await serve(join(TREES, nom), PORT + servers.length));
-        };
         try {
             const pose = await run([PLAYWRIGHT, 'install', 'chromium'], {
                 cwd: workspaceRoot,
@@ -259,115 +274,90 @@ test.describe('Taper dans la Recherche au téléphone', () => {
                 ms: 6 * 60_000,
             });
             expect(pose.code, pose.text.slice(-1000)).toBe(0);
-            await batir('avant');
-            for (const [nom, texte] of Object.entries(remede)) {
-                const la = join(workspaceRoot, nom);
-                anciens.set(la, readFileSync(la, 'utf8'));
-                writeFileSync(la, texte);
+            for (const [rang, app] of APPS.entries()) {
+                const comeBack = goBack(rang === 0 ? PLAN : {});
+                try {
+                    await batir();
+                    cpSync(BUILT, join(TREES, app), { recursive: true });
+                } finally {
+                    comeBack();
+                }
+                servers.push(await serve(join(TREES, app), PORT + rang));
             }
-            await batir('apres');
-            const morceaux = (nom: string) =>
-                readdirSync(join(TREES, nom))
-                    .filter((f) => f.endsWith('.js'))
-                    .sort()
-                    .join();
-            expect(morceaux('apres'), 'deux apps, pas une').not.toBe(
-                morceaux('avant')
-            );
+            bati = Math.round((Date.now() - started) / 1000);
 
-            const tous: Record<string, unknown>[] = [];
-            const freins: string[] = [];
-            for (const n of [1, 2, 3])
-                for (const frein of ['4', '2'])
-                    // Chacune son tour la première.
-                    for (const app of n % 2 ? APPS : [...APPS].reverse()) {
-                        if (Date.now() - started > LAST_START_MS) break;
-                        const lu = await jouer(`${frein}-${app}-${n}`, {
-                            BASE_URL: `http://localhost:${PORT + APPS.indexOf(app)}`,
-                            SONDE_FREIN: frein,
-                        });
-                        freins.push(
-                            `${frein} ${app} ${n} : ${lu.frein} (${lu.boucle} ms, libre ${lu.libre}), ${lu.temps.length} mots`
+            for (; tours < TOURS; tours++) {
+                if (Date.now() - started > LAST_START_MS) break;
+                for (const sujet of ['tour', 'chaine'])
+                    for (const k of [0, 1]) {
+                        // Un tour sur deux, l'autre app passe la première.
+                        const rang = (k + tours) % 2;
+                        const de = Date.now();
+                        const lu = await jouer(
+                            `${sujet}-${APPS[rang]}-${tours}`,
+                            rang,
+                            { SONDE_SUJET: sujet, SONDE_TOURS: '3' }
                         );
-                        if (lu.rate) rates.push(...lu.rate.split('\n'));
-                        tous.push(
-                            ...lu.temps
-                                .filter((t) => !t['erreur'])
-                                .map((t) => ({ ...t, frein, app }))
+                        passages.push(
+                            `${tours + 1} ${sujet} ${APPS[rang]} : frein ${lu.frein} (${lu.boucle} ms, libre ${lu.libre}), ${Math.round((Date.now() - de) / 1000)} s${sujet === 'chaine' ? `, ${lu.temps[0]?.['repetitions'] ?? '?'} dessins d'avance` : ''}`
                         );
+                        if (lu.rate)
+                            rates.push(
+                                ...lu.rate
+                                    .split('\n')
+                                    .map((r) => `${APPS[rang]} ; ${r}`)
+                            );
+                        // Un frein perdu : ses temps ne comparent rien.
+                        if (!lu.frein || lu.frein < Number(FREIN) * 0.7) continue;
+                        for (const t of lu.temps)
+                            for (const m of MESURES) {
+                                const v = t[m];
+                                if (typeof v !== 'number') continue;
+                                const geste = String(t['geste']);
+                                const mesures =
+                                    lus.get(geste) ??
+                                    new Map<string, number[][][]>();
+                                lus.set(geste, mesures);
+                                const apps = mesures.get(m) ?? [[], []];
+                                mesures.set(m, apps);
+                                (apps[rang][tours] ??= []).push(v);
+                            }
                     }
+            }
 
-            // La même réponse au bout de chaque mot, dans les deux apps.
-            const reponses = new Map<string, Set<string>>();
-            for (const t of tous) {
-                const mot = String(t['mot']);
-                reponses.set(
-                    mot,
-                    (reponses.get(mot) ?? new Set()).add(String(t['comptes']))
-                );
-            }
-            const autres = [...reponses].filter(([, r]) => r.size !== 1);
-            if (autres.length)
-                rates.push(
-                    ...autres.map(
-                        ([mot, r]) => `AUTRE RÉPONSE, ${mot} : ${[...r].join(' / ')}`
-                    )
-                );
-            for (const frein of ['4', '2']) {
-                const lignes = [
-                    'contenu : de la dernière lettre à la bonne réponse ; reponse : la pire lettre ; trou : le plus long temps sans image ; milieu (min à max, combien)',
-                ];
-                for (const [quoi, garde] of [
-                    ['1er mot', (t) => t['rang'] === 1],
-                    ['150 ms', (t) => t['rang'] !== 1 && t['rythme'] === 150],
-                    ['80 ms', (t) => t['rythme'] === 80],
-                ] as [string, (t: Record<string, unknown>) => boolean][])
-                    for (const app of APPS) {
-                        const l = tous.filter(
-                            (t) =>
-                                t['frein'] === frein &&
-                                t['app'] === app &&
-                                garde(t)
-                        );
-                        if (!l.length) continue;
-                        lignes.push(
-                            `${app}, ${quoi} (${l.length}) : ${MESURES.map(
-                                (m) => {
-                                    const v = l.map((t) => Number(t[m]));
-                                    return `${m} ${milieu(v)} (${Math.min(...v)} à ${Math.max(...v)})`;
-                                }
-                            ).join(' ; ')}`
-                        );
-                        const lettres = l.map(
-                            (t) => t['parLettre'] as number[]
-                        );
-                        lignes.push(
-                            `   chaque lettre, milieu/pire : ${Array.from(
-                                { length: 10 },
-                                (_, i) => {
-                                    const v = lettres
-                                        .filter((x) => x.length > i)
-                                        .map((x) => x[i]);
-                                    return v.length
-                                        ? `${milieu(v)}/${Math.max(...v)}`
-                                        : '-';
-                                }
-                            ).join(' ')}`
-                        );
-                    }
-                announce(`Taper frein ${frein}`, lignes.join('\n'), 2);
-            }
-            announce(
-                'Mots',
-                `${[...reponses].map(([mot, r]) => `« ${mot} » ${[...r].join(' / ')}`).join(' ; ')}\n${freins.join('\n')}`,
-                2
-            );
+            const dire = (app: number[][]) =>
+                Array.from({ length: tours }, (_, n) =>
+                    (app[n] ?? []).map(Math.round).join(',') || '-'
+                ).join('/');
+            const lignes = [
+                `${MODE}, frein ${FREIN}, ${tours} tour(s) ; ms depuis le doigt levé ; un tour entre deux « / » ; avant | apres`,
+            ];
+            for (const [geste, mesures] of lus)
+                for (const [m, [avant, apres]] of mesures)
+                    lignes.push(
+                        `T ${geste} ${m} : ${dire(avant)} | ${dire(apres)}`
+                    );
+            announce(`Deux ${SORTE} temps`, lignes.join('\n'), 6);
         } finally {
-            for (const [la, texte] of anciens) writeFileSync(la, texte);
-            announce('Ratés', rates.join('\n') || 'aucun', 2);
             announce(
-                'Machine',
-                `${Math.round((Date.now() - started) / 1000)} s en tout ; ${rates.length} ratés`,
+                `Deux ${SORTE} passages`,
+                `${bati} s pour bâtir, ${Math.round((Date.now() - started) / 1000)} s en tout\n${passages.join('\n')}`,
+                1
+            );
+            // Le même raté une seule fois : combien, et où il était la première.
+            const sortes = new Map<string, string[]>();
+            for (const r of rates) {
+                const [quoi, ou = ''] = r.split(' | ');
+                sortes.set(quoi, [...(sortes.get(quoi) ?? []), ou]);
+            }
+            announce(
+                `Deux ${SORTE} ratés`,
+                [...sortes]
+                    .map(
+                        ([quoi, ou]) =>
+                            `${quoi} (${ou.length} fois) ; ${ou[0].slice(0, 300)}`
+                    )
+                    .join('\n') || 'aucun',
                 1
             );
             for (const server of servers) {
@@ -379,6 +369,7 @@ test.describe('Taper dans la Recherche au téléphone', () => {
                 cpSync(kept, BUILT, { recursive: true });
             }
         }
-        expect(rates).toEqual([]);
+        // Un raté se dit, sans rougir la machine : le juge compte les tours qui restent.
+        expect(lus.size).toBeGreaterThan(0);
     });
 });

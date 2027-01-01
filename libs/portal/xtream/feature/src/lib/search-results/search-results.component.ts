@@ -578,12 +578,11 @@ export class SearchResultsComponent implements AfterViewInit {
 
         // One effect for both triggers, so a term and the end of catalog
         // loading arriving in the same flush run one search, not two.
-        // - A new term runs at once: the workspace shell decides when a
-        //   typed one is searched (each letter on the PC, whose database
-        //   answers; after SEARCH_INPUT_DEBOUNCE_MS elsewhere), and a term
-        //   from the URL or a filter change is a single deliberate change. A
-        //   newer term supersedes an older query still in flight (the
-        //   store's request versions).
+        // - A new term runs at once: the workspace shell gives each letter
+        //   typed, and a term from the URL or a filter change is a single
+        //   deliberate change. A newer term supersedes an older query still
+        //   in flight (the store's request versions), and stops it where the
+        //   lists are in memory (the phone).
         // - A prefilled search (a reload or deep link with `q`) can run while
         //   the portal's catalog is still loading, and the search reads that
         //   catalog: it runs again once loading has finished.
