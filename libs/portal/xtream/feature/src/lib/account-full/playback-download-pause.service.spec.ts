@@ -7,7 +7,10 @@ import {
     DownloadPlaceService,
     DownloadsService,
 } from '@iptvnator/services';
-import { PlayingStreamsService } from '@iptvnator/ui/playback';
+import {
+    PlayingAnywhereService,
+    PlayingStreamsService,
+} from '@iptvnator/ui/playback';
 import {
     PLAYBACK_PAUSE_ARM_TIMEOUT_MS,
     PLAYBACK_PAUSE_RELEASE_DELAY_MS,
@@ -240,6 +243,34 @@ describe('PlaybackDownloadPauseService (C226 b)', () => {
         expect(t.resumeDownload).not.toHaveBeenCalled();
         jest.advanceTimersByTime(1);
         expect(t.resumeDownload).toHaveBeenCalledWith(1);
+    });
+
+    // DEFAUT-PC-VLC-PERD-LA-PLACE-F5 (31 Dec 2026): no player of the page
+    // came, and the download cut VLC 20 s after it had opened.
+    it('holds for a film handed to VLC: not in its long pause, again once he plays it, no more once it is closed', () => {
+        const film = 'http://x.example/movie/u/p/9.mkv';
+        const t = setup([item(1, 'downloading')]);
+        const { taken } = TestBed.inject(DownloadPlaceService);
+        const { otherPlayer } = TestBed.inject(PlayingAnywhereService);
+        const vlc = (playing: string[], resting: string[] = []) => {
+            otherPlayer.set({ playing, resting });
+            TestBed.tick();
+            jest.advanceTimersByTime(PLAYBACK_PAUSE_ARM_TIMEOUT_MS * 2);
+            TestBed.tick();
+            return [
+                t.pauseDownload.mock.calls.length,
+                t.resumeDownload.mock.calls.length,
+                taken(),
+            ];
+        };
+        t.service.beforeStart(ACCOUNT, ONE_PLACE);
+        expect(vlc([film])).toEqual([1, 0, true]);
+        expect(vlc([], [film])).toEqual([1, 1, false]);
+        expect(vlc([film])).toEqual([2, 1, true]);
+        expect(vlc([], [film])).toEqual([2, 2, false]);
+        expect(vlc([])).toEqual([2, 2, false]);
+        // Closed: a film of another day holds nothing without its start.
+        expect(vlc([film])).toEqual([2, 2, true]);
     });
 
     it('does not resume on a zap: the place comes back for a moment only', () => {

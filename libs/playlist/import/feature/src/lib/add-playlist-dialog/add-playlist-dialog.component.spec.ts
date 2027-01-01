@@ -8,6 +8,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Store } from '@ngrx/store';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
+    M3uPlaylistsShownService,
     PlaylistActions,
     StalkerPortalsShownService,
 } from '@iptvnator/m3u-state';
@@ -43,9 +44,12 @@ describe('AddPlaylistDialogComponent', () => {
     let store: { dispatch: jest.Mock };
     // « Portails Stalker » (C546 D): shown here unless a test hides it.
     let stalkerShown: WritableSignal<boolean>;
+    // « Playlists M3U » (#3309): shown here unless a test hides it.
+    let m3uShown: WritableSignal<boolean>;
 
     beforeEach(() => {
         stalkerShown = signal(true);
+        m3uShown = signal(true);
         dataService = {
             sendIpcEvent: jest.fn(),
             fetchPlaylistDefinition: jest
@@ -93,6 +97,10 @@ describe('AddPlaylistDialogComponent', () => {
                 {
                     provide: StalkerPortalsShownService,
                     useValue: { shown: stalkerShown },
+                },
+                {
+                    provide: M3uPlaylistsShownService,
+                    useValue: { shown: m3uShown },
                 },
             ],
         });
@@ -288,6 +296,10 @@ describe('AddPlaylistDialogComponent', () => {
                         provide: StalkerPortalsShownService,
                         useValue: { shown: stalkerShown },
                     },
+                    {
+                        provide: M3uPlaylistsShownService,
+                        useValue: { shown: m3uShown },
+                    },
                 ],
             });
             const deepLinked = TestBed.runInInjectionContext(
@@ -386,6 +398,10 @@ describe('AddPlaylistDialogComponent', () => {
                         provide: StalkerPortalsShownService,
                         useValue: { shown: stalkerShown },
                     },
+                    {
+                        provide: M3uPlaylistsShownService,
+                        useValue: { shown: m3uShown },
+                    },
                 ],
             });
             const deepLinked = TestBed.runInInjectionContext(
@@ -396,6 +412,41 @@ describe('AddPlaylistDialogComponent', () => {
             expect(
                 deepLinked.visibleMethodOptions().map((option) => option.value)
             ).not.toContain('stalker');
+        });
+    });
+
+    describe('« Playlists M3U » hidden (#3309)', () => {
+        const values = () =>
+            component.visibleMethodOptions().map((option) => option.value);
+
+        beforeEach(() => {
+            m3uShown.set(false);
+            component = TestBed.runInInjectionContext(
+                () => new AddPlaylistDialogComponent()
+            );
+        });
+
+        it('opens on an Xtream account, with no M3U method', () => {
+            expect(component.method()).toBe('xtream');
+            expect(values()).toEqual(['xtream', 'stalker', 'auto']);
+        });
+
+        it('draws the M3U methods once a pasted list opens one of them, to the end', () => {
+            component.onCandidateSelected({
+                kind: 'm3u-url',
+                confidence: 'high',
+            } as ProviderImportCandidate);
+            expect(component.method()).toBe('url');
+
+            component.selectMethod('auto');
+            expect(values()).toEqual([
+                'url',
+                'file',
+                'xtream',
+                'stalker',
+                'text',
+                'auto',
+            ]);
         });
     });
 
@@ -570,7 +621,8 @@ describe('AddPlaylistDialogComponent actions', () => {
     function render(
         type: PlaylistType,
         stalkerShown = true,
-        shared: { text?: string; file?: File } = {}
+        shared: { text?: string; file?: File } = {},
+        m3uShown = true
     ) {
         TestBed.configureTestingModule({
             imports: [AddPlaylistDialogComponent, TranslateModule.forRoot()],
@@ -594,6 +646,10 @@ describe('AddPlaylistDialogComponent actions', () => {
                 {
                     provide: StalkerPortalsShownService,
                     useValue: { shown: signal(stalkerShown) },
+                },
+                {
+                    provide: M3uPlaylistsShownService,
+                    useValue: { shown: signal(m3uShown) },
                 },
             ],
         });
@@ -692,6 +748,16 @@ describe('AddPlaylistDialogComponent actions', () => {
 
         expect(drawn).toHaveLength(5);
         expect(drawn).not.toContain('HOME.ADD_PLAYLIST.METHOD_STALKER_LABEL');
+    });
+
+    // #3309: a file shared with the phone opens though M3U is hidden.
+    it('opens the method a caller asks for, and draws it, while M3U is hidden', () => {
+        const fixture = render('file', false, {}, false);
+
+        expect(fixture.componentInstance.method()).toBe('file');
+        expect(pills(fixture.nativeElement)).toContain(
+            'HOME.ADD_PLAYLIST.METHOD_FILE_LABEL'
+        );
     });
 
     // APK-MOBILE.md, 6.6: filled in with what the phone was given to share.

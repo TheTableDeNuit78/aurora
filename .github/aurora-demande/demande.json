@@ -1,42 +1,61 @@
 {
- "source": "2e34d404d1844d357f74d2b9d8d8c1326324a0bf",
+ "source": "ad27daa3138e4786c55e80e44588310f4e5b30f7",
  "lots": [
   "commit",
   "search-results-phone.spec.ts",
-  "apres.json"
+  "search-results.component.spec.ts",
+  "search-results-slots.spec.ts",
+  "search-results.groups.spec.ts",
+  "fausses-refaite.cjs"
  ],
- "base": "157497b0a594adabcb510c476beb5c683beeccff",
+ "base": "26efddc0cfd723e8b943117013bb837aeff4ef97",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-gestes-vitesse.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts"
-  ],
-  "fausses": [],
-  "formes": [
-   "apps/web-e2e/src/aurora-telephone-gestes-vitesse.e2e.ts",
-   "apps/web-e2e/src/telephone-import.fixture.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-parts.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog.spec-helpers.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts",
    "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts",
    "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts",
-   "libs/shared/interfaces/src/lib/search-text-fold.util.spec.ts",
-   "libs/shared/interfaces/src/lib/title-search.util.ts",
-   "tools/aurora-speed/telephone-passages.cjs"
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.groups.spec.ts"
+  ],
+  "fausses": [
+   {
+    "id": "recherche-refaite-1",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts"
+    ],
+    "tombe": "searches again with each list read, its groups filling from the top",
+    "dit": "le code d’avant : la fin du chargement jette la recherche en route"
+   },
+   {
+    "id": "recherche-refaite-2",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts"
+    ],
+    "tombe": "searches again with each list read, its groups filling from the top",
+    "dit": "une liste qui arrive jette la recherche en route"
+   },
+   {
+    "id": "recherche-refaite-3",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts"
+    ],
+    "tombe": "searches again with each list read, its groups filling from the top",
+    "dit": "un chargement commencé et fini sous une recherche est oublié"
+   },
+   {
+    "id": "recherche-refaite-4",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts"
+    ],
+    "tombe": "searches again with each list read, its groups filling from the top",
+    "dit": "« Aucun résultat » se voit pendant la recherche en route"
+   }
+  ],
+  "formes": [
+   "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts"
   ]
  }
 }

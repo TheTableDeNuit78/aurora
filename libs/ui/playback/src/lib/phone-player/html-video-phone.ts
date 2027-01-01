@@ -1,5 +1,7 @@
 import { phoneApp } from '@iptvnator/shared/interfaces';
+import { loadElement } from '../html-video-player/html-video-audio-relay-element';
 import type { HtmlVideoMpegTsConfig } from '../html-video-player/html-video-mpegts';
+import { clearNativeVideoSources } from '../web-video-support/web-video-native-source.util';
 import { PhoneLiveRecovery } from './phone-live-recovery';
 import { PhoneVideo } from './phone-video';
 import {
@@ -12,6 +14,21 @@ import {
 } from './phone-video.model';
 import { PhoneVideoLines } from './phone-video-lines';
 import { PhoneVideoWindow } from './phone-video-window';
+
+/**
+ * What the page itself still has of a film, before Android's player covers its
+ * `load` and its `pause`. Without its address alone, Chromium plays on under
+ * it: its provider counts two places, and both players ask Android for the
+ * sound, which it takes back from the first (a film in pause at 0:00).
+ */
+function letGoOfFilm(video: HTMLVideoElement): void {
+    // load() puts the rate back to its default.
+    const { playbackRate } = video;
+    // Asked in the click (`FilmAhead`), it still has its address.
+    clearNativeVideoSources(video);
+    loadElement(video);
+    video.playbackRate = playbackRate;
+}
 
 /**
  * The HTML5 player's engine in the phone app: Android's own player (4.19),
@@ -57,10 +74,12 @@ export class HtmlVideoPhone implements PhoneVideoSession {
         handedOver = false
     ): void {
         this.stop();
+        const video = this.config.video();
+        letGoOfFilm(video);
         const stopped = (why: PhoneVideoFailure | null) =>
             this.live?.stopped(why) ?? false;
         const playing = new PhoneVideo({
-            video: this.config.video(),
+            video,
             tell: (order, details) =>
                 phoneApp()?.tell('engine', order, details),
             tracksChanged: () =>

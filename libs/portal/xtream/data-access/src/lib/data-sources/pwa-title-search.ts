@@ -160,13 +160,14 @@ export function followTitles(
 
 /**
  * Whether a title, folded, may hold this folded word in either of its forms;
- * never false for one that does. Most titles are only lower-cased.
+ * never false for one that does. Most titles are only lower-cased. `bare`:
+ * the word without « ʼ », the one joiner that is a letter too.
  */
-function mayHold(title: string, word: string): boolean {
+function mayHold(title: string, word: string, bare: string): boolean {
     if (title.toLowerCase().includes(word)) return true;
     return (
         (BEYOND_ASCII_REGEXP.test(title) || INNER_JOINER_REGEXP.test(title)) &&
-        foldTitleLetters(title.replace(EACH_JOINER_REGEXP, '')).includes(word)
+        foldTitleLetters(title.replace(EACH_JOINER_REGEXP, '')).includes(bare)
     );
 }
 
@@ -182,6 +183,10 @@ async function linesHolding(
 ): Promise<readonly (string | undefined)[]> {
     const { lines, done } = foldedListOf(rows);
     if (!requestIdle() || done === rows.length) return foldList(rows);
+    const sought = words.map((word) => ({
+        word,
+        bare: word.replace(EACH_JOINER_REGEXP, ''),
+    }));
     let sliceEnd = performance.now() + SEARCH_SLICE_MS;
     for (let at = 0; at < rows.length; at += 1) {
         if (at % TITLES_AT_ONCE === 0 && performance.now() >= sliceEnd) {
@@ -190,7 +195,7 @@ async function linesHolding(
         }
         if (lines[at] !== undefined) continue;
         const title = titleOf(rows[at]);
-        if (words.some((word) => mayHold(title, word))) {
+        if (sought.some(({ word, bare }) => mayHold(title, word, bare))) {
             lines[at] = foldTitle(title);
         }
     }

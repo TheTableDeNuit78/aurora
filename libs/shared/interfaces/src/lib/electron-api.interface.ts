@@ -35,7 +35,7 @@ import type { ElectronDownloadDiskSpace } from './download-space-wait';
 import { EpgChannelMetadata } from './epg-channel-metadata.model';
 import { EpgProgram } from './epg-program.model';
 import { M3uFavoriteChannel } from './m3u-favorite-channel.interface';
-import type { OtherPlayerPlace } from './phone-other-player';
+import type { OtherPlayerPlace, OtherPlayerReads } from './phone-other-player';
 import type { PlaybackCut } from './playback-cut';
 import { PlaybackPositionData } from './playback-position.interface';
 import type {
@@ -1315,6 +1315,10 @@ export interface ElectronBridgeApi
     onOtherPlayerPlace?: (
         callback: (place: OtherPlayerPlace) => void
     ) => () => void;
+    /** Which films are read over there, at each change. Optional, as above. */
+    onOtherPlayerReads?: (
+        callback: (reads: OtherPlayerReads) => void
+    ) => () => void;
     xtreamRequest: (
         payload: ElectronBridgeXtreamRequestPayload
     ) => Promise<ElectronBridgeXtreamResult>;
@@ -1738,6 +1742,8 @@ export interface ElectronBridgeApi
     /** VOD multi-source: the same movie in the user's other Xtream playlists */
     dbFindTitleSources: (request: {
         title: string;
+        /** A film's copies, or a series': a film when not said. */
+        kind?: 'movie' | 'series';
         year?: number | null;
         excludePlaylistId?: string | null;
         /** A stream id inside the excluded playlist to keep anyway (a pin). */

@@ -1,4 +1,4 @@
-<!-- Scrolls with the grid, above it (the catalog's featured title). -->
+<!-- Scrolls with the grid, above it (the catalog's showcase and title). -->
 <ng-content select="[gridListLead]" />
 <div
     class="grid-list__grid"
@@ -793,12 +793,15 @@
                          says it. All of them sit absolutely on the card,
                          above the title, so neither their place nor their
                          stacking moves. -->
-                    @if (labels) {
+                    @if (labels && !phone()) {
                         <!-- On the card, as the old ones (they stay put while
                          the poster lifts, but for the veil): the round "open"
                          button on its hover veil, « VU » or « NOUVEAU » top
                          left, the quality tags top right, under IPTVnator's
-                         rating. -->
+                         rating. On a phone held upright neither the veil, nor
+                         the star, nor the tags: `grid-list-phone.scss` hid
+                         them, made for nothing in every card a scroll brings
+                         (5-TEL-FILMS-DEFILER-IMAGE-50MS-F1). -->
                         <!-- The chevron is the icon font alone, with
                          MatIcon's own classes: one component per card
                          cost 260 DOM mutations before Films' first page
@@ -892,6 +895,8 @@
                                 }
                             </span>
                         }
+                    }
+                    @if (labels) {
                         @if (i.watchState === 'watched') {
                             <!-- The old `.cardSeen`'s hint (films.md:477); a
                              click on it still opens the film. -->
@@ -931,7 +936,7 @@
                              block's closing brace is dropped by Angular, which
                              swallows the blank text it skips while looking for
                              an @else. -->
-                        @if (labels.qualities.length) {
+                        @if (!phone() && labels.qualities.length) {
                             <span
                                 class="grid-card-tags"
                                 [class.grid-card-tags--under-rating]="!!rating"

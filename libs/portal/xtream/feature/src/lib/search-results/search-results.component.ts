@@ -589,7 +589,9 @@ export class SearchResultsComponent implements AfterViewInit {
         //   catalog: it runs again once loading has finished.
         // - On the phone, it also runs again with each list read: the films
         //   no longer wait for the channels. Never over a search under way,
-        //   which would only start over: once it has answered.
+        //   which would only start over: once it has answered. The end of
+        //   loading waits for that answer too: it threw the films found away
+        //   (5-TEL-RECHERCHE-REFAITE-PAR-LA-DERNIERE-LISTE-F7).
         let previousTerm: string | undefined;
         let wasCatalogReady: boolean | undefined;
         let searchedLists = 0;
@@ -597,14 +599,25 @@ export class SearchResultsComponent implements AfterViewInit {
             const term = this.searchTerm();
             const ready = this.isCatalogReady();
             const termChanged = term !== previousTerm;
-            const becameReady = wasCatalogReady === false && ready;
             const listsIn = this.listsIn();
             // Lists read anew count anew.
             searchedLists = Math.min(searchedLists, listsIn);
-            const listCame =
-                !ready &&
-                listsIn > searchedLists &&
-                !this.xtreamStore.isSearching();
+            const becameReady = wasCatalogReady === false && ready;
+            // Nothing found while the catalog was loading says nothing: the
+            // page waits, never « Aucun résultat ». Two letters never say it:
+            // their start stays.
+            if (becameReady && term.length >= this.minNotFoundLength) {
+                untracked(() => {
+                    if (this.shownSearchResults().length === 0) {
+                        this.xtreamStore.forgetSearchAnswer();
+                    }
+                });
+            }
+            if (listsIn > 0 && !termChanged && this.xtreamStore.isSearching()) {
+                wasCatalogReady = wasCatalogReady && ready;
+                return;
+            }
+            const listCame = !ready && listsIn > searchedLists;
             previousTerm = term;
             wasCatalogReady = ready;
             if (!termChanged && !becameReady && !listCame) {
@@ -621,16 +634,6 @@ export class SearchResultsComponent implements AfterViewInit {
             searchedLists = listsIn;
             untracked(() => {
                 if (term.length >= this.minSearchLength) {
-                    // Nothing found while the catalog was loading says
-                    // nothing: the page waits, never « Aucun résultat ».
-                    // Two letters never say it: their start stays.
-                    if (
-                        becameReady &&
-                        term.length >= this.minNotFoundLength &&
-                        this.shownSearchResults().length === 0
-                    ) {
-                        this.xtreamStore.forgetSearchAnswer();
-                    }
                     this.executeSearch(this.isAnswered(term));
                 } else if (termChanged) {
                     this.clearResultsOnly();

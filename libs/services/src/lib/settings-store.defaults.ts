@@ -17,7 +17,6 @@ import {
     Settings,
     type StartPictureFormat,
     StartupBehavior,
-    StreamFormat,
     VideoPlayer,
 } from '@iptvnator/shared/interfaces';
 import {
@@ -34,7 +33,8 @@ export const DEFAULT_SETTINGS = {
     playerUpNextRail: true,
     playerUpNextCard: true,
     fullscreenChannelPanel: true,
-    vodAutoFailover: false,
+    // Hugo, 30 Dec 2026 (#3297): « mettre par défaut le fait de changer de source ».
+    autoFailover: true,
     // Idea 36 (C105): no preferred track language, the stream's own default.
     preferredAudioLanguage: '',
     preferredSubtitleLanguage: '',
@@ -43,21 +43,18 @@ export const DEFAULT_SETTINGS = {
     seriesPictureFormat: 'no',
     channelPictureFormat: 'no',
     m3uVodDetails: true,
-    streamFormat: StreamFormat.AutoStreamFormat,
     // Choice C33 A (Hugo, 16 Nov 2026): Aurora opens in French.
     language: DEFAULT_APP_LANGUAGE,
     showCaptions: false,
     // Idea 16: the subtitles that come by themselves.
     subtitlesWhenMuted: true,
     subtitlesAfterBack: true,
-    showDashboard: true,
     startupBehavior: StartupBehavior.FirstView,
     startupWindowMode: 'normal',
     stripCountryPrefix: false,
     epgEnabled: true,
     epgUrl: [],
     downloadFolder: '',
-    portalConnectivityGuard: true,
     waitDuringGames: true,
     showFrenchContentOnly: true,
     // « Nouveautés » (C369 1 d): the hour, today's rhythm while in use.
@@ -69,6 +66,7 @@ export const DEFAULT_SETTINGS = {
     oneLinePerChannel: true,
     // C546 D: Stalker hidden until switched on or a portal is there.
     showStalkerPortals: false,
+    showM3uPlaylists: false,
     coverSize: 'medium',
     showCoverTitles: true,
     // Idea 4 (4-20): the top bar in its order of origin.
@@ -124,14 +122,23 @@ export function retireRemovedPlayer(patch: { player?: unknown }): boolean {
  * everywhere. Shown only with MPV or VLC, it still acted with HTML5, and a
  * profile that had turned it on could no longer turn it off. The theme left
  * too (Aurora alone, C99 A, Hugo, 20 Nov 2026 at 20:49), and the blurred fill
- * behind the player (C181 a, 29 Nov 2026): nothing chose them any more. A
- * value saved before — on this PC, in a restore or a backup file — is dropped
- * there.
+ * behind the player (C181 a, 29 Nov 2026): nothing chose them any more. Nor
+ * are the pause of a portal that does not answer, always on, the format of a
+ * channel, always « auto », and Home, always there (Hugo, 30 Dec 2026, #3332). A value saved before — on this PC, in a restore
+ * or a backup file — is dropped there.
+ *
+ * `vodAutoFailover` is `autoFailover` now, on by default (#3297): the settings
+ * form had written its « off » in every profile, chosen or not, so that one
+ * goes, once. An « off » chosen since is under the new name, and stays.
  */
 const RETIRED_SETTINGS: readonly string[] = [
     'openStreamOnDoubleClick',
     'theme',
     'playerAmbientMode',
+    'portalConnectivityGuard',
+    'streamFormat',
+    'showDashboard',
+    'vodAutoFailover',
 ];
 
 export function dropRetiredSettings(patch: object): void {
@@ -309,7 +316,7 @@ const nullishDefaults = [
     'playerUpNextRail',
     'playerUpNextCard',
     'fullscreenChannelPanel',
-    'vodAutoFailover',
+    'autoFailover',
     'm3uVodDetails',
     'stripCountryPrefix',
     'downloadFolder',

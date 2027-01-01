@@ -10,6 +10,7 @@ import {
     XtreamApiService,
     type XtreamCredentials,
 } from '../services/xtream-api.service';
+import { keptListsReader } from './provider-kept-view';
 import type { XtreamCachedContentItem } from './pwa-cached-content';
 import { followTitles, prepareTitles, searchTitles } from './pwa-title-search';
 import { PwaXtreamDataSource } from './pwa-xtream-data-source';
@@ -54,6 +55,7 @@ describe('searchTitles', () => {
             'Super Upgrade',
             'FR - Alba Elena',
             'FR - A&E',
+            'FR - ʼÉté indien',
         ]);
         const terms: [string, string[]][] = [
             [reckoning, [reckoning]],
@@ -81,6 +83,8 @@ describe('searchTitles', () => {
             // after a real word, still being typed, it may start one.
             ['a&e', ['FR - A&E']],
             ['reckoning m', [reckoning]],
+            // « ʼ » is a letter too: pasted before a word, it stays on it.
+            ['ʼÉté', ['FR - ʼÉté indien']],
         ];
         for (const [term, titles] of terms) {
             const found = namesOf(await searchTitles(list, term));
@@ -310,6 +314,27 @@ describe('PwaXtreamDataSource, each title folded once', () => {
         expect(reads).toBe(1);
         expect(found).toHaveLength(1);
         expect(found[0]).toBe(cache.get('p-movie-content')?.[1]);
+
+        // Nor do the titles he waits for (4.47), looked for one after the
+        // other in lists nobody folds ahead: each title is read once for all.
+        Object.assign(globalThis, { requestIdleCallback: jest.fn() });
+        type Lent = Parameters<typeof keptListsReader>;
+        const kept = keptListsReader(
+            dataSource as unknown as Lent[0],
+            {} as Lent[1],
+            jest.fn()
+        );
+        reads = 0;
+        const arrived = await kept.search(
+            { playlistId: 'p', types: ['series'] },
+            ['Alien', 'Dune', 'Solaris'].map((term) => ({
+                term,
+                types: ['series'],
+                excludeHidden: false,
+            }))
+        );
+        expect([...arrived.values()]).toEqual([[], [], []]);
+        expect(reads).toBe(3);
     });
 
     // Idea 115: « Une faute de frappe ne cache plus le film ».

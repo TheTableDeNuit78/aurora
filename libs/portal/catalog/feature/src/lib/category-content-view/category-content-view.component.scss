@@ -62,26 +62,14 @@
 // ─── Sticky header bar — styled like a widget header ─────────────────────────
 .category-content-header {
     @include panel.standard-panel-header($sticky: true);
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: 'meta controls';
-    align-items: center;
-    justify-content: stretch;
-    gap: 8px 12px;
 }
 
 // ─── Category meta (title + subtitle) ────────────────────────────────────────
 .category-meta {
     @include panel.standard-panel-meta();
-    grid-area: meta;
     flex-direction: column;
     align-items: flex-start;
     gap: 2px;
-}
-
-.category-title {
-    @include panel.standard-panel-title();
-    max-width: 100%;
 }
 
 .category-subtitle {
@@ -90,49 +78,6 @@
     border-radius: 0;
     line-height: 1.2;
     background: transparent;
-}
-
-// ─── The header's lists (C170 a) — outside the showcase, where Affiner was ───
-// The toolbar's own sort list and watch status (`#sortLists`), at the
-// header's end, 8px apart; under the title once the pane is narrow.
-.catalog-header-controls {
-    grid-area: controls;
-    justify-self: end;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 8px;
-    min-width: 0;
-    app-region: no-drag;
-}
-
-// Keep the title and controls together in medium and wide panes. Only a
-// genuinely narrow pane needs a second toolbar row; long titles can ellipsize.
-@container category-content (max-width: 640px) {
-    .category-content-header {
-        grid-template-columns: minmax(0, 1fr) auto;
-        grid-template-areas:
-            'meta meta'
-            'controls controls';
-        padding: 8px 16px;
-        min-height: unset;
-    }
-
-    .category-meta {
-        width: 100%;
-    }
-
-    .catalog-header-controls {
-        justify-self: start;
-        justify-content: flex-start;
-    }
-}
-
-// Idea 65, with no showcase: the platforms stand clear of the header's line.
-// Without a single one (no TMDB), its tag is there but takes no room.
-.category-content-layout > app-catalog-platforms:not(:empty) {
-    margin-top: 12px;
 }
 
 // ─── Grid scroll area ─────────────────────────────────────────────────────────
@@ -148,12 +93,6 @@ app-grid-list {
 }
 
 @media (max-width: 768px) {
-    .category-meta {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 4px;
-    }
-
     app-grid-list {
         padding: 12px 16px 16px;
     }
@@ -194,13 +133,12 @@ app-grid-list {
     }
 }
 
+// Stalker's watch history being read, on the toolbar's row; its button is the
+// toolbar's own.
 .catalog-progress-notice {
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 8px 16px;
     color: var(--app-muted-color);
-    button {
-        app-region: no-drag;
-    }
+    font-size: 12px;
 }

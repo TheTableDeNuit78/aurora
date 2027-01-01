@@ -1,5 +1,6 @@
 import type { VodSourceCandidate } from '@iptvnator/shared/interfaces';
 import { VodMultiSourceController } from './vod-multi-source.controller';
+import { listedQuality } from './vod-source-metadata.util';
 
 function source(
     id: string,
@@ -141,18 +142,136 @@ describe('VodMultiSourceController', () => {
             expect(controller.pickFailoverTarget()!.id).toBe('b');
         });
 
-        it('ignores guessed metadata when ranking', () => {
+        /**
+         * Hugo, 31 Dec 2026 at 19:12: « changer de source, donc d'avoir une
+         * qualité inférieure si celle qu'on regarde ne marche pas ». Each row:
+         * the copy that failed, the others in the list's order, and the order
+         * they take over in when each one fails in turn.
+         */
+        it.each([
+            [
+                'the same picture, then the one under it, then the one over',
+                'FR - Dune FHD',
+                // The 1440p is the nearer of the two: still the last.
+                ['FR - Dune 1440p', 'FR - Dune 480p', 'FR - Dune 1080p'],
+                ['FR - Dune 1080p', 'FR - Dune 480p', 'FR - Dune 1440p'],
+            ],
+            [
+                'a copy that writes no quality counts as full HD',
+                'FR - Dune 4K',
+                ['FR - Dune 480p', 'FR - Dune', 'FR - Dune 720p'],
+                ['FR - Dune', 'FR - Dune 720p', 'FR - Dune 480p'],
+            ],
+            [
+                'one filmed in a cinema goes after every real copy',
+                'FR - Dune 480p',
+                ['FR - Dune HDCAM', 'FR - Dune 1080p'],
+                ['FR - Dune 1080p', 'FR - Dune HDCAM'],
+            ],
+            [
+                'the language before the picture, however it is written',
+                'FR - Dune 4K',
+                [
+                    'EN - Dune 4K',
+                    'FR - Dune 4K (VOSTFR)',
+                    'Dune 4K',
+                    'VF - Dune 480p',
+                ],
+                [
+                    'VF - Dune 480p',
+                    'Dune 4K',
+                    'FR - Dune 4K (VOSTFR)',
+                    'EN - Dune 4K',
+                ],
+            ],
+            [
+                'a bouquet or « MULTI » names no other language',
+                'FR - Dune',
+                ['DE - Dune', 'NF - Dune', 'MULTI | Dune'],
+                ['NF - Dune', 'MULTI | Dune', 'DE - Dune'],
+            ],
+            [
+                'after a copy that says no language: such a one, then French',
+                'Dune',
+                ['EN - Dune', 'FR - Dune', 'Dune 720p'],
+                ['Dune 720p', 'FR - Dune', 'EN - Dune'],
+            ],
+            [
+                'after a foreign copy: French, its subtitles, then the rest',
+                'EN - Dune',
+                ['DE - Dune', 'FR - Dune VOSTFR', 'FR - Dune'],
+                ['FR - Dune', 'FR - Dune VOSTFR', 'DE - Dune'],
+            ],
+        ])('%s', (_rule, failed, others, expected) => {
+            const controller = new VodMultiSourceController();
+            controller.setSources(
+                [failed, ...others].map((rawTitle) =>
+                    source(rawTitle, {
+                        rawTitle,
+                        quality: listedQuality(rawTitle, null),
+                    })
+                )
+            );
+            controller.markPlaying(failed);
+
+            const order: string[] = [];
+            for (
+                let next = controller.pickFailoverTarget();
+                next;
+                next = controller.pickFailoverTarget()
+            ) {
+                order.push(next.id);
+                // Unusable: still the first copy that failed is compared to.
+                controller.markTried(next.id);
+            }
+
+            expect(order).toEqual(expected);
+        });
+
+        it('compares with the copy that just failed, not the first one', () => {
+            const controller = new VodMultiSourceController();
+            controller.setSources(
+                ['Dune 4K', 'Dune 2160p', 'Dune 1080p', 'Dune 720p'].map(
+                    (rawTitle) =>
+                        source(rawTitle, {
+                            rawTitle,
+                            quality: listedQuality(rawTitle, null),
+                        })
+                )
+            );
+            controller.markPlaying('Dune 4K');
+            // Put there by hand: the 4K was too much for the line.
+            controller.markPlaying('Dune 1080p');
+
+            expect(controller.pickFailoverTarget()!.id).toBe('Dune 720p');
+        });
+
+        it('believes the language the provider states over the names', () => {
+            const controller = new VodMultiSourceController();
+            controller.setSources([
+                source('a', { rawTitle: 'FR - Dune' }),
+                source('named', {
+                    rawTitle: 'FR - Dune',
+                    audioLanguage: { value: 'en', provenance: 'api' },
+                }),
+                source('heard', {
+                    rawTitle: 'EN - Dune',
+                    audioLanguage: { value: 'fr', provenance: 'api' },
+                }),
+            ]);
+            controller.setActiveSource('a');
+
+            expect(controller.pickFailoverTarget()!.id).toBe('heard');
+        });
+
+        it('prefers the copy whose facts are known, all else equal', () => {
             const controller = new VodMultiSourceController();
             controller.setSources([
                 source('a'),
-                // Rich-looking, but every value is a filename guess.
                 source('guessy', {
-                    quality: { value: '2160p', provenance: 'parsed' },
                     codec: { value: 'HEVC', provenance: 'parsed' },
                     audio: { value: 'Дубляж', provenance: 'parsed' },
-                    container: { value: 'mkv', provenance: 'parsed' },
                 }),
-                // One verified fact beats four guesses.
                 source('factual', {
                     container: { value: 'mp4', provenance: 'api' },
                 }),
@@ -160,6 +279,19 @@ describe('VodMultiSourceController', () => {
             controller.setActiveSource('a');
 
             expect(controller.pickFailoverTarget()!.id).toBe('factual');
+        });
+
+        it('puts the pinned copy before the closest one', () => {
+            const controller = new VodMultiSourceController();
+            controller.setSources([
+                source('a', { rawTitle: 'FR - Dune' }),
+                source('close', { rawTitle: 'FR - Dune' }),
+                source('pinned', { rawTitle: 'EN - Dune' }),
+            ]);
+            controller.setActiveSource('a');
+            controller.setPinnedSource('pinned');
+
+            expect(controller.pickFailoverTarget()!.id).toBe('pinned');
         });
 
         it('prefers an exact match over a fuzzy one, all else equal', () => {

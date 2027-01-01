@@ -915,9 +915,11 @@ test.describe('@telephone la fiche au téléphone tenu debout', () => {
             const place = await boite(rond('start'));
             expect(place.x).toBeGreaterThanOrEqual(0);
             expect(place.x + place.width).toBeLessThanOrEqual(TELEPHONE.width);
-            expect(
-                await page.evaluate(() => document.documentElement.scrollWidth)
-            ).toBeLessThanOrEqual(TELEPHONE.width);
+            await expect
+                .poll(() =>
+                    page.evaluate(() => document.documentElement.scrollWidth)
+                )
+                .toBeLessThanOrEqual(TELEPHONE.width);
 
             // Comme ses voisins de la rangée : un rond de 46 px, à leur
             // hauteur, et son mot dessous, en entier.
@@ -925,6 +927,9 @@ test.describe('@telephone la fiche au téléphone tenu debout', () => {
                 const dessous = bouton.locator('.icon-btn__word');
                 await expect(dessous).toHaveText(mot);
                 await expect(dessous).toBeVisible();
+                // Un bouton qui change fait glisser ses voisins (0,2 s) : deux
+                // places lues l'une après l'autre ne se comparent qu'après.
+                await waitForSheetHeadSettled(page);
                 const voisin = await boite(
                     page.locator('[data-testid="vod-trailer"] .play-btn__icon')
                 );
@@ -938,11 +943,13 @@ test.describe('@telephone la fiche au téléphone tenu debout', () => {
                     lui.x + lui.width / 2,
                     0
                 );
-                expect(
-                    await dessous.evaluate(
-                        (el) => el.scrollWidth - el.clientWidth
+                await expect
+                    .poll(() =>
+                        dessous.evaluate(
+                            (el) => el.scrollWidth - el.clientWidth
+                        )
                     )
-                ).toBeLessThanOrEqual(0);
+                    .toBeLessThanOrEqual(0);
             };
             await rond('start').tap();
             await expect(rond('progress')).toHaveAccessibleName(/40/);

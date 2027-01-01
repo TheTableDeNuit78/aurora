@@ -16,6 +16,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { M3uPlaylistsShownService } from '@iptvnator/m3u-state';
 import { DialogService } from '@iptvnator/ui/components';
 import {
     injectByteSizeText,
@@ -98,6 +99,8 @@ export class SettingsTmdbSectionComponent {
     private readonly dialogService = inject(DialogService);
     private readonly translate = inject(TranslateService);
 
+    private readonly m3uShown = inject(M3uPlaylistsShownService).shown;
+
     readonly form = input.required<FormGroup>();
     readonly ageRatings = inject(AgeRatingPresentationService);
 
@@ -133,9 +136,11 @@ export class SettingsTmdbSectionComponent {
      * player-layout preference, not part of the persisted `tmdb` group this
      * section's `formGroupName` wraps), so the template binds it via
      * `[formControl]` instead of a group-relative `formControlName`.
-     * Nullable: the template hides the row for a form without the control.
+     * Nullable: the template hides the row for a form without the control,
+     * and while M3U is hidden (#3309).
      */
     get m3uVodDetailsControl(): FormControl | null {
+        if (!this.m3uShown()) return null;
         const control = this.form().get('m3uVodDetails');
         return control instanceof FormControl ? control : null;
     }

@@ -285,18 +285,20 @@ describe('PlaybackDiagnosticPanelComponent on the phone (C510 B)', () => {
             expect(button('playback-copy-url')).toBeNull();
             button('playback-other-player')?.click();
             const url = PLAYBACK.streamUrl;
-            const film = JSON.stringify({
+            const film = {
                 url,
                 content: contentInfo,
                 startSeconds: 754.2,
                 durationSeconds: knownDurationSeconds,
-            });
+                handedAt: expect.any(Number),
+            };
             expect(tell.mock.calls).toEqual([
-                ['openExternal', url, 'Brothers', 754.2, film],
+                ['openExternal', url, 'Brothers', 754.2, expect.any(String)],
             ]);
+            expect(JSON.parse(tell.mock.calls[0][4])).toEqual(film);
             tell.mockClear();
             // The phone app's own window, once a video fails, hands over the same.
-            const offered: unknown[] = [];
+            const offered: string[] = [];
             fixture.nativeElement.addEventListener(
                 'iptvnator:playback-issue',
                 ({ detail }: CustomEvent) => offered.push(detail.film)
@@ -304,7 +306,7 @@ describe('PlaybackDiagnosticPanelComponent on the phone (C510 B)', () => {
             fixture.componentRef.setInput('diagnostic', { ...FAILED });
             fixture.detectChanges();
             TestBed.tick();
-            expect(offered).toEqual([film]);
+            expect(offered.map((said) => JSON.parse(said))).toEqual([film]);
             // No place of its own (a channel): nothing is awaited back.
             openPanel();
             button('playback-other-player')?.click();

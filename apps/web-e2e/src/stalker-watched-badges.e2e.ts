@@ -1,3 +1,4 @@
+import { titledName } from './accessible-names';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
 import {
@@ -16,7 +17,8 @@ import { selectWebPlayer } from './xtream-series-playback.fixture';
 
 test.use({ serviceWorkers: 'block' });
 
-const BADGE = 'app-watched-badge .watched-badge';
+// « Watched », the pill of every account's card (the page is one since #3306).
+const BADGE = '[data-test-id="grid-card-seen"]';
 
 test('@web @pwa @stalker @playback @persistence a watched movie keeps its card and shows its badge: marked by hand, unmarked, then completed in the inline player', async ({
     page,
@@ -35,13 +37,15 @@ test('@web @pwa @stalker @playback @persistence a watched movie keeps its card a
     await test.step('a manually watched movie shows its badge after detail return, and unmarked loses it', async () => {
         const cards = page.locator('app-grid-list mat-card');
         await expect(cards.first()).toBeVisible();
-        await expect(cards.first()).toHaveAttribute('aria-label', /\S/);
-        const title = (await cards
-            .first()
-            .getAttribute('aria-label')) as string;
+        // The card's name starts with the title under its poster; « Watched »,
+        // once marked, and its rating follow.
+        const shownTitle = cards.first().locator('.title');
+        await expect(shownTitle).toHaveText(/\S/);
+        const title = ((await shownTitle.textContent()) ?? '').trim();
         const card = page
             .locator('app-grid-list')
-            .getByRole('button', { name: title, exact: true });
+            .getByRole('button', { name: titledName(title) });
+        await expect(card).toHaveCount(1);
         await expect(card.locator(BADGE)).toHaveCount(0);
         const watched = page.getByTestId('vod-watched-toggle');
         for (const mark of [true, false]) {
@@ -101,8 +105,8 @@ test('@web @pwa @stalker @playback @persistence a watched movie keeps its card a
         await expect(
             page.locator('[data-test-id="catalog-hide-watched"]')
         ).toHaveCount(0);
-        // Stalker's header has no list (catalog-sorting): its title shows.
-        await expect(page.locator('.category-title').first()).toBeVisible();
+        // Stalker's header has no list (catalog-sorting): the page's title shows.
+        await expect(page.locator('h1.catalog-page-title')).toBeVisible();
         await expect(cards.first().locator(BADGE)).toHaveCount(0);
         await cards.first().click();
         await page.getByRole('button', { name: 'Play', exact: true }).click();

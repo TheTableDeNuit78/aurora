@@ -9,10 +9,7 @@ import {
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
 import { streamsAsked } from './support/streams-asked';
-import {
-    configureLiveFormat,
-    expectLiveFormatPlaying,
-} from './xtream-live-format.fixture';
+import { expectLiveFormatPlaying } from './xtream-live-format.fixture';
 
 // ---------------------------------------------------------------------------
 // C330 b (Hugo, 3 Dec 2026 at 20:06: « B »): a channel of a French-speaking
@@ -39,9 +36,8 @@ test.describe('Aurora: a Belgian channel plays France’s on its guide (C330 b)'
         const page = app.mainWindow;
         try {
             await page.setViewportSize({ width: 1600, height: 900 });
-            await configureLiveFormat(page, 'html5', 'ts');
             await addXtreamPortal(page, {
-                username: 'guide-fr',
+                username: 'ts.guide-fr',
                 password: 'guide-fr',
             });
             await waitForXtreamWorkspaceReady(page);

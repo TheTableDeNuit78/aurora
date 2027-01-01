@@ -13,7 +13,6 @@ import { closeDesktopMini } from './playable-stream-fixture';
 import { readVisibleSidebarCategories } from './sidebar-categories.e2e-support';
 import { streamsAsked } from './support/streams-asked';
 import {
-    configureLiveFormat,
     expectLiveFormatPlaying,
     liveChannels,
 } from './xtream-live-format.fixture';
@@ -126,9 +125,8 @@ test.describe('Aurora: the keyboard media keys drive the player (idea 38)', () =
         try {
             await page.setViewportSize({ width: 1600, height: 900 });
             // Hugo's player, on the provider's own MPEG-TS.
-            await configureLiveFormat(page, 'html5', 'ts');
             await addXtreamPortal(page, {
-                username: 'cadres',
+                username: 'ts.cadres',
                 password: 'cadres',
             });
             await waitForXtreamWorkspaceReady(page);

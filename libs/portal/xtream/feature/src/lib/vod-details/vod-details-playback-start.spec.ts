@@ -10,7 +10,12 @@ import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import { PlaybackPositionRuntimeBridgeService } from '@iptvnator/services';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
 import type { PlayerContentInfo } from '@iptvnator/shared/interfaces';
-import { FilmAhead, MiniPlayerService } from '@iptvnator/ui/playback';
+import {
+    FilmAhead,
+    MiniPlayerService,
+    PlayingAnywhereService,
+    PlayingStreamsService,
+} from '@iptvnator/ui/playback';
 import { TranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { AccountFullCheckService } from '../account-full/account-full-check.service';
@@ -242,8 +247,11 @@ describe('VodDetailsPlaybackService — the start handoff', () => {
                 streamUrl: 'https://example.com/alt.mkv',
                 title: 'Example Movie',
             },
-            () => ownsSwitch
+            () => ownsSwitch,
+            true
         );
+        // A copy that follows a failure says so: no sheet for it.
+        expect(beforeStart.mock.calls[0][2].unasked).toBe(true);
         ownsSwitch = false;
         answer(true);
 
@@ -305,6 +313,7 @@ describe('VodDetailsPlaybackService — the start handoff', () => {
                 },
                 startSeconds: 1980,
                 durationSeconds: 7200,
+                handedAt: expect.any(Number),
                 seen: {
                     backdropUrl: 'http://img/back.jpg',
                     playedContent: expect.objectContaining({
@@ -371,6 +380,7 @@ describe('VodDetailsPlaybackService — the start handoff', () => {
             const listOtherPlayers = jest.fn();
             const openInOtherPlayer = jest.fn();
             const onOtherPlayerPlace = jest.fn();
+            const onOtherPlayerReads = jest.fn();
             let said: jest.SpyInstance;
             let offered: jest.SpyInstance;
 
@@ -385,6 +395,7 @@ describe('VodDetailsPlaybackService — the start handoff', () => {
                         .mockReset()
                         .mockResolvedValue({ success: true }),
                     onOtherPlayerPlace: onOtherPlayerPlace.mockReset(),
+                    onOtherPlayerReads: onOtherPlayerReads.mockReset(),
                 };
                 said = jest
                     .spyOn(TestBed.inject(MatSnackBar), 'open')
@@ -403,8 +414,11 @@ describe('VodDetailsPlaybackService — the start handoff', () => {
                     positionSeconds: 1980,
                     durationSeconds: 7200,
                 });
+                const read = { playing: [ROUTE_STREAM], resting: [] };
                 openInOtherPlayer.mockImplementation(async () => {
                     expect(closeMini).toHaveBeenCalledTimes(1);
+                    // The app says it before it answers: heard by then.
+                    onOtherPlayerReads.mock.calls[0][0](read);
                     return { success: true };
                 });
                 await expect(
@@ -436,6 +450,23 @@ describe('VodDetailsPlaybackService — the start handoff', () => {
                 await service.openInOtherPlayer(routeMovie);
                 expect(openInOtherPlayer).toHaveBeenCalledTimes(2);
                 expect(onOtherPlayerPlace).toHaveBeenCalledTimes(1);
+                expect(onOtherPlayerReads).toHaveBeenCalledTimes(1);
+                expect(
+                    TestBed.inject(PlayingAnywhereService).otherPlayer()
+                ).toBe(read);
+
+                // DEFAUT-PC-COMPTE-PLEIN-APRES-VLC-F5: the provider counts it
+                // for minutes more; « Compte plein » said another device.
+                const [[reads]] = onOtherPlayerReads.mock.calls;
+                const stopped = () =>
+                    TestBed.inject(PlayingStreamsService).stoppedWithin(
+                        60_000,
+                        Date.now()
+                    );
+                reads({ playing: [], resting: [ROUTE_STREAM] });
+                expect(stopped()).toEqual([]);
+                reads({ playing: [], resting: [], left: ROUTE_STREAM });
+                expect(stopped()).toEqual([ROUTE_STREAM]);
             });
 
             it('lets him choose between several, and opens nothing when he does not', async () => {

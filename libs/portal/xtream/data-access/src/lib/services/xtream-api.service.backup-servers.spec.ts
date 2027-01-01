@@ -1,4 +1,3 @@
-import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
@@ -6,9 +5,8 @@ import {
     DatabaseService,
     DataService,
     EpgPreferencesService,
-    SettingsStore,
 } from '@iptvnator/services';
-import { PlaylistMeta, StreamFormat } from '@iptvnator/shared/interfaces';
+import { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { XtreamApiService, XtreamCredentials } from './xtream-api.service';
 import { XtreamServerMirrorsService } from './xtream-server-mirrors.service';
 import { XtreamUrlService } from './xtream-url.service';
@@ -62,12 +60,6 @@ describe('XtreamApiService backup addresses (C96-2 B)', () => {
                     useValue: {
                         getAppState: jest.fn().mockResolvedValue(null),
                         setAppState: jest.fn().mockResolvedValue(undefined),
-                    },
-                },
-                {
-                    provide: SettingsStore,
-                    useValue: {
-                        streamFormat: signal(StreamFormat.TsStreamFormat),
                     },
                 },
             ],
@@ -154,13 +146,13 @@ describe('XtreamApiService backup addresses (C96-2 B)', () => {
     it('builds the stream addresses on the address that serves', () => {
         const urls = TestBed.inject(XtreamUrlService);
         expect(urls.constructLiveUrl(credentials, 101)).toBe(
-            `${PRINCIPAL}/live/hugo/secret/101.ts`
+            `${PRINCIPAL}/live/hugo/secret/101.m3u8`
         );
 
         mirrors.noteServedBy(credentials, BACKUP_1);
 
         expect(urls.constructLiveUrl(credentials, 101)).toBe(
-            `${BACKUP_1}/live/hugo/secret/101.ts`
+            `${BACKUP_1}/live/hugo/secret/101.m3u8`
         );
     });
 });

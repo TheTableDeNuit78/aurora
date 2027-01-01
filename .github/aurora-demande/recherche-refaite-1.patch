@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
+index da4932574..1b4982761 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
+@@ -613,7 +613,7 @@ export class SearchResultsComponent implements AfterViewInit {
+                     }
+                 });
+             }
+-            if (listsIn > 0 && !termChanged && this.xtreamStore.isSearching()) {
++            if (!ready && listsIn > 0 && !termChanged && this.xtreamStore.isSearching()) {
+                 wasCatalogReady = wasCatalogReady && ready;
+                 return;
+             }
