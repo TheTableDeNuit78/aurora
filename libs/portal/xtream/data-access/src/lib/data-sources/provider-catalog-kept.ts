@@ -47,7 +47,7 @@ import {
 } from './provider-replaced-titles';
 import type { XtreamCachedContentItem } from './pwa-cached-content';
 import type { PwaCatalogLists, PwaCatalogStore } from './pwa-catalog-cache';
-import { normalizePwaCatalogContent } from './pwa-content-metadata';
+import { lightPwaCatalogContent } from './pwa-content-metadata';
 import type { PwaXtreamDataSource } from './pwa-xtream-data-source';
 import {
     XTREAM_CONTENT_TYPES,
@@ -310,7 +310,7 @@ export function askProviderLists(
         if (followed) followed.savedAt = Date.now();
         void keepInTheBase(owner, playlistId, type);
         lookForMovedPictures(owner, store, playlistId);
-        const items = normalizePwaCatalogContent(rows, type);
+        const items = lightPwaCatalogContent(rows, type);
         // Left by the session meanwhile: its next opening reads them.
         if (owner.contentCache.has(`${playlistId}-${type}-content`))
             owner.applyAuroraCatalog(playlistId, type, { categories, items });

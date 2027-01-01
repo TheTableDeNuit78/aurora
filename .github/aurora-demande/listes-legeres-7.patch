@@ -1,0 +1,14 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
+index a3cad7e30..f6882d1d7 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.ts
+@@ -310,7 +310,8 @@ export function askProviderLists(
+         if (followed) followed.savedAt = Date.now();
+         void keepInTheBase(owner, playlistId, type);
+         lookForMovedPictures(owner, store, playlistId);
+-        const items = lightPwaCatalogContent(rows, type);
++        const light = lightPwaCatalogContent(rows, type);
++        const items = rows.map((row, at) => ({ ...row, ...light[at] }));
+         // Left by the session meanwhile: its next opening reads them.
+         if (owner.contentCache.has(`${playlistId}-${type}-content`))
+             owner.applyAuroraCatalog(playlistId, type, { categories, items });

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts
+index 9d376f98c..572b75ed0 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts
+@@ -164,7 +164,7 @@ function lightRow(
+     if (type === 'movie' && row.container_extension !== undefined)
+         light.container_extension = one(row.container_extension);
+     if (type === 'live') {
+-        if (row.num !== undefined) light.num = row.num;
++        if (row.num === null) light.num = row.num;
+         if (row.epg_channel_id !== undefined)
+             light.epg_channel_id = row.epg_channel_id;
+         if (row.tv_archive !== undefined) light.tv_archive = row.tv_archive;

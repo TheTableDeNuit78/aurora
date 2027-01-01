@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts
+index 9d376f98c..f6372cf90 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts
+@@ -181,7 +181,7 @@ function lightRow(
+     if (row.backdrop_url !== undefined) light.backdrop_url = row.backdrop_url;
+     if (row.rating_imdb !== undefined) light.rating_imdb = row.rating_imdb;
+     if (row.added_at !== undefined) light.added_at = row.added_at;
+-    return light as XtreamContentItem;
++    return { ...row, ...light } as XtreamContentItem;
+ }
+ 
+ /** The picture a provider's row gives its title. */

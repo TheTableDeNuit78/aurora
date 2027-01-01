@@ -61,7 +61,7 @@ export function findPwaCachedContent(
 export const providerTitle = (item: XtreamCachedContentItem): string =>
     item.title ?? item.name ?? item.stream_display_name ?? '';
 
-/** Provider rows are normalized only when a catalog is fetched or saved. */
+/** Every field kept: the PC's rows, already light, and a few of the provider's. */
 export function normalizePwaCatalogContent(
     items: readonly XtreamCachedContentItem[],
     type: 'live' | 'movie' | 'series'
@@ -69,18 +69,130 @@ export function normalizePwaCatalogContent(
     return items.map((item) => completeRow({ ...item }, type));
 }
 
+/** What a provider's row may hold besides, that the screens read of a list. */
+interface ProviderRow
+    extends
+        XtreamCachedContentItem,
+        Partial<
+            Pick<
+                XtreamContentItem,
+                | 'added_at'
+                | 'direct_source'
+                | 'epg_channel_id'
+                | 'num'
+                | 'original_title'
+                | 'rating_imdb'
+                | 'release_year'
+                | 'tmdb_id'
+                | 'tv_archive'
+                | 'tv_archive_duration'
+            >
+        > {
+    readonly backdrop_path?: unknown;
+    readonly container_extension?: string;
+    readonly releaseDate?: string;
+}
+type LightRow = {
+    -readonly [Field in keyof ProviderRow]: ProviderRow[Field];
+};
+
 /**
- * The same on the rows themselves, for who just read them and lends them to
- * nobody. Copied whole, the 106,623 films of a real account held the phone
- * 1.2 to 1.9 s, and 0.2 s to read them (5-TEL-PREMIERS-FILMS-2-A-7-S-F7).
+ * A whole list of the provider as the screens read it, the lightest (C781,
+ * Hugo, 1 Jan 2027 at 04:33: « si on peut, rapide et consommer moins »): only
+ * the fields they read of a list — neither plot nor cast, which a title's own
+ * page asks for. What the phone keeps stays whole (`writeKept`).
+ * Words the rows repeat are held once: read from the phone, each row has its
+ * own « 7.5 », « mkv » and category.
+ *
+ * Each row is built small, never the provider's copied whole: the 106,623
+ * films of a real account, copied, held the phone 1.2 to 1.9 s
+ * (5-TEL-PREMIERS-FILMS-2-A-7-S-F7). A field the row lacks is never written,
+ * not even empty: a favorite would lose its own (`mergeCollectionItem`).
  */
-export function completePwaCatalogContent(
-    items: XtreamCachedContentItem[],
+export function lightPwaCatalogContent(
+    items: readonly XtreamCachedContentItem[],
     type: 'live' | 'movie' | 'series'
 ): XtreamContentItem[] {
-    for (const item of items) completeRow(item, type);
-    return items as XtreamContentItem[];
+    const one = oneCopyOfEach();
+    return items.map((item) => lightRow(item, type, one));
 }
+
+type OneCopy = <T>(word: T) => T;
+
+function oneCopyOfEach(): OneCopy {
+    const words = new Map<unknown, unknown>();
+    return <T>(word: T): T => {
+        if (typeof word !== 'string') return word;
+        const known = words.get(word);
+        if (known !== undefined) return known as T;
+        words.set(word, word);
+        return word;
+    };
+}
+
+function lightRow(
+    row: ProviderRow,
+    type: 'live' | 'movie' | 'series',
+    one: OneCopy
+): XtreamContentItem {
+    const xtreamId = cachedContentIdentity(row, type);
+    const title = providerTitle(row);
+    const light: LightRow = {
+        id: xtreamId,
+        xtream_id: xtreamId,
+        type,
+        title,
+        name: row.name ?? title,
+        poster_url: providerPoster(row),
+        rating: one(String(row.rating ?? '')),
+        added: one(row.added ?? row.last_modified ?? ''),
+        category_id: one(row.category_id ?? ''),
+    };
+    if (type === 'series') {
+        if (row.series_id !== undefined) light.series_id = row.series_id;
+        if (row.cover !== undefined) light.cover = row.cover;
+        if (row.last_modified !== undefined)
+            light.last_modified = one(row.last_modified);
+        if (row.releaseDate !== undefined)
+            light.releaseDate = one(row.releaseDate);
+        if (row.backdrop_path !== undefined)
+            light.backdrop_path = row.backdrop_path;
+    } else {
+        if (row.stream_id !== undefined) light.stream_id = row.stream_id;
+        if (row.stream_icon !== undefined) light.stream_icon = row.stream_icon;
+    }
+    if (type === 'movie' && row.container_extension !== undefined)
+        light.container_extension = one(row.container_extension);
+    if (type === 'live') {
+        if (row.num !== undefined) light.num = row.num;
+        if (row.epg_channel_id !== undefined)
+            light.epg_channel_id = row.epg_channel_id;
+        if (row.tv_archive !== undefined) light.tv_archive = row.tv_archive;
+        if (row.tv_archive_duration !== undefined)
+            light.tv_archive_duration = one(row.tv_archive_duration);
+    }
+    if (row.direct_source !== undefined)
+        light.direct_source = row.direct_source;
+    // Most providers' lists carry none of these.
+    if (row.tmdb_id !== undefined || row.release_year !== undefined)
+        Object.assign(light, normalizeCollectionIdentity(row));
+    if (row.original_title !== undefined)
+        light.original_title = row.original_title;
+    if (row.backdrop_url !== undefined) light.backdrop_url = row.backdrop_url;
+    if (row.rating_imdb !== undefined) light.rating_imdb = row.rating_imdb;
+    if (row.added_at !== undefined) light.added_at = row.added_at;
+    return light as XtreamContentItem;
+}
+
+/** The picture a provider's row gives its title. */
+const providerPoster = (row: XtreamCachedContentItem): string =>
+    row.poster_url ??
+    row.stream_icon ??
+    row.cover ??
+    row.cover_big ??
+    row.movie_image ??
+    row.poster ??
+    '';
 
 /** What the screens read and the provider's row lacks, or names its own way. */
 function completeRow(
@@ -89,14 +201,7 @@ function completeRow(
 ): XtreamContentItem {
     const xtreamId = cachedContentIdentity(row, type);
     const title = providerTitle(row);
-    const posterUrl =
-        row.poster_url ??
-        row.stream_icon ??
-        row.cover ??
-        row.cover_big ??
-        row.movie_image ??
-        row.poster ??
-        '';
+    const posterUrl = providerPoster(row);
     const item = row as XtreamContentItem;
     // Most providers' lists carry neither.
     if (item.tmdb_id !== undefined || item.release_year !== undefined)
