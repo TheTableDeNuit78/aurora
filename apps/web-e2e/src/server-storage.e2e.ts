@@ -585,8 +585,12 @@ test.describe('server storage @self-hosted @persistence', () => {
                     // Opened as Hugo does since R3: its card on « Comptes ».
                     await enterAccount(page, title);
                     await expect.poll(() => outage).toBe(true);
+                    // The column says it, and the page has nothing to show.
                     await expect(
-                        page.locator('app-playlist-error-view')
+                        page.locator('app-workspace-context-error-view')
+                    ).toBeVisible();
+                    await expect(
+                        page.locator('app-catalog-empty-list')
                     ).toBeVisible();
                     // Re-check an edited connection without reloading the app or
                     // discarding the failed request's in-memory verification state.

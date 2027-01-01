@@ -1,0 +1,189 @@
+diff --git a/apps/web-e2e/src/aurora-telephone-doigt.e2e.ts b/apps/web-e2e/src/aurora-telephone-doigt.e2e.ts
+index 4fbd77f8c..ebe2f3acc 100644
+--- a/apps/web-e2e/src/aurora-telephone-doigt.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-doigt.e2e.ts
+@@ -112,10 +112,7 @@ async function abime(page: Page): Promise<string[]> {
+                             .join('.')}`
+                 )
+                 .join(' dans ');
+-        // Ni ce qui est hors d'atteinte : la page « Catégories » du Direct,
+-        // fermée, attend toute dessinée hors de l'écran.
+         const visible = (e: Element) =>
+-            !e.closest('[inert]') &&
+             e.checkVisibility({
+                 opacityProperty: true,
+                 visibilityProperty: true,
+@@ -284,7 +281,7 @@ async function abime(page: Page): Promise<string[]> {
+             copie.remove();
+             if (manque > 1)
+                 dit.add(
+-                    `« ${e.placeholder} », ${nom(e)} : un mot d'aide coupé, de ${manque} points, le champ en a ${e.offsetWidth}`
++                    `« ${e.placeholder} », ${nom(e)} : un mot d'aide coupé, de ${manque} points`
+                 );
+         }
+         return [...dit];
+@@ -563,15 +560,6 @@ test.describe('@telephone chaque bouton se touche sur 48 points, chaque texte ti
+                 'Direct',
+                 () => ouvrir(page, `${base}/live`, 'mat-card.grid-card--tile'),
+             ],
+-            [
+-                'Direct, ses catégories',
+-                async () => {
+-                    await page.getByTestId('context-drawer-toggle').tap();
+-                    await expect(
+-                        page.locator('app-workspace-shell-context-sidebar')
+-                    ).not.toHaveAttribute('inert');
+-                },
+-            ],
+             ['Recherche, avant', () => ouvrir(page, `${base}/search`, 'input')],
+             [
+                 'Recherche, ses résultats',
+diff --git a/apps/web-e2e/src/navigation-context.e2e.ts b/apps/web-e2e/src/navigation-context.e2e.ts
+index de25651c2..f0761846f 100644
+--- a/apps/web-e2e/src/navigation-context.e2e.ts
++++ b/apps/web-e2e/src/navigation-context.e2e.ts
+@@ -86,8 +86,9 @@ test('@web @xtream searched foreign favorites retain their tab and All playlists
+     });
+     await expect(page.locator('app-grid-list mat-card').first()).toBeVisible();
+     await page.locator('app-grid-list mat-card').first().click();
+-    // The sheet's own star: each card of the list has one of the same name.
+-    await page.locator('[data-testid="vod-favorite-toggle"]').click();
++    await page
++        .getByRole('button', { name: 'Add to favorites', exact: true })
++        .click();
+     // Back to A, as Hugo does since R3: its row is gone, its card on
+     // « Comptes » chooses it, then « Movies » (where the row led).
+     await enterAccount(page, 'Synthetic Source A');
+diff --git a/apps/web-e2e/src/server-storage.e2e.ts b/apps/web-e2e/src/server-storage.e2e.ts
+index f11135b08..495495ec0 100644
+--- a/apps/web-e2e/src/server-storage.e2e.ts
++++ b/apps/web-e2e/src/server-storage.e2e.ts
+@@ -585,12 +585,8 @@ test.describe('server storage @self-hosted @persistence', () => {
+                     // Opened as Hugo does since R3: its card on « Comptes ».
+                     await enterAccount(page, title);
+                     await expect.poll(() => outage).toBe(true);
+-                    // The column says it, and the page has nothing to show.
+                     await expect(
+-                        page.locator('app-workspace-context-error-view')
+-                    ).toBeVisible();
+-                    await expect(
+-                        page.locator('app-catalog-empty-list')
++                        page.locator('app-playlist-error-view')
+                     ).toBeVisible();
+                     // Re-check an edited connection without reloading the app or
+                     // discarding the failed request's in-memory verification state.
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-context-panel/context-column-lines.ts b/libs/workspace/shell/feature/src/lib/workspace-context-panel/context-column-lines.ts
+index e7b006a95..017877bb0 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-context-panel/context-column-lines.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-context-panel/context-column-lines.ts
+@@ -1,11 +1,4 @@
+-import {
+-    effect,
+-    inject,
+-    Injectable,
+-    signal,
+-    type Signal,
+-    type Type,
+-} from '@angular/core';
++import { effect, signal, type Signal, type Type } from '@angular/core';
+ import type { ContextForeignHiddenChipComponent } from './components/context-foreign-hidden-chip.component';
+ import type { ContextFrenchHiddenNoticeComponent } from './components/context-french-hidden-notice.component';
+ 
+@@ -20,30 +13,18 @@ export interface ColumnLines {
+     readonly french: Type<ContextFrenchHiddenNoticeComponent>;
+ }
+ 
+-/**
+- * Read once, kept by the app and not by this file: each test has an app of its
+- * own, where nothing is read yet, in whatever order the night plays them
+- * (`--randomize`).
+- */
+-@Injectable({ providedIn: 'root' })
+-export class ColumnLinesFiles {
+-    private readonly read = signal<ColumnLines | null>(null);
+-    readonly lines = this.read.asReadonly();
++let loaded: ColumnLines | null = null;
+ 
+-    /** Both files. The shell asks for them at rest, before the first click. */
+-    async load(): Promise<void> {
+-        const [chip, notice] = await Promise.all([
+-            import('./components/context-foreign-hidden-chip.component'),
+-            import('./components/context-french-hidden-notice.component'),
+-        ]);
+-        this.read.update(
+-            (kept) =>
+-                kept ?? {
+-                    foreign: chip.ContextForeignHiddenChipComponent,
+-                    french: notice.ContextFrenchHiddenNoticeComponent,
+-                }
+-        );
+-    }
++/** Both files. The shell asks for them at rest, before the first click. */
++export async function loadColumnLines(): Promise<ColumnLines> {
++    const [chip, notice] = await Promise.all([
++        import('./components/context-foreign-hidden-chip.component'),
++        import('./components/context-french-hidden-notice.component'),
++    ]);
++    return (loaded = {
++        foreign: chip.ContextForeignHiddenChipComponent,
++        french: notice.ContextFrenchHiddenNoticeComponent,
++    });
+ }
+ 
+ /**
+@@ -56,13 +37,14 @@ export class ColumnLinesFiles {
+ export function injectColumnLines(
+     wanted: () => boolean
+ ): Signal<ColumnLines | null> {
+-    const files = inject(ColumnLinesFiles);
++    const lines = signal(loaded);
+     effect(() => {
+-        if (files.lines() || !wanted()) return;
+-        files
+-            .load()
++        if (lines() || !wanted()) return;
++        loadColumnLines().then(
++            (files) => lines.set(files),
+             // Without them the column stays as it is.
+-            .catch((error) => console.warn('[ColumnLines] Not loaded', error));
++            (error) => console.warn('[ColumnLines] Not loaded', error)
++        );
+     });
+-    return files.lines;
++    return lines.asReadonly();
+ }
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts
+index a57093fd6..911d8b1c7 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts
+@@ -147,7 +147,7 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
+ 
+     // 5-FILMS-1RE-OUVERTURE-LIGNE-PREVUE-F6: the file of « 122 d'une autre
+     // langue » came once the list was painted, and the line pushed it down.
+-    // Read once for the app, and each test has its own: in any order.
++    // The first test here: Angular reads that file once, for all of them.
+     it('keeps the place of the line under « Tout » while it comes', async () => {
+         open();
+         const list = categoryListRequest('playlist-1', 'vod');
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
+index 6bcf4d4e6..f9951701d 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
+@@ -43,7 +43,7 @@ import { markScrollingBoxes } from './services/helpers/scrolling-boxes';
+ import { WorkspaceShellFacade } from './services/workspace-shell.facade';
+ import { WorkspaceShellXtreamImportService } from './services/workspace-shell-xtream-import.service';
+ import { WorkspaceShellHeaderService } from './services/workspace-shell-header.service';
+-import { ColumnLinesFiles } from '../workspace-context-panel/context-column-lines';
++import { loadColumnLines } from '../workspace-context-panel/context-column-lines';
+ import {
+     afterPhoneRests,
+     warmBarPages,
+@@ -311,8 +311,6 @@ export class WorkspaceShellComponent {
+             warmPlayerChunk(router, showcase);
+         }
+         // The lines of its column too: there from the list's first image.
+-        const columnLines = inject(ColumnLinesFiles);
+-        const loadColumnLines = () => columnLines.load();
+         warmPlayerChunk(router, loadColumnLines);
+         warmBarPages(router, inject(Injector));
+ 
