@@ -1,11 +1,11 @@
 diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts
-index 9d376f98c..4f1f7dd04 100644
+index 630e08c21..edad07b73 100644
 --- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts
 +++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts
-@@ -171,7 +171,6 @@ function lightRow(
-         if (row.tv_archive_duration !== undefined)
-             light.tv_archive_duration = one(row.tv_archive_duration);
-     }
+@@ -166,7 +166,6 @@ function lightRow(
+     if (row.tv_archive !== undefined) light.tv_archive = row.tv_archive;
+     if (row.tv_archive_duration !== undefined)
+         light.tv_archive_duration = one(row.tv_archive_duration);
 -    if (row.direct_source !== undefined)
          light.direct_source = row.direct_source;
      // Most providers' lists carry none of these.

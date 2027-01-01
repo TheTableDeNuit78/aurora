@@ -252,6 +252,23 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
 
     it.each([
         [
+            'movie' as const,
+            {
+                stream_id: 7,
+                name: 'A film',
+                stream_icon: 'https://img.example/7.jpg',
+                container_extension: 'mkv',
+                direct_source: '',
+                added: '',
+                // The Home reads both of a film too (provider-recent.ts).
+                last_modified: '1700000000',
+                backdrop_path: ['https://img.example/behind.jpg'],
+                category_id: '201',
+                rating: 7.5,
+            },
+            { rating: '7.5', poster_url: 'https://img.example/7.jpg' },
+        ],
+        [
             'series' as const,
             {
                 series_id: 7,

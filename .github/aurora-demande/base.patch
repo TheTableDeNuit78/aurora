@@ -1,5 +1,5 @@
 diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts
-index 22493aeb4..fc446b566 100644
+index 1ff9d4daf..fc446b566 100644
 --- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts
 +++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts
 @@ -104,9 +104,6 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
@@ -55,11 +55,28 @@ index 22493aeb4..fc446b566 100644
          newPage();
          await expect(
              dataSource.getCategories(ACCOUNT, credentials, 'vod')
-@@ -250,67 +225,6 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
+@@ -250,84 +225,6 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
          expect(apiService.getCategories).not.toHaveBeenCalled();
      });
  
 -    it.each([
+-        [
+-            'movie' as const,
+-            {
+-                stream_id: 7,
+-                name: 'A film',
+-                stream_icon: 'https://img.example/7.jpg',
+-                container_extension: 'mkv',
+-                direct_source: '',
+-                added: '',
+-                // The Home reads both of a film too (provider-recent.ts).
+-                last_modified: '1700000000',
+-                backdrop_path: ['https://img.example/behind.jpg'],
+-                category_id: '201',
+-                rating: 7.5,
+-            },
+-            { rating: '7.5', poster_url: 'https://img.example/7.jpg' },
+-        ],
 -        [
 -            'series' as const,
 -            {
@@ -123,7 +140,7 @@ index 22493aeb4..fc446b566 100644
      it('kept in every language: the box decides when they are read (3.38)', async () => {
          const english = { category_id: '2', category_name: '|AS| ENGLISH' };
          providerGives(
-@@ -670,9 +584,7 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
+@@ -687,9 +584,7 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
          await pass(100);
          expect(mine.reloadCategories).toHaveBeenCalledTimes(1);
          expect(mine.reloadCachedContent).toHaveBeenCalledTimes(1);
@@ -181,7 +198,7 @@ index 5454f2ec4..948908746 100644
                      );
                      // The answers of a transaction come in order.
 diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts
-index 9d376f98c..d5ee1c73a 100644
+index 630e08c21..d5ee1c73a 100644
 --- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts
 +++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts
 @@ -61,7 +61,7 @@ export function findPwaCachedContent(
@@ -193,7 +210,7 @@ index 9d376f98c..d5ee1c73a 100644
  export function normalizePwaCatalogContent(
      items: readonly XtreamCachedContentItem[],
      type: 'live' | 'movie' | 'series'
-@@ -69,131 +69,19 @@ export function normalizePwaCatalogContent(
+@@ -69,126 +69,19 @@ export function normalizePwaCatalogContent(
      return items.map((item) => completeRow({ ...item }, type));
  }
  
@@ -261,8 +278,10 @@ index 9d376f98c..d5ee1c73a 100644
 -        words.set(word, word);
 -        return word;
 -    };
--}
--
++    for (const item of items) completeRow(item, type);
++    return items as XtreamContentItem[];
+ }
+ 
 -function lightRow(
 -    row: ProviderRow,
 -    type: 'live' | 'movie' | 'series',
@@ -281,29 +300,24 @@ index 9d376f98c..d5ee1c73a 100644
 -        added: one(row.added ?? row.last_modified ?? ''),
 -        category_id: one(row.category_id ?? ''),
 -    };
--    if (type === 'series') {
--        if (row.series_id !== undefined) light.series_id = row.series_id;
--        if (row.cover !== undefined) light.cover = row.cover;
--        if (row.last_modified !== undefined)
--            light.last_modified = one(row.last_modified);
--        if (row.releaseDate !== undefined)
--            light.releaseDate = one(row.releaseDate);
--        if (row.backdrop_path !== undefined)
--            light.backdrop_path = row.backdrop_path;
--    } else {
--        if (row.stream_id !== undefined) light.stream_id = row.stream_id;
--        if (row.stream_icon !== undefined) light.stream_icon = row.stream_icon;
--    }
--    if (type === 'movie' && row.container_extension !== undefined)
+-    if (row.stream_id !== undefined) light.stream_id = row.stream_id;
+-    if (row.stream_icon !== undefined) light.stream_icon = row.stream_icon;
+-    if (row.container_extension !== undefined)
 -        light.container_extension = one(row.container_extension);
--    if (type === 'live') {
--        if (row.num !== undefined) light.num = row.num;
--        if (row.epg_channel_id !== undefined)
--            light.epg_channel_id = row.epg_channel_id;
--        if (row.tv_archive !== undefined) light.tv_archive = row.tv_archive;
--        if (row.tv_archive_duration !== undefined)
--            light.tv_archive_duration = one(row.tv_archive_duration);
--    }
+-    if (row.series_id !== undefined) light.series_id = row.series_id;
+-    if (row.cover !== undefined) light.cover = row.cover;
+-    if (row.last_modified !== undefined)
+-        light.last_modified = one(row.last_modified);
+-    if (row.releaseDate !== undefined) light.releaseDate = one(row.releaseDate);
+-    if (row.backdrop_path !== undefined)
+-        light.backdrop_path = row.backdrop_path;
+-    // Providers number films and series too, which nothing shows.
+-    if (type === 'live' && row.num !== undefined) light.num = row.num;
+-    if (row.epg_channel_id !== undefined)
+-        light.epg_channel_id = row.epg_channel_id;
+-    if (row.tv_archive !== undefined) light.tv_archive = row.tv_archive;
+-    if (row.tv_archive_duration !== undefined)
+-        light.tv_archive_duration = one(row.tv_archive_duration);
 -    if (row.direct_source !== undefined)
 -        light.direct_source = row.direct_source;
 -    // Most providers' lists carry none of these.
@@ -315,10 +329,8 @@ index 9d376f98c..d5ee1c73a 100644
 -    if (row.rating_imdb !== undefined) light.rating_imdb = row.rating_imdb;
 -    if (row.added_at !== undefined) light.added_at = row.added_at;
 -    return light as XtreamContentItem;
-+    for (const item of items) completeRow(item, type);
-+    return items as XtreamContentItem[];
- }
- 
+-}
+-
 -/** The picture a provider's row gives its title. */
 -const providerPoster = (row: XtreamCachedContentItem): string =>
 -    row.poster_url ??
@@ -332,7 +344,7 @@ index 9d376f98c..d5ee1c73a 100644
  /** What the screens read and the provider's row lacks, or names its own way. */
  function completeRow(
      row: XtreamCachedContentItem,
-@@ -201,7 +89,14 @@ function completeRow(
+@@ -196,7 +89,14 @@ function completeRow(
  ): XtreamContentItem {
      const xtreamId = cachedContentIdentity(row, type);
      const title = providerTitle(row);

@@ -148,29 +148,24 @@ function lightRow(
         added: one(row.added ?? row.last_modified ?? ''),
         category_id: one(row.category_id ?? ''),
     };
-    if (type === 'series') {
-        if (row.series_id !== undefined) light.series_id = row.series_id;
-        if (row.cover !== undefined) light.cover = row.cover;
-        if (row.last_modified !== undefined)
-            light.last_modified = one(row.last_modified);
-        if (row.releaseDate !== undefined)
-            light.releaseDate = one(row.releaseDate);
-        if (row.backdrop_path !== undefined)
-            light.backdrop_path = row.backdrop_path;
-    } else {
-        if (row.stream_id !== undefined) light.stream_id = row.stream_id;
-        if (row.stream_icon !== undefined) light.stream_icon = row.stream_icon;
-    }
-    if (type === 'movie' && row.container_extension !== undefined)
+    if (row.stream_id !== undefined) light.stream_id = row.stream_id;
+    if (row.stream_icon !== undefined) light.stream_icon = row.stream_icon;
+    if (row.container_extension !== undefined)
         light.container_extension = one(row.container_extension);
-    if (type === 'live') {
-        if (row.num !== undefined) light.num = row.num;
-        if (row.epg_channel_id !== undefined)
-            light.epg_channel_id = row.epg_channel_id;
-        if (row.tv_archive !== undefined) light.tv_archive = row.tv_archive;
-        if (row.tv_archive_duration !== undefined)
-            light.tv_archive_duration = one(row.tv_archive_duration);
-    }
+    if (row.series_id !== undefined) light.series_id = row.series_id;
+    if (row.cover !== undefined) light.cover = row.cover;
+    if (row.last_modified !== undefined)
+        light.last_modified = one(row.last_modified);
+    if (row.releaseDate !== undefined) light.releaseDate = one(row.releaseDate);
+    if (row.backdrop_path !== undefined)
+        light.backdrop_path = row.backdrop_path;
+    // Providers number films and series too, which nothing shows.
+    if (type === 'live' && row.num !== undefined) light.num = row.num;
+    if (row.epg_channel_id !== undefined)
+        light.epg_channel_id = row.epg_channel_id;
+    if (row.tv_archive !== undefined) light.tv_archive = row.tv_archive;
+    if (row.tv_archive_duration !== undefined)
+        light.tv_archive_duration = one(row.tv_archive_duration);
     if (row.direct_source !== undefined)
         light.direct_source = row.direct_source;
     // Most providers' lists carry none of these.

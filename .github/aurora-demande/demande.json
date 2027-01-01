@@ -1,5 +1,5 @@
 {
- "source": "56c34bc3b4a01ec2079fd8be646c1450442b011c",
+ "source": "25ee6d8d86ced058b6612b1a71417966184953a9",
  "lots": [
   "commit",
   "provider-catalog-kept.spec.ts",
@@ -77,8 +77,8 @@
     "specs": [
      "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
     ],
-    "tombe": "live: each field a screen reads of a list",
-    "dit": "le numéro d’une chaîne se perd"
+    "tombe": "movie: each field a screen reads of a list",
+    "dit": "la grande image d’un film se perd pour l’Accueil"
    },
    {
     "id": "listes-legeres-6",
@@ -86,10 +86,18 @@
      "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
     ],
     "tombe": "live: each field a screen reads of a list",
-    "dit": "relues du téléphone, entières"
+    "dit": "le numéro d’une chaîne se perd"
    },
    {
     "id": "listes-legeres-7",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
+    ],
+    "tombe": "live: each field a screen reads of a list",
+    "dit": "relues du téléphone, entières"
+   },
+   {
+    "id": "listes-legeres-8",
     "specs": [
      "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts"
     ],

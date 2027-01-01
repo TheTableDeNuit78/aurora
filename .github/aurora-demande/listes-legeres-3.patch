@@ -1,13 +1,13 @@
 diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts
-index 9d376f98c..5ab986b2d 100644
+index 630e08c21..a5d2dfcc2 100644
 --- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts
 +++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts
-@@ -161,7 +161,7 @@ function lightRow(
-         if (row.stream_id !== undefined) light.stream_id = row.stream_id;
-         if (row.stream_icon !== undefined) light.stream_icon = row.stream_icon;
-     }
--    if (type === 'movie' && row.container_extension !== undefined)
-+    if (type !== 'movie' && row.container_extension !== undefined)
+@@ -150,7 +150,7 @@ function lightRow(
+     };
+     if (row.stream_id !== undefined) light.stream_id = row.stream_id;
+     if (row.stream_icon !== undefined) light.stream_icon = row.stream_icon;
+-    if (row.container_extension !== undefined)
++    if (row.container_extension === null)
          light.container_extension = one(row.container_extension);
-     if (type === 'live') {
-         if (row.num !== undefined) light.num = row.num;
+     if (row.series_id !== undefined) light.series_id = row.series_id;
+     if (row.cover !== undefined) light.cover = row.cover;

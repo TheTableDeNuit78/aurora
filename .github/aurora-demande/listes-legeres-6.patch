@@ -1,13 +1,13 @@
-diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-parts.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-parts.ts
-index 5454f2ec4..9ee1f2080 100644
---- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-parts.ts
-+++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-parts.ts
-@@ -65,7 +65,7 @@ export function readKept(
-                         return;
-                     }
-                     take(
--                        lightPwaCatalogContent(request.result, type),
-+                        request.result.map((row, at) => ({ ...row, ...lightPwaCatalogContent(request.result, type)[at] })),
-                         categories
-                     );
-                     // The answers of a transaction come in order.
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts
+index 630e08c21..8326892e5 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts
+@@ -160,7 +160,7 @@ function lightRow(
+     if (row.backdrop_path !== undefined)
+         light.backdrop_path = row.backdrop_path;
+     // Providers number films and series too, which nothing shows.
+-    if (type === 'live' && row.num !== undefined) light.num = row.num;
++    if (row.num === null) light.num = row.num;
+     if (row.epg_channel_id !== undefined)
+         light.epg_channel_id = row.epg_channel_id;
+     if (row.tv_archive !== undefined) light.tv_archive = row.tv_archive;
