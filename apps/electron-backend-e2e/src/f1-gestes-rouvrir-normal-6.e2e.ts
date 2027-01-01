@@ -39,25 +39,28 @@ import {
 } from './xtream-import-wait';
 
 // ---------------------------------------------------------------------------
-// The part « colonne » of the speed locks on GitHub's machines (window 1,
-// 29 Dec 2026, C731): a channel chosen in Live, a word typed in its column, then
-// cleared. The PC's own probe, gestures-f6/measure-suite-5.cjs, untouched, which
-// plays only what colonne-ceilings-f6.json judges, on the real app opened in
-// turn with each side. A measure played once, never committed.
+// The gestures of the speed locks on GitHub's machines (window 1, 28 Dec 2026,
+// C731), after the part « cadre » of window 2 (cadre.e2e.ts, notes/): the PC's
+// own probe, tools/aurora-speed/measure-gestes.cjs, untouched, one of its
+// suites at a time (3, 4, 5 and « rouvrir »; window 3 carries 1 and 2), on the
+// real app opened in turn with each side. A measure played once, never
+// committed.
 //
-// The file's name says the mode and the machine. « tout »: one machine, the app
-// alone, once, to see what the made-up profile lacks. Otherwise three copies of
-// one build: C, the app; D, the same files; L, the app with 40 ms of work added
-// to every gesture. With f1-colonne-avant.json beside it, A, the app before a
-// change the PC has already judged, takes the place of L. The judge: juger.cjs.
+// The file's name says the suite, the mode and the machine. « tout »: one
+// machine, the four suites once each on the app alone, to see what the made-up
+// profile lacks. A suite: three copies of one build, C, the app; D, the same
+// files; L, the app with 40 ms of work added to every gesture. With
+// f1-gestes-avant.json beside it, A, the app before a change the PC has already
+// judged, takes the place of L. The judge: juger.cjs, notes/.
 //
-// The machine has neither his account nor his TMDB key: a made-up catalog. The
-// probe stops every stream before it leaves; nothing leaves the machine.
+// The machine has neither his account nor his TMDB key: a made-up catalog, a
+// made-up M3U list, and answers of TMDB made up from the words asked for.
+// Nothing leaves the machine.
 // ---------------------------------------------------------------------------
 
 type Side = 'A' | 'C' | 'D' | 'L';
 /** The files as the app before had them; null: it did not have the file. */
-const BEFORE_FILE = join(__dirname, 'f1-colonne-avant.json');
+const BEFORE_FILE = join(__dirname, 'f1-gestes-avant.json');
 const BEFORE = existsSync(BEFORE_FILE)
     ? (JSON.parse(readFileSync(BEFORE_FILE, 'utf8')) as {
           backend: boolean;
@@ -67,18 +70,21 @@ const BEFORE = existsSync(BEFORE_FILE)
 const THIRD: Side = BEFORE ? 'A' : 'L';
 /** Every order once over the six machines, each then played backwards. */
 const ORDERS = ['CDL', 'LDC', 'DLC', 'CLD', 'LCD', 'DCL'];
-/** The one suite: the ceilings that say which of the probe's scenes are played; nothing goes into the profile. */
+/** The suites of measure-gestes.cjs: what GESTES_SUITE says, and what goes into the profile before each pass. */
 const SUITES = {
-    colonne: { ask: 'colonne-ceilings-f6.json', seed: null as string | null },
+    '3': { ask: '3', seed: 'gestes-semer.cjs' },
+    '4': { ask: '4-f1', seed: null },
+    '5': { ask: '5-f1', seed: 'gestes-semer.cjs' },
+    rouvrir: { ask: 'rouvrir', seed: 'gestes-rouvrir-semer.cjs' },
 } as const;
 type Suite = keyof typeof SUITES;
-const [, WANTED = 'tout', MODE = 'normal', NUMBER = '1'] =
-    /-(tout|colonne)-(reduit|normal)-(\d)\.e2e\./.exec(
+const [, WANTED = 'tout', MODE = 'reduit', NUMBER = '1'] =
+    /-gestes-(tout|[3-5]|rouvrir)-(reduit|normal)-(\d)\.e2e\./.exec(
         basename(__filename)
     ) ?? [];
 const ALL = WANTED === 'tout';
 /** Suite 3 starts the phone's server: each side then has its own. */
-const PHONE: boolean = false;
+const PHONE: boolean = ALL || WANTED === '3';
 /** Long enough for that server to be ready before the click, on a slow machine too. */
 const READY_MS = 3_000;
 const MACHINE = Number(NUMBER);
@@ -94,7 +100,7 @@ const PASSES: { side: Side; suite: Suite }[] = ALL
 const LAST_START_MS = 33 * 60_000;
 const SLOWER_MS = 40;
 const WEB = join(workspaceRoot, 'dist/apps/web');
-const HOME = join(workspaceRoot, 'dist/course-colonne');
+const HOME = join(workspaceRoot, 'dist/course-gestes');
 const SIDES = join(HOME, 'cotes');
 /** Where the probe looks for the profile (AURORA_MAIN, SPEED_WINDOW), under a name the seeders take. */
 const PROFILE = join(HOME, '.aurora/profil-mesure-speed-course');
@@ -115,7 +121,7 @@ const ELECTRON = join(
 );
 const TOOLS = join(workspaceRoot, 'tools/aurora-speed');
 const SCREENS = join(TOOLS, 'measure.cjs');
-const SUITE = join(TOOLS, 'gestures-f6/measure-suite-5.cjs');
+const SUITE = join(TOOLS, 'measure-gestes.cjs');
 /** TMDB's names lead nowhere: what the fake does not answer in time fails here. */
 const NOWHERE =
     '--host-resolver-rules=MAP api.themoviedb.org 127.0.0.1:9,MAP image.tmdb.org 127.0.0.1:9';
@@ -285,8 +291,7 @@ function dressed(lists: Record<string, Buffer>): Record<string, Buffer> {
                 row['category_name'] = `VOD | DE | ${row['category_name']}`;
         });
     change('get_live_streams', (row, at) => {
-        const sport = at % 25 === 20 ? 'Sport ' : '';
-        row['name'] = `FR - ${sport}${word(at)} ${row['name']}`;
+        row['name'] = `FR - ${word(at)} ${row['name']}`;
         if (at % 4 === 0) row['epg_channel_id'] = `mesure-${at}.guide`;
     });
     change('get_vod_streams', (row, at) => {
@@ -611,7 +616,7 @@ async function probe(
                     ...process.env,
                     AURORA_MAIN: HOME,
                     SPEED_WINDOW: 'course',
-                    SPEED_CEILINGS: SUITES[suite].ask,
+                    GESTES_SUITE: SUITES[suite].ask,
                     ...(launchOnly ? { MESURE_DEMARRAGE_SEUL: '1' } : {}),
                 },
                 stdio: ['ignore', 'pipe', 'pipe'],
@@ -813,7 +818,7 @@ async function drawSheet(path: string, pictures: Picture[]): Promise<void> {
         .toFile(path);
 }
 
-test(`@electron @aurora « colonne », ${ALL ? 'une fois' : `la même app deux fois et ${BEFORE ? "celle d'avant" : 'une ralentie'}`}, ${MODE} (la 1, une mesure)`, async () => {
+test(`@electron @aurora « gestes », ${ALL ? 'quatre suites, une fois chacune' : `la suite ${WANTED}, la même app deux fois et ${BEFORE ? "celle d'avant" : 'une ralentie'}`}, ${MODE} (la 1, une mesure)`, async () => {
     test.setTimeout(40 * 60_000);
     const started = Date.now();
     const seconds = () => Math.round((Date.now() - started) / 1000);
@@ -973,7 +978,7 @@ test(`@electron @aurora « colonne », ${ALL ? 'une fois' : `la même app deux f
                     suite ? SUITE : SCREENS,
                     ++port,
                     launchOnly,
-                    suite ?? 'colonne'
+                    suite ?? '3'
                 );
             } finally {
                 await place(side, false);
@@ -1086,7 +1091,7 @@ test(`@electron @aurora « colonne », ${ALL ? 'une fois' : `la même app deux f
             }
         }
         await drawSheet(
-            test.info().outputPath('colonne-planche.png'),
+            test.info().outputPath('gestes-planche.png'),
             pictures
         );
         server.closeAllConnections();
