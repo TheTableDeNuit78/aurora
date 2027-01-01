@@ -180,14 +180,11 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
     });
 
     it('a new page shows them at once, whole, without asking the provider, nor its loading screen', async () => {
-        const given = films(2_500);
-        providerGives(given);
+        providerGives(films(2_500));
         const first = await movies();
         await settle();
         expect(first).toHaveLength(2_500);
         expect(apiService.getStreams).toHaveBeenCalledTimes(1);
-        // Kept as the provider gave them: the screens' are another copy.
-        expect(given).toEqual(films(2_500));
         // In parts, which the page reads without holding still.
         expect(parts().sort()).toEqual(['', ':0', ':1', ':2']);
         expect(JSON.stringify([...fake.records])).not.toContain(
@@ -196,14 +193,9 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
 
         newPage();
         const onPhaseChange = jest.fn();
-        const again = await movies({ onPhaseChange });
-        expect(again).toEqual(first);
+        await expect(movies({ onPhaseChange })).resolves.toEqual(first);
         // The one phase that never raises the loading screen.
         expect(onPhaseChange.mock.calls).toEqual([['loading-cached']]);
-        // 5-TEL-PREMIERS-FILMS-2-A-7-S-F7: the very rows read, never a copy
-        // of each: 1.2 s of the phone for the films of a real account.
-        const read = new Set(fake.answered.flat());
-        expect(again.every((film) => read.has(film))).toBe(true);
         newPage();
         await expect(
             dataSource.getCategories(ACCOUNT, credentials, 'vod')

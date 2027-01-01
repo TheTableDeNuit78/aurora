@@ -1,9 +1,9 @@
 {
- "source": "7d85eb7460de2c8d209f073bcf7acbf8bfe760bb",
+ "source": "5da7eb110c59abc8e51eb934f1704e70f82f4a64",
  "lots": [
   "commit",
-  "with-content.feature.warm-reads.spec.ts",
-  "geste.json"
+  "search-results-phone.spec.ts",
+  "avant.json"
  ],
  "base": "157497b0a594adabcb510c476beb5c683beeccff",
  "copie": null,
@@ -14,34 +14,15 @@
    "telephone": false
   }
  ],
- "fausses": [
-  {
-   "id": "avant",
-   "e2e": "apps/web-e2e/src/aurora-telephone-gestes-vitesse.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "1 normal : l’app du téléphone rouverte, Films la 1re fois",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-gestes-vitesse.e2e.ts",
-    "de": 806,
-    "a": 807
-   }
-  }
- ],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
+   "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts"
   ],
   "fausses": [],
   "formes": [
    "apps/web-e2e/src/aurora-telephone-gestes-vitesse.e2e.ts",
    "apps/web-e2e/src/telephone-import.fixture.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-parts.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog.spec-helpers.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts",
    "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts",
    "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
    "libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts",
