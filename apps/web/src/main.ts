@@ -112,6 +112,11 @@ Promise.all([
         void import('./app/forget-muted-titles').then(({ forgetMutedTitles }) =>
             forgetMutedTitles(localStorage)
         );
+        // A field gone with its dialog leaves its caret in the page, and every
+        // frame that moves pays for it (`forgotten-caret.ts`).
+        void import('./app/forgotten-caret').then(({ dropForgottenCaret }) =>
+            dropForgottenCaret(document)
+        );
         // IDEE-199: the journal of errors reads what this console says; the
         // built app alone (`file:`), a developer's console keeps its objects.
         if (window.electron && window.location.protocol === 'file:')
