@@ -1,21 +1,21 @@
 {
- "source": "6c4253b0f8167e1d6ceac52d6d656df797a1dd55",
+ "source": "a90e2c2a888ff5cabd9e83affc7ec90f2e1cc8bf",
  "lots": [
   "commit",
   "telephone-passages.test.cjs",
   "e2e.json"
  ],
- "base": "efc4cf04c21fb6636e229e181d5cb90efac8917b",
+ "base": "7a65a59051d056b1b4ad3fe5656ef0cb32b808d4",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f6-tel-champ-normal.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f6-tel-neuve-reduit.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "images": []
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f6-tel-champ-reduit.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f6-tel-neuve-normal.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "images": [],

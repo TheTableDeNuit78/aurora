@@ -16,13 +16,13 @@ import { expect, test, workspaceRoot } from './electron-test-fixtures';
 // ---------------------------------------------------------------------------
 // UNE MESURE JETABLE, jamais commitée (la 6, 1er janv. 2027) : ce que la boîte des catégories de Films laisse derrière elle au téléphone
 // (5-TEL-FILMS-BOITE-CATEGORIES-177MS-F6 ; RESTES.md). Deux apps bâties, le même parcours avec et sans la boîte, à tour de rôle.
-//   f6-tel-champ-normal : l'app d'avant, avec animations ; -reduit : les six corrections, sans. Quatre cas : sans, avec, vide, dialogue (monter.cjs).
+//   f6-tel-neuve-reduit : d'avant (sans et avec la boîte) contre les six (avec), sans animations ; -normal : les mêmes, avec. Sept tours.
 // f6-restes.json : pour chaque app, les fichiers à remettre. Rien ne se juge ici : des chiffres et des lignes, sur la page du run.
 // ---------------------------------------------------------------------------
 
-const SORTE = /^f6-tel-champ-(\w+)\./.exec(basename(__filename))?.[1] ?? '';
+const SORTE = /^f6-tel-neuve-(\w+)\./.exec(basename(__filename))?.[1] ?? '';
 const MODE = SORTE === 'normal' ? 'normal' : 'reduit';
-const APPS = [SORTE === 'normal' ? 'avant' : 'six'];
+const APPS = ['avant', 'six'];
 const PLAN = JSON.parse(
     readFileSync(join(__dirname, 'f6-restes.json'), 'utf8')
 ) as Record<string, Record<string, string | null>>;
@@ -31,8 +31,10 @@ const BUILT = join(workspaceRoot, 'dist/apps/web');
 const PLAYWRIGHT = join(workspaceRoot, 'node_modules/@playwright/test/cli.js');
 const PORT = 4387;
 /** Les temps d'abord ; les quatre traces partent au plus tard à la seconde limite. */
-const LAST_TIMED_MS = 30 * 60_000;
+const LAST_TIMED_MS = 37 * 60_000;
 const LAST_START_MS = 38 * 60_000;
+/** Ici, des temps seulement : aucune trace. */
+const SANS_TRACE: { rang: number; boite: string; nom: string }[] = [];
 
 /** Les fichiers de l'app tels que ce côté les avait ; rend ce qui remet ceux du commit. */
 function goBack(files: Record<string, string | null>): () => void {
@@ -250,13 +252,6 @@ const MESURES = [
     'contenu',
     'pose',
     'pireImage',
-    'images',
-    'LayoutCount',
-    'RecalcStyleCount',
-    'LayoutDuration',
-    'RecalcStyleDuration',
-    'ScriptDuration',
-    'TaskDuration',
 ];
 
 async function batir(): Promise<void> {
@@ -310,16 +305,16 @@ test.describe('Ce que la boîte des catégories laisse', () => {
             bati = Math.round((Date.now() - started) / 1000);
 
             const CAS = APPS.flatMap((app, rang) =>
-                ['sans', 'avec', 'vide', 'dialogue'].map((boite) => ({
+                ['sans', 'avec'].map((boite) => ({
                     rang,
                     boite,
                     nom: `${app}-${boite}`,
                 }))
-            );
+            ).filter(({ nom }) => nom !== 'six-sans');
             const lus = new Map<string, Lu[]>(CAS.map(({ nom }) => [nom, []]));
             const freins: string[] = [];
             let tours = 0;
-            for (; tours < 4; tours++) {
+            for (; tours < 7; tours++) {
                 if (Date.now() - started > LAST_TIMED_MS) break;
                 // Chaque tour part d'un autre cas : aucun n'a toujours la même place.
                 for (let k = 0; k < CAS.length; k++) {
@@ -369,7 +364,7 @@ test.describe('Ce que la boîte des catégories laisse', () => {
                         `${geste} ${mesure} : ${par.map((v) => (v.length ? `${milieu(v)} (${Math.min(...v)} à ${Math.max(...v)})` : '-')).join(' | ')}`
                     );
                 }
-            announce(`Champ ${SORTE} temps`, lignes.join('\n'), 3);
+            announce(`Neuve ${SORTE} temps`, lignes.join('\n'), 3);
 
             // L'état de la page, au premier passage de chaque cas ; les chiffres, au milieu de tous.
             const dits: string[] = [];
@@ -386,7 +381,13 @@ test.describe('Ce que la boîte des catégories laisse', () => {
                     if (!e) continue;
                     const m = (f: (x: Etat) => number) => milieu(tous.map(f));
                     dits.push(
-                        `${nom} : ${m((x) => x.feuilles.length)} feuilles, ${m((x) => x.morceaux)} morceaux, ${m((x) => x.animations.length)} animation(s), ${m((x) => x.voiles.length)} sous les voiles ; 1 s au repos : ${m((x) => x.repos.images)} images et ${m((x) => x.repos.minuteries)} minuteries demandées, ${m((x) => x.repos.refait['RecalcStyleCount'])} styles, ${m((x) => x.repos.refait['LayoutCount'])} mises en page, ${m((x) => x.repos.refait['TaskDuration'])} ms de travail ; actif ${e.actif} ; racine ${e.racine}`
+                        `${nom} : ${m((x) => x.feuilles.length)} feuilles, ${m((x) => x.morceaux)} morceaux, ${m((x) => x.animations.length)} animation(s), ${m((x) => x.voiles.length)} sous les voiles ; 1 s au repos : ${m((x) => x.repos.images)} images et ${m((x) => x.repos.minuteries)} minuteries demandées, ${m((x) => x.repos.refait['RecalcStyleCount'])} styles, ${m((x) => x.repos.refait['LayoutCount'])} mises en page, ${m((x) => x.repos.refait['TaskDuration'])} ms de travail ; actif ${e.actif} ; racine ${e.racine}`,
+                        ...e.repos.demandes
+                            .slice(0, 4)
+                            .map((d) => `    demande : ${d}`),
+                        ...[...new Set(e.animations)]
+                            .slice(0, 5)
+                            .map((a) => `    animation : ${a}`)
                     );
                     const sans = lus.get(nom.replace('-avec', '-sans'))?.[0]
                         ?.etats[moment];
@@ -410,11 +411,11 @@ test.describe('Ce que la boîte des catégories laisse', () => {
                     }
                 }
             }
-            announce(`Champ ${SORTE} page`, dits.join('\n'), 3);
+            announce(`Neuve ${SORTE} page`, dits.join('\n'), 1);
 
             // Le défilement du Direct, en trace : un passage par cas, ses temps ne comptent pas.
             const traces: string[] = [];
-            for (const cas of CAS.slice(0, 2)) {
+            for (const cas of SANS_TRACE) {
                 if (Date.now() - started > LAST_START_MS) break;
                 const { lu, rate } = await jouer(
                     `${cas.nom}-trace`,
@@ -432,10 +433,10 @@ test.describe('Ce que la boîte des catégories laisse', () => {
                     ...(suite < 0 ? de : de.slice(0, suite)).slice(0, 62)
                 );
             }
-            announce(`Champ ${SORTE} trace`, traces.join('\n'), 3);
+            if (traces.length) announce(`Neuve ${SORTE} trace`, traces.join('\n'), 2);
         } finally {
             announce(
-                `Machine champ ${SORTE}`,
+                `Machine neuve ${SORTE}`,
                 `${bati} s pour bâtir, ${Math.round((Date.now() - started) / 1000)} s en tout ; un passage : ${duree.join(', ')} s ; ratés : ${rates.join('\n') || 'aucun'}`,
                 1
             );

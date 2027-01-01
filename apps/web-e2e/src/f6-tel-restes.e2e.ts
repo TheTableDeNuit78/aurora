@@ -613,35 +613,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { GESTE, IMAGE, tracer } from './f6-tel-trace';
 
 const MODE = process.env['SONDE_MODE'] ?? 'normal';
-const CAS = process.env['SONDE_BOITE'] ?? 'sans';
-const AVEC = CAS !== 'sans';
-/** Qui reçoit et qui perd le curseur, noté ; puis le remède du cas, s'il en a un. */
-const CURSEUR = `{
-    const dire = (e) => e && e.tagName ? e.tagName.toLowerCase() + (e.type ? '[' + e.type + ']' : '') + '.' + String(e.getAttribute('class') || '').trim().split(/\\s+/).slice(0, 2).join('.') : 'rien';
-    window.__curseur = [];
-    const noter = (sens) => (x) => window.__curseur.push(sens + ' ' + dire(x.target) + (x.target.isConnected ? '' : ' (hors de la page)'));
-    document.addEventListener('focusin', noter('+'), true);
-    document.addEventListener('focusout', noter('-'), true);
-    const cas = '${CAS}';
-    const champ = (e) => e instanceof HTMLTextAreaElement || (e instanceof HTMLInputElement && !/^(button|checkbox|color|file|image|radio|range|reset|submit)$/.test(e.type));
-    if (cas === 'vide') {
-        document.addEventListener('focusout', ({ target }) => {
-            if (champ(target) && document.activeElement !== target) getSelection().removeAllRanges();
-        }, true);
-        document.addEventListener('focusin', ({ target }) => {
-            if (!champ(target) && !target.isContentEditable && getSelection().type === 'Caret') getSelection().removeAllRanges();
-        }, true);
-    }
-    if (cas === 'dialogue') {
-        const donner = HTMLElement.prototype.focus;
-        HTMLInputElement.prototype.focus = function (...a) {
-            const boite = this.type === 'search' ? this.closest('mat-dialog-container') : null;
-            if (!boite) return donner.apply(this, a);
-            boite.tabIndex = -1;
-            return donner.call(boite);
-        };
-    }
-}`;
+const AVEC = process.env['SONDE_BOITE'] === 'avec';
 const EN_TRACE = process.env['SONDE_TRACE'] === '1';
 const BATI = process.env['SONDE_BATI'] ?? '';
 /** Le temps des trois gestes de la boîte : « sans » l'attend à leur place, les gestes d'après partent au même âge de la page. */
@@ -702,15 +674,7 @@ const etatDe = (page: Page): Promise<Etat> =>
                 const effet = a.effect as KeyframeEffect | null;
                 return `${quoi.animationName ?? quoi.transitionProperty ?? a.id} sur ${dire(effet?.target ?? null)}${effet?.pseudoElement ?? ''} : ${a.playState}, ${String(effet?.getTiming().iterations)} fois`;
             }),
-            actif: (() => {
-                const s = getSelection();
-                const ou = s?.anchorNode ?? null;
-                const pres =
-                    ou instanceof Element ? ou : (ou?.parentElement ?? null);
-                const f = window as unknown as { __curseur: string[] };
-                const vus = f.__curseur.splice(0).slice(-9).join(', ');
-                return `${dire(document.activeElement)} ; SÉLECTION ${s?.type ?? '?'} dans ${ou?.nodeName ?? 'rien'} de ${dire(pres)} à ${s?.anchorOffset ?? '?'}${ou && !ou.isConnected ? ' (hors de la page)' : ''} ; CURSEUR ${vus || 'rien'}`;
-            })(),
+            actif: dire(document.activeElement),
             racine: `${document.documentElement.className} | ${document.body.className} | ${document.documentElement.style.cssText} | ${document.body.style.cssText}`,
         };
     });
@@ -830,7 +794,6 @@ test.beforeEach(async ({ page }) => {
     };
 }`,
     });
-    await page.addInitScript({ content: CURSEUR });
     await page.route(/^https:\/\//, (route) =>
         /picsum\.photos/.test(route.request().url())
             ? route.fulfill({ contentType: 'image/svg+xml', body: IMAGE_AFFICHE })

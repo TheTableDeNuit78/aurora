@@ -16,8 +16,6 @@ interface Evenement {
     pid: number;
     tid: number;
     args: {
-        src_func?: string;
-        task?: { posted_from?: { function_name?: string } };
         elementCount?: number;
         beginData?: {
             dirtyObjects?: number;
@@ -46,12 +44,6 @@ const FAMILLES = [
     'v8.execute',
     'v8',
     'disabled-by-default-v8.gc',
-    'toplevel',
-    'blink',
-    'accessibility',
-    'cc',
-    'benchmark',
-    'input',
 ];
 const DESSIN = [
     'PrePaint',
@@ -86,11 +78,6 @@ const pile = (p?: Pile[]) =>
         .slice(0, 6)
         .join(' < ');
 
-/** Une tâche de Chrome porte le nom de la fonction qui l'a posée : ce qu'elle cache sort sous ce nom. */
-const nomme = (e: Evenement) => {
-    const qui = e.args?.src_func ?? e.args?.task?.posted_from?.function_name;
-    return /RunTask$/.test(e.name) && qui ? `${e.name} de ${qui}` : e.name;
-};
 const long = (e: Evenement) => (e.dur ?? 0) / 1000;
 const fin = (e: Evenement) => e.ts + (e.dur ?? 0);
 
@@ -106,11 +93,11 @@ function enPropre(
     const fermer = () => {
         const x = ouverts.pop();
         if (!x) return;
-        const s = sommes.get(nomme(x.e)) ?? { soi: 0, pire: 0, fois: 0 };
+        const s = sommes.get(x.e.name) ?? { soi: 0, pire: 0, fois: 0 };
         s.soi += Math.max(0, long(x.e) - x.enfants);
         s.pire = Math.max(s.pire, long(x.e));
         s.fois++;
-        sommes.set(nomme(x.e), s);
+        sommes.set(x.e.name, s);
     };
     for (const e of evenements) {
         if (e.ph !== 'X') continue;
@@ -294,7 +281,7 @@ export async function tracer(
         lignes,
         trous,
         sommes: [
-            ...table('LA PAGE', ici, 38),
+            ...table('LA PAGE', ici, 18),
             ...table(
                 'LES AUTRES FILS',
                 dedans.filter(
