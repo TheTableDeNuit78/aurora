@@ -1,0 +1,14 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts
+index 70f90fd71..e45a8cfe4 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts
+@@ -147,7 +147,8 @@ function slimRow(
+     if (row.container_extension !== undefined)
+         slim.container_extension = row.container_extension;
+     if (row.releaseDate !== undefined) slim.releaseDate = row.releaseDate;
+-    if (row.backdrop_path !== undefined) slim.backdrop_path = row.backdrop_path;
++    if (type !== 'movie' && row.backdrop_path !== undefined)
++        slim.backdrop_path = row.backdrop_path;
+     if (row.direct_source !== undefined) slim.direct_source = row.direct_source;
+     // Providers number films and series too, which nothing shows.
+     if (type === 'live' && row.num !== undefined) slim.num = row.num;
