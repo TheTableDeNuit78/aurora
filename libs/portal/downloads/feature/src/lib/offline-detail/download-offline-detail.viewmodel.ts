@@ -1,8 +1,7 @@
 import type { DownloadItem } from '@iptvnator/services';
-import {
-    playsOnItsSheet,
-    type DownloadEpisodeMetadata,
-    type DownloadMetadataSnapshot,
+import type {
+    DownloadEpisodeMetadata,
+    DownloadMetadataSnapshot,
 } from '@iptvnator/shared/interfaces';
 
 type DeepReadonlyAtomic =
@@ -61,19 +60,8 @@ export interface DownloadOfflineSeriesDetail {
     readonly seasons: readonly DownloadOfflineSeason[];
 }
 
-/** A replay kept on the phone: its row says all there is of it. */
-export interface DownloadOfflineProgrammeDetail {
-    readonly kind: 'programme';
-    readonly item: DeepReadonly<DownloadItem>;
-    readonly snapshot?: undefined;
-}
-
-/** What its account and TMDB know: never a replay, whose number is its channel's. */
-export type DownloadOfflineTitleDetail =
-    DownloadOfflineMovieDetail | DownloadOfflineSeriesDetail;
-
 export type DownloadOfflineDetail =
-    DownloadOfflineTitleDetail | DownloadOfflineProgrammeDetail;
+    DownloadOfflineMovieDetail | DownloadOfflineSeriesDetail;
 
 export interface BuildDownloadOfflineDetailInput {
     readonly downloadId: number;
@@ -393,14 +381,12 @@ export function buildDownloadOfflineDetail({
     }
 
     const representative = downloads.find(({ id }) => id === downloadId);
-    if (!representative || !isLocallyAvailable(representative)) {
+    if (
+        !representative ||
+        representative.contentType === 'catchup' ||
+        !isLocallyAvailable(representative)
+    ) {
         return undefined;
-    }
-
-    if (representative.contentType === 'catchup') {
-        return playsOnItsSheet(representative)
-            ? { kind: 'programme', item: representative }
-            : undefined;
     }
 
     if (representative.contentType === 'vod') {

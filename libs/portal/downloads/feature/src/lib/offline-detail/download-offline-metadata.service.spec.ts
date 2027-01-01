@@ -17,7 +17,7 @@ import type {
     StalkerPortalItem,
 } from '@iptvnator/shared/interfaces';
 import type { DownloadItem } from '@iptvnator/services';
-import type { DownloadOfflineTitleDetail } from './download-offline-detail.viewmodel';
+import type { DownloadOfflineDetail } from './download-offline-detail.viewmodel';
 import { DownloadOfflineMetadataService } from './download-offline-metadata.service';
 
 const PLAYLIST_ID = 'playlist-a';
@@ -115,7 +115,7 @@ function snapshot(
 function movieDetail(
     itemOverrides: Partial<DownloadItem> = {},
     snapshotOverride?: DownloadMetadataSnapshot
-): DownloadOfflineTitleDetail {
+): DownloadOfflineDetail {
     const item = download({
         ...itemOverrides,
         ...(snapshotOverride === undefined
@@ -134,7 +134,7 @@ function movieDetail(
 function seriesDetail(
     seriesSnapshot: DownloadMetadataSnapshot,
     itemOverrides: Partial<DownloadItem> = {}
-): DownloadOfflineTitleDetail {
+): DownloadOfflineDetail {
     const representative = download({
         contentType: 'episode',
         xtreamId: 501,
@@ -770,7 +770,7 @@ describe('DownloadOfflineMetadataService', () => {
             seriesXtreamId: 93,
             title: 'Legacy series episode',
         });
-        const detail: DownloadOfflineTitleDetail = {
+        const detail: DownloadOfflineDetail = {
             kind: 'series',
             representative,
             seasons: [

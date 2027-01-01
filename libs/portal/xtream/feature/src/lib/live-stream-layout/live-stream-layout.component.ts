@@ -126,6 +126,7 @@ import {
 } from '../portal-channels-list/portal-channels-list.component';
 import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
 import {
+    downloadsOnPhone,
     EpgPreferencesService,
     EpgSourceSettingsService,
     RuntimeCapabilitiesService,
@@ -293,7 +294,11 @@ export class LiveStreamLayoutComponent
     );
     private readonly archiveDownloads = inject(EpgArchiveDownloadService);
     readonly archiveDownloadsAvailable = computed(
-        () => this.runtime.supportsDownloads && this.archivePlaybackAvailable()
+        () =>
+            this.runtime.supportsDownloads &&
+            // The phone keeps films and episodes alone, for now (6.5).
+            !downloadsOnPhone() &&
+            this.archivePlaybackAvailable()
     );
     private readonly archiveCopy = inject(EpgArchiveCopyService);
     private readonly xtreamUrlService = inject(XtreamUrlService);
@@ -821,7 +826,6 @@ export class LiveStreamLayoutComponent
             play: (program, channel) => void this.playCatchup(program, channel),
             ahead: this.replayAhead,
             backToLive: () => this.returnToLivePlayback(),
-            alone: () => this.phonePlayer(),
         });
         // Back from Films by the mini: the store's selection is Direct's
         // again, before the tiles look whether they start over.

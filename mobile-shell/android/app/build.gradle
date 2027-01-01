@@ -86,10 +86,10 @@ android {
         }
     }
 
-    // One right and one screen more for the simulated phone's app, never for ours.
+    // One right more for the simulated phone's app, never for ours.
     sourceSets {
-        debug { manifest.srcFile 'src/trial/AndroidManifest.xml'; java.srcDir 'src/trial/java' }
-        if (trialKey) release { manifest.srcFile 'src/trial/AndroidManifest.xml'; java.srcDir 'src/trial/java' }
+        debug { manifest.srcFile 'src/trial/AndroidManifest.xml' }
+        if (trialKey) release { manifest.srcFile 'src/trial/AndroidManifest.xml' }
     }
 
     compileOptions {
@@ -134,9 +134,6 @@ dependencies {
     implementation 'androidx.activity:activity:1.13.1'
     // Never another version of Media3: :decodertest's own decoder is built for this one alone.
     implementation 'androidx.media3:media3-session:1.11.0'
-    // The simulated phone's other player (src/trial) names Media3's own: it is in the app already, by :decodertest.
-    debugCompileOnly 'androidx.media3:media3-exoplayer:1.11.0'
-    if (trialKey) releaseCompileOnly 'androidx.media3:media3-exoplayer:1.11.0'
     implementation 'androidx.webkit:webkit:1.18.0'
     // Last published NanoHTTPD. Known advisories do not apply: CVE-2020-13697 is in
     // RouterNanoHTTPD (nanolets, not used); CVE-2022-21230 concerns temp files in a shared

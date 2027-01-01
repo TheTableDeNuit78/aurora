@@ -4,7 +4,6 @@ import {
     titleLanguageLabel,
 } from '@iptvnator/shared/interfaces';
 import {
-    foldTitleLetters,
     normalizeGluedSearchText,
     normalizeSearchMatchText,
     scoreFoldedTitle,
@@ -34,18 +33,10 @@ export type TitledRow = Pick<
  * The lists are replaced, never changed in place: a new one folds anew,
  * unless it holds the same titles (`followTitles`).
  */
-interface FoldedList {
-    /** Row for row; undefined, a title nothing has folded yet. */
-    readonly lines: (string | undefined)[];
-    /** The rows folded for good, from the first on. */
-    done: number;
-}
-const foldedLists = new WeakMap<readonly TitledRow[], FoldedList>();
+const foldedLists = new WeakMap<readonly TitledRow[], string[]>();
 
 /** A joiner inside a word; « FR - Up » has none, as most titles. */
 const INNER_JOINER_REGEXP = /[^\s]['’‘ʼ`´\-‐‑][^\s]/;
-const EACH_JOINER_REGEXP = /['’‘ʼ`´\-‐‑]/g;
-const BEYOND_ASCII_REGEXP = /[^ -~]/;
 const TITLES_AT_ONCE = 200;
 /** What a search waiting for its titles folds between two frames. */
 const SEARCH_SLICE_MS = 40;
@@ -71,26 +62,21 @@ function foldTitle(title: string): string {
     return glued === text ? text : `${text}\n${glued}`;
 }
 
-function foldedListOf(rows: readonly TitledRow[]): FoldedList {
-    let list = foldedLists.get(rows);
-    if (!list) {
-        list = { lines: new Array<string | undefined>(rows.length), done: 0 };
-        foldedLists.set(rows, list);
-    }
-    return list;
-}
-
 /** Folds what is left of a list while `mayGoOn`; true once all of it is. */
 function foldSome(rows: readonly TitledRow[], mayGoOn: () => boolean): boolean {
-    const list = foldedListOf(rows);
-    while (list.done < rows.length) {
-        const end = Math.min(list.done + TITLES_AT_ONCE, rows.length);
-        for (; list.done < end; list.done += 1) {
-            list.lines[list.done] ??= foldTitle(titleOf(rows[list.done]));
+    let folded = foldedLists.get(rows);
+    if (!folded) {
+        folded = [];
+        foldedLists.set(rows, folded);
+    }
+    while (folded.length < rows.length) {
+        const from = folded.length;
+        for (const row of rows.slice(from, from + TITLES_AT_ONCE)) {
+            folded.push(foldTitle(titleOf(row)));
         }
         if (!mayGoOn()) break;
     }
-    return list.done >= rows.length;
+    return folded.length >= rows.length;
 }
 
 /** The folded titles of a list, `sliceMs` of folding at a time. */
@@ -101,7 +87,7 @@ export async function foldList(
     for (;;) {
         const sliceEnd = performance.now() + sliceMs;
         if (foldSome(rows, () => performance.now() < sliceEnd)) {
-            return foldedListOf(rows).lines as string[];
+            return foldedLists.get(rows) ?? [];
         }
         await nextTask();
     }
@@ -142,7 +128,7 @@ function scheduleFolding(): void {
  */
 export function prepareTitles(rows: readonly TitledRow[] | undefined): void {
     if (!rows?.length || !requestIdle() || waiting.includes(rows)) return;
-    if (foldedLists.get(rows)?.done === rows.length) return;
+    if (foldedLists.get(rows)?.length === rows.length) return;
     waiting.push(rows);
     scheduleFolding();
 }
@@ -156,50 +142,6 @@ export function followTitles(
     if (folded) foldedLists.set(to, folded);
     const place = waiting.indexOf(from);
     if (place >= 0) waiting[place] = to;
-}
-
-/**
- * Whether a title, folded, may hold this folded word in either of its forms;
- * never false for one that does. Most titles are only lower-cased. `bare`:
- * the word without « ʼ », the one joiner that is a letter too.
- */
-function mayHold(title: string, word: string, bare: string): boolean {
-    if (title.toLowerCase().includes(word)) return true;
-    return (
-        (BEYOND_ASCII_REGEXP.test(title) || INNER_JOINER_REGEXP.test(title)) &&
-        foldTitleLetters(title.replace(EACH_JOINER_REGEXP, '')).includes(bare)
-    );
-}
-
-/**
- * The folded titles of a list, for a search of these words. Of a list the
- * idle page has yet to fold, only those that may hold one: the app just
- * opened, the first search no longer waits for the whole catalog to fold
- * (5-TEL-1RE-RECHERCHE-PLIE-TOUS-LES-NOMS-F7). What it folds stays folded.
- */
-async function linesHolding(
-    words: readonly string[],
-    rows: readonly TitledRow[]
-): Promise<readonly (string | undefined)[]> {
-    const { lines, done } = foldedListOf(rows);
-    if (!requestIdle() || done === rows.length) return foldList(rows);
-    const sought = words.map((word) => ({
-        word,
-        bare: word.replace(EACH_JOINER_REGEXP, ''),
-    }));
-    let sliceEnd = performance.now() + SEARCH_SLICE_MS;
-    for (let at = 0; at < rows.length; at += 1) {
-        if (at % TITLES_AT_ONCE === 0 && performance.now() >= sliceEnd) {
-            await nextTask();
-            sliceEnd = performance.now() + SEARCH_SLICE_MS;
-        }
-        if (lines[at] !== undefined) continue;
-        const title = titleOf(rows[at]);
-        if (sought.some(({ word, bare }) => mayHold(title, word, bare))) {
-            lines[at] = foldTitle(title);
-        }
-    }
-    return lines;
 }
 
 /** The term in one of its two forms, and what a title must hold to be judged. */
@@ -295,12 +237,7 @@ export async function searchTitles<T extends TitledRow>(
     if (!typed.text) return [];
     const typedGlued = typedForm(normalizeGluedSearchText(term));
     const holdsAsTyped = createSearchTitleMatcher(term);
-    const folded = await linesHolding(
-        typed.longestWord === typedGlued.longestWord
-            ? [typed.longestWord]
-            : [typed.longestWord, typedGlued.longestWord],
-        rows
-    );
+    const folded = await foldList(rows);
 
     const scoreOf = (line: string, row: T): number | null => {
         const [text, glued = text] = line.split('\n');
@@ -322,10 +259,7 @@ export async function searchTitles<T extends TitledRow>(
     const found = new Map<number, T[]>();
     for (let at = 0; at < rows.length; at++) {
         const line = folded[at];
-        if (
-            line === undefined ||
-            (!isCandidate(line, typed) && !isCandidate(line, typedGlued))
-        ) {
+        if (!isCandidate(line, typed) && !isCandidate(line, typedGlued)) {
             continue;
         }
         const score = scoreOf(line, rows[at]);

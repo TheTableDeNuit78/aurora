@@ -199,9 +199,6 @@ export function setupLiveStreamLayoutNativeFixture() {
                     provide: XtreamUrlService,
                     useValue: {
                         constructAutoLiveTsUrl: jest.fn(() => undefined),
-                        catchupDownloadUrls: jest.fn(async () => [
-                            'https://example.com/timeshift.ts',
-                        ]),
                         startCatchup: jest.fn(async () =>
                             replayForms(['https://example.com/timeshift.ts'])
                         ),

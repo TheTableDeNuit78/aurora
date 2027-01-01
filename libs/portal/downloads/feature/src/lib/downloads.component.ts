@@ -397,7 +397,7 @@ export class DownloadsComponent {
     }
 
     openOfflineDetail(item: DownloadItem, plays = false): void {
-        if (item.contentType === 'catchup' && !playsOnItsSheet(item)) {
+        if (item.contentType === 'catchup') {
             void this.actions.run({ type: 'play', item });
             return;
         }

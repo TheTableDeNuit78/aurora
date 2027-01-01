@@ -213,13 +213,6 @@ class ContentCardStubComponent {
     readonly cardPrefetch = output<{ urgent: boolean }>();
 }
 
-/** The store's word on each list: those read, the others not yet. */
-function listsRead(...read: ('live' | 'vod' | 'series')[]) {
-    const state = (type: 'live' | 'vod' | 'series') =>
-        read.includes(type) ? 'ready' : 'idle';
-    return { live: state('live'), vod: state('vod'), series: state('series') };
-}
-
 class MockXtreamStore {
     readonly playlistId = signal<string | null>('p1');
     readonly searchTerm = signal('');
@@ -235,9 +228,6 @@ class MockXtreamStore {
     readonly isLoadingContent = signal(false);
     readonly isLoadingCategories = signal(false);
     readonly isImporting = signal(false);
-    readonly isContentInitialized = signal(true);
-    readonly isContentBlocked = signal(false);
-    readonly contentLoadStateByType = signal(listsRead());
     readonly hiddenTitleKeys = signal(hiddenTitleKeysOf([]));
 
     setSearchTerm = jest.fn((term: string) => this.searchTerm.set(term));
@@ -277,7 +267,6 @@ const RESULTS = [
 describe('SearchResultsComponent on a phone held upright', () => {
     const kept = Object.getOwnPropertyDescriptor(globalThis, 'matchMedia');
     let phone = true;
-    let database = true;
     let fixture: ComponentFixture<SearchResultsComponent>;
     let store: MockXtreamStore;
 
@@ -309,7 +298,7 @@ describe('SearchResultsComponent on a phone held upright', () => {
                 },
                 {
                     provide: RuntimeCapabilitiesService,
-                    useValue: { supportsXtreamSqliteDataSource: database },
+                    useValue: { supportsXtreamSqliteDataSource: true },
                 },
                 {
                     provide: SettingsStore,
@@ -345,7 +334,6 @@ describe('SearchResultsComponent on a phone held upright', () => {
 
     beforeEach(() => {
         phone = true;
-        database = true;
         // Answers the phone's question only.
         Object.defineProperty(globalThis, 'matchMedia', {
             configurable: true,
@@ -410,10 +398,7 @@ describe('SearchResultsComponent on a phone held upright', () => {
 
     // 3R-ECRANS-IPTVNATOR (B6): the card that covered the search while the
     // saved catalog was read is gone, the page must not answer too early.
-    // DEFAUT-TELEPHONE-RECHERCHE-AUCUN-RESULTAT-TROP-TOT-F7: the phone has no
-    // database, its lists are read again after each opening.
     it('waits, never "no result", while the catalog it reads is loading', () => {
-        database = false;
         render();
         const layout = fixture.debugElement.query(
             By.directive(SearchLayoutStubComponent)
@@ -436,96 +421,6 @@ describe('SearchResultsComponent on a phone held upright', () => {
         // Two letters (idea 117): the start of the search, not a wait.
         store.searchTerm.set('al');
         expect(show([], true)).toEqual([false, false]);
-
-        // The app opened again: the provider answers, then the categories,
-        // then the lists. Nothing is known before the last of them.
-        store.searchTerm.set('allen');
-        store.isContentInitialized.set(false);
-        expect(show([], false)).toEqual([true, true]);
-        expect(show(RESULTS, false)).toEqual([false, false]);
-        // A blocked account loads nothing more: no wait without an end.
-        store.isContentBlocked.set(true);
-        expect(show([], false)).toEqual([false, false]);
-        store.isContentBlocked.set(false);
-        store.isContentInitialized.set(true);
-        store.isLoadingCategories.set(true);
-        expect(show([], false)).toEqual([true, true]);
-        store.isLoadingCategories.set(false);
-        expect(show([], false)).toEqual([false, false]);
-    });
-
-    // 5-TEL-PREMIERS-FILMS-2-A-7-S-F7: the app opened again, a film searched
-    // waited for the three lists (2.2 and 8.2 s on two simulated phones, with
-    // as many titles as Hugo's account).
-    it('searches again with each list read, its groups filling from the top', () => {
-        database = false;
-        render();
-        store.isContentInitialized.set(false);
-        store.searchResults.set([]);
-        fixture.detectChanges();
-        const searches = (change: () => void): number => {
-            store.searchContent.mockClear();
-            change();
-            fixture.detectChanges();
-            return store.searchContent.mock.calls.length;
-        };
-        const kinds = () =>
-            fixture.componentInstance.phoneGroups().map(({ kind }) => kind);
-        const found = (...types: string[]) =>
-            store.searchResults.set(
-                RESULTS.filter(({ type }) => types.includes(type))
-            );
-
-        // The films are in: searched at once, the nearest titles not yet.
-        expect(
-            searches(() => store.contentLoadStateByType.set(listsRead('vod')))
-        ).toBe(1);
-        expect(store.searchContent).toHaveBeenLastCalledWith(
-            expect.objectContaining({ term: 'allen', nearly: false })
-        );
-        found('movie');
-        fixture.detectChanges();
-        expect(kinds()).toEqual(['movie']);
-
-        // The series come while a search runs: it answers first.
-        store.isSearching.set(true);
-        expect(
-            searches(() =>
-                store.contentLoadStateByType.set(listsRead('vod', 'series'))
-            )
-        ).toBe(0);
-        expect(searches(() => store.isSearching.set(false))).toBe(1);
-        found('movie', 'series');
-        fixture.detectChanges();
-        expect(kinds()).toEqual(['movie', 'series']);
-
-        const all = listsRead('vod', 'series', 'live');
-        expect(searches(() => store.contentLoadStateByType.set(all))).toBe(1);
-        found('movie', 'series', 'live');
-        fixture.detectChanges();
-        expect(kinds()).toEqual(['movie', 'series', 'live']);
-
-        // All in, all searched, and found: not once more for nothing.
-        expect(searches(() => store.isContentInitialized.set(true))).toBe(0);
-        expect(
-            searches(() => {
-                store.contentLoadStateByType.set(listsRead('vod'));
-                fixture.detectChanges();
-                store.contentLoadStateByType.set(all);
-            })
-        ).toBe(0);
-
-        // Nothing found in any: a last one, for the nearest titles.
-        store.isContentInitialized.set(false);
-        store.contentLoadStateByType.set(listsRead());
-        fixture.detectChanges();
-        store.contentLoadStateByType.set(all);
-        store.searchResults.set([]);
-        fixture.detectChanges();
-        expect(searches(() => store.isContentInitialized.set(true))).toBe(1);
-        expect(store.searchContent).toHaveBeenLastCalledWith(
-            expect.objectContaining({ term: 'allen', nearly: true })
-        );
     });
 
     it('opens a channel of its line as its card does', () => {
@@ -602,26 +497,5 @@ describe('SearchResultsComponent on a phone held upright', () => {
         ]);
         expect(host.querySelectorAll('mat-checkbox').length).toBe(4);
         expect(host.querySelector('.search-pills')).toBeNull();
-
-        // Its database answers without the lists: nothing to wait for.
-        store.isContentInitialized.set(false);
-        store.searchResults.set([]);
-        fixture.detectChanges();
-        expect(fixture.componentInstance.isWaitShown()).toBe(false);
-
-        // The phone lying down has that grid, without a database: it is
-        // drawn once every list is read, never moved by each of them.
-        TestBed.resetTestingModule();
-        database = false;
-        render();
-        store.isContentInitialized.set(false);
-        fixture.detectChanges();
-        store.searchContent.mockClear();
-        store.contentLoadStateByType.set(listsRead('vod'));
-        fixture.detectChanges();
-        expect(store.searchContent).not.toHaveBeenCalled();
-        store.isContentInitialized.set(true);
-        fixture.detectChanges();
-        expect(store.searchContent).toHaveBeenCalledTimes(1);
     });
 });

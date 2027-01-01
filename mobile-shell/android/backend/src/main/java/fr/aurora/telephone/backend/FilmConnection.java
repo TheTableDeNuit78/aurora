@@ -13,7 +13,7 @@ final class FilmConnection {
     private static final int READ_MS = 30_000;
     private static final int MAX_REDIRECTS = 5;
 
-    /** Whoever may cut it is told of each connection before it is opened: it may wait less for it, and refuses it by throwing. */
+    /** Whoever may cut it is told of each connection before it is opened, and refuses it by throwing. */
     interface Holder {
         void hold(HttpURLConnection connection) throws IOException;
     }
@@ -35,6 +35,7 @@ final class FilmConnection {
         for (int redirects = 0; ; redirects++) {
             if (!place.getProtocol().equals("http") && !place.getProtocol().equals("https")) throw new IOException("Not a web address");
             HttpURLConnection connection = (HttpURLConnection) opener.open(place);
+            holder.hold(connection);
             connection.setInstanceFollowRedirects(false);
             connection.setConnectTimeout(CONNECT_MS);
             connection.setReadTimeout(READ_MS);
@@ -43,7 +44,6 @@ final class FilmConnection {
             connection.setRequestProperty("Accept-Encoding", "identity");
             if (range != null) connection.setRequestProperty("Range", range);
             if (userAgent != null) connection.setRequestProperty("User-Agent", userAgent);
-            holder.hold(connection);
             try {
                 int status = connection.getResponseCode();
                 String next = connection.getHeaderField("Location");

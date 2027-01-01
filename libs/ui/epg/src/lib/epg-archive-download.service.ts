@@ -1,6 +1,10 @@
 import { inject, Injectable } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { DownloadsService, type DownloadStartInput } from '@iptvnator/services';
+import {
+    downloadsOnPhone,
+    DownloadsService,
+    type DownloadStartInput,
+} from '@iptvnator/services';
 import { TranslateService } from '@ngx-translate/core';
 
 @Injectable({ providedIn: 'root' })
@@ -10,12 +14,12 @@ export class EpgArchiveDownloadService {
     private readonly translate = inject(TranslateService);
     private readonly pending = new Set<string>();
 
-    /** `resolve`: its address, or on the phone each one it may be at. */
     async start(
-        input: Omit<DownloadStartInput, 'url' | 'otherUrls' | 'contentType'>,
-        resolve: () => Promise<string | readonly string[]>
+        input: Omit<DownloadStartInput, 'url' | 'contentType'>,
+        resolve: () => Promise<string>
     ): Promise<void> {
-        if (!this.downloads.isAvailable()) return;
+        // The phone keeps films and episodes alone, for now (6.5).
+        if (!this.downloads.isAvailable() || downloadsOnPhone()) return;
         const key = JSON.stringify([
             input.playlistId,
             input.xtreamId,
@@ -26,9 +30,7 @@ export class EpgArchiveDownloadService {
         this.pending.add(key);
         let message = 'ARCHIVE_DOWNLOAD_FAILED';
         try {
-            const found = await resolve();
-            const [url, ...otherUrls] =
-                typeof found === 'string' ? [found] : found;
+            const url = await resolve();
             const parsed = new URL(url);
             let hls = false;
             parsed.searchParams.forEach((value) => {
@@ -40,7 +42,6 @@ export class EpgArchiveDownloadService {
                 const result = await this.downloads.startDownload({
                     ...input,
                     url,
-                    ...(otherUrls.length ? { otherUrls } : {}),
                     contentType: 'catchup',
                 });
                 if (result.success) message = 'ARCHIVE_DOWNLOAD_QUEUED';

@@ -9,7 +9,6 @@ import java.util.zip.Inflater;
 /** What a Matroska film says of one of its tracks. */
 final class FilmTrack {
 
-    static final int PICTURES = 1;
     static final int SOUND = 2;
     static final int SUBTITLE = 17;
 

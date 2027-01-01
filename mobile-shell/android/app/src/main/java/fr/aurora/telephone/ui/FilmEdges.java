@@ -20,7 +20,6 @@ import android.view.View;
  * Behind the picture of a small player, that same picture with its edges drawn out (APK-MOBILE.md, 4.26). The page and
  * the picture are not drawn by the same hand: under a finger, the hole in the page is ahead by what the finger does in
  * one drawing, and black showed there. Its nearest colours show instead, for as long as it takes the picture to come.
- * Not drawn at rest: they would be seen wherever the page is not, as when the keyboard comes and goes.
  */
 final class FilmEdges extends View {
     /** Only its edges are seen, for one drawing, a few dots wide. */
@@ -38,7 +37,6 @@ final class FilmEdges extends View {
     private boolean down;
     private BitmapShader colours;
     private boolean reading;
-    private boolean wanted;
     private long readAt;
 
     FilmEdges(Context app, SurfaceView film) {
@@ -47,30 +45,19 @@ final class FilmEdges extends View {
         setVisibility(GONE);
     }
 
-    /** The picture is seen through a hole: its colours are kept, for a finger that would move before they are read. */
-    void ready() {
-        wanted = true;
-        read();
-    }
-
-    /** The picture is there now, seen through a hole that a finger drags. */
+    /** The picture is there now, seen through a hole. */
     void behind(Rect place, boolean across, boolean down) {
         picture.set(place);
         this.across = across;
         this.down = down;
         setVisibility(VISIBLE);
         invalidate();
-        ready();
-    }
-
-    /** No finger any more. */
-    void rest() {
-        setVisibility(GONE);
+        read();
     }
 
     /** No hole any more: nothing of the film is kept. */
     void leave() {
-        wanted = false;
+        if (getVisibility() == GONE) return;
         setVisibility(GONE);
         paint.setShader(null);
         colours = null;
@@ -86,7 +73,7 @@ final class FilmEdges extends View {
         try {
             PixelCopy.request(film, small, result -> {
                 reading = false;
-                if (result != PixelCopy.SUCCESS || !wanted) return;
+                if (result != PixelCopy.SUCCESS || getVisibility() == GONE) return;
                 colours = new BitmapShader(small, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
                 invalidate();
             }, MAIN);

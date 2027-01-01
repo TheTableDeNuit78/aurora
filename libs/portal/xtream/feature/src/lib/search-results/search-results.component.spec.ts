@@ -66,8 +66,6 @@ class MockXtreamStore {
     readonly isLoadingContent = signal(false);
     readonly isLoadingCategories = signal(false);
     readonly isImporting = signal(false);
-    readonly isContentInitialized = signal(true);
-    readonly isContentBlocked = signal(false);
     private readonly hidden = inject(XtreamHiddenTitlesService);
     readonly hiddenTitleKeys = computed(() =>
         hiddenTitleKeysOf(this.hidden.titles())
@@ -652,20 +650,6 @@ describe('SearchResultsComponent in-portal search and catalog loading', () => {
         TestBed.flushEffects();
 
         expect(searchedTerms(store)).toEqual(['matrix reloaded']);
-
-        // No database here, as on the phone: the provider asked first, then
-        // the lists. The search runs again once they are all there, never
-        // before (DEFAUT-TELEPHONE-RECHERCHE-AUCUN-RESULTAT-TROP-TOT-F7).
-        store.isContentInitialized.set(false);
-        TestBed.flushEffects();
-        store.isLoadingContent.set(true);
-        TestBed.flushEffects();
-        store.isLoadingContent.set(false);
-        TestBed.flushEffects();
-        expect(searchedTerms(store)).toHaveLength(1);
-        store.isContentInitialized.set(true);
-        TestBed.flushEffects();
-        expect(searchedTerms(store)).toHaveLength(2);
     });
 
     it('searches once when the catalog is already loaded', () => {

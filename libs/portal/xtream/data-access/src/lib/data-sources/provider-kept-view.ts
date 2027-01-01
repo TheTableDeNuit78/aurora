@@ -12,7 +12,7 @@ import {
 import { providerRowsUnderBox } from './provider-catalog-language';
 import type { PwaCatalogStore } from './pwa-catalog-cache';
 import { cachedContentIdentity } from './pwa-collection-identity';
-import { foldList, rankTwoLetters, searchTitles } from './pwa-title-search';
+import { rankTwoLetters, searchTitles } from './pwa-title-search';
 import type { XtreamContentItem } from './xtream-data-source.interface';
 
 /**
@@ -69,8 +69,6 @@ export function keptListsReader(
                 const categories = await read(playlistId, type, (rows) => {
                     searching.push(
                         (async () => {
-                            // Nobody folds a part ahead: whole, for several.
-                            if (asked.length > 1) await foldList(rows);
                             for (const [at, { term }] of asked.entries())
                                 for (const row of await searchTitles(
                                     rows,

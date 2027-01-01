@@ -1,5 +1,4 @@
 import { hasJustFailed, RETRY_WHEN_POSSIBLE } from './download-waits';
-import { downloadsOnPhone } from './downloader';
 import type { DownloadItem } from './downloads.models';
 
 const MINUTE_MS = 60_000;
@@ -116,11 +115,10 @@ export class DownloadRetries {
         const tries = again?.tries ?? 0;
         const delay = RETRY_DELAYS_MS[tries];
         this.retries.delete(item.id);
-        // An archive starts over from nothing: a click decides that. The phone
-        // goes on with its own.
+        // An archive starts over from nothing: a click decides that.
         if (
             delay === undefined ||
-            (item.contentType === 'catchup' && !downloadsOnPhone()) ||
+            item.contentType === 'catchup' ||
             !PASSING.test(item.errorMessage ?? '')
         ) {
             return;

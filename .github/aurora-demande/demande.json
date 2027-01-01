@@ -1,0 +1,72 @@
+{
+ "source": "db003bb8d45d312de69d744f4451cf573923937b",
+ "lots": [
+  "commit",
+  "forgotten-caret.spec.ts",
+  "e2e.json"
+ ],
+ "base": "7a65a59051d056b1b4ad3fe5656ef0cb32b808d4",
+ "copie": null,
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-categories-gerer.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [],
+   "machine": 1
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-categories-autre-langue.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [],
+   "machine": 2
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [],
+   "machine": 3
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-colonne-limite-telephone.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [],
+   "machine": 3
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-films-liste-neuve.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [],
+   "machine": 4
+  }
+ ],
+ "fausses": [
+  {
+   "id": "jamais-branche",
+   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 5,
+   "patch": "jamais-branche.patch",
+   "nom": "la boîte partie, son curseur reste dans la page",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+    "de": 827,
+    "a": 829
+   }
+  }
+ ],
+ "petits": {
+  "verts": [
+   "apps/web/src/app/forgotten-caret.spec.ts"
+  ],
+  "fausses": [],
+  "formes": [
+   "apps/web-e2e/src/aurora-telephone-films.e2e.ts"
+  ]
+ }
+}

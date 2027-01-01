@@ -89,8 +89,6 @@ final class Reopen extends PhonePart {
     private boolean asked;
     /** Opened by its address, and not ready yet: it has no step of the user's. */
     private boolean byAddress;
-    /** This page was ended here, for its silence. */
-    private boolean ended;
     private ScriptHandler steps;
     private ScriptHandler film;
 
@@ -137,7 +135,6 @@ final class Reopen extends PhonePart {
     @Override
     void onPage(WebView page) {
         untouched = true;
-        ended = false;
         asked = false;
         byAddress = false;
         steps = null;
@@ -248,13 +245,7 @@ final class Reopen extends PhonePart {
         WebViewRenderProcess process = app.page() == null ? null : app.page().getWebViewRenderProcess();
         if (process == null) return;
         Log.w(ShellApp.TAG, "the page does not answer any more: opened again");
-        ended = true;
         process.terminate();
-    }
-
-    /** Android does not call it a crash, and it was not the phone's memory either. */
-    boolean ended() {
-        return ended;
     }
 
     @Override
