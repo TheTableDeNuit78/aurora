@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { By } from '@angular/platform-browser';
+import { NavigationEnd, Router } from '@angular/router';
 import { Subject } from 'rxjs';
 import {
     EpgQueueService,
@@ -11,6 +12,7 @@ import { EpgItem } from '@iptvnator/shared/interfaces';
 import { LiveStreamLayoutComponent } from './live-stream-layout.component';
 import { setupLiveStreamLayoutNativeFixture } from './live-stream-layout-native.test-fixture';
 import {
+    playlist,
     sampleChannel,
     StubGridListComponent,
     StubWebPlayerViewComponent,
@@ -23,7 +25,7 @@ import {
  * which sits at the spec line cap.
  */
 describe("LiveStreamLayoutComponent — the programme under Direct's tiles", () => {
-    const { emptyList, restoreElectron, xtreamStore } =
+    const { accountFull, emptyList, restoreElectron, xtreamStore } =
         setupLiveStreamLayoutNativeFixture();
 
     afterEach(restoreElectron);
@@ -201,6 +203,51 @@ describe("LiveStreamLayoutComponent — the programme under Direct's tiles", () 
 
         undo.next();
         expect(hidden.titles()).toEqual([]);
+        fixture.destroy();
+    });
+
+    // 5-TEL-ONGLETS-LENTS-F5: a phone keeps the page for its way back.
+    it('kept aside, heeds neither the keys nor what another page’s entry asks; back, its grid is at the top and its account asked again; never kept while a channel plays', () => {
+        const events = new Subject<unknown>();
+        TestBed.overrideProvider(Router, {
+            useValue: { events, navigate: jest.fn() },
+        });
+        const channel = { xtream_id: 7, name: 'TF1', category_id: '7' };
+        xtreamStore.selectedItem.set(null);
+        xtreamStore.selectedCategoryId.set(null);
+        emptyList.set([channel]);
+        const fixture = TestBed.createComponent(LiveStreamLayoutComponent);
+        fixture.detectChanges();
+        const page = fixture.componentInstance;
+        const grid = fixture.debugElement.query(
+            By.directive(StubGridListComponent)
+        ).componentInstance as StubGridListComponent;
+        const keys = jest.spyOn(page.guide, 'handleKey');
+        const press = () =>
+            document.body.dispatchEvent(
+                new KeyboardEvent('keydown', { key: 'F15', bubbles: true })
+            );
+        expect(page.mayStayAside()).toBe(true);
+
+        page.routeAside();
+        press();
+        expect(keys).not.toHaveBeenCalled();
+        window.history.replaceState({ openXtreamLiveItemId: 7 }, '');
+        events.next(new NavigationEnd(1, '/recherche', '/recherche'));
+        fixture.detectChanges();
+        expect(xtreamStore.constructStreamUrl).not.toHaveBeenCalled();
+        window.history.replaceState({}, '');
+
+        accountFull.askChannelAhead.mockClear();
+        page.routeBack();
+        fixture.detectChanges();
+        expect(grid.openedAtTop).toBe(1);
+        expect(accountFull.askChannelAhead).toHaveBeenCalledWith(playlist);
+        press();
+        expect(keys).toHaveBeenCalledTimes(1);
+
+        page.playLive(channel);
+        expect(page.mayStayAside()).toBe(false);
         fixture.destroy();
     });
 

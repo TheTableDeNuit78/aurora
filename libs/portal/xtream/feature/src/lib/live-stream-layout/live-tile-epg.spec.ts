@@ -560,6 +560,35 @@ describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88
         expect(leave).toHaveBeenCalledTimes(1);
     });
 
+    it('asks the provider nothing while its page is kept aside, and what it lacks once back; gone meanwhile, it takes nothing out of the queue (5-TEL-ONGLETS-LENTS-F5)', () => {
+        cache.set(101, [JOURNAL, FILM]);
+        const { fixture, epg } = create();
+        epg.onVisible([tile(101), tile(102)]);
+        queue.enqueue.mockClear();
+
+        epg.setAside(true);
+        expect(queue.forgetVisible.mock.calls).toEqual([[[101, 102]]]);
+        now = BASE + 45 * 60_000;
+        expect(collect?.()).toBeNull();
+        sourceImported.next('une source');
+        sourceChanged.next();
+        expect(queue.enqueue).not.toHaveBeenCalled();
+
+        // Back at 20:45: the film begun meanwhile, the other tile asked for.
+        epg.setAside(false);
+        expect(titles(epg)).toEqual({ '101': 'Le Film' });
+        expect(
+            queue.enqueue.mock.calls[0][0].map(
+                (entry: { streamId: number }) => entry.streamId
+            )
+        ).toEqual([102]);
+
+        epg.setAside(true);
+        queue.forgetVisible.mockClear();
+        fixture.destroy();
+        expect(queue.forgetVisible).not.toHaveBeenCalled();
+    });
+
     it('takes its tiles out of the queue when Direct closes: no guide request for a page gone (R3)', () => {
         const { fixture, epg } = create();
         epg.onVisible([tile(101), tile(102), tile('pas-un-id')]);

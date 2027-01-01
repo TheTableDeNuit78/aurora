@@ -10,7 +10,8 @@ import fr.aurora.telephone.ShellApp;
 
 /**
  * The page's memory, given back while nobody looks at it (APK-MOBILE.md, 4.40): the posters already drawn,
- * what its code no longer uses. Android asks for it only once the app does nothing at all: never under
+ * what its code no longer uses; the screens it keeps aside go first ("memory", mini-player-route-reuse.ts).
+ * Android asks for it only once the app does nothing at all: never under
  * the small window, nor while a paused film keeps its card. The page's engine answers no other request
  * than Android's, so the app makes that one itself.
  */
@@ -64,6 +65,7 @@ final class SpareMemory extends PhonePart {
     @SuppressWarnings("deprecation")
     private void give() {
         givenAt = SystemClock.uptimeMillis();
+        app.tell("memory");
         app.getApplication().onTrimMemory(hidden
             ? ComponentCallbacks2.TRIM_MEMORY_BACKGROUND
             : ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL);

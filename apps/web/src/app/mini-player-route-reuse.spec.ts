@@ -1,5 +1,6 @@
 import {
     AfterViewInit,
+    ChangeDetectionStrategy,
     Component,
     DestroyRef,
     ElementRef,
@@ -9,6 +10,7 @@ import {
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
+    ActivatedRoute,
     ActivatedRouteSnapshot,
     DetachedRouteHandle,
     Route,
@@ -19,6 +21,7 @@ import {
 } from '@angular/router';
 import { SheetUnderBarService as SheetUnderBarFromIndex } from '@iptvnator/portal/shared/util';
 import { SheetUnderBarService } from '@iptvnator/portal/shared/util/sheet-under-bar';
+import { KEPT_TAB, type KeptTabPage } from '@iptvnator/shared/interfaces';
 import type {
     MiniPlayerClient,
     MiniPlayerService,
@@ -26,9 +29,9 @@ import type {
 import {
     MiniPlayerRouteReuseStrategy,
     onlyCategoryChanged,
-    routePath,
     urlPath,
 } from './mini-player-route-reuse';
+import { routePath } from './route-path';
 
 class SheetType {}
 const sheetConfig: Route = { path: 'vod/:vodId', component: SheetType };
@@ -600,5 +603,288 @@ describe('MiniPlayerRouteReuseStrategy with the router (T-TEL-MINI-LECTEUR)', ()
         expect(document.querySelector('video')).toBeNull();
         expect(window.history.length).toBe(entries);
         page.remove();
+    });
+});
+
+// 5-TEL-ONGLETS-LENTS-F5, 5-TEL-RETOUR-DE-FICHE-LENT-F5: a phone's tabs, kept
+// as they were left.
+const told: string[] = [];
+let lastTab: TabStubComponent | null = null;
+const noteTab = (tab: TabStubComponent) => {
+    lastTab = tab;
+};
+
+@Component({
+    selector: 'app-tab-stub',
+    template: '<p>{{ title() }}</p>',
+    changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class TabStubComponent implements KeptTabPage, OnDestroy {
+    private readonly path = routePath(inject(ActivatedRoute).snapshot);
+    private readonly host: HTMLElement = inject(ElementRef).nativeElement;
+    readonly title = signal(this.path);
+    playing = false;
+
+    constructor() {
+        told.push(`made ${this.path}`);
+        noteTab(this);
+    }
+
+    mayStayAside(): boolean {
+        return !this.playing;
+    }
+
+    // Told out of the document, both ways: nothing it does is laid out.
+    routeAside(): void {
+        told.push(`aside ${this.path}${this.host.isConnected ? ' !' : ''}`);
+    }
+
+    routeBack(): void {
+        told.push(`back ${this.path}${this.host.isConnected ? ' !' : ''}`);
+    }
+
+    ngOnDestroy(): void {
+        told.push(`gone ${this.path}`);
+    }
+}
+
+@Component({
+    selector: 'app-gate-stub',
+    imports: [RouterOutlet],
+    template: '<router-outlet />',
+})
+class GateStubComponent implements OnDestroy {
+    private readonly path = routePath(inject(ActivatedRoute).snapshot);
+
+    constructor() {
+        told.push(`made gate ${this.path}`);
+    }
+
+    ngOnDestroy(): void {
+        told.push(`gone gate ${this.path}`);
+    }
+}
+
+describe('MiniPlayerRouteReuseStrategy on a phone: its tabs (5-TEL-ONGLETS-LENTS-F5)', () => {
+    const data = { [KEPT_TAB]: true };
+    let page: HTMLElement;
+
+    beforeEach(() => {
+        told.length = 0;
+        sheetsMade = 0;
+        sheetsDestroyed = 0;
+        sheetPlays = true;
+        playerOnPc = false;
+        Object.assign(window, { AuroraPhone: {} });
+        TestBed.configureTestingModule({
+            providers: [
+                provideRouter([
+                    { path: 'home', data, component: TabStubComponent },
+                    {
+                        path: 'xtreams/:id',
+                        children: [
+                            {
+                                path: '',
+                                data,
+                                component: GateStubComponent,
+                                children: [
+                                    {
+                                        path: 'live',
+                                        data,
+                                        component: TabStubComponent,
+                                    },
+                                    {
+                                        path: 'played',
+                                        data,
+                                        component: SheetStubComponent,
+                                    },
+                                    {
+                                        path: 'vod',
+                                        children: [
+                                            {
+                                                // « Tout » and a category, as
+                                                // Films' and Series' lists.
+                                                matcher: (segments) =>
+                                                    segments.length > 1
+                                                        ? null
+                                                        : {
+                                                              consumed:
+                                                                  segments,
+                                                          },
+                                                data,
+                                                component: TabStubComponent,
+                                            },
+                                            {
+                                                path: ':categoryId/:vodId',
+                                                component: TabStubComponent,
+                                            },
+                                        ],
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                ]),
+                {
+                    provide: RouteReuseStrategy,
+                    useClass: MiniPlayerRouteReuseStrategy,
+                },
+            ],
+        });
+        page = TestBed.createComponent(ShellStubComponent).nativeElement;
+        document.body.appendChild(page);
+    });
+
+    afterEach(() => {
+        page.remove();
+        TestBed.resetTestingModule();
+        Reflect.deleteProperty(window, 'AuroraPhone');
+    });
+
+    /** Goes there; what the pages were told on the way. */
+    async function go(url: string): Promise<string[]> {
+        told.length = 0;
+        await TestBed.inject(Router).navigateByUrl(url);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        TestBed.tick();
+        return [...told];
+    }
+
+    it('shows a tab, and a list under its sheet, again as they were left', async () => {
+        expect(await go('/home')).toEqual(['made /home']);
+        expect(await go('/xtreams/1/vod')).toEqual([
+            'aside /home',
+            'made gate /xtreams/1',
+            'made /xtreams/1/vod',
+        ]);
+        const films = page.querySelector('app-tab-stub');
+        const list = lastTab;
+        expect(await go('/home')).toEqual([
+            'aside /xtreams/1/vod',
+            'back /home',
+        ]);
+        expect(page.querySelectorAll('app-tab-stub')).toHaveLength(1);
+
+        // What changed meanwhile is drawn as it comes back.
+        list?.title.set('changed meanwhile');
+        expect(await go('/xtreams/1/vod')).toEqual([
+            'aside /home',
+            'back /xtreams/1/vod',
+        ]);
+        expect(page.querySelector('app-tab-stub')).toBe(films);
+        expect(films?.textContent).toBe('changed meanwhile');
+
+        // A film's sheet, then back: the sheet goes, the list is the same.
+        expect(await go('/xtreams/1/vod/5/77')).toEqual([
+            'aside /xtreams/1/vod',
+            'made /xtreams/1/vod/5/77',
+        ]);
+        expect(await go('/xtreams/1/vod')).toEqual([
+            'gone /xtreams/1/vod/5/77',
+            'back /xtreams/1/vod',
+        ]);
+        expect(page.querySelector('app-tab-stub')).toBe(films);
+    });
+
+    it('keeps one page a route, none that plays, and nothing of an account left for another', async () => {
+        await go('/xtreams/1/vod');
+        await go('/home');
+        // Another category: a page of its own, which takes the first's place.
+        expect(await go('/xtreams/1/vod/3')).toEqual([
+            'aside /home',
+            'made /xtreams/1/vod/3',
+        ]);
+        expect(await go('/xtreams/1/live')).toEqual([
+            'gone /xtreams/1/vod',
+            'aside /xtreams/1/vod/3',
+            'made /xtreams/1/live',
+        ]);
+        if (lastTab) lastTab.playing = true;
+        expect(await go('/home')).toEqual([
+            'gone /xtreams/1/live',
+            'back /home',
+        ]);
+
+        // The gate of the first account goes as the second's takes its place,
+        // with the pages that lived in it.
+        expect(await go('/xtreams/2/live')).toEqual([
+            'aside /home',
+            'made gate /xtreams/2',
+            'made /xtreams/2/live',
+        ]);
+        expect(await go('/home')).toEqual([
+            'aside /xtreams/2/live',
+            'gone /xtreams/1/vod/3',
+            'gone gate /xtreams/1',
+            'back /home',
+        ]);
+        expect(await go('/xtreams/1/vod/3')).toEqual([
+            'aside /home',
+            'made gate /xtreams/1',
+            'made /xtreams/1/vod/3',
+        ]);
+    });
+
+    it('lets go of the pages kept as the phone takes its memory back (SpareMemory.java), never of the one shown', async () => {
+        await go('/home');
+        await go('/xtreams/1/vod');
+        await go('/xtreams/1/live');
+        told.length = 0;
+        window.dispatchEvent(
+            new CustomEvent('aurora:app', {
+                detail: { order: 'memory', args: [] },
+            })
+        );
+        expect(told).toEqual(['gone /xtreams/1/vod', 'gone /home']);
+        expect(await go('/home')).toEqual([
+            'aside /xtreams/1/live',
+            'made /home',
+        ]);
+    });
+
+    it('elsewhere than on a phone, makes each page again, and lets go of what was kept', async () => {
+        await go('/home');
+        await go('/xtreams/1/vod');
+        Reflect.deleteProperty(window, 'AuroraPhone');
+        expect(await go('/home')).toEqual([
+            // Kept while it was a phone.
+            'gone /home',
+            'gone /xtreams/1/vod',
+            'gone gate /xtreams/1',
+            'made /home',
+        ]);
+        expect(await go('/xtreams/1/vod')).toEqual([
+            'gone /home',
+            'made gate /xtreams/1',
+            'made /xtreams/1/vod',
+        ]);
+    });
+
+    it('leaves the small player’s page to the small player, in a gate kept too', async () => {
+        const mini = TestBed.inject(MiniPlayer);
+        await go('/xtreams/1/played');
+        const video = page.querySelector('app-sheet-stub video');
+        expect(video).not.toBeNull();
+        expect(mini.shrink()).toBe(true);
+        await go('/home');
+        expect(document.querySelector('.mini-parking video')).toBe(video);
+
+        // « Remettre en grand »: the same page, in the same gate.
+        told.length = 0;
+        mini.expand();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        TestBed.tick();
+        expect(told).toEqual(['aside /home']);
+        expect(page.querySelector('app-sheet-stub video')).toBe(video);
+        expect(mini.state()).toBe('full');
+
+        // Left small again, then the ✕: it goes, as before.
+        expect(mini.shrink()).toBe(true);
+        await go('/home');
+        mini.close();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(sheetsMade).toBe(1);
+        expect(sheetsDestroyed).toBe(1);
+        expect(document.querySelector('video')).toBeNull();
     });
 });

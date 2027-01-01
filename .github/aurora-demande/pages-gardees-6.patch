@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/mini-player-route-reuse.ts b/apps/web/src/app/mini-player-route-reuse.ts
+index 0d084546a..049556f24 100644
+--- a/apps/web/src/app/mini-player-route-reuse.ts
++++ b/apps/web/src/app/mini-player-route-reuse.ts
+@@ -176,7 +176,7 @@ export class MiniPlayerRouteReuseStrategy
+             if (this.isParked(route)) {
+                 this.consume();
+             } else {
+-                this.tabs.taken(route);
++                
+             }
+             return;
+         }

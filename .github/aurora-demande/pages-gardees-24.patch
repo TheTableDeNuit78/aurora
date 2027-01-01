@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+index 129df6adf..42e1e1f34 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+@@ -1983,6 +1983,7 @@ export class LiveStreamLayoutComponent
+      */
+     mayStayAside(): boolean {
+         return (
++            this.backs() >= 0 ||
+             !this.activeStreamUrl() &&
+             this.liveStartingIds().size === 0 &&
+             !this.guide.isOpen() &&

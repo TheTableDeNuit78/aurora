@@ -21,6 +21,7 @@ import {
 } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { XtreamSheetPrefetch } from '@iptvnator/portal/xtream/data-access';
+import { KEPT_TAB } from '@iptvnator/shared/interfaces';
 import { Observable, of } from 'rxjs';
 import {
     barPageLoaders,
@@ -517,6 +518,24 @@ describe('createXtreamRoutes', () => {
                 expect((await open(address)).list).toBe(list);
                 expect(list?.category()).toBe(category);
             }
+        });
+
+        // 5-TEL-ONGLETS-LENTS-F5: read by the app's route strategy.
+        it('is kept aside on a phone, as Direct and the gate around them, a sheet never', () => {
+            const gate = createXtreamRoutes()[0].children?.find(
+                (route) => route.path === '' && route.loadComponent
+            );
+            const kept = (routes = gate?.children) =>
+                routes?.map(({ data }) => data?.[KEPT_TAB]);
+            expect(gate?.data?.[KEPT_TAB]).toBe(true);
+            expect(
+                kept(
+                    gate?.children?.find(({ path }) => path === section)
+                        ?.children
+                )
+            ).toEqual([true, undefined]);
+            // Direct alone among the gate's own pages.
+            expect(kept()?.filter(Boolean)).toHaveLength(1);
         });
 
         it('leaves its place to a sheet, and to the other section', async () => {

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/directives/infinite-scroll.directive.ts b/libs/portal/shared/ui/src/lib/directives/infinite-scroll.directive.ts
+index 6259716fc..af4456ae8 100644
+--- a/libs/portal/shared/ui/src/lib/directives/infinite-scroll.directive.ts
++++ b/libs/portal/shared/ui/src/lib/directives/infinite-scroll.directive.ts
+@@ -251,7 +251,7 @@ export class InfiniteScrollDirective {
+      */
+     private canLoad(): boolean {
+         return (
+-            this.host.nativeElement.isConnected &&
++            
+             this.infiniteHasMore() &&
+             !this.infiniteAppending()
+         );

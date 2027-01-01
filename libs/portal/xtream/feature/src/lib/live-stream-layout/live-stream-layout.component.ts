@@ -118,6 +118,7 @@ import {
     EpgItem,
     EpgProgram,
     epgProviderClockMs,
+    type KeptTabPage,
     ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
 import {
@@ -271,6 +272,7 @@ export class LiveStreamLayoutComponent
     implements
         OnInit,
         OnDestroy,
+        KeptTabPage,
         FullscreenChannelPanelHost,
         PlayerChannelZapHost,
         PlayerLiveVersionsHost
@@ -447,6 +449,11 @@ export class LiveStreamLayoutComponent
     readonly isSidebarCollapsed = this.livePanels.isSidebarCollapsed;
     /** A phone held upright: Direct's head scrolls inside the grid. */
     readonly phone = phoneUpright();
+    private readonly tilesGrid = viewChild<GridListComponent>('tiles');
+    /** Out of the document, kept for its way back (`routeAside`). */
+    private aside = false;
+    /** Counts the times this very page came back. */
+    private readonly backs = signal(0);
     private readonly livePageLead = viewChild('livePageLead', {
         read: ElementRef<HTMLElement>,
     });
@@ -840,6 +847,15 @@ export class LiveStreamLayoutComponent
             }
             this.previousLiveTilesTopKey = key;
         });
+        // The tab opens on its first channels, kept or made anew.
+        effect(() => {
+            if (this.backs() === 0) return;
+            untracked(() => {
+                // Not sooner: the store was still on the section left.
+                this.liveTileEpg.setAside(false);
+                this.tilesGrid()?.openAtTop();
+            });
+        });
         this.guide.bind(computed(() => !!this.activeStreamUrl()));
         this.tuneRequests.bindGuide(this.guideSource, {
             playingLiveChannel: () =>
@@ -937,7 +953,11 @@ export class LiveStreamLayoutComponent
                 filter((e) => e instanceof NavigationEnd),
                 takeUntilDestroyed(this.destroyRef)
             )
-            .subscribe(() => this.liveAutoOpenState.captureFromHistoryState());
+            .subscribe(() => {
+                // Kept aside, what the entry asks for is another page's.
+                if (!this.aside)
+                    this.liveAutoOpenState.captureFromHistoryState();
+            });
 
         effect(() => {
             const pendingId = this.pendingAutoOpenLiveItemId();
@@ -1915,6 +1935,7 @@ export class LiveStreamLayoutComponent
 
     @HostListener('document:keydown', ['$event'])
     handleSidebarShortcut(event: KeyboardEvent): void {
+        if (this.aside) return;
         this.guide.handleKey(event);
         if (event.defaultPrevented || this.guide.isOpen()) return;
         if (this.channelRecall.handleKey(event, this.hostElement.nativeElement))
@@ -1946,9 +1967,43 @@ export class LiveStreamLayoutComponent
     }
 
     ngOnDestroy(): void {
+        this.dropStarts();
+    }
+
+    private dropStarts(): void {
         this.replayTries.stop();
         this.tuneRequests.invalidate();
         this.dropLiveStarting();
+    }
+
+    /**
+     * 5-TEL-ONGLETS-LENTS-F5: on a phone, the router keeps this page as it is
+     * left for another tab (`KeptTabPages`), never one where a channel plays,
+     * starts or is waited for: that one goes, or is the small player's.
+     */
+    mayStayAside(): boolean {
+        return (
+            !this.activeStreamUrl() &&
+            this.liveStartingIds().size === 0 &&
+            !this.guide.isOpen() &&
+            !this.pendingAutoOpenLiveItemId()
+        );
+    }
+
+    routeAside(): void {
+        this.dropStarts();
+        this.aside = true;
+        this.liveTileEpg.setAside(true);
+        this.liveShowcase.leaveFrame();
+    }
+
+    /** Shown again as it was; what a page made anew asks, it asks again. */
+    routeBack(): void {
+        this.aside = false;
+        this.liveShowcase.takeFrame();
+        const account = this.xtreamStore.currentPlaylist();
+        if (account) this.accountFull.askChannelAhead(account);
+        this.backs.update((count) => count + 1);
     }
 
     /**

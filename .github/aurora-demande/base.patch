@@ -1,0 +1,1669 @@
+diff --git a/apps/web/src/app/app.routes.ts b/apps/web/src/app/app.routes.ts
+index cd20fbfc7..b59da645b 100644
+--- a/apps/web/src/app/app.routes.ts
++++ b/apps/web/src/app/app.routes.ts
+@@ -13,13 +13,15 @@ import {
+     WorkspaceStartupPreferencesService,
+ } from '@iptvnator/workspace/shell/util';
+ import { settingsUnsavedChangesGuard } from './settings/settings-unsaved-changes.guard';
+-import { inPhoneApp } from './on-phone';
+ 
+ // The workspace activates only once the settings are known.
+ const settingsReadyResolver = async () => {
+     await inject(SettingsStore).loadSettings();
+ };
+ 
++/** The phone app, on a phone or a tablet: its own page says so. */
++const inPhoneApp = () => 'AuroraPhone' in window;
++
+ const workspaceEntryRedirect = async () =>
+     inject(WorkspaceStartupPreferencesService).resolveInitialWorkspacePath();
+ 
+diff --git a/apps/web/src/app/mini-player-route-reuse.spec.ts b/apps/web/src/app/mini-player-route-reuse.spec.ts
+index e35a1e4b0..288da80a6 100644
+--- a/apps/web/src/app/mini-player-route-reuse.spec.ts
++++ b/apps/web/src/app/mini-player-route-reuse.spec.ts
+@@ -1,6 +1,5 @@
+ import {
+     AfterViewInit,
+-    ChangeDetectionStrategy,
+     Component,
+     DestroyRef,
+     ElementRef,
+@@ -10,7 +9,6 @@ import {
+ } from '@angular/core';
+ import { TestBed } from '@angular/core/testing';
+ import {
+-    ActivatedRoute,
+     ActivatedRouteSnapshot,
+     DetachedRouteHandle,
+     Route,
+@@ -21,7 +19,6 @@ import {
+ } from '@angular/router';
+ import { SheetUnderBarService as SheetUnderBarFromIndex } from '@iptvnator/portal/shared/util';
+ import { SheetUnderBarService } from '@iptvnator/portal/shared/util/sheet-under-bar';
+-import { KEPT_TAB, type KeptTabPage } from '@iptvnator/shared/interfaces';
+ import type {
+     MiniPlayerClient,
+     MiniPlayerService,
+@@ -29,9 +26,9 @@ import type {
+ import {
+     MiniPlayerRouteReuseStrategy,
+     onlyCategoryChanged,
++    routePath,
+     urlPath,
+ } from './mini-player-route-reuse';
+-import { routePath } from './route-path';
+ 
+ class SheetType {}
+ const sheetConfig: Route = { path: 'vod/:vodId', component: SheetType };
+@@ -605,286 +602,3 @@ describe('MiniPlayerRouteReuseStrategy with the router (T-TEL-MINI-LECTEUR)', ()
+         page.remove();
+     });
+ });
+-
+-// 5-TEL-ONGLETS-LENTS-F5, 5-TEL-RETOUR-DE-FICHE-LENT-F5: a phone's tabs, kept
+-// as they were left.
+-const told: string[] = [];
+-let lastTab: TabStubComponent | null = null;
+-const noteTab = (tab: TabStubComponent) => {
+-    lastTab = tab;
+-};
+-
+-@Component({
+-    selector: 'app-tab-stub',
+-    template: '<p>{{ title() }}</p>',
+-    changeDetection: ChangeDetectionStrategy.OnPush,
+-})
+-class TabStubComponent implements KeptTabPage, OnDestroy {
+-    private readonly path = routePath(inject(ActivatedRoute).snapshot);
+-    private readonly host: HTMLElement = inject(ElementRef).nativeElement;
+-    readonly title = signal(this.path);
+-    playing = false;
+-
+-    constructor() {
+-        told.push(`made ${this.path}`);
+-        noteTab(this);
+-    }
+-
+-    mayStayAside(): boolean {
+-        return !this.playing;
+-    }
+-
+-    // Told out of the document, both ways: nothing it does is laid out.
+-    routeAside(): void {
+-        told.push(`aside ${this.path}${this.host.isConnected ? ' !' : ''}`);
+-    }
+-
+-    routeBack(): void {
+-        told.push(`back ${this.path}${this.host.isConnected ? ' !' : ''}`);
+-    }
+-
+-    ngOnDestroy(): void {
+-        told.push(`gone ${this.path}`);
+-    }
+-}
+-
+-@Component({
+-    selector: 'app-gate-stub',
+-    imports: [RouterOutlet],
+-    template: '<router-outlet />',
+-})
+-class GateStubComponent implements OnDestroy {
+-    private readonly path = routePath(inject(ActivatedRoute).snapshot);
+-
+-    constructor() {
+-        told.push(`made gate ${this.path}`);
+-    }
+-
+-    ngOnDestroy(): void {
+-        told.push(`gone gate ${this.path}`);
+-    }
+-}
+-
+-describe('MiniPlayerRouteReuseStrategy on a phone: its tabs (5-TEL-ONGLETS-LENTS-F5)', () => {
+-    const data = { [KEPT_TAB]: true };
+-    let page: HTMLElement;
+-
+-    beforeEach(() => {
+-        told.length = 0;
+-        sheetsMade = 0;
+-        sheetsDestroyed = 0;
+-        sheetPlays = true;
+-        playerOnPc = false;
+-        Object.assign(window, { AuroraPhone: {} });
+-        TestBed.configureTestingModule({
+-            providers: [
+-                provideRouter([
+-                    { path: 'home', data, component: TabStubComponent },
+-                    {
+-                        path: 'xtreams/:id',
+-                        children: [
+-                            {
+-                                path: '',
+-                                data,
+-                                component: GateStubComponent,
+-                                children: [
+-                                    {
+-                                        path: 'live',
+-                                        data,
+-                                        component: TabStubComponent,
+-                                    },
+-                                    {
+-                                        path: 'played',
+-                                        data,
+-                                        component: SheetStubComponent,
+-                                    },
+-                                    {
+-                                        path: 'vod',
+-                                        children: [
+-                                            {
+-                                                // « Tout » and a category, as
+-                                                // Films' and Series' lists.
+-                                                matcher: (segments) =>
+-                                                    segments.length > 1
+-                                                        ? null
+-                                                        : {
+-                                                              consumed:
+-                                                                  segments,
+-                                                          },
+-                                                data,
+-                                                component: TabStubComponent,
+-                                            },
+-                                            {
+-                                                path: ':categoryId/:vodId',
+-                                                component: TabStubComponent,
+-                                            },
+-                                        ],
+-                                    },
+-                                ],
+-                            },
+-                        ],
+-                    },
+-                ]),
+-                {
+-                    provide: RouteReuseStrategy,
+-                    useClass: MiniPlayerRouteReuseStrategy,
+-                },
+-            ],
+-        });
+-        page = TestBed.createComponent(ShellStubComponent).nativeElement;
+-        document.body.appendChild(page);
+-    });
+-
+-    afterEach(() => {
+-        page.remove();
+-        TestBed.resetTestingModule();
+-        Reflect.deleteProperty(window, 'AuroraPhone');
+-    });
+-
+-    /** Goes there; what the pages were told on the way. */
+-    async function go(url: string): Promise<string[]> {
+-        told.length = 0;
+-        await TestBed.inject(Router).navigateByUrl(url);
+-        await new Promise((resolve) => setTimeout(resolve, 0));
+-        TestBed.tick();
+-        return [...told];
+-    }
+-
+-    it('shows a tab, and a list under its sheet, again as they were left', async () => {
+-        expect(await go('/home')).toEqual(['made /home']);
+-        expect(await go('/xtreams/1/vod')).toEqual([
+-            'aside /home',
+-            'made gate /xtreams/1',
+-            'made /xtreams/1/vod',
+-        ]);
+-        const films = page.querySelector('app-tab-stub');
+-        const list = lastTab;
+-        expect(await go('/home')).toEqual([
+-            'aside /xtreams/1/vod',
+-            'back /home',
+-        ]);
+-        expect(page.querySelectorAll('app-tab-stub')).toHaveLength(1);
+-
+-        // What changed meanwhile is drawn as it comes back.
+-        list?.title.set('changed meanwhile');
+-        expect(await go('/xtreams/1/vod')).toEqual([
+-            'aside /home',
+-            'back /xtreams/1/vod',
+-        ]);
+-        expect(page.querySelector('app-tab-stub')).toBe(films);
+-        expect(films?.textContent).toBe('changed meanwhile');
+-
+-        // A film's sheet, then back: the sheet goes, the list is the same.
+-        expect(await go('/xtreams/1/vod/5/77')).toEqual([
+-            'aside /xtreams/1/vod',
+-            'made /xtreams/1/vod/5/77',
+-        ]);
+-        expect(await go('/xtreams/1/vod')).toEqual([
+-            'gone /xtreams/1/vod/5/77',
+-            'back /xtreams/1/vod',
+-        ]);
+-        expect(page.querySelector('app-tab-stub')).toBe(films);
+-    });
+-
+-    it('keeps one page a route, none that plays, and nothing of an account left for another', async () => {
+-        await go('/xtreams/1/vod');
+-        await go('/home');
+-        // Another category: a page of its own, which takes the first's place.
+-        expect(await go('/xtreams/1/vod/3')).toEqual([
+-            'aside /home',
+-            'made /xtreams/1/vod/3',
+-        ]);
+-        expect(await go('/xtreams/1/live')).toEqual([
+-            'gone /xtreams/1/vod',
+-            'aside /xtreams/1/vod/3',
+-            'made /xtreams/1/live',
+-        ]);
+-        if (lastTab) lastTab.playing = true;
+-        expect(await go('/home')).toEqual([
+-            'gone /xtreams/1/live',
+-            'back /home',
+-        ]);
+-
+-        // The gate of the first account goes as the second's takes its place,
+-        // with the pages that lived in it.
+-        expect(await go('/xtreams/2/live')).toEqual([
+-            'aside /home',
+-            'made gate /xtreams/2',
+-            'made /xtreams/2/live',
+-        ]);
+-        expect(await go('/home')).toEqual([
+-            'aside /xtreams/2/live',
+-            'gone /xtreams/1/vod/3',
+-            'gone gate /xtreams/1',
+-            'back /home',
+-        ]);
+-        expect(await go('/xtreams/1/vod/3')).toEqual([
+-            'aside /home',
+-            'made gate /xtreams/1',
+-            'made /xtreams/1/vod/3',
+-        ]);
+-    });
+-
+-    it('lets go of the pages kept as the phone takes its memory back (SpareMemory.java), never of the one shown', async () => {
+-        await go('/home');
+-        await go('/xtreams/1/vod');
+-        await go('/xtreams/1/live');
+-        told.length = 0;
+-        window.dispatchEvent(
+-            new CustomEvent('aurora:app', {
+-                detail: { order: 'memory', args: [] },
+-            })
+-        );
+-        expect(told).toEqual(['gone /xtreams/1/vod', 'gone /home']);
+-        expect(await go('/home')).toEqual([
+-            'aside /xtreams/1/live',
+-            'made /home',
+-        ]);
+-    });
+-
+-    it('elsewhere than on a phone, makes each page again, and lets go of what was kept', async () => {
+-        await go('/home');
+-        await go('/xtreams/1/vod');
+-        Reflect.deleteProperty(window, 'AuroraPhone');
+-        expect(await go('/home')).toEqual([
+-            // Kept while it was a phone.
+-            'gone /home',
+-            'gone /xtreams/1/vod',
+-            'gone gate /xtreams/1',
+-            'made /home',
+-        ]);
+-        expect(await go('/xtreams/1/vod')).toEqual([
+-            'gone /home',
+-            'made gate /xtreams/1',
+-            'made /xtreams/1/vod',
+-        ]);
+-    });
+-
+-    it('leaves the small player’s page to the small player, in a gate kept too', async () => {
+-        const mini = TestBed.inject(MiniPlayer);
+-        await go('/xtreams/1/played');
+-        const video = page.querySelector('app-sheet-stub video');
+-        expect(video).not.toBeNull();
+-        expect(mini.shrink()).toBe(true);
+-        await go('/home');
+-        expect(document.querySelector('.mini-parking video')).toBe(video);
+-
+-        // « Remettre en grand »: the same page, in the same gate.
+-        told.length = 0;
+-        mini.expand();
+-        await new Promise((resolve) => setTimeout(resolve, 0));
+-        TestBed.tick();
+-        expect(told).toEqual(['aside /home']);
+-        expect(page.querySelector('app-sheet-stub video')).toBe(video);
+-        expect(mini.state()).toBe('full');
+-
+-        // Left small again, then the ✕: it goes, as before.
+-        expect(mini.shrink()).toBe(true);
+-        await go('/home');
+-        mini.close();
+-        await new Promise((resolve) => setTimeout(resolve, 0));
+-        expect(sheetsMade).toBe(1);
+-        expect(sheetsDestroyed).toBe(1);
+-        expect(document.querySelector('video')).toBeNull();
+-    });
+-});
+diff --git a/apps/web/src/app/mini-player-route-reuse.ts b/apps/web/src/app/mini-player-route-reuse.ts
+index 0d084546a..d68474f46 100644
+--- a/apps/web/src/app/mini-player-route-reuse.ts
++++ b/apps/web/src/app/mini-player-route-reuse.ts
+@@ -19,9 +19,6 @@ import {
+ // path (app.config.ts), and the index would bring the whole library there
+ // (+63,227 bytes measured, 8 Dec 2026; the startup bytes ratchet).
+ import { SheetUnderBarService } from '@iptvnator/portal/shared/util/sheet-under-bar';
+-import { KeptTabPages } from './kept-tab-pages';
+-import { onPhone } from './on-phone';
+-import { routePath } from './route-path';
+ // Types only: the app loads the player's library lazily (`main.ts`), so
+ // the mini connects itself (`connectMiniPlayer`) once a player exists.
+ import type {
+@@ -75,7 +72,20 @@ interface ParkedSheet {
+     readonly handle: DetachedRouteHandle;
+ }
+ 
+-/** {@link routePath} for `Router.url`: no query, fragment nor matrix parameters. */
++/** `/xtreams/1/vod/5`: a snapshot's path, segments decoded, no matrix. */
++export function routePath(route: ActivatedRouteSnapshot): string {
++    const segments: string[] = [];
++    for (const step of route.pathFromRoot) {
++        for (const segment of step.url) {
++            if (segment.path) {
++                segments.push(segment.path);
++            }
++        }
++    }
++    return '/' + segments.join('/');
++}
++
++/** The same for `Router.url`: no query, fragment nor matrix parameters. */
+ export function urlPath(url: string): string {
+     const bare = url.split('?')[0].split('#')[0];
+     const segments = bare
+@@ -103,9 +113,6 @@ export function urlPath(url: string): string {
+  * leaves the host view's « attached to a ViewContainer » flag up (only
+  * `destroy()` lowers it), so `attachView` throws 902 at once. The sheet aside
+  * is checked after each render instead (`afterEveryRender`), public API only.
+- *
+- * On a phone, the tabs' pages are kept too, still (`KeptTabPages`): the small
+- * player's page comes first, always.
+  */
+ @Injectable()
+ export class MiniPlayerRouteReuseStrategy
+@@ -117,23 +124,10 @@ export class MiniPlayerRouteReuseStrategy
+     private readonly injector = inject(Injector);
+     private parked: ParkedSheet | null = null;
+     private keepAlive: AfterRenderRef | null = null;
+-    private readonly tabs = new KeptTabPages(onPhone);
+ 
+     constructor() {
+         super();
+-        // Nobody looks at the phone's app any more: its memory goes back to
+-        // Android (`SpareMemory.java`), the pages kept aside first.
+-        const onApp = (event: Event) => {
+-            if ((event as CustomEvent).detail?.order === 'memory') {
+-                this.tabs.clear();
+-            }
+-        };
+-        window.addEventListener('aurora:app', onApp);
+-        inject(DestroyRef).onDestroy(() => {
+-            window.removeEventListener('aurora:app', onApp);
+-            this.destroyParked();
+-            this.tabs.clear();
+-        });
++        inject(DestroyRef).onDestroy(() => this.destroyParked());
+     }
+ 
+     /** Called by the mini-player service (root) when it is created. */
+@@ -141,17 +135,13 @@ export class MiniPlayerRouteReuseStrategy
+         this.mini = mini;
+     }
+ 
+-    override shouldDetach(route: ActivatedRouteSnapshot): boolean {
+-        return this.isMiniSheet(route) || this.tabs.keeps(route);
+-    }
+-
+     /**
+      * The mini's sheet alone (the leaf at its address). 4b-1: on a PC, the
+      * page whose player plays is torn down right now — its player becomes
+      * the mini first (a category of the same page never comes here: the
+      * route is reused, `shouldReuseRoute`).
+      */
+-    private isMiniSheet(route: ActivatedRouteSnapshot): boolean {
++    override shouldDetach(route: ActivatedRouteSnapshot): boolean {
+         if (!route.component || route.children.length !== 0) {
+             return false;
+         }
+@@ -173,19 +163,13 @@ export class MiniPlayerRouteReuseStrategy
+         handle: DetachedRouteHandle | null
+     ): void {
+         if (handle === null) {
+-            if (this.isParked(route)) {
++            if (this.parked && routePath(route) === this.parked.path) {
+                 this.consume();
+-            } else {
+-                this.tabs.taken(route);
+             }
+             return;
+         }
+-        if (!this.isMiniSheet(route)) {
+-            if (this.tabs.keeps(route)) {
+-                this.tabs.store(route, handle);
+-            } else {
+-                destroyDetachedRouteHandle(handle);
+-            }
++        if (!this.shouldDetach(route)) {
++            destroyDetachedRouteHandle(handle);
+             return;
+         }
+         this.destroyParked();
+@@ -200,23 +184,19 @@ export class MiniPlayerRouteReuseStrategy
+     }
+ 
+     override shouldAttach(route: ActivatedRouteSnapshot): boolean {
+-        return this.retrieve(route) !== null;
++        return (
++            !!this.parked &&
++            route.children.length === 0 &&
++            routePath(route) === this.parked.path
++        );
+     }
+ 
+     override retrieve(
+         route: ActivatedRouteSnapshot
+     ): DetachedRouteHandle | null {
+-        return this.isParked(route) && this.parked
++        return this.shouldAttach(route) && this.parked
+             ? this.parked.handle
+-            : this.tabs.find(route);
+-    }
+-
+-    private isParked(route: ActivatedRouteSnapshot): boolean {
+-        return (
+-            !!this.parked &&
+-            route.children.length === 0 &&
+-            routePath(route) === this.parked.path
+-        );
++            : null;
+     }
+ 
+     /**
+@@ -256,12 +236,9 @@ export class MiniPlayerRouteReuseStrategy
+         return super.shouldReuseRoute(future, curr);
+     }
+ 
+-    /** Lets the router's injector cleanup spare the pages aside. */
++    /** Lets the router's injector cleanup spare the sheet aside. */
+     retrieveStoredRouteHandles(): DetachedRouteHandle[] {
+-        return [
+-            ...(this.parked ? [this.parked.handle] : []),
+-            ...this.tabs.handles(),
+-        ];
++        return this.parked ? [this.parked.handle] : [];
+     }
+ 
+     /** The router took the sheet back: home again once it is drawn. */
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts
+index f4ec94e50..386e0ea65 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts
+@@ -224,18 +224,6 @@ describe('the line the cards scroll under: the header’s real bottom (4-12)', (
+         expect(scroller.style.getPropertyValue(CATALOG_HEADER_BLOCK)).toBe(
+             '68px'
+         );
+-
+-        // Its page kept out of the document (5-TEL-ONGLETS-LENTS-F5), it has
+-        // no height: the line stands, there and for the next page.
+-        observer.resize(0);
+-        drawn();
+-        const next = page();
+-        watchCatalogHeaderLine(next.lead, 'vod', Observer);
+-        expect(
+-            [scroller, next.scroller].map(({ style }) =>
+-                style.getPropertyValue(CATALOG_HEADER_BLOCK)
+-            )
+-        ).toEqual(['68px', '68px']);
+     });
+ 
+     it('watches nothing without a header, or without ResizeObserver', () => {
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.ts
+index df4a13fb2..5f9ea4646 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.ts
+@@ -95,9 +95,6 @@ export function watchCatalogHeaderLine(
+     const observer = new Observer(([entry]) => {
+         const height =
+             entry?.borderBoxSize?.[0]?.blockSize ?? header.offsetHeight;
+-        // Not laid out (a page kept aside, `KeptTabPages`): its line stands,
+-        // and the next page starts with it.
+-        if (height === 0) return;
+         cancel?.();
+         cancel = onceDrawn(() => {
+             pageHeights.set(page, height);
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-list-place.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-list-place.ts
+index 9b63d5385..e92e3fdda 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-list-place.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-list-place.ts
+@@ -45,11 +45,6 @@ export class CatalogUnplacedLists {
+ export interface CatalogListPlace {
+     /** The list on show: another one than the last starts under the filters. */
+     show(resetKey: string): void;
+-    /**
+-     * The page is back from aside (`KeptTabPages`): its next list is its
+-     * first, as on a page made anew. True when it was left down the page.
+-     */
+-    reopen(): boolean;
+     /** The page goes: the grid's offset to save, or null without a grid. */
+     leave(): number | null;
+     /** Whether the last page left the list on show unplaced; told once. */
+@@ -110,12 +105,6 @@ export function createCatalogListPlace(
+             }
+             shown = key;
+         },
+-        reopen() {
+-            const down = lastScrollTop > 0;
+-            shown = null;
+-            lastScrollTop = 0;
+-            return down;
+-        },
+         leave() {
+             const grid = gridElement();
+             if (!grid) return null;
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-refinements.spec.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-refinements.spec.ts
+index 65ae7908a..f3244aad9 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-refinements.spec.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-refinements.spec.ts
+@@ -40,18 +40,14 @@ describe('createCatalogPhoneRefinements', () => {
+         );
+     const inEntry = () => history.state.auroraPlace?.refinements;
+     const build = (
+-        own: { refinements?: typeof refinements } = { refinements },
+-        aside?: () => boolean
++        own: { refinements?: typeof refinements } = { refinements }
+     ) =>
+         TestBed.runInInjectionContext(() =>
+-            createCatalogPhoneRefinements(
+-                {
+-                    playlist,
+-                    restoreRefinements,
+-                    ...own,
+-                },
+-                aside
+-            )
++            createCatalogPhoneRefinements({
++                playlist,
++                restoreRefinements,
++                ...own,
++            })
+         );
+     const open = (page = build()) => {
+         page.listOpened();
+@@ -91,23 +87,6 @@ describe('createCatalogPhoneRefinements', () => {
+         expect(inEntry()).toEqual(NARROWED);
+     });
+ 
+-    // 5-TEL-ONGLETS-LENTS-F5: the page is kept out of the document.
+-    it('writes nothing in the entry of the page that took its place, and its own again once back', () => {
+-        let aside = false;
+-        open(build(undefined, () => aside));
+-        refinements.set(NARROWED);
+-        TestBed.tick();
+-
+-        aside = true;
+-        entry();
+-        events.next(new NavigationEnd(5, '/series', '/series'));
+-        expect(inEntry()).toBeUndefined();
+-
+-        aside = false;
+-        events.next(new NavigationEnd(6, '/vod', '/vod'));
+-        expect(inEntry()).toEqual(NARROWED);
+-    });
+-
+     it('puts them back in the first list a new page opens; that page’s own go for the next', () => {
+         entry(NARROWED);
+         open();
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-refinements.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-refinements.ts
+index 615ba1d24..b807901f2 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-refinements.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-refinements.ts
+@@ -32,9 +32,7 @@ export function createCatalogPhoneRefinements(
+     catalog: Pick<
+         PortalCatalogFacade<unknown, unknown, unknown>,
+         'playlist' | 'refinements' | 'restoreRefinements'
+-    >,
+-    /** The page is kept out of the document: the entry is another page's. */
+-    aside: () => boolean = () => false
++    >
+ ): { listOpened(): void } {
+     const { refinements } = catalog;
+     if (!phoneApp() || !refinements) return { listOpened: () => undefined };
+@@ -58,7 +56,7 @@ export function createCatalogPhoneRefinements(
+     inject(Router)
+         .events.pipe(takeUntilDestroyed())
+         .subscribe((event) => {
+-            if (opened && !aside() && event instanceof NavigationEnd) keep();
++            if (opened && event instanceof NavigationEnd) keep();
+         });
+ 
+     return {
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts
+index 6b6152c6b..9ba210b3a 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts
+@@ -130,11 +130,9 @@ export function createCategoryContentShowcase(
+             return;
+         }
+         // On the shell in the same frame, not at the next detection.
+-        const observer = new ResizeObserver(() => {
+-            // Kept out of the document, it has no height: the frame is then
+-            // another page's.
+-            if (lead.isConnected) layout.measureLead(lead.offsetHeight);
+-        });
++        const observer = new ResizeObserver(() =>
++            layout.measureLead(lead.offsetHeight)
++        );
+         observer.observe(lead);
+         onCleanup(() => observer.disconnect());
+     });
+@@ -156,30 +154,12 @@ export function createCategoryContentShowcase(
+             onCleanup(untracked(() => layout.watchTop(topOwner, mark)));
+         }
+     });
+-    // Kept for its way back, the page gives the shell's frame up as one that
+-    // goes, and takes it again as it returns. Gone meanwhile, it touches
+-    // nothing: the frame is another page's by then.
+-    let aside: { readonly leadHeight: number } | null = null;
+-    const leaveFrame = () => {
++    inject(DestroyRef).onDestroy(() => {
+         layout.active.set(false);
+         layout.leadHeight.set(0);
+-    };
+-    inject(DestroyRef).onDestroy(() => {
+-        if (!aside) leaveFrame();
+     });
+ 
+     return {
+-        /** 5-TEL-ONGLETS-LENTS-F5: kept, out of the document. */
+-        leaveFrame(): void {
+-            aside = { leadHeight: untracked(layout.leadHeight) };
+-            leaveFrame();
+-        },
+-        /** Back in the document. */
+-        takeFrame(): void {
+-            layout.active.set(true);
+-            layout.leadHeight.set(aside?.leadHeight ?? 0);
+-            aside = null;
+-        },
+         /** The showcase leaves during a search, as the old one did (D558). */
+         visible: computed(() => fed() && !page.searchTerm().trim()),
+         component: component.asReadonly(),
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.ts b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.ts
+index bc8dc197d..40809bf09 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.ts
+@@ -20,7 +20,7 @@ import { MatIcon } from '@angular/material/icon';
+ import { MatTooltip } from '@angular/material/tooltip';
+ import { ActivatedRoute, Router } from '@angular/router';
+ import { TranslatePipe } from '@ngx-translate/core';
+-import type { CoverSize, KeptTabPage } from '@iptvnator/shared/interfaces';
++import type { CoverSize } from '@iptvnator/shared/interfaces';
+ import {
+     GridListComponent,
+     InfiniteScrollDirective,
+@@ -88,9 +88,7 @@ import { keepCatalogPlaceUnderNotice } from './catalog-notice-place';
+         '[class.catalog-page-entrance]': 'entrance',
+     },
+ })
+-export class CategoryContentViewComponent
+-    implements OnInit, OnDestroy, KeptTabPage
+-{
++export class CategoryContentViewComponent implements OnInit, OnDestroy {
+     protected readonly entrance = createCatalogPageEntrance();
+     private readonly activatedRoute = inject(ActivatedRoute);
+     private readonly destroyRef = inject(DestroyRef);
+@@ -249,12 +247,6 @@ export class CategoryContentViewComponent
+     /** Back on the page: the list at its place from its first image. */
+     private readonly bringListBack = createCatalogListBack();
+     private hasAttemptedScrollRestore = false;
+-    /** Out of the document, kept for its way back (`routeAside`). */
+-    private aside = false;
+-    /** Counts the times this very page came back. */
+-    private readonly backs = signal(0);
+-    /** Back, its grid would return by itself to a place no longer its list's. */
+-    private oldPlace = false;
+     /** The title at the top, past the page (4-12-RETOUR-REGLAGES-F4). */
+     private readonly topTitles = createCatalogTopTitleReturn(
+         () => this.gridList(),
+@@ -263,8 +255,7 @@ export class CategoryContentViewComponent
+     );
+     /** Closed by Android, the phone app opens the list as narrowed as it was. */
+     private readonly phoneRefinements = createCatalogPhoneRefinements(
+-        this.catalog,
+-        () => this.aside
++        this.catalog
+     );
+     private readonly routeCategory = signal<{ id: string | null } | null>(null);
+     private initializedRoute: {
+@@ -316,10 +307,7 @@ export class CategoryContentViewComponent
+             });
+         });
+ 
+-        effect(() => {
+-            this.backs();
+-            this.listPlace.show(this.gridResetKey());
+-        });
++        effect(() => this.listPlace.show(this.gridResetKey()));
+ 
+         // One-shot scroll restore after a detail round-trip: once the list is
+         // rendered (not loading, no detail overlay), ask the facade for a
+@@ -327,7 +315,6 @@ export class CategoryContentViewComponent
+         // re-arms the shot — Stalker details render inline in THIS instance,
+         // so closing one must restore just like a route round-trip does.
+         effect(() => {
+-            this.backs();
+             if (this.selectedItem()) {
+                 this.hasAttemptedScrollRestore = false;
+                 return;
+@@ -343,13 +330,10 @@ export class CategoryContentViewComponent
+             }
+ 
+             this.hasAttemptedScrollRestore = true;
+-            const { oldPlace } = this;
+-            this.oldPlace = false;
+             const scrollTop =
+-                this.catalog.consumeSavedScrollPosition?.() ??
+-                (oldPlace ? 0 : null);
++                this.catalog.consumeSavedScrollPosition?.() ?? null;
+             const unplaced = untracked(() => this.listPlace.takeUnplaced());
+-            if ((scrollTop ?? 0) <= 0 && !oldPlace && !this.focus.pending()) {
++            if ((scrollTop ?? 0) <= 0 && !this.focus.pending()) {
+                 return;
+             }
+ 
+@@ -404,40 +388,13 @@ export class CategoryContentViewComponent
+ 
+                 // A search change resets the list in the facade; only a stale
+                 // `?page=` from a legacy deep link needs cleaning up here.
+-                if (params.has('page')) this.clearPageQueryParam();
++                if (params.has('page')) {
++                    this.clearPageQueryParam();
++                }
+             });
+     }
+ 
+-    /**
+-     * 5-TEL-ONGLETS-LENTS-F5: on a phone, the router keeps this page as it is
+-     * left, for a sheet or another tab, and puts the very same back.
+-     */
+-    routeAside(): void {
+-        this.notePlace();
+-        this.aside = true;
+-        // Put back in the document, it would come in again.
+-        this.host.nativeElement.classList.remove('catalog-page-entrance');
+-        this.showcase.leaveFrame();
+-    }
+-
+-    /** Shown again as it was; what a page made anew reads, it reads again. */
+-    routeBack(): void {
+-        this.aside = false;
+-        this.showcase.takeFrame();
+-        // At its first check, as a page made anew: now, the store is still on
+-        // the section the reader comes from.
+-        this.routeCategory.update((category) => category && { ...category });
+-        this.oldPlace = this.listPlace.reopen();
+-        this.hasAttemptedScrollRestore = false;
+-        this.backs.update((count) => count + 1);
+-    }
+-
+     ngOnDestroy(): void {
+-        // Kept, its place is noted already; it reads 0 by now.
+-        if (!this.aside) this.notePlace();
+-    }
+-
+-    private notePlace(): void {
+         // Leaving the list without opening a detail (e.g. switching portal
+         // tabs) still snapshots the spot; the facade validates the selection
+         // before ever restoring it. A card just opened (a film's sheet
+@@ -498,7 +455,9 @@ export class CategoryContentViewComponent
+     private clearPageQueryParam(): void {
+         void this.router.navigate([], {
+             relativeTo: this.activatedRoute,
+-            queryParams: { page: null },
++            queryParams: {
++                page: null,
++            },
+             queryParamsHandling: 'merge',
+             replaceUrl: true,
+         });
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-detail-leave.cases.ts b/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-detail-leave.cases.ts
+index 7e39a4a05..3a06649a1 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-detail-leave.cases.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-detail-leave.cases.ts
+@@ -28,7 +28,6 @@ export function registerDetailLeaveCases({
+     catalog: {
+         saveScrollPosition: jest.Mock;
+         consumeSavedScrollPosition: jest.Mock;
+-        initialize: jest.Mock;
+         selectedItem: WritableSignal<Record<string, unknown> | null>;
+     };
+     isPaginatedContentLoading: WritableSignal<boolean>;
+@@ -132,82 +131,6 @@ export function registerDetailLeaveCases({
+             expect(scrollTo).not.toHaveBeenCalled();
+         });
+ 
+-        // 5-TEL-ONGLETS-LENTS-F5, 5-TEL-RETOUR-DE-FICHE-LENT-F5: on a phone,
+-        // the router keeps the page out of the document, and puts the very
+-        // same back. Its list is set up again at the first check only: told
+-        // that it returns, the store is still on the section left.
+-        it('kept aside, gives its list its place back as a page made anew does, each time', () => {
+-            const page = createPage();
+-            const element: HTMLElement = page.nativeElement;
+-            page.detectChanges();
+-            const grid = page.debugElement.query(
+-                By.directive(MockGridListComponent)
+-            );
+-            const mock = grid.componentInstance as MockGridListComponent;
+-            mock.reportedTopTitle = {
+-                key: '42',
+-                layout: '4x190',
+-                fromLine: -42,
+-            };
+-            mock.titleDrawn = true;
+-            Object.defineProperty(grid.nativeElement, 'scrollTop', {
+-                configurable: true,
+-                get: () => (element.isConnected ? 8250 : 0),
+-            });
+-            flushAnimationFrames();
+-            catalog.consumeSavedScrollPosition.mockReturnValue(8250);
+-
+-            for (const round of [1, 2]) {
+-                page.componentInstance.onItemClick({ xtream_id: 42 });
+-                element.remove();
+-                page.componentInstance.routeAside();
+-                catalog.selectedItem.set({ id: '42' });
+-                catalog.selectedItem.set(null);
+-                catalog.initialize.mockClear();
+-                mock.restoredTopTitles.length = 0;
+-
+-                page.componentInstance.routeBack();
+-                expect(catalog.initialize).not.toHaveBeenCalled();
+-                document.body.appendChild(element);
+-                page.detectChanges();
+-                flushAnimationFrames();
+-
+-                expect([round, catalog.initialize.mock.calls]).toEqual([
+-                    round,
+-                    [[null]],
+-                ]);
+-                expect(mock.restoredTopTitles).toEqual(titlePutBackTwice(8250));
+-            }
+-
+-            // Nothing kept of its list any more: the top, as on a page made
+-            // anew, never the place the grid would return to by itself.
+-            const scrollTo = jest.fn();
+-            Object.defineProperty(grid.nativeElement, 'scrollTo', {
+-                configurable: true,
+-                value: scrollTo,
+-            });
+-            grid.nativeElement.dispatchEvent(new Event('scroll'));
+-            element.remove();
+-            page.componentInstance.routeAside();
+-            catalog.consumeSavedScrollPosition.mockReturnValue(null);
+-            page.componentInstance.routeBack();
+-            document.body.appendChild(element);
+-            page.detectChanges();
+-            flushAnimationFrames();
+-            expect(scrollTo.mock.calls).toEqual([[{ top: 0 }], [{ top: 0 }]]);
+-        });
+-
+-        it('gone while it was kept aside, saves no offset: out of the document, it reads 0', () => {
+-            const page = createPage();
+-            page.detectChanges();
+-            page.nativeElement.remove();
+-            page.componentInstance.routeAside();
+-            catalog.saveScrollPosition.mockClear();
+-            page.destroy();
+-
+-            expect(catalog.saveScrollPosition).not.toHaveBeenCalled();
+-        });
+-
+         it('saves its own offset on leaving once a sheet opened in the page gave its offset back (Stalker)', () => {
+             const page = createPage();
+             page.detectChanges();
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-showcase.cases.ts b/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-showcase.cases.ts
+index 72a9796bb..38d0c7193 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-showcase.cases.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-showcase.cases.ts
+@@ -296,28 +296,6 @@ export function registerShowcaseCases({
+                 expect(layout.leadHeight()).toBe(0);
+             });
+ 
+-            // 5-TEL-ONGLETS-LENTS-F5
+-            it('kept aside, gives the frame back, then takes it again at its height; gone meanwhile, it leaves the next page’s alone', async () => {
+-                const layout = TestBed.inject(CatalogShowcaseLayoutService);
+-                const frame = () => [layout.active(), layout.leadHeight()];
+-                await render();
+-                layout.leadHeight.set(612);
+-                const shown = getFixture().componentInstance;
+-
+-                shown.routeAside();
+-                expect(frame()).toEqual([false, 0]);
+-                shown.routeBack();
+-                expect(frame()).toEqual([true, 612]);
+-
+-                shown.routeAside();
+-                layout.active.set(true);
+-                layout.leadHeight.set(430);
+-                getFixture().destroy();
+-                expect(frame()).toEqual([true, 430]);
+-                layout.active.set(false);
+-                layout.leadHeight.set(0);
+-            });
+-
+             it('leaves the showcase out during a search, the title and header staying', async () => {
+                 queryParamMap$.next(convertToParamMap({ q: 'fresh' }));
+                 await render();
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts
+index 4a3a3afed..c1b3432f0 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts
+@@ -156,8 +156,7 @@ export class GridListComponent {
+      */
+     readonly topTitle = createGridTopTitleKeeper(
+         this.host,
+-        () => this.gridWindow,
+-        () => this.detour.comeBackAt(this.host.scrollTop)
++        () => this.gridWindow
+     );
+     /** The card's picture, and what broke (C160 b: its TMDB twin). */
+     protected readonly artwork = new GridPosterArtwork(inject(PosterTwins));
+@@ -491,29 +490,20 @@ export class GridListComponent {
+         Array.from({ length: 18 }, (_, index) => index)
+     );
+ 
+-    private readonly detour: ReturnType<typeof keepScrollThroughDetour>;
+-
+     constructor() {
+         // Back on this screen, its posters draw in the first frame.
+         keepPictures(() => this.type() || 'cards');
+         // The phone's channels, come back to beside the mini.
+-        this.detour = keepScrollThroughDetour(this.host);
++        keepScrollThroughDetour(this.host);
+         onTileAboutToOpen(this.host, this.gridWindow, this.tileAboutToOpen);
+     }
+ 
+     restoreScrollPosition(top: number): void {
+-        // Its page just back in the document, it would return to its old place.
+-        this.detour.comeBackAt(top);
+         this.gridWindow.prepare(top);
+         this.host.scrollTo({ top });
+         this.gridWindow.synchronize();
+     }
+ 
+-    /** Its page is back from aside: at its top, not where it was left. */
+-    openAtTop(): void {
+-        this.detour.comeBackAt(0);
+-    }
+-
+     /** The card focus came back to, whole in the view (`grid-top-title.ts`). */
+     revealCard(card: HTMLElement): void {
+         if (revealGridCard(this.host, card)) this.gridWindow.synchronize();
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
+index 7a6009e71..f92574b01 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
+@@ -1212,54 +1212,6 @@ describe('GridListComponent, the rows near the screen', () => {
+         });
+     });
+ 
+-    // 5-TEL-ONGLETS-LENTS-F5: the grid of a page kept aside returns by itself
+-    // to its old place, after its page has said where it opens.
+-    it('stands where its page puts it as it comes back, not where it was left', async () => {
+-        await openKnown(movies(300, 90_000));
+-        await scrollTo(OFFSET + 3000);
+-        const place = host.parentElement;
+-        const away = (out: boolean) => {
+-            layout.hidden = out;
+-            if (out) host.remove();
+-            else place?.append(host);
+-            // The browser forgets it, and tells no scroll.
+-            host.scrollTop = 0;
+-        };
+-
+-        away(true);
+-        FakeResizeObserver.resized();
+-        away(false);
+-        FakeResizeObserver.resized();
+-        expect(host.scrollTop).toBe(OFFSET + 3000);
+-
+-        // A title put back at its place (Films), the list moved since.
+-        const grid = fixture.componentInstance;
+-        await scrollTo(OFFSET + 6000);
+-        const title = grid.topTitle.anchor();
+-        await scrollTo(OFFSET + 3000);
+-        away(true);
+-        FakeResizeObserver.resized();
+-        away(false);
+-        expect(title && grid.topTitle.restore(title)).toBe(true);
+-        FakeResizeObserver.resized();
+-        expect(host.scrollTop).toBe(OFFSET + 6000);
+-
+-        // The top: asked for by its page's list (Films), or by its tab (Direct).
+-        for (const open of [
+-            () => grid.restoreScrollPosition(0),
+-            () => grid.openAtTop(),
+-        ]) {
+-            await scrollTo(OFFSET + 3000);
+-            away(true);
+-            FakeResizeObserver.resized();
+-            away(false);
+-            open();
+-            FakeResizeObserver.resized();
+-            await render();
+-            expect(host.scrollTop).toBe(0);
+-        }
+-    });
+-
+     it('does nothing more once destroyed', async () => {
+         await open(movies(300, 23_000));
+         const { componentInstance } = fixture;
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title-keeper.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title-keeper.ts
+index 629c55324..3f862e6cf 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title-keeper.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title-keeper.ts
+@@ -52,9 +52,7 @@ const keyOf = (card: HTMLElement) => card.dataset['catalogFocusKey'];
+ /** Built in the grid's injection context: `afterNextRender` needs it. */
+ export function createGridTopTitleKeeper(
+     host: HTMLElement,
+-    rows: () => GridTopTitleRows,
+-    /** A title is back at its place: the grid's page may be just back too. */
+-    placed: () => void = () => undefined
++    rows: () => GridTopTitleRows
+ ): GridTopTitleKeeper {
+     const injector = inject(Injector);
+     /*
+@@ -115,7 +113,6 @@ export function createGridTopTitleKeeper(
+             // after a change of its own: seldom the first of its row.
+             kept = { card, key: anchor.key };
+             rows().synchronize();
+-            placed();
+             return true;
+         },
+     };
+diff --git a/libs/portal/shared/ui/src/lib/directives/infinite-scroll.directive.spec.ts b/libs/portal/shared/ui/src/lib/directives/infinite-scroll.directive.spec.ts
+index 25d6aca2b..7d21c2aab 100644
+--- a/libs/portal/shared/ui/src/lib/directives/infinite-scroll.directive.spec.ts
++++ b/libs/portal/shared/ui/src/lib/directives/infinite-scroll.directive.spec.ts
+@@ -418,7 +418,7 @@ describe('InfiniteScrollDirective — the content (3R-tuiles-trou-xsmall)', () =
+         fixture.debugElement.query(By.css(css))?.nativeElement as
+             HTMLElement | undefined;
+ 
+-    it('asks nothing out of the document, and again when smaller cards shorten the content, with no new item and the same container', () => {
++    it('asks again when smaller cards shorten the content, with no new item and the same container', () => {
+         // The Direct maximized, small tiles: 100 of them overflow by 294 px,
+         // past the 240 px threshold — nothing more is asked.
+         setScrollMetrics(1426, 1132);
+@@ -426,17 +426,6 @@ describe('InfiniteScrollDirective — the content (3R-tuiles-trou-xsmall)', () =
+         flushScheduledChecks();
+         expect(fixture.componentInstance.loads).toBe(0);
+ 
+-        // A phone's tab kept aside: the browser reports its sizes, all 0, and
+-        // the store is on another page's list by now.
+-        const page = fixture.nativeElement as HTMLElement;
+-        const home = page.parentElement as HTMLElement;
+-        page.remove();
+-        setScrollMetrics(0, 0);
+-        observer().resize(scrollHost);
+-        flushScheduledChecks();
+-        expect(fixture.componentInstance.loads).toBe(0);
+-        home.appendChild(page);
+-
+         // Very small tiles: 9 columns, the same 100 take 12 rows, 12 px past
+         // the container; only the content changed its size.
+         setScrollMetrics(1144, 1132);
+diff --git a/libs/portal/shared/ui/src/lib/directives/infinite-scroll.directive.ts b/libs/portal/shared/ui/src/lib/directives/infinite-scroll.directive.ts
+index 6259716fc..45c9c82aa 100644
+--- a/libs/portal/shared/ui/src/lib/directives/infinite-scroll.directive.ts
++++ b/libs/portal/shared/ui/src/lib/directives/infinite-scroll.directive.ts
+@@ -244,16 +244,7 @@ export class InfiniteScrollDirective {
+         );
+     }
+ 
+-    /**
+-     * Out of the document (a phone's tab kept aside, `KeptTabPages`), every size
+-     * reads 0 and the bottom looks near: the load would grow the list of the
+-     * page on show, on the same store.
+-     */
+     private canLoad(): boolean {
+-        return (
+-            this.host.nativeElement.isConnected &&
+-            this.infiniteHasMore() &&
+-            !this.infiniteAppending()
+-        );
++        return this.infiniteHasMore() && !this.infiniteAppending();
+     }
+ }
+diff --git a/libs/portal/shared/ui/src/lib/live-page/live-catalog-showcase.spec.ts b/libs/portal/shared/ui/src/lib/live-page/live-catalog-showcase.spec.ts
+index 7c1451d42..1a440f6e5 100644
+--- a/libs/portal/shared/ui/src/lib/live-page/live-catalog-showcase.spec.ts
++++ b/libs/portal/shared/ui/src/lib/live-page/live-catalog-showcase.spec.ts
+@@ -145,41 +145,6 @@ describe('createLiveCatalogShowcase', () => {
+         expect(layout.leadHeight()).toBe(190);
+     });
+ 
+-    // 5-TEL-ONGLETS-LENTS-F5: a phone keeps the page, out of the document.
+-    it("kept aside, gives the shell's frame back and measures nothing, then takes it again at its height; gone meanwhile, it leaves the next page's alone", () => {
+-        const frame = () => [
+-            layout.active(),
+-            layout.fixedLead(),
+-            layout.leadHeight(),
+-        ];
+-        const page: HTMLElement = fixture.nativeElement;
+-        const place = page.parentElement;
+-        const { showcase } = fixture.componentInstance;
+-        fixture.detectChanges();
+-        measure(190);
+-
+-        page.remove();
+-        showcase.leaveFrame();
+-        expect(frame()).toEqual([false, false, 0]);
+-        // The next page's height, then this one's observer: it has none.
+-        layout.leadHeight.set(430);
+-        measure(0);
+-        expect(layout.leadHeight()).toBe(430);
+-
+-        showcase.takeFrame();
+-        place?.append(page);
+-        expect(frame()).toEqual([true, true, 190]);
+-        measure(212);
+-        expect(layout.leadHeight()).toBe(212);
+-
+-        page.remove();
+-        showcase.leaveFrame();
+-        layout.active.set(true);
+-        layout.leadHeight.set(430);
+-        fixture.destroy();
+-        expect(frame()).toEqual([true, false, 430]);
+-    });
+-
+     it('lets the shell go back to its layout when the page leaves', () => {
+         fixture.detectChanges();
+         measure(190);
+diff --git a/libs/portal/shared/ui/src/lib/live-page/live-catalog-showcase.ts b/libs/portal/shared/ui/src/lib/live-page/live-catalog-showcase.ts
+index 966606938..98e3a162d 100644
+--- a/libs/portal/shared/ui/src/lib/live-page/live-catalog-showcase.ts
++++ b/libs/portal/shared/ui/src/lib/live-page/live-catalog-showcase.ts
+@@ -46,38 +46,17 @@ export function createLiveCatalogShowcase(page: {
+             return;
+         }
+         // On the shell in the same frame, not at the next detection.
+-        const observer = new ResizeObserver(() => {
+-            // Kept out of the document, it has no height: the frame is then
+-            // another page's.
+-            if (lead.isConnected) layout.measureLead(lead.offsetHeight);
+-        });
++        const observer = new ResizeObserver(() =>
++            layout.measureLead(lead.offsetHeight)
++        );
+         observer.observe(lead);
+         onCleanup(() => observer.disconnect());
+     });
+-    // Kept for its way back (`KeptTabPages`), the page gives the shell's frame
+-    // up as one that goes, and takes it again as it returns. Gone meanwhile, it
+-    // touches nothing: the frame is another page's by then.
+-    let aside: { readonly leadHeight: number } | null = null;
+-    const giveUp = () => {
+-        tell(false);
+-        layout.leadHeight.set(0);
+-    };
+     inject(DestroyRef).onDestroy(() => {
+-        if (!aside) giveUp();
++        layout.active.set(false);
++        layout.fixedLead.set(false);
++        layout.leadHeight.set(0);
+     });
+ 
+-    return {
+-        mode,
+-        /** 5-TEL-ONGLETS-LENTS-F5: kept, out of the document. */
+-        leaveFrame(): void {
+-            aside = { leadHeight: untracked(layout.leadHeight) };
+-            giveUp();
+-        },
+-        /** Back in the document. */
+-        takeFrame(): void {
+-            tell(untracked(mode));
+-            layout.leadHeight.set(aside?.leadHeight ?? 0);
+-            aside = null;
+-        },
+-    };
++    return { mode };
+ }
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-stubs.spec-data.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-stubs.spec-data.ts
+index 95816030c..bd60ebff3 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-stubs.spec-data.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-stubs.spec-data.ts
+@@ -45,11 +45,6 @@ export class StubPortalChannelsListComponent {
+     template: '<div data-test-id="grid-list-stub"></div>',
+ })
+ export class StubGridListComponent {
+-    /** How many times it was told to open at its top, its page back. */
+-    openedAtTop = 0;
+-    openAtTop(): void {
+-        this.openedAtTop += 1;
+-    }
+     readonly items = input<unknown[]>([]);
+     readonly isLoading = input(false);
+     readonly isAppending = input(false);
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+index 129df6adf..fc617cfee 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+@@ -118,7 +118,6 @@ import {
+     EpgItem,
+     EpgProgram,
+     epgProviderClockMs,
+-    type KeptTabPage,
+     ResolvedPortalPlayback,
+ } from '@iptvnator/shared/interfaces';
+ import {
+@@ -272,7 +271,6 @@ export class LiveStreamLayoutComponent
+     implements
+         OnInit,
+         OnDestroy,
+-        KeptTabPage,
+         FullscreenChannelPanelHost,
+         PlayerChannelZapHost,
+         PlayerLiveVersionsHost
+@@ -449,11 +447,6 @@ export class LiveStreamLayoutComponent
+     readonly isSidebarCollapsed = this.livePanels.isSidebarCollapsed;
+     /** A phone held upright: Direct's head scrolls inside the grid. */
+     readonly phone = phoneUpright();
+-    private readonly tilesGrid = viewChild<GridListComponent>('tiles');
+-    /** Out of the document, kept for its way back (`routeAside`). */
+-    private aside = false;
+-    /** Counts the times this very page came back. */
+-    private readonly backs = signal(0);
+     private readonly livePageLead = viewChild('livePageLead', {
+         read: ElementRef<HTMLElement>,
+     });
+@@ -847,15 +840,6 @@ export class LiveStreamLayoutComponent
+             }
+             this.previousLiveTilesTopKey = key;
+         });
+-        // The tab opens on its first channels, kept or made anew.
+-        effect(() => {
+-            if (this.backs() === 0) return;
+-            untracked(() => {
+-                // Not sooner: the store was still on the section left.
+-                this.liveTileEpg.setAside(false);
+-                this.tilesGrid()?.openAtTop();
+-            });
+-        });
+         this.guide.bind(computed(() => !!this.activeStreamUrl()));
+         this.tuneRequests.bindGuide(this.guideSource, {
+             playingLiveChannel: () =>
+@@ -953,11 +937,7 @@ export class LiveStreamLayoutComponent
+                 filter((e) => e instanceof NavigationEnd),
+                 takeUntilDestroyed(this.destroyRef)
+             )
+-            .subscribe(() => {
+-                // Kept aside, what the entry asks for is another page's.
+-                if (!this.aside)
+-                    this.liveAutoOpenState.captureFromHistoryState();
+-            });
++            .subscribe(() => this.liveAutoOpenState.captureFromHistoryState());
+ 
+         effect(() => {
+             const pendingId = this.pendingAutoOpenLiveItemId();
+@@ -1935,7 +1915,6 @@ export class LiveStreamLayoutComponent
+ 
+     @HostListener('document:keydown', ['$event'])
+     handleSidebarShortcut(event: KeyboardEvent): void {
+-        if (this.aside) return;
+         this.guide.handleKey(event);
+         if (event.defaultPrevented || this.guide.isOpen()) return;
+         if (this.channelRecall.handleKey(event, this.hostElement.nativeElement))
+@@ -1967,45 +1946,11 @@ export class LiveStreamLayoutComponent
+     }
+ 
+     ngOnDestroy(): void {
+-        this.dropStarts();
+-    }
+-
+-    private dropStarts(): void {
+         this.replayTries.stop();
+         this.tuneRequests.invalidate();
+         this.dropLiveStarting();
+     }
+ 
+-    /**
+-     * 5-TEL-ONGLETS-LENTS-F5: on a phone, the router keeps this page as it is
+-     * left for another tab (`KeptTabPages`), never one where a channel plays,
+-     * starts or is waited for: that one goes, or is the small player's.
+-     */
+-    mayStayAside(): boolean {
+-        return (
+-            !this.activeStreamUrl() &&
+-            this.liveStartingIds().size === 0 &&
+-            !this.guide.isOpen() &&
+-            !this.pendingAutoOpenLiveItemId()
+-        );
+-    }
+-
+-    routeAside(): void {
+-        this.dropStarts();
+-        this.aside = true;
+-        this.liveTileEpg.setAside(true);
+-        this.liveShowcase.leaveFrame();
+-    }
+-
+-    /** Shown again as it was; what a page made anew asks, it asks again. */
+-    routeBack(): void {
+-        this.aside = false;
+-        this.liveShowcase.takeFrame();
+-        const account = this.xtreamStore.currentPlaylist();
+-        if (account) this.accountFull.askChannelAhead(account);
+-        this.backs.update((count) => count + 1);
+-    }
+-
+     /**
+      * C151 (Hugo, 27 Nov 2026 at 02:12: « passer à la prochaine chaîne »;
+      * 02:21: « Quand j'appuie sur le bouton, oui, il doit aller à la chaîne
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts
+index 9e623d13a..a8c166161 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts
+@@ -1,7 +1,6 @@
+ import { TestBed } from '@angular/core/testing';
+ import { MatSnackBar } from '@angular/material/snack-bar';
+ import { By } from '@angular/platform-browser';
+-import { NavigationEnd, Router } from '@angular/router';
+ import { Subject } from 'rxjs';
+ import {
+     EpgQueueService,
+@@ -12,7 +11,6 @@ import { EpgItem } from '@iptvnator/shared/interfaces';
+ import { LiveStreamLayoutComponent } from './live-stream-layout.component';
+ import { setupLiveStreamLayoutNativeFixture } from './live-stream-layout-native.test-fixture';
+ import {
+-    playlist,
+     sampleChannel,
+     StubGridListComponent,
+     StubWebPlayerViewComponent,
+@@ -25,7 +23,7 @@ import {
+  * which sits at the spec line cap.
+  */
+ describe("LiveStreamLayoutComponent — the programme under Direct's tiles", () => {
+-    const { accountFull, emptyList, restoreElectron, xtreamStore } =
++    const { emptyList, restoreElectron, xtreamStore } =
+         setupLiveStreamLayoutNativeFixture();
+ 
+     afterEach(restoreElectron);
+@@ -206,51 +204,6 @@ describe("LiveStreamLayoutComponent — the programme under Direct's tiles", ()
+         fixture.destroy();
+     });
+ 
+-    // 5-TEL-ONGLETS-LENTS-F5: a phone keeps the page for its way back.
+-    it('kept aside, heeds neither the keys nor what another page’s entry asks; back, its grid is at the top and its account asked again; never kept while a channel plays', () => {
+-        const events = new Subject<unknown>();
+-        TestBed.overrideProvider(Router, {
+-            useValue: { events, navigate: jest.fn() },
+-        });
+-        const channel = { xtream_id: 7, name: 'TF1', category_id: '7' };
+-        xtreamStore.selectedItem.set(null);
+-        xtreamStore.selectedCategoryId.set(null);
+-        emptyList.set([channel]);
+-        const fixture = TestBed.createComponent(LiveStreamLayoutComponent);
+-        fixture.detectChanges();
+-        const page = fixture.componentInstance;
+-        const grid = fixture.debugElement.query(
+-            By.directive(StubGridListComponent)
+-        ).componentInstance as StubGridListComponent;
+-        const keys = jest.spyOn(page.guide, 'handleKey');
+-        const press = () =>
+-            document.body.dispatchEvent(
+-                new KeyboardEvent('keydown', { key: 'F15', bubbles: true })
+-            );
+-        expect(page.mayStayAside()).toBe(true);
+-
+-        page.routeAside();
+-        press();
+-        expect(keys).not.toHaveBeenCalled();
+-        window.history.replaceState({ openXtreamLiveItemId: 7 }, '');
+-        events.next(new NavigationEnd(1, '/recherche', '/recherche'));
+-        fixture.detectChanges();
+-        expect(xtreamStore.constructStreamUrl).not.toHaveBeenCalled();
+-        window.history.replaceState({}, '');
+-
+-        accountFull.askChannelAhead.mockClear();
+-        page.routeBack();
+-        fixture.detectChanges();
+-        expect(grid.openedAtTop).toBe(1);
+-        expect(accountFull.askChannelAhead).toHaveBeenCalledWith(playlist);
+-        press();
+-        expect(keys).toHaveBeenCalledTimes(1);
+-
+-        page.playLive(channel);
+-        expect(page.mayStayAside()).toBe(false);
+-        fixture.destroy();
+-    });
+-
+     // The phone's side of the case above (3R-TEL-MINI-DIRECT-F5): the phone
+     // has no list on the left, and its mini finds the tiles where they were
+     // left — « Tout » stays « Tout ».
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts
+index 0322927b9..c106b944d 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts
+@@ -560,35 +560,6 @@ describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88
+         expect(leave).toHaveBeenCalledTimes(1);
+     });
+ 
+-    it('asks the provider nothing while its page is kept aside, and what it lacks once back; gone meanwhile, it takes nothing out of the queue (5-TEL-ONGLETS-LENTS-F5)', () => {
+-        cache.set(101, [JOURNAL, FILM]);
+-        const { fixture, epg } = create();
+-        epg.onVisible([tile(101), tile(102)]);
+-        queue.enqueue.mockClear();
+-
+-        epg.setAside(true);
+-        expect(queue.forgetVisible.mock.calls).toEqual([[[101, 102]]]);
+-        now = BASE + 45 * 60_000;
+-        expect(collect?.()).toBeNull();
+-        sourceImported.next('une source');
+-        sourceChanged.next();
+-        expect(queue.enqueue).not.toHaveBeenCalled();
+-
+-        // Back at 20:45: the film begun meanwhile, the other tile asked for.
+-        epg.setAside(false);
+-        expect(titles(epg)).toEqual({ '101': 'Le Film' });
+-        expect(
+-            queue.enqueue.mock.calls[0][0].map(
+-                (entry: { streamId: number }) => entry.streamId
+-            )
+-        ).toEqual([102]);
+-
+-        epg.setAside(true);
+-        queue.forgetVisible.mockClear();
+-        fixture.destroy();
+-        expect(queue.forgetVisible).not.toHaveBeenCalled();
+-    });
+-
+     it('takes its tiles out of the queue when Direct closes: no guide request for a page gone (R3)', () => {
+         const { fixture, epg } = create();
+         epg.onVisible([tile(101), tile(102), tile('pas-un-id')]);
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts
+index be9d8b3ca..9742ff71a 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts
+@@ -78,12 +78,6 @@ export interface LiveTileEpg {
+      * asked (4.25: a finger slides past channels faster than it answers).
+      */
+     readonly onAir: (channel: Record<string, unknown>) => string | null;
+-    /**
+-     * 5-TEL-ONGLETS-LENTS-F5: its page is kept out of the document (true), or
+-     * back in it. Aside, the provider is asked nothing: each minute, its tiles
+-     * had their programmes asked again with nobody to read them.
+-     */
+-    setAside(aside: boolean): void;
+ }
+ 
+ /** The tiles the queue can ask for: a provider stream id, a positive integer. */
+@@ -139,8 +133,6 @@ export function injectLiveTileEpg(): LiveTileEpg {
+     let visible: TileChannel[] = [];
+     /** Those on screen now, a scroll under way or not. */
+     let onScreen: TileChannel[] = [];
+-    /** Its page is kept out of the document (`setAside`). */
+-    let aside = false;
+ 
+     const clockMs = (): number =>
+         epgProviderClockMs(
+@@ -235,7 +227,7 @@ export function injectLiveTileEpg(): LiveTileEpg {
+ 
+     const load = (channels: TileChannel[]): void => {
+         const account = playlist();
+-        if (aside || !isOn() || !account) return;
++        if (!isOn() || !account) return;
+         queue.enterAccount(account.id);
+         const known = new Map<number, EpgItem[]>();
+         const uncached: TileChannel[] = [];
+@@ -267,9 +259,6 @@ export function injectLiveTileEpg(): LiveTileEpg {
+         if (program) apply(streamId, program);
+     };
+ 
+-    const forgetAsked = (): void =>
+-        queue.forgetVisible(visible.map((channel) => channel.xtream_id));
+-
+     /** On screen or not (the list's method of the same name). */
+     const dropProgramsLongOver = (now: number): void => {
+         const over = new Map<string, null>();
+@@ -283,7 +272,6 @@ export function injectLiveTileEpg(): LiveTileEpg {
+     // finished one is replaced from what was heard last, however old, and
+     // refetched once. When nothing has come after it, its tile is emptied.
+     const collect = (): EpgRefreshContribution | null => {
+-        if (aside) return null;
+         const now = clockMs();
+         dropProgramsLongOver(now);
+         const account = playlist();
+@@ -339,11 +327,9 @@ export function injectLiveTileEpg(): LiveTileEpg {
+             .subscribe(onResult);
+         destroyRef.onDestroy(coordinator.register(collect));
+         // Direct closed: its tiles' guide requests still queued stay unsent.
+-        destroyRef.onDestroy(() => {
+-            // Kept aside, they were dropped then: by now, they are those of
+-            // the Direct on screen.
+-            if (!aside) forgetAsked();
+-        });
++        destroyRef.onDestroy(() =>
++            queue.forgetVisible(visible.map((channel) => channel.xtream_id))
++        );
+     }
+ 
+     // A new display offset or guide source moves "now" or the answers: the
+@@ -375,12 +361,6 @@ export function injectLiveTileEpg(): LiveTileEpg {
+     });
+ 
+     return {
+-        setAside(away) {
+-            aside = away;
+-            // Back, as a page made anew: what this PC knows, at this hour.
+-            if (away) forgetAsked();
+-            else repick();
+-        },
+         programs: () => (enabled() ? shown() : null),
+         onVisible(items) {
+             visible = onScreen = tileChannels(items, lenderOf);
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts b/libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts
+index bee36382f..ae77186e6 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts
+@@ -21,7 +21,6 @@ import {
+ } from '@angular/router';
+ import { RouterTestingHarness } from '@angular/router/testing';
+ import { XtreamSheetPrefetch } from '@iptvnator/portal/xtream/data-access';
+-import { KEPT_TAB } from '@iptvnator/shared/interfaces';
+ import { Observable, of } from 'rxjs';
+ import {
+     barPageLoaders,
+@@ -520,24 +519,6 @@ describe('createXtreamRoutes', () => {
+             }
+         });
+ 
+-        // 5-TEL-ONGLETS-LENTS-F5: read by the app's route strategy.
+-        it('is kept aside on a phone, as Direct and the gate around them, a sheet never', () => {
+-            const gate = createXtreamRoutes()[0].children?.find(
+-                (route) => route.path === '' && route.loadComponent
+-            );
+-            const kept = (routes = gate?.children) =>
+-                routes?.map(({ data }) => data?.[KEPT_TAB]);
+-            expect(gate?.data?.[KEPT_TAB]).toBe(true);
+-            expect(
+-                kept(
+-                    gate?.children?.find(({ path }) => path === section)
+-                        ?.children
+-                )
+-            ).toEqual([true, undefined]);
+-            // Direct alone among the gate's own pages.
+-            expect(kept()?.filter(Boolean)).toHaveLength(1);
+-        });
+-
+         it('leaves its place to a sheet, and to the other section', async () => {
+             const open = await openPages();
+             const { list } = await open(`${section}/42`);
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts b/libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts
+index 43136f3bb..6659cf1ed 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts
+@@ -6,10 +6,7 @@ import {
+ } from '@angular/core';
+ import { Route, UrlMatcher } from '@angular/router';
+ import { XtreamSheetPrefetch } from '@iptvnator/portal/xtream/data-access';
+-import {
+-    KEPT_TAB,
+-    WORKSPACE_KEEP_SCROLL_ON_BACK,
+-} from '@iptvnator/shared/interfaces';
++import { WORKSPACE_KEEP_SCROLL_ON_BACK } from '@iptvnator/shared/interfaces';
+ import { firstValueFrom, isObservable } from 'rxjs';
+ import { provideXtreamCatalogFacade } from './xtream-catalog-facade.service';
+ import { provideXtreamWorkspaceRouteSession } from './xtream-workspace-route-session.service';
+@@ -224,13 +221,10 @@ export function createXtreamRoutes(): Route[] {
+                 },
+                 {
+                     path: '',
+-                    // On a phone, kept with its tabs' pages (`KeptTabPages`).
+-                    data: { [KEPT_TAB]: true },
+                     loadComponent: loadXtreamContentGateComponent,
+                     children: [
+                         {
+                             matcher: matchLiveRoute,
+-                            data: { [KEPT_TAB]: true },
+                             loadComponent: loadLiveStreamLayoutComponent,
+                         },
+                         {
+@@ -239,7 +233,6 @@ export function createXtreamRoutes(): Route[] {
+                             children: [
+                                 {
+                                     matcher: matchCatalogListRoute,
+-                                    data: { [KEPT_TAB]: true },
+                                     loadComponent:
+                                         loadCategoryContentViewComponent,
+                                 },
+@@ -255,7 +248,6 @@ export function createXtreamRoutes(): Route[] {
+                             children: [
+                                 {
+                                     matcher: matchCatalogListRoute,
+-                                    data: { [KEPT_TAB]: true },
+                                     loadComponent:
+                                         loadCategoryContentViewComponent,
+                                 },
+diff --git a/libs/shared/interfaces/src/index.ts b/libs/shared/interfaces/src/index.ts
+index 034b5f7a0..73cf625a7 100644
+--- a/libs/shared/interfaces/src/index.ts
++++ b/libs/shared/interfaces/src/index.ts
+@@ -167,7 +167,6 @@ export * from './lib/phone-app-film';
+ export * from './lib/phone-app-place';
+ export * from './lib/phone-other-player';
+ export * from './lib/keep-scroll-on-back';
+-export * from './lib/kept-tab-page';
+ export * from './lib/phone-database';
+ export * from './lib/phone-kept-lists';
+ export * from './lib/phone-network';

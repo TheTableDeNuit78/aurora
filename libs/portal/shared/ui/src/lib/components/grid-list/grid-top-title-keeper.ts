@@ -52,7 +52,9 @@ const keyOf = (card: HTMLElement) => card.dataset['catalogFocusKey'];
 /** Built in the grid's injection context: `afterNextRender` needs it. */
 export function createGridTopTitleKeeper(
     host: HTMLElement,
-    rows: () => GridTopTitleRows
+    rows: () => GridTopTitleRows,
+    /** A title is back at its place: the grid's page may be just back too. */
+    placed: () => void = () => undefined
 ): GridTopTitleKeeper {
     const injector = inject(Injector);
     /*
@@ -113,6 +115,7 @@ export function createGridTopTitleKeeper(
             // after a change of its own: seldom the first of its row.
             kept = { card, key: anchor.key };
             rows().synchronize();
+            placed();
             return true;
         },
     };

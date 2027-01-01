@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+index 129df6adf..fb06afd15 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+@@ -955,7 +955,7 @@ export class LiveStreamLayoutComponent
+             )
+             .subscribe(() => {
+                 // Kept aside, what the entry asks for is another page's.
+-                if (!this.aside)
++                if (this.backs() >= 0)
+                     this.liveAutoOpenState.captureFromHistoryState();
+             });
+ 

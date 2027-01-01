@@ -418,13 +418,24 @@ describe('InfiniteScrollDirective — the content (3R-tuiles-trou-xsmall)', () =
         fixture.debugElement.query(By.css(css))?.nativeElement as
             HTMLElement | undefined;
 
-    it('asks again when smaller cards shorten the content, with no new item and the same container', () => {
+    it('asks nothing out of the document, and again when smaller cards shorten the content, with no new item and the same container', () => {
         // The Direct maximized, small tiles: 100 of them overflow by 294 px,
         // past the 240 px threshold — nothing more is asked.
         setScrollMetrics(1426, 1132);
         fixture.detectChanges();
         flushScheduledChecks();
         expect(fixture.componentInstance.loads).toBe(0);
+
+        // A phone's tab kept aside: the browser reports its sizes, all 0, and
+        // the store is on another page's list by now.
+        const page = fixture.nativeElement as HTMLElement;
+        const home = page.parentElement as HTMLElement;
+        page.remove();
+        setScrollMetrics(0, 0);
+        observer().resize(scrollHost);
+        flushScheduledChecks();
+        expect(fixture.componentInstance.loads).toBe(0);
+        home.appendChild(page);
 
         // Very small tiles: 9 columns, the same 100 take 12 rows, 12 px past
         // the container; only the content changed its size.

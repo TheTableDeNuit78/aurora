@@ -244,7 +244,16 @@ export class InfiniteScrollDirective {
         );
     }
 
+    /**
+     * Out of the document (a phone's tab kept aside, `KeptTabPages`), every size
+     * reads 0 and the bottom looks near: the load would grow the list of the
+     * page on show, on the same store.
+     */
     private canLoad(): boolean {
-        return this.infiniteHasMore() && !this.infiniteAppending();
+        return (
+            this.host.nativeElement.isConnected &&
+            this.infiniteHasMore() &&
+            !this.infiniteAppending()
+        );
     }
 }
