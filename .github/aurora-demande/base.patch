@@ -1,3 +1,481 @@
+diff --git a/apps/web-e2e/src/aurora-telephone-gestes-vitesse.e2e.ts b/apps/web-e2e/src/aurora-telephone-gestes-vitesse.e2e.ts
+index 37e6adda6..1dc3d3f43 100644
+--- a/apps/web-e2e/src/aurora-telephone-gestes-vitesse.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-gestes-vitesse.e2e.ts
+@@ -10,7 +10,7 @@ import {
+     addStalkerPortal,
+     interceptStalkerRequests,
+ } from './stalker-portal.fixture';
+-import { filmsGardes, importFini } from './telephone-import.fixture';
++import { importFini } from './telephone-import.fixture';
+ import {
+     addXtreamPortal,
+     interceptXtreamRequests,
+@@ -42,8 +42,8 @@ type Etape =
+     | { pret: string }
+     | { defile: string; ligne: number; vers: 'bas' | 'haut' };
+ 
+-const SONDE = join(__dirname, '../../../tools/aurora-speed');
+-const SORTIE = join(__dirname, '../dist/geste-rouverte');
++const SONDE = process.env['SONDE_DOSSIER'] ?? '';
++const SORTIE = process.env['SONDE_SORTIE'] ?? '';
+ const PASSAGES =
+     SONDE && SORTIE ? Number(process.env['SONDE_PASSAGES'] ?? 1) : 0;
+ /** Le processeur ralenti autant de fois ; 1 : tel quel. */
+@@ -272,11 +272,8 @@ const phrase = (e: unknown) =>
+         .split('\n')[0]
+         .slice(0, 200);
+ 
+-/**
+- * Le faux fournisseur rendu comme le sien : autant de catégories, les titres répartis dedans, un résumé long. Après interceptXtreamRequests.
+- * `fois` : chaque titre autant de fois, sous un autre numéro et un autre nom.
+- */
+-async function commeSonCompte(page: Page, fois = 1): Promise<void> {
++/** Le faux fournisseur rendu comme le sien : autant de catégories, les titres répartis dedans, un résumé long. Après interceptXtreamRequests. */
++async function commeSonCompte(page: Page): Promise<void> {
+     await page.route('**/localhost:3000/xtream**', async (route) => {
+         const demande = new URL(route.request().url());
+         const action = demande.searchParams.get('action') ?? '';
+@@ -309,19 +306,7 @@ async function commeSonCompte(page: Page, fois = 1): Promise<void> {
+             }));
+         } else {
+             const voulue = demande.searchParams.get('category_id');
+-            const titres = corps.payload as Array<Record<string, unknown>>;
+-            const numero = sorte === 'series' ? 'series_id' : 'stream_id';
+-            const tous = Array.from({ length: fois }, (_, tour) =>
+-                tour
+-                    ? titres.map((titre) => ({
+-                          ...titre,
+-                          [numero]: Number(titre[numero]) + tour * 10_000_000,
+-                          name: `${titre['name']} ${tour + 1}`,
+-                      }))
+-                    : titres
+-            );
+-            corps.payload = ([] as typeof titres)
+-                .concat(...tous)
++            corps.payload = (corps.payload as Array<Record<string, unknown>>)
+                 .map((titre, i) => ({
+                     ...titre,
+                     category_id: String(premier + (i % combien)),
+@@ -483,29 +468,6 @@ async function unGeste(page: Page, e: Geste): Promise<Resultat> {
+     }, e) as Promise<Resultat>;
+ }
+ 
+-/** La loupe touchée, un titre collé dès que son champ est là : jusqu'au premier groupe de résultats, compté. */
+-async function collerAussitot(page: Page, titre: string): Promise<Resultat> {
+-    return page.evaluate(async (titre) => {
+-        const debut = performance.now();
+-        document.querySelector<HTMLElement>('.app-rail .search-loupe')?.click();
+-        let colle = false;
+-        while (performance.now() - debut < 60_000) {
+-            const champ = document.querySelector<HTMLInputElement>(
+-                '#workspace-shell-search-input'
+-            );
+-            if (!colle && champ?.getClientRects().length) {
+-                champ.value = titre;
+-                champ.dispatchEvent(new Event('input', { bubbles: true }));
+-                colle = true;
+-            }
+-            if (document.querySelector('[data-test-id="search-phone-count"]'))
+-                return { contenu: Math.round(performance.now() - debut) };
+-            await new Promise((dessinee) => requestAnimationFrame(dessinee));
+-        }
+-        return { erreur: colle ? 'rien de trouvé' : 'le champ n’est pas venu' };
+-    }, titre);
+-}
+-
+ /**
+  * Un vrai doigt (CDP) : quatre glissés de 600 px en 250 ms, au milieu de la page, entre la barre du haut et celle du bas ; huit pour
+  * remonter. Point par point : `Input.synthesizeScrollGesture` ne fait rien descendre sur GitHub. Le doigt s'arrête avant de se lever : la
+@@ -554,10 +516,8 @@ async function unDefilement(
+ /** Les tests d'un même passage : chacun écrit ses lignes, et tombe à la fin s'il lui en manque une. */
+ function carnet(n: number, mode: string) {
+     const rates: string[] = [];
+-    const temps: string[] = [];
+     return {
+         rates,
+-        temps,
+         async noter(
+             page: Page,
+             geste: string,
+@@ -566,9 +526,6 @@ function carnet(n: number, mode: string) {
+             r: Resultat
+         ): Promise<void> {
+             const { ecran: _nom, ...reste } = r;
+-            temps.push(
+-                `${geste} ${tour} : ${r.erreur ?? r.contenu ?? r['boucle']} ms`
+-            );
+             appendFileSync(
+                 join(SORTIE, 'brut.ndjson'),
+                 JSON.stringify({
+@@ -688,7 +645,6 @@ async function fauxPc(
+ 
+ const DEPART = 'sonde-telephone-depart';
+ 
+-test.describe.configure({ retries: 0 });
+ test.use({
+     serviceWorkers: 'block',
+     testIdAttribute: 'data-test-id',
+@@ -714,9 +670,6 @@ test.beforeEach(async ({ page }) => {
+ if (!PASSAGES)
+     test.skip('a measure: tools/aurora-speed/telephone-gestes.sh', () =>
+         undefined);
+-const seul = (titre: string, corps: Parameters<typeof test>[2]) => {
+-    if (titre.includes('l’app du téléphone rouverte')) test(titre, corps);
+-};
+ for (let n = 1; n <= PASSAGES; n++) {
+     for (const mode of ['normal', 'reduit'] as const) {
+         const media = async (page: Page) =>
+@@ -724,7 +677,7 @@ for (let n = 1; n <= PASSAGES; n++) {
+                 reducedMotion: mode === 'reduit' ? 'reduce' : 'no-preference',
+             });
+ 
+-        seul(`${n} ${mode} : un compte comme le sien — les catégories, défiler, le résumé`, async ({
++        test(`${n} ${mode} : un compte comme le sien — les catégories, défiler, le résumé`, async ({
+             page,
+             request,
+         }) => {
+@@ -771,89 +724,7 @@ for (let n = 1; n <= PASSAGES; n++) {
+             expect(c.rates).toEqual([]);
+         });
+ 
+-        // 5-TEL-PREMIERS-FILMS-2-A-7-S-F7 : l'app du téléphone, que son petit serveur dit par `AuroraPhone`, garde ses listes et les relit
+-        // à sa réouverture. Dix fois les titres du faux compte : ce temps est celui des listes relues, pas de la page.
+-        seul(`${n} ${mode} : l’app du téléphone rouverte, Films la 1re fois`, async ({
+-            page,
+-            request,
+-        }) => {
+-            test.setTimeout(420_000);
+-            const c = carnet(n, mode);
+-            await media(page);
+-            await request.post(
+-                `${MOCK_SERVER}/reset?username=${COMPTE.username}&password=${COMPTE.password}`
+-            );
+-            await page.addInitScript(() => {
+-                Object.assign(window, {
+-                    AuroraPhone: { tell: () => undefined },
+-                });
+-            });
+-            await page.goto('/');
+-            await interceptXtreamRequests(page);
+-            await commeSonCompte(page, 10);
+-            await addXtreamPortal(page, COMPTE);
+-            await importFini(page);
+-            for (const liste of ['movie', 'series', 'live'] as const)
+-                await expect
+-                    .poll(() => filmsGardes(page, liste), { timeout: 60_000 })
+-                    .toBe(1);
+-            await semerAccueil(page, request);
+-            await enFrancais(page);
+-            await page.locator(T('bottom-tab-home')).tap();
+-            await expect(page.locator('.rails-page')).toBeVisible();
+-            const films = (await (
+-                await request.get(
+-                    `${MOCK_SERVER}/player_api.php?username=${COMPTE.username}&password=${COMPTE.password}&action=get_vod_streams`
+-                )
+-            ).json()) as Array<{ name: string }>;
+-            const avant = await ralentir(page);
+-            // L'app rouverte sur son Accueil, au repos : rien n'est encore relu.
+-            const rouvrir = async () => {
+-                await page.goto('/');
+-                await expect(page.locator('.rails-page')).toBeVisible({
+-                    timeout: 60_000,
+-                });
+-                await pause(5000);
+-            };
+-            for (const tour of [1, 2]) {
+-                await rouvrir();
+-                const geste: Geste = {
+-                    geste: 'films-ouvrir-app-rouverte',
+-                    ligne: 11,
+-                    sur: T('bottom-tab-movies'),
+-                    vu: 'app-grid-list mat-card',
+-                };
+-                await c.noter(
+-                    page,
+-                    geste.geste,
+-                    geste.ligne,
+-                    tour,
+-                    await unGeste(page, geste).catch((x) => ({
+-                        erreur: phrase(x),
+-                    }))
+-                );
+-                // 5-TEL-1RE-RECHERCHE-PLIE-TOUS-LES-NOMS-F7 : la Recherche d'abord, un titre entier collé.
+-                await rouvrir();
+-                const cherche = {
+-                    geste: 'recherche-coller-app-rouverte',
+-                    ligne: 11,
+-                };
+-                await c.noter(
+-                    page,
+-                    cherche.geste,
+-                    cherche.ligne,
+-                    tour,
+-                    await collerAussitot(
+-                        page,
+-                        films[films.length - 1].name
+-                    ).catch((x) => ({ erreur: phrase(x) }))
+-                );
+-            }
+-            await freinTient(page, avant, c, 'app-rouverte');
+-            expect(c.temps.join(' | ')).toBe('SES TEMPS');
+-        });
+-
+-        seul(`${n} ${mode} : le tiroir d’un portail`, async ({ page }) => {
++        test(`${n} ${mode} : le tiroir d’un portail`, async ({ page }) => {
+             test.setTimeout(180_000);
+             const c = carnet(n, mode);
+             await media(page);
+@@ -877,7 +748,7 @@ for (let n = 1; n <= PASSAGES; n++) {
+             expect(c.rates).toEqual([]);
+         });
+ 
+-        seul(`${n} ${mode} : se relier au PC`, async ({ page }) => {
++        test(`${n} ${mode} : se relier au PC`, async ({ page }) => {
+             test.setTimeout(180_000);
+             const c = carnet(n, mode);
+             await media(page);
+@@ -960,7 +831,7 @@ for (let n = 1; n <= PASSAGES; n++) {
+         });
+ 
+         // Un PC sans aucune source : chaque source de plus ajouterait sa demande au réseau, pas mesurée ici.
+-        seul(`${n} ${mode} : copier entre appareils`, async ({ page }) => {
++        test(`${n} ${mode} : copier entre appareils`, async ({ page }) => {
+             test.setTimeout(300_000);
+             const c = carnet(n, mode);
+             await media(page);
+diff --git a/apps/web-e2e/src/telephone-import.fixture.ts b/apps/web-e2e/src/telephone-import.fixture.ts
+index e0c99bc80..fbe5dcfe3 100644
+--- a/apps/web-e2e/src/telephone-import.fixture.ts
++++ b/apps/web-e2e/src/telephone-import.fixture.ts
+@@ -81,12 +81,9 @@ export async function importRetenu(page: Page): Promise<{
+     };
+ }
+ 
+-/** De combien de comptes les films (ou une autre liste) sont gardés dans ce téléphone (3.39). */
+-export async function filmsGardes(
+-    page: Page,
+-    liste: 'movie' | 'series' | 'live' = 'movie'
+-): Promise<number> {
+-    return page.evaluate(async (liste) => {
++/** De combien de comptes les films sont gardés dans ce téléphone (3.39). */
++export async function filmsGardes(page: Page): Promise<number> {
++    return page.evaluate(async () => {
+         // Jamais ouverte avant l'app : elle la créerait vide à sa place.
+         const bases = await indexedDB.databases();
+         if (!bases.some((base) => base.name === 'aurora-catalog')) return 0;
+@@ -104,15 +101,15 @@ export async function filmsGardes(
+                     base.close();
+                     // Les derniers ajoutés et ceux de « Nouveautés » ont leur
+                     // clé : « …:recent:movie », « …:new:movie ».
+-                    const tete = new RegExp(
+-                        `^provider:.+(?<!:(?:recent|new)):${liste}$`
+-                    );
+                     resolve(
+-                        cles.result.filter((cle) => tete.test(String(cle)))
+-                            .length
++                        cles.result.filter((cle) =>
++                            /^provider:.+(?<!:(?:recent|new)):movie$/.test(
++                                String(cle)
++                            )
++                        ).length
+                     );
+                 };
+             };
+         });
+-    }, liste);
++    });
+ }
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts
+index fc446b566..c0bfd7e3a 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts
+@@ -180,14 +180,11 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
+     });
+ 
+     it('a new page shows them at once, whole, without asking the provider, nor its loading screen', async () => {
+-        const given = films(2_500);
+-        providerGives(given);
++        providerGives(films(2_500));
+         const first = await movies();
+         await settle();
+         expect(first).toHaveLength(2_500);
+         expect(apiService.getStreams).toHaveBeenCalledTimes(1);
+-        // Kept as the provider gave them: the screens' are another copy.
+-        expect(given).toEqual(films(2_500));
+         // In parts, which the page reads without holding still.
+         expect(parts().sort()).toEqual(['', ':0', ':1', ':2']);
+         expect(JSON.stringify([...fake.records])).not.toContain(
+@@ -196,14 +193,9 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
+ 
+         newPage();
+         const onPhaseChange = jest.fn();
+-        const again = await movies({ onPhaseChange });
+-        expect(again).toEqual(first);
++        await expect(movies({ onPhaseChange })).resolves.toEqual(first);
+         // The one phase that never raises the loading screen.
+         expect(onPhaseChange.mock.calls).toEqual([['loading-cached']]);
+-        // 5-TEL-PREMIERS-FILMS-2-A-7-S-F7: the very rows read, never a copy
+-        // of each: 1.2 s of the phone for the films of a real account.
+-        const read = new Set(fake.answered.flat());
+-        expect(again.every((film) => read.has(film))).toBe(true);
+         newPage();
+         await expect(
+             dataSource.getCategories(ACCOUNT, credentials, 'vod')
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-parts.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-parts.ts
+index 948908746..f9f77f1b3 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-parts.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-parts.ts
+@@ -15,7 +15,7 @@ import {
+     notePwaCatalogWritten,
+     type PwaCatalogStore,
+ } from './pwa-catalog-cache';
+-import { completePwaCatalogContent } from './pwa-content-metadata';
++import { normalizePwaCatalogContent } from './pwa-content-metadata';
+ import type { PwaXtreamDataSource } from './pwa-xtream-data-source';
+ import type { XtreamContentItem } from './xtream-data-source.interface';
+ 
+@@ -64,9 +64,8 @@ export function readKept(
+                         nothing();
+                         return;
+                     }
+-                    // Each answer is a copy of its own: completed in place.
+                     take(
+-                        completePwaCatalogContent(request.result, type),
++                        normalizePwaCatalogContent(request.result, type),
+                         categories
+                     );
+                     // The answers of a transaction come in order.
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog.spec-helpers.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog.spec-helpers.ts
+index 074639092..94ad4194b 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog.spec-helpers.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog.spec-helpers.ts
+@@ -75,8 +75,6 @@ export interface FakeIndexedDb {
+     readonly factory: IDBFactory;
+     readonly open: jest.Mock;
+     readonly records: Map<string, unknown>;
+-    /** Every answer to a `get`: a copy of its own, as a browser gives. */
+-    readonly answered: unknown[];
+ }
+ 
+ const later = (run: () => void) => setTimeout(run, 0);
+@@ -93,7 +91,6 @@ export function fakeIndexedDb(
+     options: { readonly failWrites?: boolean } = {}
+ ): FakeIndexedDb {
+     const records = new Map<string, unknown>();
+-    const answered: unknown[] = [];
+     const stores = new Set<string>();
+     const database = {
+         objectStoreNames: { contains: (name: string) => stores.has(name) },
+@@ -124,12 +121,7 @@ export function fakeIndexedDb(
+                 return request;
+             };
+             const objectStore: FakeObjectStore = {
+-                get: (key) =>
+-                    answer(() => {
+-                        const read = copy(records.get(key));
+-                        answered.push(read);
+-                        return read;
+-                    }),
++                get: (key) => answer(() => copy(records.get(key))),
+                 put: (value, key) => {
+                     const kept = copy(value);
+                     staged.push(() => records.set(key, kept));
+@@ -164,12 +156,7 @@ export function fakeIndexedDb(
+         });
+         return request;
+     });
+-    return {
+-        factory: { open } as unknown as IDBFactory,
+-        open,
+-        records,
+-        answered,
+-    };
++    return { factory: { open } as unknown as IDBFactory, open, records };
+ }
+ 
+ /** An IndexedDB that refuses everything, as a locked-down browser does. */
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts
+index d5ee1c73a..b995b2397 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts
+@@ -66,51 +66,32 @@ export function normalizePwaCatalogContent(
+     items: readonly XtreamCachedContentItem[],
+     type: 'live' | 'movie' | 'series'
+ ): XtreamContentItem[] {
+-    return items.map((item) => completeRow({ ...item }, type));
+-}
++    return items.map((item) => {
++        const xtreamId = cachedContentIdentity(item, type);
++        const title = providerTitle(item);
++        const posterUrl =
++            item.poster_url ??
++            item.stream_icon ??
++            item.cover ??
++            item.cover_big ??
++            item.movie_image ??
++            item.poster ??
++            '';
+ 
+-/**
+- * The same on the rows themselves, for who just read them and lends them to
+- * nobody. Copied whole, the 106,623 films of a real account held the phone
+- * 1.2 to 1.9 s, and 0.2 s to read them (5-TEL-PREMIERS-FILMS-2-A-7-S-F7).
+- */
+-export function completePwaCatalogContent(
+-    items: XtreamCachedContentItem[],
+-    type: 'live' | 'movie' | 'series'
+-): XtreamContentItem[] {
+-    for (const item of items) completeRow(item, type);
+-    return items as XtreamContentItem[];
+-}
+-
+-/** What the screens read and the provider's row lacks, or names its own way. */
+-function completeRow(
+-    row: XtreamCachedContentItem,
+-    type: 'live' | 'movie' | 'series'
+-): XtreamContentItem {
+-    const xtreamId = cachedContentIdentity(row, type);
+-    const title = providerTitle(row);
+-    const posterUrl =
+-        row.poster_url ??
+-        row.stream_icon ??
+-        row.cover ??
+-        row.cover_big ??
+-        row.movie_image ??
+-        row.poster ??
+-        '';
+-    const item = row as XtreamContentItem;
+-    // Most providers' lists carry neither.
+-    if (item.tmdb_id !== undefined || item.release_year !== undefined)
+-        Object.assign(item, normalizeCollectionIdentity(item));
+-    item.added = row.added ?? row.last_modified ?? '';
+-    item.category_id = row.category_id ?? '';
+-    item.id = xtreamId;
+-    item.name = row.name ?? title;
+-    item.poster_url = posterUrl;
+-    item.rating = String(row.rating ?? '');
+-    item.title = title;
+-    item.type = type;
+-    item.xtream_id = xtreamId;
+-    return item;
++        return {
++            ...item,
++            ...normalizeCollectionIdentity(item as XtreamContentItem),
++            added: item.added ?? item.last_modified ?? '',
++            category_id: item.category_id ?? '',
++            id: xtreamId,
++            name: item.name ?? title,
++            poster_url: posterUrl,
++            rating: String(item.rating ?? ''),
++            title,
++            type,
++            xtream_id: xtreamId,
++        } as XtreamContentItem;
++    });
+ }
+ 
+ /**
 diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts
 index e3bca296b..1216e01fb 100644
 --- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts
@@ -237,6 +715,800 @@ index 077a6ee1c..334b1ff5a 100644
              continue;
          }
          const score = scoreOf(line, rows[at]);
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+index 5e1a7927f..dffe10727 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+@@ -66,9 +66,6 @@ const STREAM_RELOAD_ERRORS: Record<ContentType, string> = {
+     series: 'Error reloading series',
+ };
+ 
+-/** The phone's search groups, top to bottom (`orderedForPhone`). */
+-const SEARCH_GROUPS: readonly ContentType[] = ['vod', 'series', 'live'];
+-
+ const cancelledPlaylistInitializationLockKey = (playlistId: string): string =>
+     `xtream-init-cancelled:${playlistId}`;
+ 
+@@ -289,16 +286,13 @@ export function withContent() {
+                     ContentType,
+                     ReturnType<typeof dataSource.getCachedContent>
+                 >;
+-                /**
+-                 * Shown as soon as read, in this order: the open page's own
+-                 * type; the search's, without a database, its three groups.
+-                 */
+-                pages: readonly {
++                /** The open page's own type (none for the search). */
++                page: {
+                     type: ContentType;
+                     categories: ReturnType<
+                         typeof dataSource.getCachedCategories
+                     >;
+-                }[];
++                } | null;
+                 /**
+                  * The import statuses these reads rely on, asked beside
+                  * them. The initialization that follows takes them once,
+@@ -314,13 +308,11 @@ export function withContent() {
+                 readonly at: number;
+                 readonly byType: ReadonlyMap<ContentType, XtreamImportStatus>;
+             } | null = null;
+-            // 5-FILMS-F3 (fenêtre 3, 22 Dec 2026): the types
++            // 5-FILMS-F3 (fenêtre 3, 22 Dec 2026): the type
+             // `publishWarmContent` showed before the provider answered. The
+-            // initialization that follows neither reads nor shows them again.
+-            let shownWarm: {
+-                playlistId: string;
+-                types: ReadonlySet<ContentType>;
+-            } | null = null;
++            // initialization that follows neither reads nor shows it again.
++            let shownWarm: { playlistId: string; type: ContentType } | null =
++                null;
+             // DEFAUT-TEL-LISTE-DU-PC-JAMAIS-REPRISE-F3 (24 Dec 2026): the page
+             // open, told by the route (`setOpenScope`). `withSelection` joins
+             // the store after this feature, which never sees its type: read
+@@ -577,66 +569,6 @@ export function withContent() {
+                 return hasCategories && hasContent;
+             };
+ 
+-            /**
+-             * 5-TEL-PREMIERS-FILMS-2-A-7-S-F7: without a database, the lists
+-             * this device keeps whole (the phone app's, 3.39). Films waited
+-             * for the three of them, read side by side: 2.0 and 7.4 s to its
+-             * posters on the two simulated phones, with as many titles as
+-             * Hugo's account. The open page's own is read first, alone, while
+-             * the provider answers; the search's one after the other, from its
+-             * first group to its last. One not on hand is not read ahead.
+-             */
+-            const readListsOnHandAhead = async (
+-                playlistId: string,
+-                scopeTypes: readonly ContentType[]
+-            ): Promise<void> => {
+-                const reads = new Map<
+-                    ContentType,
+-                    ReturnType<typeof dataSource.getCachedContent>
+-                >();
+-                let before: Promise<unknown> = Promise.resolve();
+-                const opened = SEARCH_GROUPS.filter((type) =>
+-                    scopeTypes.includes(type)
+-                ).map((type) => {
+-                    const onHand = before
+-                        .then(() => hasCachedContentForType(playlistId, type))
+-                        .catch(() => false)
+-                        .then((has) => {
+-                            if (!has) reads.delete(type);
+-                            return has;
+-                        });
+-                    before = onHand;
+-                    const content = onHand.then((has) =>
+-                        has
+-                            ? dataSource.getCachedContent(
+-                                  playlistId,
+-                                  toStreamType(type)
+-                              )
+-                            : []
+-                    );
+-                    const categories = onHand.then((has) =>
+-                        has
+-                            ? dataSource.getCachedCategories(
+-                                  playlistId,
+-                                  toCategoryType(type)
+-                              )
+-                            : []
+-                    );
+-                    // A failure nobody took is dropped, never unhandled.
+-                    content.catch(() => undefined);
+-                    categories.catch(() => undefined);
+-                    reads.set(type, content);
+-                    return { type, onHand, categories };
+-                });
+-                warmContentPrefetch = {
+-                    playlistId,
+-                    reads,
+-                    pages: opened,
+-                    statuses: null,
+-                };
+-                await opened[0].onHand;
+-            };
+-
+             /**
+              * Whether a load nobody asked for is to wait (4.74): one list at
+              * least would come whole from the provider. Those on hand show at
+@@ -1277,19 +1209,16 @@ export function withContent() {
+                                     failure.types.has(type)))
+                     )
+                 );
+-                // What was shown while the provider answered is kept the same
++                // The page shown while the provider answered is kept the same
+                 // way; only its completion mark is still rewritten.
+                 const warm = shownWarm;
+                 shownWarm = null;
+-                const warmTypes = new Set<ContentType>(
+-                    importTypes.filter(
+-                        (type) =>
+-                            warm?.playlistId === ctx.playlistId &&
+-                            warm.types.has(type) &&
+-                            isReady(type)
+-                    )
+-                );
+-                warmTypes.forEach((type) => keptTypes.add(type));
++                let warmType =
++                    warm?.playlistId === ctx.playlistId &&
++                    store.contentLoadStateByType()[warm.type] === 'ready'
++                        ? warm.type
++                        : null;
++                if (warmType) keptTypes.add(warmType);
+                 const startState = (
+                     type: ContentType
+                 ): XtreamContentLoadState =>
+@@ -1346,7 +1275,7 @@ export function withContent() {
+                             updateContentTypeLoadState(type, 'loading');
+                         }
+                         keptTypes.clear();
+-                        warmTypes.clear();
++                        warmType = null;
+                     }
+ 
+                     // Legacy favorites become durable before any network request,
+@@ -1400,7 +1329,7 @@ export function withContent() {
+                         sessionId: importSessionId,
+                         signal: importController.signal,
+                         completedTypes,
+-                        warmTypes,
++                        warmType,
+                         catalogStatuses,
+                     });
+                     throwIfImportCancelled(importSessionId);
+@@ -1713,7 +1642,7 @@ export function withContent() {
+                     signal?: AbortSignal;
+                     completedTypes?: Set<ContentType>;
+                     /** Shown by `publishWarmContent`, among `completedTypes`. */
+-                    warmTypes?: ReadonlySet<ContentType>;
++                    warmType?: ContentType | null;
+                     /** Already asked by the caller; read here otherwise. */
+                     catalogStatuses?: ReturnType<typeof readCatalogStatuses>;
+                 }): Promise<void> {
+@@ -1869,7 +1798,7 @@ export function withContent() {
+                         const pending = importTypes.filter(
+                             (type) =>
+                                 isEnabled(type) &&
+-                                (options?.warmTypes?.has(type) ||
++                                (type === options?.warmType ||
+                                     !alreadyLoaded.has(type))
+                         );
+                         while (pending.length) {
+@@ -1882,7 +1811,7 @@ export function withContent() {
+                                 1
+                             );
+                             const isLast = pending.length === 0;
+-                            if (options?.warmTypes?.has(type)) {
++                            if (type === options?.warmType) {
+                                 addStatusRewrite(
+                                     setImportStatus(
+                                         ctx.playlistId,
+@@ -2100,11 +2029,10 @@ export function withContent() {
+                 ): Promise<void> {
+                     warmContentPrefetch = null;
+                     const ctx = getCredentialsFromStore();
+-                    const types = usesSqlite
+-                        ? getTypesReadAheadForScope(scope)
+-                        : getTypesForCacheScope(scope);
++                    const types = getTypesReadAheadForScope(scope);
+                     if (
+                         !ctx ||
++                        !usesSqlite ||
+                         types.length === 0 ||
+                         store.isContentInitialized() ||
+                         store.activeImportSessionId() ||
+@@ -2113,10 +2041,6 @@ export function withContent() {
+                     ) {
+                         return;
+                     }
+-                    if (!usesSqlite) {
+-                        await readListsOnHandAhead(ctx.playlistId, types);
+-                        return;
+-                    }
+                     // Asked before the rows, answered with them: a catalog
+                     // that is not whole drops what was read.
+                     const statuses =
+@@ -2125,21 +2049,17 @@ export function withContent() {
+ 
+                     // The page's categories first: the database answers one
+                     // read at a time, and the page waits for both.
+-                    const pages =
++                    const page =
+                         scope && scope !== 'search'
+-                            ? [
+-                                  {
+-                                      type: scope,
+-                                      categories:
+-                                          dataSource.getCachedCategories(
+-                                              ctx.playlistId,
+-                                              toCategoryType(scope)
+-                                          ),
+-                                  },
+-                              ]
+-                            : [];
+-                    for (const { categories } of pages)
+-                        categories.catch(() => undefined);
++                            ? {
++                                  type: scope,
++                                  categories: dataSource.getCachedCategories(
++                                      ctx.playlistId,
++                                      toCategoryType(scope)
++                                  ),
++                              }
++                            : null;
++                    page?.categories.catch(() => undefined);
+ 
+                     const reads = new Map<
+                         ContentType,
+@@ -2158,14 +2078,14 @@ export function withContent() {
+                     const prefetch = {
+                         playlistId: ctx.playlistId,
+                         reads,
+-                        pages,
++                        page,
+                         statuses,
+                     };
+                     // Set before that answer: what drops it meanwhile (a
+                     // reset, its categories read again) drops it for good.
+                     warmContentPrefetch = prefetch;
+                     void reloadIfChangedSinceAsked(ctx.playlistId, [
+-                        ...pages.map(({ categories }) => categories),
++                        ...(page ? [page.categories] : []),
+                         ...reads.values(),
+                     ]);
+                     const whole = areAllCompleted(await statuses);
+@@ -2182,58 +2102,52 @@ export function withContent() {
+                  * rows shown after it. Any doubt — nothing saved, a restore, an
+                  * import, another account, a reload asked meanwhile — shows
+                  * nothing and leaves the read to the path chosen after the
+-                 * status. The loading flags stay with that path. Without a
+-                 * database, the search's lists show the same way, each once
+-                 * read: its films no longer wait for the channels.
++                 * status. The loading flags stay with that path.
+                  */
+                 async publishWarmContent(): Promise<void> {
+                     const prefetch = warmContentPrefetch;
+-                    if (!prefetch) return;
+-                    const { playlistId, reads, pages } = prefetch;
+-                    const types = new Set<ContentType>();
+-                    for (const page of pages) {
+-                        const read = reads.get(page.type);
+-                        if (!read) continue;
+-                        const [categories, content] = await Promise.all([
+-                            page.categories,
+-                            read,
+-                        ]);
+-                        if (
+-                            // Reset, or its categories read again, since.
+-                            warmContentPrefetch !== prefetch ||
+-                            getCredentialsFromStore()?.playlistId !==
+-                                playlistId ||
+-                            store.activeImportSessionId() ||
+-                            store.isContentBlocked() ||
+-                            reloadAfterInitialization ||
+-                            hasPendingRestoreOrReadFailure(playlistId)
+-                        ) {
+-                            return;
+-                        }
+-                        if (!categories.length || !content.length) continue;
++                    const page = prefetch?.page;
++                    if (!prefetch || !page) return;
++                    const read = prefetch.reads.get(page.type);
++                    if (!read) return;
++                    const [categories, content] = await Promise.all([
++                        page.categories,
++                        read,
++                    ]);
++                    if (
++                        // Reset, or its categories read again, since.
++                        warmContentPrefetch !== prefetch ||
++                        getCredentialsFromStore()?.playlistId !==
++                            prefetch.playlistId ||
++                        store.activeImportSessionId() ||
++                        store.isContentBlocked() ||
++                        reloadAfterInitialization ||
++                        hasPendingRestoreOrReadFailure(prefetch.playlistId) ||
++                        categories.length === 0 ||
++                        content.length === 0
++                    ) {
++                        return;
++                    }
+ 
+-                        reads.delete(page.type);
+-                        switch (page.type) {
+-                            case 'live':
+-                                patchState(store, {
+-                                    liveCategories: categories,
+-                                });
+-                                break;
+-                            case 'vod':
+-                                patchState(store, {
+-                                    vodCategories: categories,
+-                                    vodCategoriesPlaylistId: playlistId,
+-                                });
+-                                break;
+-                            case 'series':
+-                                patchState(store, {
+-                                    serialCategories: categories,
+-                                });
+-                        }
+-                        publishContentRows(page.type, playlistId, content);
+-                        types.add(page.type);
+-                        shownWarm = { playlistId, types };
++                    prefetch.reads.delete(page.type);
++                    switch (page.type) {
++                        case 'live':
++                            patchState(store, { liveCategories: categories });
++                            break;
++                        case 'vod':
++                            patchState(store, {
++                                vodCategories: categories,
++                                vodCategoriesPlaylistId: prefetch.playlistId,
++                            });
++                            break;
++                        case 'series':
++                            patchState(store, { serialCategories: categories });
+                     }
++                    publishContentRows(page.type, prefetch.playlistId, content);
++                    shownWarm = {
++                        playlistId: prefetch.playlistId,
++                        type: page.type,
++                    };
+                 },
+ 
+                 /** Drops the reads no path took (the route sync settled). */
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts
+index 06591c9dd..ab31850ff 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts
+@@ -782,13 +782,7 @@ describe('withContent warm start reads the saved catalogs together', () => {
+             expect(store.vodStreams()).toEqual(MOVIES);
+         });
+ 
+-        // The browser keeps none; the phone app keeps the provider's (3.39),
+-        // and Films waited there for the three lists, read side by side
+-        // (5-TEL-PREMIERS-FILMS-2-A-7-S-F7: 2.0 and 7.4 s to its posters).
+-        it.each([
+-            ['none on hand', false],
+-            ['its own, before the others', true],
+-        ])('without a database, the open page: %s', async (_what, onHand) => {
++        it('reads nothing ahead where no database keeps the rows (the browser)', async () => {
+             TestBed.resetTestingModule();
+             TestBed.configureTestingModule({
+                 providers: [
+@@ -806,79 +800,10 @@ describe('withContent warm start reads the saved catalogs together', () => {
+                 ],
+             });
+ 
+-            dataSource.hasContent.mockResolvedValue(onHand);
+-            const device = TestBed.inject(TestContentStore);
++            await TestBed.inject(TestContentStore).prefetchWarmContent('vod');
+ 
+-            await device.prefetchWarmContent('vod');
+-            // No other list is opened beside it.
+-            expect(dataSource.hasContent.mock.calls).toEqual([
+-                ['playlist-1', 'movie'],
+-            ]);
+-            expect(typesOf(dataSource.getCachedContent, 1)).toEqual(
+-                onHand ? ['movie'] : []
+-            );
+-            // Nobody gave the status, and no list was asked of the provider.
+-            await device.publishWarmContent();
+-            expect(device.vodStreams()).toEqual(onHand ? MOVIES : []);
+-            expect(device.vodCategories()).toEqual(onHand ? CATEGORIES : []);
+-            expect(dataSource.getCategories).not.toHaveBeenCalled();
+-            expect(dataSource.getContent).not.toHaveBeenCalled();
+-
+-            liveGate.resolve(LIVE);
+-            await device.initializeContent();
+-            expect(typesOf(dataSource.getContent, 2)).toEqual(
+-                onHand ? ['live', 'series'] : ['live', 'movie', 'series']
+-            );
+-            expect(device.vodStreams()).toEqual(MOVIES);
+-            expect(device.serialStreams()).toEqual(SERIES);
+-            expect(device.isContentInitialized()).toBe(true);
+-
+-            // The search: its three groups' lists, one after the other, each
+-            // shown as soon as it is read.
+-            device.resetContent();
+-            liveGate = createDeferred<unknown[]>();
+-            const films = createDeferred<boolean>();
+-            dataSource.hasContent
+-                .mockClear()
+-                .mockImplementation((_playlistId: string, type: StreamType) =>
+-                    type === 'movie' ? films.promise : Promise.resolve(onHand)
+-                );
+-            dataSource.getCategories.mockClear();
+-            dataSource.getContent.mockClear();
+-            const ahead = device.prefetchWarmContent('search');
+-            await flush();
+-            expect(typesOf(dataSource.hasContent, 1)).toEqual(['movie']);
+-            films.resolve(onHand);
+-            await ahead;
+-            const publishing = device.publishWarmContent();
+-            await flush();
+-            expect(typesOf(dataSource.hasContent, 1)).toEqual([
+-                'movie',
+-                'series',
+-                'live',
+-            ]);
+-            // Direct is still being read.
+-            expect(device.vodStreams()).toEqual(onHand ? MOVIES : []);
+-            expect(device.serialStreams()).toEqual(onHand ? SERIES : []);
+-            expect(device.liveStreams()).toEqual([]);
+-            expect(device.isContentInitialized()).toBe(false);
+-            liveGate.resolve(LIVE);
+-            await publishing;
+-            await device.initializeContent();
+-            // Shown ahead, none is asked nor shown again.
+-            expect(dataSource.getCategories).toHaveBeenCalledTimes(
+-                onHand ? 0 : 3
+-            );
+-            expect(dataSource.getContent).toHaveBeenCalledTimes(onHand ? 0 : 3);
+-            expect(device.liveStreams()).toEqual(LIVE);
+-            expect(device.isContentInitialized()).toBe(true);
+-
+-            // Not found ahead, a list found since is read, never shown empty.
+-            device.resetContent();
+-            dataSource.hasContent.mockResolvedValue(false);
+-            await device.prefetchWarmContent('vod');
+-            await device.hydrateCachedContent('vod');
+-            expect(device.vodStreams()).toEqual(MOVIES);
++            expect(dataSource.getCachedCategories).not.toHaveBeenCalled();
++            expect(dataSource.getCachedContent).not.toHaveBeenCalled();
+         });
+ 
+         it('reads nothing ahead while a restore is pending', async () => {
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts
+index 426e51cd8..47fe3445f 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts
+@@ -213,13 +213,6 @@ class ContentCardStubComponent {
+     readonly cardPrefetch = output<{ urgent: boolean }>();
+ }
+ 
+-/** The store's word on each list: those read, the others not yet. */
+-function listsRead(...read: ('live' | 'vod' | 'series')[]) {
+-    const state = (type: 'live' | 'vod' | 'series') =>
+-        read.includes(type) ? 'ready' : 'idle';
+-    return { live: state('live'), vod: state('vod'), series: state('series') };
+-}
+-
+ class MockXtreamStore {
+     readonly playlistId = signal<string | null>('p1');
+     readonly searchTerm = signal('');
+@@ -235,9 +228,6 @@ class MockXtreamStore {
+     readonly isLoadingContent = signal(false);
+     readonly isLoadingCategories = signal(false);
+     readonly isImporting = signal(false);
+-    readonly isContentInitialized = signal(true);
+-    readonly isContentBlocked = signal(false);
+-    readonly contentLoadStateByType = signal(listsRead());
+     readonly hiddenTitleKeys = signal(hiddenTitleKeysOf([]));
+ 
+     setSearchTerm = jest.fn((term: string) => this.searchTerm.set(term));
+@@ -277,7 +267,6 @@ const RESULTS = [
+ describe('SearchResultsComponent on a phone held upright', () => {
+     const kept = Object.getOwnPropertyDescriptor(globalThis, 'matchMedia');
+     let phone = true;
+-    let database = true;
+     let fixture: ComponentFixture<SearchResultsComponent>;
+     let store: MockXtreamStore;
+ 
+@@ -309,7 +298,7 @@ describe('SearchResultsComponent on a phone held upright', () => {
+                 },
+                 {
+                     provide: RuntimeCapabilitiesService,
+-                    useValue: { supportsXtreamSqliteDataSource: database },
++                    useValue: { supportsXtreamSqliteDataSource: true },
+                 },
+                 {
+                     provide: SettingsStore,
+@@ -345,7 +334,6 @@ describe('SearchResultsComponent on a phone held upright', () => {
+ 
+     beforeEach(() => {
+         phone = true;
+-        database = true;
+         // Answers the phone's question only.
+         Object.defineProperty(globalThis, 'matchMedia', {
+             configurable: true,
+@@ -410,10 +398,7 @@ describe('SearchResultsComponent on a phone held upright', () => {
+ 
+     // 3R-ECRANS-IPTVNATOR (B6): the card that covered the search while the
+     // saved catalog was read is gone, the page must not answer too early.
+-    // DEFAUT-TELEPHONE-RECHERCHE-AUCUN-RESULTAT-TROP-TOT-F7: the phone has no
+-    // database, its lists are read again after each opening.
+     it('waits, never "no result", while the catalog it reads is loading', () => {
+-        database = false;
+         render();
+         const layout = fixture.debugElement.query(
+             By.directive(SearchLayoutStubComponent)
+@@ -436,96 +421,6 @@ describe('SearchResultsComponent on a phone held upright', () => {
+         // Two letters (idea 117): the start of the search, not a wait.
+         store.searchTerm.set('al');
+         expect(show([], true)).toEqual([false, false]);
+-
+-        // The app opened again: the provider answers, then the categories,
+-        // then the lists. Nothing is known before the last of them.
+-        store.searchTerm.set('allen');
+-        store.isContentInitialized.set(false);
+-        expect(show([], false)).toEqual([true, true]);
+-        expect(show(RESULTS, false)).toEqual([false, false]);
+-        // A blocked account loads nothing more: no wait without an end.
+-        store.isContentBlocked.set(true);
+-        expect(show([], false)).toEqual([false, false]);
+-        store.isContentBlocked.set(false);
+-        store.isContentInitialized.set(true);
+-        store.isLoadingCategories.set(true);
+-        expect(show([], false)).toEqual([true, true]);
+-        store.isLoadingCategories.set(false);
+-        expect(show([], false)).toEqual([false, false]);
+-    });
+-
+-    // 5-TEL-PREMIERS-FILMS-2-A-7-S-F7: the app opened again, a film searched
+-    // waited for the three lists (2.2 and 8.2 s on two simulated phones, with
+-    // as many titles as Hugo's account).
+-    it('searches again with each list read, its groups filling from the top', () => {
+-        database = false;
+-        render();
+-        store.isContentInitialized.set(false);
+-        store.searchResults.set([]);
+-        fixture.detectChanges();
+-        const searches = (change: () => void): number => {
+-            store.searchContent.mockClear();
+-            change();
+-            fixture.detectChanges();
+-            return store.searchContent.mock.calls.length;
+-        };
+-        const kinds = () =>
+-            fixture.componentInstance.phoneGroups().map(({ kind }) => kind);
+-        const found = (...types: string[]) =>
+-            store.searchResults.set(
+-                RESULTS.filter(({ type }) => types.includes(type))
+-            );
+-
+-        // The films are in: searched at once, the nearest titles not yet.
+-        expect(
+-            searches(() => store.contentLoadStateByType.set(listsRead('vod')))
+-        ).toBe(1);
+-        expect(store.searchContent).toHaveBeenLastCalledWith(
+-            expect.objectContaining({ term: 'allen', nearly: false })
+-        );
+-        found('movie');
+-        fixture.detectChanges();
+-        expect(kinds()).toEqual(['movie']);
+-
+-        // The series come while a search runs: it answers first.
+-        store.isSearching.set(true);
+-        expect(
+-            searches(() =>
+-                store.contentLoadStateByType.set(listsRead('vod', 'series'))
+-            )
+-        ).toBe(0);
+-        expect(searches(() => store.isSearching.set(false))).toBe(1);
+-        found('movie', 'series');
+-        fixture.detectChanges();
+-        expect(kinds()).toEqual(['movie', 'series']);
+-
+-        const all = listsRead('vod', 'series', 'live');
+-        expect(searches(() => store.contentLoadStateByType.set(all))).toBe(1);
+-        found('movie', 'series', 'live');
+-        fixture.detectChanges();
+-        expect(kinds()).toEqual(['movie', 'series', 'live']);
+-
+-        // All in, all searched, and found: not once more for nothing.
+-        expect(searches(() => store.isContentInitialized.set(true))).toBe(0);
+-        expect(
+-            searches(() => {
+-                store.contentLoadStateByType.set(listsRead('vod'));
+-                fixture.detectChanges();
+-                store.contentLoadStateByType.set(all);
+-            })
+-        ).toBe(0);
+-
+-        // Nothing found in any: a last one, for the nearest titles.
+-        store.isContentInitialized.set(false);
+-        store.contentLoadStateByType.set(listsRead());
+-        fixture.detectChanges();
+-        store.contentLoadStateByType.set(all);
+-        store.searchResults.set([]);
+-        fixture.detectChanges();
+-        expect(searches(() => store.isContentInitialized.set(true))).toBe(1);
+-        expect(store.searchContent).toHaveBeenLastCalledWith(
+-            expect.objectContaining({ term: 'allen', nearly: true })
+-        );
+     });
+ 
+     it('opens a channel of its line as its card does', () => {
+@@ -602,26 +497,5 @@ describe('SearchResultsComponent on a phone held upright', () => {
+         ]);
+         expect(host.querySelectorAll('mat-checkbox').length).toBe(4);
+         expect(host.querySelector('.search-pills')).toBeNull();
+-
+-        // Its database answers without the lists: nothing to wait for.
+-        store.isContentInitialized.set(false);
+-        store.searchResults.set([]);
+-        fixture.detectChanges();
+-        expect(fixture.componentInstance.isWaitShown()).toBe(false);
+-
+-        // The phone lying down has that grid, without a database: it is
+-        // drawn once every list is read, never moved by each of them.
+-        TestBed.resetTestingModule();
+-        database = false;
+-        render();
+-        store.isContentInitialized.set(false);
+-        fixture.detectChanges();
+-        store.searchContent.mockClear();
+-        store.contentLoadStateByType.set(listsRead('vod'));
+-        fixture.detectChanges();
+-        expect(store.searchContent).not.toHaveBeenCalled();
+-        store.isContentInitialized.set(true);
+-        fixture.detectChanges();
+-        expect(store.searchContent).toHaveBeenCalledTimes(1);
+     });
+ });
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts
+index d51eb571e..cbcad8dd2 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts
+@@ -66,8 +66,6 @@ class MockXtreamStore {
+     readonly isLoadingContent = signal(false);
+     readonly isLoadingCategories = signal(false);
+     readonly isImporting = signal(false);
+-    readonly isContentInitialized = signal(true);
+-    readonly isContentBlocked = signal(false);
+     private readonly hidden = inject(XtreamHiddenTitlesService);
+     readonly hiddenTitleKeys = computed(() =>
+         hiddenTitleKeysOf(this.hidden.titles())
+@@ -652,20 +650,6 @@ describe('SearchResultsComponent in-portal search and catalog loading', () => {
+         TestBed.flushEffects();
+ 
+         expect(searchedTerms(store)).toEqual(['matrix reloaded']);
+-
+-        // No database here, as on the phone: the provider asked first, then
+-        // the lists. The search runs again once they are all there, never
+-        // before (DEFAUT-TELEPHONE-RECHERCHE-AUCUN-RESULTAT-TROP-TOT-F7).
+-        store.isContentInitialized.set(false);
+-        TestBed.flushEffects();
+-        store.isLoadingContent.set(true);
+-        TestBed.flushEffects();
+-        store.isLoadingContent.set(false);
+-        TestBed.flushEffects();
+-        expect(searchedTerms(store)).toHaveLength(1);
+-        store.isContentInitialized.set(true);
+-        TestBed.flushEffects();
+-        expect(searchedTerms(store)).toHaveLength(2);
+     });
+ 
+     it('searches once when the catalog is already loaded', () => {
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
+index a7a01839b..9db66da35 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
+@@ -170,26 +170,12 @@ export class SearchResultsComponent implements AfterViewInit {
+      */
+     readonly minNotFoundLength = 3;
+ 
+-    /**
+-     * Without a database (the phone), the search reads the lists held in
+-     * memory: until they are all there, what it did not find proves nothing.
+-     * True before the load says it loads: the provider is asked first. A
+-     * blocked account loads nothing more, and its page says why.
+-     */
+-    private readonly listsStillCome = computed(
+-        () =>
+-            !this.runtime.supportsXtreamSqliteDataSource &&
+-            !this.xtreamStore.isContentInitialized() &&
+-            !this.xtreamStore.isContentBlocked()
+-    );
+-
+     /** Nothing of the portal's catalog is loading or importing any more. */
+     private readonly isCatalogReady = computed(
+         () =>
+             !this.xtreamStore.isLoadingContent() &&
+             !this.xtreamStore.isLoadingCategories() &&
+-            !this.xtreamStore.isImporting() &&
+-            !this.listsStillCome()
++            !this.xtreamStore.isImporting()
+     );
+ 
+     /**
+@@ -385,10 +371,7 @@ export class SearchResultsComponent implements AfterViewInit {
+      */
+     private readonly waitsForCatalog = computed(
+         () =>
+-            // Its categories first: on the phone, they come with the lists.
+-            (this.xtreamStore.isLoadingContent() ||
+-                this.xtreamStore.isLoadingCategories() ||
+-                this.listsStillCome()) &&
++            this.xtreamStore.isLoadingContent() &&
+             this.searchTerm().length >= this.minNotFoundLength &&
+             this.shownSearchResults().length === 0
+     );
+@@ -455,20 +438,6 @@ export class SearchResultsComponent implements AfterViewInit {
+      */
+     readonly phone = phoneUpright();
+ 
+-    /**
+-     * 5-TEL-PREMIERS-FILMS-2-A-7-S-F7: without a database (the phone app),
+-     * the lists are read one after the other, in the order of these groups:
+-     * how many are in. Held upright only: its groups fill from the top, while
+-     * the one mixed grid would move at each list.
+-     */
+-    private readonly listsIn = computed(() =>
+-        this.phone() && !this.runtime.supportsXtreamSqliteDataSource
+-            ? Object.values(this.xtreamStore.contentLoadStateByType()).filter(
+-                  (state) => state === 'ready'
+-              ).length
+-            : 0
+-    );
+-
+     /** On the phone, in its groups' order: the window grows at the bottom. */
+     private readonly windowedResults = computed(() =>
+         this.phone()
+@@ -587,38 +556,18 @@ export class SearchResultsComponent implements AfterViewInit {
+         // - A prefilled search (a reload or deep link with `q`) can run while
+         //   the portal's catalog is still loading, and the search reads that
+         //   catalog: it runs again once loading has finished.
+-        // - On the phone, it also runs again with each list read: the films
+-        //   no longer wait for the channels. Never over a search under way,
+-        //   which would only start over: once it has answered.
+         let previousTerm: string | undefined;
+         let wasCatalogReady: boolean | undefined;
+-        let searchedLists = 0;
+         effect(() => {
+             const term = this.searchTerm();
+             const ready = this.isCatalogReady();
+             const termChanged = term !== previousTerm;
+             const becameReady = wasCatalogReady === false && ready;
+-            const listsIn = this.listsIn();
+-            // Lists read anew count anew.
+-            searchedLists = Math.min(searchedLists, listsIn);
+-            const listCame =
+-                !ready &&
+-                listsIn > searchedLists &&
+-                !this.xtreamStore.isSearching();
+             previousTerm = term;
+             wasCatalogReady = ready;
+-            if (!termChanged && !becameReady && !listCame) {
+-                return;
+-            }
+-            // Searched in every list already, and found: nothing to add.
+-            const answeredWhole =
+-                listsIn > 0 &&
+-                searchedLists === listsIn &&
+-                untracked(() => this.shownSearchResults().length > 0);
+-            if (becameReady && !termChanged && answeredWhole) {
++            if (!termChanged && !becameReady) {
+                 return;
+             }
+-            searchedLists = listsIn;
+             untracked(() => {
+                 if (term.length >= this.minSearchLength) {
+                     // Nothing found while the catalog was loading says
 diff --git a/libs/shared/interfaces/src/lib/search-text-fold.util.spec.ts b/libs/shared/interfaces/src/lib/search-text-fold.util.spec.ts
 index 31054f932..628165f38 100644
 --- a/libs/shared/interfaces/src/lib/search-text-fold.util.spec.ts
@@ -370,3 +1642,24 @@ index b2733013a..d41aa99df 100644
  }
  
  /**
+diff --git a/tools/aurora-speed/telephone-passages.cjs b/tools/aurora-speed/telephone-passages.cjs
+index faf7fe2f5..2aec78274 100644
+--- a/tools/aurora-speed/telephone-passages.cjs
++++ b/tools/aurora-speed/telephone-passages.cjs
+@@ -21,8 +21,6 @@ const TWO_ROUNDS = [
+     'films-remonter',
+     'fiche-resume-deplier',
+     'fiche-resume-replier',
+-    'films-ouvrir-app-rouverte',
+-    'recherche-coller-app-rouverte',
+     'direct-categories-ouvrir',
+     'direct-categories-fermer',
+     'direct-defiler',
+@@ -47,7 +45,6 @@ const ONE_ROUND = [
+     'pc-connexion-dite',
+     'pc-relie',
+     'frein-compte',
+-    'frein-app-rouverte',
+     'frein-tiroir',
+     'frein-pc',
+     'frein-copies',

@@ -1,105 +1,42 @@
 {
- "source": "9cdd21d87d19014868e1c73bff13dd9ec92fa590",
+ "source": "2e34d404d1844d357f74d2b9d8d8c1326324a0bf",
  "lots": [
   "commit",
-  "search-text-fold.util.spec.ts",
-  "pwa-title-search.spec.ts",
-  "content-search.util.spec.ts",
-  "content-search-glued.spec.ts",
-  "tmdb-card-titles.french-names.spec.ts",
-  "fausses-plie.cjs"
+  "search-results-phone.spec.ts",
+  "apres.json"
  ],
  "base": "157497b0a594adabcb510c476beb5c683beeccff",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-gestes-vitesse.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/database/operations/content-search-glued.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-search.util.spec.ts",
-   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.french-names.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts",
-   "libs/shared/interfaces/src/lib/search-text-fold.util.spec.ts"
+   "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "plie-tous-les-noms-1",
-    "specs": [
-     "libs/shared/interfaces/src/lib/search-text-fold.util.spec.ts"
-    ],
-    "tombe": "reads each letter as the text folded whole, worked out once",
-    "dit": "une lettre en deux moitiés (sans « u »)"
-   },
-   {
-    "id": "plie-tous-les-noms-2",
-    "specs": [
-     "libs/shared/interfaces/src/lib/search-text-fold.util.spec.ts"
-    ],
-    "tombe": "reads each letter as the text folded whole, worked out once",
-    "dit": "un accent seul devient une espace"
-   },
-   {
-    "id": "plie-tous-les-noms-3",
-    "specs": [
-     "libs/shared/interfaces/src/lib/search-text-fold.util.spec.ts"
-    ],
-    "tombe": "reads each letter as the text folded whole, worked out once",
-    "dit": "les lettres des autres écritures perdues"
-   },
-   {
-    "id": "plie-tous-les-noms-4",
-    "specs": [
-     "libs/shared/interfaces/src/lib/search-text-fold.util.spec.ts"
-    ],
-    "tombe": "reads each letter as the text folded whole, worked out once",
-    "dit": "chaque lettre repliée à chaque titre"
-   },
-   {
-    "id": "plie-tous-les-noms-5",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts"
-    ],
-    "tombe": "a list goes on from what was folded of the one it replaces",
-    "dit": "la première recherche plie toute la liste"
-   },
-   {
-    "id": "plie-tous-les-noms-6",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts"
-    ],
-    "tombe": "a list goes on from what was folded of the one it replaces",
-    "dit": "tous les noms pliés, sans tri"
-   },
-   {
-    "id": "plie-tous-les-noms-7",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts"
-    ],
-    "tombe": "a list goes on from what was folded of the one it replaces",
-    "dit": "un nom trouvé replié plus tard"
-   },
-   {
-    "id": "plie-tous-les-noms-8",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts"
-    ],
-    "tombe": "finds a title word by word, its accents and signs aside, the best first",
-    "dit": "un nom à trait d’union ou apostrophe perdu"
-   },
-   {
-    "id": "plie-tous-les-noms-9",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts"
-    ],
-    "tombe": "loses nothing the rule of before found, the term as one block",
-    "dit": "un nom accentué perdu"
-   }
-  ],
+  "fausses": [],
   "formes": [
+   "apps/web-e2e/src/aurora-telephone-gestes-vitesse.e2e.ts",
+   "apps/web-e2e/src/telephone-import.fixture.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-parts.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog.spec-helpers.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts",
    "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts",
    "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts",
    "libs/shared/interfaces/src/lib/search-text-fold.util.spec.ts",
-   "libs/shared/interfaces/src/lib/title-search.util.ts"
+   "libs/shared/interfaces/src/lib/title-search.util.ts",
+   "tools/aurora-speed/telephone-passages.cjs"
   ]
  }
 }

@@ -81,9 +81,12 @@ export async function importRetenu(page: Page): Promise<{
     };
 }
 
-/** De combien de comptes les films sont gardés dans ce téléphone (3.39). */
-export async function filmsGardes(page: Page): Promise<number> {
-    return page.evaluate(async () => {
+/** De combien de comptes les films (ou une autre liste) sont gardés dans ce téléphone (3.39). */
+export async function filmsGardes(
+    page: Page,
+    liste: 'movie' | 'series' | 'live' = 'movie'
+): Promise<number> {
+    return page.evaluate(async (liste) => {
         // Jamais ouverte avant l'app : elle la créerait vide à sa place.
         const bases = await indexedDB.databases();
         if (!bases.some((base) => base.name === 'aurora-catalog')) return 0;
@@ -101,15 +104,15 @@ export async function filmsGardes(page: Page): Promise<number> {
                     base.close();
                     // Les derniers ajoutés et ceux de « Nouveautés » ont leur
                     // clé : « …:recent:movie », « …:new:movie ».
+                    const tete = new RegExp(
+                        `^provider:.+(?<!:(?:recent|new)):${liste}$`
+                    );
                     resolve(
-                        cles.result.filter((cle) =>
-                            /^provider:.+(?<!:(?:recent|new)):movie$/.test(
-                                String(cle)
-                            )
-                        ).length
+                        cles.result.filter((cle) => tete.test(String(cle)))
+                            .length
                     );
                 };
             };
         });
-    });
+    }, liste);
 }
