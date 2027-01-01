@@ -13,12 +13,14 @@ import {
     WorkspaceStartupPreferencesService,
 } from '@iptvnator/workspace/shell/util';
 import { settingsUnsavedChangesGuard } from './settings/settings-unsaved-changes.guard';
-import { inPhoneApp } from './on-phone';
 
 // The workspace activates only once the settings are known.
 const settingsReadyResolver = async () => {
     await inject(SettingsStore).loadSettings();
 };
+
+/** The phone app, on a phone or a tablet: its own page says so. */
+const inPhoneApp = () => 'AuroraPhone' in window;
 
 const workspaceEntryRedirect = async () =>
     inject(WorkspaceStartupPreferencesService).resolveInitialWorkspacePath();

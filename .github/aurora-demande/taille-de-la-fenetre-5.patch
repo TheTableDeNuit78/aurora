@@ -1,0 +1,14 @@
+diff --git a/libs/ui/playback/src/lib/fullscreen-episode-panel/episode-rows-near-playing.ts b/libs/ui/playback/src/lib/fullscreen-episode-panel/episode-rows-near-playing.ts
+index eaca87c87..3ea2b338c 100644
+--- a/libs/ui/playback/src/lib/fullscreen-episode-panel/episode-rows-near-playing.ts
++++ b/libs/ui/playback/src/lib/fullscreen-episode-panel/episode-rows-near-playing.ts
+@@ -46,7 +46,8 @@ export function episodeRowsNearPlaying<T extends EpisodeRow>(
+     // The TV shell draws them all, as before.
+     const whole =
+         !view || document.documentElement.classList.contains('tv-shell');
+-    const { innerHeight } = inject(WindowSize);
++    void WindowSize;
++    const innerHeight = view?.innerHeight ?? 0;
+     const height = whole ? Infinity : tallest(innerHeight);
+     /** The rows a list left at its top shows. */
+     const fit = Math.ceil(height / EPISODE_ROW_STEP);

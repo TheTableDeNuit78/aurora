@@ -104,6 +104,8 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
         category_id: '201',
         stream_icon: `https://img.example/${index}.jpg`,
         rating: 7,
+        // No screen reads it of a list: gone on arriving (C781).
+        plot: 'A long story',
         ...more,
     });
     const films = (count: number) =>
@@ -186,8 +188,9 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
         await settle();
         expect(first).toHaveLength(2_500);
         expect(apiService.getStreams).toHaveBeenCalledTimes(1);
-        // Kept as the provider gave them: the screens' are another copy.
+        // What the provider gave is not touched: the screens' are others.
         expect(given).toEqual(films(2_500));
+        expect(JSON.stringify([first, ...fake.records])).not.toContain('plot');
         // In parts, which the page reads without holding still.
         expect(parts().sort()).toEqual(['', ':0', ':1', ':2']);
         expect(JSON.stringify([...fake.records])).not.toContain(
@@ -224,6 +227,85 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
         expect(apiService.getStreams).not.toHaveBeenCalled();
         expect(apiService.getCategories).not.toHaveBeenCalled();
     });
+
+    it.each([
+        [
+            'movie' as const,
+            {
+                stream_id: 7,
+                name: 'A film',
+                stream_icon: 'https://img.example/7.jpg',
+                container_extension: 'mkv',
+                direct_source: '',
+                added: '',
+                // The Home reads both of a film too (provider-recent.ts).
+                last_modified: '1700000000',
+                backdrop_path: ['https://img.example/behind.jpg'],
+                category_id: '201',
+                rating: 7.5,
+            },
+            { rating: '7.5', poster_url: 'https://img.example/7.jpg' },
+        ],
+        [
+            'series' as const,
+            {
+                series_id: 7,
+                name: 'A series',
+                cover: 'https://img.example/7.jpg',
+                last_modified: '1700000000',
+                releaseDate: '2024-02-01',
+                backdrop_path: ['https://img.example/behind.jpg'],
+                category_id: '201',
+                rating: '8',
+            },
+            { added: '1700000000', poster_url: 'https://img.example/7.jpg' },
+        ],
+        [
+            'live' as const,
+            {
+                stream_id: 7,
+                name: 'A channel',
+                stream_icon: 'https://img.example/7.png',
+                num: 12,
+                epg_channel_id: null,
+                tv_archive: 1,
+                tv_archive_duration: '3',
+                direct_source: '',
+                added: '1700000000',
+                category_id: '201',
+            },
+            { rating: '', poster_url: 'https://img.example/7.png' },
+        ],
+    ])(
+        '%s: each field a screen reads of a list, and no other, on the phone as in the page (C781)',
+        async (type, read, filled) => {
+            providerGives([
+                {
+                    ...read,
+                    plot: 'A long story',
+                    custom_sid: '',
+                    youtube_trailer: '',
+                    category_ids: [201],
+                },
+            ]);
+            const ask = () => dataSource.getContent(ACCOUNT, credentials, type);
+            const held = {
+                ...read,
+                ...filled,
+                id: 7,
+                xtream_id: 7,
+                type,
+                title: read.name,
+            };
+            expect(await ask()).toStrictEqual([held]);
+            await settle();
+            expect(
+                copy(fake.records.get(`provider:${ACCOUNT}:${type}:0`))
+            ).toStrictEqual([read]);
+            newPage();
+            expect(await ask()).toStrictEqual([held]);
+        }
+    );
 
     it('kept in every language: the box decides when they are read (3.38)', async () => {
         const english = { category_id: '2', category_name: '|AS| ENGLISH' };
@@ -636,6 +718,10 @@ describe('the provider’s own lists, kept by the phone app (provider-catalog-ke
         const renamed = [{ ...FILMS, category_name: 'Cinéma' }];
         expect(await aDayAfter(films(1_999), renamed)).toEqual(taken);
         expect(await aDayAfter(films(1_999), renamed)).toEqual(nothing);
+        // C781: lists kept whole by the app of before are so until that day.
+        fake.records.set(`${HEAD}:0`, films(1_000));
+        expect(await aDayAfter(films(1_999), renamed)).toEqual(taken);
+        expect(JSON.stringify([...fake.records])).not.toContain('plot');
 
         // The next day's are new, but a film started while they came keeps
         // them from his screen: « Rafraîchir », pressed under it, finds the

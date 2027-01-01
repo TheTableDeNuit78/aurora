@@ -130,11 +130,9 @@ export function createCategoryContentShowcase(
             return;
         }
         // On the shell in the same frame, not at the next detection.
-        const observer = new ResizeObserver(() => {
-            // Kept out of the document, it has no height: the frame is then
-            // another page's.
-            if (lead.isConnected) layout.measureLead(lead.offsetHeight);
-        });
+        const observer = new ResizeObserver(() =>
+            layout.measureLead(lead.offsetHeight)
+        );
         observer.observe(lead);
         onCleanup(() => observer.disconnect());
     });
@@ -156,30 +154,12 @@ export function createCategoryContentShowcase(
             onCleanup(untracked(() => layout.watchTop(topOwner, mark)));
         }
     });
-    // Kept for its way back, the page gives the shell's frame up as one that
-    // goes, and takes it again as it returns. Gone meanwhile, it touches
-    // nothing: the frame is another page's by then.
-    let aside: { readonly leadHeight: number } | null = null;
-    const leaveFrame = () => {
+    inject(DestroyRef).onDestroy(() => {
         layout.active.set(false);
         layout.leadHeight.set(0);
-    };
-    inject(DestroyRef).onDestroy(() => {
-        if (!aside) leaveFrame();
     });
 
     return {
-        /** 5-TEL-ONGLETS-LENTS-F5: kept, out of the document. */
-        leaveFrame(): void {
-            aside = { leadHeight: untracked(layout.leadHeight) };
-            leaveFrame();
-        },
-        /** Back in the document. */
-        takeFrame(): void {
-            layout.active.set(true);
-            layout.leadHeight.set(aside?.leadHeight ?? 0);
-            aside = null;
-        },
         /** The showcase leaves during a search, as the old one did (D558). */
         visible: computed(() => fed() && !page.searchTerm().trim()),
         component: component.asReadonly(),

@@ -1,0 +1,14 @@
+diff --git a/libs/ui/components/src/lib/check-list/check-list-first-rows.ts b/libs/ui/components/src/lib/check-list/check-list-first-rows.ts
+index f09a9f89a..73527f667 100644
+--- a/libs/ui/components/src/lib/check-list/check-list-first-rows.ts
++++ b/libs/ui/components/src/lib/check-list/check-list-first-rows.ts
+@@ -45,7 +45,8 @@ export function checkListFirstRows(total: Signal<number>): CheckListFirstRows {
+     const all =
+         !view || document.documentElement.classList.contains('tv-shell');
+     const { row, list } = CHECK_LIST_SIZES;
+-    const { innerHeight } = inject(WindowSize);
++    void WindowSize;
++    const innerHeight = view?.innerHeight ?? 0;
+     const first = all
+         ? Infinity
+         : Math.max(1, Math.ceil((innerHeight * list) / row));

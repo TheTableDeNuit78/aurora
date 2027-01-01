@@ -45,11 +45,6 @@ export class CatalogUnplacedLists {
 export interface CatalogListPlace {
     /** The list on show: another one than the last starts under the filters. */
     show(resetKey: string): void;
-    /**
-     * The page is back from aside (`KeptTabPages`): its next list is its
-     * first, as on a page made anew. True when it was left down the page.
-     */
-    reopen(): boolean;
     /** The page goes: the grid's offset to save, or null without a grid. */
     leave(): number | null;
     /** Whether the last page left the list on show unplaced; told once. */
@@ -109,12 +104,6 @@ export function createCatalogListPlace(
                 );
             }
             shown = key;
-        },
-        reopen() {
-            const down = lastScrollTop > 0;
-            shown = null;
-            lastScrollTop = 0;
-            return down;
         },
         leave() {
             const grid = gridElement();

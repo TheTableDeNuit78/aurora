@@ -78,12 +78,6 @@ export interface LiveTileEpg {
      * asked (4.25: a finger slides past channels faster than it answers).
      */
     readonly onAir: (channel: Record<string, unknown>) => string | null;
-    /**
-     * 5-TEL-ONGLETS-LENTS-F5: its page is kept out of the document (true), or
-     * back in it. Aside, the provider is asked nothing: each minute, its tiles
-     * had their programmes asked again with nobody to read them.
-     */
-    setAside(aside: boolean): void;
 }
 
 /** The tiles the queue can ask for: a provider stream id, a positive integer. */
@@ -139,8 +133,6 @@ export function injectLiveTileEpg(): LiveTileEpg {
     let visible: TileChannel[] = [];
     /** Those on screen now, a scroll under way or not. */
     let onScreen: TileChannel[] = [];
-    /** Its page is kept out of the document (`setAside`). */
-    let aside = false;
 
     const clockMs = (): number =>
         epgProviderClockMs(
@@ -235,7 +227,7 @@ export function injectLiveTileEpg(): LiveTileEpg {
 
     const load = (channels: TileChannel[]): void => {
         const account = playlist();
-        if (aside || !isOn() || !account) return;
+        if (!isOn() || !account) return;
         queue.enterAccount(account.id);
         const known = new Map<number, EpgItem[]>();
         const uncached: TileChannel[] = [];
@@ -267,9 +259,6 @@ export function injectLiveTileEpg(): LiveTileEpg {
         if (program) apply(streamId, program);
     };
 
-    const forgetAsked = (): void =>
-        queue.forgetVisible(visible.map((channel) => channel.xtream_id));
-
     /** On screen or not (the list's method of the same name). */
     const dropProgramsLongOver = (now: number): void => {
         const over = new Map<string, null>();
@@ -283,7 +272,6 @@ export function injectLiveTileEpg(): LiveTileEpg {
     // finished one is replaced from what was heard last, however old, and
     // refetched once. When nothing has come after it, its tile is emptied.
     const collect = (): EpgRefreshContribution | null => {
-        if (aside) return null;
         const now = clockMs();
         dropProgramsLongOver(now);
         const account = playlist();
@@ -339,11 +327,9 @@ export function injectLiveTileEpg(): LiveTileEpg {
             .subscribe(onResult);
         destroyRef.onDestroy(coordinator.register(collect));
         // Direct closed: its tiles' guide requests still queued stay unsent.
-        destroyRef.onDestroy(() => {
-            // Kept aside, they were dropped then: by now, they are those of
-            // the Direct on screen.
-            if (!aside) forgetAsked();
-        });
+        destroyRef.onDestroy(() =>
+            queue.forgetVisible(visible.map((channel) => channel.xtream_id))
+        );
     }
 
     // A new display offset or guide source moves "now" or the answers: the
@@ -375,12 +361,6 @@ export function injectLiveTileEpg(): LiveTileEpg {
     });
 
     return {
-        setAside(away) {
-            aside = away;
-            // Back, as a page made anew: what this PC knows, at this hour.
-            if (away) forgetAsked();
-            else repick();
-        },
         programs: () => (enabled() ? shown() : null),
         onVisible(items) {
             visible = onScreen = tileChannels(items, lenderOf);

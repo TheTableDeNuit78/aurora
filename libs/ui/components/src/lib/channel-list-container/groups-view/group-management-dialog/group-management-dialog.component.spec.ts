@@ -127,6 +127,24 @@ describe('GroupManagementDialogComponent', () => {
             fixture.detectChanges();
             expect(built()).toEqual(keys);
             expect(room()).toBeUndefined();
+
+            // A phone lays the whole page out to tell its window's size: asked
+            // for at a resize alone, never as a box is built.
+            const rowsOfAnother = (): number => {
+                const another = TestBed.createComponent(
+                    GroupManagementDialogComponent
+                );
+                another.detectChanges();
+                const names = (
+                    another.nativeElement as HTMLElement
+                ).querySelectorAll('.group-name').length;
+                another.destroy();
+                return names;
+            };
+            setHeight(1000);
+            expect(rowsOfAnother()).toBe(10);
+            window.dispatchEvent(new Event('resize'));
+            expect(rowsOfAnother()).toBe(19);
         } finally {
             frame.mockRestore();
             setHeight(height);

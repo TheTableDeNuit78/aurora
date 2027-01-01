@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-first-screen.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-first-screen.ts
+index 2fff81199..0065c9c1b 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-first-screen.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-first-screen.ts
+@@ -94,7 +94,7 @@ export function createGridFirstScreen<T>(
+         whole() || !options.active()
+             ? Number.POSITIVE_INFINITY
+             : firstScreenItems(
+-                  injector.get(WindowSize),
++                  injector.get(WindowSize) && view,
+                   options.size() ?? 'medium',
+                   options.listRows()
+               )

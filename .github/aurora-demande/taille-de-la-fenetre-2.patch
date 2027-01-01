@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-first-screen.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-first-screen.ts
+index 2fff81199..0da527eab 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-first-screen.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-first-screen.ts
+@@ -89,6 +89,7 @@ export function createGridFirstScreen<T>(
+     // Its size is asked for by a list drawn in two alone: Films and Series, drawn
+     // otherwise, never make a phone lay the page out for it.
+     const injector = inject(Injector);
++    injector.get(WindowSize);
+     const whole = signal(false);
+     const shown = computed(() =>
+         whole() || !options.active()

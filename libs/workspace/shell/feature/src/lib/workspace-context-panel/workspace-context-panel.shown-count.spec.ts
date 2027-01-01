@@ -147,7 +147,7 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
 
     // 5-FILMS-1RE-OUVERTURE-LIGNE-PREVUE-F6: the file of « 122 d'une autre
     // langue » came once the list was painted, and the line pushed it down.
-    // The first test here: Angular reads that file once, for all of them.
+    // Read once for the app, and each test has its own: in any order.
     it('keeps the place of the line under « Tout » while it comes', async () => {
         open();
         const list = categoryListRequest('playlist-1', 'vod');
