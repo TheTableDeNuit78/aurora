@@ -6,30 +6,18 @@ import {
     type Event as RouterEvent,
 } from '@angular/router';
 import { CatalogShowcaseLayoutService } from '@iptvnator/portal/shared/util';
-import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
-import {
-    DatabaseService,
-    DataService,
-    RuntimeCapabilitiesService,
-    SettingsStore,
-} from '@iptvnator/services';
+import { DataService, SettingsStore } from '@iptvnator/services';
 import { TranslateModule } from '@ngx-translate/core';
 import type { Subject } from 'rxjs';
-import { rehearseCategoryDialog } from './category-management-dialog/category-dialog-rehearsal';
 import { rehearseGrid } from './grid-rehearsal';
-import {
-    drawCategoriesAhead,
-    drawGridAhead,
-    drawPlayerAhead,
-} from './load-bar-pages';
+import { drawGridAhead, drawPlayerAhead } from './load-bar-pages';
 import { rehearsePlayer } from './player-rehearsal';
 
 // 5-FILMS-1ER-CLIC-UN-BLOC-DE-120-MS-F3: the first page of titles of a session
 // took twice the time of the next ones. It is drawn once at rest instead:
 // nobody may see it, hear it, reach it or wait for it, and nothing of it is
 // left. 5-FICHE-PREMIER-FILM-OUVERT-120MS-F5: so is the player, for the first
-// film, with no film in it. 5-TEL-FILMS-BOITE-CATEGORIES-177MS-F6: and a
-// phone's « Catégories à afficher », on made-up categories.
+// film, with no film in it.
 
 /**
  * The page, without what the tooltips and the screen reader's voice keep on
@@ -447,192 +435,6 @@ describe('The player drawn once before the first film', () => {
             delete phone.AuroraPhone;
             await drawing;
             expect(videosMade().length).toBeGreaterThan(0);
-        } finally {
-            delete phone.AuroraPhone;
-        }
-    });
-});
-
-describe('« Catégories à afficher » drawn once before the first tap', () => {
-    const box = () => document.querySelector<HTMLElement>('[data-rehearsal]');
-    const inBox = (part: string) => box()?.querySelectorAll(part).length ?? 0;
-    /** What the click would put back before its first image: the sheets. */
-    const sheets = () =>
-        ['.mat-mdc-dialog-surface', '.mat-mdc-checkbox'].filter((part) =>
-            Array.from(document.head.querySelectorAll('style')).some((sheet) =>
-                sheet.textContent?.includes(part)
-            )
-        );
-    const now = () => Promise.resolve();
-    const runtime = { supportsXtreamSqliteDataSource: false };
-    /** The account's lists: made only if somebody asks for them. */
-    const account = jest.fn(() => ({}));
-    let made: jest.SpyInstance;
-    /** Every box to check made since the test began, still there or not. */
-    const checksMade = () =>
-        made.mock.results.filter(
-            ({ value }) => (value as HTMLElement).localName === 'mat-checkbox'
-        ).length;
-
-    beforeEach(() => {
-        account.mockClear();
-        runtime.supportsXtreamSqliteDataSource = false;
-        TestBed.configureTestingModule({
-            imports: [TranslateModule.forRoot()],
-            providers: [
-                { provide: SettingsStore, useValue: {} },
-                { provide: DatabaseService, useValue: {} },
-                { provide: RuntimeCapabilitiesService, useValue: runtime },
-                { provide: XTREAM_DATA_SOURCE, useFactory: account },
-            ],
-        });
-        made = jest.spyOn(document, 'createElement');
-    });
-
-    afterEach(() => {
-        jest.restoreAllMocks();
-        document.documentElement.classList.remove('tv-shell');
-        document.querySelector('mat-dialog-container')?.remove();
-    });
-
-    it('draws its frame, one category, then each kind of row, out of sight and of reach, and leaves only its sheets', async () => {
-        const before = page();
-        const app = TestBed.inject(ApplicationRef);
-        const views = app.viewCount;
-        const focused = document.activeElement;
-        expect(sheets()).toEqual([]);
-        // Kept here and checked after: whatever throws in a step is dropped.
-        const steps: {
-            box: HTMLElement | null;
-            onThePage: boolean;
-            drawn: number[];
-        }[] = [];
-
-        await rehearseCategoryDialog(TestBed.inject(Injector), async () => {
-            steps.push({
-                box: box(),
-                onThePage: box()?.parentElement === document.body,
-                drawn: [
-                    inBox('.mat-mdc-dialog-surface'),
-                    inBox('.mat-mdc-dialog-surface .search-inline'),
-                    inBox('.category-tag-head'),
-                    inBox('.category-item'),
-                    inBox('.category-language'),
-                ],
-            });
-        });
-
-        // Material's frame, its search and its buttons, then the list: one
-        // moment for each.
-        expect(steps.map(({ drawn }) => drawn)).toEqual([
-            [0, 0, 0, 0, 0],
-            [1, 0, 0, 0, 0],
-            [1, 0, 0, 0, 0],
-            [1, 1, 0, 1, 0],
-            [1, 1, 2, 9, 3],
-        ]);
-        expect(steps[0].box).toBeNull();
-        for (const { box, onThePage } of steps.slice(1)) {
-            expect(onThePage).toBe(true);
-            expect(box?.hasAttribute('inert')).toBe(true);
-            expect(box?.getAttribute('aria-hidden')).toBe('true');
-            expect(box?.style.visibility).toBe('hidden');
-            expect(box?.style.position).toBe('fixed');
-            // No dialog of his: nothing that looks for one finds it.
-            expect(box?.localName).toBe('div');
-            expect(box?.hasAttribute('role')).toBe(false);
-            expect(box?.querySelector('[role="dialog"]')).toBeNull();
-        }
-        // Nothing is asked of his account, nor moved under his finger.
-        expect(account).not.toHaveBeenCalled();
-        expect(document.activeElement).toBe(focused);
-        expect(page()).toEqual(before);
-        expect(app.viewCount).toBe(views);
-        // The first dialog finds them there, its page's style worked out.
-        expect(sheets()).toEqual([
-            '.mat-mdc-dialog-surface',
-            '.mat-mdc-checkbox',
-        ]);
-    });
-
-    // Its frame alone, then its rows drawn too.
-    it.each([2, 5])(
-        'stops as soon as a dialog of his is there, at moment %i',
-        async (last) => {
-            let moments = 0;
-            await rehearseCategoryDialog(TestBed.inject(Injector), async () => {
-                moments += 1;
-                if (moments === last) {
-                    document.body.append(
-                        document.createElement('mat-dialog-container')
-                    );
-                }
-            });
-
-            expect(moments).toBe(last);
-            expect(box()).toBeNull();
-            // Given up on the way: nothing of it stays, not even its sheets.
-            expect(sheets()).toEqual([]);
-        }
-    );
-
-    it('leaves the page as soon as he goes elsewhere', async () => {
-        const clicks = TestBed.inject(Router).events as Subject<RouterEvent>;
-        const there: boolean[] = [];
-        await rehearseCategoryDialog(TestBed.inject(Injector), async () => {
-            there.push(!!box());
-            if (there.length === 3) {
-                clicks.next(new NavigationStart(1, '/workspace'));
-                there.push(!!box());
-            }
-        });
-
-        expect(there).toEqual([false, true, true, false]);
-    });
-
-    it.each([2, 3, 5])(
-        'drops whatever goes wrong at moment %i, its box taken away',
-        async (last) => {
-            const before = page();
-            let moments = 0;
-            const failing = rehearseCategoryDialog(
-                TestBed.inject(Injector),
-                async () => {
-                    moments += 1;
-                    if (moments === last) throw new Error('no idle moment');
-                }
-            );
-
-            await expect(failing).resolves.toBeUndefined();
-            expect(page()).toEqual(before);
-        }
-    );
-
-    it('is asked for at rest on a phone, never on the PC nor on the TV', async () => {
-        const draw = () => drawCategoriesAhead(TestBed.inject(Injector), now);
-        runtime.supportsXtreamSqliteDataSource = true;
-        await draw();
-        runtime.supportsXtreamSqliteDataSource = false;
-        document.documentElement.classList.add('tv-shell');
-        await draw();
-        expect(checksMade()).toBe(0);
-
-        document.documentElement.classList.remove('tv-shell');
-        await draw();
-        expect(checksMade()).toBeGreaterThan(9);
-        expect(box()).toBeNull();
-
-        // A phone hot or short of battery: later, as the grid.
-        made.mockClear();
-        try {
-            sayCalm(true);
-            const drawing = draw();
-            await aWhile();
-            expect(checksMade()).toBe(0);
-            sayCalm(false);
-            delete phone.AuroraPhone;
-            await drawing;
-            expect(checksMade()).toBeGreaterThan(9);
         } finally {
             delete phone.AuroraPhone;
         }

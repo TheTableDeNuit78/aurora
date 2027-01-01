@@ -202,15 +202,6 @@ export interface XtreamPcCategoryLists {
 }
 
 /**
- * What the manage dialog lists on a phone: the PC's categories, or the phone's
- * own choices (`pc`); the provider's raw ones (`all`) where neither says.
- */
-export interface XtreamPhoneCategoryList {
-    readonly pc: readonly XtreamPcCategory[] | null;
-    readonly all: readonly XtreamCategoryFromDb[];
-}
-
-/**
  * Database category type mapping (differs from API type)
  */
 export type DbCategoryType = 'live' | 'movies' | 'series';
