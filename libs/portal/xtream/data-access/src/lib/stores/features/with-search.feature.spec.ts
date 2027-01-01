@@ -209,8 +209,7 @@ describe('withSearch results and errors', () => {
             'news',
             ['live'],
             true,
-            true,
-            expect.any(AbortSignal)
+            true
         );
         expect(store.searchError()).toBe(false);
         expect(store.searchResults()).toHaveLength(1);
@@ -235,16 +234,6 @@ describe('withSearch results and errors', () => {
         const old = createDeferred<unknown[]>();
         searchContent.mockReturnValueOnce(old.promise);
         const pending = store.searchContent('old', ['movie']);
-        // 5-TEL-TAPER-RECHERCHE-ATTENTE-F5: the lists in memory are searched
-        // at each letter; the letter before is not searched to its end.
-        const [stopped] = searchContent.mock.calls[0].slice(-1);
-        expect(stopped.aborted).toBe(false);
-        await store.searchContent('new', ['live']);
-        expect(stopped.aborted).toBe(true);
-        const [running] = searchContent.mock.calls[1].slice(-1);
-        expect(running.aborted).toBe(false);
-        store.clearSearchResults();
-        expect(running.aborted).toBe(true);
         await store.searchContent('new', ['live']);
         old.reject(new Error('late failure'));
         await pending;
@@ -253,8 +242,8 @@ describe('withSearch results and errors', () => {
     });
 
     // 5-RECHERCHE-FILTRES-F3: a search per letter, 60 to 80 ms each on a
-    // 153,344-title catalog (22 Dec 2026). Off the PC, the next one stops the
-    // one before: the two tests above, on the web, would never end otherwise.
+    // 153,344-title catalog (22 Dec 2026). A server's searches stay side by
+    // side: the two tests above, on the web, would never end otherwise.
     it.each(['answers', 'fails'])(
         'asks the app’s own database one search at a time, then the last term only, when the first %s',
         async (outcome) => {

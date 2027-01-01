@@ -1,75 +1,91 @@
 {
- "source": "3cb66b6d821130eca401361bd73397b37fd1491c",
+ "source": "ff91b6ac9670180c0df31591f727b25ee4577046",
  "lots": [
   "commit",
-  "telephone-passages.test.cjs",
+  "workspace-shell.component.spec.ts",
+  "workspace-shell-header.phone.spec.ts",
+  "workspace-shell-header.component.spec.ts",
+  "workspace-bar.service.phone-title.spec.ts",
+  "workspace-shell-search.whole-account.spec.ts",
+  "fausses-ouvrir.cjs",
   "e2e.json"
  ],
- "base": "8302e1493cb9b8e59e729a4ea0cafde02ce9bec1",
+ "base": "8ef92e25991d0fe9ab1955a4fd141184f4639fb2",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f6-deux-reduit4.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f6-deux-reduit4b.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [],
-   "machine": 2
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f6-deux-normal4.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [],
-   "machine": 3
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f6-deux-normal4b.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [],
-   "machine": 4
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f6-deux-reduit2.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [],
-   "machine": 5
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f6-deux-reduit2b.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [],
-   "machine": 6
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f6-deux-normal2.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [],
-   "machine": 7
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f6-deux-normal2b.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [],
-   "machine": 8
+   "e2e": "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
+   "sorte": "web",
+   "telephone": false
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "tools/aurora-speed/telephone-passages.test.cjs"
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.phone.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.phone-title.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.whole-account.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "ouvrir-recherche-1",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
+    ],
+    "tombe": "its bar drawn first",
+    "dit": "la page demandée dans le toucher même"
+   },
+   {
+    "id": "ouvrir-recherche-2",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
+    ],
+    "tombe": "its bar drawn first",
+    "dit": "le mot tapé avant la page se perd"
+   },
+   {
+    "id": "ouvrir-recherche-3",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
+    ],
+    "tombe": "its bar drawn first",
+    "dit": "le mot tapé filtre la page venue à la place"
+   },
+   {
+    "id": "ouvrir-recherche-4",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
+    ],
+    "tombe": "its bar drawn first",
+    "dit": "une étape dépassée compte comme l’arrivée"
+   },
+   {
+    "id": "ouvrir-recherche-5",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
+    ],
+    "tombe": "its bar drawn first",
+    "dit": "le Retour laisse la page venir"
+   },
+   {
+    "id": "ouvrir-recherche-6",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.phone.spec.ts"
+    ],
+    "tombe": "opens the field on the search page",
+    "dit": "les boutons de la page quittée à côté du champ"
+   }
+  ],
+  "formes": [
+   "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.html",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.phone.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/phone-search-ahead.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.html",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts"
+  ]
  }
 }

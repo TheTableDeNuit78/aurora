@@ -44,7 +44,8 @@
          behind it. A drawer keeps its button beside it (Comptes with M3U
          lists only; an Xtream account folds it, `showsAccountPoster`).
          The phone's search page (3R-TEL-LOUPE-DROITE) is drawn as one:
-         Back and the field alone. Its magnifier opens what Enter opens. -->
+         Back and the field alone, before the page itself
+         (`phone-search-ahead.ts`). Its magnifier opens what Enter opens. -->
     <app-workspace-shell-rail
         [attr.inert]="covered ? '' : null"
         [overContent]="barOverContent()"
@@ -55,8 +56,8 @@
         [moreLinks]="bar.moreLinks()"
         [downloadsCount]="facade.activeDownloadsCount()"
         [isSettingsRoute]="facade.isSettingsRoute()"
-        [hasPageBack]="bar.pageBack() !== null"
-        [pageTitled]="bar.phoneTitle() !== null || bar.phoneSearchScreen()"
+        [hasPageBack]="searchAhead.ahead() || bar.pageBack() !== null"
+        [pageTitled]="bar.phoneTitle() !== null || searchScreen()"
         (tabSelected)="bar.open($event)"
     >
         <!-- Films and Series on a phone: their pills choose a category and
@@ -65,8 +66,12 @@
              whose lead is fixed, keeps it. -->
         <app-workspace-shell-header
             #workspaceHeader
-            [backTarget]="bar.pageBack()"
-            [searchQuery]="facade.searchQuery()"
+            [backTarget]="
+                searchAhead.ahead() ? searchAhead.back : bar.pageBack()
+            "
+            [searchQuery]="
+                searchAhead.ahead() ? searchAhead.typed() : facade.searchQuery()
+            "
             [canUseSearch]="facade.canUseSearch()"
             [searchPlaceholder]="facade.searchPlaceholder()"
             [searchStatusLabel]="facade.searchStatusLabel()"
@@ -78,20 +83,33 @@
             [phoneTitle]="bar.phoneTitle()"
             [phoneAction]="bar.phoneAction()"
             [searchOpensPage]="
+                !searchAhead.ahead() &&
                 facade.searchCapability().advancedRouteTarget !== null
             "
-            [phoneSearchScreen]="bar.phoneSearchScreen()"
+            [phoneSearchScreen]="searchScreen()"
             [showContextDrawerToggle]="
                 facade.hasContextPanelContent() &&
                 !(phone() && catalogShowcase() && !catalogFixedLead())
             "
             [isContextDrawerOpen]="drawerOpen"
             [workRing]="facade.workRing()"
-            (backRequested)="bar.runPhoneParentBack() || facade.goBack()"
+            (backRequested)="
+                searchAhead.ahead()
+                    ? searchAhead.back.run()
+                    : bar.runPhoneParentBack() || facade.goBack()
+            "
             (contextDrawerToggleRequested)="contextDrawer.toggle()"
-            (searchChanged)="facade.onSearchInput($event)"
-            (searchSubmitted)="facade.onSearchEnter($event)"
-            (searchPageRequested)="facade.onSearchEnter('')"
+            (searchChanged)="
+                searchAhead.ahead()
+                    ? searchAhead.type($event)
+                    : facade.onSearchInput($event)
+            "
+            (searchSubmitted)="
+                searchAhead.ahead()
+                    ? searchAhead.type($event)
+                    : facade.onSearchEnter($event)
+            "
+            (searchPageRequested)="searchAhead.open()"
             (headerShortcutRequested)="facade.runHeaderShortcut()"
             (headerSidebarToggleRequested)="facade.toggleLiveSidebar()"
             (workRingOpened)="facade.openLoadingScreen()"

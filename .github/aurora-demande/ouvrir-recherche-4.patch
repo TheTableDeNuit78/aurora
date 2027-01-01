@@ -1,0 +1,14 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/phone-search-ahead.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/phone-search-ahead.ts
+index 6cbf54506..b2b2d6c21 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/phone-search-ahead.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/phone-search-ahead.ts
+@@ -34,8 +34,7 @@ export interface PhoneSearchAhead {
+ function isSettled(event: RouterEvent): boolean {
+     if (event instanceof NavigationCancel) {
+         return (
+-            event.code !== NavigationCancellationCode.Redirect &&
+-            event.code !== NavigationCancellationCode.SupersededByNewNavigation
++            event.code !== NavigationCancellationCode.Redirect
+         );
+     }
+     return (

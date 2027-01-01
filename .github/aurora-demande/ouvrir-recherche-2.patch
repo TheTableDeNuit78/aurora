@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/phone-search-ahead.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/phone-search-ahead.ts
+index 6cbf54506..845a94814 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/phone-search-ahead.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/phone-search-ahead.ts
+@@ -81,7 +81,6 @@ export function phoneSearchAhead(shell: {
+             const word = typed();
+             end();
+             // Another page may have come instead.
+-            if (word && shell.isOpen()) shell.type(word);
+         });
+     return {
+         ahead: ahead.asReadonly(),

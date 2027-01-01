@@ -510,54 +510,6 @@ async function collerAussitot(page: Page, titre: string): Promise<Resultat> {
 }
 
 /**
- * La Recherche ouverte : un titre et ses neuf copies numérotées, puis le chiffre de l'une d'elles, jusqu'à la réponse qui change
- * (5-TEL-TAPER-RECHERCHE-ATTENTE-F5). Le titre n'a pas ce chiffre : sa réponse change toujours.
- */
-async function taperUneLettre(page: Page, titre: string): Promise<Resultat> {
-    return page.evaluate(async (titre) => {
-        const champ = document.querySelector<HTMLInputElement>(
-            '#workspace-shell-search-input'
-        );
-        if (!champ) return { erreur: 'le champ n’est plus là' };
-        const image = () =>
-            new Promise((dessinee) => requestAnimationFrame(dessinee));
-        const reponse = () =>
-            [
-                ...document.querySelectorAll(
-                    '[data-test-id="search-phone-count"]'
-                ),
-            ]
-                .map((e) => e.textContent)
-                .join(' ');
-        const taper = (mot: string) => {
-            champ.value = mot;
-            champ.dispatchEvent(new Event('input', { bubbles: true }));
-        };
-        taper(`${titre} `);
-        // Hors du temps : la réponse du titre, dessinée, puis rien de neuf pendant 1,5 s.
-        let avant = reponse();
-        let depuis = performance.now();
-        while (performance.now() - depuis < 1500) {
-            await image();
-            const neuve = reponse();
-            if (neuve === avant) continue;
-            avant = neuve;
-            depuis = performance.now();
-        }
-        if (!avant) return { erreur: 'le titre n’a rien trouvé' };
-        const debut = performance.now();
-        taper(`${titre} 3`);
-        while (performance.now() - debut < 20_000) {
-            await image();
-            const neuve = reponse();
-            if (neuve && neuve !== avant)
-                return { contenu: Math.round(performance.now() - debut) };
-        }
-        return { erreur: `la réponse n’a pas changé : ${avant}` };
-    }, titre);
-}
-
-/**
  * Un vrai doigt (CDP) : quatre glissés de 600 px en 250 ms, au milieu de la page, entre la barre du haut et celle du bas ; huit pour
  * remonter. Point par point : `Input.synthesizeScrollGesture` ne fait rien descendre sur GitHub. Le doigt s'arrête avant de se lever : la
  * page ne court pas sur sa lancée.
@@ -888,21 +840,6 @@ for (let n = 1; n <= PASSAGES; n++) {
                     await collerAussitot(
                         page,
                         films[films.length - 1].name
-                    ).catch((x) => ({ erreur: phrase(x) }))
-                );
-                const lettre = {
-                    geste: 'recherche-taper-une-lettre',
-                    ligne: 11,
-                };
-                await c.noter(
-                    page,
-                    lettre.geste,
-                    lettre.ligne,
-                    tour,
-                    await taperUneLettre(
-                        page,
-                        films.find(({ name }) => !name.includes('3'))?.name ??
-                            ''
                     ).catch((x) => ({ erreur: phrase(x) }))
                 );
             }

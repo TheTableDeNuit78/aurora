@@ -1,0 +1,16 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/phone-search-ahead.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/phone-search-ahead.ts
+index 6cbf54506..30cd26e8b 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/phone-search-ahead.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/phone-search-ahead.ts
+@@ -101,10 +101,7 @@ export function phoneSearchAhead(shell: {
+                 return;
+             }
+             ahead.set(true);
+-            callOff = onceDrawn(view, () => {
+-                callOff = null;
+-                shell.ask();
+-            });
++            shell.ask();
+         },
+         type: (value) => typed.set(value),
+     };
