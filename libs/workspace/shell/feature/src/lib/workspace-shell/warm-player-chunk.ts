@@ -153,9 +153,8 @@ type XtreamFeature = typeof import('@iptvnator/portal/xtream/feature');
  * Then the code of the bar's other pages, which the first click on each read
  * from the disk (5-PAGES-CODE-AU-REPOS-F3): `loadBarPages`, itself loaded
  * then, takes them one by one. Then their grid, drawn once (`drawGridAhead`),
- * the player, once too (`drawPlayerAhead`), the titles of « Nouveautés »
- * (`keepNewTitlesReady`), and a phone's « Catégories à afficher »
- * (`drawCategoriesAhead`).
+ * the player, once too (`drawPlayerAhead`), and the titles of « Nouveautés »
+ * (`keepNewTitlesReady`).
  */
 export function warmBarPages(
     router: Pick<Router, 'config' | 'events' | 'navigated'>,
@@ -164,7 +163,6 @@ export function warmBarPages(
         Pick<
             XtreamFeature,
             | 'barPageLoaders'
-            | 'drawCategoriesAhead'
             | 'drawGridAhead'
             | 'drawPlayerAhead'
             | 'keepNewTitlesReady'
@@ -176,7 +174,6 @@ export function warmBarPages(
     const load = async () => {
         const {
             barPageLoaders,
-            drawCategoriesAhead,
             drawGridAhead,
             drawPlayerAhead,
             keepNewTitlesReady,
@@ -186,7 +183,6 @@ export function warmBarPages(
         await drawGridAhead(injector);
         await drawPlayerAhead(injector);
         keepNewTitlesReady(injector);
-        await drawCategoriesAhead(injector);
     };
     warmPlayerChunk(router, load, schedule);
 }
