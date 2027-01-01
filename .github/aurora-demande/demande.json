@@ -1,5 +1,5 @@
 {
- "source": "0a1923a6f9ce34cdb10c31609d2a249cb1366665",
+ "source": "4e784e23c794e03af09567381bed81fb62264abe",
  "lots": [
   "commit",
   "fausses.cjs",
@@ -9,13 +9,19 @@
  "copie": null,
  "verts": [
   {
+   "e2e": "apps/web-e2e/src/aurora-telephone-accueil.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": []
+  },
+  {
    "e2e": "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "images": []
   },
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
+   "e2e": "apps/web-e2e/src/aurora-telephone-voile.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "images": []
@@ -24,72 +30,64 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-return-focus.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
+   "libs/ui/components/src/lib/content-hero/poster-twins.service.spec.ts",
+   "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts"
   ],
   "fausses": [
    {
-    "id": "retour-lache-le-focus-1",
+    "id": "accueil-deux-riens-1",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
+     "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts"
     ],
-    "tombe": "on a phone, « Retour » lets go of the focus before the new page is in",
-    "dit": "l'aide n'est plus branchée : l'app d'avant"
+    "tombe": "asks nothing of a scroller that never left its top, and brings back one that did meanwhile",
+    "dit": "remis en haut à chaque visite : l'app d'avant"
    },
    {
-    "id": "retour-lache-le-focus-2",
+    "id": "accueil-deux-riens-2",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
+     "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts"
     ],
-    "tombe": "on a phone, « Retour » lets go of the focus before the new page is in",
-    "dit": "lâché à la fin de la navigation, la page neuve déjà là"
+    "tombe": "asks nothing of a scroller that never left its top, and brings back one that did meanwhile",
+    "dit": "un doigt qui défile pendant le changement de page est oublié"
    },
    {
-    "id": "retour-lache-le-focus-3",
+    "id": "accueil-deux-riens-3",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
+     "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts"
     ],
-    "tombe": "on the PC, « Retour » keeps the focus",
-    "dit": "au PC aussi, le clavier perd sa place"
+    "tombe": "opens home at the top on a new visit, wherever another page left the scroller",
+    "dit": "parti d'en bas, l'Accueil s'ouvre en bas"
    },
    {
-    "id": "retour-lache-le-focus-4",
+    "id": "accueil-deux-riens-4",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
+     "libs/ui/components/src/lib/content-hero/poster-twins.service.spec.ts"
     ],
-    "tombe": "on a phone, what is not « Retour » keeps the focus",
-    "dit": "tout ce qui a le focus le perd, un champ et son clavier compris"
+    "tombe": "takes an address apart once, however often its card is drawn, and keeps so many",
+    "dit": "chaque adresse redécoupée à chaque dessin : l'app d'avant"
    },
    {
-    "id": "retour-lache-le-focus-5",
+    "id": "accueil-deux-riens-5",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
+     "libs/ui/components/src/lib/content-hero/poster-twins.service.spec.ts"
     ],
-    "tombe": "on a phone, « Retour » keeps the focus on its way to a sheet, where it stays in the bar",
-    "dit": "lâché aussi vers une fiche : elle prend le focus à sa naissance (d'un acteur vers son film)"
+    "tombe": "takes an address apart once, however often its card is drawn, and keeps so many",
+    "dit": "les adresses gardées sans limite"
    },
    {
-    "id": "retour-lache-le-focus-6",
+    "id": "accueil-deux-riens-6",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
+     "libs/ui/components/src/lib/content-hero/poster-twins.service.spec.ts"
     ],
-    "tombe": "on a phone, « Retour » keeps the focus on its way to Favoris, where it stays in the bar",
-    "dit": "lâché aussi vers Favoris, où le bouton reste"
-   },
-   {
-    "id": "retour-lache-le-focus-7",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
-    ],
-    "tombe": "on a phone, « Retour » keeps the focus under a page that holds the user back",
-    "dit": "lâché même quand la page retient (« Enregistrer ? »)"
+    "tombe": "puts the twin first at the 3rd broken poster of a site",
+    "dit": "un site mort ne passe plus derrière sa jumelle"
    }
   ],
   "formes": [
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-return-focus.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/back-focus.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts"
+   "libs/ui/components/src/lib/content-hero/poster-twins.service.spec.ts",
+   "libs/ui/components/src/lib/content-hero/poster-twins.service.ts",
+   "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts",
+   "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.ts"
   ]
  }
 }

@@ -37,7 +37,6 @@ import { WorkspaceShellOfflineBannerComponent } from './components/workspace-she
 import { WorkspacePageRescueComponent } from './components/workspace-page-rescue/workspace-page-rescue.component';
 import { LayoutSlideDirective } from './layout-slide.directive';
 import { WorkspaceBarService } from './services/workspace-bar.service';
-import { letBackGoFirst } from './services/helpers/back-focus';
 import { touchPhone } from './services/helpers/touch-phone';
 import { watchPhonePageScroll } from './services/helpers/phone-page-scroll';
 import { markScrollingBoxes } from './services/helpers/scrolling-boxes';
@@ -273,8 +272,6 @@ export class WorkspaceShellComponent {
             inject(STARTUP_INTRO_FINISHED, { optional: true }),
             inject(NgZone)
         );
-
-        letBackGoFirst(router, inject(DOCUMENT), this.phone);
 
         // A route swap lands in one task (workspace-route-swap.e2e.ts): the
         // router puts the new page in at once, but this shell's own layout —

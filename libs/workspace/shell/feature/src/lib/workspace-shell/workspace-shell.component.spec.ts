@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { filter } from 'rxjs';
-import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { NavigationEnd, Router } from '@angular/router';
 import {
@@ -864,101 +863,6 @@ describe('WorkspaceShellComponent', () => {
 
         expect(classes).toContain('content-under-bar');
         expect(classes).not.toContain('catalog-showcase');
-    });
-
-    // 5-TEL-RETOUR-DE-FICHE-LENT-F5: to drop a button that holds the focus, a
-    // browser first styles the whole page. « Retour » leaves the bar with the
-    // new page in, not styled yet: a phone styled that page twice.
-    it.each([
-        {
-            what: 'on a phone, « Retour » lets go of the focus before the new page is in',
-            phone: true,
-            held: 'header-back',
-            to: '/workspace/xtreams/p1/vod/7',
-            kept: false,
-        },
-        {
-            what: 'on the PC, « Retour » keeps the focus',
-            phone: false,
-            held: 'header-back',
-            to: '/workspace/xtreams/p1/vod/7',
-            kept: true,
-        },
-        {
-            what: 'on a phone, what is not « Retour » keeps the focus',
-            phone: true,
-            held: 'header-phone-action',
-            to: '/workspace/xtreams/p1/vod/7',
-            kept: true,
-        },
-        {
-            what: 'on a phone, « Retour » keeps the focus on its way to a sheet, where it stays in the bar',
-            phone: true,
-            held: 'header-back',
-            to: '/workspace/xtreams/p1/vod/7/42',
-            kept: true,
-        },
-        {
-            what: 'on a phone, « Retour » keeps the focus on its way to Favoris, where it stays in the bar',
-            phone: true,
-            held: 'header-back',
-            to: '/workspace/global-favorites',
-            kept: true,
-        },
-        {
-            what: 'on a phone, « Retour » keeps the focus under a page that holds the user back',
-            phone: true,
-            held: 'header-back',
-            to: '/workspace/dashboard',
-            refused: true,
-            kept: true,
-        },
-    ])('$what', async ({ phone, held, to, refused, kept }) => {
-        const saved = window.matchMedia;
-        const define = (value: unknown) =>
-            Object.defineProperty(window, 'matchMedia', {
-                configurable: true,
-                writable: true,
-                value,
-            });
-        define(() => ({
-            matches: phone,
-            addEventListener: () => undefined,
-            removeEventListener: () => undefined,
-        }));
-        const atBirth: (Element | null)[] = [];
-        @Component({ template: '' })
-        class NewPageComponent {
-            constructor() {
-                atBirth.push(document.activeElement);
-            }
-        }
-        const button = document.createElement('button');
-        button.className = held;
-        try {
-            const fixture = await renderShell(new MockWorkspaceShellFacade());
-            fixture.nativeElement
-                .querySelector('app-workspace-shell-header')
-                .append(button);
-            const router = TestBed.inject(Router);
-            router.resetConfig([
-                {
-                    path: '**',
-                    component: NewPageComponent,
-                    canActivate: [() => !refused],
-                },
-            ]);
-            button.focus();
-            expect(document.activeElement).toBe(button);
-
-            await router.navigateByUrl(to);
-            expect(atBirth).toHaveLength(refused ? 0 : 1);
-            const holder = atBirth[0] ?? document.activeElement;
-            expect(holder === button).toBe(kept);
-        } finally {
-            button.remove();
-            define(saved);
-        }
     });
 
     it('renders the xtream import overlay child only when the facade flag is true', async () => {

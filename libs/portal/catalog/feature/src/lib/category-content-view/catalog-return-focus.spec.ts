@@ -52,14 +52,6 @@ describe('Catalog return focus', () => {
         focus.recordReturnTrigger();
         focus.restore();
         expect(document.activeElement).toBe(card);
-
-        // A phone's Back has let go of it before the list is there.
-        focus.capture();
-        back.focus();
-        back.blur();
-        focus.recordReturnTrigger();
-        focus.restore();
-        expect(document.activeElement).toBe(card);
     });
 
     it('preserves a control focused after the Back return began loading', () => {
