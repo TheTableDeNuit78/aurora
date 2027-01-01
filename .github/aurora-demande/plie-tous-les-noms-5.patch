@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
+index 077a6ee1c..7eaf7d8db 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
+@@ -181,7 +181,7 @@ async function linesHolding(
+     rows: readonly TitledRow[]
+ ): Promise<readonly (string | undefined)[]> {
+     const { lines, done } = foldedListOf(rows);
+-    if (!requestIdle() || done === rows.length) return foldList(rows);
++    if (!requestIdle() || done >= 0) return foldList(rows);
+     let sliceEnd = performance.now() + SEARCH_SLICE_MS;
+     for (let at = 0; at < rows.length; at += 1) {
+         if (at % TITLES_AT_ONCE === 0 && performance.now() >= sliceEnd) {

@@ -1,416 +1,372 @@
-diff --git a/apps/web-e2e/src/aurora-telephone-gestes-vitesse.e2e.ts b/apps/web-e2e/src/aurora-telephone-gestes-vitesse.e2e.ts
-index 8c71c28b7..1dc3d3f43 100644
---- a/apps/web-e2e/src/aurora-telephone-gestes-vitesse.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-gestes-vitesse.e2e.ts
-@@ -10,7 +10,7 @@ import {
-     addStalkerPortal,
-     interceptStalkerRequests,
- } from './stalker-portal.fixture';
--import { filmsGardes, importFini } from './telephone-import.fixture';
-+import { importFini } from './telephone-import.fixture';
- import {
-     addXtreamPortal,
-     interceptXtreamRequests,
-@@ -42,8 +42,8 @@ type Etape =
-     | { pret: string }
-     | { defile: string; ligne: number; vers: 'bas' | 'haut' };
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts
+index e3bca296b..1216e01fb 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts
+@@ -86,13 +86,6 @@ describe('searchTitles', () => {
+             const found = namesOf(await searchTitles(list, term));
+             expect([term, found]).toEqual([term, titles]);
+         }
+-        // The same from titles not folded yet, the page never idle.
+-        Object.assign(globalThis, { requestIdleCallback: jest.fn() });
+-        const unfolded = [...list];
+-        for (const [term, titles] of terms) {
+-            const found = namesOf(await searchTitles(unfolded, term));
+-            expect([term, found]).toEqual([term, titles]);
+-        }
+     });
  
--const SONDE = join(__dirname, '../../../tools/aurora-speed');
--const SORTIE = join(__dirname, '../dist/geste-rouverte');
-+const SONDE = process.env['SONDE_DOSSIER'] ?? '';
-+const SORTIE = process.env['SONDE_SORTIE'] ?? '';
- const PASSAGES =
-     SONDE && SORTIE ? Number(process.env['SONDE_PASSAGES'] ?? 1) : 0;
- /** Le processeur ralenti autant de fois ; 1 : tel quel. */
-@@ -272,11 +272,8 @@ const phrase = (e: unknown) =>
-         .split('\n')[0]
-         .slice(0, 200);
+     it('loses nothing the rule of before found, the term as one block', async () => {
+@@ -114,21 +107,10 @@ describe('searchTitles', () => {
+                 name += oneOf(signs) + oneOf(words);
+             return name;
+         });
+-        // « é » in two characters, « Σ » at the end of a word.
+-        names.push('FR - Ame\u0301lie Nothomb', 'L’ΟΔΥΣΣΕΑΣ ΟΔΥΣ');
+         const list = named(names);
+-        const unfolded = named(names);
+         // A slow phone: the list takes more than one slice to fold.
+         let clock = 0;
+-        const slow = jest
+-            .spyOn(performance, 'now')
+-            .mockImplementation(() => (clock += 50));
+-        await searchTitles(list, names[0]);
+-        // The page is never idle, its list never folded ahead.
+-        Object.assign(globalThis, { requestIdleCallback: jest.fn() });
+-        const first = await searchTitles(unfolded, names[0]);
+-        expect(namesOf(first)).toContain(names[0]);
+-        slow.mockRestore();
++        jest.spyOn(performance, 'now').mockImplementation(() => (clock += 50));
+ 
+         let met = 0;
+         let twoForms = 0;
+@@ -139,17 +121,13 @@ describe('searchTitles', () => {
+             const term = name.slice(from, from + 3 + draw(14));
+             if (term.replace(/[^\p{L}\p{N}]/gu, '').length < 3) continue;
+             const matches = createSearchTitleMatcher(term);
+-            const answer = namesOf(await searchTitles(list, term));
+-            const found = new Set(answer);
++            const found = new Set(namesOf(await searchTitles(list, term)));
+             const lost = names.filter(
+                 (title) => matches(title) && !found.has(title)
+             );
+             if (lost.length > 0) {
+                 expect({ term, lost }).toEqual({ term, lost: [] });
+             }
+-            // The same answer, in the same order, from titles not folded yet.
+-            const later = namesOf(await searchTitles(unfolded, term));
+-            expect([term, later]).toEqual([term, answer]);
+             met += 1;
+             const { spaced, glued } = searchTextForms(term);
+             twoForms += spaced !== glued ? 1 : 0;
+@@ -199,18 +177,8 @@ describe('searchTitles', () => {
+         prepareTitles(list);
+         const second = [...list];
+         followTitles(list, second);
+-        // 5-TEL-1RE-RECHERCHE-PLIE-TOUS-LES-NOMS-F7: searched by then, it
+-        // gives its answer without being folded; its turn still comes.
+-        const folds = jest.spyOn(String.prototype, 'trim');
+-        expect(namesOf(await searchTitles(second, '499'))).toEqual([
+-            'Film 499',
+-        ]);
+-        expect(folds.mock.calls.length).toBeLessThan(20);
+-        folds.mockRestore();
+-        // The one it folded stays so: the last is not read again.
+-        reads = 1;
+         run(0);
+-        expect(reads).toBe(201);
++        expect(reads).toBe(200);
+ 
+         // Begun: the other goes on from there.
+         const third = [...second];
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
+index 077a6ee1c..334b1ff5a 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
+@@ -4,7 +4,6 @@ import {
+     titleLanguageLabel,
+ } from '@iptvnator/shared/interfaces';
+ import {
+-    foldTitleLetters,
+     normalizeGluedSearchText,
+     normalizeSearchMatchText,
+     scoreFoldedTitle,
+@@ -34,18 +33,10 @@ export type TitledRow = Pick<
+  * The lists are replaced, never changed in place: a new one folds anew,
+  * unless it holds the same titles (`followTitles`).
+  */
+-interface FoldedList {
+-    /** Row for row; undefined, a title nothing has folded yet. */
+-    readonly lines: (string | undefined)[];
+-    /** The rows folded for good, from the first on. */
+-    done: number;
+-}
+-const foldedLists = new WeakMap<readonly TitledRow[], FoldedList>();
++const foldedLists = new WeakMap<readonly TitledRow[], string[]>();
+ 
+ /** A joiner inside a word; « FR - Up » has none, as most titles. */
+ const INNER_JOINER_REGEXP = /[^\s]['’‘ʼ`´\-‐‑][^\s]/;
+-const EACH_JOINER_REGEXP = /['’‘ʼ`´\-‐‑]/g;
+-const BEYOND_ASCII_REGEXP = /[^ -~]/;
+ const TITLES_AT_ONCE = 200;
+ /** What a search waiting for its titles folds between two frames. */
+ const SEARCH_SLICE_MS = 40;
+@@ -71,26 +62,21 @@ function foldTitle(title: string): string {
+     return glued === text ? text : `${text}\n${glued}`;
+ }
+ 
+-function foldedListOf(rows: readonly TitledRow[]): FoldedList {
+-    let list = foldedLists.get(rows);
+-    if (!list) {
+-        list = { lines: new Array<string | undefined>(rows.length), done: 0 };
+-        foldedLists.set(rows, list);
+-    }
+-    return list;
+-}
+-
+ /** Folds what is left of a list while `mayGoOn`; true once all of it is. */
+ function foldSome(rows: readonly TitledRow[], mayGoOn: () => boolean): boolean {
+-    const list = foldedListOf(rows);
+-    while (list.done < rows.length) {
+-        const end = Math.min(list.done + TITLES_AT_ONCE, rows.length);
+-        for (; list.done < end; list.done += 1) {
+-            list.lines[list.done] ??= foldTitle(titleOf(rows[list.done]));
++    let folded = foldedLists.get(rows);
++    if (!folded) {
++        folded = [];
++        foldedLists.set(rows, folded);
++    }
++    while (folded.length < rows.length) {
++        const from = folded.length;
++        for (const row of rows.slice(from, from + TITLES_AT_ONCE)) {
++            folded.push(foldTitle(titleOf(row)));
+         }
+         if (!mayGoOn()) break;
+     }
+-    return list.done >= rows.length;
++    return folded.length >= rows.length;
+ }
+ 
+ /** The folded titles of a list, `sliceMs` of folding at a time. */
+@@ -101,7 +87,7 @@ export async function foldList(
+     for (;;) {
+         const sliceEnd = performance.now() + sliceMs;
+         if (foldSome(rows, () => performance.now() < sliceEnd)) {
+-            return foldedListOf(rows).lines as string[];
++            return foldedLists.get(rows) ?? [];
+         }
+         await nextTask();
+     }
+@@ -142,7 +128,7 @@ function scheduleFolding(): void {
+  */
+ export function prepareTitles(rows: readonly TitledRow[] | undefined): void {
+     if (!rows?.length || !requestIdle() || waiting.includes(rows)) return;
+-    if (foldedLists.get(rows)?.done === rows.length) return;
++    if (foldedLists.get(rows)?.length === rows.length) return;
+     waiting.push(rows);
+     scheduleFolding();
+ }
+@@ -158,45 +144,6 @@ export function followTitles(
+     if (place >= 0) waiting[place] = to;
+ }
  
 -/**
-- * Le faux fournisseur rendu comme le sien : autant de catégories, les titres répartis dedans, un résumé long. Après interceptXtreamRequests.
-- * `fois` : chaque titre autant de fois, sous un autre numéro et un autre nom.
+- * Whether a title, folded, may hold this folded word in either of its forms;
+- * never false for one that does. Most titles are only lower-cased.
 - */
--async function commeSonCompte(page: Page, fois = 1): Promise<void> {
-+/** Le faux fournisseur rendu comme le sien : autant de catégories, les titres répartis dedans, un résumé long. Après interceptXtreamRequests. */
-+async function commeSonCompte(page: Page): Promise<void> {
-     await page.route('**/localhost:3000/xtream**', async (route) => {
-         const demande = new URL(route.request().url());
-         const action = demande.searchParams.get('action') ?? '';
-@@ -309,19 +306,7 @@ async function commeSonCompte(page: Page, fois = 1): Promise<void> {
-             }));
-         } else {
-             const voulue = demande.searchParams.get('category_id');
--            const titres = corps.payload as Array<Record<string, unknown>>;
--            const numero = sorte === 'series' ? 'series_id' : 'stream_id';
--            const tous = Array.from({ length: fois }, (_, tour) =>
--                tour
--                    ? titres.map((titre) => ({
--                          ...titre,
--                          [numero]: Number(titre[numero]) + tour * 10_000_000,
--                          name: `${titre['name']} ${tour + 1}`,
--                      }))
--                    : titres
--            );
--            corps.payload = ([] as typeof titres)
--                .concat(...tous)
-+            corps.payload = (corps.payload as Array<Record<string, unknown>>)
-                 .map((titre, i) => ({
-                     ...titre,
-                     category_id: String(premier + (i % combien)),
-@@ -531,10 +516,8 @@ async function unDefilement(
- /** Les tests d'un même passage : chacun écrit ses lignes, et tombe à la fin s'il lui en manque une. */
- function carnet(n: number, mode: string) {
-     const rates: string[] = [];
--    const temps: string[] = [];
-     return {
-         rates,
--        temps,
-         async noter(
-             page: Page,
-             geste: string,
-@@ -543,9 +526,6 @@ function carnet(n: number, mode: string) {
-             r: Resultat
-         ): Promise<void> {
-             const { ecran: _nom, ...reste } = r;
--            temps.push(
--                `${geste} ${tour} : ${r.erreur ?? r.contenu ?? r['boucle']} ms`
--            );
-             appendFileSync(
-                 join(SORTIE, 'brut.ndjson'),
-                 JSON.stringify({
-@@ -665,7 +645,6 @@ async function fauxPc(
- 
- const DEPART = 'sonde-telephone-depart';
- 
--test.describe.configure({ retries: 0 });
- test.use({
-     serviceWorkers: 'block',
-     testIdAttribute: 'data-test-id',
-@@ -691,9 +670,6 @@ test.beforeEach(async ({ page }) => {
- if (!PASSAGES)
-     test.skip('a measure: tools/aurora-speed/telephone-gestes.sh', () =>
-         undefined);
--const seul = (titre: string, corps: Parameters<typeof test>[2]) => {
--    if (titre.includes('l’app du téléphone rouverte')) test(titre, corps);
--};
- for (let n = 1; n <= PASSAGES; n++) {
-     for (const mode of ['normal', 'reduit'] as const) {
-         const media = async (page: Page) =>
-@@ -701,7 +677,7 @@ for (let n = 1; n <= PASSAGES; n++) {
-                 reducedMotion: mode === 'reduit' ? 'reduce' : 'no-preference',
-             });
- 
--        seul(`${n} ${mode} : un compte comme le sien — les catégories, défiler, le résumé`, async ({
-+        test(`${n} ${mode} : un compte comme le sien — les catégories, défiler, le résumé`, async ({
-             page,
-             request,
-         }) => {
-@@ -748,65 +724,7 @@ for (let n = 1; n <= PASSAGES; n++) {
-             expect(c.rates).toEqual([]);
-         });
- 
--        // 5-TEL-PREMIERS-FILMS-2-A-7-S-F7 : l'app du téléphone, que son petit serveur dit par `AuroraPhone`, garde ses listes et les relit
--        // à sa réouverture. Dix fois les titres du faux compte : ce temps est celui des listes relues, pas de la page.
--        seul(`${n} ${mode} : l’app du téléphone rouverte, Films la 1re fois`, async ({
--            page,
--            request,
--        }) => {
--            test.setTimeout(420_000);
--            const c = carnet(n, mode);
--            await media(page);
--            await request.post(
--                `${MOCK_SERVER}/reset?username=${COMPTE.username}&password=${COMPTE.password}`
--            );
--            await page.addInitScript(() => {
--                Object.assign(window, {
--                    AuroraPhone: { tell: () => undefined },
--                });
--            });
--            await page.goto('/');
--            await interceptXtreamRequests(page);
--            await commeSonCompte(page, 10);
--            await addXtreamPortal(page, COMPTE);
--            await importFini(page);
--            for (const liste of ['movie', 'series', 'live'] as const)
--                await expect
--                    .poll(() => filmsGardes(page, liste), { timeout: 60_000 })
--                    .toBe(1);
--            await semerAccueil(page, request);
--            await enFrancais(page);
--            await page.locator(T('bottom-tab-home')).tap();
--            await expect(page.locator('.rails-page')).toBeVisible();
--            const avant = await ralentir(page);
--            for (const tour of [1, 2]) {
--                // L'app rouverte sur son Accueil, au repos : rien n'est encore relu.
--                await page.goto('/');
--                await expect(page.locator('.rails-page')).toBeVisible({
--                    timeout: 60_000,
--                });
--                await pause(5000);
--                const geste: Geste = {
--                    geste: 'films-ouvrir-app-rouverte',
--                    ligne: 11,
--                    sur: T('bottom-tab-movies'),
--                    vu: 'app-grid-list mat-card',
--                };
--                await c.noter(
--                    page,
--                    geste.geste,
--                    geste.ligne,
--                    tour,
--                    await unGeste(page, geste).catch((x) => ({
--                        erreur: phrase(x),
--                    }))
--                );
--            }
--            await freinTient(page, avant, c, 'app-rouverte');
--            expect(c.temps.join(' | ')).toBe('SES TEMPS');
--        });
--
--        seul(`${n} ${mode} : le tiroir d’un portail`, async ({ page }) => {
-+        test(`${n} ${mode} : le tiroir d’un portail`, async ({ page }) => {
-             test.setTimeout(180_000);
-             const c = carnet(n, mode);
-             await media(page);
-@@ -830,7 +748,7 @@ for (let n = 1; n <= PASSAGES; n++) {
-             expect(c.rates).toEqual([]);
-         });
- 
--        seul(`${n} ${mode} : se relier au PC`, async ({ page }) => {
-+        test(`${n} ${mode} : se relier au PC`, async ({ page }) => {
-             test.setTimeout(180_000);
-             const c = carnet(n, mode);
-             await media(page);
-@@ -913,7 +831,7 @@ for (let n = 1; n <= PASSAGES; n++) {
-         });
- 
-         // Un PC sans aucune source : chaque source de plus ajouterait sa demande au réseau, pas mesurée ici.
--        seul(`${n} ${mode} : copier entre appareils`, async ({ page }) => {
-+        test(`${n} ${mode} : copier entre appareils`, async ({ page }) => {
-             test.setTimeout(300_000);
-             const c = carnet(n, mode);
-             await media(page);
-diff --git a/apps/web-e2e/src/telephone-import.fixture.ts b/apps/web-e2e/src/telephone-import.fixture.ts
-index e0c99bc80..fbe5dcfe3 100644
---- a/apps/web-e2e/src/telephone-import.fixture.ts
-+++ b/apps/web-e2e/src/telephone-import.fixture.ts
-@@ -81,12 +81,9 @@ export async function importRetenu(page: Page): Promise<{
-     };
- }
- 
--/** De combien de comptes les films (ou une autre liste) sont gardés dans ce téléphone (3.39). */
--export async function filmsGardes(
--    page: Page,
--    liste: 'movie' | 'series' | 'live' = 'movie'
--): Promise<number> {
--    return page.evaluate(async (liste) => {
-+/** De combien de comptes les films sont gardés dans ce téléphone (3.39). */
-+export async function filmsGardes(page: Page): Promise<number> {
-+    return page.evaluate(async () => {
-         // Jamais ouverte avant l'app : elle la créerait vide à sa place.
-         const bases = await indexedDB.databases();
-         if (!bases.some((base) => base.name === 'aurora-catalog')) return 0;
-@@ -104,15 +101,15 @@ export async function filmsGardes(
-                     base.close();
-                     // Les derniers ajoutés et ceux de « Nouveautés » ont leur
-                     // clé : « …:recent:movie », « …:new:movie ».
--                    const tete = new RegExp(
--                        `^provider:.+(?<!:(?:recent|new)):${liste}$`
--                    );
-                     resolve(
--                        cles.result.filter((cle) => tete.test(String(cle)))
--                            .length
-+                        cles.result.filter((cle) =>
-+                            /^provider:.+(?<!:(?:recent|new)):movie$/.test(
-+                                String(cle)
-+                            )
-+                        ).length
-                     );
-                 };
-             };
-         });
--    }, liste);
-+    });
- }
-diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts
-index 7dd100c77..47fe3445f 100644
---- a/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts
-@@ -228,8 +228,6 @@ class MockXtreamStore {
-     readonly isLoadingContent = signal(false);
-     readonly isLoadingCategories = signal(false);
-     readonly isImporting = signal(false);
--    readonly isContentInitialized = signal(true);
--    readonly isContentBlocked = signal(false);
-     readonly hiddenTitleKeys = signal(hiddenTitleKeysOf([]));
- 
-     setSearchTerm = jest.fn((term: string) => this.searchTerm.set(term));
-@@ -269,7 +267,6 @@ const RESULTS = [
- describe('SearchResultsComponent on a phone held upright', () => {
-     const kept = Object.getOwnPropertyDescriptor(globalThis, 'matchMedia');
-     let phone = true;
--    let database = true;
-     let fixture: ComponentFixture<SearchResultsComponent>;
-     let store: MockXtreamStore;
- 
-@@ -301,7 +298,7 @@ describe('SearchResultsComponent on a phone held upright', () => {
-                 },
-                 {
-                     provide: RuntimeCapabilitiesService,
--                    useValue: { supportsXtreamSqliteDataSource: database },
-+                    useValue: { supportsXtreamSqliteDataSource: true },
-                 },
-                 {
-                     provide: SettingsStore,
-@@ -337,7 +334,6 @@ describe('SearchResultsComponent on a phone held upright', () => {
- 
-     beforeEach(() => {
-         phone = true;
--        database = true;
-         // Answers the phone's question only.
-         Object.defineProperty(globalThis, 'matchMedia', {
-             configurable: true,
-@@ -402,10 +398,7 @@ describe('SearchResultsComponent on a phone held upright', () => {
- 
-     // 3R-ECRANS-IPTVNATOR (B6): the card that covered the search while the
-     // saved catalog was read is gone, the page must not answer too early.
--    // DEFAUT-TELEPHONE-RECHERCHE-AUCUN-RESULTAT-TROP-TOT-F7: the phone has no
--    // database, its lists are read again after each opening.
-     it('waits, never "no result", while the catalog it reads is loading', () => {
--        database = false;
-         render();
-         const layout = fixture.debugElement.query(
-             By.directive(SearchLayoutStubComponent)
-@@ -428,22 +421,6 @@ describe('SearchResultsComponent on a phone held upright', () => {
-         // Two letters (idea 117): the start of the search, not a wait.
-         store.searchTerm.set('al');
-         expect(show([], true)).toEqual([false, false]);
--
--        // The app opened again: the provider answers, then the categories,
--        // then the lists. Nothing is known before the last of them.
--        store.searchTerm.set('allen');
--        store.isContentInitialized.set(false);
--        expect(show([], false)).toEqual([true, true]);
--        expect(show(RESULTS, false)).toEqual([false, false]);
--        // A blocked account loads nothing more: no wait without an end.
--        store.isContentBlocked.set(true);
--        expect(show([], false)).toEqual([false, false]);
--        store.isContentBlocked.set(false);
--        store.isContentInitialized.set(true);
--        store.isLoadingCategories.set(true);
--        expect(show([], false)).toEqual([true, true]);
--        store.isLoadingCategories.set(false);
--        expect(show([], false)).toEqual([false, false]);
-     });
- 
-     it('opens a channel of its line as its card does', () => {
-@@ -520,11 +497,5 @@ describe('SearchResultsComponent on a phone held upright', () => {
-         ]);
-         expect(host.querySelectorAll('mat-checkbox').length).toBe(4);
-         expect(host.querySelector('.search-pills')).toBeNull();
--
--        // Its database answers without the lists: nothing to wait for.
--        store.isContentInitialized.set(false);
--        store.searchResults.set([]);
--        fixture.detectChanges();
--        expect(fixture.componentInstance.isWaitShown()).toBe(false);
-     });
- });
-diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts
-index d51eb571e..cbcad8dd2 100644
---- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts
-@@ -66,8 +66,6 @@ class MockXtreamStore {
-     readonly isLoadingContent = signal(false);
-     readonly isLoadingCategories = signal(false);
-     readonly isImporting = signal(false);
--    readonly isContentInitialized = signal(true);
--    readonly isContentBlocked = signal(false);
-     private readonly hidden = inject(XtreamHiddenTitlesService);
-     readonly hiddenTitleKeys = computed(() =>
-         hiddenTitleKeysOf(this.hidden.titles())
-@@ -652,20 +650,6 @@ describe('SearchResultsComponent in-portal search and catalog loading', () => {
-         TestBed.flushEffects();
- 
-         expect(searchedTerms(store)).toEqual(['matrix reloaded']);
--
--        // No database here, as on the phone: the provider asked first, then
--        // the lists. The search runs again once they are all there, never
--        // before (DEFAUT-TELEPHONE-RECHERCHE-AUCUN-RESULTAT-TROP-TOT-F7).
--        store.isContentInitialized.set(false);
--        TestBed.flushEffects();
--        store.isLoadingContent.set(true);
--        TestBed.flushEffects();
--        store.isLoadingContent.set(false);
--        TestBed.flushEffects();
--        expect(searchedTerms(store)).toHaveLength(1);
--        store.isContentInitialized.set(true);
--        TestBed.flushEffects();
--        expect(searchedTerms(store)).toHaveLength(2);
-     });
- 
-     it('searches once when the catalog is already loaded', () => {
-diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
-index b1e200939..9db66da35 100644
---- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
-+++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
-@@ -170,26 +170,12 @@ export class SearchResultsComponent implements AfterViewInit {
-      */
-     readonly minNotFoundLength = 3;
- 
--    /**
--     * Without a database (the phone), the search reads the lists held in
--     * memory: until they are all there, what it did not find proves nothing.
--     * True before the load says it loads: the provider is asked first. A
--     * blocked account loads nothing more, and its page says why.
--     */
--    private readonly listsStillCome = computed(
--        () =>
--            !this.runtime.supportsXtreamSqliteDataSource &&
--            !this.xtreamStore.isContentInitialized() &&
--            !this.xtreamStore.isContentBlocked()
+-function mayHold(title: string, word: string): boolean {
+-    if (title.toLowerCase().includes(word)) return true;
+-    return (
+-        (BEYOND_ASCII_REGEXP.test(title) || INNER_JOINER_REGEXP.test(title)) &&
+-        foldTitleLetters(title.replace(EACH_JOINER_REGEXP, '')).includes(word)
 -    );
+-}
 -
-     /** Nothing of the portal's catalog is loading or importing any more. */
-     private readonly isCatalogReady = computed(
-         () =>
-             !this.xtreamStore.isLoadingContent() &&
-             !this.xtreamStore.isLoadingCategories() &&
--            !this.xtreamStore.isImporting() &&
--            !this.listsStillCome()
-+            !this.xtreamStore.isImporting()
-     );
+-/**
+- * The folded titles of a list, for a search of these words. Of a list the
+- * idle page has yet to fold, only those that may hold one: the app just
+- * opened, the first search no longer waits for the whole catalog to fold
+- * (5-TEL-1RE-RECHERCHE-PLIE-TOUS-LES-NOMS-F7). What it folds stays folded.
+- */
+-async function linesHolding(
+-    words: readonly string[],
+-    rows: readonly TitledRow[]
+-): Promise<readonly (string | undefined)[]> {
+-    const { lines, done } = foldedListOf(rows);
+-    if (!requestIdle() || done === rows.length) return foldList(rows);
+-    let sliceEnd = performance.now() + SEARCH_SLICE_MS;
+-    for (let at = 0; at < rows.length; at += 1) {
+-        if (at % TITLES_AT_ONCE === 0 && performance.now() >= sliceEnd) {
+-            await nextTask();
+-            sliceEnd = performance.now() + SEARCH_SLICE_MS;
+-        }
+-        if (lines[at] !== undefined) continue;
+-        const title = titleOf(rows[at]);
+-        if (words.some((word) => mayHold(title, word))) {
+-            lines[at] = foldTitle(title);
+-        }
+-    }
+-    return lines;
+-}
+-
+ /** The term in one of its two forms, and what a title must hold to be judged. */
+ interface TypedForm {
+     readonly text: string;
+@@ -290,12 +237,7 @@ export async function searchTitles<T extends TitledRow>(
+     if (!typed.text) return [];
+     const typedGlued = typedForm(normalizeGluedSearchText(term));
+     const holdsAsTyped = createSearchTitleMatcher(term);
+-    const folded = await linesHolding(
+-        typed.longestWord === typedGlued.longestWord
+-            ? [typed.longestWord]
+-            : [typed.longestWord, typedGlued.longestWord],
+-        rows
+-    );
++    const folded = await foldList(rows);
  
-     /**
-@@ -385,10 +371,7 @@ export class SearchResultsComponent implements AfterViewInit {
-      */
-     private readonly waitsForCatalog = computed(
-         () =>
--            // Its categories first: on the phone, they come with the lists.
--            (this.xtreamStore.isLoadingContent() ||
--                this.xtreamStore.isLoadingCategories() ||
--                this.listsStillCome()) &&
-+            this.xtreamStore.isLoadingContent() &&
-             this.searchTerm().length >= this.minNotFoundLength &&
-             this.shownSearchResults().length === 0
-     );
-diff --git a/tools/aurora-speed/telephone-passages.cjs b/tools/aurora-speed/telephone-passages.cjs
-index 6a4ae0b62..2aec78274 100644
---- a/tools/aurora-speed/telephone-passages.cjs
-+++ b/tools/aurora-speed/telephone-passages.cjs
-@@ -21,7 +21,6 @@ const TWO_ROUNDS = [
-     'films-remonter',
-     'fiche-resume-deplier',
-     'fiche-resume-replier',
--    'films-ouvrir-app-rouverte',
-     'direct-categories-ouvrir',
-     'direct-categories-fermer',
-     'direct-defiler',
-@@ -46,7 +45,6 @@ const ONE_ROUND = [
-     'pc-connexion-dite',
-     'pc-relie',
-     'frein-compte',
--    'frein-app-rouverte',
-     'frein-tiroir',
-     'frein-pc',
-     'frein-copies',
+     const scoreOf = (line: string, row: T): number | null => {
+         const [text, glued = text] = line.split('\n');
+@@ -317,10 +259,7 @@ export async function searchTitles<T extends TitledRow>(
+     const found = new Map<number, T[]>();
+     for (let at = 0; at < rows.length; at++) {
+         const line = folded[at];
+-        if (
+-            line === undefined ||
+-            (!isCandidate(line, typed) && !isCandidate(line, typedGlued))
+-        ) {
++        if (!isCandidate(line, typed) && !isCandidate(line, typedGlued)) {
+             continue;
+         }
+         const score = scoreOf(line, rows[at]);
+diff --git a/libs/shared/interfaces/src/lib/search-text-fold.util.spec.ts b/libs/shared/interfaces/src/lib/search-text-fold.util.spec.ts
+index 31054f932..628165f38 100644
+--- a/libs/shared/interfaces/src/lib/search-text-fold.util.spec.ts
++++ b/libs/shared/interfaces/src/lib/search-text-fold.util.spec.ts
+@@ -7,7 +7,6 @@ import {
+     SEARCH_INDEX_LETTER_FOLDS,
+     searchTextForms,
+ } from './search-text-fold.util';
+-import { normalizeSearchMatchText } from './title-search.util';
+ 
+ // 3R-RECHERCHE-SANS-ACCENTS-F5 — Hugo, 9 Dec 2026 at 14:30: « si je mets pas
+ // d'accent ou de ' par exemple a l'homme … il ne trouve pas le film ».
+@@ -362,49 +361,4 @@ describe('foldSearchLetters (the PC search’s words and ranking)', () => {
+             expect([letter, read(letter)]).toEqual([letter, read(typed)]);
+         }
+     });
+-
+-    // 5-TEL-1RE-RECHERCHE-PLIE-TOUS-LES-NOMS-F7: the phone folds its whole
+-    // catalog for its first search.
+-    it('reads each letter as the text folded whole, worked out once', () => {
+-        const whole = (value: string) =>
+-            foldSearchLetters(
+-                value
+-                    .normalize('NFKD')
+-                    .replace(/[\u0300-\u036f]/g, '')
+-                    .toLowerCase()
+-            )
+-                .replace(/[^\p{L}\p{N}]+/gu, ' ')
+-                .trim();
+-        const titles = [
+-            'ΟΔΥΣ ΟΔΥΣΣΕΑΣ',
+-            'Ame\u0301lie, le cœur',
+-            'İNŞAAT ışık',
+-            '한국 드라마',
+-            'ドラマ がぎぐ',
+-            '𝐒𝐩𝐨𝐫𝐭 Ⓢⓟ ᴴᴰ',
+-            '½ l´homme… №5',
+-            'हिन्दी ไทย',
+-            '  FR -  Up (2009) ',
+-            '',
+-        ];
+-        // The first two planes, and the ideographs kept for compatibility:
+-        // the letters beyond them read as they are.
+-        for (const [from, to] of [
+-            [0, 0x1ffff],
+-            [0x2f800, 0x2fa1f],
+-        ]) {
+-            for (let point = from; point <= to; point += 1)
+-                titles.push(`a${String.fromCodePoint(point)}b`);
+-        }
+-        expect(
+-            titles.filter(
+-                (title) => normalizeSearchMatchText(title) !== whole(title)
+-            )
+-        ).toEqual([]);
+-
+-        const worked = jest.spyOn(String.prototype, 'normalize');
+-        for (const title of titles) normalizeSearchMatchText(title);
+-        expect(worked).not.toHaveBeenCalled();
+-        worked.mockRestore();
+-    });
+ });
+diff --git a/libs/shared/interfaces/src/lib/title-search.util.ts b/libs/shared/interfaces/src/lib/title-search.util.ts
+index b2733013a..d41aa99df 100644
+--- a/libs/shared/interfaces/src/lib/title-search.util.ts
++++ b/libs/shared/interfaces/src/lib/title-search.util.ts
+@@ -8,35 +8,6 @@
+  */
+ import { foldSearchLetters } from './search-text-fold.util';
+ 
+-const BEYOND_ASCII_REGEXP = /[^ -~]/;
+-const EACH_BEYOND_ASCII_REGEXP = /[^ -~]/gu;
+-
+-/** The letters beyond ASCII met so far: a few hundred in a catalog. */
+-const foldedLetters = new Map<string, string>();
+-
+-function foldLetter(letter: string): string {
+-    let folded = foldedLetters.get(letter);
+-    if (folded === undefined) {
+-        folded = foldSearchLetters(
+-            letter
+-                .normalize('NFKD')
+-                .replace(/[\u0300-\u036f]/g, '')
+-                .toLowerCase()
+-        );
+-        foldedLetters.set(letter, folded);
+-    }
+-    return folded;
+-}
+-
+-/** Lower case, each letter beyond ASCII as it is typed; the signs stay. */
+-export function foldTitleLetters(value: string): string {
+-    return (
+-        BEYOND_ASCII_REGEXP.test(value)
+-            ? value.replace(EACH_BEYOND_ASCII_REGEXP, foldLetter)
+-            : value
+-    ).toLowerCase();
+-}
+-
+ // Search case folding is deliberately locale-invariant (toLowerCase, not
+ // toLocaleLowerCase). Under a Turkish or Azeri locale toLocaleLowerCase maps
+ // ASCII "I" to the dotless "ı" and folds the dotted "İ" its own way, so the
+@@ -49,19 +20,18 @@ export function foldTitleLetters(value: string): string {
+ // « Białystok » → "bialystok", the Greek final « ς » → "σ"), as the index
+ // reads its titles — the ranking (`scoreSearchTextMatch`) dropped every title
+ // the index found through them. The same fold on both sides keeps each match.
+-//
+-// 5-TEL-1RE-RECHERCHE-PLIE-TOUS-LES-NOMS-F7 (window 7, 1 Jan 2027): the phone
+-// folds its whole catalog for its first search. A letter beyond ASCII is
+-// worked out once, then looked up; each title reads as the text folded whole
+-// did, letter by letter (`search-text-fold.util.spec.ts`).
+ export function normalizeSearchMatchText(value: unknown): string {
+-    if (typeof value !== 'string') return '';
+-    const folded = foldTitleLetters(value);
+-    return (
+-        BEYOND_ASCII_REGEXP.test(folded)
+-            ? folded.replace(/[^\p{L}\p{N}]+/gu, ' ')
+-            : folded.replace(/[^a-z0-9]+/g, ' ')
+-    ).trim();
++    return typeof value === 'string'
++        ? foldSearchLetters(
++              value
++                  .normalize('NFKD')
++                  .replace(/[\u0300-\u036f]/g, '')
++                  .toLowerCase()
++          )
++              .replace(/[^\p{L}\p{N}]+/gu, ' ')
++              .trim()
++              .replace(/\s+/g, ' ')
++        : '';
+ }
+ 
+ /**

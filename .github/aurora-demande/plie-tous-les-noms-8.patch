@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
+index 077a6ee1c..e56b5bcfd 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
+@@ -166,7 +166,7 @@ function mayHold(title: string, word: string): boolean {
+     if (title.toLowerCase().includes(word)) return true;
+     return (
+         (BEYOND_ASCII_REGEXP.test(title) || INNER_JOINER_REGEXP.test(title)) &&
+-        foldTitleLetters(title.replace(EACH_JOINER_REGEXP, '')).includes(word)
++        foldTitleLetters(title.replace(EACH_JOINER_REGEXP, ' ')).includes(word)
+     );
+ }
+ 

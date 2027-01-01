@@ -1,0 +1,13 @@
+diff --git a/libs/shared/interfaces/src/lib/title-search.util.ts b/libs/shared/interfaces/src/lib/title-search.util.ts
+index b2733013a..d8789f61d 100644
+--- a/libs/shared/interfaces/src/lib/title-search.util.ts
++++ b/libs/shared/interfaces/src/lib/title-search.util.ts
+@@ -25,7 +25,7 @@ function foldLetter(letter: string): string {
+         );
+         foldedLetters.set(letter, folded);
+     }
+-    return folded;
++    return folded || ' ';
+ }
+ 
+ /** Lower case, each letter beyond ASCII as it is typed; the signs stay. */

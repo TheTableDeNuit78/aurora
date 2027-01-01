@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
+index 077a6ee1c..9f2dba757 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
+@@ -190,7 +190,7 @@ async function linesHolding(
+         }
+         if (lines[at] !== undefined) continue;
+         const title = titleOf(rows[at]);
+-        if (words.some((word) => mayHold(title, word))) {
++        if (words.some((word) => mayHold(title, word) || !!word)) {
+             lines[at] = foldTitle(title);
+         }
+     }
