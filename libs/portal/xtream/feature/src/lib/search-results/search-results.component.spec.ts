@@ -89,6 +89,7 @@ class MockXtreamStore {
     });
     searchContent = jest.fn();
     prepareSearch = jest.fn();
+    noteAnswerDrawn = jest.fn();
     setSelectedContentType = jest.fn();
 }
 

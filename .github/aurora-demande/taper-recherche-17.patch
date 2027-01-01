@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
+index 5c617322e..0fd34217d 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
+@@ -434,7 +434,7 @@ export class SearchResultsComponent implements AfterViewInit {
+      * the term searched stands still under the letters.
+      */
+     private readonly typing = injectTypedByLetter(
+-        inject(CATALOG_LIST_SEARCH)?.query ?? this.searchTerm,
++        (inject(CATALOG_LIST_SEARCH), this.searchTerm),
+         () => !this.runtime.supportsXtreamSqliteDataSource
+     );
+ 

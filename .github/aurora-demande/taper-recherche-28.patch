@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.ts
+index b3bb8c8b2..c282695e4 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.ts
+@@ -187,7 +187,7 @@ export class WorkspaceShellSearchSyncService {
+             section === 'vod' ||
+             section === 'series' ||
+             section === 'live' ||
+-            (section === 'search' && this.xtreamStore.followsTyping())
++            (section === 'search' && !this.xtreamStore.followsTyping())
+         );
+     }
+ 

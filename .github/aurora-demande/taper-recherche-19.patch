@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
+index 5c617322e..226c73755 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
+@@ -520,7 +520,6 @@ export class SearchResultsComponent implements AfterViewInit {
+     readonly picturedTitles = injectPicturedTitles(
+         this.typing,
+         () =>
+-            !this.runtime.supportsXtreamSqliteDataSource &&
+             this.xtreamStore.isSearching(),
+         this.visibleInPortalResults
+     );

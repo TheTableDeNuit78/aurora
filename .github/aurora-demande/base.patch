@@ -1,0 +1,1707 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/content-card/content-card.component.html b/libs/portal/shared/ui/src/lib/components/content-card/content-card.component.html
+index 1cca59dad..705c74846 100644
+--- a/libs/portal/shared/ui/src/lib/components/content-card/content-card.component.html
++++ b/libs/portal/shared/ui/src/lib/components/content-card/content-card.component.html
+@@ -34,9 +34,6 @@
+                         decoding="async"
+                     />
+                 }
+-            } @else if (pictureHeld()) {
+-                <!-- Empty, as while a picture comes: never the icon of a title
+-                     without one. -->
+             } @else if (showPlaceholder()) {
+                 <div class="poster-placeholder">
+                     <mat-icon [svgIcon]="getPlaceholderIcon()" />
+diff --git a/libs/portal/shared/ui/src/lib/components/content-card/content-card.component.spec.ts b/libs/portal/shared/ui/src/lib/components/content-card/content-card.component.spec.ts
+index de3374316..5d10ccbb8 100644
+--- a/libs/portal/shared/ui/src/lib/components/content-card/content-card.component.spec.ts
++++ b/libs/portal/shared/ui/src/lib/components/content-card/content-card.component.spec.ts
+@@ -160,19 +160,6 @@ describe('ContentCardComponent', () => {
+         );
+     });
+ 
+-    // 5-TEL-TAPER-RECHERCHE-ATTENTE-F5: a search typed letter by letter.
+-    it('asks for no picture while its host holds it back, and draws no icon in its place', () => {
+-        const drawn = () =>
+-            fixture.nativeElement.querySelector('.poster, .poster-placeholder');
+-        fixture.componentRef.setInput('pictureHeld', true);
+-        fixture.detectChanges();
+-        expect(drawn()).toBeNull();
+-
+-        fixture.componentRef.setInput('pictureHeld', false);
+-        fixture.detectChanges();
+-        expect(drawn().getAttribute('src')).toBe('blade-runner.jpg');
+-    });
+-
+     it('gives a new poster URL a fresh chance after a failed one', () => {
+         fixture.componentRef.setInput('posterUrl', 'broken.jpg');
+         fixture.detectChanges();
+diff --git a/libs/portal/shared/ui/src/lib/components/content-card/content-card.component.ts b/libs/portal/shared/ui/src/lib/components/content-card/content-card.component.ts
+index 55e8b2f77..b2193251f 100644
+--- a/libs/portal/shared/ui/src/lib/components/content-card/content-card.component.ts
++++ b/libs/portal/shared/ui/src/lib/components/content-card/content-card.component.ts
+@@ -107,13 +107,6 @@ export class ContentCardComponent {
+     /** Whether to show placeholder when no poster */
+     readonly showPlaceholder = input<boolean>(true);
+ 
+-    /**
+-     * 5-TEL-TAPER-RECHERCHE-ATTENTE-F5: the host holds the picture back (a name
+-     * typed letter by letter, whose next answer may put this card away): none
+-     * is asked for, and its place stays empty, as while one comes.
+-     */
+-    readonly pictureHeld = input(false);
+-
+     /** Whether to render the type badge (live/movie/series) on the poster */
+     readonly showTypeBadge = input<boolean>(true);
+ 
+@@ -156,17 +149,16 @@ export class ContentCardComponent {
+      * TMDB gave the name; a channel's logo keeps its one address. None once
+      * every one broke.
+      */
+-    protected readonly poster = computed(() => {
+-        if (this.pictureHeld()) return undefined;
+-        return drawnCardPoster(
++    protected readonly poster = computed(() =>
++        drawnCardPoster(
+             this.artwork,
+             this.tmdbPosters,
+             { title: this.title() },
+             this.type() ?? '',
+             this.posterUrl(),
+             this.type() === 'live'
+-        );
+-    });
++        )
++    );
+     protected readonly artworkMissing = computed(() => !this.poster());
+     protected readonly postersOnly = computed(
+         () =>
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-near-titles.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-near-titles.ts
+index 982e57733..43b102317 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-near-titles.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-near-titles.ts
+@@ -5,15 +5,13 @@ import {
+ } from '@iptvnator/shared/interfaces';
+ import {
+     foldList,
+-    SearchTurn,
++    nextTask,
+     titleOf,
+     type TitledRow,
+ } from './pwa-title-search';
+ 
+ /** The typos of a few thousand titles take a while: a touch goes in between. */
+ const SCORED_AT_ONCE = 1_000;
+-/** Titles merely looked at: whether a turn is over is read this often. */
+-const READ_AT_ONCE = 1_000;
+ 
+ /** The list of a type, as this device holds it. */
+ export interface NearTitleList<T extends TitledRow> {
+@@ -29,23 +27,18 @@ export interface NearTitleList<T extends TitledRow> {
+  */
+ export async function findNearTitles<T extends TitledRow>(
+     lists: readonly NearTitleList<T>[],
+-    searchTerm: string,
+-    turn = new SearchTurn()
++    searchTerm: string
+ ): Promise<(T & { nearMatch: true })[]> {
+     for (const { mayBe, scoreOf } of nearTitleRounds(searchTerm)) {
+         const scores = new Map<T, NearTitleScore | null>();
+         for (const { rows, listed } of lists) {
+             const folded = await foldList(rows);
+-            const some: T[] = [];
+-            for (let at = 0; at < rows.length; at += 1) {
+-                if (at % READ_AT_ONCE === 0 && turn.isOver()) await turn.next();
+-                if (mayBe(folded[at])) some.push(rows[at]);
+-            }
++            const some = rows.filter((_, at) => mayBe(folded[at]));
+             // Before their typos are counted: a title this device leaves out
+             // is not the nearest of those it shows.
+             const held = await listed(some);
+             for (let from = 0; from < held.length; from += SCORED_AT_ONCE) {
+-                await turn.next();
++                await nextTask();
+                 for (const row of held.slice(from, from + SCORED_AT_ONCE)) {
+                     scores.set(row, scoreOf(titleOf(row)));
+                 }
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts
+index 4cfa43eb4..fa9b65815 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts
+@@ -12,12 +12,7 @@ import {
+ } from '../services/xtream-api.service';
+ import { keptListsReader } from './provider-kept-view';
+ import type { XtreamCachedContentItem } from './pwa-cached-content';
+-import {
+-    followTitles,
+-    prepareTitles,
+-    searchTitles,
+-    SearchTurn,
+-} from './pwa-title-search';
++import { followTitles, prepareTitles, searchTitles } from './pwa-title-search';
+ import { PwaXtreamDataSource } from './pwa-xtream-data-source';
+ import type { XtreamContentItem } from './xtream-data-source.interface';
+ 
+@@ -148,8 +143,6 @@ describe('searchTitles', () => {
+             const term = name.slice(from, from + 3 + draw(14));
+             if (term.replace(/[^\p{L}\p{N}]/gu, '').length < 3) continue;
+             const matches = createSearchTitleMatcher(term);
+-            // In no title: the next term is looked for in the whole list.
+-            await searchTitles(list, 'zqzq');
+             const answer = namesOf(await searchTitles(list, term));
+             const found = new Set(answer);
+             const lost = names.filter(
+@@ -158,14 +151,7 @@ describe('searchTitles', () => {
+             if (lost.length > 0) {
+                 expect({ term, lost }).toEqual({ term, lost: [] });
+             }
+-            // The same answer, in the same order, from titles not folded yet,
+-            // and, one term in ten, typed letter by letter.
+-            for (
+-                let typed = 2;
+-                round % 10 === 0 && typed < term.length;
+-                typed++
+-            )
+-                await searchTitles(unfolded, term.slice(0, typed));
++            // The same answer, in the same order, from titles not folded yet.
+             const later = namesOf(await searchTitles(unfolded, term));
+             expect([term, later]).toEqual([term, answer]);
+             met += 1;
+@@ -177,58 +163,6 @@ describe('searchTitles', () => {
+         expect(twoForms).toBeGreaterThan(75);
+     });
+ 
+-    // 5-TEL-TAPER-RECHERCHE-ATTENTE-F5: the page searches at each letter. Read
+-    // whole each time, 153,983 titles would hold the typing.
+-    it('the next letter reads only the titles that held the word before it', async () => {
+-        const names = Array.from({ length: 1000 }, (_, at) => `Film ${at}`);
+-        const list = named([
+-            ...names,
+-            'Dune',
+-            'Le duo',
+-            'FR - Dune II',
+-            'Dunkerque',
+-        ]);
+-        const reads = jest.spyOn(String.prototype, 'includes');
+-        const readFor = async (term: string) => {
+-            reads.mockClear();
+-            const found = namesOf(await searchTitles(list, term));
+-            return { found, whole: reads.mock.calls.length > 1000 };
+-        };
+-        const found = expect.arrayContaining([
+-            'FR - Dune II',
+-            'Dune',
+-            'Dunkerque',
+-        ]);
+-        expect((await readFor('du')).whole).toBe(true);
+-        expect(await readFor('dun')).toEqual({ found, whole: false });
+-        expect(await readFor('dune i')).toEqual({
+-            found: ['FR - Dune II'],
+-            whole: false,
+-        });
+-        // Letters taken back, then another word: the whole list again.
+-        expect(await readFor('dun')).toEqual({ found, whole: true });
+-        expect(await readFor('duo')).toEqual({
+-            found: ['Le duo'],
+-            whole: true,
+-        });
+-    });
+-
+-    it('a search stops where the next letter finds it', async () => {
+-        const list = named(
+-            Array.from({ length: 2000 }, (_, at) => `Film ${at}`)
+-        );
+-        // Each look at the clock says the turn is over.
+-        let clock = 0;
+-        jest.spyOn(performance, 'now').mockImplementation(() => (clock += 50));
+-        const letter = new AbortController();
+-        setTimeout(() => letter.abort());
+-        await expect(
+-            searchTitles(list, 'film', new SearchTurn(letter.signal))
+-        ).rejects.toMatchObject({ name: 'AbortError' });
+-        // What it had not read is not taken for read: « 19 », anywhere.
+-        expect(await searchTitles(list, 'film 19')).toHaveLength(139);
+-    });
+-
+     it('never meets a glued term by the spaced form of a title', async () => {
+         const list = named(['Lami-E', 'L’ami est là', 'Mon ami']);
+         expect(namesOf(await searchTitles(list, 'l’ami e'))).toEqual([
+@@ -366,7 +300,6 @@ describe('PwaXtreamDataSource, each title folded once', () => {
+     });
+ 
+     afterEach(() => {
+-        jest.restoreAllMocks();
+         delete (globalThis as { requestIdleCallback?: unknown })
+             .requestIdleCallback;
+     });
+@@ -429,38 +362,6 @@ describe('PwaXtreamDataSource, each title folded once', () => {
+         expect(
+             await dataSource.searchContent('p', 'moive 2', ['movie'])
+         ).toEqual([]);
+-
+-        // 5-TEL-TAPER-RECHERCHE-ATTENTE-F5: the next letter is there, the
+-        // typos of this one are not counted.
+-        const letter = new AbortController();
+-        const askTyped = ({ signal }: AbortController) =>
+-            dataSource.searchContent(
+-                'p',
+-                'moive 2',
+-                ['movie'],
+-                false,
+-                true,
+-                signal
+-            );
+-        const ask = askTyped(letter);
+-        letter.abort();
+-        reads = 0;
+-        await expect(ask).rejects.toMatchObject({ name: 'AbortError' });
+-        expect(reads).toBe(0);
+-
+-        // No title is read before the image of the letter just typed. A
+-        // hidden page draws none, and is answered all the same.
+-        const images: FrameRequestCallback[] = [];
+-        jest.spyOn(window, 'requestAnimationFrame').mockImplementation((draw) =>
+-            images.push(draw)
+-        );
+-        const typed = askTyped(new AbortController());
+-        await new Promise((resolve) => setTimeout(resolve, 5));
+-        expect([images.length, reads]).toEqual([1, 0]);
+-        images[0](0);
+-        expect(await typed).toHaveLength(1);
+-        expect(reads).toBe(4);
+-        expect(await askTyped(new AbortController())).toHaveLength(1);
+     });
+ 
+     it('nor does a search after a sheet told more about a title', async () => {
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
+index 65ef13684..a454bc723 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
+@@ -39,8 +39,6 @@ interface FoldedList {
+     readonly lines: (string | undefined)[];
+     /** The rows folded for good, from the first on. */
+     done: number;
+-    /** Every row, in order, whose folded title holds this word. */
+-    holding?: { readonly word: string; readonly rows: readonly number[] };
+ }
+ const foldedLists = new WeakMap<readonly TitledRow[], FoldedList>();
+ 
+@@ -49,7 +47,7 @@ const INNER_JOINER_REGEXP = /[^\s]['’‘ʼ`´\-‐‑][^\s]/;
+ const EACH_JOINER_REGEXP = /['’‘ʼ`´\-‐‑]/g;
+ const BEYOND_ASCII_REGEXP = /[^ -~]/;
+ const TITLES_AT_ONCE = 200;
+-/** What a search works at once: a touch, the next letter go in between. */
++/** What a search waiting for its titles folds between two frames. */
+ const SEARCH_SLICE_MS = 40;
+ /** A list folded at the latest this long after it was asked, busy or not. */
+ const IDLE_TIMEOUT_MS = 1000;
+@@ -66,51 +64,6 @@ export const titleOf = (row: TitledRow): string =>
+ export const nextTask = (): Promise<void> =>
+     new Promise((resolve) => setTimeout(resolve, 0));
+ 
+-/** A hidden page draws no image: the search waits no longer than this. */
+-const IMAGE_AT_MOST_MS = 50;
+-
+-/** Once the image on its way is shown. */
+-const afterImage = (): Promise<void> =>
+-    new Promise((resolve) => {
+-        const late = setTimeout(resolve, IMAGE_AT_MOST_MS);
+-        requestAnimationFrame(() => {
+-            clearTimeout(late);
+-            setTimeout(resolve, 0);
+-        });
+-    });
+-
+-/**
+- * 5-TEL-TAPER-RECHERCHE-ATTENTE-F5: one search of the page, its lists one
+- * after the other, never longer than `SEARCH_SLICE_MS` at once. `signal`: the
+- * next letter is typed, this search stops at its next turn.
+- */
+-export class SearchTurn {
+-    private end = performance.now() + SEARCH_SLICE_MS;
+-
+-    constructor(private readonly signal?: AbortSignal) {}
+-
+-    /**
+-     * Before any title is read, when a letter may stop it: the image of the one
+-     * just typed comes first, or it waits for the first slice.
+-     */
+-    async start(): Promise<void> {
+-        if (!this.signal) return;
+-        await afterImage();
+-        this.signal.throwIfAborted();
+-        this.end = performance.now() + SEARCH_SLICE_MS;
+-    }
+-
+-    isOver(): boolean {
+-        return performance.now() >= this.end;
+-    }
+-
+-    async next(): Promise<void> {
+-        await nextTask();
+-        this.signal?.throwIfAborted();
+-        this.end = performance.now() + SEARCH_SLICE_MS;
+-    }
+-}
+-
+ function foldTitle(title: string): string {
+     const text = normalizeSearchMatchText(title);
+     if (!INNER_JOINER_REGEXP.test(title)) return text;
+@@ -226,8 +179,7 @@ function mayHold(title: string, word: string, bare: string): boolean {
+  */
+ async function linesHolding(
+     words: readonly string[],
+-    rows: readonly TitledRow[],
+-    turn: SearchTurn
++    rows: readonly TitledRow[]
+ ): Promise<readonly (string | undefined)[]> {
+     const { lines, done } = foldedListOf(rows);
+     if (!requestIdle() || done === rows.length) return foldList(rows);
+@@ -235,8 +187,12 @@ async function linesHolding(
+         word,
+         bare: word.replace(EACH_JOINER_REGEXP, ''),
+     }));
++    let sliceEnd = performance.now() + SEARCH_SLICE_MS;
+     for (let at = 0; at < rows.length; at += 1) {
+-        if (at % TITLES_AT_ONCE === 0 && turn.isOver()) await turn.next();
++        if (at % TITLES_AT_ONCE === 0 && performance.now() >= sliceEnd) {
++            await nextTask();
++            sliceEnd = performance.now() + SEARCH_SLICE_MS;
++        }
+         if (lines[at] !== undefined) continue;
+         const title = titleOf(rows[at]);
+         if (sought.some(({ word, bare }) => mayHold(title, word, bare))) {
+@@ -249,7 +205,6 @@ async function linesHolding(
+ /** The term in one of its two forms, and what a title must hold to be judged. */
+ interface TypedForm {
+     readonly text: string;
+-    readonly words: readonly string[];
+     readonly longestWord: string;
+     /**
+      * One letter starts a word of almost every title (« A&E » found 22,182 of
+@@ -276,7 +231,7 @@ function typedForm(text: string): TypedForm {
+             new RegExp(`(?:^|\\s)${word}${stillTyped ? '' : '(?:\\s|$)'}`)
+         );
+     });
+-    return { text, words, longestWord, loneLetters };
++    return { text, longestWord, loneLetters };
+ }
+ 
+ const holdsLoneLetters = (line: string, form: TypedForm): boolean =>
+@@ -331,50 +286,21 @@ export const rankTwoLetters = <T extends TitledRow>(
+     term: string
+ ): T[] => rankedByShortTerm(rows, term, titleOf);
+ 
+-/**
+- * The rows that may hold what is typed, when the last word searched in this
+- * list says it: a title without « ince » has no « incep ». Every title found
+- * holds each word of one of the two forms.
+- */
+-function rowsHolding(
+-    { holding }: FoldedList,
+-    forms: readonly TypedForm[]
+-): readonly number[] | undefined {
+-    return holding &&
+-        forms.every(({ words }) =>
+-            words.some((word) => word.includes(holding.word))
+-        )
+-        ? holding.rows
+-        : undefined;
+-}
+-
+ /** The rows the term finds, the best first, the list's order among equals. */
+ export async function searchTitles<T extends TitledRow>(
+     rows: readonly T[],
+-    term: string,
+-    turn = new SearchTurn()
++    term: string
+ ): Promise<T[]> {
+     const typed = typedForm(normalizeSearchMatchText(term));
+     if (!typed.text) return [];
+     const typedGlued = typedForm(normalizeGluedSearchText(term));
+     const holdsAsTyped = createSearchTitleMatcher(term);
+-    const list = foldedListOf(rows);
+-    const word = typed.longestWord;
+-    const isOneWord = word === typedGlued.longestWord;
+-    // Those rows are folded: what they hold was read there.
+-    const held = rowsHolding(list, [typed, typedGlued]);
+-    const folded = held
+-        ? list.lines
+-        : await linesHolding(
+-              isOneWord ? [word] : [word, typedGlued.longestWord],
+-              rows,
+-              turn
+-          );
+-    // Kept for the next letter: all the rows that hold this word.
+-    const holders =
+-        isOneWord && (!held || word.includes(list.holding?.word ?? ''))
+-            ? ([] as number[])
+-            : null;
++    const folded = await linesHolding(
++        typed.longestWord === typedGlued.longestWord
++            ? [typed.longestWord]
++            : [typed.longestWord, typedGlued.longestWord],
++        rows
++    );
+ 
+     const scoreOf = (line: string, row: T): number | null => {
+         const [text, glued = text] = line.split('\n');
+@@ -394,14 +320,12 @@ export async function searchTitles<T extends TitledRow>(
+     };
+ 
+     const found = new Map<number, T[]>();
+-    const count = held?.length ?? rows.length;
+-    for (let next = 0; next < count; next += 1) {
+-        if (next % TITLES_AT_ONCE === 0 && turn.isOver()) await turn.next();
+-        const at = held ? held[next] : next;
++    for (let at = 0; at < rows.length; at++) {
+         const line = folded[at];
+-        if (line === undefined) continue;
+-        if (holders && line.includes(word)) holders.push(at);
+-        if (!isCandidate(line, typed) && !isCandidate(line, typedGlued)) {
++        if (
++            line === undefined ||
++            (!isCandidate(line, typed) && !isCandidate(line, typedGlued))
++        ) {
+             continue;
+         }
+         const score = scoreOf(line, rows[at]);
+@@ -410,7 +334,6 @@ export async function searchTitles<T extends TitledRow>(
+         if (equals) equals.push(rows[at]);
+         else found.set(score, [rows[at]]);
+     }
+-    if (holders) list.holding = { word, rows: holders };
+     return [...found.keys()]
+         .sort((a, b) => a - b)
+         .reduce<T[]>((all, score) => all.concat(found.get(score) ?? []), []);
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
+index ac8561ae2..33c59ec53 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
+@@ -771,19 +771,16 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
+         searchTerm: string,
+         types: string[],
+         excludeHidden?: boolean,
+-        nearly?: boolean,
+-        signal?: AbortSignal
++        nearly?: boolean
+     ): Promise<XtreamContentItem[]> {
+-        const { rankTwoLetters, searchTitles, SearchTurn } =
++        const { rankTwoLetters, searchTitles } =
+             await import('./pwa-title-search');
+-        const turn = new SearchTurn(signal);
+-        await turn.start();
+         let found: XtreamCachedContentItem[] = [];
++        // One list, then the next: the screen is drawn in between.
+         for (const type of types) {
+             const held = await searchTitles(
+                 this.contentCache.get(`${playlistId}-${type}-content`) ?? [],
+-                searchTerm,
+-                turn
++                searchTerm
+             );
+             // The list is kept whole: the box applies to what it holds (3.38).
+             found = found.concat(
+@@ -795,7 +792,6 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
+                 )
+             );
+         }
+-        if (turn.isOver()) await turn.next();
+         found = await this.onePerFilm(
+             playlistId,
+             rankTwoLetters(found, searchTerm),
+@@ -819,8 +815,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
+                         !excludeHidden
+                     ),
+             })),
+-            searchTerm,
+-            turn
++            searchTerm
+         );
+         return (await this.onePerFilm(
+             playlistId,
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts b/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
+index f6664e3ca..9b647c429 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts
+@@ -404,17 +404,14 @@ export interface IXtreamDataSource {
+      * Search content within a playlist. `nearly`: when nothing holds the
+      * term as typed, the titles nearest to it, each marked `nearMatch` (idea
+      * 115). Only the search page asks for it: a title « Me prévenir » waits
+-     * for has not arrived because another one looks like it. `signal`: another
+-     * term is asked, a search of the lists in memory stops there and rejects;
+-     * the PC's database drops none.
++     * for has not arrived because another one looks like it.
+      */
+     searchContent(
+         playlistId: string,
+         searchTerm: string,
+         types: string[],
+         excludeHidden?: boolean,
+-        nearly?: boolean,
+-        signal?: AbortSignal
++        nearly?: boolean
+     ): Promise<XtreamContentItem[]>;
+ 
+     /**
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts
+index 7a9db4c92..15b5d10db 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts
+@@ -209,8 +209,7 @@ describe('withSearch results and errors', () => {
+             'news',
+             ['live'],
+             true,
+-            true,
+-            expect.any(AbortSignal)
++            true
+         );
+         expect(store.searchError()).toBe(false);
+         expect(store.searchResults()).toHaveLength(1);
+@@ -235,16 +234,6 @@ describe('withSearch results and errors', () => {
+         const old = createDeferred<unknown[]>();
+         searchContent.mockReturnValueOnce(old.promise);
+         const pending = store.searchContent('old', ['movie']);
+-        // 5-TEL-TAPER-RECHERCHE-ATTENTE-F5: the lists in memory are searched
+-        // at each letter; the letter before is not searched to its end.
+-        const [stopped] = searchContent.mock.calls[0].slice(-1);
+-        expect(stopped.aborted).toBe(false);
+-        await store.searchContent('new', ['live']);
+-        expect(stopped.aborted).toBe(true);
+-        const [running] = searchContent.mock.calls[1].slice(-1);
+-        expect(running.aborted).toBe(false);
+-        store.clearSearchResults();
+-        expect(running.aborted).toBe(true);
+         await store.searchContent('new', ['live']);
+         old.reject(new Error('late failure'));
+         await pending;
+@@ -253,8 +242,8 @@ describe('withSearch results and errors', () => {
+     });
+ 
+     // 5-RECHERCHE-FILTRES-F3: a search per letter, 60 to 80 ms each on a
+-    // 153,344-title catalog (22 Dec 2026). Off the PC, the next one stops the
+-    // one before: the two tests above, on the web, would never end otherwise.
++    // 153,344-title catalog (22 Dec 2026). A server's searches stay side by
++    // side: the two tests above, on the web, would never end otherwise.
+     it.each(['answers', 'fails'])(
+         'asks the app’s own database one search at a time, then the last term only, when the first %s',
+         async (outcome) => {
+@@ -287,28 +276,6 @@ describe('withSearch results and errors', () => {
+         }
+     );
+ 
+-    // 5-TEL-TAPER-RECHERCHE-ATTENTE-F5: on a slow phone, an answer drawn at
+-    // each letter brought the last one later than the typing's pause did.
+-    it('follows the typing while the last answer was drawn in time, on the PC always', () => {
+-        const followsAfter = (drawnIn: number): boolean => {
+-            store.noteAnswerDrawn(drawnIn);
+-            return store.followsTyping();
+-        };
+-        expect(store.followsTyping()).toBe(true);
+-        expect(followsAfter(81)).toBe(false);
+-        // The page left and opened again: the phone is no faster.
+-        store.resetSearchResults();
+-        expect(store.followsTyping()).toBe(false);
+-        expect(followsAfter(80)).toBe(true);
+-
+-        jest.spyOn(
+-            TestBed.inject(RuntimeCapabilitiesService),
+-            'supportsXtreamSqliteDataSource',
+-            'get'
+-        ).mockReturnValue(true);
+-        expect(followsAfter(81)).toBe(true);
+-    });
+-
+     // 5-RECHERCHE-PREMIERE-FOIS-LENTE-F3: the bar asks the database before the
+     // search page is built, which asked 29 to 44 ms after Enter.
+     describe('asked ahead by the bar', () => {
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts
+index 9d78c4cba..41113370a 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts
+@@ -26,9 +26,6 @@ import { SearchAhead } from './search-ahead';
+ /** « Sans ce que tu as caché », as the search page keeps it. */
+ export const SEARCH_EXCLUDE_HIDDEN_KEY = 'xtream-search-exclude-hidden';
+ 
+-/** Under the time between two letters typed fast. */
+-const DRAWN_BETWEEN_LETTERS_MS = 80;
+-
+ /**
+  * Search filters configuration
+  */
+@@ -113,23 +110,13 @@ export function withSearch() {
+             const dataSource = inject(XTREAM_DATA_SOURCE);
+             const runtime = inject(RuntimeCapabilitiesService);
+             let searchRequestVersion = 0;
+-            /** The search of the lists in memory: the next one stops it. */
+-            let latest = new AbortController();
+-            const supersede = (): number => {
+-                latest.abort();
+-                latest = new AbortController();
+-                return ++searchRequestVersion;
+-            };
+-            /** The last answer was drawn before a next letter could come. */
+-            let drawnInTime = true;
+             /**
+              * The query the app's own database is answering, on the PC. It
+              * runs its queries in line and never drops one: a letter every
+              * 30 ms (Backspace held) against 60 to 80 ms a query on a large
+              * catalog would leave the last term behind all the others. So one
+              * is sent at a time, and of the terms typed meanwhile only the
+-             * last is asked. The phone searches its lists in memory and stops
+-             * at once: it never waits.
++             * last is asked. A server answers side by side: it never waits.
+              */
+             let databaseQuery: Promise<void> | null = null;
+             const ask = (
+@@ -139,16 +126,14 @@ export function withSearch() {
+                 excludeHidden?: boolean,
+                 nearly?: boolean
+             ): Promise<XtreamContentItem[]> => {
+-                const inDatabase = runtime.supportsXtreamSqliteDataSource;
+                 const query = dataSource.searchContent(
+                     playlistId,
+                     term,
+                     types,
+                     excludeHidden,
+-                    nearly,
+-                    ...(inDatabase ? ([] as const) : ([latest.signal] as const))
++                    nearly
+                 );
+-                if (inDatabase) {
++                if (runtime.supportsXtreamSqliteDataSource) {
+                     const free = (): void => {
+                         if (databaseQuery === running) databaseQuery = null;
+                     };
+@@ -201,7 +186,7 @@ export function withSearch() {
+                     // Access parent store's playlistId (from withPortal)
+                     const storeAny = store as ParentSearchStoreLike;
+                     const playlistId = storeAny.playlistId?.();
+-                    const requestVersion = supersede();
++                    const requestVersion = ++searchRequestVersion;
+ 
+                     if (!playlistId || !searchTerm.trim()) {
+                         patchState(store, {
+@@ -259,11 +244,11 @@ export function withSearch() {
+ 
+                         return results;
+                     } catch (error) {
+-                        // Stopped by the next term, most often.
++                        logger.error('Error searching content', error);
++
+                         if (requestVersion !== searchRequestVersion) {
+                             return [];
+                         }
+-                        logger.error('Error searching content', error);
+ 
+                         patchState(store, {
+                             searchResults: [],
+@@ -313,7 +298,7 @@ export function withSearch() {
+                  * for the longer term no longer lands under the short one.
+                  */
+                 clearSearchResults(): void {
+-                    supersede();
++                    searchRequestVersion++;
+                     patchState(store, {
+                         searchResults: [],
+                         searchResultsTerm: '',
+@@ -341,24 +326,6 @@ export function withSearch() {
+                     patchState(store, { searchTerm: term });
+                 },
+ 
+-                /**
+-                 * Each letter typed is searched at once: on the PC, always;
+-                 * from the lists in memory, as long as the page draws an
+-                 * answer in time. On a slow phone, they piled up, and the
+-                 * last one came later than after the typing's pause
+-                 * (5-TEL-TAPER-RECHERCHE-ATTENTE-F5).
+-                 */
+-                followsTyping(): boolean {
+-                    return (
+-                        runtime.supportsXtreamSqliteDataSource || drawnInTime
+-                    );
+-                },
+-
+-                /** What the page took to draw the last answer. */
+-                noteAnswerDrawn(ms: number): void {
+-                    drawnInTime = ms <= DRAWN_BETWEEN_LETTERS_MS;
+-                },
+-
+                 /**
+                  * Update a single filter
+                  */
+@@ -378,7 +345,7 @@ export function withSearch() {
+                  * Clear search results
+                  */
+                 resetSearchResults(): void {
+-                    supersede();
++                    searchRequestVersion++;
+                     patchState(store, initialSearchState);
+                 },
+             };
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-drawn-results.ts b/libs/portal/xtream/feature/src/lib/search-results/search-drawn-results.ts
+index 92f7dd649..8925c3e1e 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-drawn-results.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-drawn-results.ts
+@@ -1,10 +1,7 @@
+ import {
+-    effect,
+     inject,
+     Injectable,
+     linkedSignal,
+-    signal,
+-    type Signal,
+     untracked,
+     type WritableSignal,
+ } from '@angular/core';
+@@ -18,18 +15,6 @@ import { NavigationStart, Router } from '@angular/router';
+  */
+ export const IN_PORTAL_RESULTS_CHUNK = 60;
+ 
+-/**
+- * What a phone held upright draws first: six rows of three, more than its
+- * screen shows.
+- */
+-export const FIRST_DRAWN_ON_PHONE = 18;
+-
+-/**
+- * An answer left alone this long: no letter follows, the rest is drawn, and
+- * the pictures are asked for.
+- */
+-const REST_AFTER_MS = 300;
+-
+ /** The account's titles, in their order: never the other groups' cards. */
+ const DRAWN_TITLES = '[data-search-titles] > *';
+ 
+@@ -40,10 +25,9 @@ class SearchDrawnMemory {
+ }
+ 
+ /**
+- * How many of the account's titles are drawn: `first` of them for each
+- * question asked, the whole first chunk soon after, more as the end comes
+- * near. The same question answered again (Back, the catalog refreshed) keeps
+- * them.
++ * How many of the account's titles are drawn: the first chunk for each
++ * question asked, more as the end comes near. The same question answered
++ * again (Back, the catalog refreshed) keeps them.
+  *
+  * DEFAUT-RECHERCHE-PLACE: a Back draws at once the titles down to where the
+  * page was left, so the shell's memory (`WorkspaceScrollMemoryService`) finds
+@@ -53,48 +37,19 @@ class SearchDrawnMemory {
+  * again on the first 60.
+  *
+  * Built in the page's injection context; `page` holds the results and ends
+- * where they stop showing; `lacks`: the answer is there, with more titles than
+- * those drawn; `typing`: another letter may come.
++ * where they stop showing.
+  */
+ export function injectDrawnResults(
+     question: () => string,
+-    page: () => HTMLElement | undefined,
+-    first: () => number,
+-    lacks: (drawn: number) => boolean,
+-    typing: () => boolean
++    page: () => HTMLElement | undefined
+ ): WritableSignal<number> {
+     const { down } = inject(SearchDrawnMemory);
+     const router = inject(Router);
+     let back = router.currentNavigation?.()?.trigger === 'popstate';
+     const drawn = linkedSignal({
+         source: question,
+-        computation: (asked) => (back && down.get(asked)) || untracked(first),
+-    });
+-
+-    // As many again, a task each: a touch goes in between. Never under the
+-    // letters; the answer's own rest runs meanwhile.
+-    let answered: string | undefined;
+-    let since = 0;
+-    effect((onCleanup) => {
+-        const asked = question();
+-        const count = drawn();
+-        if (count >= IN_PORTAL_RESULTS_CHUNK) return;
+-        if (!lacks(count)) {
+-            answered = undefined;
+-            return;
+-        }
+-        if (asked !== answered) {
+-            answered = asked;
+-            since = performance.now();
+-        }
+-        if (typing()) return;
+-        const step = untracked(first);
+-        const rest = since + REST_AFTER_MS - performance.now();
+-        const timer = setTimeout(
+-            () => drawn.set(Math.min(count + step, IN_PORTAL_RESULTS_CHUNK)),
+-            count > step ? 0 : Math.max(0, rest)
+-        );
+-        onCleanup(() => clearTimeout(timer));
++        computation: (asked) =>
++            (back && down.get(asked)) || IN_PORTAL_RESULTS_CHUNK,
+     });
+ 
+     /** Called while the page is still there. */
+@@ -102,10 +57,8 @@ export function injectDrawnResults(
+         const asked = question();
+         const count = drawn();
+         const element = page();
+-        if (!element || count <= IN_PORTAL_RESULTS_CHUNK) {
+-            down.set(asked, Math.min(count, IN_PORTAL_RESULTS_CHUNK));
+-            return;
+-        }
++        down.delete(asked);
++        if (!element || count <= IN_PORTAL_RESULTS_CHUNK) return;
+         const bottom = element.getBoundingClientRect().bottom;
+         const under = Array.from(
+             element.querySelectorAll(DRAWN_TITLES)
+@@ -120,84 +73,3 @@ export function injectDrawnResults(
+     });
+     return drawn;
+ }
+-
+-/**
+- * 5-TEL-TAPER-RECHERCHE-ATTENTE-F5: a name is being typed (`follows`: off the
+- * PC), and another letter may come. Nothing is asked of the network meanwhile.
+- * Never a word pasted or touched: it is whole.
+- */
+-export function injectTypedByLetter(
+-    term: () => string,
+-    follows: () => boolean
+-): Signal<boolean> {
+-    const held = signal(false);
+-    let last: string | undefined;
+-    effect((onCleanup) => {
+-        // « jason », then its space, then « jason s »: the space is typed too,
+-        // and adds no letter to the one after it.
+-        const letters = term().replace(/\s+/g, '');
+-        const typed =
+-            last !== undefined &&
+-            (letters === last || Math.abs(letters.length - last.length) === 1);
+-        last = letters;
+-        const holds = typed && untracked(follows);
+-        held.set(holds);
+-        if (!holds) return;
+-        const timer = setTimeout(() => held.set(false), REST_AFTER_MS);
+-        onCleanup(() => clearTimeout(timer));
+-    });
+-    return held.asReadonly();
+-}
+-
+-/**
+- * 5-TEL-TAPER-RECHERCHE-ATTENTE-F5: the titles whose picture may be asked for.
+- * Searched at each letter, a name asked for five times the posters it did after
+- * the typing's pause: the next letter put them away, the right ones came behind
+- * them, and the phone's data paid for all. While it is typed letter by letter,
+- * then searched, none is added. The first answer of a page has none either
+- * under the letters; a Back, searched again, has its own at once.
+- */
+-export function injectPicturedTitles(
+-    typing: () => boolean,
+-    searching: () => boolean,
+-    titles: () => readonly { readonly id: number }[]
+-): Signal<ReadonlySet<number>> {
+-    return linkedSignal<
+-        {
+-            typing: boolean;
+-            searching: boolean;
+-            titles: readonly { readonly id: number }[];
+-        },
+-        ReadonlySet<number>
+-    >({
+-        source: () => ({
+-            typing: typing(),
+-            searching: searching(),
+-            titles: titles(),
+-        }),
+-        computation: (now, before) => {
+-            if (before && (now.typing || now.searching)) return before.value;
+-            return new Set(now.typing ? [] : now.titles.map(({ id }) => id));
+-        },
+-    });
+-}
+-
+-/**
+- * 5-TEL-TAPER-RECHERCHE-ATTENTE-F5: what an answer costs this device, from its
+- * titles to the image that shows the `first` of them. An effect of the page
+- * runs before its template: their cards are built in between. Never the titles
+- * that come after, nor a shorter answer: they cost less than a letter typed.
+- */
+-export function onFirstDrawn(
+-    titles: () => readonly unknown[],
+-    first: () => number,
+-    tell: (ms: number) => void
+-): void {
+-    effect(() => {
+-        const began = performance.now();
+-        if (titles().length !== untracked(first)) return;
+-        requestAnimationFrame(() =>
+-            setTimeout(() => tell(performance.now() - began))
+-        );
+-    });
+-}
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-held-answer.ts b/libs/portal/xtream/feature/src/lib/search-results/search-held-answer.ts
+index 4f16638ae..287ae38ca 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-held-answer.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-held-answer.ts
+@@ -57,26 +57,20 @@ export interface HeldAnswer {
+  * 5-RECHERCHE-TITRES-PARTIS-SUITE-LENTE-F1: the titles of this very question
+  * are there and it only runs again (`completes`: the lists are read, or Back
+  * from a sheet): they stay however long it takes, never a spinner for them.
+- *
+- * `lettersRestart` (5-TEL-TAPER-RECHERCHE-ATTENTE-F5): the lists in memory,
+- * where each letter stops the search before it. What lasts is then counted
+- * from the last letter; a spinner once shown stays until the answer.
+  */
+ export function injectHeldAnswer(
+     store: SearchAnswerStore,
+     waitsForCatalog: () => boolean,
+-    completes: () => boolean,
+-    lettersRestart: boolean
++    completes: () => boolean
+ ): HeldAnswer {
+     const late = signal(false);
+     effect((onCleanup) => {
+-        if (!store.isSearching() || completes()) {
+-            late.set(false);
+-            return;
+-        }
+-        if (lettersRestart) store.searchTerm();
++        if (!store.isSearching() || completes()) return;
+         const timer = setTimeout(() => late.set(true), SEARCH_HOLD_MS);
+-        onCleanup(() => clearTimeout(timer));
++        onCleanup(() => {
++            clearTimeout(timer);
++            late.set(false);
++        });
+     });
+ 
+     const holds = computed(
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-people.ts b/libs/portal/xtream/feature/src/lib/search-results/search-people.ts
+index 66be8267b..ad407897c 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-people.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-people.ts
+@@ -38,8 +38,6 @@ interface SearchedPage {
+     /** Those results, channels included. */
+     readonly found: Signal<readonly { readonly title: string }[]>;
+     readonly filters: Signal<SearchFilters>;
+-    /** Typed letter by letter, another may come (`injectTypedByLetter`). */
+-    readonly typing: Signal<boolean>;
+     /** The list is being read, further down than its top. */
+     readonly isScrolled: () => boolean;
+ }
+@@ -127,12 +125,6 @@ export function injectSearchPeople(page: SearchedPage): SearchPeople {
+     effect((onCleanup) => {
+         const wanted = term();
+         if (!wanted || !isTmdbReady()) return;
+-        // Off the PC: a thumb takes longer than the pause between two
+-        // letters. Once none follows, it has waited enough.
+-        if (page.typing()) {
+-            pause = 0;
+-            return;
+-        }
+         let current = true;
+         const timer = setTimeout(async () => {
+             pause = SEARCH_PAUSE_MS;
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts
+index 2d0e26683..4da8d6b1e 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts
+@@ -9,15 +9,9 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
+ import { MatIcon } from '@angular/material/icon';
+ import { MatIconTestingModule } from '@angular/material/icon/testing';
+ import { By } from '@angular/platform-browser';
+-import {
+-    ActivatedRoute,
+-    NavigationStart,
+-    Router,
+-    convertToParamMap,
+-} from '@angular/router';
++import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
+ import { TranslateModule, TranslatePipe } from '@ngx-translate/core';
+-import { of, Subject } from 'rxjs';
+-import { CATALOG_LIST_SEARCH } from '@iptvnator/portal/shared/util';
++import { of } from 'rxjs';
+ import {
+     hiddenTitleKeysOf,
+     SearchFilters,
+@@ -215,7 +209,6 @@ class ContentCardStubComponent {
+     readonly playlistId = input<string | null>();
+     readonly categoryId = input<string | number | null>();
+     readonly showPlaceholder = input<boolean>();
+-    readonly pictureHeld = input<boolean>();
+     readonly cardClick = output<void>();
+     readonly cardPrefetch = output<{ urgent: boolean }>();
+ }
+@@ -253,7 +246,6 @@ class MockXtreamStore {
+     forgetSearchAnswer = jest.fn();
+     searchContent = jest.fn();
+     prepareSearch = jest.fn();
+-    noteAnswerDrawn = jest.fn();
+     setSelectedContentType = jest.fn();
+ }
+ 
+@@ -286,11 +278,6 @@ describe('SearchResultsComponent on a phone held upright', () => {
+     const kept = Object.getOwnPropertyDescriptor(globalThis, 'matchMedia');
+     let phone = true;
+     let database = true;
+-    const routerEvents = new Subject<NavigationStart>();
+-    /** What is written in the field, ahead of the term searched. */
+-    const field = signal('');
+-    /** How the page on screen was reached: `popstate`, a Back. */
+-    let trigger: 'imperative' | 'popstate';
+     let fixture: ComponentFixture<SearchResultsComponent>;
+     let store: MockXtreamStore;
+ 
+@@ -299,17 +286,11 @@ describe('SearchResultsComponent on a phone held upright', () => {
+             imports: [TranslateModule.forRoot(), MatIconTestingModule],
+             providers: [
+                 { provide: XtreamStore, useClass: MockXtreamStore },
+-                {
+-                    provide: CATALOG_LIST_SEARCH,
+-                    useValue: { query: field, input: jest.fn() },
+-                },
+                 {
+                     provide: Router,
+                     useValue: {
+                         navigate: jest.fn(),
+                         url: '/workspace/xtreams/p1/search',
+-                        events: routerEvents,
+-                        currentNavigation: () => ({ trigger }),
+                     },
+                 },
+                 {
+@@ -362,17 +343,9 @@ describe('SearchResultsComponent on a phone held upright', () => {
+         return fixture.nativeElement as HTMLElement;
+     }
+ 
+-    /** The cards whose picture may be asked for. */
+-    const pictures = (): number =>
+-        fixture.debugElement
+-            .queryAll(By.directive(ContentCardStubComponent))
+-            .filter((card) => !card.componentInstance.pictureHeld()).length;
+-
+     beforeEach(() => {
+-        field.set('allen');
+         phone = true;
+         database = true;
+-        trigger = 'imperative';
+         // Answers the phone's question only.
+         Object.defineProperty(globalThis, 'matchMedia', {
+             configurable: true,
+@@ -386,7 +359,6 @@ describe('SearchResultsComponent on a phone held upright', () => {
+     });
+ 
+     afterEach(() => {
+-        jest.useRealTimers();
+         if (kept) {
+             Object.defineProperty(globalThis, 'matchMedia', kept);
+         } else {
+@@ -589,138 +561,6 @@ describe('SearchResultsComponent on a phone held upright', () => {
+         );
+     });
+ 
+-    // 5-TEL-TAPER-RECHERCHE-ATTENTE-F5: sixty cards drawn at each letter held
+-    // the typing on a slow phone, and the last answer came behind them.
+-    it('draws what its screen shows, the rest and the pictures once no letter follows, and says what the first ones took', () => {
+-        jest.useFakeTimers();
+-        database = false;
+-        render();
+-        const films = Array.from({ length: 130 }, (_, id) =>
+-            result(id, 'movie', `Allen ${id}`)
+-        );
+-        const cards = (): number =>
+-            fixture.nativeElement.querySelectorAll('app-content-card').length;
+-        const wait = (ms: number): number => {
+-            jest.advanceTimersByTime(ms);
+-            fixture.detectChanges();
+-            return cards();
+-        };
+-        const search = (term: string, written = term) => {
+-            field.set(written);
+-            store.searchTerm.set(term);
+-            store.isSearching.set(true);
+-            fixture.detectChanges();
+-        };
+-        const answer = (term: string, found = films, written = term) => {
+-            search(term, written);
+-            store.searchResults.set(found);
+-            store.searchResultsTerm.set(term);
+-            store.isSearching.set(false);
+-            fixture.detectChanges();
+-            return cards();
+-        };
+-        const layout = fixture.debugElement.query(
+-            By.directive(SearchLayoutStubComponent)
+-        ).componentInstance as SearchLayoutStubComponent;
+-
+-        expect(answer('allen')).toBe(18);
+-        expect(wait(299)).toBe(18);
+-        // The layout fills its bottom alone: it would draw them at once.
+-        expect(layout.nearEndHasMore()).toBe(false);
+-        expect(wait(1)).toBe(36);
+-        wait(20);
+-        expect(wait(20)).toBe(60);
+-        expect(layout.nearEndHasMore()).toBe(true);
+-        expect(wait(1000)).toBe(60);
+-        expect(store.noteAnswerDrawn.mock.calls).toEqual([
+-            [expect.any(Number)],
+-        ]);
+-
+-        // A sheet, then Back: all of them at once, its place is there, and
+-        // their pictures, as the same name is searched again.
+-        routerEvents.next(new NavigationStart(2, '/sheet'));
+-        trigger = 'popstate';
+-        fixture.destroy();
+-        store.isSearching.set(true);
+-        fixture = TestBed.createComponent(SearchResultsComponent);
+-        fixture.detectChanges();
+-        expect([cards(), pictures()]).toEqual([60, 60]);
+-
+-        // Another letter, its search so long that the spinner shows: nothing is
+-        // drawn yet, nothing to say. Then the first ones again, and no more of
+-        // them while the next one is searched.
+-        search('allens');
+-        wait(100);
+-        wait(500);
+-        wait(100);
+-        expect(store.noteAnswerDrawn).toHaveBeenCalledTimes(1);
+-        expect(answer('allens')).toBe(18);
+-        wait(200);
+-        search('allenso');
+-        expect(wait(350)).toBe(18);
+-        expect(store.noteAnswerDrawn).toHaveBeenCalledTimes(2);
+-
+-        // Ten films stay, the others are new: theirs wait for the typing.
+-        const others = Array.from({ length: 20 }, (_, id) =>
+-            result(200 + id, 'movie', `Allenson ${id}`)
+-        );
+-        const next = [...films.slice(0, 10), ...others];
+-        expect(answer('allenson', next)).toBe(18);
+-        expect(pictures()).toBe(10);
+-        wait(299);
+-        expect(pictures()).toBe(10);
+-        wait(1);
+-        expect(pictures()).toBe(18);
+-        expect(wait(20)).toBe(30);
+-        expect(pictures()).toBe(30);
+-
+-        // A word pasted is whole: its pictures wait no longer.
+-        answer('gregory allen');
+-        expect(pictures()).toBe(18);
+-
+-        // A phone too slow searches once the typing pauses: the field alone
+-        // says he types. Nothing is drawn under the letter, and the rest has
+-        // waited enough after it.
+-        wait(200);
+-        field.set('gregory alle');
+-        fixture.detectChanges();
+-        expect(wait(299)).toBe(18);
+-        expect(wait(1)).toBe(18);
+-        expect(wait(20)).toBeGreaterThan(18);
+-
+-        // An answer that comes under the letters, then the pause: no picture
+-        // of it while the whole name is searched.
+-        answer('gregory alle', next, 'gregory all');
+-        expect(pictures()).toBe(10);
+-        wait(299);
+-        search('gregory all');
+-        wait(1);
+-        wait(100);
+-        expect(pictures()).toBe(10);
+-        answer('gregory all', next);
+-        expect(pictures()).toBe(18);
+-
+-        // A page opened on an empty field: its first answer comes under the
+-        // letters, and the space after a word is typed as they are.
+-        fixture.destroy();
+-        trigger = 'imperative';
+-        store.searchResults.set([]);
+-        store.searchResultsTerm.set(null);
+-        field.set('');
+-        fixture = TestBed.createComponent(SearchResultsComponent);
+-        fixture.detectChanges();
+-        search('a');
+-        wait(100);
+-        expect(answer('al')).toBe(18);
+-        expect(pictures()).toBe(0);
+-        wait(200);
+-        field.set('al ');
+-        fixture.detectChanges();
+-        expect([wait(299), pictures()]).toEqual([18, 0]);
+-        wait(1);
+-        expect(pictures()).toBe(18);
+-    });
+-
+     it('opens a channel of its line as its card does', () => {
+         const host = render();
+         const navigate = TestBed.inject(Router).navigate as jest.Mock;
+@@ -796,19 +636,6 @@ describe('SearchResultsComponent on a phone held upright', () => {
+         expect(host.querySelectorAll('mat-checkbox').length).toBe(4);
+         expect(host.querySelector('.search-pills')).toBeNull();
+ 
+-        // Its pictures wait for no letter, nor for the search it starts.
+-        field.set('allens');
+-        store.searchResultsTerm.set('allen');
+-        store.isSearching.set(true);
+-        fixture.detectChanges();
+-        store.searchResults.set(
+-            RESULTS.map((one) => ({ ...one, id: one.id + 10 }))
+-        );
+-        fixture.detectChanges();
+-        expect(pictures()).toBe(4);
+-        store.isSearching.set(false);
+-        store.searchResultsTerm.set(null);
+-
+         // Its database answers without the lists: nothing to wait for.
+         store.isContentInitialized.set(false);
+         store.searchResults.set([]);
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts
+index 92c13227e..9138b14b8 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts
+@@ -19,7 +19,6 @@ import {
+ } from '@ngx-translate/core';
+ import { of, Subject } from 'rxjs';
+ import { SearchLayoutComponent } from '@iptvnator/portal/shared/ui';
+-import { CATALOG_LIST_SEARCH } from '@iptvnator/portal/shared/util';
+ import {
+     type HiddenTitle,
+     hiddenTitleKeysOf,
+@@ -90,7 +89,6 @@ class MockXtreamStore {
+     readonly isLoadingContent = signal(false);
+     readonly isLoadingCategories = signal(false);
+     readonly isImporting = signal(false);
+-    readonly isContentInitialized = signal(true);
+ 
+     setSearchTerm = jest.fn((term: string) => this.searchTerm.set(term));
+     updateSearchFilter = jest.fn();
+@@ -103,32 +101,22 @@ class MockXtreamStore {
+ 
+ describe('SearchResultsComponent — where the layout puts each part', () => {
+     let fixture: ComponentFixture<SearchResultsComponent>;
+-    /** What is written in the field, ahead of the term searched. */
+-    const field = signal(TERM);
+ 
+     beforeEach(() => {
+         navigate.mockReset();
+         trigger = 'imperative';
+-        field.set(TERM);
+         tmdb.isEnabled.set(true);
+         tmdb.findPeople.mockReset().mockResolvedValue([]);
+         tmdb.askPersonAhead.mockReset();
+         epgOffset.set(0);
+     });
+ 
+-    function render(
+-        foundBefore: string | null = null,
+-        onPc = true
+-    ): HTMLElement {
++    function render(foundBefore: string | null = null): HTMLElement {
+         const params = convertToParamMap({ q: TERM });
+         TestBed.configureTestingModule({
+             imports: [TranslateModule.forRoot(), MatIconTestingModule],
+             providers: [
+                 { provide: XtreamStore, useClass: MockXtreamStore },
+-                {
+-                    provide: CATALOG_LIST_SEARCH,
+-                    useValue: { query: field, input: jest.fn() },
+-                },
+                 {
+                     provide: Router,
+                     useValue: {
+@@ -151,7 +139,7 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
+                 },
+                 {
+                     provide: RuntimeCapabilitiesService,
+-                    useValue: { supportsXtreamSqliteDataSource: onPc },
++                    useValue: { supportsXtreamSqliteDataSource: true },
+                 },
+                 {
+                     provide: SettingsStore,
+@@ -225,7 +213,6 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
+             const store = TestBed.inject(
+                 XtreamStore
+             ) as unknown as MockXtreamStore;
+-            field.set(typed);
+             store.searchTerm.set(typed);
+             store.isSearching.set(typed.length >= 2);
+             fixture.detectChanges();
+@@ -354,29 +341,6 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
+             expect(shown(page)).toBe('spinner for « amelie p »');
+         });
+ 
+-        // 5-TEL-TAPER-RECHERCHE-ATTENTE-F5: each letter stops the search
+-        // before it there. Counted from the first one, the spinner would
+-        // come in the middle of a name.
+-        it('off the PC, waits from the last letter, and its spinner stays until the answer', () => {
+-            const page = render(null, false);
+-            type(page, 'ame');
+-            answer(page, ['Amélie']);
+-            for (const typed of ['amel', 'ameli']) {
+-                type(page, typed);
+-                jest.advanceTimersByTime(SEARCH_HOLD_MS - 1);
+-                fixture.detectChanges();
+-                expect(shown(page)).toBe('1 cards for « ame »');
+-            }
+-            jest.advanceTimersByTime(1);
+-            fixture.detectChanges();
+-            expect(shown(page)).toBe('spinner for « ameli »');
+-            expect(type(page, 'amelie')).toBe('spinner for « amelie »');
+-
+-            // The next search holds again.
+-            answer(page, ['Amélie']);
+-            expect(type(page, 'amelie p')).toBe('1 cards for « amelie »');
+-        });
+-
+         // Idea 116: « tu tapes « Jason Statham » : sa photo sort en haut des
+         // résultats, et un clic ouvre sa fiche, avec ses films qui sont chez
+         // toi ».
+@@ -457,46 +421,6 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
+                 });
+             });
+ 
+-            // 5-TEL-TAPER-RECHERCHE-ATTENTE-F5: each letter is searched there
+-            // too, and a thumb takes longer than that pause between two.
+-            it('off the PC, asks for them once no letter follows', async () => {
+-                const page = render(null, false);
+-                await pause(page, 0);
+-                tmdb.findPeople.mockClear().mockResolvedValue([STATHAM]);
+-                for (const typed of ['j', 'jo', 'jon', 'jon h']) {
+-                    type(page, typed);
+-                    await pause(page, 299);
+-                }
+-                expect(tmdb.findPeople).not.toHaveBeenCalled();
+-                await pause(page, 1);
+-                await pause(page, 0);
+-                expect(tmdb.findPeople.mock.calls).toEqual([['jon h']]);
+-
+-                // A word pasted is whole: the pause alone, as on the PC.
+-                type(page, 'jason statham');
+-                answer(page, []);
+-                await pause(page, TYPING_PAUSE_MS - 1);
+-                expect(tmdb.findPeople).toHaveBeenCalledTimes(1);
+-                expect(await pause(page, 1)).toBe(
+-                    `${HIM} + 0 cards for « jason statham »`
+-                );
+-                expect(tmdb.findPeople).toHaveBeenCalledTimes(2);
+-
+-                // A phone too slow is given the name once the typing pauses:
+-                // it has waited enough then, and the name before is not asked.
+-                field.set('jason statha');
+-                fixture.detectChanges();
+-                await pause(page, 299);
+-                type(page, 'jason statha');
+-                expect(tmdb.findPeople).toHaveBeenCalledTimes(2);
+-                await pause(page, 1);
+-                await pause(page, 0);
+-                expect(tmdb.findPeople).toHaveBeenCalledTimes(3);
+-                expect(tmdb.findPeople).toHaveBeenLastCalledWith(
+-                    'jason statha'
+-                );
+-            });
+-
+             it('keeps them from letter to letter, and lets them go with their name, without asking', async () => {
+                 const page = await search('jason statham', ['Jason Bourne']);
+                 await pause(page);
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html
+index b844dc651..1880307de 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html
+@@ -180,10 +180,7 @@
+                                             aria-hidden="true"
+                                         >
+                                             <mat-icon svgIcon="live_tv" />
+-                                            @if (
+-                                                item.poster_url &&
+-                                                picturedTitles().has(item.id)
+-                                            ) {
++                                            @if (item.poster_url) {
+                                                 <img
+                                                     [src]="item.poster_url"
+                                                     alt=""
+@@ -208,9 +205,6 @@
+                                 <app-content-card
+                                     [allowPostersOnly]="false"
+                                     [posterUrl]="item.poster_url ?? undefined"
+-                                    [pictureHeld]="
+-                                        !picturedTitles().has(item.id)
+-                                    "
+                                     [title]="item.title"
+                                     [type]="item.type"
+                                     [playlistId]="cardAccount(item)"
+@@ -233,7 +227,6 @@
+                     <app-content-card
+                         [allowPostersOnly]="false"
+                         [posterUrl]="item.poster_url ?? undefined"
+-                        [pictureHeld]="!picturedTitles().has(item.id)"
+                         [title]="item.title"
+                         [type]="item.type"
+                         [playlistId]="cardAccount(item)"
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts
+index cbdef8e07..d51eb571e 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts
+@@ -89,7 +89,6 @@ class MockXtreamStore {
+     });
+     searchContent = jest.fn();
+     prepareSearch = jest.fn();
+-    noteAnswerDrawn = jest.fn();
+     setSelectedContentType = jest.fn();
+ }
+ 
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
+index 5c617322e..da4932574 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
+@@ -38,7 +38,6 @@ import { SearchLayoutComponent } from '@iptvnator/portal/shared/ui';
+ import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
+ import {
+     buildXtreamNavigationTarget,
+-    CATALOG_LIST_SEARCH,
+     injectAccountSearchStart,
+     PORTAL_SHEET_PREFETCH,
+     queryParamSignal,
+@@ -65,12 +64,8 @@ import { phoneUpright } from '@iptvnator/ui/components';
+ 
+ import { type SearchCard, type SearchExtraCard } from './search-card';
+ import {
+-    FIRST_DRAWN_ON_PHONE,
+     IN_PORTAL_RESULTS_CHUNK,
+     injectDrawnResults,
+-    injectPicturedTitles,
+-    injectTypedByLetter,
+-    onFirstDrawn,
+ } from './search-drawn-results';
+ import { injectHeldAnswer, withoutUntickedTypes } from './search-held-answer';
+ import { orderedForPhone, searchPhoneGroups } from './search-phone';
+@@ -413,8 +408,7 @@ export class SearchResultsComponent implements AfterViewInit {
+     private readonly heldAnswer = injectHeldAnswer(
+         this.xtreamStore,
+         this.waitsForCatalog,
+-        this.completesAnswer,
+-        !this.runtime.supportsXtreamSqliteDataSource
++        this.completesAnswer
+     );
+     /** The term the screen answers (`searchTerm` is the one asked). */
+     readonly shownTerm = this.heldAnswer.term;
+@@ -428,23 +422,12 @@ export class SearchResultsComponent implements AfterViewInit {
+         ElementRef<HTMLElement>
+     >(SearchLayoutComponent, { read: ElementRef });
+ 
+-    /**
+-     * Off the PC, a name typed letter by letter: another may come. Read in the
+-     * field: a phone too slow to follow searches nothing before the pause, and
+-     * the term searched stands still under the letters.
+-     */
+-    private readonly typing = injectTypedByLetter(
+-        inject(CATALOG_LIST_SEARCH)?.query ?? this.searchTerm,
+-        () => !this.runtime.supportsXtreamSqliteDataSource
+-    );
+-
+     /** Idea 116: whoever's name is typed, their photo above the titles. */
+     readonly people = injectSearchPeople({
+         term: this.searchTerm,
+         answeredTerm: this.xtreamStore.searchResultsTerm,
+         found: this.foundSearchResults,
+         filters: this.filters,
+-        typing: this.typing,
+         isScrolled: () => (this.layout()?.getResultsScrollTop() ?? 0) > 0,
+     });
+ 
+@@ -460,25 +443,10 @@ export class SearchResultsComponent implements AfterViewInit {
+         excludeHidden: this.excludeHidden,
+     });
+ 
+-    /**
+-     * What an answer draws at once. On a phone held upright, what its screen
+-     * shows: sixty cards at each letter typed held the next one
+-     * (5-TEL-TAPER-RECHERCHE-ATTENTE-F5).
+-     */
+-    private readonly firstDrawn = () =>
+-        this.phone() && !this.runtime.supportsXtreamSqliteDataSource
+-            ? FIRST_DRAWN_ON_PHONE
+-            : IN_PORTAL_RESULTS_CHUNK;
+-
+-    /** Back to the first ones at each question asked, never at its answers. */
++    /** Back to the first chunk at each question asked, never at its answers. */
+     private readonly inPortalVisibleCount = injectDrawnResults(
+         () => this.searchResetIdentity(),
+-        () => this.layoutElement()?.nativeElement,
+-        this.firstDrawn,
+-        (drawn) =>
+-            !this.xtreamStore.isSearching() &&
+-            this.shownSearchResults().length > drawn,
+-        this.typing
++        () => this.layoutElement()?.nativeElement
+     );
+ 
+     /**
+@@ -513,18 +481,6 @@ export class SearchResultsComponent implements AfterViewInit {
+         this.windowedResults().slice(0, this.inPortalVisibleCount())
+     );
+ 
+-    /**
+-     * No new picture while a name is typed letter by letter, nor for the answer
+-     * before, still on the screen while the whole name is searched.
+-     */
+-    readonly picturedTitles = injectPicturedTitles(
+-        this.typing,
+-        () =>
+-            !this.runtime.supportsXtreamSqliteDataSource &&
+-            this.xtreamStore.isSearching(),
+-        this.visibleInPortalResults
+-    );
+-
+     /** The phone's groups of the drawn results, each with its full count. */
+     readonly phoneGroups = computed(() =>
+         this.phone()
+@@ -538,13 +494,9 @@ export class SearchResultsComponent implements AfterViewInit {
+     /**
+      * Feeds the search layout's infinite scroll so its auto-fill can reveal
+      * further chunks even when the rendered ones do not overflow the viewport.
+-     * Not before the first chunk is whole: it comes on its own, and the
+-     * auto-fill would draw it in the very image of the first titles.
+      */
+     readonly hasMoreSearchResults = computed(
+-        () =>
+-            this.inPortalVisibleCount() >= IN_PORTAL_RESULTS_CHUNK &&
+-            this.shownSearchResults().length > this.inPortalVisibleCount()
++        () => this.shownSearchResults().length > this.inPortalVisibleCount()
+     );
+ 
+     /**
+@@ -626,12 +578,12 @@ export class SearchResultsComponent implements AfterViewInit {
+ 
+         // One effect for both triggers, so a term and the end of catalog
+         // loading arriving in the same flush run one search, not two.
+-        // - A new term runs at once: the workspace shell gives each letter
+-        //   typed (the pause after the last one, on a phone too slow to draw
+-        //   each answer), and a term from the URL or a filter change is a
+-        //   single deliberate change. A newer term supersedes an older query
+-        //   still in flight (the store's request versions), and stops it
+-        //   where the lists are in memory (the phone).
++        // - A new term runs at once: the workspace shell decides when a
++        //   typed one is searched (each letter on the PC, whose database
++        //   answers; after SEARCH_INPUT_DEBOUNCE_MS elsewhere), and a term
++        //   from the URL or a filter change is a single deliberate change. A
++        //   newer term supersedes an older query still in flight (the
++        //   store's request versions).
+         // - A prefilled search (a reload or deep link with `q`) can run while
+         //   the portal's catalog is still loading, and the search reads that
+         //   catalog: it runs again once loading has finished.
+@@ -696,20 +648,6 @@ export class SearchResultsComponent implements AfterViewInit {
+             untracked(() => this.layout()?.restoreResultsScrollTop(0));
+         });
+ 
+-        // Off the PC, the search follows each letter typed as long as its
+-        // answers are drawn in time (`followsTyping`). Never what a search
+-        // that lasts leaves under its spinner: it costs nothing to draw.
+-        if (!this.runtime.supportsXtreamSqliteDataSource) {
+-            onFirstDrawn(
+-                () =>
+-                    this.xtreamStore.isSearching()
+-                        ? []
+-                        : this.visibleInPortalResults(),
+-                this.firstDrawn,
+-                (ms) => this.xtreamStore.noteAnswerDrawn(ms)
+-            );
+-        }
+-
+         // 5-TEL-RECHERCHE-REPLIE-TOUT-F8: the lists are read, so their
+         // titles get ready while the page is idle, before the first letter.
+         effect(() => {
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.spec.ts
+index ef057ab69..4e27b2b09 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.spec.ts
+@@ -37,8 +37,6 @@ describe('WorkspaceShellSearchSyncService', () => {
+         supportsDownloads: true,
+         supportsXtreamSqliteDataSource: true,
+     };
+-    /** The Recherche draws each answer in time (`withSearch`). */
+-    let follows: boolean;
+     let trigger: 'imperative' | 'popstate';
+     let navigationInfo: unknown;
+     const currentNavigation = signal<{ extras: NavigationExtras } | null>(null);
+@@ -86,7 +84,7 @@ describe('WorkspaceShellSearchSyncService', () => {
+ 
+     beforeEach(() => {
+         jest.useFakeTimers();
+-        follows = true;
++        runtime.supportsXtreamSqliteDataSource = true;
+         xtreamCategoryId.set(null);
+         stalkerCategoryId.set(null);
+         events = new Subject<NavigationStart | NavigationEnd>();
+@@ -158,7 +156,6 @@ describe('WorkspaceShellSearchSyncService', () => {
+                     provide: XtreamStore,
+                     useValue: {
+                         setSearchTerm: jest.fn(),
+-                        followsTyping: () => follows,
+                         setCategorySearchTerm: jest.fn(),
+                         selectedCategoryId: xtreamCategoryId,
+                         setSelectedCategory: jest.fn((id: number | null) =>
+@@ -346,8 +343,7 @@ describe('WorkspaceShellSearchSyncService', () => {
+ 
+     // 3R-FILTRE-LISTE-ATTEND-FIN-DE-FRAPPE-F4: the filter of a list acted
+     // 300 ms after the last letter only. 5-RECHERCHE-FILTRES-F3: so did the
+-    // account's Recherche, on the PC; then on the phone, whose lists are in
+-    // memory (5-TEL-TAPER-RECHERCHE-ATTENTE-F5).
++    // account's Recherche, on the PC too.
+     it.each(['vod', 'series', 'live', 'search'])(
+         'follows each letter in the %s of an Xtream account, the URL once the typing pauses',
+         (section) => {
+@@ -380,8 +376,8 @@ describe('WorkspaceShellSearchSyncService', () => {
+         }
+     );
+ 
+-    it('waits for the typing to pause in the Recherche of a phone too slow to draw each answer', () => {
+-        follows = false;
++    it('waits for the typing to pause in the Recherche off the PC, which asks a server', () => {
++        runtime.supportsXtreamSqliteDataSource = false;
+         navigateTo('/workspace/xtreams/pl-1/search');
+         TestBed.flushEffects();
+         const setTerm = TestBed.inject(XtreamStore).setSearchTerm as jest.Mock;
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.ts
+index b3bb8c8b2..59fc57269 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.ts
+@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+ import { NavigationEnd, NavigationStart, Router } from '@angular/router';
+ import { StalkerStore } from '@iptvnator/portal/stalker/data-access';
+ import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
++import { RuntimeCapabilitiesService } from '@iptvnator/services';
+ import { parseWorkspaceShellRoute } from '@iptvnator/workspace/shell/util';
+ import { SettingsRevealService } from '@iptvnator/workspace/shell/util/settings-reveal';
+ import {
+@@ -26,6 +27,7 @@ export class WorkspaceShellSearchSyncService {
+     private readonly stalkerStore = inject(StalkerStore);
+     private readonly destroyRef = inject(DestroyRef);
+     private readonly routeState = inject(WorkspaceShellRouteStateService);
++    private readonly runtime = inject(RuntimeCapabilitiesService);
+ 
+     private readonly searchDebounceTimeoutId = signal<ReturnType<
+         typeof setTimeout
+@@ -127,11 +129,9 @@ export class WorkspaceShellSearchSyncService {
+     /**
+      * Each letter typed. Films, Séries and Direct of an Xtream account search
+      * a list already in memory (3R-FILTRE-LISTE-ATTEND-FIN-DE-FRAPPE-F4), and
+-     * its Recherche, the app's own database on the PC
+-     * (5-RECHERCHE-FILTRES-F3), the lists in memory on a phone or the web as
+-     * long as it draws each answer in time
+-     * (5-TEL-TAPER-RECHERCHE-ATTENTE-F5): they follow every letter at once,
+-     * and only the URL waits for the typing to pause. Direct's page, Favourites,
++     * its Recherche, on the PC, the app's own database
++     * (5-RECHERCHE-FILTRES-F3): they follow every letter at once, and only
++     * the URL waits for the typing to pause. Direct's page, Favourites,
+      * History, Downloads and Accounts read what is typed
+      * (`injectListSearchTerm`); the other screens ask a server or read the
+      * URL.
+@@ -187,7 +187,8 @@ export class WorkspaceShellSearchSyncService {
+             section === 'vod' ||
+             section === 'series' ||
+             section === 'live' ||
+-            (section === 'search' && this.xtreamStore.followsTyping())
++            (section === 'search' &&
++                this.runtime.supportsXtreamSqliteDataSource)
+         );
+     }
+ 

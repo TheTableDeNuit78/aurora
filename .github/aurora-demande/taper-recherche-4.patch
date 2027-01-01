@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
+index 5c617322e..f574e27b7 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
+@@ -703,7 +703,7 @@ export class SearchResultsComponent implements AfterViewInit {
+             onFirstDrawn(
+                 () =>
+                     this.xtreamStore.isSearching()
+-                        ? []
++                        ? this.visibleInPortalResults()
+                         : this.visibleInPortalResults(),
+                 this.firstDrawn,
+                 (ms) => this.xtreamStore.noteAnswerDrawn(ms)
