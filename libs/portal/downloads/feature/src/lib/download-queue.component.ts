@@ -330,6 +330,11 @@ export class DownloadQueueComponent {
         );
     }
 
+    /** A replay cut comes from its start again; the phone goes on with its own. */
+    protected startsOver(item: DownloadItem): boolean {
+        return item.contentType === 'catchup' && !this.onPhone;
+    }
+
     isPending(id: number): boolean {
         return this.pendingIds().has(id);
     }

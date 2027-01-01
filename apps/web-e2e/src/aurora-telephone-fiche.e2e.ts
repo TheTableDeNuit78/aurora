@@ -927,6 +927,9 @@ test.describe('@telephone la fiche au téléphone tenu debout', () => {
                 const dessous = bouton.locator('.icon-btn__word');
                 await expect(dessous).toHaveText(mot);
                 await expect(dessous).toBeVisible();
+                // Un bouton qui change fait glisser ses voisins (0,2 s) : deux
+                // places lues l'une après l'autre ne se comparent qu'après.
+                await waitForSheetHeadSettled(page);
                 const voisin = await boite(
                     page.locator('[data-testid="vod-trailer"] .play-btn__icon')
                 );

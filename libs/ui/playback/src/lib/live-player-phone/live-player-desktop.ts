@@ -54,6 +54,7 @@ export function programmeAfter(
         const shown = programmeOnClock(programme, offsetMinutes);
         if (
             shown &&
+            shown.startMs > onAir.startMs &&
             shown.startMs >= onAir.stopMs - OVERLAP_MS &&
             (!next || shown.startMs < next.startMs)
         ) {
@@ -61,6 +62,39 @@ export function programmeAfter(
         }
     }
     return next;
+}
+
+/** The one before `shown`, as `programmeAfter` gives the one after. */
+export function programmeBefore(
+    schedule: readonly LivePlayerProgramme[],
+    shown: PlayerLiveProgramme,
+    offsetMinutes: number
+): PlayerLiveProgramme | null {
+    let before: PlayerLiveProgramme | null = null;
+    for (const programme of schedule) {
+        const told = programmeOnClock(programme, offsetMinutes);
+        if (
+            told &&
+            told.startMs < shown.startMs &&
+            told.stopMs <= shown.startMs + OVERLAP_MS &&
+            (!before || told.startMs > before.startMs)
+        ) {
+            before = told;
+        }
+    }
+    return before;
+}
+
+/** The first of `told` that is `shown`, as its host told it. */
+export function programmeTold<T extends LivePlayerProgramme | null>(
+    shown: PlayerLiveProgramme,
+    told: readonly T[],
+    offsetMinutes: number
+): T | undefined {
+    return told.find((programme) => {
+        const clock = programmeOnClock(programme, offsetMinutes);
+        return clock?.title === shown.title && clock.startMs === shown.startMs;
+    });
 }
 
 /**
@@ -74,10 +108,7 @@ export function programmeSheet(
     told: readonly (LivePlayerProgramme | null)[],
     offsetMinutes: number
 ): EpgItemDialogData {
-    const same = told.find((programme) => {
-        const clock = programmeOnClock(programme, offsetMinutes);
-        return clock?.title === shown.title && clock.startMs === shown.startMs;
-    });
+    const same = programmeTold(shown, told, offsetMinutes);
     // The sheet shifts them by the guide's offset itself.
     const provider = (ms: number) =>
         new Date(ms - offsetMinutes * 60_000).toISOString();

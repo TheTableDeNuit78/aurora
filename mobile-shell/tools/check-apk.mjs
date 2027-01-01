@@ -504,6 +504,10 @@ export async function check({ apk, manifest, rights, art, licence, gradle }) {
             ...rights.permissions,
             ...(update.trial && rights.trialPermissions),
         },
+        exported: {
+            ...rights.exported,
+            ...(update.trial && rights.trialExported),
+        },
     });
     const pages = judgePages(files, apk);
     const fonts = judgeFonts(files);

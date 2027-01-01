@@ -11,6 +11,7 @@ import {
     signal,
     untracked,
 } from '@angular/core';
+import type { EpgProgramActivationEvent } from '@iptvnator/ui/epg';
 import { InlinePlayerLock } from '../portal-inline-player/inline-player-lock';
 import { InlinePlayerMiniLink } from '../portal-inline-player/inline-player-mini-link';
 import { InlinePlayerPhone } from '../portal-inline-player/inline-player-phone';
@@ -120,6 +121,19 @@ export class LivePlayerPhoneDirective implements PlayerLiveProgrammeHost {
     /** That archive's programmes, as the big player's bar has them. */
     readonly segments = input<readonly PlayerTimelineSegment[] | null>(null, {
         alias: 'livePlayerSegments',
+    });
+    /**
+     * 6.5 — how many days its provider keeps this channel's programmes (0:
+     * none), and whether one of them can be downloaded: their sheets then
+     * lead from one to the next, a phone having no view of the guide.
+     */
+    readonly archiveDays = input(0, { alias: 'livePlayerArchiveDays' });
+    readonly archiveDownloads = input(false, {
+        alias: 'livePlayerArchiveDownloads',
+    });
+    /** Asked on the sheet of a past programme: as the guide's own views say it. */
+    readonly programmeAsked = output<EpgProgramActivationEvent>({
+        alias: 'livePlayerProgrammeAsked',
     });
     /**
      * ‹ where no mini can take it, and the mini's ✕ (`MiniPlayerClient.close`):

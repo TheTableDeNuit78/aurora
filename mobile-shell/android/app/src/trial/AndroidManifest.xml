@@ -3,4 +3,18 @@
     <!-- The simulated phone sees the computer that runs it on its local network, closed to apps from Android 17.
          Three tests alone are given it (android-asleep.mjs, android-counts.mjs, android-film.mjs). Ours asks for nothing. -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+
+    <!-- Another player, for android-bridge.mjs. Exported: Android gives a film to no other kind of screen, even from its own app. -->
+    <application>
+        <activity
+            android:name="fr.aurora.telephone.trial.ToldPlayer"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="http" android:mimeType="video/*" />
+                <data android:scheme="content" />
+            </intent-filter>
+        </activity>
+    </application>
 </manifest>

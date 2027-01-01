@@ -1,4 +1,3 @@
-import { ViewportRuler } from '@angular/cdk/scrolling';
 import { DOCUMENT } from '@angular/common';
 import {
     computed,
@@ -44,16 +43,10 @@ export function checkListFirstRows(total: Signal<number>): CheckListFirstRows {
     // The TV shell draws them all, as before.
     const all =
         !view || document.documentElement.classList.contains('tv-shell');
-    // The height Material's overlay has just measured, kept until the window
-    // changes: `innerHeight` makes a phone lay out its page to answer.
-    const viewport = inject(ViewportRuler);
     const { row, list } = CHECK_LIST_SIZES;
     const first = all
         ? Infinity
-        : Math.max(
-              1,
-              Math.ceil((viewport.getViewportSize().height * list) / row)
-          );
+        : Math.max(1, Math.ceil((view.innerHeight * list) / row));
 
     const built = linkedSignal<number, number>({
         source: total,

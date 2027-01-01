@@ -33,6 +33,7 @@ import android.text.format.Formatter;
 import android.util.Log;
 
 import fr.aurora.telephone.backend.FilmDownloads;
+import fr.aurora.telephone.ui.FilmProvider;
 import fr.aurora.telephone.ui.MainActivity;
 
 import java.io.File;
@@ -480,7 +481,10 @@ public final class Films implements Application.ActivityLifecycleCallbacks {
             if (lent) queue().sleeps(false);
         }
         if (lent && !plays && silence == null) {
-            silence = work.schedule(() -> safely(() -> queue().sleeps(true)), LONG_PAUSE_SECONDS, TimeUnit.SECONDS);
+            silence = work.schedule(() -> safely(() -> {
+                FilmProvider.rest();
+                queue().sleeps(true);
+            }), LONG_PAUSE_SECONDS, TimeUnit.SECONDS);
         }
     }
 

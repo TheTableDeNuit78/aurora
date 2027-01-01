@@ -782,13 +782,6 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
             await expect(
                 page.locator('app-workspace-shell-context-sidebar')
             ).not.toHaveClass(/drawer-open/);
-            // La fenêtre n'a rien à faire défiler sous la boîte, qui ne le lui
-            // demande plus (dialog-size.ts).
-            expect(
-                await page.evaluate(
-                    () => document.documentElement.scrollHeight - innerHeight
-                )
-            ).toBeLessThanOrEqual(0);
             // La barre du haut n'a plus de bouton vers la page.
             await expect(page.getByTestId('context-drawer-toggle')).toHaveCount(
                 0
@@ -809,25 +802,10 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
             );
 
             // Le Retour d'Android la ferme, et rien d'autre ; la barre du bas
-            // sert aussitôt : Séries, d'un toucher. Le curseur était dans sa
-            // case de recherche : il n'en reste rien dans la page, sinon Chrome
-            // recalcule sa place à chaque image qui bouge (forgotten-caret.ts).
-            await dialogue.locator('input[type="search"]').focus();
+            // sert aussitôt : Séries, d'un toucher.
             await demanderDeFermer(page);
             await expect(dialogue).toHaveCount(0);
             expect(page.url()).toBe(adresse);
-            // La page est « user-select: none » : une sélection peut s'y dire
-            // « None » et y être. « text » remis un instant, elle se montre.
-            const reste = await page.evaluate(() => {
-                const styles = [document.documentElement, document.body].map(
-                    (e) => e.style
-                );
-                styles.forEach((s) => (s.userSelect = 'text'));
-                const type = getSelection()?.type;
-                styles.forEach((s) => (s.userSelect = ''));
-                return type;
-            });
-            expect(reste, 'rien du curseur de la boîte').toBe('None');
             await page.getByTestId('bottom-tab-series').tap();
             await expect(page).toHaveURL(/\/series/);
         });

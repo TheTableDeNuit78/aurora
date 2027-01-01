@@ -6,11 +6,13 @@ import {
 } from '@iptvnator/portal/shared/util';
 import { XtreamUrlService } from '@iptvnator/portal/xtream/data-access';
 import type { EpgProgram } from '@iptvnator/shared/interfaces';
+import { EpgArchiveDownloadService } from '@iptvnator/ui/epg';
 import { LiveStreamLayoutComponent } from './live-stream-layout.component';
 import { setupLiveStreamLayoutNativeFixture } from './live-stream-layout-native.test-fixture';
 import {
     epgItem,
     HOUR,
+    playlist,
     sampleChannel,
     StubWebPlayerViewComponent,
 } from './live-stream-layout-stubs.spec-data';
@@ -78,12 +80,12 @@ describe('LiveStreamLayoutComponent catch-up timeline segments', () => {
         }
     });
 
-    it('offers archive playback where provider catch-up can play', () => {
+    it('offers archive playback where provider catch-up can play', async () => {
         expect(component.archivePlaybackAvailable()).toBe(true);
         expect(component.archiveDownloadsAvailable()).toBe(true);
 
-        // The phone keeps films and episodes alone (6.3). Read once: a new
-        // layout, asked in the app.
+        // The phone keeps them too (6.5). Read once: a new layout, asked in
+        // the app.
         fixture.destroy();
         fixture = TestBed.createComponent(LiveStreamLayoutComponent);
         component = fixture.componentInstance;
@@ -91,7 +93,35 @@ describe('LiveStreamLayoutComponent catch-up timeline segments', () => {
         app.AuroraPhone = { tell: jest.fn(), downloads: {} };
         try {
             expect(component.archivePlaybackAvailable()).toBe(true);
-            expect(component.archiveDownloadsAvailable()).toBe(false);
+            expect(component.archiveDownloadsAvailable()).toBe(true);
+
+            // Nothing is asked of the provider while he watches: its
+            // downloader has each address the programme may be at.
+            epgItems.set([epgItem('Archived Show', 0, 1)]);
+            component.playLive(sampleChannel, true);
+            fixture.detectChanges();
+            const [program] = component.controlledEpgPrograms();
+            await component.onProgramActivated({
+                type: 'download-catchup',
+                program: { ...program },
+            });
+            const { start } = TestBed.inject(EpgArchiveDownloadService);
+            const [[input, addresses]] = (start as jest.Mock).mock.calls;
+            expect(await addresses()).toEqual([
+                'https://example.com/timeshift.ts',
+            ]);
+            const { startTimestamp, stopTimestamp } = input.catchup;
+            expect(stopTimestamp - startTimestamp).toBe(HOUR);
+            expect(
+                TestBed.inject(XtreamUrlService).catchupDownloadUrls
+            ).toHaveBeenCalledWith(
+                playlist.id,
+                playlist,
+                sampleChannel.xtream_id,
+                startTimestamp,
+                stopTimestamp,
+                undefined
+            );
         } finally {
             delete app.AuroraPhone;
         }

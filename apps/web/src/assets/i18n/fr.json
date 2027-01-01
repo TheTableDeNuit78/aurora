@@ -1258,7 +1258,9 @@
             "ARCHIVE_DOWNLOAD_QUEUED": "Émission ajoutée aux téléchargements",
             "ARCHIVE_DOWNLOAD_FAILED": "Impossible de télécharger cette émission. Elle n’est peut-être plus disponible.",
             "ARCHIVE_DOWNLOAD_TS_ONLY": "Seuls les flux TS sont pris en charge pour le téléchargement des archives.",
-            "ARCHIVE_DOWNLOAD_EXISTS": "Cette émission figure déjà dans les téléchargements."
+            "ARCHIVE_DOWNLOAD_EXISTS": "Cette émission figure déjà dans les téléchargements.",
+            "BEFORE": "Émission d’avant : {{title}}",
+            "AFTER": "Émission d’après : {{title}}"
         },
         "FETCH_SUCCESS": "L'EPG a été récupéré avec succès",
         "LOADING": "Chargement",

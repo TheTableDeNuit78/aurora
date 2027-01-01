@@ -1,11 +1,14 @@
 import { Component, type Provider, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { EpgProgrammeDialogService } from '@iptvnator/ui/epg';
+import {
+    EpgProgrammeDialogService,
+    type EpgItemDialogAction,
+} from '@iptvnator/ui/epg';
 import { TranslateModule } from '@ngx-translate/core';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import {
     PLAYER_START_OVER,
     type PlayerStartOverHost,
@@ -421,6 +424,9 @@ function setMatchMedia(value: typeof window.matchMedia | undefined): void {
                 [livePlayerSchedule]="schedule()"
                 [livePlayerEpgOffset]="offset()"
                 [livePlayerArchive]="archive()"
+                [livePlayerArchiveDays]="archiveDays()"
+                [livePlayerArchiveDownloads]="true"
+                (livePlayerProgrammeAsked)="asked($event)"
                 [livePlayerPhoneOff]="guideOpen()"
                 (livePlayerClosed)="closed()"
             >
@@ -441,6 +447,8 @@ class LivePlayerHostComponent {
     readonly schedule = signal<readonly LivePlayerProgramme[]>([]);
     readonly offset = signal(0);
     readonly archive = signal(false);
+    readonly archiveDays = signal(0);
+    readonly asked = jest.fn();
     readonly guideOpen = signal(false);
     readonly versions = signal(true);
     readonly closed = jest.fn();
@@ -554,10 +562,11 @@ describe('Direct’s player on a phone: big, then the mini', () => {
             stop: at(21, 5),
             desc: 'Le temps de demain.',
         };
+        const game = { title: 'Jeu', start: at(19, 0), stop: at(20, 0) };
         host.schedule.set([
             { title: 'Film', start: at(21, 5), stop: at(23, 0) },
             { ...news, desc: 'Les titres du soir.' },
-            { title: 'Jeu', start: at(19, 0), stop: at(20, 0) },
+            game,
             weather,
         ]);
         expect(guide()).toEqual(['Journal', 'EPG.GUIDE.NEXT_UP 20:54 · Météo']);
@@ -596,6 +605,69 @@ describe('Direct’s player on a phone: big, then the mini', () => {
             primaryAction: null,
         });
         expect(startOver).toHaveBeenCalledTimes(1);
+
+        // The mobile app, 6.5: on a channel whose provider keeps them, the
+        // sheet leads to the programmes before, watched or downloaded as from
+        // the PC's guide, and back up to « Ensuite », never further. It is
+        // 21:30 on the guide's clock, an hour ahead of the provider's.
+        const clock = jest
+            .spyOn(Date, 'now')
+            .mockReturnValue(Date.parse(at(21, 30)));
+        let answer = new Subject<EpgItemDialogAction>();
+        open.mockImplementation(() => (answer = new Subject()));
+        programTitle.set('Journal');
+        const alone = sheetOf('now');
+        expect(alone?.before ?? alone?.after).toBeUndefined();
+
+        host.archiveDays.set(3);
+        fixture.detectChanges();
+        const now = sheetOf('now');
+        expect(now).toMatchObject({
+            ...journal,
+            primaryAction: 'timeshift',
+            archiveDownloadAvailable: false,
+            before: { title: 'Jeu', startMs: Date.parse(at(20, 0)) },
+            after: { title: 'Météo' },
+        });
+        const past = now?.before?.open();
+        expect(past).toMatchObject({
+            ...game,
+            ...channel,
+            primaryAction: 'timeshift',
+            archiveDownloadAvailable: true,
+            before: null,
+            after: { title: 'Journal' },
+        });
+        answer.next('download-catchup');
+        answer.next('timeshift');
+        expect(host.asked.mock.calls).toEqual([
+            [{ type: 'download-catchup', program: game }],
+            [{ type: 'timeshift', program: game }],
+        ]);
+        expect(host.asked.mock.calls[0][0].program).toBe(game);
+        expect(startOver).toHaveBeenCalledTimes(1);
+
+        // Back on the one on air: the sheet answers for it again.
+        past?.after?.open();
+        answer.next('timeshift');
+        expect(startOver).toHaveBeenCalledTimes(2);
+        expect(now?.after?.open()).toMatchObject({
+            title: 'Météo',
+            primaryAction: null,
+            archiveDownloadAvailable: false,
+            before: { title: 'Journal' },
+            after: null,
+        });
+        answer.next('timeshift');
+        expect(host.asked).toHaveBeenCalledTimes(2);
+        expect(startOver).toHaveBeenCalledTimes(2);
+
+        // Its provider keeps it no more.
+        host.archiveDays.set(1);
+        fixture.detectChanges();
+        clock.mockReturnValue(Date.parse(at(20, 30)) + 86_400_000);
+        expect(sheetOf('now')?.before).toBeNull();
+        clock.mockRestore();
 
         // The error card needs the room: the name alone above it.
         const card = document.createElement('app-playback-diagnostic-panel');

@@ -13,12 +13,14 @@
     <string name="port_fallback">Une autre app occupe la place d’Aurora (port %1$d)\u00a0: elle s’ouvre sur le port %2$d pour l’instant. Tes listes reviennent quand tu rouvres Aurora, une fois le port %1$d libre.</string>
     <string name="no_stream_to_open">Rien à ouvrir</string>
     <string name="renderer_restarted">Ton téléphone manquait de mémoire\u00a0: Aurora a rouvert sa page.</string>
+    <string name="renderer_crashed">La page d’Aurora s’est arrêtée toute seule\u00a0: Aurora l’a rouverte.</string>
     <string name="renderer_gone_loop">La page d’Aurora s’arrête sans cesse, sans doute par manque de mémoire. Ferme tes autres apps, puis réessaie. Si ça continue, essaie une liste plus petite, ou efface les données d’Aurora, tout en bas.</string>
     <string name="app_closed_loop">Aurora s’est fermée toute seule trois fois de suite. Réessaie\u00a0; si ça continue, vide les images, puis partage le rapport.</string>
     <string name="retry">Réessayer</string>
     <string name="cannot_open_link">Aucune app de ton téléphone ne peut ouvrir ce lien.</string>
     <string name="trailer_lost">YouTube ne lit pas cette bande-annonce ici\u00a0: en voici d’autres.</string>
     <string name="no_external_player">Aucun lecteur vidéo trouvé. Installe VLC pour Android.</string>
+    <string name="open_with">Ouvrir avec</string>
     <string name="external_prompt_title_error">Cette vidéo ne se lit pas ici</string>
     <string name="external_prompt_message">%1$s\n\nLe lecteur d’Aurora ne sait pas lire ce format. L’ouvrir dans un autre lecteur installé (VLC…)\u00a0?</string>
     <string name="external_prompt_open">Ouvrir dans un lecteur</string>

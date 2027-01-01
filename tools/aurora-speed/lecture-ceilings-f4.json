@@ -70,10 +70,10 @@
             "ecran": "accueil-reprendre",
             "tour": 2,
             "mesure": "contenu",
-            "coutMax": 38,
+            "coutMax": 41,
             "reduitMax": 166,
-            "mesure_du": "exes de la nuit du 30 déc. 2026 (04:55, 07:40 et 09:23, la dernière 48b67c5b74), la même sonde, neuf relevés de chaque façon : normal 160 (146–220), sans animations 142 (126–180). Avant : exe aa1bd8b1e9, 2026-12-28 05:04 : normal 225 (174–248), sans animations 166 (161–215)",
-            "raison": "30 déc. 2026 : resserrée, 194 → 166 et 79 → 38 : la sonde clique comme une vraie main (5-SONDE-LECTURE-CLIQUE-SANS-SOURIS-F4), et le coût des animations, mesuré à 59 sur trois relevés, est de 18 sur neuf. Avant : posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts ») ; coutMax relevé de 60 à 79 le 28 déc. 2026 à 05:47 : l'écart mesuré est de 59, donc 60 ferait un faux rouge ; la limite du geste entier, elle, descend de 332 à 273"
+            "mesure_du": "exes des nuits du 30 et du 31 déc. 2026 (la dernière 839ee5ca69), la même sonde, 12 relevés avec animations, 12 sans : normal 164 (146–220), sans animations 143 (126–180). Avant : exes de la nuit du 30 déc. 2026 (04:55, 07:40 et 09:23, la dernière 48b67c5b74), la même sonde, neuf relevés de chaque façon : normal 160 (146–220), sans animations 142 (126–180). Avant : exe aa1bd8b1e9, 2026-12-28 05:04 : normal 225 (174–248), sans animations 166 (161–215)",
+            "raison": "1er janv. 2027 : coutMax relevé de 38 à 41, l'app n'a pas ralenti : celle du 30 déc. (48b67c5b74) et celle du jour (839ee5ca69), rejouées à tour de rôle, font 159 (145–189) et 151 (144–179) ms avec animations ; 38 était posé sur trop peu de relevés pour un écart de quelques ms. Avant : 30 déc. 2026 : resserrée, 194 → 166 et 79 → 38 : la sonde clique comme une vraie main (5-SONDE-LECTURE-CLIQUE-SANS-SOURIS-F4), et le coût des animations, mesuré à 59 sur trois relevés, est de 18 sur neuf. Avant : posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts ») ; coutMax relevé de 60 à 79 le 28 déc. 2026 à 05:47 : l'écart mesuré est de 59, donc 60 ferait un faux rouge ; la limite du geste entier, elle, descend de 332 à 273"
         },
         {
             "nom": "Lecteur, l’épisode d’après",
@@ -92,10 +92,10 @@
             "ecran": "episode-precedent",
             "tour": 2,
             "mesure": "contenu",
-            "coutMax": 20,
-            "reduitMax": 97,
-            "mesure_du": "exe aa1bd8b1e9, 2026-12-28 05:04 : normal 68 (67–81), sans animations 77 (65–81)",
-            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+            "coutMax": 34,
+            "reduitMax": 94,
+            "mesure_du": "exes des nuits du 30 et du 31 déc. 2026 (la dernière 839ee5ca69), la même sonde, 12 relevés avec animations, 12 sans : normal 88 (76–110), sans animations 74 (60–89). Avant : exe aa1bd8b1e9, 2026-12-28 05:04 : normal 68 (67–81), sans animations 77 (65–81)",
+            "raison": "1er janv. 2027 : coutMax relevé de 20 à 34, l'app n'a pas ralenti : celle du 30 déc. (48b67c5b74) et celle du jour (839ee5ca69), rejouées à tour de rôle, font 82 (73–87) et 79 (73–92) ms avec animations ; 20 était posé sur trop peu de relevés pour un écart de quelques ms ; reduitMax, lui, descend de 97 à 94. Avant : posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
         },
         {
             "nom": "Lecteur, fermer la carte de l’épisode suivant",

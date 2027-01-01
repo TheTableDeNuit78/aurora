@@ -7,6 +7,7 @@ import {
     SEARCH_INDEX_LETTER_FOLDS,
     searchTextForms,
 } from './search-text-fold.util';
+import { normalizeSearchMatchText } from './title-search.util';
 
 // 3R-RECHERCHE-SANS-ACCENTS-F5 — Hugo, 9 Dec 2026 at 14:30: « si je mets pas
 // d'accent ou de ' par exemple a l'homme … il ne trouve pas le film ».
@@ -360,5 +361,50 @@ describe('foldSearchLetters (the PC search’s words and ranking)', () => {
         for (const [letter, typed] of SEARCH_INDEX_LETTER_FOLDS) {
             expect([letter, read(letter)]).toEqual([letter, read(typed)]);
         }
+    });
+
+    // 5-TEL-1RE-RECHERCHE-PLIE-TOUS-LES-NOMS-F7: the phone folds its whole
+    // catalog for its first search.
+    it('reads each letter as the text folded whole, worked out once', () => {
+        const whole = (value: string) =>
+            foldSearchLetters(
+                value
+                    .normalize('NFKD')
+                    .replace(/[\u0300-\u036f]/g, '')
+                    .toLowerCase()
+            )
+                .replace(/[^\p{L}\p{N}]+/gu, ' ')
+                .trim();
+        const titles = [
+            'ΟΔΥΣ ΟΔΥΣΣΕΑΣ',
+            'Ame\u0301lie, le cœur',
+            'İNŞAAT ışık',
+            '한국 드라마',
+            'ドラマ がぎぐ',
+            '𝐒𝐩𝐨𝐫𝐭 Ⓢⓟ ᴴᴰ',
+            '½ l´homme… №5',
+            'हिन्दी ไทย',
+            '  FR -  Up (2009) ',
+            '',
+        ];
+        // The first two planes, and the ideographs kept for compatibility:
+        // the letters beyond them read as they are.
+        for (const [from, to] of [
+            [0, 0x1ffff],
+            [0x2f800, 0x2fa1f],
+        ]) {
+            for (let point = from; point <= to; point += 1)
+                titles.push(`a${String.fromCodePoint(point)}b`);
+        }
+        expect(
+            titles.filter(
+                (title) => normalizeSearchMatchText(title) !== whole(title)
+            )
+        ).toEqual([]);
+
+        const worked = jest.spyOn(String.prototype, 'normalize');
+        for (const title of titles) normalizeSearchMatchText(title);
+        expect(worked).not.toHaveBeenCalled();
+        worked.mockRestore();
     });
 });
