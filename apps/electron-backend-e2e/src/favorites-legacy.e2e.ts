@@ -279,11 +279,15 @@ require(${JSON.stringify(electronMainPath)});`
         const retained = savedFavoriteIdentity(
             converted.filter((row) => row.xtream_id === 910002)
         );
-        expect(
-            savedFavoriteIdentity(
-                await readSavedFavorites(app.mainWindow, playlistId)
+        // The card leaves at the click, the base follows.
+        const { mainWindow } = app;
+        await expect
+            .poll(async () =>
+                savedFavoriteIdentity(
+                    await readSavedFavorites(mainWindow, playlistId)
+                )
             )
-        ).toEqual(retained);
+            .toEqual(retained);
         expect(
             await app.mainWindow.evaluate(
                 (id) => localStorage.getItem(`xtream-restore-${id}`),

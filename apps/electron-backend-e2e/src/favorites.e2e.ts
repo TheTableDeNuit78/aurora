@@ -743,11 +743,15 @@ test.describe('Electron Favorites', () => {
                 .click();
             await expect(removedCard).toHaveCount(0);
             const retained = original.filter((row) => row.title !== titles[0]);
-            expect(
-                savedFavoriteIdentity(
-                    await readSavedFavorites(app.mainWindow, playlistId)
+            // The card leaves at the click, the base follows.
+            const { mainWindow } = app;
+            await expect
+                .poll(async () =>
+                    savedFavoriteIdentity(
+                        await readSavedFavorites(mainWindow, playlistId)
+                    )
                 )
-            ).toEqual(retained);
+                .toEqual(retained);
 
             proxy.setMode({ kind: 'normal' });
             // Replaying a stale refresh snapshot must never resurrect an explicit removal.
