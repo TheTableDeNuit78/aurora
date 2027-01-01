@@ -1,5 +1,5 @@
 {
- "source": "db1b84b046e5ed2bab464961d7e635ac94d6e5ac",
+ "source": "0a1923a6f9ce34cdb10c31609d2a249cb1366665",
  "lots": [
   "commit",
   "fausses.cjs",
@@ -9,19 +9,7 @@
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-chaines.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": []
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": []
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-accueil.e2e.ts",
+   "e2e": "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "images": []
@@ -31,131 +19,77 @@
    "sorte": "web",
    "telephone": false,
    "images": []
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": []
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-categories-gerer.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": []
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-debout.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": []
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-live-view.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": []
-  },
-  {
-   "e2e": "apps/web-e2e/src/xtream-series-playback.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-up-next-keeps-earlier.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles-look.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
-   "libs/portal/shared/ui/src/lib/live-page/live-tiles-page.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts",
-   "libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-fullscreen-lock.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-up-next.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.look.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.spec.ts"
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-return-focus.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "taille-de-la-fenetre-1",
+    "id": "retour-lache-le-focus-1",
     "specs": [
-     "libs/portal/shared/ui/src/lib/live-page/live-tiles-page.component.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
     ],
-    "tombe": "asks for the window’s size at a resize alone, never as it is built",
-    "dit": "le Direct redemande la taille à la fenêtre"
+    "tombe": "on a phone, « Retour » lets go of the focus before the new page is in",
+    "dit": "l'aide n'est plus branchée : l'app d'avant"
    },
    {
-    "id": "taille-de-la-fenetre-2",
+    "id": "retour-lache-le-focus-2",
     "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
     ],
-    "tombe": "draws 18 ghost cards while loading, none once loaded",
-    "dit": "toutes les grilles demandent la taille, même Films et Séries"
+    "tombe": "on a phone, « Retour » lets go of the focus before the new page is in",
+    "dit": "lâché à la fin de la navigation, la page neuve déjà là"
    },
    {
-    "id": "taille-de-la-fenetre-3",
+    "id": "retour-lache-le-focus-3",
     "specs": [
-     "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
     ],
-    "tombe": "asks for the window’s size at a resize alone, never as it is built",
-    "dit": "la fiche d'une série redemande la taille à la fenêtre"
+    "tombe": "on the PC, « Retour » keeps the focus",
+    "dit": "au PC aussi, le clavier perd sa place"
    },
    {
-    "id": "taille-de-la-fenetre-4",
+    "id": "retour-lache-le-focus-4",
     "specs": [
-     "libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
     ],
-    "tombe": "builds the rows its list shows first, the others after the image; « Rien » takes them all",
-    "dit": "une boîte à cocher redemande la taille à la fenêtre"
+    "tombe": "on a phone, what is not « Retour » keeps the focus",
+    "dit": "tout ce qui a le focus le perd, un champ et son clavier compris"
    },
    {
-    "id": "taille-de-la-fenetre-5",
+    "id": "retour-lache-le-focus-5",
     "specs": [
-     "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
     ],
-    "tombe": "asks for the window’s size at a resize alone, never as it is built",
-    "dit": "les épisodes à suivre redemandent la taille à la fenêtre"
+    "tombe": "on a phone, « Retour » keeps the focus on its way to a sheet, where it stays in the bar",
+    "dit": "lâché aussi vers une fiche : elle prend le focus à sa naissance (d'un acteur vers son film)"
    },
    {
-    "id": "taille-de-la-fenetre-6",
+    "id": "retour-lache-le-focus-6",
     "specs": [
-     "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
     ],
-    "tombe": "asks for the window’s size at a resize alone, never as it is built",
-    "dit": "la fenêtre change de hauteur, la taille gardée ne suit pas"
+    "tombe": "on a phone, « Retour » keeps the focus on its way to Favoris, where it stays in the bar",
+    "dit": "lâché aussi vers Favoris, où le bouton reste"
    },
    {
-    "id": "taille-de-la-fenetre-7",
+    "id": "retour-lache-le-focus-7",
     "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
     ],
-    "tombe": "follows the window: a wider one shows more",
-    "dit": "la fenêtre s'élargit, l'Accueil garde l'ancienne largeur"
+    "tombe": "on a phone, « Retour » keeps the focus under a page that holds the user back",
+    "dit": "lâché même quand la page retient (« Enregistrer ? »)"
    }
   ],
   "formes": [
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-first-screen.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/live-page/live-tiles-page.component.spec.ts",
-   "libs/ui/components/src/index.ts",
-   "libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.spec.ts",
-   "libs/ui/components/src/lib/check-list/check-list-first-rows.ts",
-   "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-first-rows.ts",
-   "libs/ui/components/src/lib/window-size/window-size.ts",
-   "libs/ui/playback/src/lib/fullscreen-episode-panel/episode-rows-near-playing.ts",
-   "libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts"
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-return-focus.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/back-focus.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts"
   ]
  }
 }

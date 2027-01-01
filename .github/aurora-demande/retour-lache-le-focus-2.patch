@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/back-focus.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/back-focus.ts
+index 9b02b2523..f9d585c5f 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/back-focus.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/back-focus.ts
+@@ -30,7 +30,7 @@ export function letBackGoFirst(
+             held instanceof HTMLElement &&
+             held.classList.contains('header-back')
+         ) {
+-            held.blur();
++            router.events.subscribe((late) => late.type === 1 && held.blur());
+         }
+     });
+ }

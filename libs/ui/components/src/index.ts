@@ -86,4 +86,3 @@ export * from './lib/detail-ui/age-rating-chip.component';
 export * from './lib/detail-ui/next-episode-day';
 export * from './lib/detail-ui/next-episode-line.component';
 export * from './lib/list-search-field/list-search-field.component';
-export * from './lib/window-size/window-size';

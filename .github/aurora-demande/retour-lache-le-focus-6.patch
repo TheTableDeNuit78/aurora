@@ -1,0 +1,11 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/back-focus.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/back-focus.ts
+index 9b02b2523..493c5f1e9 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/back-focus.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/back-focus.ts
+@@ -48,5 +48,5 @@ function dropsBack(url: string): boolean {
+         section,
+     } = parseWorkspaceShellRoute(url);
+     const tab = resolveActiveBarTab({ kind, section, sourcesType: '' });
+-    return !sheet && tab !== null && BOTTOM_TAB_KEYS.includes(tab);
++    return !sheet && tab !== null && BOTTOM_TAB_KEYS.length > 0;
+ }

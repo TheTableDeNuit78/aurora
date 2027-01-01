@@ -11,7 +11,6 @@ import {
 } from '@angular/core';
 import { SettingsStore } from '@iptvnator/services';
 import type { CoverSize } from '@iptvnator/shared/interfaces';
-import { WindowSize } from '@iptvnator/ui/components';
 import { WorkspaceScrollMemoryService } from '@iptvnator/workspace/shell/util';
 import type {
     DashboardRailCard,
@@ -92,13 +91,17 @@ export function dashboardRailShownCards(
 }
 
 /**
- * What the rows share: the window's size, the rows left scrolled sideways, and
+ * What the rows share: the window's size, read once and at each resize (a
+ * phone's browser lays the page out to answer `innerWidth`: never in the
+ * middle of the page's first render), the rows left scrolled sideways, and
  * where each row stood in its page at the last visit.
  */
 @Injectable({ providedIn: 'root' })
 export class DashboardRailWindow {
-    readonly size = inject(WindowSize);
+    readonly view = inject(DOCUMENT).defaultView;
     readonly leftScrolled = new Set<string>();
+    width = this.view?.innerWidth ?? 0;
+    private height = this.view?.innerHeight ?? 0;
     private readonly scrollMemory = inject(WorkspaceScrollMemoryService);
     private readonly settings = inject(SettingsStore);
     /** The rows' order, switches and covers `places` was noted under. */
@@ -115,7 +118,17 @@ export class DashboardRailWindow {
     private observer?: IntersectionObserver;
 
     constructor() {
-        inject(DestroyRef).onDestroy(() => this.observer?.disconnect());
+        const view = this.view;
+        if (!view) return;
+        const read = () => {
+            this.width = view.innerWidth;
+            this.height = view.innerHeight;
+        };
+        view.addEventListener('resize', read, { passive: true });
+        inject(DestroyRef).onDestroy(() => {
+            view.removeEventListener('resize', read);
+            this.observer?.disconnect();
+        });
     }
 
     /**
@@ -164,7 +177,7 @@ export class DashboardRailWindow {
     }
 
     private openingBottom(): number {
-        return this.scrollMemory.openingTop() + this.size.innerHeight;
+        return this.scrollMemory.openingTop() + this.height;
     }
 
     /**
@@ -258,7 +271,7 @@ export function dashboardRailFirstCards(
 
     const shownCards = () =>
         dashboardRailShownCards(
-            shared.size.innerWidth,
+            shared.width,
             rail.layout(),
             rail.resume(),
             settings.coverSize?.()

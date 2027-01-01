@@ -6,7 +6,6 @@ import {
     linkedSignal,
     type Signal,
 } from '@angular/core';
-import { WindowSize } from '../window-size/window-size';
 import { afterTheImage } from './after-the-image';
 
 export interface CheckListFirstRows {
@@ -45,10 +44,9 @@ export function checkListFirstRows(total: Signal<number>): CheckListFirstRows {
     const all =
         !view || document.documentElement.classList.contains('tv-shell');
     const { row, list } = CHECK_LIST_SIZES;
-    const { innerHeight } = inject(WindowSize);
     const first = all
         ? Infinity
-        : Math.max(1, Math.ceil((innerHeight * list) / row));
+        : Math.max(1, Math.ceil((view.innerHeight * list) / row));
 
     const built = linkedSignal<number, number>({
         source: total,

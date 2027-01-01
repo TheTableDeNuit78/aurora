@@ -1,342 +1,154 @@
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-first-screen.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-first-screen.ts
-index 2fff81199..a72f46c89 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-first-screen.ts
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-first-screen.ts
-@@ -4,12 +4,10 @@ import {
-     DestroyRef,
-     DOCUMENT,
-     inject,
--    Injector,
-     signal,
-     type Signal,
- } from '@angular/core';
- import type { CoverSize } from '@iptvnator/shared/interfaces';
--import { WindowSize } from '@iptvnator/ui/components';
- import { isGridWindowingEnabled } from './grid-window';
- 
- /** A live tile's least width, per cover size (`grid-list-tiles.scss`). */
-@@ -35,8 +33,7 @@ export const FILL_AT_MOST_MS = 100;
-  * As many tiles as the whole window holds. The grid is smaller than it — the
-  * head above, the categories beside —, so those drawn always go past its
-  * bottom: what comes after them moves nothing on screen, its scrollbar
-- * included. Counted from the window's size alone: with {@link WindowSize}, no
-- * layout is asked for.
-+ * included. Read from the window alone: no layout is asked for.
-  */
- export function firstScreenItems(
-     view: { readonly innerWidth: number; readonly innerHeight: number },
-@@ -86,15 +83,12 @@ export function createGridFirstScreen<T>(
-         return { rendered: items, filling: signal(false).asReadonly() };
-     }
- 
--    // Its size is asked for by a list drawn in two alone: Films and Series, drawn
--    // otherwise, never make a phone lay the page out for it.
--    const injector = inject(Injector);
-     const whole = signal(false);
-     const shown = computed(() =>
-         whole() || !options.active()
-             ? Number.POSITIVE_INFINITY
-             : firstScreenItems(
--                  injector.get(WindowSize),
-+                  view,
-                   options.size() ?? 'medium',
-                   options.listRows()
-               )
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.spec.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.spec.ts
-index 0765b3703..629627298 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.spec.ts
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.spec.ts
-@@ -5,7 +5,7 @@ import { MatTooltip } from '@angular/material/tooltip';
- import { TranslatePipe } from '@ngx-translate/core';
- import { MockComponent, MockPipe } from 'ng-mocks';
- import { SettingsStore } from '@iptvnator/services';
--import { PicturesKept, WindowSize } from '@iptvnator/ui/components';
-+import { PicturesKept } from '@iptvnator/ui/components';
- import { drawnIcon, iconDrawing } from '@iptvnator/ui/icons/testing';
- import { formatGridRating, resolveGridRating } from './grid-card-rating';
- import { GridListComponent } from './grid-list.component';
-@@ -90,18 +90,6 @@ describe('GridListComponent', () => {
-         fixture.componentRef.setInput('isLoading', false);
-         fixture.detectChanges();
-         expect(ghosts()).toBe(0);
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-return-focus.spec.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-return-focus.spec.ts
+index 55488ca16..413802394 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-return-focus.spec.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-return-focus.spec.ts
+@@ -52,14 +52,6 @@ describe('Catalog return focus', () => {
+         focus.recordReturnTrigger();
+         focus.restore();
+         expect(document.activeElement).toBe(card);
 -
--        // Nor did it ask for the window's size, which a phone lays the whole
--        // page out to tell: the first to ask is told the size of now.
--        const { innerHeight } = window;
--        Object.assign(window, { innerHeight: innerHeight + 1 });
--        try {
--            expect(TestBed.inject(WindowSize).innerHeight).toBe(
--                innerHeight + 1
--            );
--        } finally {
--            Object.assign(window, { innerHeight });
--        }
+-        // A phone's Back has let go of it before the list is there.
+-        focus.capture();
+-        back.focus();
+-        back.blur();
+-        focus.recordReturnTrigger();
+-        focus.restore();
+-        expect(document.activeElement).toBe(card);
      });
  
-     // C514 A (Hugo, 11 Dec 2026): IPTVnator's hidden "open on double-click"
-diff --git a/libs/portal/shared/ui/src/lib/live-page/live-tiles-page.component.spec.ts b/libs/portal/shared/ui/src/lib/live-page/live-tiles-page.component.spec.ts
-index 5e5526ffb..fddf0ce6a 100644
---- a/libs/portal/shared/ui/src/lib/live-page/live-tiles-page.component.spec.ts
-+++ b/libs/portal/shared/ui/src/lib/live-page/live-tiles-page.component.spec.ts
-@@ -199,7 +199,6 @@ describe('LiveTilesPageComponent', () => {
-             );
-             // The app's startup window.
-             Object.assign(window, { innerWidth: 1264, innerHeight: 681 });
--            window.dispatchEvent(new Event('resize'));
-         });
-         afterEach(() => {
-             jest.restoreAllMocks();
-@@ -240,17 +239,6 @@ describe('LiveTilesPageComponent', () => {
-             expect(tiles()).toBe(50);
-         });
+     it('preserves a control focused after the Back return began loading', () => {
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts
+index 1e6cc471e..9da0c0f64 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts
+@@ -1,7 +1,6 @@
+ import { readFileSync } from 'node:fs';
+ import { resolve } from 'node:path';
+ import { filter } from 'rxjs';
+-import { Component } from '@angular/core';
+ import { TestBed } from '@angular/core/testing';
+ import { NavigationEnd, Router } from '@angular/router';
+ import {
+@@ -866,101 +865,6 @@ describe('WorkspaceShellComponent', () => {
+         expect(classes).not.toContain('catalog-showcase');
+     });
  
--        // A phone lays the whole page out to tell its window's size: a size no
--        // resize told of is a question asked.
--        it('asks for the window’s size at a resize alone, never as it is built', () => {
--            Object.assign(window, { innerWidth: 1264, innerHeight: 300 });
--            open();
--            expect(tiles()).toBe(24);
--            window.dispatchEvent(new Event('resize'));
--            open();
--            expect(tiles()).toBe(12);
--        });
--
-         it('draws every later list whole', async () => {
-             open();
-             frame();
-diff --git a/libs/ui/components/src/index.ts b/libs/ui/components/src/index.ts
-index 94893b261..1522e9178 100644
---- a/libs/ui/components/src/index.ts
-+++ b/libs/ui/components/src/index.ts
-@@ -86,4 +86,3 @@ export * from './lib/detail-ui/age-rating-chip.component';
- export * from './lib/detail-ui/next-episode-day';
- export * from './lib/detail-ui/next-episode-line.component';
- export * from './lib/list-search-field/list-search-field.component';
--export * from './lib/window-size/window-size';
-diff --git a/libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.spec.ts b/libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.spec.ts
-index 395f05bf1..ebdfaf01a 100644
---- a/libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.spec.ts
-+++ b/libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.spec.ts
-@@ -127,24 +127,6 @@ describe('GroupManagementDialogComponent', () => {
-             fixture.detectChanges();
-             expect(built()).toEqual(keys);
-             expect(room()).toBeUndefined();
--
--            // A phone lays the whole page out to tell its window's size: asked
--            // for at a resize alone, never as a box is built.
--            const rowsOfAnother = (): number => {
--                const another = TestBed.createComponent(
--                    GroupManagementDialogComponent
--                );
--                another.detectChanges();
--                const names = (
--                    another.nativeElement as HTMLElement
--                ).querySelectorAll('.group-name').length;
--                another.destroy();
--                return names;
--            };
--            setHeight(1000);
--            expect(rowsOfAnother()).toBe(10);
--            window.dispatchEvent(new Event('resize'));
--            expect(rowsOfAnother()).toBe(19);
-         } finally {
-             frame.mockRestore();
-             setHeight(height);
-diff --git a/libs/ui/components/src/lib/check-list/check-list-first-rows.ts b/libs/ui/components/src/lib/check-list/check-list-first-rows.ts
-index f09a9f89a..ecbdfb209 100644
---- a/libs/ui/components/src/lib/check-list/check-list-first-rows.ts
-+++ b/libs/ui/components/src/lib/check-list/check-list-first-rows.ts
-@@ -6,7 +6,6 @@ import {
-     linkedSignal,
-     type Signal,
- } from '@angular/core';
--import { WindowSize } from '../window-size/window-size';
- import { afterTheImage } from './after-the-image';
- 
- export interface CheckListFirstRows {
-@@ -45,10 +44,9 @@ export function checkListFirstRows(total: Signal<number>): CheckListFirstRows {
-     const all =
-         !view || document.documentElement.classList.contains('tv-shell');
-     const { row, list } = CHECK_LIST_SIZES;
--    const { innerHeight } = inject(WindowSize);
-     const first = all
-         ? Infinity
--        : Math.max(1, Math.ceil((innerHeight * list) / row));
-+        : Math.max(1, Math.ceil((view.innerHeight * list) / row));
- 
-     const built = linkedSignal<number, number>({
-         source: total,
-diff --git a/libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts b/libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts
-index f11956e43..587719d43 100644
---- a/libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts
-+++ b/libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts
-@@ -683,28 +683,6 @@ describe('SeasonContainerComponent episode list', () => {
-             expect(room()).toBeUndefined();
-         });
- 
--        // A phone lays the whole page out to tell its window's size: a size no
--        // resize told of is a question asked.
--        it('asks for the window’s size at a resize alone, never as it is built', () => {
--            const { innerHeight } = window;
--            const reopened = (): number => {
--                fixture.destroy();
--                fixture = TestBed.createComponent(SeasonContainerComponent);
--                open();
--                return rows().length;
--            };
--            Object.assign(window, {
--                innerHeight: innerHeight + 3 * EPISODE_ROW_STEP,
+-    // 5-TEL-RETOUR-DE-FICHE-LENT-F5: to drop a button that holds the focus, a
+-    // browser first styles the whole page. « Retour » leaves the bar with the
+-    // new page in, not styled yet: a phone styled that page twice.
+-    it.each([
+-        {
+-            what: 'on a phone, « Retour » lets go of the focus before the new page is in',
+-            phone: true,
+-            held: 'header-back',
+-            to: '/workspace/xtreams/p1/vod/7',
+-            kept: false,
+-        },
+-        {
+-            what: 'on the PC, « Retour » keeps the focus',
+-            phone: false,
+-            held: 'header-back',
+-            to: '/workspace/xtreams/p1/vod/7',
+-            kept: true,
+-        },
+-        {
+-            what: 'on a phone, what is not « Retour » keeps the focus',
+-            phone: true,
+-            held: 'header-phone-action',
+-            to: '/workspace/xtreams/p1/vod/7',
+-            kept: true,
+-        },
+-        {
+-            what: 'on a phone, « Retour » keeps the focus on its way to a sheet, where it stays in the bar',
+-            phone: true,
+-            held: 'header-back',
+-            to: '/workspace/xtreams/p1/vod/7/42',
+-            kept: true,
+-        },
+-        {
+-            what: 'on a phone, « Retour » keeps the focus on its way to Favoris, where it stays in the bar',
+-            phone: true,
+-            held: 'header-back',
+-            to: '/workspace/global-favorites',
+-            kept: true,
+-        },
+-        {
+-            what: 'on a phone, « Retour » keeps the focus under a page that holds the user back',
+-            phone: true,
+-            held: 'header-back',
+-            to: '/workspace/dashboard',
+-            refused: true,
+-            kept: true,
+-        },
+-    ])('$what', async ({ phone, held, to, refused, kept }) => {
+-        const saved = window.matchMedia;
+-        const define = (value: unknown) =>
+-            Object.defineProperty(window, 'matchMedia', {
+-                configurable: true,
+-                writable: true,
+-                value,
 -            });
--            try {
--                expect(reopened()).toBe(SHOWN);
--                window.dispatchEvent(new Event('resize'));
--                expect(reopened()).toBe(SHOWN + 3);
--            } finally {
--                Object.assign(window, { innerHeight });
+-        define(() => ({
+-            matches: phone,
+-            addEventListener: () => undefined,
+-            removeEventListener: () => undefined,
+-        }));
+-        const atBirth: (Element | null)[] = [];
+-        @Component({ template: '' })
+-        class NewPageComponent {
+-            constructor() {
+-                atBirth.push(document.activeElement);
 -            }
--        });
+-        }
+-        const button = document.createElement('button');
+-        button.className = held;
+-        try {
+-            const fixture = await renderShell(new MockWorkspaceShellFacade());
+-            fixture.nativeElement
+-                .querySelector('app-workspace-shell-header')
+-                .append(button);
+-            const router = TestBed.inject(Router);
+-            router.resetConfig([
+-                {
+-                    path: '**',
+-                    component: NewPageComponent,
+-                    canActivate: [() => !refused],
+-                },
+-            ]);
+-            button.focus();
+-            expect(document.activeElement).toBe(button);
 -
-         it('builds a season two rows longer than the window at once', () => {
-             open(season(SHOWN + 2));
-             expect(rows()).toHaveLength(SHOWN + 2);
-diff --git a/libs/ui/components/src/lib/season-container/season-first-rows.ts b/libs/ui/components/src/lib/season-container/season-first-rows.ts
-index 59fab8820..94e52a550 100644
---- a/libs/ui/components/src/lib/season-container/season-first-rows.ts
-+++ b/libs/ui/components/src/lib/season-container/season-first-rows.ts
-@@ -12,7 +12,6 @@ import {
-     untracked,
- } from '@angular/core';
- import type { XtreamSerieEpisode } from '@iptvnator/shared/interfaces';
--import { WindowSize } from '../window-size/window-size';
- import type { EpisodeMetaState } from './episode-meta-state.util';
- import type { EpisodeViewMode } from './episode-view-mode';
- 
-@@ -74,7 +73,7 @@ export function createSeasonFirstRows(list: {
-     const view = inject(DOCUMENT).defaultView;
-     const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-     const page = inject(ChangeDetectorRef);
--    const windowHeight = inject(WindowSize).innerHeight;
-+    const windowHeight = view?.innerHeight ?? 0;
-     const shown =
-         !view || list.phone()
-             ? Number.POSITIVE_INFINITY
-diff --git a/libs/ui/playback/src/lib/fullscreen-episode-panel/episode-rows-near-playing.ts b/libs/ui/playback/src/lib/fullscreen-episode-panel/episode-rows-near-playing.ts
-index eaca87c87..b79f48c20 100644
---- a/libs/ui/playback/src/lib/fullscreen-episode-panel/episode-rows-near-playing.ts
-+++ b/libs/ui/playback/src/lib/fullscreen-episode-panel/episode-rows-near-playing.ts
-@@ -6,7 +6,7 @@ import {
-     linkedSignal,
-     type Signal,
- } from '@angular/core';
--import { afterTheImage, WindowSize } from '@iptvnator/ui/components';
-+import { afterTheImage } from '@iptvnator/ui/components';
- 
- /** The least from one row's top to the next (`_episode-row.scss`): 8 px, its still, 8 px, its line. */
- export const EPISODE_ROW_STEP = 80;
-@@ -46,8 +46,7 @@ export function episodeRowsNearPlaying<T extends EpisodeRow>(
-     // The TV shell draws them all, as before.
-     const whole =
-         !view || document.documentElement.classList.contains('tv-shell');
--    const { innerHeight } = inject(WindowSize);
--    const height = whole ? Infinity : tallest(innerHeight);
-+    const height = whole ? Infinity : tallest(view.innerHeight);
-     /** The rows a list left at its top shows. */
-     const fit = Math.ceil(height / EPISODE_ROW_STEP);
-     /** The rows seen on each side of the one the list is centred on. */
-diff --git a/libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts b/libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts
-index ae8289116..ced5f467a 100644
---- a/libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts
-+++ b/libs/ui/playback/src/lib/portal-inline-player/up-next-rail.component.spec.ts
-@@ -202,23 +202,6 @@ describe('UpNextRailComponent (S2-8)', () => {
-             expect(frames.size).toBe(0);
-         });
- 
--        // A phone lays the whole page out to tell its window's size: a size no
--        // resize told of is a question asked.
--        it('asks for the window’s size at a resize alone, never as it is built', () => {
--            const { innerHeight } = window;
--            Object.assign(window, { innerHeight: 2 * innerHeight });
--            try {
--                open(300, 149);
--                expect(built()).toEqual([147, 153]);
--                window.dispatchEvent(new Event('resize'));
--                open(300, 149);
--                // The list is 720 px at the most.
--                expect(built()).toEqual([146, 154]);
--            } finally {
--                Object.assign(window, { innerHeight });
--            }
--        });
+-            await router.navigateByUrl(to);
+-            expect(atBirth).toHaveLength(refused ? 0 : 1);
+-            const holder = atBirth[0] ?? document.activeElement;
+-            expect(holder === button).toBe(kept);
+-        } finally {
+-            button.remove();
+-            define(saved);
+-        }
+-    });
 -
-         it('the TV draws them all at once', () => {
-             document.documentElement.classList.add('tv-shell');
-             open(300, 149);
-diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts
-index cfb097e16..964317fb2 100644
---- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts
-+++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts
-@@ -11,7 +11,6 @@ import {
- } from '@angular/core';
- import { SettingsStore } from '@iptvnator/services';
- import type { CoverSize } from '@iptvnator/shared/interfaces';
--import { WindowSize } from '@iptvnator/ui/components';
- import { WorkspaceScrollMemoryService } from '@iptvnator/workspace/shell/util';
- import type {
-     DashboardRailCard,
-@@ -92,13 +91,17 @@ export function dashboardRailShownCards(
- }
+     it('renders the xtream import overlay child only when the facade flag is true', async () => {
+         const facade = new MockWorkspaceShellFacade();
+         const fixture = await renderShell(facade);
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
+index 055ebb015..6bcf4d4e6 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
+@@ -37,7 +37,6 @@ import { WorkspaceShellOfflineBannerComponent } from './components/workspace-she
+ import { WorkspacePageRescueComponent } from './components/workspace-page-rescue/workspace-page-rescue.component';
+ import { LayoutSlideDirective } from './layout-slide.directive';
+ import { WorkspaceBarService } from './services/workspace-bar.service';
+-import { letBackGoFirst } from './services/helpers/back-focus';
+ import { touchPhone } from './services/helpers/touch-phone';
+ import { watchPhonePageScroll } from './services/helpers/phone-page-scroll';
+ import { markScrollingBoxes } from './services/helpers/scrolling-boxes';
+@@ -274,8 +273,6 @@ export class WorkspaceShellComponent {
+             inject(NgZone)
+         );
  
- /**
-- * What the rows share: the window's size, the rows left scrolled sideways, and
-+ * What the rows share: the window's size, read once and at each resize (a
-+ * phone's browser lays the page out to answer `innerWidth`: never in the
-+ * middle of the page's first render), the rows left scrolled sideways, and
-  * where each row stood in its page at the last visit.
-  */
- @Injectable({ providedIn: 'root' })
- export class DashboardRailWindow {
--    readonly size = inject(WindowSize);
-+    readonly view = inject(DOCUMENT).defaultView;
-     readonly leftScrolled = new Set<string>();
-+    width = this.view?.innerWidth ?? 0;
-+    private height = this.view?.innerHeight ?? 0;
-     private readonly scrollMemory = inject(WorkspaceScrollMemoryService);
-     private readonly settings = inject(SettingsStore);
-     /** The rows' order, switches and covers `places` was noted under. */
-@@ -115,7 +118,17 @@ export class DashboardRailWindow {
-     private observer?: IntersectionObserver;
- 
-     constructor() {
--        inject(DestroyRef).onDestroy(() => this.observer?.disconnect());
-+        const view = this.view;
-+        if (!view) return;
-+        const read = () => {
-+            this.width = view.innerWidth;
-+            this.height = view.innerHeight;
-+        };
-+        view.addEventListener('resize', read, { passive: true });
-+        inject(DestroyRef).onDestroy(() => {
-+            view.removeEventListener('resize', read);
-+            this.observer?.disconnect();
-+        });
-     }
- 
-     /**
-@@ -164,7 +177,7 @@ export class DashboardRailWindow {
-     }
- 
-     private openingBottom(): number {
--        return this.scrollMemory.openingTop() + this.size.innerHeight;
-+        return this.scrollMemory.openingTop() + this.height;
-     }
- 
-     /**
-@@ -258,7 +271,7 @@ export function dashboardRailFirstCards(
- 
-     const shownCards = () =>
-         dashboardRailShownCards(
--            shared.size.innerWidth,
-+            shared.width,
-             rail.layout(),
-             rail.resume(),
-             settings.coverSize?.()
+-        letBackGoFirst(router, inject(DOCUMENT), this.phone);
+-
+         // A route swap lands in one task (workspace-route-swap.e2e.ts): the
+         // router puts the new page in at once, but this shell's own layout —
+         // under the bar for the home page, Films' showcase and its context

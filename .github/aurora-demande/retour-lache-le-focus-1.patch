@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
+index 055ebb015..83bec0e56 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
+@@ -274,7 +274,7 @@ export class WorkspaceShellComponent {
+             inject(NgZone)
+         );
+ 
+-        letBackGoFirst(router, inject(DOCUMENT), this.phone);
++        void letBackGoFirst;
+ 
+         // A route swap lands in one task (workspace-route-swap.e2e.ts): the
+         // router puts the new page in at once, but this shell's own layout —

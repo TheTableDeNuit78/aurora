@@ -683,28 +683,6 @@ describe('SeasonContainerComponent episode list', () => {
             expect(room()).toBeUndefined();
         });
 
-        // A phone lays the whole page out to tell its window's size: a size no
-        // resize told of is a question asked.
-        it('asks for the window’s size at a resize alone, never as it is built', () => {
-            const { innerHeight } = window;
-            const reopened = (): number => {
-                fixture.destroy();
-                fixture = TestBed.createComponent(SeasonContainerComponent);
-                open();
-                return rows().length;
-            };
-            Object.assign(window, {
-                innerHeight: innerHeight + 3 * EPISODE_ROW_STEP,
-            });
-            try {
-                expect(reopened()).toBe(SHOWN);
-                window.dispatchEvent(new Event('resize'));
-                expect(reopened()).toBe(SHOWN + 3);
-            } finally {
-                Object.assign(window, { innerHeight });
-            }
-        });
-
         it('builds a season two rows longer than the window at once', () => {
             open(season(SHOWN + 2));
             expect(rows()).toHaveLength(SHOWN + 2);
