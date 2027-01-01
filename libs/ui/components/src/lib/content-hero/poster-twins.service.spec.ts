@@ -238,6 +238,33 @@ describe('PosterTwins (C160 b)', () => {
         expect(twins.addresses(undefined)).toEqual([]);
     });
 
+    // 5-TEL-ONGLET-ACCUEIL-LENT-F5: home asks for each card's at every drawing.
+    it('takes an address apart once, however often its card is drawn, and keeps so many', () => {
+        const real = globalThis.URL;
+        let taken = 0;
+        globalThis.URL = class extends real {
+            constructor(url: string | URL) {
+                super(url);
+                taken++;
+            }
+        };
+        try {
+            const twins = new PosterTwins();
+            const other = 'http://example.org/poster.jpg';
+            for (let drawing = 0; drawing < 3; drawing++) {
+                expect(twins.addresses(DEAD)).toEqual([DEAD, TWIN]);
+                expect(twins.addresses(other)).toEqual([other]);
+            }
+            expect(taken).toBe(2);
+            for (let i = 0; i < 2500; i++)
+                twins.addresses(`http://example.org/${i}.jpg`);
+            expect(twins.addresses(DEAD)).toEqual([DEAD, TWIN]);
+            expect(taken).toBe(2503);
+        } finally {
+            globalThis.URL = real;
+        }
+    });
+
     it('keeps a site alive once one of its posters was drawn', () => {
         const twins = new PosterTwins();
         twins.drew(

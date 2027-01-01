@@ -4,12 +4,10 @@ import {
     DestroyRef,
     DOCUMENT,
     inject,
-    Injector,
     signal,
     type Signal,
 } from '@angular/core';
 import type { CoverSize } from '@iptvnator/shared/interfaces';
-import { WindowSize } from '@iptvnator/ui/components';
 import { isGridWindowingEnabled } from './grid-window';
 
 /** A live tile's least width, per cover size (`grid-list-tiles.scss`). */
@@ -35,8 +33,7 @@ export const FILL_AT_MOST_MS = 100;
  * As many tiles as the whole window holds. The grid is smaller than it — the
  * head above, the categories beside —, so those drawn always go past its
  * bottom: what comes after them moves nothing on screen, its scrollbar
- * included. Counted from the window's size alone: with {@link WindowSize}, no
- * layout is asked for.
+ * included. Read from the window alone: no layout is asked for.
  */
 export function firstScreenItems(
     view: { readonly innerWidth: number; readonly innerHeight: number },
@@ -86,15 +83,12 @@ export function createGridFirstScreen<T>(
         return { rendered: items, filling: signal(false).asReadonly() };
     }
 
-    // Its size is asked for by a list drawn in two alone: Films and Series, drawn
-    // otherwise, never make a phone lay the page out for it.
-    const injector = inject(Injector);
     const whole = signal(false);
     const shown = computed(() =>
         whole() || !options.active()
             ? Number.POSITIVE_INFINITY
             : firstScreenItems(
-                  injector.get(WindowSize),
+                  view,
                   options.size() ?? 'medium',
                   options.listRows()
               )

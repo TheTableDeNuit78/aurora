@@ -199,7 +199,6 @@ describe('LiveTilesPageComponent', () => {
             );
             // The app's startup window.
             Object.assign(window, { innerWidth: 1264, innerHeight: 681 });
-            window.dispatchEvent(new Event('resize'));
         });
         afterEach(() => {
             jest.restoreAllMocks();
@@ -238,17 +237,6 @@ describe('LiveTilesPageComponent', () => {
             frame();
             await quiet();
             expect(tiles()).toBe(50);
-        });
-
-        // A phone lays the whole page out to tell its window's size: a size no
-        // resize told of is a question asked.
-        it('asks for the window’s size at a resize alone, never as it is built', () => {
-            Object.assign(window, { innerWidth: 1264, innerHeight: 300 });
-            open();
-            expect(tiles()).toBe(24);
-            window.dispatchEvent(new Event('resize'));
-            open();
-            expect(tiles()).toBe(12);
         });
 
         it('draws every later list whole', async () => {

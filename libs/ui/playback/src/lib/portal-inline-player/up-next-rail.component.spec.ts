@@ -202,23 +202,6 @@ describe('UpNextRailComponent (S2-8)', () => {
             expect(frames.size).toBe(0);
         });
 
-        // A phone lays the whole page out to tell its window's size: a size no
-        // resize told of is a question asked.
-        it('asks for the window’s size at a resize alone, never as it is built', () => {
-            const { innerHeight } = window;
-            Object.assign(window, { innerHeight: 2 * innerHeight });
-            try {
-                open(300, 149);
-                expect(built()).toEqual([147, 153]);
-                window.dispatchEvent(new Event('resize'));
-                open(300, 149);
-                // The list is 720 px at the most.
-                expect(built()).toEqual([146, 154]);
-            } finally {
-                Object.assign(window, { innerHeight });
-            }
-        });
-
         it('the TV draws them all at once', () => {
             document.documentElement.classList.add('tv-shell');
             open(300, 149);

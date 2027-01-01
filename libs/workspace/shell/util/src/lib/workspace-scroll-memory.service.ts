@@ -89,6 +89,8 @@ export class WorkspaceScrollMemoryService {
     /** The phone app's: the place kept with the entry being shown. */
     private entryPlace: WorkspaceScrollPosition | null = null;
     private restoring: Restore | null = null;
+    /** The shell's scroller, at its top as the navigation started. */
+    private top: TopWatch | null = null;
     private container: () => HTMLElement | null = () => null;
 
     /**
@@ -116,8 +118,14 @@ export class WorkspaceScrollMemoryService {
         const subscription = this.router.events.subscribe((event) => {
             if (event instanceof NavigationStart) {
                 this.restoring?.stop();
+                this.top?.stop();
+                this.top = null;
                 const element = container();
-                if (element) this.remember(this.lastId, snapshot(element));
+                if (element) {
+                    const place = snapshot(element);
+                    this.remember(this.lastId, place);
+                    if (place.top === 0) this.top = watchTop(element);
+                }
                 this.popstate = event.navigationTrigger === 'popstate';
                 this.restoredId = event.restoredState?.navigationId ?? 0;
                 // A Back is already on the entry it shows.
@@ -128,6 +136,7 @@ export class WorkspaceScrollMemoryService {
                 // The router writes the new id into the entry it shows, a
                 // popstate navigation's included: it is the next save's key.
                 this.lastId = event.id;
+                this.top?.stop();
                 const saved = phoneApp()
                     ? this.entryPlace
                     : this.popstate
@@ -143,12 +152,13 @@ export class WorkspaceScrollMemoryService {
                     // A new visit opens at the top, as the window's own
                     // restoration does: never where another page left the
                     // shared scroller.
-                    element.scrollTop = 0;
+                    if (!this.top?.holds(element)) element.scrollTop = 0;
                 }
             }
         });
         destroyRef.onDestroy(() => {
             this.restoring?.stop();
+            this.top?.stop();
             document.removeEventListener('scrollend', onScrollEnd, true);
             subscription.unsubscribe();
             this.container = () => null;
@@ -227,6 +237,30 @@ function snapshot(container: HTMLElement): WorkspaceScrollPosition {
         if (scroller.scrollTop > 0) down[key] = scroller.scrollTop;
     }
     return { top: container.scrollTop, sideways, down };
+}
+
+interface TopWatch {
+    stop(): void;
+    holds(element: HTMLElement): boolean;
+}
+
+/**
+ * Whether a scroller at its top as a navigation starts is still there at its
+ * end, without asking it: read or written once the new page is in, `scrollTop`
+ * has a browser style and lay out that page at once, still empty, then again
+ * for its image (5-TEL-ONGLET-ACCUEIL-LENT-F5: 13 ms of home's opening on a
+ * phone). The page learns of a finger's scroll by its event: none is missed.
+ */
+function watchTop(scroller: HTMLElement): TopWatch {
+    let still = true;
+    const moved = () => {
+        still = false;
+    };
+    scroller.addEventListener('scroll', moved, { passive: true });
+    return {
+        stop: () => scroller.removeEventListener('scroll', moved),
+        holds: (element) => still && element === scroller,
+    };
 }
 
 /** Puts `position` back, frame by frame, for `wait` ms at most. */
