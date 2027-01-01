@@ -19,7 +19,6 @@ import { TranslatePipe } from '@ngx-translate/core';
 import {
     XTREAM_DATA_SOURCE,
     type XtreamPcCategory,
-    type XtreamPhoneCategoryList,
 } from '@iptvnator/portal/xtream/data-access';
 import {
     announceContentLanguageChange,
@@ -44,13 +43,13 @@ import {
 import { ForeignLeftNote } from './category-foreign-left';
 import {
     pcCategoryChange,
-    writeVisibility,
+    pcCategoryRows,
+    visibilityChange,
     type CategoryWithSelection,
 } from './category-pc-list';
 import {
     categoryRows,
     confirmedRows,
-    phoneCategoryRows,
     waitForCategories,
     type KnownCategories,
 } from './category-rows';
@@ -69,8 +68,6 @@ export interface CategoryManagementDialogData {
      * drawn at once, then the base has the last word. None: read first.
      */
     known?: KnownCategories | null;
-    /** On a phone, the list itself, just read: drawn at once, read no more. */
-    phoneList?: XtreamPhoneCategoryList | null;
 }
 
 @Component({
@@ -197,12 +194,6 @@ export class CategoryManagementDialogComponent implements OnInit {
     private loaded: Promise<void> = Promise.resolve();
 
     async ngOnInit(): Promise<void> {
-        const { phoneList } = this.data;
-        if (phoneList) {
-            this.drawPhoneList(phoneList);
-            this.isLoading.set(false);
-            return;
-        }
         this.drawKnown();
         this.loaded = this.loadCategories();
         await this.loaded;
@@ -236,8 +227,16 @@ export class CategoryManagementDialogComponent implements OnInit {
             const pcList = this.runtime.supportsXtreamSqliteDataSource
                 ? null
                 : await this.readPcList(type);
+            this.pcList.set(pcList);
             if (pcList) {
-                this.drawPhoneList({ pc: pcList, all: [] });
+                this.categories.set(
+                    pcCategoryRows(
+                        pcList,
+                        this.data.playlistId,
+                        type,
+                        this.filtersLanguage()
+                    )
+                );
                 return;
             }
             const allCategories = await waitForCategories(
@@ -265,18 +264,6 @@ export class CategoryManagementDialogComponent implements OnInit {
         } finally {
             this.isLoading.set(false);
         }
-    }
-
-    private drawPhoneList(list: XtreamPhoneCategoryList): void {
-        this.pcList.set(list.pc);
-        this.categories.set(
-            phoneCategoryRows(
-                list,
-                this.data.playlistId,
-                this.getDbType(),
-                this.filtersLanguage()
-            )
-        );
     }
 
     /** On a phone its PC feeds, the PC's list; null anywhere else. */
@@ -410,7 +397,7 @@ export class CategoryManagementDialogComponent implements OnInit {
                 shownByHandChanged =
                     await this.saveLanguageExceptions(categories);
             }
-            await writeVisibility(this.dbService, categories);
+            await this.saveExplicitVisibility(categories);
         } finally {
             // The database worker applies a category shown by hand at once:
             // the rows a store keeps and the home page's country index were
@@ -419,6 +406,34 @@ export class CategoryManagementDialogComponent implements OnInit {
             // read again before. Even when the visibility write then fails:
             // the list shown by hand is already the new one.
             if (shownByHandChanged) announceContentLanguageChange();
+        }
+    }
+
+    private async saveExplicitVisibility(
+        categories: CategoryWithSelection[]
+    ): Promise<void> {
+        const { hide, show } = visibilityChange(categories);
+        const toHide = hide.map((c) => c.id);
+        const toShow = show.map((c) => c.id);
+        if (toHide.length > 0) {
+            if (
+                !(await this.dbService.updateCategoryVisibility(
+                    toHide,
+                    true,
+                    true
+                ))
+            )
+                throw new Error('Saving explicit category visibility failed.');
+        }
+        if (toShow.length > 0) {
+            if (
+                !(await this.dbService.updateCategoryVisibility(
+                    toShow,
+                    false,
+                    true
+                ))
+            )
+                throw new Error('Saving explicit category visibility failed.');
         }
     }
 

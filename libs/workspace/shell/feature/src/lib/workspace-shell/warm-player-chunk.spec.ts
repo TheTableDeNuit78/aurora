@@ -623,8 +623,7 @@ describe('warmPlayerChunk', () => {
     // read their code from the disk once clicked.
     // Then their grid, drawn once (5-FILMS-1ER-CLIC-UN-BLOC-DE-120-MS-F3), the
     // player, once too (5-FICHE-PREMIER-FILM-OUVERT-120MS-F5), and the titles
-    // of « Nouveautés » (5-NOUVEAUTES-PRETES-AVANT-LE-CLIC-F7), then a phone's
-    // « Catégories à afficher » (5-TEL-FILMS-BOITE-CATEGORIES-177MS-F6).
+    // of « Nouveautés » (5-NOUVEAUTES-PRETES-AVANT-LE-CLIC-F7).
     it('loads the code of the bar’s pages after the first screen, by their routes', async () => {
         const events = new Subject<unknown>();
         const scheduled: Array<() => void> = [];
@@ -645,7 +644,6 @@ describe('warmPlayerChunk', () => {
                 (_: Injector) => new Promise<void>((done) => (played = done))
             ),
             keepNewTitlesReady: jest.fn(),
-            drawCategoriesAhead: jest.fn(async (_: Injector) => undefined),
         };
         const injector = {} as Injector;
         const feature = jest.fn(async () => xtream);
@@ -675,13 +673,11 @@ describe('warmPlayerChunk', () => {
         await new Promise((resolve) => setTimeout(resolve, 0));
         expect(xtream.drawPlayerAhead.mock.calls).toEqual([[injector]]);
         expect(xtream.keepNewTitlesReady).not.toHaveBeenCalled();
-        expect(xtream.drawCategoriesAhead).not.toHaveBeenCalled();
 
         played();
         await new Promise((resolve) => setTimeout(resolve, 0));
         expect(xtream.keepNewTitlesReady).toHaveBeenCalledTimes(1);
         expect(xtream.keepNewTitlesReady.mock.calls[0]).toEqual([injector]);
-        expect(xtream.drawCategoriesAhead.mock.calls).toEqual([[injector]]);
 
         // The workspace asks for it as it opens.
         const shell = readFileSync(

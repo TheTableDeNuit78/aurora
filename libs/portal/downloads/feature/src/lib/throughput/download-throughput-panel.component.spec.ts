@@ -296,5 +296,23 @@ describe('DownloadThroughputPanelComponent', () => {
         expect(
             text(render({ ...slow, record: 0 }), 'downloads-throughput-slow')
         ).toBeNull();
+
+        // Silent, its words keep their lines: the list below never moves
+        // while the rate goes under half the record and back.
+        const line = () =>
+            fixture.nativeElement.querySelector(
+                '.throughput__slow'
+            ) as HTMLElement | null;
+        render(slow);
+        const told = line();
+        expect(told?.classList).not.toContain('throughput__slow--quiet');
+        render({ ...slow, rate: 30 * MB });
+        expect(line()).toBe(told);
+        expect(told?.classList).toContain('throughput__slow--quiet');
+        expect(told?.textContent?.trim()).toBe(
+            'Débit actuel bien en dessous de votre record (49 %)'
+        );
+        render({ ...RUNNING, busy: false });
+        expect(line()).toBeNull();
     });
 });

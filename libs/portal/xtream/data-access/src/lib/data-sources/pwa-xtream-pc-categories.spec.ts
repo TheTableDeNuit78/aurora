@@ -217,11 +217,6 @@ describe('PwaXtreamDataSource and the PC’s categories (3R-TEL-CATEGORIES-GERER
             { xtreamId: 201, name: 'Action', hidden: false, fr: 1 },
             { xtreamId: 202, name: 'Krimi', hidden: true, fr: 1 },
         ]);
-        // Their code once there, no `import()` again: it answers a task
-        // later, before the phone's dialog opens (the 177 ms of its box).
-        expect(await dataSource.pcCategoryLists()).toBe(
-            await dataSource.pcCategoryLists()
-        );
 
         const categories = await dataSource.getCategories(
             ACCOUNT,
