@@ -1,30 +1,28 @@
 {
- "source": "0c0a665a3e76bf9acc968a32dd66ca998dc120fb",
+ "source": "6b3324d29fe51ebf279b8e3edefb8eb006c6a4df",
  "lots": [
   "commit",
-  "search-results-slots.spec.ts",
-  "etats.json"
+  "search-results-phone.spec.ts",
+  "with-content.feature.warm-reads.spec.ts",
+  "provider-catalog-kept.spec.ts",
+  "pwa-title-search.spec.ts",
+  "search-text-fold.util.spec.ts"
  ],
- "base": "73270ba92c59b7f34df8fc0dae31bce21a42b698",
+ "base": "99b976af2c9d6704e848659938948a7c04d216d1",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-gestes-vitesse.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts",
+   "libs/shared/interfaces/src/lib/search-text-fold.util.spec.ts"
   ],
   "fausses": [],
   "formes": [
-   "apps/web-e2e/src/aurora-telephone-gestes-vitesse.e2e.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-parts.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts",
    "libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts"
   ]
  }

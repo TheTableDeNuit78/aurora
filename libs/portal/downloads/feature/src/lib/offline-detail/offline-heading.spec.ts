@@ -31,12 +31,17 @@ describe('injectOfflineHeading', () => {
         window.electron = electron;
     });
 
-    const heading = (playlistId: string, title: string, year?: number) =>
+    const heading = (
+        playlistId: string,
+        title: string,
+        year?: number,
+        kind: 'programme' | 'series' = 'series'
+    ) =>
         TestBed.runInInjectionContext(() =>
             injectOfflineHeading(
                 signal({ title, year }),
-                signal({ id: 1, playlistId, title: 'row' } as never),
-                signal('series' as const)
+                signal({ id: 1, playlistId, title: 'UK - row' } as never),
+                signal(kind)
             )
         )();
 
@@ -55,5 +60,10 @@ describe('injectOfflineHeading', () => {
 
     it("falls back on the download's own name", () => {
         expect(heading('playlist-a', '  ').title).toBe('row');
+        // A replay's is the guide's: « UK » is what it is about (6.5).
+        expect(heading('playlist-a', '', undefined, 'programme')).toEqual({
+            title: 'UK - row',
+            language: null,
+        });
     });
 });

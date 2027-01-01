@@ -3,6 +3,7 @@ package fr.aurora.telephone.ui;
 import android.graphics.Color;
 import android.graphics.Rect;
 import android.os.Build;
+import android.view.MotionEvent;
 import android.view.SurfaceView;
 import android.view.View;
 import android.view.ViewGroup;
@@ -24,6 +25,11 @@ import fr.aurora.telephone.decodertest.PhoneFilm;
  */
 @UnstableApi
 final class FilmPlayer extends PhonePart {
+    /** What a finger does before the page moves its small player (inline-player-mini.component.ts), in its own points. */
+    private static final float SLOP = 6;
+    /** Let go, the page may still say a last place, a drawing later, and the picture is still to come there. */
+    private static final long SETTLE_MS = 1500;
+
     /** Made with the first film: the app starts without it. */
     private SurfaceView picture;
     private FilmEdges edges;
@@ -42,6 +48,12 @@ final class FilmPlayer extends PhonePart {
     private boolean small;
     private boolean hidden;
     private boolean calm;
+    /** A finger came down on the small player, there; `dragged`: it moved since, the picture's edges are seen (FilmEdges). */
+    private boolean held;
+    private float heldX;
+    private float heldY;
+    private boolean dragged;
+    private final Runnable settled = this::settle;
 
     FilmPlayer(MainActivity app) {
         super(app);
@@ -134,6 +146,8 @@ final class FilmPlayer extends PhonePart {
 
     /** Another page, or none: the drawings still awaited are of the one before. */
     private void nowhere() {
+        held = false;
+        dragged = false;
         next = null;
         arrive(++turn, null);
     }
@@ -144,6 +158,49 @@ final class FilmPlayer extends PhonePart {
 
     private static boolean is(Map<?, ?> place, String name) {
         return Boolean.TRUE.equals(place.get(name));
+    }
+
+    /** Only under a finger does the hole leave before its picture: at rest, nothing of the film is drawn but the film. */
+    private void finger(MotionEvent touch) {
+        int what = touch.getActionMasked();
+        // Any finger of the hand: a thumb may already rest on the page.
+        if (what == MotionEvent.ACTION_DOWN || (what == MotionEvent.ACTION_POINTER_DOWN && !held)) {
+            heldX = touch.getX(touch.getActionIndex());
+            heldY = touch.getY(touch.getActionIndex());
+            held = edges != null && !small && mini(place) && onPlayer(heldX, heldY);
+            if (!held) return;
+            edges.removeCallbacks(settled);
+            edges.ready();
+        } else if (!held) {
+            return;
+        } else if (what == MotionEvent.ACTION_UP || what == MotionEvent.ACTION_CANCEL) {
+            held = false;
+            edges.postDelayed(settled, SETTLE_MS);
+        } else if (!dragged) {
+            // Not for a touch: it may close the keyboard, and the page then leaves a part of the screen bare.
+            // With two fingers the page changes its size at once, whichever of them moves.
+            float slop = SLOP * app.getResources().getDisplayMetrics().density;
+            dragged = touch.getPointerCount() > 1 || Math.hypot(touch.getX() - heldX, touch.getY() - heldY) >= slop;
+            if (dragged) follow();
+        }
+    }
+
+    /** By its black bars or its corner too: 16 by 9 whatever the film (mini-player-box.ts), the player is wider than its picture, or higher. */
+    private boolean onPlayer(float x, float y) {
+        float scale = app.getResources().getDisplayMetrics().density;
+        double wide = Math.max(number(place, "w"), number(place, "h") * 16 / 9);
+        double aside = x / scale - number(place, "x") - number(place, "w") / 2;
+        double below = y / scale - number(place, "y") - number(place, "h") / 2;
+        return Math.abs(aside) <= wide / 2 && Math.abs(below) <= wide * 9 / 32;
+    }
+
+    private void settle() {
+        if (done != turn) {
+            edges.postDelayed(settled, SETTLE_MS); // the page has yet to draw what it said
+            return;
+        }
+        dragged = false;
+        edges.rest();
     }
 
     /** The picture goes where the page has its video; alone in the small window, it fills it. */
@@ -177,9 +234,11 @@ final class FilmPlayer extends PhonePart {
             width = (int) Math.round(wide);
             height = (int) Math.round(high);
         }
-        if (hole) {
+        if (hole && dragged) {
             Rect at = new Rect(left, top, left + width, top + height);
             edges.behind(at, is(place, "across"), is(place, "down"));
+        } else if (hole) {
+            edges.ready();
         }
         if (box.leftMargin == left && box.topMargin == top && box.width == width && box.height == height) return;
         box.leftMargin = left;
@@ -203,14 +262,14 @@ final class FilmPlayer extends PhonePart {
         int[] corner = new int[2];
         page.getLocationInWindow(corner);
         return new Rect(
-            corner[0] + (int) Math.round(share(shares, "left") * page.getWidth()),
-            corner[1] + (int) Math.round(share(shares, "top") * page.getHeight()),
-            corner[0] + (int) Math.round(share(shares, "right") * page.getWidth()),
-            corner[1] + (int) Math.round(share(shares, "bottom") * page.getHeight()));
+            corner[0] + (int) Math.round(number(shares, "left") * page.getWidth()),
+            corner[1] + (int) Math.round(number(shares, "top") * page.getHeight()),
+            corner[0] + (int) Math.round(number(shares, "right") * page.getWidth()),
+            corner[1] + (int) Math.round(number(shares, "bottom") * page.getHeight()));
     }
 
-    private static double share(Map<?, ?> shares, String side) {
-        Object value = shares.get(side);
+    private static double number(Map<?, ?> said, String name) {
+        Object value = said.get(name);
         return value instanceof Number ? ((Number) value).doubleValue() : 0;
     }
 
@@ -226,8 +285,7 @@ final class FilmPlayer extends PhonePart {
 
     private double said(String name) {
         Object whole = place.get("whole");
-        Object value = (whole instanceof Map ? (Map<?, ?>) whole : place).get(name);
-        return value instanceof Number ? ((Number) value).doubleValue() : 0;
+        return number(whole instanceof Map ? (Map<?, ?>) whole : place, name);
     }
 
     @Override
@@ -271,6 +329,10 @@ final class FilmPlayer extends PhonePart {
     void onPage(WebView page) {
         nowhere();
         close();
+        page.setOnTouchListener((view, touch) -> {
+            finger(touch);
+            return false; // the page's own, all of it
+        });
     }
 
     @Override

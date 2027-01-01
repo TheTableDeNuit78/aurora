@@ -15,7 +15,7 @@ import {
     notePwaCatalogWritten,
     type PwaCatalogStore,
 } from './pwa-catalog-cache';
-import { normalizePwaCatalogContent } from './pwa-content-metadata';
+import { completePwaCatalogContent } from './pwa-content-metadata';
 import type { PwaXtreamDataSource } from './pwa-xtream-data-source';
 import type { XtreamContentItem } from './xtream-data-source.interface';
 
@@ -64,8 +64,9 @@ export function readKept(
                         nothing();
                         return;
                     }
+                    // Each answer is a copy of its own: completed in place.
                     take(
-                        normalizePwaCatalogContent(request.result, type),
+                        completePwaCatalogContent(request.result, type),
                         categories
                     );
                     // The answers of a transaction come in order.

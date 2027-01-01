@@ -3,7 +3,7 @@
  * Takes up to 480 s.
  */
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { _android } from '@playwright/test';
@@ -92,6 +92,28 @@ const ready = () =>
 const RETRY = 'Try again|Réessayer';
 const IMAGES = 'Clear the images|Vider les images';
 const SHARE = 'Share the report|Partager le rapport';
+
+/** The short words Android shows over the app, as they come: no dump of the screen has them. */
+function listen() {
+    let heard = '';
+    const events = spawn(join(process.env.ANDROID_HOME, 'platform-tools/adb'), [
+        '-s',
+        serial,
+        'shell',
+        'uiautomator',
+        'events',
+    ]);
+    events.stdout.on('data', (text) => (heard += text));
+    const stop = () => {
+        events.kill();
+        // Left on the phone, it would keep every dump of the screen from it.
+        adb('shell', "pkill -f 'uiautomator.Launcher event[s]' || true");
+    };
+    return { heard: () => heard, stop };
+}
+
+const saysItStopped = (heard) =>
+    /s’est arrêtée toute seule|stopped by itself/.test(heard);
 
 /** The newest end of the app Android remembers. */
 const lastEnd = () =>
@@ -310,9 +332,16 @@ try {
         return told;
     });
     await delay(500);
+    const words = listen();
+    await delay(2000);
     // Its answer never comes: the page is gone.
     const session = await page.context().newCDPSession(page);
     session.send('Page.crash').catch(() => undefined);
+    await until(
+        words.heard,
+        saysItStopped,
+        'A page that crashed must not be told as a lack of memory.'
+    ).finally(words.stop);
     await opened('A dead page must come back.');
     const again = await isAt(SOURCES, 'two', 'On the same page.');
     assert.equal(again.film, film, 'With its film, word for word.');
@@ -400,8 +429,16 @@ try {
     });
     showHomeScreen();
     await until(front, (on) => !on, 'The home screen must show.');
+    const stuck = listen();
     await delay(1000);
     open();
+    // It is given ten seconds to answer.
+    await delay(8000);
+    await until(
+        stuck.heard,
+        saysItStopped,
+        'A page the app ended must not be told as a lack of memory.'
+    ).finally(stuck.stop);
     await opened('A page that answers nothing must be made again.');
     await isAt(SOURCES, 'four', 'Stuck, then made again: same page.');
     console.log('PASS a page stuck while hidden is made again, where it was');

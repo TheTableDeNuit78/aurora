@@ -504,8 +504,8 @@
             "PLAYER_ASK": "Demander à chaque fois",
             "PLAYER_NONE": "Aucun autre lecteur installé. VLC, par exemple, est gratuit.",
             "DATA_PLAN": "Ton forfait",
-            "WIFI_ONLY": "Mettre à jour en Wi-Fi seulement",
-            "WIFI_ONLY_HINT": "Ton catalogue et les nouveautés d’Aurora attendent le Wi-Fi. À l’étranger, ils l’attendent toujours. Tes vidéos se lisent partout.",
+            "WIFI_ONLY": "Mettre à jour et télécharger en Wi-Fi seulement",
+            "WIFI_ONLY_HINT": "Ton catalogue, tes téléchargements et les nouveautés d’Aurora attendent le Wi-Fi. À l’étranger, ils l’attendent toujours. Tes vidéos se lisent partout.",
             "SPACE": "La place prise",
             "SPACE_APP": "L’app elle-même",
             "SPACE_DATA": "Ton catalogue, tes comptes et tes réglages",
@@ -1258,7 +1258,9 @@
             "ARCHIVE_DOWNLOAD_QUEUED": "Émission ajoutée aux téléchargements",
             "ARCHIVE_DOWNLOAD_FAILED": "Impossible de télécharger cette émission. Elle n’est peut-être plus disponible.",
             "ARCHIVE_DOWNLOAD_TS_ONLY": "Seuls les flux TS sont pris en charge pour le téléchargement des archives.",
-            "ARCHIVE_DOWNLOAD_EXISTS": "Cette émission figure déjà dans les téléchargements."
+            "ARCHIVE_DOWNLOAD_EXISTS": "Cette émission figure déjà dans les téléchargements.",
+            "BEFORE": "Émission d’avant : {{title}}",
+            "AFTER": "Émission d’après : {{title}}"
         },
         "FETCH_SUCCESS": "L'EPG a été récupéré avec succès",
         "LOADING": "Chargement",

@@ -77,7 +77,7 @@ import {
 import { DownloadOfflineProviderCoordinatorService } from './download-offline-provider-coordinator.service';
 import { createDownloadOfflineRouteContext } from './download-offline-route-context';
 import { DownloadOfflineSeasonSelectionService } from './download-offline-season-selection.service';
-import { injectOfflineHeading } from './offline-heading';
+import { injectOfflineHeading, injectReplayAiring } from './offline-heading';
 import { injectOfflineQuality } from './offline-quality';
 
 @Component({
@@ -274,12 +274,7 @@ export class DownloadOfflineDetailComponent {
         this.detail,
         this.resolvedMetadata
     );
-    readonly movieFileSize = computed(() => {
-        const detail = this.detail();
-        return detail?.kind === 'movie'
-            ? this.formatItemBytes(detail.item)
-            : undefined;
-    });
+    readonly aired = injectReplayAiring(this.detail);
     readonly movieMenu = computed(() => {
         const detail = this.detail();
         return detail?.kind === 'movie'

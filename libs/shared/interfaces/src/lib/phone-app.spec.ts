@@ -1,4 +1,4 @@
-import { isLocalFilmUrl, playsInApp } from './local-film.util';
+import { isLocalFilmUrl, playsInApp, playsOnItsSheet } from './local-film.util';
 import {
     phoneApp,
     phoneFilmAddress,
@@ -68,12 +68,16 @@ describe('phoneApp', () => {
             false,
             false,
         ]);
+        const replay = { contentType: 'catchup', filePath: '1/a.ts' };
+        expect(playsOnItsSheet(replay)).toBe(false);
         page.AuroraPhone = { tell: jest.fn(), downloads: {} };
         expect(['1/a.mkv', '1/a.avi', '1/a'].map(playsInApp)).toEqual([
             true,
             true,
             false,
         ]);
+        // It has no other player for a replay either (6.5).
+        expect(playsOnItsSheet(replay)).toBe(true);
     });
 
     it('leaves « Copié » to Android from its version 13, and to us elsewhere', () => {

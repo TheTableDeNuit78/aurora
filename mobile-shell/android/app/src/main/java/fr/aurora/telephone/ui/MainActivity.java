@@ -711,7 +711,7 @@ public class MainActivity extends ComponentActivity {
             view.destroy();
             webView = null; // onResume() makes another, in a new activity
             if (visible) {
-                toast(getString(R.string.renderer_restarted));
+                toast(getString(crashed || reopen.ended() ? R.string.renderer_crashed : R.string.renderer_restarted));
                 recreate();
             }
             return true;

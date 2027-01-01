@@ -42,6 +42,12 @@ export const NO_TRACKS: PhoneVideoTracks = { sounds: [], captions: [] };
 export const PLAYED_BY_ANDROID = new WeakSet<HTMLVideoElement>();
 
 /**
+ * Those of them whose app says what comes ({@link PhoneVideoReport.heard}): a
+ * silent provider is told from a slow one. One older than the page does not.
+ */
+export const HEARD_FROM_ANDROID = new WeakSet<HTMLVideoElement>();
+
+/**
  * What each asks of the line, in megabits a second; null: not known. Decoded
  * out of the page's sight, it leaves the element's own counters at nothing.
  */
@@ -91,6 +97,11 @@ export interface PhoneVideoReport extends PhoneVideoTracks {
      * 0: nobody says; an app older than the page says nothing of it.
      */
     readonly bytes?: number;
+    /**
+     * It rises each time the provider sends anything of the film, from its
+     * first answer on. An app older than the page does not say it.
+     */
+    readonly heard?: number;
     /** 0: no picture. */
     readonly width: number;
     readonly height: number;

@@ -13,11 +13,22 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
-import { EpgProgrammeDialogService } from '@iptvnator/ui/epg';
+import type { EpgProgram } from '@iptvnator/shared/interfaces';
+import {
+    EpgProgrammeDialogService,
+    isWithinArchiveWindow,
+    type EpgItemDialogAction,
+    type EpgItemDialogData,
+} from '@iptvnator/ui/epg';
 import { TranslatePipe } from '@ngx-translate/core';
 import type { PlayerLiveProgramme } from '../player-controls/player-live-programme';
 import { PLAYER_START_OVER } from '../player-controls/player-start-over';
-import { programmeSheet } from './live-player-desktop';
+import {
+    programmeAfter,
+    programmeBefore,
+    programmeSheet,
+    programmeTold,
+} from './live-player-desktop';
 import { InlinePlayerFullscreen } from '../portal-inline-player/inline-player-fullscreen';
 import { InlinePlayerMiniComponent } from '../portal-inline-player/inline-player-mini.component';
 import { InlinePlayerMiniDesktopComponent } from '../portal-inline-player/inline-player-mini-desktop.component';
@@ -86,27 +97,111 @@ export class LivePlayerPhoneChromeComponent {
      * opens on the PC, with its summary. As there, the one on air can be
      * replayed when the channel's archive holds it; no « Regarder », it is
      * playing. The dialog is asked for at the touch: Direct opens as before.
+     *
+     * 6.5 — and as there, a past one is watched or downloaded: from its foot,
+     * the sheet goes to the programme before, as far as the archive does, and
+     * back up to the next one.
      */
     protected openSheet(shown: PlayerLiveProgramme): void {
-        const { player, replay } = this;
-        const canReplay = () =>
-            player.onAir()?.startMs === shown.startMs &&
-            replay?.programTitle() === shown.title;
+        let last = shown;
+        const sheet = (programme: PlayerLiveProgramme): EpgItemDialogData => {
+            last = programme;
+            return this.sheetOf(programme, sheet);
+        };
         this.injector
             .get(EpgProgrammeDialogService)
-            .open({
-                ...programmeSheet(
-                    shown,
-                    [...player.schedule(), player.programme()],
-                    player.epgOffset()
-                ),
-                channelName: player.title(),
-                channelLogo: player.logo(),
-                primaryAction: canReplay() ? 'timeshift' : null,
-            })
+            .open(sheet(shown))
             .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe((action) => {
-                if (action === 'timeshift' && canReplay()) replay?.startOver();
+            .subscribe((action) => this.answer(action, last));
+    }
+
+    private sheetOf(
+        shown: PlayerLiveProgramme,
+        sheet: (programme: PlayerLiveProgramme) => EpgItemDialogData
+    ): EpgItemDialogData {
+        const { player } = this;
+        const past = this.isPast(shown);
+        return {
+            ...programmeSheet(
+                shown,
+                [...player.schedule(), player.programme()],
+                player.epgOffset()
+            ),
+            channelName: player.title(),
+            channelLogo: player.logo(),
+            primaryAction: past || this.canReplay(shown) ? 'timeshift' : null,
+            archiveDownloadAvailable: past && player.archiveDownloads(),
+            ...this.around(shown, sheet),
+        };
+    }
+
+    /** The ones on either side, on a channel whose archive holds some. */
+    private around(
+        shown: PlayerLiveProgramme,
+        sheet: (programme: PlayerLiveProgramme) => EpgItemDialogData
+    ): Pick<EpgItemDialogData, 'before' | 'after'> {
+        const { player } = this;
+        if (!(player.archiveDays() > 0)) return {};
+        const beside = (programme: PlayerLiveProgramme | null) =>
+            programme && {
+                title: programme.title,
+                startMs: programme.startMs,
+                open: () => sheet(programme),
+            };
+        const schedule = player.schedule();
+        const offset = player.epgOffset();
+        const before = programmeBefore(schedule, shown, offset);
+        const after = programmeAfter(schedule, shown, offset);
+        const newest = player.next() ?? player.onAir();
+        return {
+            before: beside(before && this.isKept(before) ? before : null),
+            after: beside(
+                after && newest && after.startMs <= newest.startMs
+                    ? after
+                    : null
+            ),
+        };
+    }
+
+    private answer(
+        action: EpgItemDialogAction | undefined,
+        shown: PlayerLiveProgramme
+    ): void {
+        const { player } = this;
+        if (action !== 'timeshift' && action !== 'download-catchup') return;
+        if (action === 'timeshift' && this.canReplay(shown)) {
+            this.replay?.startOver();
+            return;
+        }
+        const program = programmeTold(
+            shown,
+            player.schedule(),
+            player.epgOffset()
+        );
+        if (program && this.isPast(shown)) {
+            // The host's own, as it gave it.
+            player.programmeAsked.emit({
+                type: action,
+                program: program as EpgProgram,
             });
+        }
+    }
+
+    private canReplay(shown: PlayerLiveProgramme): boolean {
+        return (
+            this.player.onAir()?.startMs === shown.startMs &&
+            this.replay?.programTitle() === shown.title
+        );
+    }
+
+    private isKept(shown: PlayerLiveProgramme): boolean {
+        const days = this.player.archiveDays();
+        return (
+            days > 0 && isWithinArchiveWindow(shown.startMs, days, Date.now())
+        );
+    }
+
+    private isPast(shown: PlayerLiveProgramme): boolean {
+        return shown.stopMs <= Date.now() && this.isKept(shown);
     }
 }

@@ -2,9 +2,10 @@
  * the app installed:
  * ANDROID_HOME=/path/to/sdk node mobile-shell/tests/android-films.mjs emulator-5554
  * What only Android can show: ten films come one at a time, the app hidden, killed, off the Wi-Fi, and paused
- * from its card, there as soon as he agrees to cards; none comes while another app has his film; one is read without
- * internet, and has its poster; « Faire de la place » opens Android's own page. The rest is in
- * FilmDownloadsTest.java. Needs 2 GB free on the phone, which the app leaves alone.
+ * from its card, there as soon as he agrees to cards; none comes while another app has his film; a programme watched
+ * again (6.5) is found at the second of its addresses; both are read without internet, and have their picture;
+ * « Faire de la place » opens Android's own page. The rest is in FilmDownloadsTest.java. Needs 2 GB free on the
+ * phone, which the app leaves alone.
  * Takes up to 420 s.
  */
 import assert from 'node:assert/strict';
@@ -74,12 +75,20 @@ const finish = (film) => {
     free.add(film);
     for (const go of waiting.get(film) ?? []) go();
 };
+/** The programme, and the form of its address this provider does not know. */
+const REPLAY = FILMS + 1;
+const elsewhere = [];
 const provider = createServer((req, res) => {
     if (req.url === '/poster.png') {
         res.writeHead(200, { 'Content-Type': 'image/png' }).end(POSTER);
         return;
     }
-    const film = Number(/(\d+)\.mkv$/.exec(req.url)?.[1]);
+    if (req.url.startsWith('/timeshift/')) {
+        elsewhere.push(req.url);
+        res.writeHead(404, { Connection: 'close' }).end();
+        return;
+    }
+    const film = Number(/(\d+)(?:\.mkv|&extension=ts)$/.exec(req.url)?.[1]);
     const from = Number(/^bytes=(\d+)-$/.exec(req.headers.range)?.[1] ?? 0);
     asked.push({ film, from });
     if (film === REFUSED) {
@@ -504,35 +513,74 @@ try {
     await openApp();
     said(`« Faire de la place » opens Android's own page: ${shown}`);
 
+    // ------------------------------------------------ a programme watched again
+    finish(REPLAY);
+    const site = `http://10.0.2.2:${provider.address().port}`;
+    const programme = await page.evaluate(
+        (what) => window.AuroraPhone.downloads.downloadsStart(what),
+        {
+            playlistId: 'synthetic',
+            contentType: 'catchup',
+            xtreamId: 1,
+            title: `Film ${REPLAY}`,
+            catchup: {
+                channelName: 'Channel',
+                startTimestamp: 1_798_700_400,
+                stopTimestamp: 1_798_704_000,
+            },
+            url: `${site}/timeshift/u/p/60/2026-12-30:20-00/1.ts`,
+            otherUrls: [
+                `${site}/streaming/timeshift.php?duration=60&stream=${REPLAY}&extension=ts`,
+            ],
+            posterUrl: `${site}/poster.png`,
+        }
+    );
+    assert.ok(programme.success, JSON.stringify(programme));
+    ids[REPLAY] = programme.id;
+    const evening = await becomes(REPLAY, 'completed');
+    assert.equal(elsewhere.length, 1, 'Its first address, once.');
+    assert.match(evening.filePath, /\.ts$/, 'As on the PC.');
+    assert.equal(evening.catchup.channelName, 'Channel');
+    await until(
+        () => film(REPLAY),
+        ({ posterUrl, keptImages }) => keptImages?.[posterUrl],
+        'Its picture must come after it.'
+    );
+    said('a programme watched again: refused at one address, here by the next');
+
     // ------------------------------------------------------- without internet
     internet(false);
-    const [size, whole, poster] = await page.evaluate(
-        async (path) => {
-            const { downloads } = window.AuroraPhone;
-            const { url } = await downloads.downloadsOpenFileHere(path);
-            const film = await (await fetch(url)).arrayBuffer();
-            const bytes = new Uint8Array(film);
-            const { posterUrl, keptImages } = (
-                await downloads.downloadsGetList()
-            ).find(({ filePath }) => filePath === path);
-            const picture = new Image();
-            picture.src = keptImages?.[posterUrl];
-            const seen = picture.decode().then(
-                () => picture.naturalWidth,
-                (error) => String(error)
-            );
-            return [
-                bytes.length,
-                bytes.every((byte) => byte === 1),
-                await seen,
-            ];
-        },
-        (await film(1)).filePath
+    for (const number of [1, REPLAY]) {
+        const [size, whole, poster] = await page.evaluate(
+            async ([path, its]) => {
+                const { downloads } = window.AuroraPhone;
+                const { url } = await downloads.downloadsOpenFileHere(path);
+                const film = await (await fetch(url)).arrayBuffer();
+                const bytes = new Uint8Array(film);
+                const { posterUrl, keptImages } = (
+                    await downloads.downloadsGetList()
+                ).find(({ filePath }) => filePath === path);
+                const picture = new Image();
+                picture.src = keptImages?.[posterUrl];
+                const seen = picture.decode().then(
+                    () => picture.naturalWidth,
+                    (error) => String(error)
+                );
+                return [
+                    bytes.length,
+                    bytes.every((byte) => byte === its),
+                    await seen,
+                ];
+            },
+            [(await film(number)).filePath, number]
+        );
+        assert.equal(size, SIZE, 'What is kept is read without internet.');
+        assert.ok(whole, 'It is the one he asked for.');
+        assert.equal(poster, 1, 'Its picture is seen without internet.');
+    }
+    said(
+        'without internet, a film and a programme are read whole, with their picture'
     );
-    assert.equal(size, SIZE, 'A film kept is read without internet.');
-    assert.ok(whole, 'It is the one he asked for.');
-    assert.equal(poster, 1, 'Its poster is seen without internet.');
-    said('without internet, a film kept is read whole, and has its poster');
 } catch (error) {
     // The page of a run shows the last lines only: what tells the most comes last.
     try {

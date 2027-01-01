@@ -944,6 +944,20 @@ describe('DownloadsService', () => {
                 // Tried by hand meanwhile: the app no longer has to.
                 await t.show([failed(1), failed(2), running(5)]);
                 expect(t.times()).toEqual([]);
+
+                // The phone goes on with what it has of an archive (6.5).
+                const app = globalThis as { AuroraPhone?: unknown };
+                app.AuroraPhone = {
+                    tell: jest.fn(),
+                    downloads: testWindow.electron,
+                };
+                try {
+                    await t.show([running(4)]);
+                    await t.show([failed(4, { contentType: 'catchup' })]);
+                    expect(t.times()).toEqual([[4, now + MINUTE]]);
+                } finally {
+                    delete app.AuroraPhone;
+                }
             });
         });
     });

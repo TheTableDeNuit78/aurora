@@ -976,7 +976,7 @@ test('offers another player what ours cannot read, never a lost connection', () 
 
 test('a film in Vorbis is asked to the app, in the sound wanted, every other to its provider', async () => {
     const { window } = open('');
-    const { film, filmTracks, filmLanguages, filmSubtitles } =
+    const { film, filmTracks, filmLanguages, filmLeft, filmSubtitles } =
         window.AuroraPhone;
     const url = 'http://provider.example/movie/a b/c&d/1.mkv?x=1+2';
     const asked = new URL(film(url, 'vorbis'));
@@ -1006,6 +1006,7 @@ test('a film in Vorbis is asked to the app, in the sound wanted, every other to 
     for (const { origin, pathname, searchParams } of listed.splice(0)) {
         assert.equal(origin + pathname, `${HOME}film/tracks`);
         assert.equal(searchParams.get('u'), url);
+        assert.ok(!searchParams.has('patience'));
     }
 
     // How many one has that the page could play by itself; refused, none.
@@ -1024,7 +1025,23 @@ test('a film in Vorbis is asked to the app, in the sound wanted, every other to 
     for (const { origin, pathname, searchParams } of listed.splice(0)) {
         assert.equal(origin + pathname, `${HOME}film/languages`);
         assert.equal(searchParams.get('u'), url);
+        assert.ok(!searchParams.has('patience'));
     }
+
+    // Its provider may say nothing: told so after a while, the page leaves it.
+    const silent = { silent: true };
+    for (const ask of [filmTracks, filmLanguages]) {
+        answers.push({ ok: true, json: async () => silent });
+        assert.equal(await ask(url, 12), silent);
+        const [{ searchParams }] = listed.splice(0);
+        assert.equal(searchParams.get('u'), url);
+        assert.equal(searchParams.get('patience'), '12');
+    }
+    answers.push({ ok: true, json: async () => ({}) });
+    await filmLeft(url);
+    const [left] = listed.splice(0);
+    assert.equal(left.origin + left.pathname, `${HOME}film/leave`);
+    assert.equal(left.searchParams.get('u'), url);
 
     // Its subtitles since the last ones; none, once another film is read.
     const update = { tracks: [], cues: [], next: 3 };

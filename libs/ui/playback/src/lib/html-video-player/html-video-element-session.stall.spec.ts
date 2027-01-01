@@ -10,6 +10,7 @@ import {
     rememberNoPictureFilm,
 } from './html-video-no-picture';
 import {
+    HEARD_FROM_ANDROID,
     NEEDED_BY_ANDROID,
     PLAYED_BY_ANDROID,
 } from '../phone-player/phone-video.model';
@@ -441,17 +442,37 @@ describe('a film that opens and receives nothing', () => {
         expect(engine.said()).toHaveLength(1);
     });
 
-    it('never counts for Direct, a film of this PC, or one Android plays', () => {
+    it('never counts for Direct, or a film of this PC', () => {
         player().fire('loadstart');
         opens(
             true,
             'http://127.0.0.1:50000/film/AAAAAAAAAAAAAAAAAAAAAAAA/film.mkv'
         );
-        const android = player(URL, () => true);
-        PLAYED_BY_ANDROID.add(android.video);
-        android.fire('loadstart');
         expect(jest.getTimerCount()).toBe(0);
     });
+
+    // Its player gives up by itself after 30 s (`PhonePlayer`).
+    it.each<[string, boolean, boolean, number]>([
+        ['another copy may follow', true, true, 1],
+        ['none may', false, true, 0],
+        ['its app, from before, never says what comes', true, false, 0],
+    ])(
+        'leaves a film Android plays after 12 s of silence, or to Android: %s',
+        (_when, another, says, left) => {
+            const p = player(URL, () => another);
+            PLAYED_BY_ANDROID.add(p.video);
+            if (says) HEARD_FROM_ANDROID.add(p.video);
+            p.fire('loadstart');
+            wait(11);
+            p.fire('progress');
+            wait(12);
+            expect(p.issues).toEqual([]);
+            wait(1);
+            expect(p.said()).toHaveLength(left);
+            wait(60);
+            expect(p.said()).toHaveLength(left);
+        }
+    );
 
     it.each<[string, (p: Player) => void]>([
         ['its first picture', (p) => p.fire('playing')],

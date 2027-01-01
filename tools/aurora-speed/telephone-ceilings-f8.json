@@ -558,6 +558,17 @@
             "reduitMax": 64,
             "mesure_du": "d263fa42c3, 2026-12-31 23:29 : normal 43 (42–47), sans animations 44 (42–55)",
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Téléphone, Films, l’app juste rouverte",
+            "ligne": 11,
+            "ecran": "films-ouvrir-app-rouverte",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 203,
+            "reduitMax": 1589,
+            "mesure_du": "45d5be14c9, 2027-01-01 03:05 : normal 1536 (1529–1732), sans animations 1362 (1166–1508)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         }
     ]
 }

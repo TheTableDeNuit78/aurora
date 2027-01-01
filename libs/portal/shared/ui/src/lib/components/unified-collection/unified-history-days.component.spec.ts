@@ -49,6 +49,38 @@ function row(
 
 const PAST = new Date(2026, 10, 17, 20, 15);
 
+/**
+ * Today is a day of November 2026: from 1 January 2027, the rows rightly say
+ * their year. The date alone is held, the real timers run.
+ */
+const TODAY = new Date(2026, 10, 25, 12);
+
+beforeEach(() => {
+    jest.useFakeTimers({
+        now: TODAY,
+        doNotFake: [
+            'hrtime',
+            'nextTick',
+            'performance',
+            'queueMicrotask',
+            'requestAnimationFrame',
+            'cancelAnimationFrame',
+            'requestIdleCallback',
+            'cancelIdleCallback',
+            'setImmediate',
+            'clearImmediate',
+            'setInterval',
+            'clearInterval',
+            'setTimeout',
+            'clearTimeout',
+        ],
+    });
+});
+
+afterEach(() => {
+    jest.useRealTimers();
+});
+
 /** A provider's raw name, and the one TMDB gives it in French. */
 const MASKED = 'FR - The Masked Scammer (2022)';
 const FRENCH_NAMES = new Map([[MASKED, 'Le Masque']]);

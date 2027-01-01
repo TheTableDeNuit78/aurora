@@ -66,32 +66,51 @@ export function normalizePwaCatalogContent(
     items: readonly XtreamCachedContentItem[],
     type: 'live' | 'movie' | 'series'
 ): XtreamContentItem[] {
-    return items.map((item) => {
-        const xtreamId = cachedContentIdentity(item, type);
-        const title = providerTitle(item);
-        const posterUrl =
-            item.poster_url ??
-            item.stream_icon ??
-            item.cover ??
-            item.cover_big ??
-            item.movie_image ??
-            item.poster ??
-            '';
+    return items.map((item) => completeRow({ ...item }, type));
+}
 
-        return {
-            ...item,
-            ...normalizeCollectionIdentity(item as XtreamContentItem),
-            added: item.added ?? item.last_modified ?? '',
-            category_id: item.category_id ?? '',
-            id: xtreamId,
-            name: item.name ?? title,
-            poster_url: posterUrl,
-            rating: String(item.rating ?? ''),
-            title,
-            type,
-            xtream_id: xtreamId,
-        } as XtreamContentItem;
-    });
+/**
+ * The same on the rows themselves, for who just read them and lends them to
+ * nobody. Copied whole, the 106,623 films of a real account held the phone
+ * 1.2 to 1.9 s, and 0.2 s to read them (5-TEL-PREMIERS-FILMS-2-A-7-S-F7).
+ */
+export function completePwaCatalogContent(
+    items: XtreamCachedContentItem[],
+    type: 'live' | 'movie' | 'series'
+): XtreamContentItem[] {
+    for (const item of items) completeRow(item, type);
+    return items as XtreamContentItem[];
+}
+
+/** What the screens read and the provider's row lacks, or names its own way. */
+function completeRow(
+    row: XtreamCachedContentItem,
+    type: 'live' | 'movie' | 'series'
+): XtreamContentItem {
+    const xtreamId = cachedContentIdentity(row, type);
+    const title = providerTitle(row);
+    const posterUrl =
+        row.poster_url ??
+        row.stream_icon ??
+        row.cover ??
+        row.cover_big ??
+        row.movie_image ??
+        row.poster ??
+        '';
+    const item = row as XtreamContentItem;
+    // Most providers' lists carry neither.
+    if (item.tmdb_id !== undefined || item.release_year !== undefined)
+        Object.assign(item, normalizeCollectionIdentity(item));
+    item.added = row.added ?? row.last_modified ?? '';
+    item.category_id = row.category_id ?? '';
+    item.id = xtreamId;
+    item.name = row.name ?? title;
+    item.poster_url = posterUrl;
+    item.rating = String(row.rating ?? '');
+    item.title = title;
+    item.type = type;
+    item.xtream_id = xtreamId;
+    return item;
 }
 
 /**

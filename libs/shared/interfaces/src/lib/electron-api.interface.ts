@@ -700,6 +700,11 @@ export interface ElectronBridgeDownloadStartPayload {
     catchup?: CatchupDownloadMetadata | null;
     title: string;
     url: string;
+    /**
+     * The phone alone (`FilmDownloads.java`): the other addresses a replay may
+     * be at, each asked in its turn when the one before gives nothing.
+     */
+    otherUrls?: readonly string[];
     posterUrl?: string;
     metadataSnapshot?: DownloadMetadataSnapshot;
     subtitles?: readonly ElectronBridgeDownloadSubtitle[];

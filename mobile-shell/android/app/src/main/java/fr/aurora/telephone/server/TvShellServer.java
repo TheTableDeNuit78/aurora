@@ -41,7 +41,9 @@ import fi.iki.elonen.NanoHTTPD;
  *   <li>{@code /kept} → one of them, to be played ({@link KeptFilms}), by the key in its address;</li>
  *   <li>{@code /api/*} → the embedded web backend ({@link WebBackend});</li>
  *   <li>{@code /film?u=} → a film whose sound this Chrome needs help with, and {@code /film/tracks?u=} → its sounds,
- *       {@code /film/languages?u=} → how many sounds and subtitles any film has, {@code /film/subtitles?u=} → its subtitles, {@code /film/subtitle/<number>.png} → one of their pictures ({@link FilmRelay});</li>
+ *       {@code /film/languages?u=} → how many sounds and subtitles any film has (both with {@code &patience=}, in seconds, for a
+ *       provider that says nothing, and {@code /film/leave?u=} → its place given back), {@code /film/subtitles?u=} → its
+ *       subtitles, {@code /film/subtitle/<number>.png} → one of their pictures ({@link FilmRelay});</li>
  *   <li>everything else → Aurora's page ({@link ShellSite}), the one in the APK or a newer one ({@link PageStore}).</li>
  * </ul>
  * Bound to 127.0.0.1 only, and closed to whoever does not hold the {@link PageKey}: every other app of
@@ -193,6 +195,7 @@ public final class TvShellServer extends NanoHTTPD {
             if (uri.equals("/film")) return close(film(session));
             if (uri.equals("/film/tracks")) return close(filmTracks(session, false));
             if (uri.equals("/film/languages")) return close(filmTracks(session, true));
+            if (uri.equals("/film/leave")) return close(leaveFilm(session));
             if (uri.equals("/film/subtitles")) return close(filmSubtitles(session));
             if (uri.startsWith("/film/subtitle/")) return close(filmSubtitle(uri));
             if (uri.startsWith("/api")) {
@@ -301,12 +304,22 @@ public final class TvShellServer extends NanoHTTPD {
         if (url == null) return error(Response.Status.BAD_REQUEST, "A film is read by its address");
         try {
             String agent = session.getHeaders().get("user-agent");
-            String tracks = counted ? films.languages(url, agent) : films.tracks(url, agent);
+            int patience = numberOf(session, "patience");
+            String tracks = patience > 0 ? films.within(patience * 1000, counted, url, agent)
+                : counted ? films.languages(url, agent) : films.tracks(url, agent);
             if (tracks != null) return newFixedLengthResponse(Response.Status.OK, "application/json; charset=utf-8", tracks);
         } catch (IOException e) {
             Log.w(ShellApp.TAG, "the sounds of a film cannot be read: " + DiagnosticRedactor.redact(e.toString()));
         }
         return error(status(502), "The provider gave no film");
+    }
+
+    /** Its provider said nothing for the {@code patience} of the two above: the page leaves it. */
+    private Response leaveFilm(IHTTPSession session) {
+        String url = asked(session, "u");
+        if (url == null) return error(Response.Status.BAD_REQUEST, "A film is left by its address");
+        films.leave(url);
+        return newFixedLengthResponse(Response.Status.OK, "application/json; charset=utf-8", "{}");
     }
 
     private static String asked(IHTTPSession session, String name) {
@@ -333,7 +346,7 @@ public final class TvShellServer extends NanoHTTPD {
         return response;
     }
 
-    /** The sound to play, by its place in the film, or the last line read; 0, the first, when none is said. */
+    /** The sound to play, by its place in the film, the last line read, or a patience; 0, the first or none, when none is said. */
     private static int numberOf(IHTTPSession session, String name) {
         try {
             return Integer.parseInt(asked(session, name));

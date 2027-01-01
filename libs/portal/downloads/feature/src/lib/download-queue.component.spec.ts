@@ -1134,6 +1134,17 @@ describe('DownloadQueueComponent', () => {
         expect(title?.disabled).toBe(true);
         fixture.componentInstance.requestOpen(archive.item);
         expect(opened).not.toHaveBeenCalled();
+
+        // The phone goes on with what it has of it (6.5).
+        const app = globalThis as { AuroraPhone?: unknown };
+        app.AuroraPhone = { tell: jest.fn(), downloads: {} };
+        fixture = TestBed.createComponent(DownloadQueueComponent);
+        delete app.AuroraPhone;
+        render([archive]);
+        expect(actionButton(row(23), 'resume').ariaLabel ?? '').not.toMatch(
+            /archive/i
+        );
+        expect(row(23).querySelector('.download-queue__alert')).toBeNull();
     });
 
     it('writes the sizes like the validated mock-up, in French', () => {

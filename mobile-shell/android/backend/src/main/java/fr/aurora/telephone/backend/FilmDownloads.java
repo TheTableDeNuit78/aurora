@@ -86,6 +86,9 @@ public final class FilmDownloads {
         String status = QUEUED;
         /** Why it failed, in the words the page knows. */
         String reason;
+        /** How many of its addresses gave nothing, one after the other, and why ({@link #orElsewhere}). */
+        int silent;
+        String nothing;
         /** 0 as long as the provider has not said it. */
         long total;
         double place;
@@ -254,10 +257,12 @@ public final class FilmDownloads {
 
         long id = Math.max(last + 1, System.currentTimeMillis());
         Item item = same != null ? same : new Item(id, new File(root, Long.toString(id)));
-        item.asked = asked;
+        item.asked = same == null ? asked : whereItWas(same, asked);
+        item.silent = 0;
         // What is here of it goes on under the name it has.
         if (same == null || !item.part().isFile()) {
-            item.name = nameOf(title, url);
+            // As on the PC: a programme is always a « .ts », whatever its address says.
+            item.name = nameOf(title, "catchup".equals(asked.get("contentType")) ? ".ts" : url);
             item.total = 0;
         }
         toTheEnd(item);
@@ -644,9 +649,47 @@ public final class FilmDownloads {
                 // Otherwise he paused it, or asked it again meanwhile: it is as he said last.
                 status = end == End.STOPPED ? QUEUED : end == End.NO_ROOM ? PAUSED : FAILED;
                 if (end != End.STOPPED) reason = why(end, download);
+                if (end == End.REFUSED || end == End.NOT_A_FILM) {
+                    reason = orElsewhere(item, reason);
+                    if (reason == null) status = QUEUED;
+                }
             }
+            if (!status.equals(QUEUED)) item.silent = 0;
         }
         becomes(item, status, reason);
+    }
+
+    /**
+     * A programme may be at several addresses, and only one is its provider's: when one gives nothing, the next is asked,
+     * at the same place in the line. All of them asked, they are in their first order again, for another try.
+     *
+     * @return null when the next one is to be asked, or why it failed.
+     */
+    private static String orElsewhere(Item item, String reason) {
+        Object others = item.asked.get("otherUrls");
+        if (item.part().length() > 0 || !(others instanceof List) || ((List<?>) others).isEmpty()) return reason;
+        List<Object> line = new ArrayList<>((List<?>) others);
+        line.add(item.url());
+        item.asked.put("url", line.remove(0));
+        item.asked.put("otherUrls", line);
+        // « It has no such page » is what an address that is not its own says: any other answer tells more.
+        if (item.silent == 0 || item.nothing.contains("(404)")) item.nothing = reason;
+        return ++item.silent <= line.size() ? null : item.nothing;
+    }
+
+    /**
+     * What is here of a programme came from one of its addresses. Asked anew, that one is first again, the others behind it:
+     * with something of it here, {@link #orElsewhere} asks no other.
+     */
+    private static Map<String, Object> whereItWas(Item item, Map<String, Object> asked) {
+        Object others = asked.get("otherUrls");
+        if (item.part().length() == 0 || !(others instanceof List) || !((List<?>) others).contains(item.url())) return asked;
+        List<Object> line = new ArrayList<>((List<?>) others);
+        line.remove(item.url());
+        line.add(0, asked.get("url"));
+        asked.put("url", item.url());
+        asked.put("otherUrls", line);
+        return asked;
     }
 
     private static String why(End end, FilmDownload download) {

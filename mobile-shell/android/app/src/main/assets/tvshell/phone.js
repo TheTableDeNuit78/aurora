@@ -6,8 +6,9 @@
  *
  *   AuroraPhone.tell(order, ...args)   page → app (TvShellBridge.java, then each PhonePart.onOrder)
  *   AuroraPhone.film(url, sound, track) where the player asks for a film (TvShellServer.java, /film)
- *   AuroraPhone.filmTracks(url)        the sounds of a film the app reads, said before it loads
- *   AuroraPhone.filmLanguages(url)     how many sounds and subtitles a film has, that the page could play
+ *   AuroraPhone.filmTracks(url, patience)    the sounds of a film the app reads, said before it loads
+ *   AuroraPhone.filmLanguages(url, patience) how many sounds and subtitles a film has, that the page could play
+ *   AuroraPhone.filmLeft(url)          neither is waited for any more: its provider says nothing
  *   AuroraPhone.filmSubtitles(url, after) its subtitles, read as it goes by; their pictures: /film/subtitle/<number>.png
  *   AuroraPhone.downloads              what downloads films to the phone (Films.java), as the PC does (downloader.ts)
  *   AuroraPhone.player                 the app plays films itself, under the page (FilmPlayer.java)
@@ -721,19 +722,33 @@
 
     /**
      * The sounds of a film the app reads (FilmRelay.java), on the very connection its player goes on
-     * with. Null: refused, and the film asked for says why.
+     * with. Null: refused, and the film asked for says why. `patience`: how many seconds its provider
+     * may say nothing before `{ silent: true }` is the answer; asked again, the app waits on, on the
+     * same connection, until `filmLeft`.
      */
-    function filmTracks(url) {
-        return fetch(readAt('/film/tracks', url)).then(read);
+    function filmTracks(url, patience) {
+        return fetch(readWithin('/film/tracks', url, patience)).then(read);
+    }
+
+    function readWithin(path, url, patience) {
+        return (
+            readAt(path, url) + (patience > 0 ? '&patience=' + patience : '')
+        );
+    }
+
+    /** That one, left for another: the account's place is given back once this is answered. */
+    function filmLeft(url) {
+        return fetch(readAt('/film/leave', url)).then(read);
     }
 
     /**
      * How many sounds and subtitles a film has that the page could play by itself (FilmRelay.java): it
      * lists neither, Android's player both. `address`: nothing to choose from, the page goes on there,
      * on the very connection they were read on. Null: refused, and the film asked for says why.
+     * `patience`: as for its sounds.
      */
-    function filmLanguages(url) {
-        return fetch(readAt('/film/languages', url))
+    function filmLanguages(url, patience) {
+        return fetch(readWithin('/film/languages', url, patience))
             .then(read)
             .then(function (found) {
                 if (found && found.kept) found.address = readAt('/film', url);
@@ -1057,6 +1072,7 @@
     window.AuroraPhone.film = film;
     window.AuroraPhone.filmTracks = filmTracks;
     window.AuroraPhone.filmLanguages = filmLanguages;
+    window.AuroraPhone.filmLeft = filmLeft;
     window.AuroraPhone.filmSubtitles = filmSubtitles;
     // The page looks for that name (downloader.ts).
     window.AuroraPhone.downloads = films;

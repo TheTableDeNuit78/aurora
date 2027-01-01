@@ -161,6 +161,11 @@ c'est le lecteur d'Android qui ouvre le film, avec ses menus (`phone-films.ts`, 
 `/film`, sur cette même connexion (en ouvrir une seconde coûtait 100 ms avant la première image), et chez son fournisseur les fois
 d'après, sans plus rien demander. Sans réponse, la page le joue comme avant.
 
+**Un fournisseur qui prend la question, puis n'envoie rien** : au bout de 12 secondes, comme sur le PC, la page passe à l'autre
+version du film s'il y en a une. Les deux demandes ci-dessus portent sa patience (`&patience=12`) et répondent alors « rien ne vient » ;
+la page rend la place (`/film/leave`), ou redemande, et l'app attend encore sur la même connexion : un fournisseur lent n'est jamais
+demandé deux fois. Le lecteur d'Android, lui, dit dans chaque rapport si quelque chose arrive (`heard`, `FilmWeight`).
+
 **Pourquoi un titre ne se lit pas** : après un échec, et seulement là, la page le demande au petit serveur, qui demande au
 fournisseur (`StreamProbe`, sans le PC) : personne ne laisse entrer, un refus, un film sans un octet, ou rien de su.
 
@@ -201,7 +206,8 @@ les bords sont coupés pour remplir, « video » dit aussi où va l'image entiè
 coupe juste les barres noires du film, comme au PC : la page demande « photo », une petite image du film seul (`FilmPhoto`), ou d'une
 place de la page pour un film qu'elle joue elle-même mais n'a pas le droit de lire, et elle y mesure les barres (`picture-bars.ts`).
 Le petit lecteur se voit par un trou de la page (« video » dit `mini`) ; glissé, ce trou a un peu d'avance sur l'image, et
-derrière elle ses propres bords étirés (`FilmEdges`) s'y voient à la place du noir.
+derrière elle ses propres bords étirés (`FilmEdges`) s'y voient à la place du noir ; sous un doigt seulement : au repos, ils se
+verraient partout où la page n'est pas, quand le clavier vient et s'en va.
 
 **Un film donné à un autre lecteur y part à sa place** (`ExternalPlayer`, `OtherPlayerActivity`) : VLC, MX Player et le lecteur de
 Samsung lisent la minute qu'on leur dit, chacun dans son mot. Google Photos n'en lit aucun : il reçoit un film qui part de là tout
@@ -229,9 +235,10 @@ feuilles dans la classe `phone-calm` : plus de flou, la vitrine à l'arrêt, auc
 page neuve : s'il mène à Internet (`none`, `signIn` pour un Wi-Fi d'hôtel pas encore ouvert, `unproven`, `internet`), s'il est
 compté, si c'est celui d'un autre pays, si « Économiseur de données » est allumé, et si les gros envois attendent (`waits`). Un VPN
 sur un Wi-Fi n'est pas compté, une 5G illimitée non plus. La page le lit par `heavyWaits()`, `savesData()` et `dataCosts()`
-(`phone-network.ts`), jamais « Wi-Fi ou pas ». « Mettre à jour en Wi-Fi seulement » (Réglages, L'app ; éteint d'origine, C729) fait attendre les listes du
-catalogue et une page neuve sur un réseau compté ; éteint, elles n'attendent plus qu'à l'étranger et sous l'économiseur. Ce que Hugo
-demande lui-même (un film, « Préparer », la première ouverture d'un compte) n'attend jamais.
+(`phone-network.ts`), jamais « Wi-Fi ou pas ». « Mettre à jour et télécharger en Wi-Fi seulement » (Réglages, L'app ; éteint d'origine, C729) fait attendre
+les listes du catalogue, une page neuve et les téléchargements (`Films`) sur un réseau compté ; éteint, ils n'attendent plus qu'à
+l'étranger et sous l'économiseur. Ce que Hugo demande lui-même (un film à regarder, « Préparer », la première ouverture d'un compte)
+n'attend jamais.
 
 Un second processus (`android:process`) relancerait `ShellApp`, donc un second serveur, sur un autre port, sans les données.
 

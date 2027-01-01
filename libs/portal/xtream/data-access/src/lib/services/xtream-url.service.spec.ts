@@ -392,15 +392,16 @@ describe('XtreamUrlService', () => {
         window.electron = {
             xtreamProbeUrl,
         } as unknown as typeof window.electron;
-        const replay = () =>
-            service.startCatchup(
-                'playlist-replay',
-                { ...credentials, allowedOutputFormats: ['m3u8', 'ts'] },
-                45,
-                1782532800,
-                1782534600,
-                'UTC'
-            );
+        const programme: Parameters<typeof service.startCatchup> = [
+            'playlist-replay',
+            { ...credentials, allowedOutputFormats: ['m3u8', 'ts'] },
+            45,
+            1782532800,
+            1782534600,
+            'UTC',
+        ];
+        const replay = () => service.startCatchup(...programme);
+        const toKeep = () => service.catchupDownloadUrls(...programme);
 
         const forms: ReplayTry[] = [];
         let form: ReplayTry | null = await replay();
@@ -416,6 +417,10 @@ describe('XtreamUrlService', () => {
             expect.stringMatching(/timeshift\.php\?.+&duration=30$/),
             forms[0].url,
         ]);
+        // The phone downloads a file, never a playlist (6.5).
+        expect(await toKeep()).toEqual(
+            [forms[0], forms[1], forms[4]].map(({ url }) => url)
+        );
         expect(databaseService.setAppState).not.toHaveBeenCalled();
 
         forms[1].seen();
@@ -427,6 +432,7 @@ describe('XtreamUrlService', () => {
         const kept = await replay();
         expect(kept.url).toBe(forms[1].url);
         expect(kept.next()).toBeNull();
+        expect(await toKeep()).toEqual([forms[1].url]);
         expect(xtreamProbeUrl).not.toHaveBeenCalled();
     });
 
