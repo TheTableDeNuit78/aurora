@@ -61,7 +61,7 @@ export function findPwaCachedContent(
 export const providerTitle = (item: XtreamCachedContentItem): string =>
     item.title ?? item.name ?? item.stream_display_name ?? '';
 
-/** Every field kept: the PC's rows, already light, and a few of the phone's. */
+/** Provider rows are normalized only when a catalog is fetched or saved. */
 export function normalizePwaCatalogContent(
     items: readonly XtreamCachedContentItem[],
     type: 'live' | 'movie' | 'series'
@@ -80,100 +80,6 @@ export function completePwaCatalogContent(
 ): XtreamContentItem[] {
     for (const item of items) completeRow(item, type);
     return items as XtreamContentItem[];
-}
-
-/** What a provider's row may hold besides, that the screens read of a list. */
-interface ProviderRow
-    extends
-        XtreamCachedContentItem,
-        Partial<
-            Pick<
-                XtreamContentItem,
-                | 'added_at'
-                | 'direct_source'
-                | 'epg_channel_id'
-                | 'num'
-                | 'original_title'
-                | 'rating_imdb'
-                | 'release_year'
-                | 'tmdb_id'
-                | 'tv_archive'
-                | 'tv_archive_duration'
-            >
-        > {
-    readonly backdrop_path?: unknown;
-    readonly container_extension?: string;
-    readonly releaseDate?: string;
-}
-
-/**
- * The provider's rows with only what the screens read of a list (C781, Hugo,
- * 1 Jan 2027 at 04:33: « si on peut, rapide et consommer moins »): neither
- * plot nor cast, which a title's own page asks for. The phone keeps them so:
- * the page then holds less, and has less to read back.
- *
- * Each row is a new one, built small: copied whole, the 106,623 films of a
- * real account held the phone 1.2 to 1.9 s (5-TEL-PREMIERS-FILMS-2-A-7-S-F7).
- * A field the provider left out is not written, not even empty: a favorite
- * would lose its own (`mergeCollectionItem`).
- */
-export const slimProviderRows = (
-    rows: readonly XtreamCachedContentItem[],
-    type: 'live' | 'movie' | 'series'
-): XtreamCachedContentItem[] => rows.map((row) => slimRow(row, type));
-
-/** The screens' own, of rows that someone else still reads, or writes. */
-export const lightPwaCatalogContent = (
-    rows: readonly XtreamCachedContentItem[],
-    type: 'live' | 'movie' | 'series'
-): XtreamContentItem[] =>
-    completePwaCatalogContent(slimProviderRows(rows, type), type);
-
-function slimRow(
-    row: ProviderRow,
-    type: 'live' | 'movie' | 'series'
-): XtreamCachedContentItem {
-    const slim: { -readonly [Field in keyof ProviderRow]: ProviderRow[Field] } =
-        {};
-    if (row.name !== undefined) slim.name = row.name;
-    if (row.stream_id !== undefined) slim.stream_id = row.stream_id;
-    if (row.series_id !== undefined) slim.series_id = row.series_id;
-    if (row.stream_icon !== undefined) slim.stream_icon = row.stream_icon;
-    if (row.cover !== undefined) slim.cover = row.cover;
-    if (row.category_id !== undefined) slim.category_id = row.category_id;
-    if (row.rating !== undefined) slim.rating = row.rating;
-    if (row.added !== undefined) slim.added = row.added;
-    if (row.last_modified !== undefined) slim.last_modified = row.last_modified;
-    if (row.container_extension !== undefined)
-        slim.container_extension = row.container_extension;
-    if (row.releaseDate !== undefined) slim.releaseDate = row.releaseDate;
-    if (row.backdrop_path !== undefined) slim.backdrop_path = row.backdrop_path;
-    if (row.direct_source !== undefined) slim.direct_source = row.direct_source;
-    // Providers number films and series too, which nothing shows.
-    if (type === 'live' && row.num !== undefined) slim.num = row.num;
-    if (row.epg_channel_id !== undefined)
-        slim.epg_channel_id = row.epg_channel_id;
-    if (row.tv_archive !== undefined) slim.tv_archive = row.tv_archive;
-    if (row.tv_archive_duration !== undefined)
-        slim.tv_archive_duration = row.tv_archive_duration;
-    // Most providers' lists carry none of these.
-    if (row.title !== undefined) slim.title = row.title;
-    if (row.stream_display_name !== undefined)
-        slim.stream_display_name = row.stream_display_name;
-    if (row.id !== undefined) slim.id = row.id;
-    if (row.xtream_id !== undefined) slim.xtream_id = row.xtream_id;
-    if (row.poster_url !== undefined) slim.poster_url = row.poster_url;
-    if (row.cover_big !== undefined) slim.cover_big = row.cover_big;
-    if (row.movie_image !== undefined) slim.movie_image = row.movie_image;
-    if (row.poster !== undefined) slim.poster = row.poster;
-    if (row.tmdb_id !== undefined) slim.tmdb_id = row.tmdb_id;
-    if (row.release_year !== undefined) slim.release_year = row.release_year;
-    if (row.original_title !== undefined)
-        slim.original_title = row.original_title;
-    if (row.backdrop_url !== undefined) slim.backdrop_url = row.backdrop_url;
-    if (row.rating_imdb !== undefined) slim.rating_imdb = row.rating_imdb;
-    if (row.added_at !== undefined) slim.added_at = row.added_at;
-    return slim;
 }
 
 /** What the screens read and the provider's row lacks, or names its own way. */

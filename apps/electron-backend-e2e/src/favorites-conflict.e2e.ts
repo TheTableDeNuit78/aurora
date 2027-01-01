@@ -250,15 +250,19 @@ for (const identityKnown of [true, false]) {
                     })
                     .first()
             ).toBeVisible();
-            const [saved] = await readSavedFavorites(
-                app.mainWindow,
-                playlistId
-            );
-            expect(saved.title).toBe(title);
-            expect(saved).toMatchObject({
-                tmdb_id: currentIdentity.tmdbId,
-                release_year: currentIdentity.releaseYear,
-            });
+            // The button turns at the click, its row is written after: two at a
+            // time on a busy machine, a single read found no favorite yet.
+            const { mainWindow } = app;
+            await expect
+                .poll(() => readSavedFavorites(mainWindow, playlistId))
+                .toMatchObject([
+                    {
+                        title,
+                        tmdb_id: currentIdentity.tmdbId,
+                        release_year: currentIdentity.releaseYear,
+                    },
+                ]);
+            const [saved] = await readSavedFavorites(mainWindow, playlistId);
             expect(saved.id).not.toBeNull();
             expect(saved.favorite_id).not.toBe(before.favorite_id);
         } finally {

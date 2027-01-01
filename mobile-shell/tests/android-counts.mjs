@@ -1,4 +1,3 @@
-/** Takes up to 960 s. */
 /** What the app asks, draws and keeps, counted at each version (APK-MOBILE.md, 3.33). On a test emulator
  * with the app installed:
  * ANDROID_HOME=/path/to/sdk node mobile-shell/tests/android-counts.mjs emulator-5554
@@ -17,11 +16,9 @@ import { readFileSync } from 'node:fs';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { crc32, deflateSync } from 'node:zlib';
 import { _android } from '@playwright/test';
-import { build } from 'esbuild';
 
 const serial = process.argv[2];
 assert.ok(
@@ -250,8 +247,6 @@ const provider = createServer((req, res) => {
     if (pathname === '/player_api.php') {
         const action = searchParams.get('action') || 'account';
         asked.push(action);
-        const whole = searchParams.get('username') === BIG && !searchParams.get('category_id') && wholeLists()[action];
-        if (whole) return send('application/json', whole);
         const body = JSON.stringify(answer(action, searchParams));
         return send('application/json', Buffer.from(body));
     }
@@ -409,12 +404,12 @@ async function imported() {
             return performance.now() - window.syntheticCalm >= 2000;
         },
         null,
-        { polling: 100, timeout: 480000 }
+        { polling: 100, timeout: 60000 }
     );
 }
 
 /** As the app's own form keeps an account; it is known at the next opening. */
-const keepAccount = (id, username) =>
+const keepAccount = (id) =>
     page.evaluate(
         (playlist) =>
             new Promise((resolve, reject) => {
@@ -435,7 +430,6 @@ const keepAccount = (id, username) =>
             title: 'Synthetic account',
             serverUrl: site,
             ...ACCOUNT,
-            username,
             xtreamContentTypes: ['movie', 'live', 'series'],
             importDate: new Date().toISOString(),
         }
@@ -532,244 +526,268 @@ const flick = () =>
         )
     );
 
-const BIG = 'synthetic-big';
-const SIZES = { movie: 106_623, series: 25_554, live: 21_806 };
-/** Titles as a provider's: a language, some words, a year. The same ones here and in the page. */
-function makeLists({ sizes, site }) {
-    let seed = 20261231;
-    const next = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
-    const syllables = 'ba ri to mé lan so cré du vi nor pa lis ca ro tem ju fé gar mi lou ten sa bru ni cha el ver o pi ran'.split(' ');
-    const words = Array.from({ length: 6000 }, () =>
-        Array.from({ length: 2 + Math.floor(next() * 3) }, () => syllables[Math.floor(next() * syllables.length)]).join('')
-    );
-    // A few words are in many titles, most in a few.
-    const word = () => words[Math.floor(words.length * next() ** 2.5)];
-    const some = (count) => Array.from({ length: count }, word).join(' ');
-    const title = () => some(1 + Math.floor(next() * 4)).replace(/^./, (first) => first.toUpperCase());
-    const languages = ['FR', 'FR', 'EN', 'DE', 'ES', 'AR', 'IT', 'TR'];
-    const named = () => languages[Math.floor(next() * 8)].replace(/^AR$/, () => (next() < 0.5 ? 'AR - فيلم' : 'AR')) + ' - ' + title() + ' (' + (1960 + Math.floor(next() * 66)) + ')';
-    const picture = (at) => site + '/poster/t/p/w600_h900_best/' + (String(at) + 'kXqZbVnMtRwLpSdFgHjYcAeUiOo').slice(0, 27) + '.jpg';
-    const rows = (count, one) => Array.from({ length: count }, (_, at) => one(at));
-    return {
-        words,
-        movie: rows(sizes.movie, (at) => ({
-            num: at + 1, name: named(), stream_type: 'movie', stream_id: 1_000_001 + at, stream_icon: picture(at),
-            rating: String(((at * 7919) % 4351) / 435).slice(0, 5), rating_5based: 3.8, tmdb: String(100_000 + at), trailer: 'dQw4w9WgXcQ', added: String(1_700_000_000 - Math.floor(at / 9) * 60), is_adult: 0,
-            category_id: String(201 + (at % 8)), category_ids: [201 + (at % 8)], container_extension: 'mkv', custom_sid: '', direct_source: '',
-        })),
-        series: rows(sizes.series, (at) => ({
-            num: at + 1, name: named(), series_id: 3_000_001 + at, cover: picture(at), plot: some(60), cast: some(12), director: some(2),
-            genre: 'Drame, Policier', releaseDate: '2020-01-01', last_modified: '1700000000', rating: '8', rating_5based: 4,
-            backdrop_path: [picture(at)], youtube_trailer: 'dQw4w9WgXcQ', episode_run_time: '45', category_id: '301', category_ids: [301],
-        })),
-        live: rows(sizes.live, (at) => ({
-            num: at + 1, name: named(), stream_type: 'live', stream_id: 2_000_001 + at, stream_icon: site + '/poster/logo/' + at + '.png', epg_channel_id: 'channel.' + at,
-            added: '1700000000', is_adult: '0', category_id: '101', category_ids: [101], custom_sid: '', tv_archive: 0, direct_source: '',
-            tv_archive_duration: 0,
-        })),
-    };
-}
-let whole;
-const wholeLists = () => {
-    if (!whole) {
-        const lists = makeLists({ sizes: SIZES, site });
-        whole = Object.fromEntries(
-            [['get_vod_streams', 'movie'], ['get_series', 'series'], ['get_live_streams', 'live']].map(([action, type]) => [action, Buffer.from(JSON.stringify(lists[type]))])
-        );
-        console.log('SEEN the lists, in megabytes: ' + Object.values(whole).map((one) => (one.length / 1e6).toFixed(1)).join(', '));
-    }
-    return whole;
-};
-
-/** What the page's code holds, once what it no longer uses is given back. */
-const heap = async () => {
-    const session = await page.context().newCDPSession(page);
-    for (let turn = 0; turn < 3; turn++) await session.send('HeapProfiler.collectGarbage');
-    const { usedSize } = await session.send('Runtime.getHeapUsage');
-    await session.detach();
-    return Math.round(usedSize / 1024 / 1024);
-};
-/** How many lines the page keeps on the phone (1 000 titles each). */
-const keptLines = () =>
-    page.evaluate(
-        () =>
-            new Promise((resolve) => {
-                const open = indexedDB.open('aurora-catalog');
-                open.onerror = () => resolve(-1);
-                open.onsuccess = () => {
-                    const base = open.result;
-                    const done = (value) => (base.close(), resolve(value));
-                    if (!base.objectStoreNames.contains('catalogs')) return done(0);
-                    const count = base.transaction('catalogs').objectStore('catalogs').count();
-                    count.onsuccess = () => done(count.result);
-                    count.onerror = () => done(-1);
-                };
-            })
-    );
-const quiet = async () => {
-    await until(
-        () => (Date.now() - Math.max(lastAsked, openedAt)) / 1000,
-        (seconds) => seconds > 12,
-        'The app must end by asking for nothing.',
-        960
-    );
-    await delay(8000);
-};
-const said = async (where) => {
-    const own = await heap();
-    return { where, ...(await memory()), own };
-};
-
-/** From the address changed to the last thing that moved in the results. */
-const searched = (id, term, still) =>
-    page.evaluate(async ({ to, still }) => {
-        const began = performance.now();
-        history.pushState({}, '', to);
-        dispatchEvent(new PopStateEvent('popstate', { state: history.state }));
-        let last;
-        let at = began;
-        for (;;) {
-            await new Promise((drawn) => requestAnimationFrame(drawn));
-            const now = performance.now();
-            const counts = [...document.querySelectorAll('[data-test-id="search-phone-count"]')].map((one) => one.textContent.trim()).join(' ');
-            if (counts !== last) [last, at] = [counts, now];
-            if (now - at > still || now - began > 40000) return { ms: Math.round(at - began), counts };
-        }
-    }, { to: '/workspace/xtreams/' + id + '/search?q=' + encodeURIComponent(term), still });
-
-
-/** How the lists are kept on the phone: as the provider gave them; only what the screens read. */
-const FORMS = { today: null, disk: '3' };
-const choose = (form) =>
-    page.evaluate((value) => (value ? localStorage.setItem('synthetic-light', value) : localStorage.removeItem('synthetic-light')), FORMS[form]);
-
-/** The big account, read once and kept on the phone; the app is then closed, the next form chosen. */
-async function importBig(id, first) {
-    await openApp();
-    kept = id;
-    await keepAccount(id, BIG);
-    await choose('today');
-    const began = Date.now();
-    await page.goto(new URL('/workspace/xtreams/' + id + '/vod', page.url()).href);
-    await started();
-    await imported();
-    const read = Math.round((Date.now() - began) / 1000);
-    let lines = -2;
-    let same = 0;
-    for (let turn = 0; turn < 120 && same < 6; turn++) {
-        await delay(2500);
-        const now = await keptLines();
-        same = now === lines && now > 0 ? same + 1 : 0;
-        lines = now;
-    }
-    console.log('SEEN the account read in ' + read + ' s, ' + lines + ' lines kept');
-    await leaveFor(first);
-}
-/** The next form, written on the phone before the app is closed. */
-async function leaveFor(form) {
-    await choose(form);
-    await delay(8000);
-    await closeApp();
-}
-async function home(form) {
-    await openApp();
-    assert.equal(await page.evaluate(() => localStorage.getItem('synthetic-light')), FORMS[form], 'The form must be the one chosen.');
-    await page.waitForFunction(
-        () => document.querySelector('[data-test-id="dashboard-page"]') && !document.querySelector('[data-test-id$="-skeleton"]'),
-        null,
-        { timeout: 180000 }
-    );
-    await quiet();
-}
-
-/** The lists read back from the phone and searched in the page itself, without the app: same code, same titles. */
-async function bring() {
-    const root = fileURLToPath(new URL('../../', import.meta.url));
-    const contents = [
-        "import { keptListsKey } from '@iptvnator/shared/interfaces';",
-        "import { completePwaCatalogContent } from './pwa-content-metadata';",
-        "import { foldList, searchTitles } from './pwa-title-search';",
-        'globalThis.titleForms = { keptListsKey, completePwaCatalogContent, foldList, searchTitles };',
-    ].join('\n');
-    const made = await build({
-        stdin: { contents, resolveDir: join(root, 'libs/portal/xtream/data-access/src/lib/data-sources'), loader: 'ts' },
-        bundle: true,
-        write: false,
-        tsconfig: join(root, 'tsconfig.base.json'),
-    });
-    await page.evaluate(made.outputFiles[0].text);
-    await page.evaluate(() => {
-        /** Part by part, as the app. */
-        globalThis.readLists = async (id) => {
-            const base = await new Promise((resolve, reject) => {
-                const open = indexedDB.open('aurora-catalog');
-                open.onsuccess = () => resolve(open.result);
-                open.onerror = () => reject(open.error);
-            });
-            const lists = {};
-            const copy = localStorage.getItem('synthetic-light') === '3' ? 'slim:' : '';
-            const began = performance.now();
-            let longest = 0;
-            for (const type of ['movie', 'series', 'live']) {
-                const rows = (lists[type] = []);
-                await new Promise((resolve, reject) => {
-                    const store = base.transaction('catalogs').objectStore('catalogs');
-                    const key = titleForms.keptListsKey(id, type);
-                    const head = store.get(key);
-                    head.onerror = () => reject(head.error);
-                    head.onsuccess = () => {
-                        const { parts } = head.result;
-                        let read = 0;
-                        for (let part = 0; part < parts; part++) {
-                            const one = store.get(copy + key + ':' + part);
-                            one.onerror = () => reject(one.error);
-                            one.onsuccess = () => {
-                                const start = performance.now();
-                                for (const row of titleForms.completePwaCatalogContent(one.result, type)) rows.push(row);
-                                longest = Math.max(longest, performance.now() - start);
-                                if (++read === parts) resolve();
-                            };
-                        }
-                    };
-                });
-            }
-            const ms = performance.now() - began;
-            base.close();
-            globalThis.heldLists = lists;
-            return { read: Math.round(ms), longest: Math.round(longest), rows: Object.values(lists).map((rows) => rows.length) };
-        };
-    });
-}
-const KINDS = ['movie', 'series', 'live'];
-
-let kept = null;
-const failed = [];
-const part = async (name, one) => {
-    try {
-        await one();
-    } catch (error) {
-        failed.push(name);
-        console.log('SEEN KO ' + name + ': ' + String(error?.stack ?? error).slice(0, 900));
-    }
-};
-const forget = async () => {
-    if (!kept) return;
-    await forgetAccount(kept);
-    await closeApp();
-    kept = null;
-};
-const ready = () => {
+const id = `synthetic-${Date.now()}`;
+let kept = false;
+try {
     key(WAKE);
     adb('shell', 'wm', 'dismiss-keyguard');
     adb('shell', 'am', 'force-stop', 'aurora.app');
     localNetwork('grant');
-    reversed = adb('reverse', 'tcp:0', 'tcp:' + provider.address().port);
-    site = 'http://127.0.0.1:' + reversed;
-};
-const giveBack = async () => {
+    // Plugged in, Android counts no byte.
+    adb('shell', 'dumpsys', 'battery', 'unplug');
+    reversed = adb('reverse', 'tcp:0', `tcp:${provider.address().port}`);
+    site = `http://127.0.0.1:${reversed}`;
+
+    // ------------------------------------------- the account, read a first time
+    await openApp();
+    kept = true;
+    await keepAccount(id);
+    await page.goto(new URL(`/workspace/xtreams/${id}/vod`, page.url()).href);
+    await started();
+    await imported();
+    console.log(`SEEN the account read: ${asked.length} requests`);
+    await closeApp();
+
+    // ----------------------------------------- open, then nothing more is asked
+    asked = [];
+    await openApp();
+    await page.waitForFunction(
+        () =>
+            document.querySelector('[data-test-id="dashboard-page"]') &&
+            !document.querySelector('[data-test-id$="-skeleton"]'),
+        null,
+        { timeout: 60000 }
+    );
+    // The byte counter sees a site outside the phone: without it, « 0 byte » would prove nothing.
+    forgetBytes();
+    await page.evaluate((place) => {
+        new Image().src = `http://10.0.2.2:${place}`;
+    }, `${provider.address().port}${OUTSIDE}`);
+    let counted = await until(
+        bytes,
+        (count) => count > 0,
+        'Android must count the bytes.'
+    );
+    const more = async () => {
+        const last = counted;
+        await delay(1000);
+        counted = bytes();
+        return counted - last;
+    };
+    await until(more, (count) => count === 0, 'That picture must end.');
+    await until(
+        () => (Date.now() - Math.max(lastAsked, openedAt)) / 1000,
+        (quietFor) =>
+            quietFor > 5 && Date.now() - openedAt > LOOKED_SECONDS * 1000,
+        'Home must end by asking for nothing.',
+        240
+    );
+    console.log(
+        `SEEN Home: ${asked.length} requests, the last ${Math.max(0, (lastAsked - openedAt) / 1000).toFixed(1)} s after the opening`
+    );
+    const pageAsked = [];
+    const listen = (request) => pageAsked.push(new URL(request.url()).origin);
+    page.on('request', listen);
+    forgetBytes();
+    const before = asked.length;
+    await delay(STILL_SECONDS * 1000);
+    const outside = bytes();
+    page.off('request', listen);
+    assert.deepEqual(
+        asked.slice(before),
+        [],
+        'Home on the screen, the provider must be left alone.'
+    );
+    assert.equal(
+        outside,
+        0,
+        `Home on the screen, no byte must leave. Asked by the page: ${JSON.stringify(pageAsked)}`
+    );
+    console.log(
+        `PASS ${STILL_SECONDS} s of Home: no request to the provider, no byte outside`
+    );
+    const held = { home: await memory() };
+
+    // ------------------------------------------------- 300 titles under the finger
+    await go(`/workspace/xtreams/${id}/vod`);
+    await imported();
+    await page.evaluate(() => {
+        const titles = new Set();
+        const seen = { titles: 0, cards: 0, top: 0, end: false, on: true };
+        window.syntheticList = seen;
+        const look = () => {
+            if (!seen.on) return;
+            const list = document.querySelector('app-grid-list');
+            const cards = document.querySelectorAll(
+                'app-grid-list .grid-list__grid > mat-card'
+            );
+            for (const { dataset } of cards)
+                titles.add(dataset.catalogFocusKey);
+            seen.titles = titles.size;
+            seen.cards = Math.max(seen.cards, cards.length);
+            seen.top = Math.round(list?.scrollTop ?? 0);
+            requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+        // On a busy phone a finger can lose its moves, or make them too late: what is left is a tap or
+        // a long press, which would open a film or its menu. They open nothing here: the next finger
+        // goes on.
+        seen.press = (event) => {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+        };
+        for (const kind of ['click', 'contextmenu'])
+            window.addEventListener(kind, seen.press, true);
+    });
+    const list = () =>
+        page.evaluate(() => {
+            const { titles, cards, top } = window.syntheticList;
+            return { titles, cards, top };
+        });
+    let flicks = 0;
+    let down = await list();
+    for (const end = Date.now() + 80000; Date.now() < end;) {
+        flicks += 1;
+        flick();
+        await delay(400);
+        down = await list();
+        if (down.titles >= TITLES_SEEN) break;
+    }
+    await page.evaluate(() => {
+        window.syntheticList.on = false;
+        for (const kind of ['click', 'contextmenu'])
+            window.removeEventListener(kind, window.syntheticList.press, true);
+    });
+    const wentBy = `${JSON.stringify(down)} in ${flicks} flicks`;
+    assert.ok(down.titles >= TITLES_SEEN, `The list must go by: ${wentBy}`);
+    assert.ok(down.cards < CARDS_BELOW, `Too many cards are kept: ${wentBy}`);
+    console.log(
+        `PASS ${down.titles} titles went by, ${down.cards} cards at most in the page (${flicks} flicks)`
+    );
+
+    // ----------------------------------- nobody touches it: nothing is drawn
+    // First, that Android sees what the page draws: a mark that moves on purpose.
+    forgetPictures();
+    await page.evaluate(async () => {
+        const mark = document.createElement('div');
+        mark.style.cssText =
+            'position:fixed;top:0;left:0;width:20px;height:20px;background:red;z-index:2147483647';
+        document.body.append(mark);
+        await mark.animate(
+            [{ transform: 'none' }, { transform: 'translateX(300px)' }],
+            { duration: 2000 }
+        ).finished;
+        mark.remove();
+    });
+    const moving = pictures();
+    assert.ok(moving >= 10, `Android must see the page draw: ${moving}`);
+    await delay(3000);
+    forgetPictures();
+    await delay(STILL_SECONDS * 1000);
+    const still = pictures();
+    assert.equal(still, 0, `Films, untouched, must draw nothing (${still}).`);
+    console.log(
+        `PASS ${STILL_SECONDS} s of Films untouched: no picture drawn (${moving} in 2 s when something moves)`
+    );
+    held.after300 = await memory();
+
+    // ------------------------------------------- back up: no poster asked again
+    await page.evaluate(async () => {
+        const box = document.querySelector('app-grid-list');
+        const twoPictures = () =>
+            new Promise((done) =>
+                requestAnimationFrame(() => requestAnimationFrame(done))
+            );
+        for (let top = box.scrollTop; top > 0; top -= 400) {
+            box.scrollTo({ top, behavior: 'instant' });
+            await twoPictures();
+        }
+        box.scrollTo({ top: 0, behavior: 'instant' });
+        await twoPictures();
+    });
+    await delay(1000);
+    const posters = asked.filter((what) => what.startsWith('/poster/'));
+    const twice = posters.filter((what, at) => posters.indexOf(what) !== at);
+    assert.ok(posters.length >= 200, `Too few posters: ${posters.length}.`);
+    assert.deepEqual(twice, [], 'A poster must be asked for only once.');
+    console.log(
+        `PASS down then up again: ${posters.length} posters, each asked for once`
+    );
+
+    // ------------------------------------------------------ one film, then back
+    await page.evaluate(() => {
+        window.syntheticPlayed = false;
+        document.addEventListener(
+            'timeupdate',
+            ({ target }) => {
+                if (target.currentTime > 0) window.syntheticPlayed = true;
+            },
+            true
+        );
+    });
+    await page
+        .locator('app-grid-list .grid-list__grid > mat-card')
+        .first()
+        .click({ timeout: 20000 });
+    await page
+        .locator('[data-testid="vod-primary-action"]')
+        .click({ timeout: 30000 });
+    await page.waitForFunction(() => window.syntheticPlayed, null, {
+        timeout: 30000,
+    });
+    const where = () => page.evaluate(() => location.pathname);
+    for (let steps = 0; steps < 4; steps++) {
+        if ((await where()).endsWith('/vod')) break;
+        key(BACK);
+        await delay(1500);
+    }
+    assert.match(await where(), /\/vod$/, 'Back must lead to Films.');
+    await imported();
+    const videos = await page.evaluate(
+        () => document.querySelectorAll('video').length
+    );
+    held.afterFilm = await memory();
+    console.log(`SEEN after a film: ${videos} player(s) left in the page`);
+    // One line, read by tools/judge-memory.mjs.
+    console.log(`SEEN memory ${JSON.stringify(held)}`);
+
+    // ------------------------------------- the same Home, in airplane mode (4.41)
+    await go('/workspace/dashboard');
+    const connected = await homeShown();
+    const said = JSON.stringify(connected);
+    assert.ok(connected.titles > 0 && connected.top, `Its titles: ${said}`);
+    assert.equal(
+        connected['dashboard-xtream-recently-added-rail'],
+        true,
+        `Its new films, with their pictures: ${said}`
+    );
+    await closeApp();
+    adb('reverse', '--remove', `tcp:${reversed}`);
+    reversed = undefined;
+    airplane(true);
+    await openApp();
+    await until(
+        () => page.evaluate(() => navigator.onLine),
+        (online) => online === false,
+        'The page must know there is no network.'
+    );
+    assert.deepEqual(
+        await homeShown(),
+        connected,
+        'In airplane mode, Home must be the same.'
+    );
+    console.log(`PASS Home opened in airplane mode is the same: ${said}`);
+} finally {
     for (const back of [
-        forget,
-        () => reversed && adb('reverse', '--remove', 'tcp:' + reversed),
+        () => airplane(false),
+        async () => {
+            if (!kept) return;
+            await forgetAccount(id);
+            // Hidden once more: the app's own copy of the accounts is made again, without this one.
+            await closeApp();
+        },
+        () => adb('shell', 'dumpsys', 'battery', 'reset'),
+        () => reversed && adb('reverse', '--remove', `tcp:${reversed}`),
         () => device?.close(),
         () => localNetwork('revoke'),
         () => provider.close(),
@@ -778,156 +796,7 @@ const giveBack = async () => {
         try {
             await back();
         } catch (left) {
-            console.log('Not given back: ' + left.message);
+            console.log(`Not given back: ${left.message}`);
         }
     }
-};
-const ID = 'synthetic-' + BIG;
-const termsOf = () => {
-    const { words, movie } = makeLists({ sizes: { movie: 50_001, series: 0, live: 0 }, site });
-    return [movie[50_000].name.replace(/^.. - | \(\d+\)$/g, ''), words[0], words[1] + ' ' + words[7], words[200].slice(0, 4), 'zzqxw kjhgf'];
-};
-
-/** From the address changed to the first cards, and what they say. */
-const opened = (path) =>
-    page.evaluate(async (to) => {
-        const cards = () => [...document.querySelectorAll('app-grid-list .grid-list__grid > mat-card')];
-        const frame = () => new Promise((drawn) => requestAnimationFrame(drawn));
-        const left = performance.now();
-        while (cards().length && performance.now() - left < 10000) await frame();
-        const began = performance.now();
-        history.pushState({}, '', to);
-        dispatchEvent(new PopStateEvent('popstate', { state: history.state }));
-        for (;;) {
-            await frame();
-            const now = performance.now();
-            const shown = cards().length > 0 && !document.querySelector('.aurora-loading, .aurora-loading-placeholder');
-            if (!shown && now - began < 60000) continue;
-            await new Promise((done) => setTimeout(done, 3000));
-            return {
-                ms: Math.round(now - began),
-                cards: cards().slice(0, 12).map((card) => card.textContent.replace(/\s+/g, ' ').trim() + ' ' + (card.querySelector('img')?.src ?? '')),
-            };
-        }
-    }, path);
-
-const firstCards = {};
-/** The app opened again, holding its lists in this form. */
-async function weigh(form, terms) {
-    asked = [];
-    await home(form);
-    const held = [await said('home')];
-    const opening = {};
-    for (const kind of ['vod', 'series']) {
-        const { ms, cards } = await opened('/workspace/xtreams/' + ID + '/' + kind);
-        opening[kind] = ms;
-        const before = (firstCards[kind] ??= JSON.stringify(cards));
-        if (before !== JSON.stringify(cards) || cards.length === 0)
-            console.log('SEEN OTHER CARDS, ' + form + ', ' + kind + ': ' + JSON.stringify(cards).slice(0, 600) + ' INSTEAD OF ' + before.slice(0, 600));
-        await delay(4000);
-        await go('/workspace/dashboard');
-        await delay(1500);
-    }
-    await go('/workspace/xtreams/' + ID + '/live');
-    await delay(8000);
-    await go('/workspace/dashboard');
-    await quiet();
-    held.push(await said('home, each page seen'));
-    const shown = [];
-    for (const term of terms) shown.push([term, await searched(ID, term, 3000)]);
-    console.log('SEEN the app, ' + form + ': ' + JSON.stringify({ held, opening }));
-    short.push([form, held.map(({ where: _where, ...rest }) => Object.values(rest).join('/')).join(' '), Object.values(opening).join('/'), shown.map(([, { ms }]) => ms).join('/')]);
-    // Kept on the phone: none of the whole lists is asked again, in either form.
-    const again = asked.filter((one) => ['get_vod_streams', 'get_series', 'get_live_streams'].includes(one));
-    if (again.length) console.log('SEEN OTHER: asked of the provider again, ' + form + ': ' + again.join());
-    console.log('SEEN shown, ' + form + ': ' + JSON.stringify(shown.map(([term, { ms }]) => [term.slice(0, 4), ms])));
-    const counted = JSON.stringify(shown.map(([, { counts }]) => counts));
-    answers.counted ??= counted;
-    if (answers.counted !== counted) console.log('SEEN OTHER COUNTS, ' + form + ': ' + counted.slice(0, 300) + ' INSTEAD OF ' + answers.counted.slice(0, 300));
-}
-
-const answers = {};
-const short = [];
-/** One form, in the page alone. */
-async function alone(form, terms) {
-    await choose(form);
-    const before = await heap();
-    const read = await page.evaluate((id) => readLists(id), ID);
-    const lists = (await heap()) - before;
-    const fold = await page.evaluate(async ({ kinds }) => {
-        const began = performance.now();
-        for (const type of kinds) await titleForms.foldList(heldLists[type]);
-        return Math.round(performance.now() - began);
-    }, { kinds: KINDS });
-    const folded = (await heap()) - before;
-    const searches = await page.evaluate(async ({ kinds, terms }) => {
-        const search = titleForms.searchTitles;
-        const times = [];
-        let found = '';
-        for (const term of terms) {
-            const each = [];
-            for (let turn = 0; turn < 5; turn++) {
-                const began = performance.now();
-                const all = [];
-                for (const type of kinds) all.push(...(await search(heldLists[type], term)));
-                each.push(Math.round((performance.now() - began) * 10) / 10);
-                if (turn === 0) found += term + ':' + all.length + ':' + all.slice(0, 400).map((row) => row.id).join() + ';';
-            }
-            times.push([term, ...each]);
-        }
-        let sum = 0;
-        for (let at = 0; at < found.length; at++) sum = (Math.imul(sum, 31) + found.charCodeAt(at)) | 0;
-        return { times, sum };
-    }, { kinds: KINDS, terms });
-    const after = (await heap()) - before;
-    await page.evaluate(() => (globalThis.heldLists = null));
-    answers.sum ??= searches.sum;
-    if (answers.sum !== searches.sum) console.log('SEEN OTHER ANSWERS, ' + form);
-    console.log('SEEN alone, ' + form + ': ' + JSON.stringify({ ...read, lists, fold, folded, after, searches: searches.times }));
-}
-
-/** What the app reads of a title is the same in each form. */
-const compared = (form) =>
-    page.evaluate(
-        async ({ id, value }) => {
-            localStorage.removeItem('synthetic-light');
-            await readLists(id);
-            const today = globalThis.heldLists;
-            localStorage.setItem('synthetic-light', value);
-            await readLists(id);
-            const light = globalThis.heldLists;
-            globalThis.heldLists = null;
-            const other = {};
-            let rows = 0;
-            for (const type of ['movie', 'series', 'live'])
-                for (let at = 0; at < today[type].length; at++) {
-                    rows++;
-                    for (const field of Object.keys(light[type][at]))
-                        if (JSON.stringify(light[type][at][field]) !== JSON.stringify(today[type][at][field])) other[type + '.' + field] = (other[type + '.' + field] ?? 0) + 1;
-                }
-            return { rows, other, left: Object.fromEntries(Object.keys(today).map((type) => [type, Object.keys(today[type][0]).filter((field) => !(field in light[type][0])).join()])) };
-        },
-        { id: ID, value: FORMS[form] }
-    );
-
-try {
-    ready();
-    const sdk = Number(adb('shell', 'getprop', 'ro.build.version.sdk'));
-    // The one first opened never the same: what comes first may be the slower.
-    const once = sdk % 2 ? ['disk', 'today'] : ['today', 'disk'];
-    const order = [...once, ...once.toReversed(), ...once, ...once.toReversed()];
-    console.log('SEEN the phone: Android ' + sdk + ', ' + order.join(', '));
-    const terms = termsOf();
-    await part('import', () => importBig(ID, order[0]));
-    for (const [at, form] of order.entries()) {
-        await part(form, () => weigh(form, terms));
-        // The last one stays open: the account is forgotten in its page.
-        if (order[at + 1]) await part('leave ' + form, () => leaveFor(order[at + 1]));
-    }
-    console.log('SEEN every form, in short: ' + JSON.stringify(short));
-    await part('forgotten', forget);
-    assert.deepEqual(failed, [], 'Each part must say what it saw.');
-    console.log('PASS the app opened again, in each form');
-} finally {
-    await giveBack();
 }
