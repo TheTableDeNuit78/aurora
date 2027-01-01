@@ -15,7 +15,10 @@ import {
     notePwaCatalogWritten,
     type PwaCatalogStore,
 } from './pwa-catalog-cache';
-import { completePwaCatalogContent } from './pwa-content-metadata';
+import {
+    completePwaCatalogContent,
+    slimProviderRows,
+} from './pwa-content-metadata';
 import type { PwaXtreamDataSource } from './pwa-xtream-data-source';
 import type { XtreamContentItem } from './xtream-data-source.interface';
 
@@ -27,6 +30,10 @@ export type TakeKeptRows = (
     rows: XtreamContentItem[],
     categories: readonly XtreamCategory[]
 ) => void;
+
+/** The probe's: which of the two copies is read. */
+const probed = (): string =>
+    globalThis.localStorage?.getItem('synthetic-light') === '3' ? 'slim:' : '';
 
 /** Each part is its own task. `null`: what was taken before is to drop. */
 export function readKept(
@@ -55,8 +62,9 @@ export function readKept(
             }
             const { savedAt, categories, parts } = head;
             let read = 0;
+            const copy = probed();
             for (let part = 0; part < parts; part++) {
-                const request = store.get(`${key}:${part}`);
+                const request = store.get(`${copy}${key}:${part}`);
                 request.onerror = nothing;
                 request.onsuccess = () => {
                     // One part missing: nothing kept, never a list with a hole.
@@ -132,6 +140,13 @@ export function writeKept(
                     const put = store.put(
                         rows.slice(from, from + ROWS_PER_PART),
                         `${key}:${part}`
+                    );
+                    store.put(
+                        slimProviderRows(
+                            rows.slice(from, from + ROWS_PER_PART),
+                            type
+                        ),
+                        `slim:${key}:${part}`
                     );
                     part++;
                     put.onsuccess = next;
