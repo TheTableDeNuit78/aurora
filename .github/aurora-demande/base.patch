@@ -1,0 +1,790 @@
+diff --git a/apps/web-e2e/src/aurora-telephone-doigt.e2e.ts b/apps/web-e2e/src/aurora-telephone-doigt.e2e.ts
+index 4fbd77f8c..ebe2f3acc 100644
+--- a/apps/web-e2e/src/aurora-telephone-doigt.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-doigt.e2e.ts
+@@ -112,10 +112,7 @@ async function abime(page: Page): Promise<string[]> {
+                             .join('.')}`
+                 )
+                 .join(' dans ');
+-        // Ni ce qui est hors d'atteinte : la page « Catégories » du Direct,
+-        // fermée, attend toute dessinée hors de l'écran.
+         const visible = (e: Element) =>
+-            !e.closest('[inert]') &&
+             e.checkVisibility({
+                 opacityProperty: true,
+                 visibilityProperty: true,
+@@ -284,7 +281,7 @@ async function abime(page: Page): Promise<string[]> {
+             copie.remove();
+             if (manque > 1)
+                 dit.add(
+-                    `« ${e.placeholder} », ${nom(e)} : un mot d'aide coupé, de ${manque} points, le champ en a ${e.offsetWidth}`
++                    `« ${e.placeholder} », ${nom(e)} : un mot d'aide coupé, de ${manque} points`
+                 );
+         }
+         return [...dit];
+@@ -563,15 +560,6 @@ test.describe('@telephone chaque bouton se touche sur 48 points, chaque texte ti
+                 'Direct',
+                 () => ouvrir(page, `${base}/live`, 'mat-card.grid-card--tile'),
+             ],
+-            [
+-                'Direct, ses catégories',
+-                async () => {
+-                    await page.getByTestId('context-drawer-toggle').tap();
+-                    await expect(
+-                        page.locator('app-workspace-shell-context-sidebar')
+-                    ).not.toHaveAttribute('inert');
+-                },
+-            ],
+             ['Recherche, avant', () => ouvrir(page, `${base}/search`, 'input')],
+             [
+                 'Recherche, ses résultats',
+diff --git a/apps/web-e2e/src/navigation-context.e2e.ts b/apps/web-e2e/src/navigation-context.e2e.ts
+index de25651c2..f0761846f 100644
+--- a/apps/web-e2e/src/navigation-context.e2e.ts
++++ b/apps/web-e2e/src/navigation-context.e2e.ts
+@@ -86,8 +86,9 @@ test('@web @xtream searched foreign favorites retain their tab and All playlists
+     });
+     await expect(page.locator('app-grid-list mat-card').first()).toBeVisible();
+     await page.locator('app-grid-list mat-card').first().click();
+-    // The sheet's own star: each card of the list has one of the same name.
+-    await page.locator('[data-testid="vod-favorite-toggle"]').click();
++    await page
++        .getByRole('button', { name: 'Add to favorites', exact: true })
++        .click();
+     // Back to A, as Hugo does since R3: its row is gone, its card on
+     // « Comptes » chooses it, then « Movies » (where the row led).
+     await enterAccount(page, 'Synthetic Source A');
+diff --git a/apps/web-e2e/src/server-storage.e2e.ts b/apps/web-e2e/src/server-storage.e2e.ts
+index f11135b08..495495ec0 100644
+--- a/apps/web-e2e/src/server-storage.e2e.ts
++++ b/apps/web-e2e/src/server-storage.e2e.ts
+@@ -585,12 +585,8 @@ test.describe('server storage @self-hosted @persistence', () => {
+                     // Opened as Hugo does since R3: its card on « Comptes ».
+                     await enterAccount(page, title);
+                     await expect.poll(() => outage).toBe(true);
+-                    // The column says it, and the page has nothing to show.
+                     await expect(
+-                        page.locator('app-workspace-context-error-view')
+-                    ).toBeVisible();
+-                    await expect(
+-                        page.locator('app-catalog-empty-list')
++                        page.locator('app-playlist-error-view')
+                     ).toBeVisible();
+                     // Re-check an edited connection without reloading the app or
+                     // discarding the failed request's in-memory verification state.
+diff --git a/libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts b/libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts
+index 93fda6537..ed386fa39 100644
+--- a/libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts
+@@ -7,9 +7,7 @@ import {
+ } from '@angular/router';
+ import { CatalogShowcaseLayoutService } from '@iptvnator/portal/shared/util';
+ import { DataService, SettingsStore } from '@iptvnator/services';
+-import { MiniPlayerService } from '@iptvnator/ui/playback';
+ import { TranslateModule } from '@ngx-translate/core';
+-import Hls from 'hls.js';
+ import type { Subject } from 'rxjs';
+ import { rehearseGrid } from './grid-rehearsal';
+ import { drawGridAhead, drawPlayerAhead } from './load-bar-pages';
+@@ -19,8 +17,7 @@ import { rehearsePlayer } from './player-rehearsal';
+ // took twice the time of the next ones. It is drawn once at rest instead:
+ // nobody may see it, hear it, reach it or wait for it, and nothing of it is
+ // left. 5-FICHE-PREMIER-FILM-OUVERT-120MS-F5: so is the player, for the first
+-// film, with no film in it. 5-TEL-OUVRIR-CHAINE-LENT-F5: and, on a phone, a
+-// channel's.
++// film, with no film in it.
+ 
+ /**
+  * The page, without what the tooltips and the screen reader's voice keep on
+@@ -442,166 +439,4 @@ describe('The player drawn once before the first film', () => {
+             delete phone.AuroraPhone;
+         }
+     });
+-
+-    describe('on a phone, a channel’s player after it', () => {
+-        const kept = Object.getOwnPropertyDescriptor(window, 'matchMedia');
+-        const html = document.documentElement;
+-
+-        beforeEach(() => {
+-            Object.defineProperty(window, 'matchMedia', {
+-                configurable: true,
+-                writable: true,
+-                value: (media: string) => ({
+-                    media,
+-                    matches: media.includes('(hover: none)'),
+-                    addEventListener: jest.fn(),
+-                    removeEventListener: jest.fn(),
+-                    addListener: jest.fn(),
+-                    removeListener: jest.fn(),
+-                }),
+-            });
+-        });
+-
+-        afterEach(() => {
+-            if (kept) Object.defineProperty(window, 'matchMedia', kept);
+-            else Reflect.deleteProperty(window, 'matchMedia');
+-        });
+-
+-        it('draws it as the phone has it, beside the page, tells nobody, and leaves nothing', async () => {
+-            const before = page();
+-            const beside = Array.from(html.children);
+-            const app = TestBed.inject(ApplicationRef);
+-            const views = app.viewCount;
+-            // The app's own: lent a player nobody asked for, it would write its
+-            // step in the page's history and take Android's back.
+-            const mini = TestBed.inject(MiniPlayerService);
+-            const told = (
+-                ['open', 'release', 'holdBack', 'shrink', 'expand'] as const
+-            ).map((name) => jest.spyOn(mini, name));
+-            // Kept here and checked after: whatever throws in a step is dropped.
+-            const steps: {
+-                box: HTMLElement | null;
+-                parent: HTMLElement | null;
+-                phone: boolean;
+-                name: boolean;
+-                controls: boolean;
+-                live: boolean;
+-            }[] = [];
+-
+-            await rehearsePlayer(TestBed.inject(Injector), async () => {
+-                const there = box();
+-                const big = there?.querySelector('.live-player-phone');
+-                steps.push({
+-                    box: there,
+-                    parent: there?.parentElement ?? null,
+-                    phone: !!big,
+-                    name: !!big?.textContent?.includes('Aurora'),
+-                    controls: !!there?.querySelector('app-player-controls'),
+-                    live: !!there?.querySelector(
+-                        '.player-controls__live-badge'
+-                    ),
+-                });
+-            });
+-
+-            // The film's, then the channel's. The rules that look for a big
+-            // player look in the page's body: they never see this one.
+-            expect(
+-                steps.map(({ parent, phone, name, controls, live }) => [
+-                    parent,
+-                    phone,
+-                    name,
+-                    controls,
+-                    live,
+-                ])
+-            ).toEqual([
+-                [null, false, false, false, false],
+-                [document.body, false, false, false, false],
+-                [document.body, false, false, true, false],
+-                [null, false, false, false, false],
+-                [html, false, false, false, false],
+-                [html, true, true, true, true],
+-            ]);
+-            for (const { box } of steps.slice(4)) {
+-                expect(box?.hasAttribute('inert')).toBe(true);
+-                expect(box?.getAttribute('aria-hidden')).toBe('true');
+-                expect(box?.style.visibility).toBe('hidden');
+-                expect(box?.style.contain).toBe('strict');
+-            }
+-            for (const asked of told) expect(asked).not.toHaveBeenCalled();
+-            for (const video of videosMade()) {
+-                expect(video.getAttribute('src')).toBeNull();
+-                expect(video.querySelector('source')).toBeNull();
+-            }
+-            expect(filmsLoaded).toEqual([]);
+-            expect(play).not.toHaveBeenCalled();
+-            expect(page()).toEqual(before);
+-            expect(Array.from(html.children)).toEqual(beside);
+-            expect(app.viewCount).toBe(views);
+-        });
+-
+-        it('builds the channels’ engine once meanwhile, on no page, and asks nothing of it', async () => {
+-            const draw = () =>
+-                rehearsePlayer(TestBed.inject(Injector), async () => undefined);
+-            jest.spyOn(Hls, 'isSupported').mockReturnValue(true);
+-            const onThePage: boolean[] = [];
+-            jest.spyOn(Hls.prototype, 'attachMedia').mockImplementation(
+-                (media) => {
+-                    onThePage.push((media as HTMLMediaElement).isConnected);
+-                }
+-            );
+-            const asked = jest.spyOn(Hls.prototype, 'loadSource');
+-            const gone = jest.spyOn(Hls.prototype, 'destroy');
+-
+-            await draw();
+-            expect(onThePage).toEqual([false]);
+-            expect(asked).not.toHaveBeenCalled();
+-            expect(gone).toHaveBeenCalledTimes(1);
+-
+-            // On a PC, none.
+-            window.matchMedia = ((media: string) => ({
+-                media,
+-                matches: false,
+-                addEventListener: jest.fn(),
+-                removeEventListener: jest.fn(),
+-            })) as unknown as typeof window.matchMedia;
+-            await draw();
+-            expect(onThePage).toEqual([false]);
+-        });
+-
+-        it.each([
+-            [2, 'no second one once he clicked'],
+-            [5, 'gone as soon as he clicks'],
+-        ])('stops at moment %i: %s', async (last) => {
+-            const clicks = TestBed.inject(Router)
+-                .events as Subject<RouterEvent>;
+-            const there: boolean[] = [];
+-            await rehearsePlayer(TestBed.inject(Injector), async () => {
+-                there.push(!!box());
+-                if (there.length === last) {
+-                    clicks.next(new NavigationStart(1, '/workspace'));
+-                    there.push(!!box());
+-                }
+-            });
+-
+-            expect(there).toHaveLength(last + 1);
+-            expect(there.slice(-2)).toEqual([true, false]);
+-        });
+-
+-        it.each([5, 6])(
+-            'drops whatever goes wrong at moment %i, its box taken away',
+-            async (last) => {
+-                const beside = Array.from(html.children);
+-                let moments = 0;
+-                await expect(
+-                    rehearsePlayer(TestBed.inject(Injector), async () => {
+-                        moments += 1;
+-                        if (moments === last) throw new Error('no idle moment');
+-                    })
+-                ).resolves.toBeUndefined();
+-
+-                expect(moments).toBe(last);
+-                expect(Array.from(html.children)).toEqual(beside);
+-            }
+-        );
+-    });
+ });
+diff --git a/libs/portal/xtream/feature/src/lib/player-rehearsal.ts b/libs/portal/xtream/feature/src/lib/player-rehearsal.ts
+index 8fac3a532..1b3d04e55 100644
+--- a/libs/portal/xtream/feature/src/lib/player-rehearsal.ts
++++ b/libs/portal/xtream/feature/src/lib/player-rehearsal.ts
+@@ -1,25 +1,16 @@
+ import { DOCUMENT } from '@angular/common';
+ import {
+     ApplicationRef,
+-    ChangeDetectionStrategy,
+-    Component,
+     type ComponentRef,
+     createComponent,
+     createEnvironmentInjector,
+     EnvironmentInjector,
+     type Injector,
+-    runInInjectionContext,
+-    signal,
+ } from '@angular/core';
+ import { NavigationStart, Router } from '@angular/router';
+ import {
+     HtmlVideoPlayerComponent,
+-    LivePlayerPhoneChromeComponent,
+-    LivePlayerPhoneDirective,
+-    MiniPlayerService,
+-    playerPhoneMedia,
+     provideWebPlayerSharedControls,
+-    rehearseHls,
+ } from '@iptvnator/ui/playback';
+ 
+ /**
+@@ -28,53 +19,11 @@ import {
+  * the player's own keys stay dead in it.
+  */
+ const BOX =
+-    'position:fixed;top:0;left:0;overflow:hidden;visibility:hidden;contain:strict;pointer-events:none;z-index:-1;';
++    'position:fixed;top:0;left:0;width:960px;height:540px;overflow:hidden;visibility:hidden;contain:strict;pointer-events:none;z-index:-1';
+ 
+ /** Any player of his: his film, his channel, the one kept in small. */
+ const HIS_PLAYER = 'app-web-player-view, app-html-video-player';
+ 
+-const nothing = () => undefined;
+-
+-/**
+- * The app's mini-player is never told of a player nobody asked for: it would
+- * write its own step in the page's history, and take Android's back.
+- */
+-const NO_MINI = {
+-    state: signal('off').asReadonly(),
+-    client: signal(null).asReadonly(),
+-    box: signal(null).asReadonly(),
+-    pc: { kept: () => null, gesture: () => null },
+-    open: nothing,
+-    release: nothing,
+-    holdBack: nothing,
+-    expand: nothing,
+-    unpark: () => false,
+-    shrink: () => false,
+-};
+-
+-/** A channel's player as a phone has it: the whole screen, its name on top. */
+-@Component({
+-    selector: 'app-phone-channel-rehearsal',
+-    imports: [LivePlayerPhoneChromeComponent, LivePlayerPhoneDirective],
+-    template: `
+-        <div appLivePlayerPhone="rehearsal" livePlayerTitle="Aurora">
+-            <ng-content />
+-            <app-live-player-phone-chrome />
+-        </div>
+-    `,
+-    changeDetection: ChangeDetectionStrategy.OnPush,
+-})
+-class PhoneChannelRehearsalComponent {}
+-
+-interface Drawing {
+-    readonly parent: HTMLElement;
+-    readonly size: string;
+-    /** What it puts in its box, the player first. */
+-    readonly make: (box: HTMLElement) => ComponentRef<unknown>[];
+-    /** Done while the browser lays it out. */
+-    readonly meanwhile?: () => void;
+-}
+-
+ /**
+  * 5-FICHE-PREMIER-FILM-OUVERT-120MS-F5: the first film of a session showed its
+  * picture later than the next ones, its player drawn for the first time. So
+@@ -82,122 +31,63 @@ interface Drawing {
+  * asked of anyone, nothing plays, and no other part of the app is told of it
+  * (that is `WebPlayerViewComponent`'s, never drawn here). Whatever goes wrong
+  * here is dropped: the click draws the player as before.
+- *
+- * 5-TEL-OUVRIR-CHAINE-LENT-F5: a phone then draws a channel's too, which has
+- * the whole screen, its own sheets and its own row on top. That box stands
+- * beside the page's body: the rules that look for a big player in it
+- * (`workspace-shell-bottom-bar.component.scss`) never see this one.
+  */
+ export async function rehearsePlayer(
+     injector: Injector,
+     idle: () => Promise<void>
+ ): Promise<void> {
++    const app = injector.get(ApplicationRef);
+     const page = injector.get(DOCUMENT);
+     const environmentInjector = createEnvironmentInjector(
+-        [
+-            provideWebPlayerSharedControls(),
+-            { provide: MiniPlayerService, useValue: NO_MINI },
+-        ],
++        [provideWebPlayerSharedControls()],
+         injector.get(EnvironmentInjector)
+     );
+-    const film: Drawing = {
+-        parent: page.body,
+-        size: 'width:960px;height:540px',
+-        make: (box) => [player(box, environmentInjector, false)],
+-    };
+-    const phoneChannel: Drawing = {
+-        parent: page.documentElement,
+-        size: 'width:100vw;height:100vh',
+-        make: (box) => {
+-            const stage = page.createElement('div');
+-            stage.style.cssText =
+-                'flex:1 1 auto;width:100%;height:100%;min-width:0;min-height:0';
+-            return [
+-                player(stage, environmentInjector, true),
+-                createComponent(PhoneChannelRehearsalComponent, {
+-                    environmentInjector,
+-                    hostElement: box,
+-                    projectableNodes: [[stage]],
+-                }),
+-            ];
+-        },
+-        meanwhile: () => rehearseHls(page),
+-    };
+-    const onPhone = runInInjectionContext(
+-        environmentInjector,
+-        playerPhoneMedia
+-    );
+-    for (const drawing of onPhone() ? [film, phoneChannel] : [film]) {
+-        if (!(await drawOnce(injector, idle, drawing))) break;
+-    }
+-    environmentInjector.destroy();
+-}
+-
+-function player(
+-    hostElement: HTMLElement,
+-    environmentInjector: EnvironmentInjector,
+-    isLive: boolean
+-): ComponentRef<HtmlVideoPlayerComponent> {
+-    const made = createComponent(HtmlVideoPlayerComponent, {
+-        environmentInjector,
+-        hostElement,
+-    });
+-    made.setInput('isLive', isLive);
+-    // Gone, it would take the page's media keys with it, and Android's
+-    // buttons off what plays (`ControlsMediaKeys`).
+-    made.setInput('shortcutsEnabled', false);
+-    return made;
+-}
+-
+-/** False once he clicked, or once a player of his is there: no other drawing. */
+-async function drawOnce(
+-    injector: Injector,
+-    idle: () => Promise<void>,
+-    { parent, size, make, meanwhile = nothing }: Drawing
+-): Promise<boolean> {
+-    const app = injector.get(ApplicationRef);
+-    const page = injector.get(DOCUMENT);
+     const box = page.createElement('div');
+-    box.style.cssText = BOX + size;
++    box.style.cssText = BOX;
+     box.setAttribute('inert', '');
+     box.dataset['rehearsal'] = '';
+     box.setAttribute('aria-hidden', 'true');
+ 
+-    let made: ComponentRef<unknown>[] = [];
++    let player: ComponentRef<HtmlVideoPlayerComponent> | undefined;
+     // He clicks: the player he asked for is the only one there.
+-    let free = true;
++    let clicked = false;
+     const clicks = injector.get(Router).events.subscribe((event) => {
+         if (event instanceof NavigationStart) {
+-            free = false;
++            clicked = true;
+             box.remove();
+         }
+     });
+     try {
+         const steps = [
+             () => {
+-                made = make(box);
+-                parent.append(box);
++                player = createComponent(HtmlVideoPlayerComponent, {
++                    environmentInjector,
++                    hostElement: box,
++                });
++                player.setInput('isLive', false);
++                // Gone, it would take the page's media keys with it, and
++                // Android's buttons off what plays (`ControlsMediaKeys`).
++                player.setInput('shortcutsEnabled', false);
++                page.body.append(box);
+             },
+             () => {
+-                for (const part of made) app.attachView(part.hostView);
++                if (player) app.attachView(player.hostView);
+                 app.tick();
+             },
+             // Laid out by the browser meanwhile, then thrown away.
+-            meanwhile,
++            () => undefined,
+         ];
+         for (const step of steps) {
+             await idle();
+-            free = free && !page.querySelector(HIS_PLAYER);
+-            if (!free) break;
++            if (clicked || page.querySelector(HIS_PLAYER)) break;
+             step();
+         }
+     } catch {
+         // Nobody waits for it.
+-        free = false;
+     }
+     clicks.unsubscribe();
+-    for (const part of made) part.destroy();
++    player?.destroy();
+     // A player never attached would leave its box behind.
+     box.remove();
+-    return free;
++    environmentInjector.destroy();
+ }
+diff --git a/libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts b/libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts
+index 3adcd5d9f..587719d43 100644
+--- a/libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts
++++ b/libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts
+@@ -22,12 +22,7 @@ import { readFileSync } from 'node:fs';
+ import { resolve } from 'node:path';
+ import { PHONE_UPRIGHT_MEDIA } from './phone-upright';
+ import { SeasonContainerComponent } from './season-container.component';
+-import {
+-    EPISODE_ROW_STEP,
+-    PHONE_PLOT_ROW_STEP,
+-    PHONE_ROW_STEP,
+-    SHEET_HEAD_HEIGHT,
+-} from './season-first-rows';
++import { EPISODE_ROW_STEP, SHEET_HEAD_HEIGHT } from './season-first-rows';
+ 
+ // The episode list of the selected season: the "now playing / continue"
+ // highlight, the header counter, the episode menu, the season description
+@@ -798,9 +793,7 @@ describe('SeasonContainerComponent episode list', () => {
+             expect(rows()).toHaveLength(24);
+         });
+ 
+-        // The lock of the cause (5-TEL-OUVRIR-FICHE-LENT-F5): the whole
+-        // season was built in the image of the touch.
+-        it('builds those a phone held upright shows, by its own heights, then the others', () => {
++        it('builds the list whole on a phone held upright, whose rows have another height', () => {
+             fixture.destroy();
+             window.matchMedia = ((media: string) => ({
+                 matches: media === PHONE_UPRIGHT_MEDIA,
+@@ -809,21 +802,7 @@ describe('SeasonContainerComponent episode list', () => {
+                 removeEventListener: jest.fn(),
+             })) as unknown as typeof window.matchMedia;
+             fixture = TestBed.createComponent(SeasonContainerComponent);
+-            // Two of its rows, the shortest there are, and a bit of a third.
+-            roomAt(window.innerHeight - 2 * PHONE_ROW_STEP - 1);
+             open();
+-            // jsdom's window: 768 px, the phone's head and two rows.
+-            expect(rows()).toHaveLength(2);
+-            expect(room()).toBe(`${22 * PHONE_PLOT_ROW_STEP}px`);
+-
+-            frames.splice(0).forEach((frame) => frame(0));
+-            expect(rows()).toHaveLength(2 + 3);
+-
+-            roomAt(window.innerHeight);
+-            fixture.detectChanges();
+-            drawFirstImage();
+-            expect(rows()).toHaveLength(2 + 3 + 12);
+-            drawFirstImage();
+             expect(rows()).toHaveLength(24);
+             expect(room()).toBeUndefined();
+         });
+@@ -878,29 +857,6 @@ describe('SeasonContainerComponent episode list', () => {
+                     row
+                 )?.[1];
+             expect(Number(still) + 2 * 8 + 1).toBe(EPISODE_ROW_STEP);
+-
+-            // A phone held upright: its still, its plot, and what parts two rows.
+-            const upright = sheet('season-container/episode-item.phone.scss');
+-            const phoneStill =
+-                /\.episode-item__thumb \{[^}]*?\bheight: (\d+)px/.exec(
+-                    upright
+-                )?.[1];
+-            const gap =
+-                /\.episodes-list:not\(\.episodes-list--bare\) \{\s*gap: (\d+)px/.exec(
+-                    sheet('season-container/season-container.component.scss')
+-                )?.[1];
+-            expect(Number(phoneStill) + Number(gap)).toBe(PHONE_ROW_STEP);
+-            const [, above, size, line, lines] =
+-                /\.episode-item__description \{[^}]*?margin-top: (\d+)px;[^}]*?font-size: (\d+)px;\s*line-height: ([\d.]+);[^}]*?-webkit-line-clamp: (\d+)/.exec(
+-                    upright
+-                ) ?? [];
+-            expect(
+-                Math.round(
+-                    PHONE_ROW_STEP +
+-                        Number(above) +
+-                        Number(lines) * Number(size) * Number(line)
+-                )
+-            ).toBe(PHONE_PLOT_ROW_STEP);
+         });
+     });
+ });
+diff --git a/libs/ui/components/src/lib/season-container/season-first-rows.ts b/libs/ui/components/src/lib/season-container/season-first-rows.ts
+index c8cf16867..94e52a550 100644
+--- a/libs/ui/components/src/lib/season-container/season-first-rows.ts
++++ b/libs/ui/components/src/lib/season-container/season-first-rows.ts
+@@ -19,16 +19,6 @@ import type { EpisodeViewMode } from './episode-view-mode';
+ export const SHEET_HEAD_HEIGHT = 420;
+ /** From one row's top to the next (`episode-item.component.scss`): its still, 8 px on each side, its line. */
+ export const EPISODE_ROW_STEP = 101;
+-/**
+- * A phone held upright: the head, then the series' buttons, the search and the
+- * seasons, without a summary nor credits (`content-hero.phone.scss`,
+- * `season-container.component.scss`).
+- */
+-export const PHONE_HEAD_HEIGHT = 600;
+-/** Its shortest row: the still and the 24 px to the next (`episode-item.phone.scss`). */
+-export const PHONE_ROW_STEP = 96;
+-/** The same with its plot: 8 px, then two lines of 13 px × 1.45. */
+-export const PHONE_PLOT_ROW_STEP = 142;
+ /** So few rows left are built with the others: they would not pay for a second pass. */
+ const FEW_ROWS = 2;
+ /** The rows an image may cost once the sheet shows. */
+@@ -70,10 +60,8 @@ export interface SeasonFirstRows {
+  * 60 to 140 ms (GitHub run 52205837147). A row the window comes to show is
+  * still built at once.
+  *
+- * 5-TEL-OUVRIR-FICHE-LENT-F5: a phone held upright too, with its own heights.
+- * Its first screen shows a row or two, and the whole season came with them.
+- *
+- * All at once: a search and the grid.
++ * All at once: a search, the grid, and a phone held upright, whose rows have
++ * another height.
+  */
+ export function createSeasonFirstRows(list: {
+     readonly selectedSeasonEpisodes: Signal<readonly XtreamSerieEpisode[]>;
+@@ -86,21 +74,15 @@ export function createSeasonFirstRows(list: {
+     const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+     const page = inject(ChangeDetectorRef);
+     const windowHeight = view?.innerHeight ?? 0;
+-    const [head, step] = list.phone()
+-        ? [PHONE_HEAD_HEIGHT, PHONE_ROW_STEP]
+-        : [SHEET_HEAD_HEIGHT, EPISODE_ROW_STEP];
+-    const shown = view
+-        ? Math.max(1, Math.ceil((windowHeight - head) / step))
+-        : Number.POSITIVE_INFINITY;
+-    /**
+-     * The least a row takes, so that none the window shows is missed, and what
+-     * it usually takes, for the place of those still to build.
+-     */
+-    const heights = computed<readonly [least: number, usual: number]>(() =>
+-        list.phone()
+-            ? [PHONE_ROW_STEP, PHONE_PLOT_ROW_STEP]
+-            : [EPISODE_ROW_STEP, EPISODE_ROW_STEP]
+-    );
++    const shown =
++        !view || list.phone()
++            ? Number.POSITIVE_INFINITY
++            : Math.max(
++                  1,
++                  Math.ceil(
++                      (windowHeight - SHEET_HEAD_HEIGHT) / EPISODE_ROW_STEP
++                  )
++              );
+     const waitingRows = computed(() => list.metaState() === 'loading');
+     /** The rows the page may hold: over again once the real ones replace the waiting ones. */
+     const count = linkedSignal<boolean, number>({
+@@ -133,7 +115,7 @@ export function createSeasonFirstRows(list: {
+             const seen = room
+                 ? view.innerHeight - room.getBoundingClientRect().top
+                 : 0;
+-            return Math.ceil(seen / heights()[0]);
++            return Math.ceil(seen / EPISODE_ROW_STEP);
+         };
+         effect((onCleanup) => {
+             const all = list.selectedSeasonEpisodes().length;
+@@ -199,14 +181,14 @@ export function createSeasonFirstRows(list: {
+         room: computed(
+             () =>
+                 (list.selectedSeasonEpisodes().length - built().length) *
+-                    heights()[1] || null
++                    EPISODE_ROW_STEP || null
+         ),
+         reach: (episodeId) => {
+             const row = list
+                 .selectedSeasonEpisodes()
+                 .findIndex(({ id }) => Number(id) === episodeId);
+             if (row >= 0) {
+-                buildNow(row + 1 + Math.ceil(windowHeight / heights()[0]));
++                buildNow(row + 1 + Math.ceil(windowHeight / EPISODE_ROW_STEP));
+             }
+         },
+     };
+diff --git a/libs/ui/playback/src/index.ts b/libs/ui/playback/src/index.ts
+index 345475c78..2c1d17feb 100644
+--- a/libs/ui/playback/src/index.ts
++++ b/libs/ui/playback/src/index.ts
+@@ -25,5 +25,4 @@ export * from './lib/web-player-view/playing-streams.service';
+ export * from './lib/web-player-view/seen-this-evening.service';
+ export { FilmAhead, injectFilmAhead } from './lib/web-video-support/film-ahead';
+ export * from './lib/web-video-support/hls-list-ahead';
+-export { rehearseHls } from './lib/web-video-support/hls-rehearsal';
+ export { TsAhead } from './lib/web-video-support/ts-ahead';
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-context-panel/context-column-lines.ts b/libs/workspace/shell/feature/src/lib/workspace-context-panel/context-column-lines.ts
+index e7b006a95..017877bb0 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-context-panel/context-column-lines.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-context-panel/context-column-lines.ts
+@@ -1,11 +1,4 @@
+-import {
+-    effect,
+-    inject,
+-    Injectable,
+-    signal,
+-    type Signal,
+-    type Type,
+-} from '@angular/core';
++import { effect, signal, type Signal, type Type } from '@angular/core';
+ import type { ContextForeignHiddenChipComponent } from './components/context-foreign-hidden-chip.component';
+ import type { ContextFrenchHiddenNoticeComponent } from './components/context-french-hidden-notice.component';
+ 
+@@ -20,30 +13,18 @@ export interface ColumnLines {
+     readonly french: Type<ContextFrenchHiddenNoticeComponent>;
+ }
+ 
+-/**
+- * Read once, kept by the app and not by this file: each test has an app of its
+- * own, where nothing is read yet, in whatever order the night plays them
+- * (`--randomize`).
+- */
+-@Injectable({ providedIn: 'root' })
+-export class ColumnLinesFiles {
+-    private readonly read = signal<ColumnLines | null>(null);
+-    readonly lines = this.read.asReadonly();
++let loaded: ColumnLines | null = null;
+ 
+-    /** Both files. The shell asks for them at rest, before the first click. */
+-    async load(): Promise<void> {
+-        const [chip, notice] = await Promise.all([
+-            import('./components/context-foreign-hidden-chip.component'),
+-            import('./components/context-french-hidden-notice.component'),
+-        ]);
+-        this.read.update(
+-            (kept) =>
+-                kept ?? {
+-                    foreign: chip.ContextForeignHiddenChipComponent,
+-                    french: notice.ContextFrenchHiddenNoticeComponent,
+-                }
+-        );
+-    }
++/** Both files. The shell asks for them at rest, before the first click. */
++export async function loadColumnLines(): Promise<ColumnLines> {
++    const [chip, notice] = await Promise.all([
++        import('./components/context-foreign-hidden-chip.component'),
++        import('./components/context-french-hidden-notice.component'),
++    ]);
++    return (loaded = {
++        foreign: chip.ContextForeignHiddenChipComponent,
++        french: notice.ContextFrenchHiddenNoticeComponent,
++    });
+ }
+ 
+ /**
+@@ -56,13 +37,14 @@ export class ColumnLinesFiles {
+ export function injectColumnLines(
+     wanted: () => boolean
+ ): Signal<ColumnLines | null> {
+-    const files = inject(ColumnLinesFiles);
++    const lines = signal(loaded);
+     effect(() => {
+-        if (files.lines() || !wanted()) return;
+-        files
+-            .load()
++        if (lines() || !wanted()) return;
++        loadColumnLines().then(
++            (files) => lines.set(files),
+             // Without them the column stays as it is.
+-            .catch((error) => console.warn('[ColumnLines] Not loaded', error));
++            (error) => console.warn('[ColumnLines] Not loaded', error)
++        );
+     });
+-    return files.lines;
++    return lines.asReadonly();
+ }
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts
+index a57093fd6..911d8b1c7 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts
+@@ -147,7 +147,7 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
+ 
+     // 5-FILMS-1RE-OUVERTURE-LIGNE-PREVUE-F6: the file of « 122 d'une autre
+     // langue » came once the list was painted, and the line pushed it down.
+-    // Read once for the app, and each test has its own: in any order.
++    // The first test here: Angular reads that file once, for all of them.
+     it('keeps the place of the line under « Tout » while it comes', async () => {
+         open();
+         const list = categoryListRequest('playlist-1', 'vod');
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
+index 6bcf4d4e6..f9951701d 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
+@@ -43,7 +43,7 @@ import { markScrollingBoxes } from './services/helpers/scrolling-boxes';
+ import { WorkspaceShellFacade } from './services/workspace-shell.facade';
+ import { WorkspaceShellXtreamImportService } from './services/workspace-shell-xtream-import.service';
+ import { WorkspaceShellHeaderService } from './services/workspace-shell-header.service';
+-import { ColumnLinesFiles } from '../workspace-context-panel/context-column-lines';
++import { loadColumnLines } from '../workspace-context-panel/context-column-lines';
+ import {
+     afterPhoneRests,
+     warmBarPages,
+@@ -311,8 +311,6 @@ export class WorkspaceShellComponent {
+             warmPlayerChunk(router, showcase);
+         }
+         // The lines of its column too: there from the list's first image.
+-        const columnLines = inject(ColumnLinesFiles);
+-        const loadColumnLines = () => columnLines.load();
+         warmPlayerChunk(router, loadColumnLines);
+         warmBarPages(router, inject(Injector));
+ 
