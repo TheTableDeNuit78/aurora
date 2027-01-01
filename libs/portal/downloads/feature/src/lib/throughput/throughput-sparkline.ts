@@ -7,8 +7,6 @@ const TOP_MARGIN = 4;
 export interface SparklinePaths {
     readonly line: string;
     readonly area: string;
-    /** Where both start; they end on the right edge. */
-    readonly startX: number;
 }
 
 function format(value: number): string {
@@ -42,5 +40,5 @@ export function buildSparklinePaths(
     const area = `${line} L${format(SPARKLINE_WIDTH)},${SPARKLINE_HEIGHT} L${format(
         firstX
     )},${SPARKLINE_HEIGHT} Z`;
-    return { line, area, startX: Number(format(firstX)) };
+    return { line, area };
 }

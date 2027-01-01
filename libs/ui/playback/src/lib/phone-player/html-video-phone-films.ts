@@ -1,4 +1,7 @@
 import {
+    classifyNativePlaybackStall,
+    createPlaybackSourceMetadata,
+    InlinePlaybackPlayer,
     type PlaybackDiagnostic,
     PlaybackSourceKind,
     resolvePlaybackUrlSourceKind,
@@ -6,6 +9,7 @@ import {
 import { type Channel, isLocalFilmUrl } from '@iptvnator/shared/interfaces';
 import type { HtmlVideoMpegTsConfig } from '../html-video-player/html-video-mpegts';
 import { emitChannelNotReopened } from '../html-video-player/html-video-player-diagnostics';
+import { wasSourceRead } from '../html-video-player/html-video-read-sources';
 import type { PlayerWantedSound } from '../html-video-player/html-video-wanted-sound';
 import { segmentsEnd } from '../player-controls/controls-timeline';
 import type { PlayerTimelineSegment } from '../player-controls/player-controls.model';
@@ -90,8 +94,22 @@ export class HtmlVideoPhoneFilms {
             startsAt: (seconds) => this.films.opens(seconds),
             play: config.play,
             changed: () => player.controlsAdapter.refresh(),
-            countsFirst: () => this.films.countsFirst(),
+            countsFirst: (patience) => this.films.countsFirst(patience),
             playElsewhere: () => this.films.playWhole('languages'),
+            anotherVersion: () => config.anotherVersion?.() ?? false,
+            silent: (seconds) => {
+                const url = addressOf(player.channel) ?? '';
+                config.emitPlaybackIssue(
+                    classifyNativePlaybackStall(
+                        createPlaybackSourceMetadata({
+                            url,
+                            player: InlinePlaybackPlayer.Html5,
+                        }),
+                        seconds,
+                        wasSourceRead(player.channel?.url)
+                    )
+                );
+            },
         });
     }
 

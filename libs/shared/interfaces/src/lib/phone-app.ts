@@ -30,13 +30,22 @@ export interface PhoneApp {
     /**
      * The sounds of a film the app reads for the page (`film`), said before it
      * loads, on the connection it plays with; null: the app could read none.
+     * `patience`: see {@link PhoneFilmSilence}.
      */
-    filmTracks?(url: string): Promise<AudioRelayFilmTracks | null>;
+    filmTracks?(
+        url: string,
+        patience?: number
+    ): Promise<AudioRelayFilmTracks | PhoneFilmSilence | null>;
     /**
      * How many sounds and subtitles a film the page could play has: the page
      * lists neither, Android's player both. Null: the app could not tell.
      */
-    filmLanguages?(url: string): Promise<PhoneFilmLanguages | null>;
+    filmLanguages?(
+        url: string,
+        patience?: number
+    ): Promise<PhoneFilmLanguages | PhoneFilmSilence | null>;
+    /** The page leaves a silent film: its place is free once this answers. */
+    filmLeft?(url: string): Promise<unknown>;
     /**
      * What went by of that film's subtitles since `after`, as the PC's relay
      * says them, their pictures at `/film/subtitle/<id>.png`; null: the app
@@ -62,6 +71,15 @@ export interface PhoneApp {
     readonly base?: boolean;
     /** The app downloads films itself (6.3). */
     readonly downloads?: PhoneDownloads;
+}
+
+/**
+ * In the place of an answer: for `patience` seconds, the film's provider took
+ * the question and sent nothing. Asked again, the app waits on, on the same
+ * connection, until `filmLeft`. One older than the page waits to the end, 30 s.
+ */
+export interface PhoneFilmSilence {
+    readonly silent: true;
 }
 
 export interface PhoneFilmLanguages {

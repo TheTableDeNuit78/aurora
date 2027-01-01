@@ -201,6 +201,11 @@ try {
         window.addEventListener('aurora:leave', ({ detail }) => {
             window.syntheticPlayed = detail.playing.length;
         });
+        window.syntheticLeft = false;
+        window.addEventListener('aurora:app', ({ detail: { order } }) => {
+            if (order === 'leave' || order === 'back')
+                window.syntheticLeft = order === 'leave';
+        });
         const { mediaSession } = navigator;
         const both = (what) => () => {
             sound[what]();
@@ -242,6 +247,19 @@ try {
     const moves = async (message) => {
         const { at } = await read();
         await until(read, (value) => value.at !== at, message);
+    };
+    /**
+     * Left, the page cuts whatever starts, until Android has told it « back » (phone.js). Its `document.hidden`
+     * says nothing here: Playwright has the engine hold the page as seen.
+     */
+    const isLeft = () => page.evaluate(() => window.syntheticLeft);
+    const reopen = async () => {
+        open();
+        await until(
+            isLeft,
+            (is) => !is,
+            'Back in the app, the page must know it.'
+        );
     };
     const session = await page.context().newCDPSession(page);
     /** Megabytes held by the page's code; what it no longer uses counts, until it is given back. */
@@ -512,7 +530,7 @@ try {
         );
         // Covered before its process is there, the clock never hears of its timer: Android opens no hidden screen.
         await until(inFront, Boolean, 'The clock must take its timer.', 80);
-        open();
+        await reopen();
         press('play');
         await until(read, plays, 'The film must play before the alarm.');
         await until(rings, (yes) => yes, 'The alarm must ring.', 120);
@@ -559,6 +577,7 @@ try {
     // ----------------------------------------------------- left without a window
     const hidden = async (message) => {
         await until(read, stopped, message);
+        await until(isLeft, Boolean, 'The page must know it is left.');
         assert.equal((await read()).alone, false, 'No small window here.');
         const said = await until(
             card,
@@ -577,9 +596,12 @@ try {
         }, on);
     await loops(false);
     await until(read, ({ over }) => over, 'The film must come to its end.');
+    // Android opens it on the last it was told: left at that very moment, the film would still play for it.
+    await until(card, stopped, 'The card must show it paused.');
+    await delay(1000);
     key(HOME);
     await hidden('Over, the film opens no small window.');
-    open();
+    await reopen();
     await loops(true);
     press('play');
     await until(read, plays, 'The headset must play the film.');
@@ -717,7 +739,8 @@ try {
         'Empty, the small window must close.'
     );
     await until(service, (runs) => !runs, 'Its card must go with it.');
-    open();
+    await until(isLeft, Boolean, 'The page must know it is left.');
+    await reopen();
     await page.evaluate(async () => {
         document.body.append(window.syntheticFilm);
         await document.getElementById('synthetic-sound').play();

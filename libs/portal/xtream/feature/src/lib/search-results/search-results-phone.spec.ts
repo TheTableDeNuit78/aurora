@@ -515,6 +515,39 @@ describe('SearchResultsComponent on a phone held upright', () => {
             })
         ).toBe(0);
 
+        // The last one comes, and the loading ends, while a search runs: what
+        // it finds is never thrown away, then one search reads them all
+        // (5-TEL-RECHERCHE-REFAITE-PAR-LA-DERNIERE-LISTE-F7).
+        store.isContentInitialized.set(false);
+        store.contentLoadStateByType.set(listsRead('vod'));
+        fixture.detectChanges();
+        store.isSearching.set(true);
+        expect(
+            searches(() => {
+                store.contentLoadStateByType.set(all);
+                store.isContentInitialized.set(true);
+            })
+        ).toBe(0);
+        expect(searches(() => store.isSearching.set(false))).toBe(1);
+
+        // A loading that starts and ends under one search is not forgotten,
+        // and the page waits: nothing found before it ended proves nothing.
+        store.forgetSearchAnswer.mockImplementation(() =>
+            store.searchResultsTerm.set(null)
+        );
+        store.isSearching.set(true);
+        store.searchResults.set([]);
+        store.searchResultsTerm.set('allen');
+        expect(
+            searches(() => {
+                store.isLoadingContent.set(true);
+                fixture.detectChanges();
+                store.isLoadingContent.set(false);
+            })
+        ).toBe(0);
+        expect(fixture.componentInstance.isWaitShown()).toBe(true);
+        expect(searches(() => store.isSearching.set(false))).toBe(1);
+
         // Nothing found in any: a last one, for the nearest titles.
         store.isContentInitialized.set(false);
         store.contentLoadStateByType.set(listsRead());

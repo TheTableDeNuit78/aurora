@@ -1,5 +1,8 @@
 import { isLocalFilmUrl } from '@iptvnator/shared/interfaces';
-import { PLAYED_BY_ANDROID } from '../phone-player/phone-video.model';
+import {
+    HEARD_FROM_ANDROID,
+    PLAYED_BY_ANDROID,
+} from '../phone-player/phone-video.model';
 import { SilentStream } from '../web-video-support/silent-stream';
 import { wasSourceRead } from './html-video-read-sources';
 
@@ -40,6 +43,7 @@ export class HtmlVideoOpeningWatch {
             received: () => this.arrivals,
             soon: this.config.anotherVersion,
             silent: () => {
+                if (this.isAndroidsToSay()) return;
                 this.stop();
                 if (!this.opens()) return;
                 this.config.silent(watch.quietMs / 1_000, readBefore);
@@ -58,17 +62,19 @@ export class HtmlVideoOpeningWatch {
     }
 
     /**
-     * Not a film of this PC, which waits for its own download; nor one Android
-     * plays: it tells nothing of what comes as it opens, and gives up by itself
-     * after 30 s (`PhonePlayer`).
+     * Android's player gives up by itself after 30 s (`PhonePlayer`): left
+     * sooner for another copy alone, and never with an app from before, which
+     * says nothing of what comes — its provider may only be slow.
      */
+    private isAndroidsToSay(): boolean {
+        const { video, anotherVersion } = this.config;
+        if (!PLAYED_BY_ANDROID.has(video)) return false;
+        return !HEARD_FROM_ANDROID.has(video) || !anotherVersion();
+    }
+
+    /** Not a film of this PC, which waits for its own download. */
     private opens(): boolean {
         const { video, filmUrl, opens } = this.config;
-        return (
-            opens() &&
-            !video.error &&
-            !PLAYED_BY_ANDROID.has(video) &&
-            !isLocalFilmUrl(filmUrl())
-        );
+        return opens() && !video.error && !isLocalFilmUrl(filmUrl());
     }
 }

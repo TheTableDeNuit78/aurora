@@ -100,7 +100,7 @@ test('the gestures expected are the essay’s: none less, none more', () => {
     const rounds = all(/(?:\{|^)\s*(?:geste|defile): '([^']+)',\s*ligne/gm);
     const once = [
         ...all(/noter\(\s*page,\s*'([^']+)'/g),
-        ...all(/freinTient\(\s*page,\s*avant,\s*c,\s*'([^']+)'/g).map(
+        ...all(/freinTient\(\s*page,\s*c,\s*'([^']+)'/g).map(
             (e) => `frein-${e}`
         ),
     ];
