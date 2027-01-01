@@ -22,19 +22,8 @@ export const DIALOG_WIDTHS: Readonly<Record<DialogSize, string>> = {
  * animation at all », and the veil would open without its fade. Material then
  * takes the box and its veil away in its next task. Every dialog of the app
  * says it, through `dialogSize` or this constant (dialog-size.spec.ts).
- *
- * And it leaves the window's scroll alone (5-TEL-FILMS-BOITE-CATEGORIES-177MS-F6):
- * Material lays the whole page out at each opening to ask whether the window
- * scrolls, and would stop it. It never does: `.app-viewport` scrolls instead.
  */
-export const DIALOG_CLOSES_AT_ONCE = {
-    exitAnimationDuration: '0ms',
-    scrollStrategy: { attach: nothing, enable: nothing, disable: nothing },
-} as const;
-
-function nothing(): void {
-    // The window has no scroll to stop, nor to give back.
-}
+export const DIALOG_CLOSES_AT_ONCE = { exitAnimationDuration: '0ms' } as const;
 
 /**
  * The part of a `MatDialogConfig` a size preset owns. Spread it before the
@@ -47,11 +36,7 @@ export function dialogSize(
     size: DialogSize
 ): Pick<
     MatDialogConfig,
-    | 'width'
-    | 'maxWidth'
-    | 'maxHeight'
-    | 'exitAnimationDuration'
-    | 'scrollStrategy'
+    'width' | 'maxWidth' | 'maxHeight' | 'exitAnimationDuration'
 > {
     return {
         ...DIALOG_CLOSES_AT_ONCE,

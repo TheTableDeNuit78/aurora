@@ -118,12 +118,14 @@ module.exports = [
     { va: onglet('favorites'), jusqua: '.fav-pill' },
     // Le 1er tour finit sur « Chaînes » : « Tout » d'abord, où chaque favori a sa croix.
     { va: '.fav-pill[data-pill="all"]', jusqua: 'app-content-card' },
+    // Un mot qu'aucun titre ne contient, comme « sources-chercher » (5-SONDE-FAVORIS-CHERCHER-RIEN-NE-CHANGE-F6) : « an » gardait tout quand la
+    // seule carte restée au 2e tour, celle que « vitrine-etoile » venait de remettre, l'avait dans son titre (le grand contrôle du 1er janv. 2027).
     {
         geste: 'favoris-chercher',
         ligne: 121,
         sur: T('page-list-search'),
         par: 'ecrire',
-        texte: 'an',
+        texte: 'zzqqzz',
         compte: 'app-content-card',
         facultatif: true,
     },

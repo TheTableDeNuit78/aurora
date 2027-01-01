@@ -102,4 +102,20 @@ describe('ThroughputSparklineComponent', () => {
         );
         expect(area?.getAttribute('fill')).toBe(`url(#${ids[0][0]})`);
     });
+
+    it('lays the line’s colours on its points: flat, its own box has no height and nothing was painted', () => {
+        const element: HTMLElement = render([0, 0]).nativeElement;
+        const line = element.querySelector(
+            '[data-test-id="throughput-sparkline-line"]'
+        );
+        const colours = element.querySelectorAll('linearGradient')[1];
+
+        // 180 slots over 520: two points fill the last one.
+        expect(line?.getAttribute('d')).toBe('M517.1,72 L520,72');
+        expect(
+            ['gradientUnits', 'x1', 'x2', 'y1', 'y2'].map((name) =>
+                colours.getAttribute(name)
+            )
+        ).toEqual(['userSpaceOnUse', '517.1', '520', '0', '0']);
+    });
 });
