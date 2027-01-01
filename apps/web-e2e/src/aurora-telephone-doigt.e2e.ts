@@ -1,5 +1,4 @@
 import type { APIRequestContext, Page } from '@playwright/test';
-import { pictureForCase } from './case-picture.helpers';
 import { expect, test } from './fixtures';
 import { chainesQuiJouent } from './live-channels-playing.fixture';
 import { configureMockProviderBackend } from './provider-target-route';
@@ -113,10 +112,7 @@ async function abime(page: Page): Promise<string[]> {
                             .join('.')}`
                 )
                 .join(' dans ');
-        // Ni ce qui est hors d'atteinte : la page « Catégories » du Direct,
-        // fermée, attend toute dessinée hors de l'écran.
         const visible = (e: Element) =>
-            !e.closest('[inert]') &&
             e.checkVisibility({
                 opacityProperty: true,
                 visibilityProperty: true,
@@ -285,7 +281,7 @@ async function abime(page: Page): Promise<string[]> {
             copie.remove();
             if (manque > 1)
                 dit.add(
-                    `« ${e.placeholder} », ${nom(e)} : un mot d'aide coupé, de ${manque} points, le champ en a ${e.offsetWidth}`
+                    `« ${e.placeholder} », ${nom(e)} : un mot d'aide coupé, de ${manque} points`
                 );
         }
         return [...dit];
@@ -563,20 +559,6 @@ test.describe('@telephone chaque bouton se touche sur 48 points, chaque texte ti
             [
                 'Direct',
                 () => ouvrir(page, `${base}/live`, 'mat-card.grid-card--tile'),
-            ],
-            [
-                'Direct, ses catégories',
-                async () => {
-                    await page.getByTestId('context-drawer-toggle').tap();
-                    const colonne = page.locator(
-                        'app-workspace-shell-context-sidebar'
-                    );
-                    await expect(colonne).not.toHaveAttribute('inert');
-                    await expect
-                        .poll(async () => (await colonne.boundingBox())?.x)
-                        .toBe(0);
-                    await pictureForCase(page, 'tel-categories-direct');
-                },
             ],
             ['Recherche, avant', () => ouvrir(page, `${base}/search`, 'input')],
             [

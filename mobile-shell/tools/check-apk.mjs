@@ -535,9 +535,7 @@ export async function check({ apk, manifest, rights, art, licence, gradle }) {
             ...fonts.refusals,
             ...icons.refusals,
             ...pictures.refusals,
-            // The ceiling is the signed app's, built on the PC: the trial one,
-            // built on GitHub, weighs up to 8 KB more or less, same code.
-            ...(maxBytes && !update.trial && apk.length > maxBytes
+            ...(maxBytes && apk.length > maxBytes
                 ? [
                       `${megabytes(apk.length)}, au-dessus de ${megabytes(maxBytes)}`,
                   ]

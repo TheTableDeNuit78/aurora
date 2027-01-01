@@ -255,12 +255,6 @@
 
         .context-panel--showcase {
             padding: 14px 16px 0;
-
-            // The zone a fingertip gets around the head's round buttons goes
-            // past the column, into this padding.
-            app-workspace-context-panel {
-                overflow: visible;
-            }
         }
     }
 
