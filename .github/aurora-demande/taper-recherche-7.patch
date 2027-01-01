@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-drawn-results.ts b/libs/portal/xtream/feature/src/lib/search-results/search-drawn-results.ts
+index de75f9307..b4f858a97 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-drawn-results.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-drawn-results.ts
+@@ -169,7 +169,7 @@ export function onFirstDrawn(
+ ): void {
+     effect(() => {
+         const began = performance.now();
+-        if (titles().length !== untracked(first)) return;
++        if (titles().length < untracked(first)) return;
+         requestAnimationFrame(() =>
+             setTimeout(() => tell(performance.now() - began))
+         );

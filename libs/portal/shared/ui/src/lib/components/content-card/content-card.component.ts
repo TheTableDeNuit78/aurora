@@ -107,6 +107,13 @@ export class ContentCardComponent {
     /** Whether to show placeholder when no poster */
     readonly showPlaceholder = input<boolean>(true);
 
+    /**
+     * 5-TEL-TAPER-RECHERCHE-ATTENTE-F5: the host holds the picture back (a name
+     * typed letter by letter, whose next answer may put this card away): none
+     * is asked for, and its place stays empty, as while one comes.
+     */
+    readonly pictureHeld = input(false);
+
     /** Whether to render the type badge (live/movie/series) on the poster */
     readonly showTypeBadge = input<boolean>(true);
 
@@ -149,16 +156,17 @@ export class ContentCardComponent {
      * TMDB gave the name; a channel's logo keeps its one address. None once
      * every one broke.
      */
-    protected readonly poster = computed(() =>
-        drawnCardPoster(
+    protected readonly poster = computed(() => {
+        if (this.pictureHeld()) return undefined;
+        return drawnCardPoster(
             this.artwork,
             this.tmdbPosters,
             { title: this.title() },
             this.type() ?? '',
             this.posterUrl(),
             this.type() === 'live'
-        )
-    );
+        );
+    });
     protected readonly artworkMissing = computed(() => !this.poster());
     protected readonly postersOnly = computed(
         () =>

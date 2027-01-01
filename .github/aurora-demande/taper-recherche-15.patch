@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-people.ts b/libs/portal/xtream/feature/src/lib/search-results/search-people.ts
+index 66be8267b..ec4f6b5c6 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-people.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-people.ts
+@@ -129,7 +129,7 @@ export function injectSearchPeople(page: SearchedPage): SearchPeople {
+         if (!wanted || !isTmdbReady()) return;
+         // Off the PC: a thumb takes longer than the pause between two
+         // letters. Once none follows, it has waited enough.
+-        if (page.typing()) {
++        if (page.typing() && !wanted) {
+             pause = 0;
+             return;
+         }

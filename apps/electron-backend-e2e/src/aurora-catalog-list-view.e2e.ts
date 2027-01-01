@@ -180,15 +180,9 @@ async function keepLastDrawing(page: Page): Promise<void> {
                 for (const node of Array.from(addedNodes)) {
                     if (!(node instanceof HTMLElement) || node === kept)
                         continue;
-                    // One place alone: drawn anywhere, no list was seen yet,
-                    // or a piece in the corner, the last ones drawn (a logo).
-                    const places = new Set(
-                        Array.from(
-                            node.querySelectorAll<HTMLElement>(':scope > div'),
-                            (card) => card.style.left
-                        )
-                    );
-                    if (!node.matches(drawing) || places.size < 2) continue;
+                    // One card alone: drawn anywhere, no list was seen yet.
+                    const cards = node.querySelectorAll(':scope > div').length;
+                    if (!node.matches(drawing) || cards < 2) continue;
                     kept?.remove();
                     kept = node.cloneNode(true) as HTMLElement;
                     kept.setAttribute('data-kept-drawing', '');

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-drawn-results.ts b/libs/portal/xtream/feature/src/lib/search-results/search-drawn-results.ts
+index de75f9307..2194818d1 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-drawn-results.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-drawn-results.ts
+@@ -122,7 +122,7 @@ export function injectTypedByLetter(
+     effect((onCleanup) => {
+         const asked = term();
+         const typed =
+-            last !== undefined && Math.abs(asked.length - last.length) === 1;
++            last !== undefined && asked !== last;
+         last = asked;
+         const holds = typed && untracked(follows);
+         held.set(holds);

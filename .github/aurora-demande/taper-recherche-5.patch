@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-drawn-results.ts b/libs/portal/xtream/feature/src/lib/search-results/search-drawn-results.ts
+index de75f9307..247cddf3c 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-drawn-results.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-drawn-results.ts
+@@ -77,7 +77,7 @@ export function injectDrawnResults(
+         if (count >= IN_PORTAL_RESULTS_CHUNK || !lacks(count)) return;
+         const step = untracked(first);
+         const timer = setTimeout(
+-            () => drawn.set(Math.min(count + step, IN_PORTAL_RESULTS_CHUNK)),
++            () => drawn.set(count),
+             count > step ? 0 : REST_AFTER_MS
+         );
+         onCleanup(() => clearTimeout(timer));

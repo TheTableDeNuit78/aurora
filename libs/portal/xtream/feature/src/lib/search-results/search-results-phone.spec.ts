@@ -9,9 +9,14 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIcon } from '@angular/material/icon';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
 import { By } from '@angular/platform-browser';
-import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
+import {
+    ActivatedRoute,
+    NavigationStart,
+    Router,
+    convertToParamMap,
+} from '@angular/router';
 import { TranslateModule, TranslatePipe } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import {
     hiddenTitleKeysOf,
     SearchFilters,
@@ -209,6 +214,7 @@ class ContentCardStubComponent {
     readonly playlistId = input<string | null>();
     readonly categoryId = input<string | number | null>();
     readonly showPlaceholder = input<boolean>();
+    readonly pictureHeld = input<boolean>();
     readonly cardClick = output<void>();
     readonly cardPrefetch = output<{ urgent: boolean }>();
 }
@@ -246,6 +252,8 @@ class MockXtreamStore {
     forgetSearchAnswer = jest.fn();
     searchContent = jest.fn();
     prepareSearch = jest.fn();
+    followsTyping = jest.fn(() => true);
+    noteAnswerDrawn = jest.fn();
     setSelectedContentType = jest.fn();
 }
 
@@ -278,6 +286,9 @@ describe('SearchResultsComponent on a phone held upright', () => {
     const kept = Object.getOwnPropertyDescriptor(globalThis, 'matchMedia');
     let phone = true;
     let database = true;
+    const routerEvents = new Subject<NavigationStart>();
+    /** How the page on screen was reached: `popstate`, a Back. */
+    let trigger: 'imperative' | 'popstate';
     let fixture: ComponentFixture<SearchResultsComponent>;
     let store: MockXtreamStore;
 
@@ -291,6 +302,8 @@ describe('SearchResultsComponent on a phone held upright', () => {
                     useValue: {
                         navigate: jest.fn(),
                         url: '/workspace/xtreams/p1/search',
+                        events: routerEvents,
+                        currentNavigation: () => ({ trigger }),
                     },
                 },
                 {
@@ -346,6 +359,7 @@ describe('SearchResultsComponent on a phone held upright', () => {
     beforeEach(() => {
         phone = true;
         database = true;
+        trigger = 'imperative';
         // Answers the phone's question only.
         Object.defineProperty(globalThis, 'matchMedia', {
             configurable: true,
@@ -359,6 +373,7 @@ describe('SearchResultsComponent on a phone held upright', () => {
     });
 
     afterEach(() => {
+        jest.useRealTimers();
         if (kept) {
             Object.defineProperty(globalThis, 'matchMedia', kept);
         } else {
@@ -559,6 +574,101 @@ describe('SearchResultsComponent on a phone held upright', () => {
         expect(store.searchContent).toHaveBeenLastCalledWith(
             expect.objectContaining({ term: 'allen', nearly: true })
         );
+    });
+
+    // 5-TEL-TAPER-RECHERCHE-ATTENTE-F5: sixty cards drawn at each letter held
+    // the typing on a slow phone, and the last answer came behind them.
+    it('draws what its screen shows, the rest and the pictures once no letter follows, and says what the first ones took', () => {
+        jest.useFakeTimers();
+        database = false;
+        render();
+        const films = Array.from({ length: 130 }, (_, id) =>
+            result(id, 'movie', `Allen ${id}`)
+        );
+        const cards = (): number =>
+            fixture.nativeElement.querySelectorAll('app-content-card').length;
+        const wait = (ms: number): number => {
+            jest.advanceTimersByTime(ms);
+            fixture.detectChanges();
+            return cards();
+        };
+        const search = (term: string) => {
+            store.searchTerm.set(term);
+            store.isSearching.set(true);
+            fixture.detectChanges();
+        };
+        /** The cards whose picture may be asked for. */
+        const pictures = (): number =>
+            fixture.debugElement
+                .queryAll(By.directive(ContentCardStubComponent))
+                .filter((card) => !card.componentInstance.pictureHeld()).length;
+        const answer = (term: string, found = films): number => {
+            search(term);
+            store.searchResults.set(found);
+            store.searchResultsTerm.set(term);
+            store.isSearching.set(false);
+            fixture.detectChanges();
+            return cards();
+        };
+        const layout = fixture.debugElement.query(
+            By.directive(SearchLayoutStubComponent)
+        ).componentInstance as SearchLayoutStubComponent;
+
+        expect(answer('allen')).toBe(18);
+        expect(wait(299)).toBe(18);
+        // The layout fills its bottom alone: it would draw them at once.
+        expect(layout.nearEndHasMore()).toBe(false);
+        expect(wait(1)).toBe(36);
+        wait(20);
+        expect(wait(20)).toBe(60);
+        expect(layout.nearEndHasMore()).toBe(true);
+        expect(wait(1000)).toBe(60);
+        expect(store.noteAnswerDrawn.mock.calls).toEqual([
+            [expect.any(Number)],
+        ]);
+
+        // A sheet, then Back: all of them at once, its place is there.
+        routerEvents.next(new NavigationStart(2, '/sheet'));
+        trigger = 'popstate';
+        fixture.destroy();
+        fixture = TestBed.createComponent(SearchResultsComponent);
+        fixture.detectChanges();
+        expect(cards()).toBe(60);
+
+        // Another letter, its search so long that the spinner shows: nothing is
+        // drawn yet, nothing to say. Then the first ones again, and no more of
+        // them while the next one is searched.
+        search('allens');
+        wait(100);
+        wait(500);
+        wait(100);
+        expect(store.noteAnswerDrawn).toHaveBeenCalledTimes(1);
+        expect(answer('allens')).toBe(18);
+        wait(200);
+        search('allenso');
+        expect(wait(350)).toBe(18);
+        expect(store.noteAnswerDrawn).toHaveBeenCalledTimes(2);
+
+        // Ten films stay, the others are new: theirs wait for the typing.
+        const others = Array.from({ length: 20 }, (_, id) =>
+            result(200 + id, 'movie', `Allenson ${id}`)
+        );
+        const next = [...films.slice(0, 10), ...others];
+        expect(answer('allenson', next)).toBe(18);
+        expect(pictures()).toBe(10);
+        wait(299);
+        expect(pictures()).toBe(10);
+        expect(wait(1)).toBe(30);
+        expect(pictures()).toBe(30);
+
+        // A phone too slow searched after the pause, a word pasted is whole:
+        // neither waits any longer.
+        store.followsTyping.mockReturnValue(false);
+        answer('allenso');
+        expect(pictures()).toBe(18);
+        store.followsTyping.mockReturnValue(true);
+        answer('gregory', next);
+        expect(pictures()).toBe(18);
     });
 
     it('opens a channel of its line as its card does', () => {

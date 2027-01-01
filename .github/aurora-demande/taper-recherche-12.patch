@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/content-card/content-card.component.html b/libs/portal/shared/ui/src/lib/components/content-card/content-card.component.html
+index 1cca59dad..afd928ae2 100644
+--- a/libs/portal/shared/ui/src/lib/components/content-card/content-card.component.html
++++ b/libs/portal/shared/ui/src/lib/components/content-card/content-card.component.html
+@@ -34,7 +34,7 @@
+                         decoding="async"
+                     />
+                 }
+-            } @else if (pictureHeld()) {
++            } @else if (false) {
+                 <!-- Empty, as while a picture comes: never the icon of a title
+                      without one. -->
+             } @else if (showPlaceholder()) {
