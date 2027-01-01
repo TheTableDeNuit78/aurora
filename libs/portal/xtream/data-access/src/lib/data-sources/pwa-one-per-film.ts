@@ -90,19 +90,12 @@ export async function onePhoneRowPerFilm<T extends XtreamCachedContentItem>(
         if (category) filmKeyOf(row, category.name);
         compared.add(row);
     }
-    const merged = async (his: ReadonlyMap<T, number>) => {
-        const steps = onePerFilmSteps<T>(
-            categoryOf,
-            his,
-            (row, categoryName) =>
+    const merged = (his: ReadonlyMap<T, number>) =>
+        turn.run(
+            onePerFilmSteps<T>(categoryOf, his, (row, categoryName) =>
                 compared.has(row) ? filmKeyOf(row, categoryName) : null
-        )(rows, Infinity, []);
-        for (;;) {
-            const step = steps.next();
-            if (step.done) return step.value;
-            if (turn.isOver()) await turn.next();
-        }
-    };
+            )(rows, Infinity, [])
+        );
     const apart = await merged(new Map());
     // Most searches find no copy: nothing more is read for them.
     if (apart.length === rows.length) return rows;

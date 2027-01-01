@@ -1,0 +1,12 @@
+diff --git a/libs/shared/interfaces/src/lib/heard-french-copies.util.ts b/libs/shared/interfaces/src/lib/heard-french-copies.util.ts
+index f6488f291..93fd48e75 100644
+--- a/libs/shared/interfaces/src/lib/heard-french-copies.util.ts
++++ b/libs/shared/interfaces/src/lib/heard-french-copies.util.ts
+@@ -150,7 +150,6 @@ export function* heardFrenchCopiesSteps(
+     /** Each heard title's name, and its copies by their xtream id. */
+     const found = new Map<string, { n: string; c: Map<number, string> }>();
+     for (const row of rows) {
+-        if (++read % ROWS_A_STEP === 0) yield;
+         if (row.type !== 'movie' && row.type !== 'series') continue;
+         const key = heardFrenchKey(row.type, row.xtreamId);
+         const entry = heard[key];

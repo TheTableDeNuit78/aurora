@@ -2,6 +2,7 @@ import {
     createSearchTitleMatcher,
     createShortTermRank,
     titleLanguageLabel,
+    type Steps,
 } from '@iptvnator/shared/interfaces';
 import {
     foldTitleLetters,
@@ -122,6 +123,15 @@ export class SearchTurn {
         await nextTask();
         this.signal?.throwIfAborted();
         this.end = performance.now() + SEARCH_SLICE_MS;
+    }
+
+    /** A rule on what was found, its steps in this search's turns. */
+    async run<T>(steps: Steps<T>): Promise<T> {
+        for (;;) {
+            const step = steps.next();
+            if (step.done) return step.value;
+            if (this.isOver()) await this.next();
+        }
     }
 }
 

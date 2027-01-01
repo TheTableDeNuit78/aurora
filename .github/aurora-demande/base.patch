@@ -76,6 +76,277 @@ index 55e8b2f77..b2193251f 100644
      protected readonly artworkMissing = computed(() => !this.poster());
      protected readonly postersOnly = computed(
          () =>
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/french-only-rows.ts b/libs/portal/xtream/data-access/src/lib/data-sources/french-only-rows.ts
+index bdd6189de..2171fe46b 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/french-only-rows.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/french-only-rows.ts
+@@ -1,9 +1,6 @@
+ import {
+-    allSteps,
+     isForeignLanguageCategory,
+     isForeignLanguageTitle,
+-    ROWS_A_STEP,
+-    type Steps,
+ } from '@iptvnator/shared/interfaces';
+ import { isPcCatalogRow } from './pc-catalog-rows';
+ 
+@@ -65,18 +62,6 @@ export function frenchOnlyStreams<T extends LanguageRow>(
+     frenchOnly: boolean,
+     heardInFrench?: (item: T) => boolean
+ ): T[] {
+-    return allSteps(
+-        frenchOnlyStreamsSteps(items, categories, frenchOnly, heardInFrench)
+-    );
+-}
+-
+-/** `frenchOnlyStreams`, a few rows at a step. */
+-export function* frenchOnlyStreamsSteps<T extends LanguageRow>(
+-    items: T[],
+-    categories: readonly LanguageCategory[],
+-    frenchOnly: boolean,
+-    heardInFrench?: (item: T) => boolean
+-): Steps<T[]> {
+     if (!frenchOnly) return items;
+     const foreignCategoryIds = new Set<number>();
+     for (const category of categories) {
+@@ -85,20 +70,15 @@ export function* frenchOnlyStreamsSteps<T extends LanguageRow>(
+             foreignCategoryIds.add(id);
+         }
+     }
+-    const kept: T[] = [];
+-    let read = 0;
+-    for (const item of items) {
+-        if (++read % ROWS_A_STEP === 0) yield;
+-        if (
++    const kept = items.filter(
++        (item) =>
+             !(
+                 foreignCategoryIds.has(Number(item.category_id)) ||
+                 isForeignTitle(item)
+             ) ||
+             isPcCatalogRow(item) ||
+             heardInFrench?.(item) === true
+-        )
+-            kept.push(item);
+-    }
++    );
+     return kept.length === items.length ? items : kept;
+ }
+ 
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-language.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-language.ts
+index 3284fce28..6358197cc 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-language.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-language.ts
+@@ -1,9 +1,5 @@
+ import { noteHeardFrenchTitles } from '@iptvnator/services';
+-import {
+-    allSteps,
+-    type Steps,
+-    type XtreamCategory,
+-} from '@iptvnator/shared/interfaces';
++import type { XtreamCategory } from '@iptvnator/shared/interfaces';
+ import {
+     markShownByHand,
+     type LanguageCategory,
+@@ -14,7 +10,7 @@ import { isPcCatalogRow } from './pc-catalog-rows';
+ import {
+     followCategoryChoices,
+     listedCategories,
+-    listedRowsSteps,
++    listedRows,
+     providerCategoryChoices,
+ } from './provider-category-choices';
+ import { alsoInFrenchCategory } from './provider-heard-rows';
+@@ -95,31 +91,10 @@ export function providerRowsUnderBox<T extends LanguageRow>(
+     categories: readonly LanguageCategory[],
+     hiddenToo = false
+ ): T[] {
+-    return allSteps(
+-        providerRowsUnderBoxSteps(
+-            owner,
+-            playlistId,
+-            type,
+-            rows,
+-            categories,
+-            hiddenToo
+-        )
+-    );
+-}
+-
+-/** `providerRowsUnderBox`, a few rows at a step. */
+-export function* providerRowsUnderBoxSteps<T extends LanguageRow>(
+-    owner: PcCatalogOwner,
+-    playlistId: string,
+-    type: string,
+-    rows: T[],
+-    categories: readonly LanguageCategory[],
+-    hiddenToo = false
+-): Steps<T[]> {
+     if (fromPc(rows)) return rows;
+     const choices = providerCategoryChoices(playlistId, type);
+     const french = frenchOnly(owner, playlistId);
+-    const listed = yield* listedRowsSteps(
++    const listed = listedRows(
+         rows,
+         categories,
+         french,
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-category-choices.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-category-choices.ts
+index f6f27e44d..b22fc3705 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-category-choices.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-category-choices.ts
+@@ -5,20 +5,18 @@ import {
+     readPhoneCategories,
+ } from '@iptvnator/services/xtream-phone-categories';
+ import {
+-    allSteps,
+     phoneApp,
+-    type Steps,
+     type XtreamBackupCategoryType,
+ } from '@iptvnator/shared/interfaces';
+ import {
+     frenchOnlyCategories,
+-    frenchOnlyStreamsSteps,
++    frenchOnlyStreams,
+     type LanguageCategory,
+     type LanguageRow,
+ } from './french-only-rows';
+ import type { PcCatalogOwner } from './pc-catalog-language';
+ import {
+-    heardRowsSteps,
++    heardRows,
+     providerHeard,
+     type ProviderHeard,
+ } from './provider-heard-rows';
+@@ -104,21 +102,11 @@ export function listedRows<T extends LanguageRow>(
+     frenchOnly: boolean,
+     choices: ProviderCategoryChoices
+ ): T[] {
+-    return allSteps(listedRowsSteps(rows, categories, frenchOnly, choices));
+-}
+-
+-/** `listedRows`, a few rows at a step. */
+-export function* listedRowsSteps<T extends LanguageRow>(
+-    rows: T[],
+-    categories: readonly LanguageCategory[],
+-    frenchOnly: boolean,
+-    choices: ProviderCategoryChoices
+-): Steps<T[]> {
+     const { hidden, shownByHand } = choices;
+     const heard: ReadonlyMap<T, T> = frenchOnly
+-        ? yield* heardRowsSteps(rows, categories, choices)
++        ? heardRows(rows, categories, choices)
+         : new Map<T, T>();
+-    const listed = yield* frenchOnlyStreamsSteps(
++    const listed = frenchOnlyStreams(
+         hidden.size > 0
+             ? rows.filter((row) => !hidden.has(Number(row.category_id)))
+             : rows,
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-heard-rows.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-heard-rows.ts
+index d51cc8c42..ac8a6a7af 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-heard-rows.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/provider-heard-rows.ts
+@@ -1,23 +1,20 @@
+ import {
+-    allSteps,
+     ALSO_IN_FRENCH_CATEGORY_IDS,
+     ALSO_IN_FRENCH_CATEGORY_NAME,
+     HEARD_FRENCH_PREFIX,
+     heardAsFrench,
+-    heardFrenchCopiesSteps,
++    heardFrenchCopies,
+     heardFrenchKey,
+     isAlsoInFrenchCategory,
+     parseHeardFrench,
+     PHONE_LISTENED_PREFIX,
+     phoneApp,
+-    ROWS_A_STEP,
+     type HeardFrenchEntry,
+-    type Steps,
+     type XtreamCategory,
+ } from '@iptvnator/shared/interfaces';
+ import {
+     frenchOnlyCategories,
+-    frenchOnlyStreamsSteps,
++    frenchOnlyStreams,
+     markShownByHand,
+     type LanguageCategory,
+     type LanguageRow,
+@@ -131,19 +128,10 @@ const foundIn = new WeakMap<
+  * array, and finding the French copies reads the name of every French title.
+  */
+ export function heardRows<T extends LanguageRow>(
+-    rows: readonly T[],
+-    categories: readonly LanguageCategory[],
+-    choices: ProviderCategoryChoices
+-): ReadonlyMap<T, T> {
+-    return allSteps(heardRowsSteps(rows, categories, choices));
+-}
+-
+-/** `heardRows`, a few rows at a step: what each search found is a new list. */
+-export function* heardRowsSteps<T extends LanguageRow>(
+     rows: readonly T[],
+     categories: readonly LanguageCategory[],
+     { heard, hidden, key, shownByHand }: ProviderCategoryChoices
+-): Steps<ReadonlyMap<T, T>> {
++): ReadonlyMap<T, T> {
+     if (!heard) return NONE;
+     // The search asks without the hidden ones (`providerRowsUnderBox`).
+     const under = [key, hidden.size, categories.length].join('|');
+@@ -152,22 +140,18 @@ export function* heardRowsSteps<T extends LanguageRow>(
+ 
+     const isHidden = (row: T) => hidden.has(Number(row.category_id));
+     const byHand = (row: T) => shownByHand.has(Number(row.category_id));
+-    const left = (some: T[]): Steps<T[]> =>
+-        frenchOnlyStreamsSteps(some, categories, true, byHand);
+-    const wasHeard: T[] = [];
+-    let read = 0;
+-    for (const row of rows) {
+-        if (++read % ROWS_A_STEP === 0) yield;
+-        const entry = heard.titles.get(idOf(row));
+-        if (entry && entry.n === titleOf(row) && !isHidden(row))
+-            wasHeard.push(row);
+-    }
+-    const there = new Set(yield* left(wasHeard));
++    const left = (some: T[]): T[] =>
++        frenchOnlyStreams(some, categories, true, byHand);
++    const wasHeard = rows.filter(
++        (row) =>
++            heard.titles.get(idOf(row))?.n === titleOf(row) && !isHidden(row)
++    );
++    const there = new Set(left(wasHeard));
+     const found = new Map<T, T>();
+     const leaving = wasHeard.filter((row) => !there.has(row));
+     if (leaving.length > 0) {
+-        const listed = yield* left(rows.filter((row) => !isHidden(row)));
+-        const besideACopy = yield* copiesOf(
++        const listed = left(rows.filter((row) => !isHidden(row)));
++        const besideACopy = copiesOf(
+             heard,
+             [...listed, ...leaving],
+             categories
+@@ -193,11 +177,11 @@ export function* heardRowsSteps<T extends LanguageRow>(
+ }
+ 
+ /** The titles heard whose French copy is listed, or another of them first. */
+-function* copiesOf(
++function copiesOf(
+     { titles, type }: ProviderHeard,
+     rows: readonly LanguageRow[],
+     categories: readonly LanguageCategory[]
+-): Steps<ReadonlySet<number>> {
++): ReadonlySet<number> {
+     const names = new Map(
+         categories.map((category) => [
+             Number(category.category_id ?? category.id),
+@@ -206,7 +190,7 @@ function* copiesOf(
+     );
+     const heard: Record<string, HeardFrenchEntry> = {};
+     for (const [id, entry] of titles) heard[heardFrenchKey(type, id)] = entry;
+-    const copies = yield* heardFrenchCopiesSteps(
++    const copies = heardFrenchCopies(
+         rows.map((row) => ({
+             type,
+             xtreamId: idOf(row),
 diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/provider-kept-view.ts b/libs/portal/xtream/data-access/src/lib/data-sources/provider-kept-view.ts
 index 1f34d886c..0657ee6d1 100644
 --- a/libs/portal/xtream/data-access/src/lib/data-sources/provider-kept-view.ts
@@ -90,10 +361,18 @@ index 1f34d886c..0657ee6d1 100644
          },
          series: async (playlistId, ids) => {
 diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts
-index b13bdd499..8ff3acdf4 100644
+index ef87623ec..8ff3acdf4 100644
 --- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts
 +++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts
-@@ -1002,45 +1002,6 @@ describe('findFilmSources, in the phone app', () => {
+@@ -9,7 +9,6 @@ import {
+ import { PlaylistsService, SettingsStore } from '@iptvnator/services';
+ import { keepPhoneCategories } from '@iptvnator/services/xtream-phone-categories';
+ import {
+-    HEARD_FRENCH_PREFIX,
+     titlesToldApartByCountry,
+     type AuroraCatalog,
+ } from '@iptvnator/shared/interfaces';
+@@ -1003,93 +1002,6 @@ describe('findFilmSources, in the phone app', () => {
              await search('film');
              expect(read).toBe(FILMS_COMPARED);
              expect(opened).not.toHaveBeenCalled();
@@ -135,6 +414,54 @@ index b13bdd499..8ff3acdf4 100644
 -                ).rejects.toMatchObject({ name: 'AbortError' });
 -                expect(further).toHaveBeenCalledTimes(key === 'title' ? 0 : 1);
 -            }
+-
+-            // Nor « Show French content only », which reads each title found,
+-            // and a French copy of those his PCs heard in French.
+-            frenchOnly.set(true);
+-            localStorage.setItem(
+-                `${HEARD_FRENCH_PREFIX}pl-1`,
+-                JSON.stringify({
+-                    'movie:10': {
+-                        f: true,
+-                        v: 'french',
+-                        n: 'EN - Film 9',
+-                        t: 1,
+-                    },
+-                })
+-            );
+-            const foreign = rows.map(({ name }, at) => ({
+-                type: 'movie',
+-                xtream_id: at + 1,
+-                category_id: '201',
+-                name,
+-                title: at === 9 || at === 11 ? `EN - ${name}` : name,
+-            }));
+-            source.contentCache.set('pl-1-movie-content', foreign);
+-            const letter = new AbortController();
+-            const further = jest.fn(() => 'Film 500');
+-            const typed = foreign.map((row) => ({ ...row }));
+-            Object.defineProperty(typed[500], 'title', { get: further });
+-            Object.defineProperty(typed[30], 'title', {
+-                get: () => {
+-                    letter.abort();
+-                    return 'Film 30';
+-                },
+-            });
+-            const shown = await search('film');
+-            expect(shown).toContain(10);
+-            expect(shown).not.toContain(12);
+-            source.contentCache.set('pl-1-movie-content', typed);
+-            await expect(
+-                source.searchContent(
+-                    'pl-1',
+-                    'film',
+-                    ['movie'],
+-                    false,
+-                    false,
+-                    letter.signal
+-                )
+-            ).rejects.toMatchObject({ name: 'AbortError' });
+-            expect(further).not.toHaveBeenCalled();
 -            now.mockRestore();
          });
      });
@@ -188,7 +515,7 @@ index 982e57733..43b102317 100644
                      scores.set(row, scoreOf(titleOf(row)));
                  }
 diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-one-per-film.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-one-per-film.ts
-index 0e0913f3e..c60f5bb28 100644
+index d0892f6be..c60f5bb28 100644
 --- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-one-per-film.ts
 +++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-one-per-film.ts
 @@ -1,6 +1,6 @@
@@ -238,7 +565,7 @@ index 0e0913f3e..c60f5bb28 100644
  ): Promise<T[]> {
      if (rows.length < 2) return rows;
      const categoryOf = categoriesOf(owner, playlistId, excludeHidden);
-@@ -84,31 +80,20 @@ export async function onePhoneRowPerFilm<T extends XtreamCachedContentItem>(
+@@ -84,24 +80,20 @@ export async function onePhoneRowPerFilm<T extends XtreamCachedContentItem>(
      for (const row of rows) {
          if (compared.size === FILMS_COMPARED) break;
          if (row.type !== 'movie') continue;
@@ -250,23 +577,16 @@ index 0e0913f3e..c60f5bb28 100644
          if (category) filmKeyOf(row, category.name);
          compared.add(row);
      }
--    const merged = async (his: ReadonlyMap<T, number>) => {
--        const steps = onePerFilmSteps<T>(
--            categoryOf,
--            his,
--            (row, categoryName) =>
+     const merged = (his: ReadonlyMap<T, number>) =>
+-        turn.run(
+-            onePerFilmSteps<T>(categoryOf, his, (row, categoryName) =>
 -                compared.has(row) ? filmKeyOf(row, categoryName) : null
-+    const merged = (his: ReadonlyMap<T, number>) =>
+-            )(rows, Infinity, [])
+-        );
+-    const apart = await merged(new Map());
 +        onePerFilm<T>(categoryOf, his, (row, categoryName) =>
 +            compared.has(row) ? filmKeyOf(row, categoryName) : null
-         )(rows, Infinity, []);
--        for (;;) {
--            const step = steps.next();
--            if (step.done) return step.value;
--            if (turn.isOver()) await turn.next();
--        }
--    };
--    const apart = await merged(new Map());
++        )(rows, Infinity, []);
      // Most searches find no copy: nothing more is read for them.
 -    if (apart.length === rows.length) return rows;
 +    if (merged(new Map()).length === rows.length) return rows;
@@ -450,18 +770,20 @@ index 9506f04e2..fa9b65815 100644
  
      it('nor does a search after a sheet told more about a title', async () => {
 diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
-index 4daf768d4..a454bc723 100644
+index c71aef3e1..a454bc723 100644
 --- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
 +++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
-@@ -1,6 +1,6 @@
+@@ -1,8 +1,7 @@
  import {
      createSearchTitleMatcher,
 -    createShortTermRank,
 +    rankedByShortTerm,
      titleLanguageLabel,
+-    type Steps,
  } from '@iptvnator/shared/interfaces';
  import {
-@@ -39,8 +39,6 @@ interface FoldedList {
+     foldTitleLetters,
+@@ -40,8 +39,6 @@ interface FoldedList {
      readonly lines: (string | undefined)[];
      /** The rows folded for good, from the first on. */
      done: number;
@@ -470,7 +792,7 @@ index 4daf768d4..a454bc723 100644
  }
  const foldedLists = new WeakMap<readonly TitledRow[], FoldedList>();
  
-@@ -49,11 +47,8 @@ const INNER_JOINER_REGEXP = /[^\s]['’‘ʼ`´\-‐‑][^\s]/;
+@@ -50,11 +47,8 @@ const INNER_JOINER_REGEXP = /[^\s]['’‘ʼ`´\-‐‑][^\s]/;
  const EACH_JOINER_REGEXP = /['’‘ʼ`´\-‐‑]/g;
  const BEYOND_ASCII_REGEXP = /[^ -~]/;
  const TITLES_AT_ONCE = 200;
@@ -484,7 +806,7 @@ index 4daf768d4..a454bc723 100644
  /** A list folded at the latest this long after it was asked, busy or not. */
  const IDLE_TIMEOUT_MS = 1000;
  /** The scores of words found apart, not as the one phrase typed. */
-@@ -66,64 +61,8 @@ const ANYWHERE_MIN_LENGTH = 3;
+@@ -67,73 +61,8 @@ const ANYWHERE_MIN_LENGTH = 3;
  export const titleOf = (row: TitledRow): string =>
      row.name || row.title || row.stream_display_name || '';
  
@@ -545,13 +867,22 @@ index 4daf768d4..a454bc723 100644
 -        this.signal?.throwIfAborted();
 -        this.end = performance.now() + SEARCH_SLICE_MS;
 -    }
+-
+-    /** A rule on what was found, its steps in this search's turns. */
+-    async run<T>(steps: Steps<T>): Promise<T> {
+-        for (;;) {
+-            const step = steps.next();
+-            if (step.done) return step.value;
+-            if (this.isOver()) await this.next();
+-        }
+-    }
 -}
 +export const nextTask = (): Promise<void> =>
 +    new Promise((resolve) => setTimeout(resolve, 0));
  
  function foldTitle(title: string): string {
      const text = normalizeSearchMatchText(title);
-@@ -240,8 +179,7 @@ function mayHold(title: string, word: string, bare: string): boolean {
+@@ -250,8 +179,7 @@ function mayHold(title: string, word: string, bare: string): boolean {
   */
  async function linesHolding(
      words: readonly string[],
@@ -561,7 +892,7 @@ index 4daf768d4..a454bc723 100644
  ): Promise<readonly (string | undefined)[]> {
      const { lines, done } = foldedListOf(rows);
      if (!requestIdle() || done === rows.length) return foldList(rows);
-@@ -249,8 +187,12 @@ async function linesHolding(
+@@ -259,8 +187,12 @@ async function linesHolding(
          word,
          bare: word.replace(EACH_JOINER_REGEXP, ''),
      }));
@@ -575,7 +906,7 @@ index 4daf768d4..a454bc723 100644
          if (lines[at] !== undefined) continue;
          const title = titleOf(rows[at]);
          if (sought.some(({ word, bare }) => mayHold(title, word, bare))) {
-@@ -263,7 +205,6 @@ async function linesHolding(
+@@ -273,7 +205,6 @@ async function linesHolding(
  /** The term in one of its two forms, and what a title must hold to be judged. */
  interface TypedForm {
      readonly text: string;
@@ -583,7 +914,7 @@ index 4daf768d4..a454bc723 100644
      readonly longestWord: string;
      /**
       * One letter starts a word of almost every title (« A&E » found 22,182 of
-@@ -290,7 +231,7 @@ function typedForm(text: string): TypedForm {
+@@ -300,7 +231,7 @@ function typedForm(text: string): TypedForm {
              new RegExp(`(?:^|\\s)${word}${stillTyped ? '' : '(?:\\s|$)'}`)
          );
      });
@@ -592,7 +923,7 @@ index 4daf768d4..a454bc723 100644
  }
  
  const holdsLoneLetters = (line: string, form: TypedForm): boolean =>
-@@ -339,68 +280,27 @@ function gluedNameOf(title: string): string | null {
+@@ -349,68 +280,27 @@ function gluedNameOf(title: string): string | null {
  /**
   * Idea 117 (« M6 »), over what every list found: two letters are the start of
   * a name, the whole word first. The rows as they are for a longer term.
@@ -671,7 +1002,7 @@ index 4daf768d4..a454bc723 100644
  
      const scoreOf = (line: string, row: T): number | null => {
          const [text, glued = text] = line.split('\n');
-@@ -420,14 +320,12 @@ export async function searchTitles<T extends TitledRow>(
+@@ -430,14 +320,12 @@ export async function searchTitles<T extends TitledRow>(
      };
  
      const found = new Map<number, T[]>();
@@ -691,7 +1022,7 @@ index 4daf768d4..a454bc723 100644
              continue;
          }
          const score = scoreOf(line, rows[at]);
-@@ -436,7 +334,6 @@ export async function searchTitles<T extends TitledRow>(
+@@ -446,7 +334,6 @@ export async function searchTitles<T extends TitledRow>(
          if (equals) equals.push(rows[at]);
          else found.set(score, [rows[at]]);
      }
@@ -700,10 +1031,18 @@ index 4daf768d4..a454bc723 100644
          .sort((a, b) => a - b)
          .reduce<T[]>((all, score) => all.concat(found.get(score) ?? []), []);
 diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
-index 9fb8e7578..d7b4b54a6 100644
+index 8b414c83a..d7b4b54a6 100644
 --- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
 +++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
-@@ -61,7 +61,6 @@ import {
+@@ -10,7 +10,6 @@ import {
+     type AccountTakeoverChoice,
+     type AccountTakeoverPreview,
+     type VodSourceCandidateRow,
+-    allSteps,
+     AURORA_CATALOG_PATH,
+     type AuroraCatalogType,
+     type AuroraRecentLists,
+@@ -62,7 +61,6 @@ import {
  } from './xtream-data-source.interface';
  
  import type { PreparedLists } from './provider-catalog-now';
@@ -711,7 +1050,41 @@ index 9fb8e7578..d7b4b54a6 100644
  import {
      CollectionKey,
      type CollectionIdentity,
-@@ -772,19 +771,16 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
+@@ -510,18 +508,17 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
+         );
+     }
+ 
+-    /** As `categoriesUnderBox`, the titles of a type; `turn`: a search's. */
++    /** As `categoriesUnderBox`, the titles of a type. */
+     private contentUnderBox<T extends XtreamCachedContentItem>(
+         playlistId: string,
+         type: string,
+         rows: T[],
+-        hiddenToo?: boolean,
+-        turn?: SearchTurn
++        hiddenToo?: boolean
+     ): Promise<T[]> {
+         const categoryType = type === 'movie' ? 'vod' : type;
+         return import('./provider-catalog-language').then(
+-            (language) => {
+-                const steps = language.providerRowsUnderBoxSteps(
++            (language) =>
++                language.providerRowsUnderBox(
+                     this,
+                     playlistId,
+                     type,
+@@ -530,9 +527,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
+                         `${playlistId}-${categoryType}-categories`
+                     ) ?? [],
+                     hiddenToo
+-                );
+-                return turn ? turn.run(steps) : allSteps(steps);
+-            },
++                ),
+             () => rows
+         );
+     }
+@@ -776,19 +771,16 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
          searchTerm: string,
          types: string[],
          excludeHidden?: boolean,
@@ -735,7 +1108,13 @@ index 9fb8e7578..d7b4b54a6 100644
              );
              // The list is kept whole: the box applies to what it holds (3.38).
              found = found.concat(
-@@ -796,11 +792,9 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
+@@ -796,16 +788,13 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
+                     playlistId,
+                     type,
+                     held,
+-                    !excludeHidden,
+-                    turn
++                    !excludeHidden
                  )
              );
          }
@@ -748,8 +1127,13 @@ index 9fb8e7578..d7b4b54a6 100644
              excludeHidden
          );
          if (found.length > 0 || !nearly) {
-@@ -821,13 +815,11 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
-                         !excludeHidden
+@@ -823,17 +812,14 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
+                         playlistId,
+                         type,
+                         rows,
+-                        !excludeHidden,
+-                        turn
++                        !excludeHidden
                      ),
              })),
 -            searchTerm,
@@ -763,7 +1147,7 @@ index 9fb8e7578..d7b4b54a6 100644
              excludeHidden
          )) as XtreamContentItem[];
      }
-@@ -839,7 +831,6 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
+@@ -845,7 +831,6 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
      private async onePerFilm(
          playlistId: string,
          rows: XtreamCachedContentItem[],
@@ -771,7 +1155,7 @@ index 9fb8e7578..d7b4b54a6 100644
          excludeHidden = false
      ): Promise<XtreamCachedContentItem[]> {
          if (!phoneApp()) return rows;
-@@ -849,12 +840,9 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
+@@ -855,12 +840,9 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
                  this,
                  playlistId,
                  rows,
@@ -1874,20 +2258,125 @@ index 5c617322e..da4932574 100644
          // 5-TEL-RECHERCHE-REPLIE-TOUT-F8: the lists are read, so their
          // titles get ready while the page is idle, before the first letter.
          effect(() => {
+diff --git a/libs/shared/interfaces/src/index.ts b/libs/shared/interfaces/src/index.ts
+index 7b3025b87..73cf625a7 100644
+--- a/libs/shared/interfaces/src/index.ts
++++ b/libs/shared/interfaces/src/index.ts
+@@ -83,7 +83,6 @@ export * from './lib/season-marker.util';
+ export * from './lib/duplicate-title-key.util';
+ export * from './lib/film-copy.util';
+ export * from './lib/search-one-per-film.util';
+-export * from './lib/steps.util';
+ export * from './lib/search-text-fold.util';
+ export * from './lib/short-search-term.util';
+ export * from './lib/folded-text-filter.util';
+diff --git a/libs/shared/interfaces/src/lib/heard-french-copies.util.spec.ts b/libs/shared/interfaces/src/lib/heard-french-copies.util.spec.ts
+index 4cf7c6fe2..7f309ae80 100644
+--- a/libs/shared/interfaces/src/lib/heard-french-copies.util.spec.ts
++++ b/libs/shared/interfaces/src/lib/heard-french-copies.util.spec.ts
+@@ -2,7 +2,6 @@ import type { HeardFrenchEntry } from './french-audio.util';
+ import { parseHeardFrenchCopies } from './heard-french-copies-kept.util';
+ import {
+     heardFrenchCopies,
+-    heardFrenchCopiesSteps,
+     type HeardFrenchCopyRow,
+ } from './heard-french-copies.util';
+ import type { FrenchAudioVerdict } from './sheet-audio.util';
+@@ -207,31 +206,6 @@ describe('heardFrenchCopies', () => {
+         });
+     });
+ 
+-    // The phone's search lets a touch go in between, and the next letter stop it.
+-    it('reads a few rows at a step, for the same copies', () => {
+-        const rows = [
+-            row(1, 'NL - Heat (1995)', NL),
+-            ...Array.from({ length: 998 }, (_, at) =>
+-                row(at + 2, `FR - Film ${at}`)
+-            ),
+-            row(1000, 'FR - Heat (1995)'),
+-        ];
+-        const his = { 'movie:1': heard('NL - Heat (1995)') };
+-        const steps = heardFrenchCopiesSteps(rows, his);
+-        let taken = 0;
+-        let step = steps.next();
+-        for (; !step.done; step = steps.next()) taken += 1;
+-        // Every row twice: those heard, then their copies.
+-        expect(taken).toBe(10);
+-        expect(step.value).toEqual({
+-            'movie:1': {
+-                n: 'NL - Heat (1995)',
+-                c: [[1000, 'FR - Heat (1995)']],
+-            },
+-        });
+-        expect(heardFrenchCopies(rows, his)).toEqual(step.value);
+-    });
+-
+     it('never takes a title for its own copy, moved to a French category since', () => {
+         expect(
+             heardFrenchCopies([row(1, 'Heat (1995)')], {
+diff --git a/libs/shared/interfaces/src/lib/heard-french-copies.util.ts b/libs/shared/interfaces/src/lib/heard-french-copies.util.ts
+index f6488f291..9e68c17d4 100644
+--- a/libs/shared/interfaces/src/lib/heard-french-copies.util.ts
++++ b/libs/shared/interfaces/src/lib/heard-french-copies.util.ts
+@@ -11,7 +11,6 @@ import {
+ } from './french-audio.util';
+ import type { HeardFrenchCopies } from './heard-french-copies-kept.util';
+ import { isFrenchAudioLanguage } from './sheet-audio.util';
+-import { allSteps, ROWS_A_STEP, type Steps } from './steps.util';
+ import { releaseTagYear } from './title-normalization.util';
+ 
+ /**
+@@ -134,23 +133,14 @@ function heardTwins(
+  * other titles heard that go before it (`heardTwins`).
+  */
+ export function heardFrenchCopies(
+-    ...asked: Parameters<typeof heardFrenchCopiesSteps>
+-): Record<string, HeardFrenchCopies> {
+-    return allSteps(heardFrenchCopiesSteps(...asked));
+-}
+-
+-/** `heardFrenchCopies`, a few rows at a step. */
+-export function* heardFrenchCopiesSteps(
+     rows: readonly HeardFrenchCopyRow[],
+     heard: Readonly<Record<string, HeardFrenchEntry>>,
+     tmdbIdOf: TmdbIdOfTitle = () => undefined
+-): Steps<Record<string, HeardFrenchCopies>> {
+-    let read = 0;
++): Record<string, HeardFrenchCopies> {
+     const wanted = new Map<string, HeardTitle[]>();
+     /** Each heard title's name, and its copies by their xtream id. */
+     const found = new Map<string, { n: string; c: Map<number, string> }>();
+     for (const row of rows) {
+-        if (++read % ROWS_A_STEP === 0) yield;
+         if (row.type !== 'movie' && row.type !== 'series') continue;
+         const key = heardFrenchKey(row.type, row.xtreamId);
+         const entry = heard[key];
+@@ -193,7 +183,6 @@ export function* heardFrenchCopiesSteps(
+         return known;
+     };
+     for (const row of rows) {
+-        if (++read % ROWS_A_STEP === 0) yield;
+         if (row.type !== 'movie' && row.type !== 'series') continue;
+         const category = categoryOf(row.categoryName);
+         if (!category.shown || !filedAsFrench(row.title, category.french))
 diff --git a/libs/shared/interfaces/src/lib/search-one-per-film.util.ts b/libs/shared/interfaces/src/lib/search-one-per-film.util.ts
-index dc9d2e669..c6d1d92a5 100644
+index 7e3ef35c0..c6d1d92a5 100644
 --- a/libs/shared/interfaces/src/lib/search-one-per-film.util.ts
 +++ b/libs/shared/interfaces/src/lib/search-one-per-film.util.ts
-@@ -38,42 +38,19 @@ export type OnePerFilm<T> = (
+@@ -1,5 +1,4 @@
+ import { filmCopyOf } from './film-copy.util';
+-import { allSteps, ROWS_A_STEP, type Steps } from './steps.util';
+ 
+ /**
+  * Idea 118 (Hugo, 23 Dec 2026): a film the provider lists twice is one result
+@@ -39,34 +38,19 @@ export type OnePerFilm<T> = (
      beside: readonly T[]
  ) => readonly T[];
  
--/** The same, a few rows at a step: the phone lets a touch go in between. */
+-/** The same, a few rows at a step. */
 -export type OnePerFilmSteps<T> = (
 -    ...asked: Parameters<OnePerFilm<T>>
--) => Generator<void, readonly T[], void>;
--
--const ROWS_A_STEP = 200;
+-) => Steps<readonly T[]>;
 -
 -/** `onePerFilmSteps`, all of them at once. */
 -export function onePerFilm<T extends SearchedTitle>(
@@ -1896,13 +2385,7 @@ index dc9d2e669..c6d1d92a5 100644
 -    filmOf?: (row: T, categoryName: string | null) => string | null
 -): OnePerFilm<T> {
 -    const stepsOf = onePerFilmSteps(categoryOf, his, filmOf);
--    return (...asked) => {
--        const steps = stepsOf(...asked);
--        for (;;) {
--            const step = steps.next();
--            if (step.done) return step.value;
--        }
--    };
+-    return (...asked) => allSteps(stepsOf(...asked));
 -}
 -
  /**
@@ -1923,7 +2406,7 @@ index dc9d2e669..c6d1d92a5 100644
      /** A row's stream, then its film: none for a row that never merges. */
      const names = new Map<T, readonly string[]>();
      const namesOf = (row: T): readonly string[] => {
-@@ -96,7 +73,7 @@ export function onePerFilmSteps<T extends SearchedTitle>(
+@@ -89,7 +73,7 @@ export function onePerFilmSteps<T extends SearchedTitle>(
          return known;
      };
  
@@ -1932,7 +2415,7 @@ index dc9d2e669..c6d1d92a5 100644
          const hisCopies = new Map<string, T>();
          for (const row of rows
              .filter((one) => his.has(one))
-@@ -110,10 +87,8 @@ export function onePerFilmSteps<T extends SearchedTitle>(
+@@ -103,10 +87,8 @@ export function onePerFilmSteps<T extends SearchedTitle>(
              for (const name of namesOf(row)) seen.add(name);
          }
          const kept: T[] = [];

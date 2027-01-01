@@ -1,4 +1,5 @@
 import { filmCopyOf } from './film-copy.util';
+import { allSteps, ROWS_A_STEP, type Steps } from './steps.util';
 
 /**
  * Idea 118 (Hugo, 23 Dec 2026): a film the provider lists twice is one result
@@ -38,12 +39,10 @@ export type OnePerFilm<T> = (
     beside: readonly T[]
 ) => readonly T[];
 
-/** The same, a few rows at a step: the phone lets a touch go in between. */
+/** The same, a few rows at a step. */
 export type OnePerFilmSteps<T> = (
     ...asked: Parameters<OnePerFilm<T>>
-) => Generator<void, readonly T[], void>;
-
-const ROWS_A_STEP = 200;
+) => Steps<readonly T[]>;
 
 /** `onePerFilmSteps`, all of them at once. */
 export function onePerFilm<T extends SearchedTitle>(
@@ -52,13 +51,7 @@ export function onePerFilm<T extends SearchedTitle>(
     filmOf?: (row: T, categoryName: string | null) => string | null
 ): OnePerFilm<T> {
     const stepsOf = onePerFilmSteps(categoryOf, his, filmOf);
-    return (...asked) => {
-        const steps = stepsOf(...asked);
-        for (;;) {
-            const step = steps.next();
-            if (step.done) return step.value;
-        }
-    };
+    return (...asked) => allSteps(stepsOf(...asked));
 }
 
 /**

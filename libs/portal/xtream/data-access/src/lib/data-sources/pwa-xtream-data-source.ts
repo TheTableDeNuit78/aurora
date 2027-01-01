@@ -10,6 +10,7 @@ import {
     type AccountTakeoverChoice,
     type AccountTakeoverPreview,
     type VodSourceCandidateRow,
+    allSteps,
     AURORA_CATALOG_PATH,
     type AuroraCatalogType,
     type AuroraRecentLists,
@@ -509,17 +510,18 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         );
     }
 
-    /** As `categoriesUnderBox`, the titles of a type. */
+    /** As `categoriesUnderBox`, the titles of a type; `turn`: a search's. */
     private contentUnderBox<T extends XtreamCachedContentItem>(
         playlistId: string,
         type: string,
         rows: T[],
-        hiddenToo?: boolean
+        hiddenToo?: boolean,
+        turn?: SearchTurn
     ): Promise<T[]> {
         const categoryType = type === 'movie' ? 'vod' : type;
         return import('./provider-catalog-language').then(
-            (language) =>
-                language.providerRowsUnderBox(
+            (language) => {
+                const steps = language.providerRowsUnderBoxSteps(
                     this,
                     playlistId,
                     type,
@@ -528,7 +530,9 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
                         `${playlistId}-${categoryType}-categories`
                     ) ?? [],
                     hiddenToo
-                ),
+                );
+                return turn ? turn.run(steps) : allSteps(steps);
+            },
             () => rows
         );
     }
@@ -792,7 +796,8 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
                     playlistId,
                     type,
                     held,
-                    !excludeHidden
+                    !excludeHidden,
+                    turn
                 )
             );
         }
@@ -818,7 +823,8 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
                         playlistId,
                         type,
                         rows,
-                        !excludeHidden
+                        !excludeHidden,
+                        turn
                     ),
             })),
             searchTerm,
