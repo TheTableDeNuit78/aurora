@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
+index b1e200939..d361c91cb 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
+@@ -178,7 +178,6 @@ export class SearchResultsComponent implements AfterViewInit {
+      */
+     private readonly listsStillCome = computed(
+         () =>
+-            !this.runtime.supportsXtreamSqliteDataSource &&
+             !this.xtreamStore.isContentInitialized() &&
+             !this.xtreamStore.isContentBlocked()
+     );

@@ -1,158 +1,162 @@
-diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
-index 9c1aa8533..dffe10727 100644
---- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
-+++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
-@@ -569,55 +569,6 @@ export function withContent() {
-                 return hasCategories && hasContent;
-             };
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts
+index 7dd100c77..47fe3445f 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts
+@@ -228,8 +228,6 @@ class MockXtreamStore {
+     readonly isLoadingContent = signal(false);
+     readonly isLoadingCategories = signal(false);
+     readonly isImporting = signal(false);
+-    readonly isContentInitialized = signal(true);
+-    readonly isContentBlocked = signal(false);
+     readonly hiddenTitleKeys = signal(hiddenTitleKeysOf([]));
  
--            /**
--             * 5-TEL-PREMIERS-FILMS-2-A-7-S-F7: without a database, the lists
--             * this device keeps whole (the phone app's, 3.39). Films waited
--             * for the three of them, read side by side: 2.0 and 7.4 s to its
--             * posters on the two simulated phones, with as many titles as
--             * Hugo's account. The open page's own is read first, alone, while
--             * the provider answers. None on hand: nothing is read ahead.
--             */
--            const readListsOnHandAhead = async (
--                playlistId: string,
--                types: readonly ContentType[]
--            ): Promise<void> => {
--                const opened = types.map((type) =>
--                    hasCachedContentForType(playlistId, type).catch(() => false)
--                );
--                // The search is no type's page: its lists are only opened.
--                if (types.length !== 1) return;
--                const [type] = types;
--                const [onHand] = opened;
--                const content = onHand.then((has) =>
--                    has
--                        ? dataSource.getCachedContent(
--                              playlistId,
--                              toStreamType(type)
--                          )
--                        : []
--                );
--                const categories = onHand.then((has) =>
--                    has
--                        ? dataSource.getCachedCategories(
--                              playlistId,
--                              toCategoryType(type)
--                          )
--                        : []
--                );
--                // A failure nobody took is dropped, never unhandled.
--                content.catch(() => undefined);
--                categories.catch(() => undefined);
--                const prefetch = {
--                    playlistId,
--                    reads: new Map([[type, content]]),
--                    page: { type, categories },
--                    statuses: null,
--                };
--                warmContentPrefetch = prefetch;
--                if (!(await onHand) && warmContentPrefetch === prefetch)
--                    warmContentPrefetch = null;
--            };
+     setSearchTerm = jest.fn((term: string) => this.searchTerm.set(term));
+@@ -269,7 +267,6 @@ const RESULTS = [
+ describe('SearchResultsComponent on a phone held upright', () => {
+     const kept = Object.getOwnPropertyDescriptor(globalThis, 'matchMedia');
+     let phone = true;
+-    let database = true;
+     let fixture: ComponentFixture<SearchResultsComponent>;
+     let store: MockXtreamStore;
+ 
+@@ -301,7 +298,7 @@ describe('SearchResultsComponent on a phone held upright', () => {
+                 },
+                 {
+                     provide: RuntimeCapabilitiesService,
+-                    useValue: { supportsXtreamSqliteDataSource: database },
++                    useValue: { supportsXtreamSqliteDataSource: true },
+                 },
+                 {
+                     provide: SettingsStore,
+@@ -337,7 +334,6 @@ describe('SearchResultsComponent on a phone held upright', () => {
+ 
+     beforeEach(() => {
+         phone = true;
+-        database = true;
+         // Answers the phone's question only.
+         Object.defineProperty(globalThis, 'matchMedia', {
+             configurable: true,
+@@ -402,10 +398,7 @@ describe('SearchResultsComponent on a phone held upright', () => {
+ 
+     // 3R-ECRANS-IPTVNATOR (B6): the card that covered the search while the
+     // saved catalog was read is gone, the page must not answer too early.
+-    // DEFAUT-TELEPHONE-RECHERCHE-AUCUN-RESULTAT-TROP-TOT-F7: the phone has no
+-    // database, its lists are read again after each opening.
+     it('waits, never "no result", while the catalog it reads is loading', () => {
+-        database = false;
+         render();
+         const layout = fixture.debugElement.query(
+             By.directive(SearchLayoutStubComponent)
+@@ -428,22 +421,6 @@ describe('SearchResultsComponent on a phone held upright', () => {
+         // Two letters (idea 117): the start of the search, not a wait.
+         store.searchTerm.set('al');
+         expect(show([], true)).toEqual([false, false]);
 -
-             /**
-              * Whether a load nobody asked for is to wait (4.74): one list at
-              * least would come whole from the provider. Those on hand show at
-@@ -2078,11 +2029,10 @@ export function withContent() {
-                 ): Promise<void> {
-                     warmContentPrefetch = null;
-                     const ctx = getCredentialsFromStore();
--                    const types = usesSqlite
--                        ? getTypesReadAheadForScope(scope)
--                        : getTypesForCacheScope(scope);
-+                    const types = getTypesReadAheadForScope(scope);
-                     if (
-                         !ctx ||
-+                        !usesSqlite ||
-                         types.length === 0 ||
-                         store.isContentInitialized() ||
-                         store.activeImportSessionId() ||
-@@ -2091,10 +2041,6 @@ export function withContent() {
-                     ) {
-                         return;
-                     }
--                    if (!usesSqlite) {
--                        await readListsOnHandAhead(ctx.playlistId, types);
--                        return;
--                    }
-                     // Asked before the rows, answered with them: a catalog
-                     // that is not whole drops what was read.
-                     const statuses =
-diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts
-index 6837e95ea..ab31850ff 100644
---- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts
-+++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts
-@@ -782,13 +782,7 @@ describe('withContent warm start reads the saved catalogs together', () => {
-             expect(store.vodStreams()).toEqual(MOVIES);
-         });
+-        // The app opened again: the provider answers, then the categories,
+-        // then the lists. Nothing is known before the last of them.
+-        store.searchTerm.set('allen');
+-        store.isContentInitialized.set(false);
+-        expect(show([], false)).toEqual([true, true]);
+-        expect(show(RESULTS, false)).toEqual([false, false]);
+-        // A blocked account loads nothing more: no wait without an end.
+-        store.isContentBlocked.set(true);
+-        expect(show([], false)).toEqual([false, false]);
+-        store.isContentBlocked.set(false);
+-        store.isContentInitialized.set(true);
+-        store.isLoadingCategories.set(true);
+-        expect(show([], false)).toEqual([true, true]);
+-        store.isLoadingCategories.set(false);
+-        expect(show([], false)).toEqual([false, false]);
+     });
  
--        // The browser keeps none; the phone app keeps the provider's (3.39),
--        // and Films waited there for the three lists, read side by side
--        // (5-TEL-PREMIERS-FILMS-2-A-7-S-F7: 2.0 and 7.4 s to its posters).
--        it.each([
--            ['none on hand', false],
--            ['its own, before the others', true],
--        ])('without a database, the open page: %s', async (_what, onHand) => {
-+        it('reads nothing ahead where no database keeps the rows (the browser)', async () => {
-             TestBed.resetTestingModule();
-             TestBed.configureTestingModule({
-                 providers: [
-@@ -806,50 +800,10 @@ describe('withContent warm start reads the saved catalogs together', () => {
-                 ],
-             });
- 
--            dataSource.hasContent.mockResolvedValue(onHand);
--            const device = TestBed.inject(TestContentStore);
-+            await TestBed.inject(TestContentStore).prefetchWarmContent('vod');
- 
--            await device.prefetchWarmContent('vod');
--            // No other list is opened beside it.
--            expect(dataSource.hasContent.mock.calls).toEqual([
--                ['playlist-1', 'movie'],
--            ]);
--            expect(typesOf(dataSource.getCachedContent, 1)).toEqual(
--                onHand ? ['movie'] : []
--            );
--            // Nobody gave the status, and no list was asked of the provider.
--            await device.publishWarmContent();
--            expect(device.vodStreams()).toEqual(onHand ? MOVIES : []);
--            expect(device.vodCategories()).toEqual(onHand ? CATEGORIES : []);
--            expect(dataSource.getCategories).not.toHaveBeenCalled();
--            expect(dataSource.getContent).not.toHaveBeenCalled();
+     it('opens a channel of its line as its card does', () => {
+@@ -520,11 +497,5 @@ describe('SearchResultsComponent on a phone held upright', () => {
+         ]);
+         expect(host.querySelectorAll('mat-checkbox').length).toBe(4);
+         expect(host.querySelector('.search-pills')).toBeNull();
 -
--            liveGate.resolve(LIVE);
--            await device.initializeContent();
--            expect(typesOf(dataSource.getContent, 2)).toEqual(
--                onHand ? ['live', 'series'] : ['live', 'movie', 'series']
--            );
--            expect(device.vodStreams()).toEqual(MOVIES);
--            expect(device.serialStreams()).toEqual(SERIES);
--            expect(device.isContentInitialized()).toBe(true);
--
--            // The search is no type's page: its lists are only opened.
--            device.resetContent();
--            dataSource.hasContent.mockClear();
--            await device.prefetchWarmContent('search');
--            await device.publishWarmContent();
--            expect(typesOf(dataSource.hasContent, 1)).toEqual([
--                'live',
--                'movie',
--                'series',
--            ]);
--            expect(device.liveStreams()).toEqual([]);
--
--            // Not found ahead, a list found since is read, never shown empty.
--            dataSource.hasContent.mockResolvedValue(false);
--            await device.prefetchWarmContent('vod');
--            await device.hydrateCachedContent('vod');
--            expect(device.vodStreams()).toEqual(MOVIES);
-+            expect(dataSource.getCachedCategories).not.toHaveBeenCalled();
-+            expect(dataSource.getCachedContent).not.toHaveBeenCalled();
-         });
+-        // Its database answers without the lists: nothing to wait for.
+-        store.isContentInitialized.set(false);
+-        store.searchResults.set([]);
+-        fixture.detectChanges();
+-        expect(fixture.componentInstance.isWaitShown()).toBe(false);
+     });
+ });
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts
+index d51eb571e..cbcad8dd2 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts
+@@ -66,8 +66,6 @@ class MockXtreamStore {
+     readonly isLoadingContent = signal(false);
+     readonly isLoadingCategories = signal(false);
+     readonly isImporting = signal(false);
+-    readonly isContentInitialized = signal(true);
+-    readonly isContentBlocked = signal(false);
+     private readonly hidden = inject(XtreamHiddenTitlesService);
+     readonly hiddenTitleKeys = computed(() =>
+         hiddenTitleKeysOf(this.hidden.titles())
+@@ -652,20 +650,6 @@ describe('SearchResultsComponent in-portal search and catalog loading', () => {
+         TestBed.flushEffects();
  
-         it('reads nothing ahead while a restore is pending', async () => {
+         expect(searchedTerms(store)).toEqual(['matrix reloaded']);
+-
+-        // No database here, as on the phone: the provider asked first, then
+-        // the lists. The search runs again once they are all there, never
+-        // before (DEFAUT-TELEPHONE-RECHERCHE-AUCUN-RESULTAT-TROP-TOT-F7).
+-        store.isContentInitialized.set(false);
+-        TestBed.flushEffects();
+-        store.isLoadingContent.set(true);
+-        TestBed.flushEffects();
+-        store.isLoadingContent.set(false);
+-        TestBed.flushEffects();
+-        expect(searchedTerms(store)).toHaveLength(1);
+-        store.isContentInitialized.set(true);
+-        TestBed.flushEffects();
+-        expect(searchedTerms(store)).toHaveLength(2);
+     });
+ 
+     it('searches once when the catalog is already loaded', () => {
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
+index b1e200939..9db66da35 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
+@@ -170,26 +170,12 @@ export class SearchResultsComponent implements AfterViewInit {
+      */
+     readonly minNotFoundLength = 3;
+ 
+-    /**
+-     * Without a database (the phone), the search reads the lists held in
+-     * memory: until they are all there, what it did not find proves nothing.
+-     * True before the load says it loads: the provider is asked first. A
+-     * blocked account loads nothing more, and its page says why.
+-     */
+-    private readonly listsStillCome = computed(
+-        () =>
+-            !this.runtime.supportsXtreamSqliteDataSource &&
+-            !this.xtreamStore.isContentInitialized() &&
+-            !this.xtreamStore.isContentBlocked()
+-    );
+-
+     /** Nothing of the portal's catalog is loading or importing any more. */
+     private readonly isCatalogReady = computed(
+         () =>
+             !this.xtreamStore.isLoadingContent() &&
+             !this.xtreamStore.isLoadingCategories() &&
+-            !this.xtreamStore.isImporting() &&
+-            !this.listsStillCome()
++            !this.xtreamStore.isImporting()
+     );
+ 
+     /**
+@@ -385,10 +371,7 @@ export class SearchResultsComponent implements AfterViewInit {
+      */
+     private readonly waitsForCatalog = computed(
+         () =>
+-            // Its categories first: on the phone, they come with the lists.
+-            (this.xtreamStore.isLoadingContent() ||
+-                this.xtreamStore.isLoadingCategories() ||
+-                this.listsStillCome()) &&
++            this.xtreamStore.isLoadingContent() &&
+             this.searchTerm().length >= this.minNotFoundLength &&
+             this.shownSearchResults().length === 0
+     );

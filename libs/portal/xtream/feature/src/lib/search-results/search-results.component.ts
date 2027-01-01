@@ -170,12 +170,26 @@ export class SearchResultsComponent implements AfterViewInit {
      */
     readonly minNotFoundLength = 3;
 
+    /**
+     * Without a database (the phone), the search reads the lists held in
+     * memory: until they are all there, what it did not find proves nothing.
+     * True before the load says it loads: the provider is asked first. A
+     * blocked account loads nothing more, and its page says why.
+     */
+    private readonly listsStillCome = computed(
+        () =>
+            !this.runtime.supportsXtreamSqliteDataSource &&
+            !this.xtreamStore.isContentInitialized() &&
+            !this.xtreamStore.isContentBlocked()
+    );
+
     /** Nothing of the portal's catalog is loading or importing any more. */
     private readonly isCatalogReady = computed(
         () =>
             !this.xtreamStore.isLoadingContent() &&
             !this.xtreamStore.isLoadingCategories() &&
-            !this.xtreamStore.isImporting()
+            !this.xtreamStore.isImporting() &&
+            !this.listsStillCome()
     );
 
     /**
@@ -371,7 +385,10 @@ export class SearchResultsComponent implements AfterViewInit {
      */
     private readonly waitsForCatalog = computed(
         () =>
-            this.xtreamStore.isLoadingContent() &&
+            // Its categories first: on the phone, they come with the lists.
+            (this.xtreamStore.isLoadingContent() ||
+                this.xtreamStore.isLoadingCategories() ||
+                this.listsStillCome()) &&
             this.searchTerm().length >= this.minNotFoundLength &&
             this.shownSearchResults().length === 0
     );

@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
+index b1e200939..c704f47b5 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
+@@ -387,7 +387,6 @@ export class SearchResultsComponent implements AfterViewInit {
+         () =>
+             // Its categories first: on the phone, they come with the lists.
+             (this.xtreamStore.isLoadingContent() ||
+-                this.xtreamStore.isLoadingCategories() ||
+                 this.listsStillCome()) &&
+             this.searchTerm().length >= this.minNotFoundLength &&
+             this.shownSearchResults().length === 0

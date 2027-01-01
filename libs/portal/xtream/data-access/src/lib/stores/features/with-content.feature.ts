@@ -570,55 +570,6 @@ export function withContent() {
             };
 
             /**
-             * 5-TEL-PREMIERS-FILMS-2-A-7-S-F7: without a database, the lists
-             * this device keeps whole (the phone app's, 3.39). Films waited
-             * for the three of them, read side by side: 2.0 and 7.4 s to its
-             * posters on the two simulated phones, with as many titles as
-             * Hugo's account. The open page's own is read first, alone, while
-             * the provider answers. None on hand: nothing is read ahead.
-             */
-            const readListsOnHandAhead = async (
-                playlistId: string,
-                types: readonly ContentType[]
-            ): Promise<void> => {
-                const opened = types.map((type) =>
-                    hasCachedContentForType(playlistId, type).catch(() => false)
-                );
-                // The search is no type's page: its lists are only opened.
-                if (types.length !== 1) return;
-                const [type] = types;
-                const [onHand] = opened;
-                const content = onHand.then((has) =>
-                    has
-                        ? dataSource.getCachedContent(
-                              playlistId,
-                              toStreamType(type)
-                          )
-                        : []
-                );
-                const categories = onHand.then((has) =>
-                    has
-                        ? dataSource.getCachedCategories(
-                              playlistId,
-                              toCategoryType(type)
-                          )
-                        : []
-                );
-                // A failure nobody took is dropped, never unhandled.
-                content.catch(() => undefined);
-                categories.catch(() => undefined);
-                const prefetch = {
-                    playlistId,
-                    reads: new Map([[type, content]]),
-                    page: { type, categories },
-                    statuses: null,
-                };
-                warmContentPrefetch = prefetch;
-                if (!(await onHand) && warmContentPrefetch === prefetch)
-                    warmContentPrefetch = null;
-            };
-
-            /**
              * Whether a load nobody asked for is to wait (4.74): one list at
              * least would come whole from the provider. Those on hand show at
              * once, on any network.
@@ -2078,21 +2029,16 @@ export function withContent() {
                 ): Promise<void> {
                     warmContentPrefetch = null;
                     const ctx = getCredentialsFromStore();
-                    const types = usesSqlite
-                        ? getTypesReadAheadForScope(scope)
-                        : getTypesForCacheScope(scope);
+                    const types = getTypesReadAheadForScope(scope);
                     if (
                         !ctx ||
+                        !usesSqlite ||
                         types.length === 0 ||
                         store.isContentInitialized() ||
                         store.activeImportSessionId() ||
                         hasPendingRestoreOrReadFailure(ctx.playlistId) ||
                         hasCancelledPlaylistInitializationLock(ctx.playlistId)
                     ) {
-                        return;
-                    }
-                    if (!usesSqlite) {
-                        await readListsOnHandAhead(ctx.playlistId, types);
                         return;
                     }
                     // Asked before the rows, answered with them: a catalog

@@ -1,12 +1,12 @@
 {
- "source": "ef58bdb8657bae465a2099c1f6d656ce29677868",
+ "source": "8fbeaca178b2b26bd4e3f80342360e7bf007877c",
  "lots": [
   "commit",
-  "with-content.feature.warm-reads.spec.ts",
-  "with-content.feature.spec.ts",
-  "with-content.feature.import-phase.spec.ts",
-  "provider-catalog-kept.spec.ts",
-  "fausses-films.cjs"
+  "search-results-phone.spec.ts",
+  "search-results.component.spec.ts",
+  "search-results-slots.spec.ts",
+  "search-results.groups.spec.ts",
+  "fausses-recherche.cjs"
  ],
  "base": "157497b0a594adabcb510c476beb5c683beeccff",
  "copie": null,
@@ -14,48 +14,57 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.import-phase.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
+   "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.groups.spec.ts"
   ],
   "fausses": [
    {
-    "id": "films-1",
+    "id": "recherche-trop-tot-1",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts"
     ],
-    "tombe": "without a database, the open page: its own, before the others",
-    "dit": "comme avant : rien lu d’avance au téléphone"
+    "tombe": "waits, never \"no result\", while the catalog it reads is loading",
+    "dit": "les catégories qui se chargent ne sont plus attendues"
    },
    {
-    "id": "films-2",
+    "id": "recherche-trop-tot-2",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts"
     ],
-    "tombe": "without a database, the open page: its own, before the others",
-    "dit": "les trois listes ouvertes avec la page"
+    "tombe": "waits, never \"no result\", while the catalog it reads is loading",
+    "dit": "les listes pas encore lues ne sont plus attendues"
    },
    {
-    "id": "films-3",
+    "id": "recherche-trop-tot-3",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts"
     ],
-    "tombe": "without a database, the open page: its own, before the others",
-    "dit": "la recherche montre une liste"
+    "tombe": "waits, never \"no result\", while the catalog it reads is loading",
+    "dit": "un compte bloqué attend sans fin"
    },
    {
-    "id": "films-4",
+    "id": "recherche-trop-tot-4",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts"
     ],
-    "tombe": "without a database, the open page: its own, before the others",
-    "dit": "une liste absente reste retenue, vide"
+    "tombe": "keeps the PC as it is: no phone group, the one mixed grid of four cards, the boxes",
+    "dit": "le PC attend aussi"
+   },
+   {
+    "id": "recherche-trop-tot-5",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts"
+    ],
+    "tombe": "searches once when a new term and the loaded catalog arrive together",
+    "dit": "la recherche refaite avant les listes"
    }
   ],
   "formes": [
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
+   "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts"
   ]
  }
 }

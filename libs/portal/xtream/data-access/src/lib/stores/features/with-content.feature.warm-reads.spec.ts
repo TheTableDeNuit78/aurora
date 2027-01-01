@@ -782,13 +782,7 @@ describe('withContent warm start reads the saved catalogs together', () => {
             expect(store.vodStreams()).toEqual(MOVIES);
         });
 
-        // The browser keeps none; the phone app keeps the provider's (3.39),
-        // and Films waited there for the three lists, read side by side
-        // (5-TEL-PREMIERS-FILMS-2-A-7-S-F7: 2.0 and 7.4 s to its posters).
-        it.each([
-            ['none on hand', false],
-            ['its own, before the others', true],
-        ])('without a database, the open page: %s', async (_what, onHand) => {
+        it('reads nothing ahead where no database keeps the rows (the browser)', async () => {
             TestBed.resetTestingModule();
             TestBed.configureTestingModule({
                 providers: [
@@ -806,50 +800,10 @@ describe('withContent warm start reads the saved catalogs together', () => {
                 ],
             });
 
-            dataSource.hasContent.mockResolvedValue(onHand);
-            const device = TestBed.inject(TestContentStore);
+            await TestBed.inject(TestContentStore).prefetchWarmContent('vod');
 
-            await device.prefetchWarmContent('vod');
-            // No other list is opened beside it.
-            expect(dataSource.hasContent.mock.calls).toEqual([
-                ['playlist-1', 'movie'],
-            ]);
-            expect(typesOf(dataSource.getCachedContent, 1)).toEqual(
-                onHand ? ['movie'] : []
-            );
-            // Nobody gave the status, and no list was asked of the provider.
-            await device.publishWarmContent();
-            expect(device.vodStreams()).toEqual(onHand ? MOVIES : []);
-            expect(device.vodCategories()).toEqual(onHand ? CATEGORIES : []);
-            expect(dataSource.getCategories).not.toHaveBeenCalled();
-            expect(dataSource.getContent).not.toHaveBeenCalled();
-
-            liveGate.resolve(LIVE);
-            await device.initializeContent();
-            expect(typesOf(dataSource.getContent, 2)).toEqual(
-                onHand ? ['live', 'series'] : ['live', 'movie', 'series']
-            );
-            expect(device.vodStreams()).toEqual(MOVIES);
-            expect(device.serialStreams()).toEqual(SERIES);
-            expect(device.isContentInitialized()).toBe(true);
-
-            // The search is no type's page: its lists are only opened.
-            device.resetContent();
-            dataSource.hasContent.mockClear();
-            await device.prefetchWarmContent('search');
-            await device.publishWarmContent();
-            expect(typesOf(dataSource.hasContent, 1)).toEqual([
-                'live',
-                'movie',
-                'series',
-            ]);
-            expect(device.liveStreams()).toEqual([]);
-
-            // Not found ahead, a list found since is read, never shown empty.
-            dataSource.hasContent.mockResolvedValue(false);
-            await device.prefetchWarmContent('vod');
-            await device.hydrateCachedContent('vod');
-            expect(device.vodStreams()).toEqual(MOVIES);
+            expect(dataSource.getCachedCategories).not.toHaveBeenCalled();
+            expect(dataSource.getCachedContent).not.toHaveBeenCalled();
         });
 
         it('reads nothing ahead while a restore is pending', async () => {
