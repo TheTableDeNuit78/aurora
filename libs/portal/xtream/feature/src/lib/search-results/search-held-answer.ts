@@ -57,20 +57,26 @@ export interface HeldAnswer {
  * 5-RECHERCHE-TITRES-PARTIS-SUITE-LENTE-F1: the titles of this very question
  * are there and it only runs again (`completes`: the lists are read, or Back
  * from a sheet): they stay however long it takes, never a spinner for them.
+ *
+ * `lettersRestart` (5-TEL-TAPER-RECHERCHE-ATTENTE-F5): the lists in memory,
+ * where each letter stops the search before it. What lasts is then counted
+ * from the last letter; a spinner once shown stays until the answer.
  */
 export function injectHeldAnswer(
     store: SearchAnswerStore,
     waitsForCatalog: () => boolean,
-    completes: () => boolean
+    completes: () => boolean,
+    lettersRestart: boolean
 ): HeldAnswer {
     const late = signal(false);
     effect((onCleanup) => {
-        if (!store.isSearching() || completes()) return;
-        const timer = setTimeout(() => late.set(true), SEARCH_HOLD_MS);
-        onCleanup(() => {
-            clearTimeout(timer);
+        if (!store.isSearching() || completes()) {
             late.set(false);
-        });
+            return;
+        }
+        if (lettersRestart) store.searchTerm();
+        const timer = setTimeout(() => late.set(true), SEARCH_HOLD_MS);
+        onCleanup(() => clearTimeout(timer));
     });
 
     const holds = computed(

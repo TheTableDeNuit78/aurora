@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
+index a675dcd96..4c58c834a 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
+@@ -467,7 +467,7 @@ export class SearchResultsComponent implements AfterViewInit {
+      */
+     private readonly firstDrawn = () =>
+         this.phone() && !this.runtime.supportsXtreamSqliteDataSource
+-            ? FIRST_DRAWN_ON_PHONE
++            ? IN_PORTAL_RESULTS_CHUNK
+             : IN_PORTAL_RESULTS_CHUNK;
+ 
+     /** Back to the first ones at each question asked, never at its answers. */

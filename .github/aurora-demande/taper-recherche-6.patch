@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-drawn-results.ts b/libs/portal/xtream/feature/src/lib/search-results/search-drawn-results.ts
+index d06c910a3..0107e32b4 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-drawn-results.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-drawn-results.ts
+@@ -68,7 +68,7 @@ export function injectDrawnResults(
+     let back = router.currentNavigation?.()?.trigger === 'popstate';
+     const drawn = linkedSignal({
+         source: question,
+-        computation: (asked) => (back && down.get(asked)) || untracked(first),
++        computation: (asked) => (back && down.get(asked) && 0) || untracked(first),
+     });
+ 
+     // As many again, a task each: a touch goes in between. Never under the

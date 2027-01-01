@@ -1,0 +1,15 @@
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-drawn-results.ts b/libs/portal/xtream/feature/src/lib/search-results/search-drawn-results.ts
+index d06c910a3..2902575e2 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-drawn-results.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-drawn-results.ts
+@@ -164,8 +164,8 @@ export function injectPicturedTitles(
+     >({
+         source: () => ({ held: held(), titles: titles() }),
+         computation: (now, before) =>
+-            now.held && before
+-                ? before.value
++            now.held
++                ? (before?.value ?? new Set<number>())
+                 : new Set(now.titles.map(({ id }) => id)),
+     });
+ }

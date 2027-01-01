@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-held-answer.ts b/libs/portal/xtream/feature/src/lib/search-results/search-held-answer.ts
+index 4f16638ae..e18755146 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-held-answer.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-held-answer.ts
+@@ -74,7 +74,6 @@ export function injectHeldAnswer(
+             late.set(false);
+             return;
+         }
+-        if (lettersRestart) store.searchTerm();
+         const timer = setTimeout(() => late.set(true), SEARCH_HOLD_MS);
+         onCleanup(() => clearTimeout(timer));
+     });
