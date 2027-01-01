@@ -3,6 +3,7 @@ import {
     type AudioRelayFilmTracks,
     phoneApp,
     phoneFilmAddress,
+    type PhoneFilmSilence,
     phoneListsSounds,
 } from '@iptvnator/shared/interfaces';
 import { loadElement } from '../html-video-player/html-video-audio-relay-element';
@@ -12,6 +13,7 @@ import {
     wantedRelayTrack,
 } from '../html-video-player/html-video-wanted-sound';
 import type { PlayerTrack } from '../player-controls/player-controls.model';
+import { SILENT_SOON_S } from '../web-video-support/silent-stream';
 import type { WebVideoFilmSubtitles } from '../web-video-support/web-video-film-subtitles';
 import { setNativeVideoSource } from '../web-video-support/web-video-native-source.util';
 import type { FilmCounted } from './phone-films';
@@ -28,9 +30,37 @@ export interface PhoneFilmSoundsHost {
     readonly play: () => void;
     readonly changed: () => void;
     /** Of a film the page reads itself ({@link PhoneFilms.countsFirst}). */
-    readonly countsFirst: () => Promise<FilmCounted> | null;
+    readonly countsFirst: (
+        patience: number
+    ) => Promise<FilmCounted | PhoneFilmSilence> | null;
     /** To the player that lists them all; false: the page keeps the film. */
     readonly playElsewhere: () => boolean;
+    /** Another copy may follow a film that sends nothing: left sooner. */
+    readonly anotherVersion: () => boolean;
+    /** Nothing came of it for `seconds`, and the page let it go. */
+    readonly silent: (seconds: number) => void;
+}
+
+function isSilent(said: object | null | undefined): said is PhoneFilmSilence {
+    return !!said && 'silent' in said;
+}
+
+/** A film the app was asked about, and has not answered for yet. */
+interface FilmAsked {
+    readonly url: string;
+}
+
+/**
+ * The last one, whichever player asked: the app reads one film at a time, and
+ * holds the account's place for it meanwhile (FilmRelay.java).
+ */
+let asked: FilmAsked | null = null;
+
+/** Its connection is cut, and the account's place given back. */
+async function leaveFilm(url: string): Promise<void> {
+    await phoneApp()
+        ?.filmLeft?.(url)
+        .catch(() => undefined);
 }
 
 /**
@@ -48,6 +78,7 @@ export class PhoneFilmSounds {
     private listed: readonly AudioRelayAudioTrack[] = [];
     private playing = 0;
     private generation = 0;
+    private question: FilmAsked | null = null;
 
     constructor(private readonly host: PhoneFilmSoundsHost) {}
 
@@ -56,6 +87,23 @@ export class PhoneFilmSounds {
         this.generation += 1;
         this.listed = [];
         this.playing = 0;
+        const left = this.settle();
+        if (!left) return;
+        // DEFAUT-TELEPHONE-FILM-MUET-FERME-GARDE-PLACE-F8: its provider silent,
+        // the app held the place up to 30 s, and the channel opened next was
+        // one connection too many. The same film opened again at once, in this
+        // player or another, goes on with that very connection.
+        queueMicrotask(() => {
+            if (asked?.url !== left.url) void leaveFilm(left.url);
+        });
+    }
+
+    /** Nothing is waited for any more: answered, or let go. */
+    private settle(): FilmAsked | null {
+        const { question } = this;
+        if (asked === question) asked = null;
+        this.question = null;
+        return question;
     }
 
     /**
@@ -70,15 +118,15 @@ export class PhoneFilmSounds {
     ): void {
         this.reset();
         this.url = url;
-        const ask = phoneListsSounds(url, this.host.audioCodec())
-            ? phoneApp()?.filmTracks?.(url)
-            : null;
-        if (!ask) return this.openOnceCounted(load);
+        const ask = () =>
+            phoneListsSounds(url, this.host.audioCodec())
+                ? phoneApp()?.filmTracks?.(url, SILENT_SOON_S)
+                : null;
+        const first = ask();
+        if (!first) return this.openOnceCounted(load);
         // The film of before stops now, not once this one answers.
         loadElement(this.host.video());
-        const { generation } = this;
-        const start = (tracks: AudioRelayFilmTracks | null) => {
-            if (generation !== this.generation) return;
+        void this.onceHeard<AudioRelayFilmTracks>(first, ask, (tracks) => {
             this.listed = tracks?.audioTracks ?? [];
             this.playing = wantedRelayTrack(this.listed, this.host.wanted());
             load(this.address());
@@ -86,22 +134,54 @@ export class PhoneFilmSounds {
             // The page plays the film's own seconds, from its 0.
             if (read) subtitles.start(url, 0, read, '/film');
             this.host.changed();
-        };
-        ask.then(start, () => start(null));
+        });
     }
 
     /** The page reads it itself: with nothing to choose from, or untold. */
     private openOnceCounted(load: (address: string) => void): void {
-        const count = this.host.countsFirst();
-        if (!count) return load(this.address());
+        const ask = () => this.host.countsFirst(SILENT_SOON_S);
+        const first = ask();
+        if (!first) return load(this.address());
         // The film of before stops now, here too.
         loadElement(this.host.video());
-        const { generation } = this;
-        void count.then(({ more, address }) => {
-            if (generation !== this.generation) return;
-            if (more && this.host.playElsewhere()) return;
-            load(address ?? this.address());
+        void this.onceHeard<FilmCounted>(first, ask, (counted) => {
+            if (counted?.more && this.host.playElsewhere()) return;
+            load(counted?.address ?? this.address());
         });
+    }
+
+    /**
+     * BASCULE-AUTO-4, in the app: no `loadstart` yet, so nobody watches
+     * ({@link HtmlVideoOpeningWatch}), and the app waits 30 s for a provider
+     * that sends nothing. Another copy is asked for at each silence only: an
+     * episode's are looked for once it is slow. Without one, the same
+     * connection is waited for: a slow provider is never asked twice.
+     */
+    private async onceHeard<T extends AudioRelayFilmTracks | FilmCounted>(
+        first: Promise<T | PhoneFilmSilence | null>,
+        askAgain: () => Promise<T | PhoneFilmSilence | null> | null | undefined,
+        then: (said: T | null) => void
+    ): Promise<void> {
+        const { generation, url } = this;
+        const isOurs = () => generation === this.generation;
+        asked = { url };
+        this.question = asked;
+        let answer: typeof first | null | undefined = first;
+        for (;;) {
+            const said = await Promise.resolve(answer).catch(() => null);
+            if (!isOurs()) return;
+            if (!isSilent(said)) {
+                this.settle();
+                return then(said ?? null);
+            }
+            // Out of sight, nothing else opens in his pocket.
+            if (!document.hidden && this.host.anotherVersion()) break;
+            answer = askAgain();
+        }
+        this.settle();
+        // Its place first: the other copy may be the same account's.
+        await leaveFilm(url);
+        if (isOurs()) this.host.silent(SILENT_SOON_S);
     }
 
     /** The « Language » menu's lines; none for a single sound. */

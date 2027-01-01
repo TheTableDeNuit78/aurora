@@ -4,12 +4,18 @@ import java.io.ByteArrayInputStream;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InterruptedIOException;
 import java.io.SequenceInputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 /**
  * A film the page reads through the app, for what {@link FilmStart} writes in its start: the provider's own answer
@@ -47,8 +53,27 @@ public final class FilmRelay {
         }
     }
 
+    /** What {@link #within} says in the place of its answer: nothing came for as long as it was to wait. */
+    static final String SILENT = "{\"silent\":true}";
+
+    /** What is read of a film's start, on a thread of its own: a provider that says nothing can only be waited for. */
+    private static final class Reading extends FutureTask<String> {
+        final int turn;
+        final boolean counted;
+        final String url;
+        /** Its answer was given: asked again, the film is read anew. */
+        volatile boolean taken;
+
+        Reading(int turn, boolean counted, String url, Callable<String> reads) {
+            super(reads);
+            this.turn = turn;
+            this.counted = counted;
+            this.url = url;
+        }
+    }
+
     /** A film opened at its beginning, and what was read of it to know its tracks. */
-    private static final class Opened {
+    private final class Opened {
         final String url;
         final HttpURLConnection provider;
         final InputStream in;
@@ -69,6 +94,7 @@ public final class FilmRelay {
                 if (read == head.length) head = Arrays.copyOf(head, 2 * read);
                 int more = in.read(head, read, head.length - read);
                 if (more < 0) break;
+                heardAt = System.nanoTime();
                 read += more;
                 found = FilmStart.in(head, read, sound);
             }
@@ -85,6 +111,10 @@ public final class FilmRelay {
     private HttpURLConnection current;
     /** Its tracks were read, and the page is about to ask for it. */
     private Opened kept;
+    /** The last one asked by {@link #within}. */
+    private Reading reading;
+    /** When the provider last said something, or was last asked ({@link System#nanoTime}). */
+    private volatile long heardAt;
     private String changedUrl;
     private int changedSound;
     private FilmStart change = FilmStart.AS_IT_IS;
@@ -107,7 +137,10 @@ public final class FilmRelay {
      * @return null when the provider gives no film: asked for it, it says why.
      */
     public String tracks(String url, String userAgent) throws IOException {
-        int mine = begin();
+        return tracks(begin(), url, userAgent);
+    }
+
+    private String tracks(int mine, String url, String userAgent) throws IOException {
         HttpURLConnection provider = connect(mine, url, FROM_ITS_START, userAgent);
         try {
             if (!fromItsStart(provider)) {
@@ -135,7 +168,10 @@ public final class FilmRelay {
      * @return null when the provider gives no film.
      */
     public String languages(String url, String userAgent) throws IOException {
-        int mine = begin();
+        return languages(begin(), url, userAgent);
+    }
+
+    private String languages(int mine, String url, String userAgent) throws IOException {
         HttpURLConnection provider = connect(mine, url, FROM_ITS_START, userAgent);
         boolean kept = false;
         try {
@@ -154,6 +190,53 @@ public final class FilmRelay {
         } finally {
             if (!kept) provider.disconnect();
         }
+    }
+
+    /**
+     * {@link #languages} when {@code counted}, {@link #tracks} otherwise, for whoever may have better to do than wait for a
+     * provider that takes the question, then sends nothing: {@link #SILENT} once nothing came for {@code patienceMs}. Asked
+     * again, it waits on, on this very connection: a provider that is only slow is never asked twice. {@link #leave} gives
+     * that connection back.
+     */
+    public String within(int patienceMs, boolean counted, String url, String userAgent) throws IOException {
+        Reading reading = reading(counted, url, userAgent);
+        long asked = System.nanoTime();
+        while (true) {
+            long now = System.nanoTime();
+            long quietMs = TimeUnit.NANOSECONDS.toMillis(Math.min(now - asked, now - heardAt));
+            if (quietMs >= patienceMs && !reading.isDone()) return SILENT;
+            try {
+                String said = reading.get(patienceMs - quietMs, TimeUnit.MILLISECONDS);
+                reading.taken = true;
+                return said;
+            } catch (TimeoutException notYet) {
+                // Silent, unless something of it came meanwhile.
+            } catch (ExecutionException failed) {
+                reading.taken = true;
+                throw new IOException(failed.getCause());
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new InterruptedIOException();
+            }
+        }
+    }
+
+    private synchronized Reading reading(boolean counted, String url, String userAgent) {
+        Reading last = reading;
+        // Answered since it was said silent, its answer waits here for whoever asks again.
+        boolean goesOn = last != null && last.turn == turn && !last.taken;
+        if (goesOn && last.counted == counted && last.url.equals(url)) return last;
+        int mine = begin();
+        reading = new Reading(mine, counted, url, () -> counted ? languages(mine, url, userAgent) : tracks(mine, url, userAgent));
+        Thread reads = new Thread(reading, "film-start");
+        reads.setDaemon(true);
+        reads.start();
+        return reading;
+    }
+
+    /** The page leaves a film whose provider says nothing: the account's place goes at once, to what it opens next. */
+    public synchronized void leave(String url) {
+        if (reading != null && reading.turn == turn && reading.url.equals(url)) begin();
     }
 
     private static boolean fromItsStart(HttpURLConnection provider) throws IOException {
@@ -234,6 +317,7 @@ public final class FilmRelay {
     private synchronized void hold(int mine, HttpURLConnection connection) throws IOException {
         if (mine != turn) throw new IOException("Another place of a film was asked");
         current = connection;
+        heardAt = System.nanoTime();
     }
 
     private synchronized void keep(int mine, final Opened film) throws IOException {
@@ -271,7 +355,9 @@ public final class FilmRelay {
     }
 
     private HttpURLConnection connect(int mine, String url, String range, String userAgent) throws IOException {
-        return FilmConnection.open(url, range, userAgent, URL::openConnection, connection -> hold(mine, connection));
+        HttpURLConnection provider = FilmConnection.open(url, range, userAgent, URL::openConnection, connection -> hold(mine, connection));
+        heardAt = System.nanoTime();
+        return provider;
     }
 
     /** Kept for the last film only: the page may ask again for a piece of its start. */

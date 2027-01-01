@@ -1022,6 +1022,10 @@ async function checkLeft() {
     for (let tries = 0; tries < 50 && asked.at(-1) !== 'mute.mkv'; tries++)
         await wait(100);
     assert.equal(asked.at(-1), 'mute.mkv', 'the provider is not asked');
+    // The page leaves it after 12 s for another copy, never a slow one: it is told whether anything comes.
+    await wait(1500);
+    const mute = await hears((one) => one.state === 'opening', 'it opens');
+    assert.equal(mute.came, 0, 'nothing came, and the page is told otherwise');
     const silent = [...open].at(-1);
     const since = performance.now();
     await start('film.mkv');
@@ -1029,7 +1033,8 @@ async function checkLeft() {
     while (open.has(silent) && performance.now() - since < 3000) await wait(50);
     assert.ok(!open.has(silent), 'its connection is still open 3 s after');
     const gone = Math.round(performance.now() - since);
-    await hears(plays, 'the film after it');
+    const { came } = await hears(plays, 'the film after it');
+    assert.ok(came > 1000, `what comes is not told: ${came}`);
     return { gone };
 }
 
@@ -1310,7 +1315,8 @@ async function listen() {
         window.addEventListener('aurora:app', ({ detail }) => {
             if (detail.order !== 'engine') return;
             const heard = performance.now();
-            window.filmReports.push({ ...detail.args[0], heard });
+            const [said] = detail.args;
+            window.filmReports.push({ ...said, came: said.heard, heard });
         });
     });
 }

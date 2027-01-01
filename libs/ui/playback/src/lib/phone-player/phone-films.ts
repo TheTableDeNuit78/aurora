@@ -10,6 +10,7 @@ import {
     type Channel,
     isLocalFilmUrl,
     phoneApp,
+    type PhoneFilmSilence,
 } from '@iptvnator/shared/interfaces';
 import {
     announcedSoundIsDropped,
@@ -289,14 +290,17 @@ export class PhoneFilms {
     }
 
     /** Before the page loads it. Null: there is nothing to ask. */
-    countsFirst(): Promise<FilmCounted> | null {
+    countsFirst(
+        patience: number
+    ): Promise<FilmCounted | PhoneFilmSilence> | null {
         const url = this.reachable();
         if (url === null || this.host.isLive() || !isToCount(url)) return null;
-        const count = phoneApp()?.filmLanguages?.(url);
+        const count = phoneApp()?.filmLanguages?.(url, patience);
         if (!count) return null;
         return count.then(
             (found) => {
                 if (!found) return { more: false };
+                if ('silent' in found) return found;
                 const more = found.sounds > 1 || found.subtitles > 0;
                 if (!more) plain.add(url);
                 return { more, address: found.address };

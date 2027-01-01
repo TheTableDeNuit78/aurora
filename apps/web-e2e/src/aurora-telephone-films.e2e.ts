@@ -782,6 +782,16 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
             await expect(
                 page.locator('app-workspace-shell-context-sidebar')
             ).not.toHaveClass(/drawer-open/);
+            // La fenêtre n'a rien à faire défiler sous la boîte, qui ne le lui
+            // demande plus (dialog-size.ts).
+            await expect
+                .poll(() =>
+                    page.evaluate(
+                        () =>
+                            document.documentElement.scrollHeight - innerHeight
+                    )
+                )
+                .toBeLessThanOrEqual(0);
             // La barre du haut n'a plus de bouton vers la page.
             await expect(page.getByTestId('context-drawer-toggle')).toHaveCount(
                 0
@@ -802,10 +812,21 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
             );
 
             // Le Retour d'Android la ferme, et rien d'autre ; la barre du bas
-            // sert aussitôt : Séries, d'un toucher.
+            // sert aussitôt : Séries, d'un toucher. Le curseur était dans sa
+            // case de recherche : il n'en reste rien dans la page, sinon Chrome
+            // recalcule sa place à chaque image qui bouge (forgotten-caret.ts).
+            await dialogue.locator('input[type="search"]').focus();
             await demanderDeFermer(page);
             await expect(dialogue).toHaveCount(0);
             expect(page.url()).toBe(adresse);
+            // La page est « user-select: none » : une sélection peut s'y dire
+            // « None » et y être. Choisir un texte permis, elle se montre.
+            await page.addStyleTag({
+                content: 'html, body { user-select: text !important }',
+            });
+            await expect
+                .poll(() => page.evaluate(() => getSelection()?.type))
+                .toBe('None');
             await page.getByTestId('bottom-tab-series').tap();
             await expect(page).toHaveURL(/\/series/);
         });

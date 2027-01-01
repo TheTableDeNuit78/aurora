@@ -642,6 +642,52 @@ public class FilmRelayTest {
         }
     }
 
+    /** A provider may take the question, then send nothing: whoever asks is told so, and its one connection is waited for. */
+    public void testASilentProviderIsToldFromASlowOneAndNeverAskedTwice() throws Exception {
+        byte[] film = film(sound(""), empty(1024));
+        String silent = "{\"silent\":true}";
+        String counted = "{\"sounds\":1,\"subtitles\":0,\"kept\":true}";
+        for (String path : new String[] {"/mute", "/hesitates"}) {
+            try (Provider provider = new Provider(film)) {
+                FilmRelay relay = new FilmRelay(200);
+                String url = provider.at(path);
+                for (int turn = 0; turn < 3; turn++) assertEquals(path + " says nothing", silent, relay.within(300, true, url, AGENT));
+                // It speaks before it is asked for again: its answer waits for whoever asks.
+                CountDownLatch cut = provider.cut;
+                provider.speaks.countDown();
+                assertTrue(path + " is read, then let go", cut.await(5, TimeUnit.SECONDS));
+                assertEquals(path + " spoke at last", counted, relay.within(300, true, url, AGENT));
+                assertEquals(path + " was asked once", 1, provider.asked.get());
+            }
+            // Kept 60 s once it is read: only being left gives its place back.
+            try (Provider provider = new Provider(film)) {
+                FilmRelay relay = new FilmRelay(60_000);
+                String url = provider.at(path);
+                assertEquals(path + " says none of its sounds", silent, relay.within(300, false, url, AGENT));
+                relay.leave(provider.at("/film"));
+                assertEquals("another film is left: this one is still waited for", silent, relay.within(300, false, url, AGENT));
+                assertEquals("on the same connection", 1, provider.asked.get());
+                CountDownLatch cut = provider.cut;
+                relay.leave(url);
+                provider.speaks.countDown();
+                assertTrue(path + " is let go", cut.await(5, TimeUnit.SECONDS));
+                assertEquals("wanted again, it is asked anew", counted, relay.within(5_000, true, url, AGENT));
+                assertEquals("once more", 2, provider.asked.get());
+            }
+        }
+        try (Provider provider = new Provider(film)) {
+            FilmRelay relay = new FilmRelay();
+            String slow = provider.at("/slow");
+            long asked = System.nanoTime();
+            assertEquals("slow, never silent", counted, relay.within(1_000, true, slow, AGENT));
+            assertTrue("past its patience", System.nanoTime() - asked > TimeUnit.SECONDS.toNanos(1));
+            assertTrue("the page goes on with it", Arrays.equals(changed(film), read(relay.open(slow, 0, "bytes=0-", AGENT))));
+            assertEquals("on the same connection", 1, provider.asked.get());
+            assertEquals("its sounds", "{\"audioTracks\":[{\"index\":0,\"language\":\"eng\",\"title\":\"\"}]}", relay.within(5_000, false, provider.at("/moved"), AGENT));
+            assertEquals("refused", null, relay.within(5_000, true, provider.at("/refused"), AGENT));
+        }
+    }
+
     private static void assertThrows(String what, String url) {
         try {
             new FilmRelay().open(url, 0, null, AGENT);
@@ -664,6 +710,8 @@ public class FilmRelayTest {
         final AtomicInteger refusalsAfter = new AtomicInteger();
         /** Counted down when the endless film being sent is let go. */
         volatile CountDownLatch cut = new CountDownLatch(1);
+        /** Until then, « /mute » answers nothing, and « /hesitates » sends nothing after its headers. */
+        final CountDownLatch speaks = new CountDownLatch(1);
 
         private final CountDownLatch silent = new CountDownLatch(1);
 
@@ -708,12 +756,16 @@ public class FilmRelayTest {
                     out.write(text("sorry"));
                 }
             });
-            server.createContext("/endless", exchange -> {
+            for (String path : new String[] {"/endless", "/mute", "/hesitates"}) server.createContext(path, exchange -> {
                 CountDownLatch mine = new CountDownLatch(1);
                 cut = mine;
-                exchange.sendResponseHeaders(200, 0);
-                OutputStream out = exchange.getResponseBody();
+                asked.incrementAndGet();
+                if (path.equals("/mute")) silent(60_000);
                 try {
+                    exchange.sendResponseHeaders(200, 0);
+                    OutputStream out = exchange.getResponseBody();
+                    out.flush();
+                    if (path.equals("/hesitates")) silent(60_000);
                     out.write(film);
                     while (true) out.write(new byte[64 * 1024]);
                 } catch (IOException letGo) {
@@ -722,7 +774,29 @@ public class FilmRelayTest {
                     exchange.close();
                 }
             });
+            server.createContext("/slow", exchange -> {
+                asked.incrementAndGet();
+                exchange.sendResponseHeaders(200, 0);
+                try (OutputStream out = exchange.getResponseBody()) {
+                    // A second and a half, before its tracks are there.
+                    for (int at = 0; at < 60; at += 4) {
+                        out.write(film, at, 4);
+                        out.flush();
+                        silent(100);
+                    }
+                    out.write(film, 60, film.length - 60);
+                }
+            });
             server.start();
+        }
+
+        /** For so long, or until it is told to speak. */
+        private void silent(int milliseconds) throws IOException {
+            try {
+                speaks.await(milliseconds, TimeUnit.MILLISECONDS);
+            } catch (InterruptedException e) {
+                throw new IOException(e);
+            }
         }
 
         private void redirect(String from, String to) {

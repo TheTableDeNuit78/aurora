@@ -22,8 +22,9 @@ const browser = () =>
 
 /**
  * What is heavy and can wait does, never what he asks for himself. The phone
- * app's word (4.16): his « Mettre à jour en Wi-Fi seulement », abroad, data
- * saved. Anywhere else the browser's: a page that cannot tell counts as Wi-Fi.
+ * app's word (4.16): his « Mettre à jour et télécharger en Wi-Fi seulement »,
+ * abroad, data saved. Anywhere else the browser's: a page that cannot tell
+ * counts as Wi-Fi.
  */
 export function heavyWaits(): boolean {
     const network = phoneApp()?.network;
