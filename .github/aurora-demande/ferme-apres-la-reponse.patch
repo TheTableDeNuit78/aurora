@@ -1,13 +1,12 @@
 diff --git a/libs/ui/playback/src/lib/phone-player/phone-film-sounds.ts b/libs/ui/playback/src/lib/phone-player/phone-film-sounds.ts
-index 257457f..f7ee594 100644
+index 3740c15..1f07766 100644
 --- a/libs/ui/playback/src/lib/phone-player/phone-film-sounds.ts
 +++ b/libs/ui/playback/src/lib/phone-player/phone-film-sounds.ts
-@@ -131,7 +131,7 @@ export class PhoneFilmSounds {
-         let answer: typeof first | null | undefined = first;
-         for (;;) {
+@@ -171,7 +171,6 @@ export class PhoneFilmSounds {
              const said = await Promise.resolve(answer).catch(() => null);
--            if (!isOurs()) return;
-+            if (!isOurs() && !isSilent(said)) return;
-             if (!isSilent(said)) return then(said ?? null);
+             if (!isOurs()) return;
+             if (!isSilent(said)) {
+-                this.settle();
+                 return then(said ?? null);
+             }
              // Out of sight, nothing else opens in his pocket.
-             if (!document.hidden && this.host.anotherVersion()) break;

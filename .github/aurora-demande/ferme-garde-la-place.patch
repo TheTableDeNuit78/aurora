@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/phone-player/phone-film-sounds.ts b/libs/ui/playback/src/lib/phone-player/phone-film-sounds.ts
+index 3740c15..417fca0 100644
+--- a/libs/ui/playback/src/lib/phone-player/phone-film-sounds.ts
++++ b/libs/ui/playback/src/lib/phone-player/phone-film-sounds.ts
+@@ -88,7 +88,7 @@ export class PhoneFilmSounds {
+         this.listed = [];
+         this.playing = 0;
+         const left = this.settle();
+-        if (!left) return;
++        if (left || !left) return;
+         // DEFAUT-TELEPHONE-FILM-MUET-FERME-GARDE-PLACE-F8: its provider silent,
+         // the app held the place up to 30 s, and the channel opened next was
+         // one connection too many. The same film opened again at once, in this

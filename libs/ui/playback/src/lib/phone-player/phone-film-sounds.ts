@@ -45,6 +45,24 @@ function isSilent(said: object | null | undefined): said is PhoneFilmSilence {
     return !!said && 'silent' in said;
 }
 
+/** A film the app was asked about, and has not answered for yet. */
+interface FilmAsked {
+    readonly url: string;
+}
+
+/**
+ * The last one, whichever player asked: the app reads one film at a time, and
+ * holds the account's place for it meanwhile (FilmRelay.java).
+ */
+let asked: FilmAsked | null = null;
+
+/** Its connection is cut, and the account's place given back. */
+async function leaveFilm(url: string): Promise<void> {
+    await phoneApp()
+        ?.filmLeft?.(url)
+        .catch(() => undefined);
+}
+
 /**
  * The sounds of a film the phone app reads for the page (`phone.js`, `/film`):
  * Android gave it back, for a picture no decoder of the phone reads. The
@@ -60,6 +78,7 @@ export class PhoneFilmSounds {
     private listed: readonly AudioRelayAudioTrack[] = [];
     private playing = 0;
     private generation = 0;
+    private question: FilmAsked | null = null;
 
     constructor(private readonly host: PhoneFilmSoundsHost) {}
 
@@ -68,6 +87,23 @@ export class PhoneFilmSounds {
         this.generation += 1;
         this.listed = [];
         this.playing = 0;
+        const left = this.settle();
+        if (!left) return;
+        // DEFAUT-TELEPHONE-FILM-MUET-FERME-GARDE-PLACE-F8: its provider silent,
+        // the app held the place up to 30 s, and the channel opened next was
+        // one connection too many. The same film opened again at once, in this
+        // player or another, goes on with that very connection.
+        queueMicrotask(() => {
+            if (asked?.url !== left.url) void leaveFilm(left.url);
+        });
+    }
+
+    /** Nothing is waited for any more: answered, or let go. */
+    private settle(): FilmAsked | null {
+        const { question } = this;
+        if (asked === question) asked = null;
+        this.question = null;
+        return question;
     }
 
     /**
@@ -128,19 +164,23 @@ export class PhoneFilmSounds {
     ): Promise<void> {
         const { generation, url } = this;
         const isOurs = () => generation === this.generation;
+        asked = { url };
+        this.question = asked;
         let answer: typeof first | null | undefined = first;
         for (;;) {
             const said = await Promise.resolve(answer).catch(() => null);
             if (!isOurs()) return;
-            if (!isSilent(said)) return then(said ?? null);
+            if (!isSilent(said)) {
+                this.settle();
+                return then(said ?? null);
+            }
             // Out of sight, nothing else opens in his pocket.
             if (!document.hidden && this.host.anotherVersion()) break;
             answer = askAgain();
         }
+        this.settle();
         // Its place first: the other copy may be the same account's.
-        await phoneApp()
-            ?.filmLeft?.(url)
-            .catch(() => undefined);
+        await leaveFilm(url);
         if (isOurs()) this.host.silent(SILENT_SOON_S);
     }
 

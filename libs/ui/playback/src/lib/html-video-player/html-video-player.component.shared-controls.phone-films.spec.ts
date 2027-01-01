@@ -385,14 +385,43 @@ describe('HtmlVideoPlayerComponent shared controls phone films', () => {
                     }
                 });
 
-                it('says nothing of a film he left meanwhile', async () => {
+                // DEFAUT-TELEPHONE-FILM-MUET-FERME-GARDE-PLACE-F8: 30 s more.
+                it('gives its place back when he leaves it, and says nothing of it', async () => {
                     const { issues, play } = opens(() => true);
+                    // Opened again at once, it goes on with its connection.
+                    play(url, false);
+                    await answered();
+                    expect(ask).toHaveBeenCalledTimes(2);
+                    expect(filmLeft).not.toHaveBeenCalled();
+
                     const late = say;
                     play(`${film}.mp4`, false);
                     late({ silent: true });
                     await answered();
-                    expect(filmLeft).not.toHaveBeenCalled();
+                    expect(filmLeft.mock.calls).toEqual([[url]]);
                     expect(issues).toEqual([]);
+                });
+
+                it('gives its place back with its player, unless another goes on with it', async () => {
+                    const { fixture } = opens(() => true);
+                    fixture.destroy();
+                    const next = open(url, codec);
+                    await answered();
+                    expect(ask).toHaveBeenCalledTimes(2);
+                    expect(filmLeft).not.toHaveBeenCalled();
+
+                    next.fixture.destroy();
+                    await answered();
+                    expect(filmLeft.mock.calls).toEqual([[url]]);
+                });
+
+                it('keeps nothing to give back once its provider answered', async () => {
+                    const { fixture } = opens(() => true);
+                    say(null);
+                    await answered();
+                    fixture.destroy();
+                    await answered();
+                    expect(filmLeft).not.toHaveBeenCalled();
                 });
             }
         );
