@@ -1,180 +1,31 @@
 {
- "source": "0ed831d2ef919f0480ed43bf31057aee1394611e",
+ "source": "6c4253b0f8167e1d6ceac52d6d656df797a1dd55",
  "lots": [
   "commit",
-  "petits.json",
-  "mesure-e2e.json"
+  "telephone-passages.test.cjs",
+  "e2e.json"
  ],
- "base": "839ee5ca69e76a4a187641be86cff360f6e5c552",
+ "base": "efc4cf04c21fb6636e229e181d5cb90efac8917b",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-gestes-1-reduit-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f6-tel-champ-normal.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 1,
-   "images": [
-    "sonde-mesures.png"
-   ]
+   "images": []
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f3-gestes-1-reduit-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f6-tel-champ-reduit.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 2,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f3-gestes-1-reduit-3.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f3-gestes-1-reduit-4.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f3-gestes-1-reduit-5.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 5,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f3-gestes-1-reduit-6.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 6,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f3-gestes-1-normal-1.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 7,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f3-gestes-1-normal-2.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 8,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f3-gestes-1-normal-3.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 9,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f3-gestes-1-normal-4.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 10,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f3-gestes-1-normal-5.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 11,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f3-gestes-1-normal-6.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 12,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f3-programmes-reduit-1.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 13,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f3-programmes-reduit-2.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 14,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f3-programmes-reduit-3.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 15,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f3-programmes-reduit-4.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 16,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f3-programmes-reduit-5.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 17,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f3-programmes-reduit-6.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 18,
-   "images": [
-    "sonde-mesures.png"
-   ]
+   "images": [],
+   "machine": 2
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.bar-mark.spec.ts"
+   "tools/aurora-speed/telephone-passages.test.cjs"
   ],
   "fausses": [],
   "formes": []

@@ -58,6 +58,13 @@ test.describe('Aurora: « Catégories à afficher »', () => {
             // 738px read 738.00002.
             const surface = dialog.locator('.mat-mdc-dialog-surface');
             await expect(surface).toHaveCSS('transform', 'none');
+            // The window has nothing to scroll under it: the dialog no longer
+            // asks (dialog-size.ts).
+            expect(
+                await page.evaluate(
+                    () => document.documentElement.scrollHeight - innerHeight
+                )
+            ).toBeLessThanOrEqual(0);
 
             // The frame: the old `.modalBox` and `.modalHead`.
             await expect

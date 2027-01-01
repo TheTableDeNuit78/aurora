@@ -1,6 +1,7 @@
+import type { XtreamPhoneCategoryList } from '@iptvnator/portal/xtream/data-access';
 import type { XCategoryFromDb } from '@iptvnator/services';
 import { isForeignLanguageCategory } from '@iptvnator/shared/interfaces';
-import type { CategoryWithSelection } from './category-pc-list';
+import { pcCategoryRows, type CategoryWithSelection } from './category-pc-list';
 
 /**
  * The list as the page under the dialog last read it, and its categories on
@@ -49,6 +50,18 @@ export function categoryRows(
             selected: !category.hidden && (!foreign || shownByHand(category)),
         };
     });
+}
+
+/** A phone's list as the dialog checks it: its PC's, or the provider's raw one. */
+export function phoneCategoryRows(
+    { pc, all }: XtreamPhoneCategoryList,
+    playlistId: string,
+    type: XCategoryFromDb['type'],
+    frenchOnly: boolean
+): CategoryWithSelection[] {
+    return pc
+        ? pcCategoryRows(pc, playlistId, type, frenchOnly)
+        : categoryRows(all, frenchOnly, () => false);
 }
 
 /**

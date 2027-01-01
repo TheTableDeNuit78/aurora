@@ -782,6 +782,13 @@ test.describe('@telephone Films au téléphone tenu debout', () => {
             await expect(
                 page.locator('app-workspace-shell-context-sidebar')
             ).not.toHaveClass(/drawer-open/);
+            // La fenêtre n'a rien à faire défiler sous la boîte, qui ne le lui
+            // demande plus (dialog-size.ts).
+            expect(
+                await page.evaluate(
+                    () => document.documentElement.scrollHeight - innerHeight
+                )
+            ).toBeLessThanOrEqual(0);
             // La barre du haut n'a plus de bouton vers la page.
             await expect(page.getByTestId('context-drawer-toggle')).toHaveCount(
                 0
