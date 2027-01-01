@@ -97,7 +97,7 @@ async function dansLApp(page: Page) {
         localStorage.setItem('iptvnator:preferred-language', 'fr');
         // Son record, 24,7 Mo/s : sous la moitié, la carte le dit.
         localStorage.setItem('aurora-downloads-record', '25899827');
-        // Elle ne le dit qu'après dix points, un par seconde : dix fois plus vite.
+        // Elle ne le dit qu'après dix points, un par seconde : quarante fois plus vite.
         const chaque = window.setInterval.bind(window);
         window.setInterval = ((
             suite: TimerHandler,
@@ -106,7 +106,7 @@ async function dansLApp(page: Page) {
         ) =>
             chaque(
                 suite,
-                ms === 1000 ? 100 : ms,
+                ms === 1000 ? 25 : ms,
                 ...reste
             )) as typeof window.setInterval;
         const vraieHeure = Date.now;
@@ -159,6 +159,17 @@ async function dansLApp(page: Page) {
                     );
                     suivent.forEach((suit) => suit());
                     await new Promise((lue) => setTimeout(lue));
+                }
+            },
+            /** Des débits qui montent et descendent : une courbe à voir. */
+            varie: async () => {
+                for (const mega of [4, 9, 6, 12, 8]) {
+                    await (
+                        window as unknown as {
+                            recoit(octets: number): Promise<void>;
+                        }
+                    ).recoit(mega * 1024 ** 2);
+                    await new Promise((points) => setTimeout(points, 500));
                 }
             },
             heureRendue: () => {
@@ -298,6 +309,9 @@ async function carteDuDebit(page: Page) {
 async function carteTientAuTelephone(page: Page) {
     const avis = page.getByTestId('downloads-throughput-slow');
     await expect(avis).toBeVisible({ timeout: 15_000 });
+    await page.evaluate(() =>
+        (window as unknown as { varie(): Promise<void> }).varie()
+    );
     // 384 : son Galaxy A55 ; 360 : les plus étroits.
     for (const width of [384, 360]) {
         await page.setViewportSize({ width, height: 844 });

@@ -1,12 +1,16 @@
 {
- "source": "d27b0585716127a7a7dbcf788d734ffb5a59ff5e",
+ "source": "322743de15311f0a7f8ee5d6a0c6a5ff7a3fa2ef",
  "lots": [
   "commit",
+  "throughput-sparkline.spec.ts",
   "download-throughput-panel.component.spec.ts",
+  "download-speed-test.component.spec.ts",
+  "downloads.component.spec.ts",
+  "courbe-avant.json",
   "avant.json",
-  "e2e.json"
+  "e2e-courbe.json"
  ],
- "base": "d9459f96b128a8ad1858ac3be275796e46d14b91",
+ "base": "d27b0585716127a7a7dbcf788d734ffb5a59ff5e",
  "copie": null,
  "verts": [
   {
@@ -36,8 +40,8 @@
    "nom": "la carte du débit garde ses trois colonnes au téléphone : la courbe n’a plus de place",
    "lieu": {
     "fichier": "apps/web-e2e/src/downloads-availability.e2e.ts",
-    "de": 325,
-    "a": 330
+    "de": 339,
+    "a": 344
    }
   },
   {
@@ -50,16 +54,27 @@
    "nom": "l’avis du débit ne garde pas sa place : la file bouge quand il s’en va",
    "lieu": {
     "fichier": "apps/web-e2e/src/downloads-availability.e2e.ts",
-    "de": 337,
-    "a": 341
+    "de": 351,
+    "a": 355
    }
   }
  ],
  "petits": {
   "verts": [
-   "libs/portal/downloads/feature/src/lib/throughput/download-throughput-panel.component.spec.ts"
+   "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/throughput/download-speed-test.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/throughput/download-throughput-panel.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/throughput/throughput-sparkline.spec.ts"
   ],
   "fausses": [
+   {
+    "id": "courbe-plate-avant",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/throughput/throughput-sparkline.spec.ts"
+    ],
+    "tombe": "lays the line’s colours on its points: flat, its own box has no height and nothing was painted",
+    "dit": "les couleurs calées sur la boîte de la ligne : plate, le navigateur ne peint rien"
+   },
    {
     "id": "avis-debit-avant",
     "specs": [
@@ -71,10 +86,9 @@
   ],
   "formes": [
    "apps/web-e2e/src/downloads-availability.e2e.ts",
-   "libs/portal/downloads/feature/src/lib/throughput/download-speed-test.component.scss",
-   "libs/portal/downloads/feature/src/lib/throughput/download-throughput-panel.component.html",
-   "libs/portal/downloads/feature/src/lib/throughput/download-throughput-panel.component.scss",
-   "libs/portal/downloads/feature/src/lib/throughput/download-throughput-panel.component.spec.ts"
+   "libs/portal/downloads/feature/src/lib/throughput/throughput-sparkline.component.html",
+   "libs/portal/downloads/feature/src/lib/throughput/throughput-sparkline.spec.ts",
+   "libs/portal/downloads/feature/src/lib/throughput/throughput-sparkline.ts"
   ]
  }
 }
