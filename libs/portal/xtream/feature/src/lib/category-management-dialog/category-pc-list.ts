@@ -2,7 +2,7 @@ import type {
     XtreamPcCategory,
     XtreamPcCategoryChange,
 } from '@iptvnator/portal/xtream/data-access';
-import type { DatabaseService, XCategoryFromDb } from '@iptvnator/services';
+import type { XCategoryFromDb } from '@iptvnator/services';
 import {
     isForeignLanguageCategory,
     PC_CATALOG_FRENCH,
@@ -34,25 +34,6 @@ export function visibilityChange(
         ),
         show: categories.filter((c) => c.selected),
     };
-}
-
-/** Writes it in the PC's base: the ones to hide, then the ones to show. */
-export async function writeVisibility(
-    base: Pick<DatabaseService, 'updateCategoryVisibility'>,
-    categories: readonly CategoryWithSelection[]
-): Promise<void> {
-    const { hide, show } = visibilityChange(categories);
-    for (const [rows, hidden] of [
-        [hide, true],
-        [show, false],
-    ] as const) {
-        const ids = rows.map((c) => c.id);
-        if (
-            ids.length > 0 &&
-            !(await base.updateCategoryVisibility(ids, hidden, true))
-        )
-            throw new Error('Saving explicit category visibility failed.');
-    }
 }
 
 /**
