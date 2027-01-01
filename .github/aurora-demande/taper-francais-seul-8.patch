@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
+index c71aef3e1..0c41649cb 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
+@@ -130,7 +130,6 @@ export class SearchTurn {
+         for (;;) {
+             const step = steps.next();
+             if (step.done) return step.value;
+-            if (this.isOver()) await this.next();
+         }
+     }
+ }

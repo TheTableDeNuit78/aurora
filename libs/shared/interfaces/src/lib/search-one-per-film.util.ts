@@ -1,4 +1,5 @@
 import { filmCopyOf } from './film-copy.util';
+import { allSteps, ROWS_A_STEP, type Steps } from './steps.util';
 
 /**
  * Idea 118 (Hugo, 23 Dec 2026): a film the provider lists twice is one result
@@ -38,19 +39,34 @@ export type OnePerFilm<T> = (
     beside: readonly T[]
 ) => readonly T[];
 
+/** The same, a few rows at a step. */
+export type OnePerFilmSteps<T> = (
+    ...asked: Parameters<OnePerFilm<T>>
+) => Steps<readonly T[]>;
+
+/** `onePerFilmSteps`, all of them at once. */
+export function onePerFilm<T extends SearchedTitle>(
+    categoryOf: (row: T) => SearchedCategory | undefined,
+    his: ReadonlyMap<T, number>,
+    filmOf?: (row: T, categoryName: string | null) => string | null
+): OnePerFilm<T> {
+    const stepsOf = onePerFilmSteps(categoryOf, his, filmOf);
+    return (...asked) => allSteps(stepsOf(...asked));
+}
+
 /**
  * `categoryOf`: undefined for a row that never merges. `his`: his films among
  * the results, each with its place, the one that goes first the lowest.
  * `filmOf`: the film's key, or null for a row that is a copy of none.
  */
-export function onePerFilm<T extends SearchedTitle>(
+export function onePerFilmSteps<T extends SearchedTitle>(
     categoryOf: (row: T) => SearchedCategory | undefined,
     his: ReadonlyMap<T, number>,
     filmOf: (row: T, categoryName: string | null) => string | null = (
         { title },
         categoryName
     ) => filmCopyOf(title, categoryName)?.key ?? null
-): OnePerFilm<T> {
+): OnePerFilmSteps<T> {
     /** A row's stream, then its film: none for a row that never merges. */
     const names = new Map<T, readonly string[]>();
     const namesOf = (row: T): readonly string[] => {
@@ -73,7 +89,7 @@ export function onePerFilm<T extends SearchedTitle>(
         return known;
     };
 
-    return (rows, limit, beside) => {
+    return function* (rows, limit, beside) {
         const hisCopies = new Map<string, T>();
         for (const row of rows
             .filter((one) => his.has(one))
@@ -87,8 +103,10 @@ export function onePerFilm<T extends SearchedTitle>(
             for (const name of namesOf(row)) seen.add(name);
         }
         const kept: T[] = [];
+        let read = 0;
         for (const row of rows) {
             if (kept.length === limit) break;
+            if (++read % ROWS_A_STEP === 0) yield;
             const first = hisCopies.get(namesOf(row)[1]) ?? row;
             const both = [...namesOf(row), ...namesOf(first)];
             if (both.some((name) => seen.has(name))) continue;

@@ -1,0 +1,12 @@
+diff --git a/libs/shared/interfaces/src/lib/heard-french-copies.util.ts b/libs/shared/interfaces/src/lib/heard-french-copies.util.ts
+index f6488f291..a0f85f566 100644
+--- a/libs/shared/interfaces/src/lib/heard-french-copies.util.ts
++++ b/libs/shared/interfaces/src/lib/heard-french-copies.util.ts
+@@ -193,7 +193,6 @@ export function* heardFrenchCopiesSteps(
+         return known;
+     };
+     for (const row of rows) {
+-        if (++read % ROWS_A_STEP === 0) yield;
+         if (row.type !== 'movie' && row.type !== 'series') continue;
+         const category = categoryOf(row.categoryName);
+         if (!category.shown || !filedAsFrench(row.title, category.french))

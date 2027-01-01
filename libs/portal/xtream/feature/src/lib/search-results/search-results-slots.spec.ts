@@ -19,6 +19,7 @@ import {
 } from '@ngx-translate/core';
 import { of, Subject } from 'rxjs';
 import { SearchLayoutComponent } from '@iptvnator/portal/shared/ui';
+import { CATALOG_LIST_SEARCH } from '@iptvnator/portal/shared/util';
 import {
     type HiddenTitle,
     hiddenTitleKeysOf,
@@ -89,6 +90,7 @@ class MockXtreamStore {
     readonly isLoadingContent = signal(false);
     readonly isLoadingCategories = signal(false);
     readonly isImporting = signal(false);
+    readonly isContentInitialized = signal(true);
 
     setSearchTerm = jest.fn((term: string) => this.searchTerm.set(term));
     updateSearchFilter = jest.fn();
@@ -101,22 +103,32 @@ class MockXtreamStore {
 
 describe('SearchResultsComponent — where the layout puts each part', () => {
     let fixture: ComponentFixture<SearchResultsComponent>;
+    /** What is written in the field, ahead of the term searched. */
+    const field = signal(TERM);
 
     beforeEach(() => {
         navigate.mockReset();
         trigger = 'imperative';
+        field.set(TERM);
         tmdb.isEnabled.set(true);
         tmdb.findPeople.mockReset().mockResolvedValue([]);
         tmdb.askPersonAhead.mockReset();
         epgOffset.set(0);
     });
 
-    function render(foundBefore: string | null = null): HTMLElement {
+    function render(
+        foundBefore: string | null = null,
+        onPc = true
+    ): HTMLElement {
         const params = convertToParamMap({ q: TERM });
         TestBed.configureTestingModule({
             imports: [TranslateModule.forRoot(), MatIconTestingModule],
             providers: [
                 { provide: XtreamStore, useClass: MockXtreamStore },
+                {
+                    provide: CATALOG_LIST_SEARCH,
+                    useValue: { query: field, input: jest.fn() },
+                },
                 {
                     provide: Router,
                     useValue: {
@@ -139,7 +151,7 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
                 },
                 {
                     provide: RuntimeCapabilitiesService,
-                    useValue: { supportsXtreamSqliteDataSource: true },
+                    useValue: { supportsXtreamSqliteDataSource: onPc },
                 },
                 {
                     provide: SettingsStore,
@@ -213,6 +225,7 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
             const store = TestBed.inject(
                 XtreamStore
             ) as unknown as MockXtreamStore;
+            field.set(typed);
             store.searchTerm.set(typed);
             store.isSearching.set(typed.length >= 2);
             fixture.detectChanges();
@@ -341,6 +354,29 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
             expect(shown(page)).toBe('spinner for « amelie p »');
         });
 
+        // 5-TEL-TAPER-RECHERCHE-ATTENTE-F5: each letter stops the search
+        // before it there. Counted from the first one, the spinner would
+        // come in the middle of a name.
+        it('off the PC, waits from the last letter, and its spinner stays until the answer', () => {
+            const page = render(null, false);
+            type(page, 'ame');
+            answer(page, ['Amélie']);
+            for (const typed of ['amel', 'ameli']) {
+                type(page, typed);
+                jest.advanceTimersByTime(SEARCH_HOLD_MS - 1);
+                fixture.detectChanges();
+                expect(shown(page)).toBe('1 cards for « ame »');
+            }
+            jest.advanceTimersByTime(1);
+            fixture.detectChanges();
+            expect(shown(page)).toBe('spinner for « ameli »');
+            expect(type(page, 'amelie')).toBe('spinner for « amelie »');
+
+            // The next search holds again.
+            answer(page, ['Amélie']);
+            expect(type(page, 'amelie p')).toBe('1 cards for « amelie »');
+        });
+
         // Idea 116: « tu tapes « Jason Statham » : sa photo sort en haut des
         // résultats, et un clic ouvre sa fiche, avec ses films qui sont chez
         // toi ».
@@ -419,6 +455,46 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
                     name: 'Jason Statham',
                     photoUrl: 'https://image.tmdb.org/t/p/w185/jason.jpg',
                 });
+            });
+
+            // 5-TEL-TAPER-RECHERCHE-ATTENTE-F5: each letter is searched there
+            // too, and a thumb takes longer than that pause between two.
+            it('off the PC, asks for them once no letter follows', async () => {
+                const page = render(null, false);
+                await pause(page, 0);
+                tmdb.findPeople.mockClear().mockResolvedValue([STATHAM]);
+                for (const typed of ['j', 'jo', 'jon', 'jon h']) {
+                    type(page, typed);
+                    await pause(page, 299);
+                }
+                expect(tmdb.findPeople).not.toHaveBeenCalled();
+                await pause(page, 1);
+                await pause(page, 0);
+                expect(tmdb.findPeople.mock.calls).toEqual([['jon h']]);
+
+                // A word pasted is whole: the pause alone, as on the PC.
+                type(page, 'jason statham');
+                answer(page, []);
+                await pause(page, TYPING_PAUSE_MS - 1);
+                expect(tmdb.findPeople).toHaveBeenCalledTimes(1);
+                expect(await pause(page, 1)).toBe(
+                    `${HIM} + 0 cards for « jason statham »`
+                );
+                expect(tmdb.findPeople).toHaveBeenCalledTimes(2);
+
+                // A phone too slow is given the name once the typing pauses:
+                // it has waited enough then, and the name before is not asked.
+                field.set('jason statha');
+                fixture.detectChanges();
+                await pause(page, 299);
+                type(page, 'jason statha');
+                expect(tmdb.findPeople).toHaveBeenCalledTimes(2);
+                await pause(page, 1);
+                await pause(page, 0);
+                expect(tmdb.findPeople).toHaveBeenCalledTimes(3);
+                expect(tmdb.findPeople).toHaveBeenLastCalledWith(
+                    'jason statha'
+                );
             });
 
             it('keeps them from letter to letter, and lets them go with their name, without asking', async () => {

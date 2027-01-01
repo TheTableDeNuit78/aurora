@@ -95,7 +95,7 @@ export function keptListsReader(
                 }
             }
             for (const [term, rows] of found)
-                found.set(term, rankTwoLetters(rows, term));
+                found.set(term, await rankTwoLetters(rows, term));
             return found;
         },
         series: async (playlistId, ids) => {

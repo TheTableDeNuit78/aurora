@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
+index cd6f7605d..517f3a264 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts
+@@ -783,7 +783,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
+         const { rankTwoLetters, searchTitles, SearchTurn } =
+             await import('./pwa-title-search');
+         const turn = new SearchTurn(signal);
+-        const boxTurn = atOnce ? undefined : turn;
++        const boxTurn = turn;
+         await turn.start();
+         let found: XtreamCachedContentItem[] = [];
+         for (const type of types) {
