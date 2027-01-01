@@ -18,7 +18,7 @@ const TREES = join(workspaceRoot, 'dist/f5-telephone');
 const BUILT = join(workspaceRoot, 'dist/apps/web');
 const PLAYWRIGHT = join(workspaceRoot, 'node_modules/@playwright/test/cli.js');
 const PORT = 4387;
-const LAST_START_MS = 36 * 60_000;
+const LAST_START_MS = 22 * 60_000;
 
 function run(
     args: string[],
@@ -186,7 +186,14 @@ async function jouer(
         rate:
             code === 0
                 ? null
-                : `${nom} : code ${code} ; ${text.trim().slice(-900)}`,
+                : temps
+                      .filter((t) => t['erreur'])
+                      .map(
+                          (t) =>
+                              `${t['geste']} : ${t['erreur']} | ${nom} tour ${t['tour']} ; ${t['la'] ?? ''}`
+                      )
+                      .join('\n') ||
+                  `${nom} : code ${code} | ${text.trim().slice(-900)}`,
     };
 }
 
@@ -233,8 +240,8 @@ test.describe('Les gestes de tous les jours au téléphone', () => {
             const freins: string[] = [];
             let passages = 0;
             // Un frein de 4, comme les plafonds ; puis de 2, plus près de ce que les fiches disent de son A55 (P3).
-            dehors: for (const frein of ['4', '2'])
-                for (let n = 1; n <= 3; n++)
+            for (const frein of ['4', '2'])
+                for (let n = 1; n <= (frein === '4' ? 3 : 2); n++)
                     for (const mode of ['normal', 'reduit']) {
                         if (Date.now() - started > LAST_START_MS) break;
                         const lu = await jouer(`${frein}-${mode}-${n}`, {
@@ -246,13 +253,12 @@ test.describe('Les gestes de tous les jours au téléphone', () => {
                         freins.push(
                             `${frein} ${mode} ${n} : ${lu.frein} (${lu.boucle} ms, libre ${lu.libre})`
                         );
-                        if (lu.rate) {
-                            rates.push(lu.rate);
-                            break dehors;
-                        }
+                        if (lu.rate) rates.push(...lu.rate.split('\n'));
                         tous.push(
                             ...lu.temps
-                                .filter((t) => !t['erreur'])
+                                .filter(
+                                    (t) => typeof t['contenu'] === 'number'
+                                )
                                 .map((t) => ({ ...t, frein }))
                         );
                     }
@@ -289,7 +295,7 @@ test.describe('Les gestes de tous les jours au téléphone', () => {
                                 ).join(' ; ')}`
                             );
                         }
-                announce(`Quotidien frein ${frein}`, lignes.join('\n'), 4);
+                announce(`Quotidien frein ${frein}`, lignes.join('\n'), 3);
             }
             announce(
                 'Freins',
@@ -297,9 +303,25 @@ test.describe('Les gestes de tous les jours au téléphone', () => {
                 1
             );
         } finally {
+            // Le même raté une seule fois : combien, et où il était la première.
+            const sortes = new Map<string, string[]>();
+            for (const r of rates) {
+                const [quoi, ou = ''] = r.split(' | ');
+                sortes.set(quoi, [...(sortes.get(quoi) ?? []), ou]);
+            }
+            announce(
+                'Ratés',
+                [...sortes]
+                    .map(
+                        ([quoi, ou]) =>
+                            `${quoi} (${ou.length} fois) ; ${ou[0]}`
+                    )
+                    .join('\n') || 'aucun',
+                2
+            );
             announce(
                 'Machine quotidien',
-                `${Math.round((Date.now() - started) / 1000)} s en tout ; ratés : ${rates.join('\n').slice(0, 3000) || 'aucun'}`,
+                `${Math.round((Date.now() - started) / 1000)} s en tout ; ${rates.length} ratés`,
                 1
             );
             server?.closeAllConnections();

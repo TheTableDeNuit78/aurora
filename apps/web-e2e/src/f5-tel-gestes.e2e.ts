@@ -662,8 +662,10 @@ interface Quotidien {
     sur: string;
     vu: string;
     plein?: string;
-    /** Rien à toucher : ce texte est tapé dans `sur`. */
-    tape?: string;
+    /** Rien à toucher : un mot est tapé dans `sur` (un autre à chaque tour). */
+    tape?: true;
+    /** Pour s'y remettre après un raté, depuis l'Accueil : ce qu'on touche, dans l'ordre. */
+    depuis?: string[];
 }
 const GRILLE = 'app-grid-list:not(#live-channel-tiles) mat-card';
 const TUILES = 'app-grid-list#live-channel-tiles mat-card';
@@ -672,27 +674,61 @@ const TITRE =
 const RETOUR = T('workspace-header-back');
 const CHAMP = '#workspace-shell-search-input';
 
+const FILMS = T('bottom-tab-movies');
+const SERIES = T('bottom-tab-series');
+const ACCUEIL = T('bottom-tab-home');
+const LOUPE = T('workspace-search-loupe');
+
 const TOUR: Quotidien[] = [
-    { nom: 'onglet-films', sur: T('bottom-tab-movies'), vu: GRILLE },
-    { nom: 'fiche-film', sur: GRILLE, vu: 'app-content-hero', plein: TITRE },
-    { nom: 'fiche-film-retour', sur: RETOUR, vu: GRILLE },
+    { nom: 'onglet-films', sur: FILMS, vu: GRILLE },
+    {
+        nom: 'fiche-film',
+        sur: GRILLE,
+        vu: 'app-content-hero',
+        plein: TITRE,
+        depuis: [FILMS],
+    },
+    {
+        nom: 'fiche-film-retour',
+        sur: RETOUR,
+        vu: GRILLE,
+        depuis: [FILMS, GRILLE],
+    },
     { nom: 'onglet-direct', sur: T('bottom-tab-live'), vu: TUILES },
-    { nom: 'onglet-series', sur: T('bottom-tab-series'), vu: GRILLE },
-    { nom: 'fiche-serie', sur: GRILLE, vu: 'app-content-hero', plein: TITRE },
-    { nom: 'fiche-serie-retour', sur: RETOUR, vu: GRILLE },
-    { nom: 'onglet-accueil', sur: T('bottom-tab-home'), vu: '.rails-page' },
-    { nom: 'recherche-ouvrir', sur: T('workspace-search-loupe'), vu: CHAMP },
+    { nom: 'onglet-series', sur: SERIES, vu: GRILLE },
+    {
+        nom: 'fiche-serie',
+        sur: GRILLE,
+        vu: 'app-content-hero',
+        plein: TITRE,
+        depuis: [SERIES],
+    },
+    {
+        nom: 'fiche-serie-retour',
+        sur: RETOUR,
+        vu: GRILLE,
+        depuis: [SERIES, GRILLE],
+    },
+    {
+        nom: 'onglet-accueil',
+        sur: ACCUEIL,
+        vu: '.rails-page',
+        depuis: [SERIES],
+    },
+    { nom: 'recherche-ouvrir', sur: LOUPE, vu: CHAMP },
     {
         nom: 'recherche-taper',
         sur: CHAMP,
-        tape: 'orbit',
+        tape: true,
         vu: T('search-phone-count'),
         plein: 'app-search-results .results-grid app-content-card',
+        depuis: [LOUPE],
     },
     {
         nom: 'recherche-vers-accueil',
-        sur: T('bottom-tab-home'),
+        sur: ACCUEIL,
         vu: '.rails-page',
+        depuis: [LOUPE],
     },
 ];
 /** Une seule fois par page : le petit lecteur reste ensuite sur les pages. */
@@ -700,6 +736,7 @@ const CHAINE: Quotidien = {
     nom: 'chaine-ouvrir',
     sur: TUILES,
     vu: 'app-live-stream-layout .video-player',
+    depuis: [T('bottom-tab-live')],
 };
 
 interface Guet {
@@ -859,13 +896,47 @@ function guetDansLaPage(): void {
     };
 }
 
-async function unQuotidien(page: Page, e: Quotidien): Promise<Resultat> {
+/** Où en est la page quand un geste rate : son adresse, et les repères qu'on y voit. */
+async function ouEnEst(page: Page): Promise<string> {
+    return page
+        .evaluate(() => {
+            const vus = new Set<string>();
+            for (const e of document.querySelectorAll('[data-test-id]')) {
+                const r = e.getBoundingClientRect();
+                if (r.width && r.height && r.bottom > 0 && r.top < innerHeight)
+                    vus.add(String(e.getAttribute('data-test-id')));
+            }
+            const combien = (sel: string) =>
+                document.querySelectorAll(sel).length;
+            return `${location.pathname}${location.search} ; grilles ${combien('app-grid-list')}, cartes ${combien('app-grid-list mat-card')} ; ${[...vus].slice(0, 25).join(' ')}`;
+        })
+        .catch((x) => phrase(x));
+}
+
+/** Après un raté : l'Accueil, puis ce qui mène au geste suivant ; hors du temps. */
+async function remettre(page: Page, e: Quotidien): Promise<void> {
+    const accueil = page.locator(ACCUEIL);
+    if (!(await accueil.isVisible())) await page.goto('/');
+    await accueil.tap({ timeout: 20_000 });
+    await expect(page.locator('.rails-page')).toBeVisible({ timeout: 20_000 });
+    await pause(1500);
+    for (const sur of e.depuis ?? []) {
+        await page.locator(sur).first().tap({ timeout: 20_000 });
+        await pause(2500);
+    }
+}
+
+async function unQuotidien(
+    page: Page,
+    e: Quotidien,
+    mot: string
+): Promise<Resultat> {
     const guet = guetDe(page);
     const ou = e.tape ? null : await guet.ou(e.sur);
     if (!e.tape && !ou) return { erreur: `rien à toucher : ${e.sur}` };
     const refus = await guet.armer({ vu: e.vu, plein: e.plein });
     if (refus) return { erreur: refus };
-    if (e.tape) await guet.taper({ sur: e.sur, texte: e.tape });
+    if (e.tape) await guet.taper({ sur: e.sur, texte: mot });
     else if (ou) {
         const cdp = await liaison(page);
         await cdp.send('Input.dispatchTouchEvent', {
@@ -923,17 +994,43 @@ else
         await importFini(page);
         await page.locator(T('bottom-tab-home')).tap();
         await expect(page.locator('.rails-page')).toBeVisible();
+        // Un mot d'un vrai titre du compte, un autre à chaque tour : ce que Hugo taperait.
+        const films = (await (
+            await request.get(
+                `${MOCK_SERVER}/player_api.php?username=${COMPTE.username}&password=${COMPTE.password}&action=get_vod_streams`
+            )
+        ).json()) as Array<{ name: string }>;
+        const mots = [
+            ...new Set(
+                films
+                    .slice(-60)
+                    .flatMap((f) => f.name.match(/[A-Za-z]{5,}/g) ?? [])
+            ),
+        ].slice(0, TOURS);
+        expect(mots).toHaveLength(TOURS);
         // Le temps que l'app finisse ses avances.
         await pause(6000);
         await ralentir(page);
 
         const rates: string[] = [];
         const temps: Record<string, unknown>[] = [];
+        let perdu = false;
+        const debut = Date.now();
         const faire = async (e: Quotidien, tour: number) => {
-            const r = await unQuotidien(page, e).catch((x) => ({
-                erreur: phrase(x),
-            }));
-            temps.push({ ...r, geste: e.nom, tour, mode: MODE });
+            // Sept minutes de gestes au plus : le reste du passage tient dans sa limite.
+            if (Date.now() - debut > 420_000) return;
+            const r: Resultat = await (async () => {
+                if (perdu) await remettre(page, e);
+                return unQuotidien(page, e, mots[tour - 1]);
+            })().catch((x) => ({ erreur: phrase(x) }));
+            perdu = !!r.erreur;
+            temps.push({
+                ...r,
+                geste: e.nom,
+                tour,
+                mode: MODE,
+                ...(r.erreur ? { la: await ouEnEst(page) } : {}),
+            });
             if (r.erreur) {
                 rates.push(`${e.nom}, tour ${tour} : ${r.erreur}`);
                 await page
@@ -941,16 +1038,12 @@ else
                     .catch(() => undefined);
             }
             await pause(1200);
-            return !r.erreur;
         };
-        boucle: for (let tour = 1; tour <= TOURS; tour++)
-            for (const e of TOUR) if (!(await faire(e, tour))) break boucle;
-        if (!rates.length) {
-            await page.locator(T('bottom-tab-live')).tap();
-            await expect(page.locator(TUILES).first()).toBeVisible();
-            await pause(1500);
-            await faire(CHAINE, 1);
-        }
+        for (let tour = 1; tour <= TOURS; tour++)
+            for (const e of TOUR) await faire(e, tour);
+        // La chaîne part du Direct : on s'y met comme après un raté.
+        perdu = true;
+        await faire(CHAINE, 1);
         const boucle = await vitesse(page);
         await ralentir(page, 1);
         const libre = await vitesse(page);
