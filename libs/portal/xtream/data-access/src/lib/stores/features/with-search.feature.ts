@@ -26,9 +26,6 @@ import { SearchAhead } from './search-ahead';
 /** « Sans ce que tu as caché », as the search page keeps it. */
 export const SEARCH_EXCLUDE_HIDDEN_KEY = 'xtream-search-exclude-hidden';
 
-/** Under the time between two letters typed fast. */
-const DRAWN_BETWEEN_LETTERS_MS = 80;
-
 /**
  * Search filters configuration
  */
@@ -113,23 +110,13 @@ export function withSearch() {
             const dataSource = inject(XTREAM_DATA_SOURCE);
             const runtime = inject(RuntimeCapabilitiesService);
             let searchRequestVersion = 0;
-            /** The search of the lists in memory: the next one stops it. */
-            let latest = new AbortController();
-            const supersede = (): number => {
-                latest.abort();
-                latest = new AbortController();
-                return ++searchRequestVersion;
-            };
-            /** The last answer was drawn before a next letter could come. */
-            let drawnInTime = true;
             /**
              * The query the app's own database is answering, on the PC. It
              * runs its queries in line and never drops one: a letter every
              * 30 ms (Backspace held) against 60 to 80 ms a query on a large
              * catalog would leave the last term behind all the others. So one
              * is sent at a time, and of the terms typed meanwhile only the
-             * last is asked. The phone searches its lists in memory and stops
-             * at once: it never waits.
+             * last is asked. A server answers side by side: it never waits.
              */
             let databaseQuery: Promise<void> | null = null;
             const ask = (
@@ -139,16 +126,14 @@ export function withSearch() {
                 excludeHidden?: boolean,
                 nearly?: boolean
             ): Promise<XtreamContentItem[]> => {
-                const inDatabase = runtime.supportsXtreamSqliteDataSource;
                 const query = dataSource.searchContent(
                     playlistId,
                     term,
                     types,
                     excludeHidden,
-                    nearly,
-                    ...(inDatabase ? ([] as const) : ([latest.signal] as const))
+                    nearly
                 );
-                if (inDatabase) {
+                if (runtime.supportsXtreamSqliteDataSource) {
                     const free = (): void => {
                         if (databaseQuery === running) databaseQuery = null;
                     };
@@ -201,7 +186,7 @@ export function withSearch() {
                     // Access parent store's playlistId (from withPortal)
                     const storeAny = store as ParentSearchStoreLike;
                     const playlistId = storeAny.playlistId?.();
-                    const requestVersion = supersede();
+                    const requestVersion = ++searchRequestVersion;
 
                     if (!playlistId || !searchTerm.trim()) {
                         patchState(store, {
@@ -259,11 +244,11 @@ export function withSearch() {
 
                         return results;
                     } catch (error) {
-                        // Stopped by the next term, most often.
+                        logger.error('Error searching content', error);
+
                         if (requestVersion !== searchRequestVersion) {
                             return [];
                         }
-                        logger.error('Error searching content', error);
 
                         patchState(store, {
                             searchResults: [],
@@ -313,7 +298,7 @@ export function withSearch() {
                  * for the longer term no longer lands under the short one.
                  */
                 clearSearchResults(): void {
-                    supersede();
+                    searchRequestVersion++;
                     patchState(store, {
                         searchResults: [],
                         searchResultsTerm: '',
@@ -342,24 +327,6 @@ export function withSearch() {
                 },
 
                 /**
-                 * Each letter typed is searched at once: on the PC, always;
-                 * from the lists in memory, as long as the page draws an
-                 * answer in time. On a slow phone, they piled up, and the
-                 * last one came later than after the typing's pause
-                 * (5-TEL-TAPER-RECHERCHE-ATTENTE-F5).
-                 */
-                followsTyping(): boolean {
-                    return (
-                        runtime.supportsXtreamSqliteDataSource || drawnInTime
-                    );
-                },
-
-                /** What the page took to draw the last answer. */
-                noteAnswerDrawn(ms: number): void {
-                    drawnInTime = ms <= DRAWN_BETWEEN_LETTERS_MS;
-                },
-
-                /**
                  * Update a single filter
                  */
                 updateSearchFilter(
@@ -378,7 +345,7 @@ export function withSearch() {
                  * Clear search results
                  */
                 resetSearchResults(): void {
-                    supersede();
+                    searchRequestVersion++;
                     patchState(store, initialSearchState);
                 },
             };

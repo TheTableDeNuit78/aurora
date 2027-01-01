@@ -160,19 +160,6 @@ describe('ContentCardComponent', () => {
         );
     });
 
-    // 5-TEL-TAPER-RECHERCHE-ATTENTE-F5: a search typed letter by letter.
-    it('asks for no picture while its host holds it back, and draws no icon in its place', () => {
-        const drawn = () =>
-            fixture.nativeElement.querySelector('.poster, .poster-placeholder');
-        fixture.componentRef.setInput('pictureHeld', true);
-        fixture.detectChanges();
-        expect(drawn()).toBeNull();
-
-        fixture.componentRef.setInput('pictureHeld', false);
-        fixture.detectChanges();
-        expect(drawn().getAttribute('src')).toBe('blade-runner.jpg');
-    });
-
     it('gives a new poster URL a fresh chance after a failed one', () => {
         fixture.componentRef.setInput('posterUrl', 'broken.jpg');
         fixture.detectChanges();
