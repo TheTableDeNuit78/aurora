@@ -1,9 +1,9 @@
 {
- "source": "f05b0cb3aaf3ba18f693af66bc03547c7b473bf4",
+ "source": "0c0a665a3e76bf9acc968a32dd66ca998dc120fb",
  "lots": [
   "commit",
-  "search-results-phone.spec.ts",
-  "recherche.json"
+  "search-results-slots.spec.ts",
+  "etats.json"
  ],
  "base": "73270ba92c59b7f34df8fc0dae31bce21a42b698",
  "copie": null,
@@ -11,45 +11,21 @@
   {
    "e2e": "apps/web-e2e/src/aurora-telephone-gestes-vitesse.e2e.ts",
    "sorte": "web",
-   "telephone": false,
-   "machine": 1,
-   "captures": "apres",
-   "images": [
-    "tel-recherche-attend-1-apres.png",
-    "tel-recherche-attend-2-apres.png",
-    "tel-recherche-attend-3-apres.png"
-   ]
+   "telephone": false
   }
  ],
- "fausses": [
-  {
-   "id": "recherche-avant",
-   "e2e": "apps/web-e2e/src/aurora-telephone-gestes-vitesse.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 2,
-   "captures": "avant",
-   "images": [
-    "tel-recherche-attend-1-avant.png",
-    "tel-recherche-attend-2-avant.png",
-    "tel-recherche-attend-3-avant.png"
-   ],
-   "patch": "recherche-avant.patch",
-   "nom": "la Recherche dit « Aucun résultat » pendant que ses listes se relisent (l’image d’avant)",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-gestes-vitesse.e2e.ts",
-    "de": 818,
-    "a": 819
-   }
-  }
- ],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts"
+   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
   ],
   "fausses": [],
   "formes": [
-   "apps/web-e2e/src/aurora-telephone-gestes-vitesse.e2e.ts"
+   "apps/web-e2e/src/aurora-telephone-gestes-vitesse.e2e.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-parts.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts"
   ]
  }
 }

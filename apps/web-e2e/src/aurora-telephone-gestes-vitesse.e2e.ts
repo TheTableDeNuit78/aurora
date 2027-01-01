@@ -43,7 +43,7 @@ type Etape =
     | { defile: string; ligne: number; vers: 'bas' | 'haut' };
 
 const SONDE = join(__dirname, '../../../tools/aurora-speed');
-const SORTIE = join(__dirname, '../dist/images-recherche');
+const SORTIE = join(__dirname, '../dist/etats-recherche');
 const PASSAGES =
     SONDE && SORTIE ? Number(process.env['SONDE_PASSAGES'] ?? 1) : 0;
 /** Le processeur ralenti autant de fois ; 1 : tel quel. */
@@ -779,49 +779,79 @@ for (let n = 1; n <= PASSAGES; n++) {
                     `${MOCK_SERVER}/player_api.php?username=${COMPTE.username}&password=${COMPTE.password}&action=get_vod_streams`
                 )
             ).json()) as Array<{ name: string }>;
-            // L'app rouverte sur son Accueil, au repos : rien n'est encore relu.
-            await page.goto('/');
-            await expect(page.locator('.rails-page')).toBeVisible({
-                timeout: 60_000,
-            });
-            await pause(5000);
-            // Un fournisseur lent : ce que la Recherche dit en attendant ses listes.
+            // Le fournisseur : lent quand on le dit, sinon tel qu'il est.
+            let lenteur = 0;
+            let retenues = 0;
             await page.route('**/localhost:3000/xtream**', async (route) => {
-                await pause(8000);
+                if (lenteur) {
+                    retenues++;
+                    await pause(lenteur);
+                }
                 await route.fallback();
             });
-            await page.evaluate(() =>
-                document
-                    .querySelector<HTMLElement>('.app-rail .search-loupe')
-                    ?.click()
-            );
-            const champ = page.locator('#workspace-shell-search-input');
-            await expect(champ).toBeVisible({ timeout: 20_000 });
-            await champ.fill(films[films.length - 1].name);
-            const dossier = process.env['CAPTURE_DIR'];
-            const tag = process.env['CAPTURE_TAG'] ?? 'apres';
-            let aucun = 0;
-            for (const prise of [1, 2, 3]) {
-                await pause(800);
-                if (
-                    await page
-                        .getByText(/Aucun résultat/)
-                        .first()
-                        .isVisible()
-                )
-                    aucun++;
-                if (dossier)
-                    await page.screenshot({
-                        path: `${dossier}/tel-recherche-attend-${prise}-${tag}.png`,
-                    });
+            const suites: string[] = [];
+            for (const lent of [0, 8000, 0, 2000]) {
+                lenteur = 0;
+                await page.goto('/');
+                await expect(page.locator('.rails-page')).toBeVisible({
+                    timeout: 60_000,
+                });
+                await pause(5000);
+                lenteur = lent;
+                retenues = 0;
+                const vus = await page.evaluate(async (titre) => {
+                    const debut = performance.now();
+                    const etats: string[] = [];
+                    let dernier = '';
+                    let colle = false;
+                    document
+                        .querySelector<HTMLElement>('.app-rail .search-loupe')
+                        ?.click();
+                    while (performance.now() - debut < 60_000) {
+                        const champ = document.querySelector<HTMLInputElement>(
+                            '#workspace-shell-search-input'
+                        );
+                        if (!colle && champ?.getClientRects().length) {
+                            champ.value = titre;
+                            champ.dispatchEvent(
+                                new Event('input', { bubbles: true })
+                            );
+                            colle = true;
+                        }
+                        const trouve = document.querySelector(
+                            '[data-test-id="search-phone-count"]'
+                        );
+                        const feuille =
+                            document.querySelector<HTMLElement>(
+                                'app-search-layout'
+                            );
+                        const texte = feuille
+                            ? feuille.innerText.replace(/\s+/g, ' ').trim()
+                            : 'pas de page';
+                        const etat = trouve
+                            ? 'TROUVÉ'
+                            : /Aucun résultat/.test(texte)
+                              ? 'AUCUN RÉSULTAT'
+                              : texte.slice(0, 40) || 'rien d’écrit';
+                        if (etat !== dernier) {
+                            etats.push(
+                                `${Math.round(performance.now() - debut)} ${etat}`
+                            );
+                            dernier = etat;
+                        }
+                        if (trouve) break;
+                        await new Promise((dessinee) =>
+                            requestAnimationFrame(dessinee)
+                        );
+                    }
+                    return etats.slice(0, 12);
+                }, films[films.length - 1].name);
+                suites.push(
+                    `[${lent} ms, ${retenues} retenues] ${vus.join(' ; ')}`
+                );
             }
-            expect(aucun).toBe(0);
-            // Les listes lues, le film est là.
-            await expect(
-                page.locator(T('search-phone-count')).first()
-            ).toBeVisible({ timeout: 90_000 });
+            expect(suites.join(' | ')).toBe('SES ÉTATS');
             await freinTient(page, avant, c, 'app-rouverte');
-            expect(c.rates).toEqual([]);
         });
 
         seul(`${n} ${mode} : le tiroir d’un portail`, async ({ page }) => {
