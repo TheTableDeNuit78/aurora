@@ -1002,6 +1002,45 @@ describe('findFilmSources, in the phone app', () => {
             await search('film');
             expect(read).toBe(FILMS_COMPARED);
             expect(opened).not.toHaveBeenCalled();
+
+            // The next letter stops it at its next turn, while it reads the
+            // titles, then the whole answer: never taken for a rule that
+            // failed, every copy left in.
+            let clock = 0;
+            const now = jest
+                .spyOn(performance, 'now')
+                .mockImplementation(() => (clock += 5));
+            for (const key of ['title', 'xtream_id']) {
+                const letter = new AbortController();
+                const further = jest.fn(() => 'Film 100');
+                const typed = rows.map(({ name }, at) => ({
+                    type: 'movie',
+                    xtream_id: at + 1,
+                    category_id: '201',
+                    name,
+                    title: name,
+                }));
+                Object.defineProperty(typed[100], 'title', { get: further });
+                Object.defineProperty(typed[30], key, {
+                    get: () => {
+                        letter.abort();
+                        return 'Film 30';
+                    },
+                });
+                source.contentCache.set('pl-1-movie-content', typed);
+                await expect(
+                    source.searchContent(
+                        'pl-1',
+                        'film',
+                        ['movie'],
+                        false,
+                        false,
+                        letter.signal
+                    )
+                ).rejects.toMatchObject({ name: 'AbortError' });
+                expect(further).toHaveBeenCalledTimes(key === 'title' ? 0 : 1);
+            }
+            now.mockRestore();
         });
     });
 });

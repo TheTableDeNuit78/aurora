@@ -38,6 +38,8 @@ interface SearchedPage {
     /** Those results, channels included. */
     readonly found: Signal<readonly { readonly title: string }[]>;
     readonly filters: Signal<SearchFilters>;
+    /** Typed letter by letter, another may come (`injectTypedByLetter`). */
+    readonly typing: Signal<boolean>;
     /** The list is being read, further down than its top. */
     readonly isScrolled: () => boolean;
 }
@@ -125,6 +127,12 @@ export function injectSearchPeople(page: SearchedPage): SearchPeople {
     effect((onCleanup) => {
         const wanted = term();
         if (!wanted || !isTmdbReady()) return;
+        // Off the PC: a thumb takes longer than the pause between two
+        // letters. Once none follows, it has waited enough.
+        if (page.typing()) {
+            pause = 0;
+            return;
+        }
         let current = true;
         const timer = setTimeout(async () => {
             pause = SEARCH_PAUSE_MS;

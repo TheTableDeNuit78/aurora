@@ -1,6 +1,6 @@
 import {
     createSearchTitleMatcher,
-    rankedByShortTerm,
+    createShortTermRank,
     titleLanguageLabel,
 } from '@iptvnator/shared/interfaces';
 import {
@@ -39,6 +39,8 @@ interface FoldedList {
     readonly lines: (string | undefined)[];
     /** The rows folded for good, from the first on. */
     done: number;
+    /** Every row, in order, whose folded title holds this word. */
+    holding?: { readonly word: string; readonly rows: readonly number[] };
 }
 const foldedLists = new WeakMap<readonly TitledRow[], FoldedList>();
 
@@ -47,8 +49,11 @@ const INNER_JOINER_REGEXP = /[^\s]['’‘ʼ`´\-‐‑][^\s]/;
 const EACH_JOINER_REGEXP = /['’‘ʼ`´\-‐‑]/g;
 const BEYOND_ASCII_REGEXP = /[^ -~]/;
 const TITLES_AT_ONCE = 200;
-/** What a search waiting for its titles folds between two frames. */
-const SEARCH_SLICE_MS = 40;
+/**
+ * What a search works at once: a touch, the next letter go in between. Half an
+ * image: a finger lifted in a slice of 40 ms waited for all of it.
+ */
+const SEARCH_SLICE_MS = 8;
 /** A list folded at the latest this long after it was asked, busy or not. */
 const IDLE_TIMEOUT_MS = 1000;
 /** The scores of words found apart, not as the one phrase typed. */
@@ -61,8 +66,64 @@ const ANYWHERE_MIN_LENGTH = 3;
 export const titleOf = (row: TitledRow): string =>
     row.name || row.title || row.stream_display_name || '';
 
-export const nextTask = (): Promise<void> =>
-    new Promise((resolve) => setTimeout(resolve, 0));
+/**
+ * The next task, the image in its turn. The browser's own where it has them:
+ * from the fifth in a row on, a timer waits 4 ms. Not `scheduler.yield`: what
+ * follows it goes before the image.
+ */
+const nextTask = (): Promise<void> =>
+    new Promise((resolve) => {
+        const { scheduler } = globalThis as {
+            scheduler?: { postTask?: (run: () => void) => unknown };
+        };
+        if (scheduler?.postTask) scheduler.postTask(() => resolve());
+        else setTimeout(resolve, 0);
+    });
+
+/** A hidden page draws no image: the search waits no longer than this. */
+const IMAGE_AT_MOST_MS = 50;
+
+/** Once the image on its way is shown. */
+const afterImage = (): Promise<void> =>
+    new Promise((resolve) => {
+        const late = setTimeout(resolve, IMAGE_AT_MOST_MS);
+        requestAnimationFrame(() => {
+            clearTimeout(late);
+            setTimeout(resolve, 0);
+        });
+    });
+
+/**
+ * 5-TEL-TAPER-RECHERCHE-ATTENTE-F5: one search of the page, its lists one
+ * after the other, never longer than `SEARCH_SLICE_MS` at once. `signal`: the
+ * next letter is typed, this search stops at its next turn.
+ */
+export class SearchTurn {
+    private end = performance.now() + SEARCH_SLICE_MS;
+
+    constructor(readonly signal?: AbortSignal) {}
+
+    /**
+     * Before any title is read, when a letter may stop it: the image of the one
+     * just typed comes first, or it waits for the first slice.
+     */
+    async start(): Promise<void> {
+        if (!this.signal) return;
+        await afterImage();
+        this.signal.throwIfAborted();
+        this.end = performance.now() + SEARCH_SLICE_MS;
+    }
+
+    isOver(): boolean {
+        return performance.now() >= this.end;
+    }
+
+    async next(): Promise<void> {
+        await nextTask();
+        this.signal?.throwIfAborted();
+        this.end = performance.now() + SEARCH_SLICE_MS;
+    }
+}
 
 function foldTitle(title: string): string {
     const text = normalizeSearchMatchText(title);
@@ -179,7 +240,8 @@ function mayHold(title: string, word: string, bare: string): boolean {
  */
 async function linesHolding(
     words: readonly string[],
-    rows: readonly TitledRow[]
+    rows: readonly TitledRow[],
+    turn: SearchTurn
 ): Promise<readonly (string | undefined)[]> {
     const { lines, done } = foldedListOf(rows);
     if (!requestIdle() || done === rows.length) return foldList(rows);
@@ -187,12 +249,8 @@ async function linesHolding(
         word,
         bare: word.replace(EACH_JOINER_REGEXP, ''),
     }));
-    let sliceEnd = performance.now() + SEARCH_SLICE_MS;
     for (let at = 0; at < rows.length; at += 1) {
-        if (at % TITLES_AT_ONCE === 0 && performance.now() >= sliceEnd) {
-            await nextTask();
-            sliceEnd = performance.now() + SEARCH_SLICE_MS;
-        }
+        if (at % TITLES_AT_ONCE === 0 && turn.isOver()) await turn.next();
         if (lines[at] !== undefined) continue;
         const title = titleOf(rows[at]);
         if (sought.some(({ word, bare }) => mayHold(title, word, bare))) {
@@ -205,6 +263,7 @@ async function linesHolding(
 /** The term in one of its two forms, and what a title must hold to be judged. */
 interface TypedForm {
     readonly text: string;
+    readonly words: readonly string[];
     readonly longestWord: string;
     /**
      * One letter starts a word of almost every title (« A&E » found 22,182 of
@@ -231,7 +290,7 @@ function typedForm(text: string): TypedForm {
             new RegExp(`(?:^|\\s)${word}${stillTyped ? '' : '(?:\\s|$)'}`)
         );
     });
-    return { text, longestWord, loneLetters };
+    return { text, words, longestWord, loneLetters };
 }
 
 const holdsLoneLetters = (line: string, form: TypedForm): boolean =>
@@ -280,27 +339,68 @@ function gluedNameOf(title: string): string | null {
 /**
  * Idea 117 (« M6 »), over what every list found: two letters are the start of
  * a name, the whole word first. The rows as they are for a longer term.
+ * In slices, as the search: two letters find thousands of titles.
  */
-export const rankTwoLetters = <T extends TitledRow>(
+export async function rankTwoLetters<T extends TitledRow>(
     rows: T[],
-    term: string
-): T[] => rankedByShortTerm(rows, term, titleOf);
+    term: string,
+    turn = new SearchTurn()
+): Promise<T[]> {
+    const rankOf = createShortTermRank(term);
+    if (!rankOf) return rows;
+    const ranked: [T[], T[]] = [[], []];
+    for (let at = 0; at < rows.length; at += 1) {
+        if (at % TITLES_AT_ONCE === 0 && turn.isOver()) await turn.next();
+        const rank = rankOf(titleOf(rows[at]));
+        if (rank !== null) ranked[rank].push(rows[at]);
+    }
+    return ranked[0].concat(ranked[1]);
+}
+
+/**
+ * The rows that may hold what is typed, when the last word searched in this
+ * list says it: a title without « ince » has no « incep ». Every title found
+ * holds each word of one of the two forms.
+ */
+function rowsHolding(
+    { holding }: FoldedList,
+    forms: readonly TypedForm[]
+): readonly number[] | undefined {
+    return holding &&
+        forms.every(({ words }) =>
+            words.some((word) => word.includes(holding.word))
+        )
+        ? holding.rows
+        : undefined;
+}
 
 /** The rows the term finds, the best first, the list's order among equals. */
 export async function searchTitles<T extends TitledRow>(
     rows: readonly T[],
-    term: string
+    term: string,
+    turn = new SearchTurn()
 ): Promise<T[]> {
     const typed = typedForm(normalizeSearchMatchText(term));
     if (!typed.text) return [];
     const typedGlued = typedForm(normalizeGluedSearchText(term));
     const holdsAsTyped = createSearchTitleMatcher(term);
-    const folded = await linesHolding(
-        typed.longestWord === typedGlued.longestWord
-            ? [typed.longestWord]
-            : [typed.longestWord, typedGlued.longestWord],
-        rows
-    );
+    const list = foldedListOf(rows);
+    const word = typed.longestWord;
+    const isOneWord = word === typedGlued.longestWord;
+    // Those rows are folded: what they hold was read there.
+    const held = rowsHolding(list, [typed, typedGlued]);
+    const folded = held
+        ? list.lines
+        : await linesHolding(
+              isOneWord ? [word] : [word, typedGlued.longestWord],
+              rows,
+              turn
+          );
+    // Kept for the next letter: all the rows that hold this word.
+    const holders =
+        isOneWord && (!held || word.includes(list.holding?.word ?? ''))
+            ? ([] as number[])
+            : null;
 
     const scoreOf = (line: string, row: T): number | null => {
         const [text, glued = text] = line.split('\n');
@@ -320,12 +420,14 @@ export async function searchTitles<T extends TitledRow>(
     };
 
     const found = new Map<number, T[]>();
-    for (let at = 0; at < rows.length; at++) {
+    const count = held?.length ?? rows.length;
+    for (let next = 0; next < count; next += 1) {
+        if (next % TITLES_AT_ONCE === 0 && turn.isOver()) await turn.next();
+        const at = held ? held[next] : next;
         const line = folded[at];
-        if (
-            line === undefined ||
-            (!isCandidate(line, typed) && !isCandidate(line, typedGlued))
-        ) {
+        if (line === undefined) continue;
+        if (holders && line.includes(word)) holders.push(at);
+        if (!isCandidate(line, typed) && !isCandidate(line, typedGlued)) {
             continue;
         }
         const score = scoreOf(line, rows[at]);
@@ -334,6 +436,7 @@ export async function searchTitles<T extends TitledRow>(
         if (equals) equals.push(rows[at]);
         else found.set(score, [rows[at]]);
     }
+    if (holders) list.holding = { word, rows: holders };
     return [...found.keys()]
         .sort((a, b) => a - b)
         .reduce<T[]>((all, score) => all.concat(found.get(score) ?? []), []);

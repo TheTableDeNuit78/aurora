@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
+index 4daf768d4..9de87416a 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
+@@ -53,7 +53,7 @@ const TITLES_AT_ONCE = 200;
+  * What a search works at once: a touch, the next letter go in between. Half an
+  * image: a finger lifted in a slice of 40 ms waited for all of it.
+  */
+-const SEARCH_SLICE_MS = 8;
++const SEARCH_SLICE_MS = 40;
+ /** A list folded at the latest this long after it was asked, busy or not. */
+ const IDLE_TIMEOUT_MS = 1000;
+ /** The scores of words found apart, not as the one phrase typed. */

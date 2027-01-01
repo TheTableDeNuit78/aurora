@@ -1689,11 +1689,14 @@ async function checkLines() {
 async function enlarge() {
     const expand = page.locator('[data-testid="mini-expand"]');
     const soon = { timeout: 2000 };
+    // Between its buttons: back by themselves meanwhile, « Pause » is in its middle.
+    const { box } = await player();
+    const bare = { ...soon, position: { x: box.w / 2, y: box.h / 4 } };
     let gone;
     for (let time = 0; time < 5; time++) {
         try {
             if (!(await expand.count()))
-                await page.locator('app-inline-player-mini').click(soon);
+                await page.locator('app-inline-player-mini').click(bare);
             return await expand.evaluate((one) => one.click(), null, soon);
         } catch (error) {
             gone = error;
@@ -1782,8 +1785,11 @@ async function heldWide() {
     }
 }
 
-const checkMini = () =>
-    inMini(async (box) => {
+const checkMini = async () => {
+    // Where the app puts it the first time, at the right. Dragged by this test before the phone died, it came back at the
+    // left: nothing of the screen is beside it there, and the film was read in its place.
+    await page.evaluate(() => localStorage.removeItem('aurora:mini-lecteur'));
+    return inMini(async (box) => {
         const name = '98 le film d’Android dans le petit lecteur.png';
         const seen = await pictureIn(name);
         // At rest, nothing but the picture: the keyboard comes and goes, and a part of the screen is bare.
@@ -1794,6 +1800,7 @@ const checkMini = () =>
         const held = await heldWide();
         return { width: Math.round(box.w), seen, bare, held };
     });
+};
 
 const DRAGGED = '/sdcard/aurora-dragged.mp4';
 /** Dots of black: filmed, the edge of a picture melts over one or two. */
@@ -1805,14 +1812,19 @@ const FILMED_SECONDS = 60;
 /** Longer than the player waits, let go, before it is at rest (FilmPlayer.SETTLE_MS). */
 const AT_REST_MS = 3000;
 
-/** From one side of the screen to the other, fast: some ten dots between two pictures. */
+/**
+ * To the side of the screen farthest from it, fast: some ten dots between two pictures. Never to its mirror place: a
+ * slide cut on its way brings it nearer to the middle each time, and there a slide goes nowhere.
+ */
 async function dragMini() {
     const { box } = await player();
     const across = await page.evaluate(() => innerWidth);
     const middle = box.x + box.w / 2;
     // Between its buttons, were they there.
     const from = await onScreen({ ...box, x: middle, y: box.y + box.h / 4 });
-    const to = await onScreen({ ...box, x: across - middle });
+    const half = box.w / 2;
+    const end = middle < across / 2 ? across - half : half;
+    const to = await onScreen({ ...box, x: end });
     const path = [from.x, from.y, to.x, from.y, 700].map(String);
     await adb('shell', 'input', 'swipe', ...path);
     await wait(300);
@@ -1891,7 +1903,12 @@ const checkDragged = () =>
         await adb('pull', DRAGGED, movie);
         await adb('shell', 'rm', DRAGGED);
         const middle = await onScreen({ x, y: y + h / 2, w, h });
-        const rows = await rowsOf(movie, middle.y - (middle.y % 2));
+        const filmed = await rowsOf(movie, middle.y - (middle.y % 2));
+        // A slow phone draws the pink once it films: the dark page before it is not black beside the picture. Pink at
+        // an edge of the screen is the page's own: the film has a band of it too.
+        const first = filmed.findIndex((row) => /^p|p$/.test(row));
+        assert.ok(first >= 0, 'its page was never in pink');
+        const rows = filmed.slice(first);
         const black = rows.map((row) =>
             Math.max(
                 /^p*(b*)/.exec(row)[1].length,
@@ -1901,7 +1918,7 @@ const checkDragged = () =>
         const worst = Math.max(...black);
         await run(ffmpeg, [
             ...[...quiet, '-i', movie, '-vsync', '0', '-frames:v', '1', '-vf'],
-            `select=eq(n\\,${black.indexOf(worst)})`,
+            `select=eq(n\\,${first + black.indexOf(worst)})`,
             join(
                 process.env.SHOTS ?? folder,
                 '98 bis le petit lecteur glissé.png'
@@ -2220,6 +2237,9 @@ async function checkEarlier() {
  */
 async function checkKept() {
     saysLength = true;
+    // Cut short before its end, it left its programme on the phone: an older one, found in place of this one.
+    for (const { id: kept, contentType } of await keeps('downloadsGetList'))
+        if (contentType === 'catchup') await keeps('downloadsRemove', kept);
     await hears(plays, 'the channel, before its download');
     await openEarlier();
     calls.length = 0;

@@ -12,7 +12,13 @@ import {
 } from '../services/xtream-api.service';
 import { keptListsReader } from './provider-kept-view';
 import type { XtreamCachedContentItem } from './pwa-cached-content';
-import { followTitles, prepareTitles, searchTitles } from './pwa-title-search';
+import {
+    followTitles,
+    prepareTitles,
+    rankTwoLetters,
+    searchTitles,
+    SearchTurn,
+} from './pwa-title-search';
 import { PwaXtreamDataSource } from './pwa-xtream-data-source';
 import type { XtreamContentItem } from './xtream-data-source.interface';
 
@@ -26,6 +32,7 @@ const namesOf = (list: readonly XtreamCachedContentItem[]) =>
 describe('searchTitles', () => {
     afterEach(() => {
         jest.restoreAllMocks();
+        delete (globalThis as { scheduler?: unknown }).scheduler;
         delete (globalThis as { requestIdleCallback?: unknown })
             .requestIdleCallback;
     });
@@ -143,6 +150,8 @@ describe('searchTitles', () => {
             const term = name.slice(from, from + 3 + draw(14));
             if (term.replace(/[^\p{L}\p{N}]/gu, '').length < 3) continue;
             const matches = createSearchTitleMatcher(term);
+            // In no title: the next term is looked for in the whole list.
+            await searchTitles(list, 'zqzq');
             const answer = namesOf(await searchTitles(list, term));
             const found = new Set(answer);
             const lost = names.filter(
@@ -151,7 +160,14 @@ describe('searchTitles', () => {
             if (lost.length > 0) {
                 expect({ term, lost }).toEqual({ term, lost: [] });
             }
-            // The same answer, in the same order, from titles not folded yet.
+            // The same answer, in the same order, from titles not folded yet,
+            // and, one term in ten, typed letter by letter.
+            for (
+                let typed = 2;
+                round % 10 === 0 && typed < term.length;
+                typed++
+            )
+                await searchTitles(unfolded, term.slice(0, typed));
             const later = namesOf(await searchTitles(unfolded, term));
             expect([term, later]).toEqual([term, answer]);
             met += 1;
@@ -161,6 +177,72 @@ describe('searchTitles', () => {
         // The draws say something: most terms are read, many have two forms.
         expect(met).toBeGreaterThan(750);
         expect(twoForms).toBeGreaterThan(75);
+    });
+
+    // 5-TEL-TAPER-RECHERCHE-ATTENTE-F5: the page searches at each letter. Read
+    // whole each time, 153,983 titles would hold the typing.
+    it('the next letter reads only the titles that held the word before it', async () => {
+        const names = Array.from({ length: 1000 }, (_, at) => `Film ${at}`);
+        const list = named([
+            ...names,
+            'Dune',
+            'Le duo',
+            'FR - Dune II',
+            'Dunkerque',
+        ]);
+        const reads = jest.spyOn(String.prototype, 'includes');
+        const readFor = async (term: string) => {
+            reads.mockClear();
+            const found = namesOf(await searchTitles(list, term));
+            return { found, whole: reads.mock.calls.length > 1000 };
+        };
+        const found = expect.arrayContaining([
+            'FR - Dune II',
+            'Dune',
+            'Dunkerque',
+        ]);
+        expect((await readFor('du')).whole).toBe(true);
+        expect(await readFor('dun')).toEqual({ found, whole: false });
+        expect(await readFor('dune i')).toEqual({
+            found: ['FR - Dune II'],
+            whole: false,
+        });
+        // Letters taken back, then another word: the whole list again.
+        expect(await readFor('dun')).toEqual({ found, whole: true });
+        expect(await readFor('duo')).toEqual({
+            found: ['Le duo'],
+            whole: true,
+        });
+    });
+
+    it('a search stops where the next letter finds it', async () => {
+        const list = named(
+            Array.from({ length: 2000 }, (_, at) => `Film ${at}`)
+        );
+        // Each look at the clock says the turn is over.
+        let clock = 0;
+        jest.spyOn(performance, 'now').mockImplementation(() => (clock += 50));
+        const letter = new AbortController();
+        setTimeout(() => letter.abort());
+        await expect(
+            searchTitles(list, 'film', new SearchTurn(letter.signal))
+        ).rejects.toMatchObject({ name: 'AbortError' });
+        // What it had not read is not taken for read: « 19 », anywhere.
+        expect(await searchTitles(list, 'film 19')).toHaveLength(139);
+
+        // Nor is what two letters find, thousands of titles, ranked in one go.
+        await expect(
+            rankTwoLetters(list, 'fi', new SearchTurn(letter.signal))
+        ).rejects.toMatchObject({ name: 'AbortError' });
+        expect(await rankTwoLetters(list, 'fi')).toEqual(list);
+
+        // Short turns, each a task of the browser where it has them: from the
+        // fifth in a row on, a timer waits 4 ms.
+        const postTask = jest.fn((run: () => void) => setTimeout(run));
+        Object.assign(globalThis, { scheduler: { postTask } });
+        jest.spyOn(performance, 'now').mockImplementation(() => (clock += 5));
+        expect(await searchTitles([...list], 'film')).toHaveLength(2000);
+        expect(postTask.mock.calls.length).toBeGreaterThan(6);
     });
 
     it('never meets a glued term by the spaced form of a title', async () => {
@@ -300,6 +382,7 @@ describe('PwaXtreamDataSource, each title folded once', () => {
     });
 
     afterEach(() => {
+        jest.restoreAllMocks();
         delete (globalThis as { requestIdleCallback?: unknown })
             .requestIdleCallback;
     });
@@ -362,6 +445,38 @@ describe('PwaXtreamDataSource, each title folded once', () => {
         expect(
             await dataSource.searchContent('p', 'moive 2', ['movie'])
         ).toEqual([]);
+
+        // 5-TEL-TAPER-RECHERCHE-ATTENTE-F5: the next letter is there, the
+        // typos of this one are not counted.
+        const letter = new AbortController();
+        const askTyped = ({ signal }: AbortController) =>
+            dataSource.searchContent(
+                'p',
+                'moive 2',
+                ['movie'],
+                false,
+                true,
+                signal
+            );
+        const ask = askTyped(letter);
+        letter.abort();
+        reads = 0;
+        await expect(ask).rejects.toMatchObject({ name: 'AbortError' });
+        expect(reads).toBe(0);
+
+        // No title is read before the image of the letter just typed. A
+        // hidden page draws none, and is answered all the same.
+        const images: FrameRequestCallback[] = [];
+        jest.spyOn(window, 'requestAnimationFrame').mockImplementation((draw) =>
+            images.push(draw)
+        );
+        const typed = askTyped(new AbortController());
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        expect([images.length, reads]).toEqual([1, 0]);
+        images[0](0);
+        expect(await typed).toHaveLength(1);
+        expect(reads).toBe(4);
+        expect(await askTyped(new AbortController())).toHaveLength(1);
     });
 
     it('nor does a search after a sheet told more about a title', async () => {

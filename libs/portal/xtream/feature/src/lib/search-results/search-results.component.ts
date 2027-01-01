@@ -38,6 +38,7 @@ import { SearchLayoutComponent } from '@iptvnator/portal/shared/ui';
 import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
 import {
     buildXtreamNavigationTarget,
+    CATALOG_LIST_SEARCH,
     injectAccountSearchStart,
     PORTAL_SHEET_PREFETCH,
     queryParamSignal,
@@ -64,8 +65,12 @@ import { phoneUpright } from '@iptvnator/ui/components';
 
 import { type SearchCard, type SearchExtraCard } from './search-card';
 import {
+    FIRST_DRAWN_ON_PHONE,
     IN_PORTAL_RESULTS_CHUNK,
     injectDrawnResults,
+    injectPicturedTitles,
+    injectTypedByLetter,
+    onFirstDrawn,
 } from './search-drawn-results';
 import { injectHeldAnswer, withoutUntickedTypes } from './search-held-answer';
 import { orderedForPhone, searchPhoneGroups } from './search-phone';
@@ -408,7 +413,8 @@ export class SearchResultsComponent implements AfterViewInit {
     private readonly heldAnswer = injectHeldAnswer(
         this.xtreamStore,
         this.waitsForCatalog,
-        this.completesAnswer
+        this.completesAnswer,
+        !this.runtime.supportsXtreamSqliteDataSource
     );
     /** The term the screen answers (`searchTerm` is the one asked). */
     readonly shownTerm = this.heldAnswer.term;
@@ -422,12 +428,23 @@ export class SearchResultsComponent implements AfterViewInit {
         ElementRef<HTMLElement>
     >(SearchLayoutComponent, { read: ElementRef });
 
+    /**
+     * Off the PC, a name typed letter by letter: another may come. Read in the
+     * field: a phone too slow to follow searches nothing before the pause, and
+     * the term searched stands still under the letters.
+     */
+    private readonly typing = injectTypedByLetter(
+        inject(CATALOG_LIST_SEARCH)?.query ?? this.searchTerm,
+        () => !this.runtime.supportsXtreamSqliteDataSource
+    );
+
     /** Idea 116: whoever's name is typed, their photo above the titles. */
     readonly people = injectSearchPeople({
         term: this.searchTerm,
         answeredTerm: this.xtreamStore.searchResultsTerm,
         found: this.foundSearchResults,
         filters: this.filters,
+        typing: this.typing,
         isScrolled: () => (this.layout()?.getResultsScrollTop() ?? 0) > 0,
     });
 
@@ -443,10 +460,25 @@ export class SearchResultsComponent implements AfterViewInit {
         excludeHidden: this.excludeHidden,
     });
 
-    /** Back to the first chunk at each question asked, never at its answers. */
+    /**
+     * What an answer draws at once. On a phone held upright, what its screen
+     * shows: sixty cards at each letter typed held the next one
+     * (5-TEL-TAPER-RECHERCHE-ATTENTE-F5).
+     */
+    private readonly firstDrawn = () =>
+        this.phone() && !this.runtime.supportsXtreamSqliteDataSource
+            ? FIRST_DRAWN_ON_PHONE
+            : IN_PORTAL_RESULTS_CHUNK;
+
+    /** Back to the first ones at each question asked, never at its answers. */
     private readonly inPortalVisibleCount = injectDrawnResults(
         () => this.searchResetIdentity(),
-        () => this.layoutElement()?.nativeElement
+        () => this.layoutElement()?.nativeElement,
+        this.firstDrawn,
+        (drawn) =>
+            !this.xtreamStore.isSearching() &&
+            this.shownSearchResults().length > drawn,
+        this.typing
     );
 
     /**
@@ -481,6 +513,18 @@ export class SearchResultsComponent implements AfterViewInit {
         this.windowedResults().slice(0, this.inPortalVisibleCount())
     );
 
+    /**
+     * No new picture while a name is typed letter by letter, nor for the answer
+     * before, still on the screen while the whole name is searched.
+     */
+    readonly picturedTitles = injectPicturedTitles(
+        this.typing,
+        () =>
+            !this.runtime.supportsXtreamSqliteDataSource &&
+            this.xtreamStore.isSearching(),
+        this.visibleInPortalResults
+    );
+
     /** The phone's groups of the drawn results, each with its full count. */
     readonly phoneGroups = computed(() =>
         this.phone()
@@ -494,9 +538,13 @@ export class SearchResultsComponent implements AfterViewInit {
     /**
      * Feeds the search layout's infinite scroll so its auto-fill can reveal
      * further chunks even when the rendered ones do not overflow the viewport.
+     * Not before the first chunk is whole: it comes on its own, and the
+     * auto-fill would draw it in the very image of the first titles.
      */
     readonly hasMoreSearchResults = computed(
-        () => this.shownSearchResults().length > this.inPortalVisibleCount()
+        () =>
+            this.inPortalVisibleCount() >= IN_PORTAL_RESULTS_CHUNK &&
+            this.shownSearchResults().length > this.inPortalVisibleCount()
     );
 
     /**
@@ -578,12 +626,12 @@ export class SearchResultsComponent implements AfterViewInit {
 
         // One effect for both triggers, so a term and the end of catalog
         // loading arriving in the same flush run one search, not two.
-        // - A new term runs at once: the workspace shell decides when a
-        //   typed one is searched (each letter on the PC, whose database
-        //   answers; after SEARCH_INPUT_DEBOUNCE_MS elsewhere), and a term
-        //   from the URL or a filter change is a single deliberate change. A
-        //   newer term supersedes an older query still in flight (the
-        //   store's request versions).
+        // - A new term runs at once: the workspace shell gives each letter
+        //   typed (the pause after the last one, on a phone too slow to draw
+        //   each answer), and a term from the URL or a filter change is a
+        //   single deliberate change. A newer term supersedes an older query
+        //   still in flight (the store's request versions), and stops it
+        //   where the lists are in memory (the phone).
         // - A prefilled search (a reload or deep link with `q`) can run while
         //   the portal's catalog is still loading, and the search reads that
         //   catalog: it runs again once loading has finished.
@@ -647,6 +695,20 @@ export class SearchResultsComponent implements AfterViewInit {
             this.searchResetIdentity();
             untracked(() => this.layout()?.restoreResultsScrollTop(0));
         });
+
+        // Off the PC, the search follows each letter typed as long as its
+        // answers are drawn in time (`followsTyping`). Never what a search
+        // that lasts leaves under its spinner: it costs nothing to draw.
+        if (!this.runtime.supportsXtreamSqliteDataSource) {
+            onFirstDrawn(
+                () =>
+                    this.xtreamStore.isSearching()
+                        ? []
+                        : this.visibleInPortalResults(),
+                this.firstDrawn,
+                (ms) => this.xtreamStore.noteAnswerDrawn(ms)
+            );
+        }
 
         // 5-TEL-RECHERCHE-REPLIE-TOUT-F8: the lists are read, so their
         // titles get ready while the page is idle, before the first letter.

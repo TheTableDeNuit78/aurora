@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
+index 4daf768d4..f98ae49f7 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
+@@ -367,6 +367,7 @@ function rowsHolding(
+     forms: readonly TypedForm[]
+ ): readonly number[] | undefined {
+     return holding &&
++        forms.length > 2 &&
+         forms.every(({ words }) =>
+             words.some((word) => word.includes(holding.word))
+         )

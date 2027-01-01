@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-drawn-results.ts b/libs/portal/xtream/feature/src/lib/search-results/search-drawn-results.ts
+index 92f7dd649..da32c6bfe 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-drawn-results.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-drawn-results.ts
+@@ -87,7 +87,7 @@ export function injectDrawnResults(
+             answered = asked;
+             since = performance.now();
+         }
+-        if (typing()) return;
++        if (typing() && !count) return;
+         const step = untracked(first);
+         const rest = since + REST_AFTER_MS - performance.now();
+         const timer = setTimeout(

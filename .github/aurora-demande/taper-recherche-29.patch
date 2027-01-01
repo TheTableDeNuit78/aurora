@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
+index 4daf768d4..ac26c7627 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts
+@@ -76,7 +76,7 @@ const nextTask = (): Promise<void> =>
+         const { scheduler } = globalThis as {
+             scheduler?: { postTask?: (run: () => void) => unknown };
+         };
+-        if (scheduler?.postTask) scheduler.postTask(() => resolve());
++        if (scheduler?.postTask && !globalThis) scheduler.postTask(() => resolve());
+         else setTimeout(resolve, 0);
+     });
+ 

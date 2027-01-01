@@ -26,6 +26,7 @@ import { WorkspaceShellSearchSyncService } from '../workspace-shell/services/wor
 describe('WorkspaceContextPanelComponent: the phone category page', () => {
     const KEY = 'WORKSPACE.SHELL.AURORA_LOADING';
     const ready = signal('ready');
+    const loading = signal(false);
     const counts = signal(
         new Map<number, number>([
             [3, 1000],
@@ -119,7 +120,7 @@ describe('WorkspaceContextPanelComponent: the phone category page', () => {
                         ),
                         isImporting: signal(false),
                         currentImportPhase: signal<string | null>(null),
-                        isLoadingCategories: signal(false),
+                        isLoadingCategories: loading,
                         isContentBlocked: signal(false),
                         setSelectedItem: jest.fn(),
                         setSelectedCategory: jest.fn(),
@@ -184,6 +185,34 @@ describe('WorkspaceContextPanelComponent: the phone category page', () => {
                 { id: 1, category_id: 1, name: 'News' },
                 { id: 12, category_id: 12, name: 'Kids' },
             ]);
+        }
+    });
+
+    it('counts channels on Direct, the only one to open this page now', () => {
+        phoneHeld(true);
+        const fixture = create('live');
+        expect(find(fixture, count)?.textContent?.trim()).toBe(
+            `${KEY}.CATEGORIES_MANY:3 · ${KEY}.COUNT_CHANNELS_MANY:1,234`
+        );
+    });
+
+    it('keeps the line of the count, empty, while the categories load', () => {
+        phoneHeld(true);
+        const all = categories();
+        categories.set([]);
+        loading.set(true);
+        try {
+            const fixture = create();
+            expect(find(fixture, count)?.textContent?.trim()).toBe('');
+            categories.set(all);
+            loading.set(false);
+            fixture.detectChanges();
+            expect(find(fixture, count)?.textContent?.trim()).toBe(
+                `${KEY}.CATEGORIES_MANY:3 · ${KEY}.COUNT_MOVIES_MANY:1,234`
+            );
+        } finally {
+            categories.set(all);
+            loading.set(false);
         }
     });
 

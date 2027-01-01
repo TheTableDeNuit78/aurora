@@ -1,6 +1,6 @@
 import {
     filmCopyOf,
-    onePerFilm,
+    onePerFilmSteps,
     type AuroraCatalogType,
 } from '@iptvnator/shared/interfaces';
 import { XtreamHiddenTitlesService } from '../services/xtream-hidden-titles.service';
@@ -21,7 +21,7 @@ import {
     cachedContentIdentity,
     typedCollectionRef,
 } from './pwa-collection-identity';
-import { nextTask } from './pwa-title-search';
+import { SearchTurn } from './pwa-title-search';
 import type { PwaXtreamDataSource } from './pwa-xtream-data-source';
 
 /**
@@ -49,8 +49,8 @@ type SearchOwner = Pick<
  * The best ones are compared; further down, a copy left in view costs nothing.
  */
 export const FILMS_COMPARED = 2_000;
-/** A touch goes in between. */
-const COMPARED_AT_ONCE = 250;
+/** Whether the search's turn is over is read this often: each title is long to read. */
+const COMPARED_AT_ONCE = 25;
 
 /** Each row's film, read once: the lists replace their rows, never change them. */
 const filmKeys = new WeakMap<XtreamCachedContentItem, string | null>();
@@ -67,12 +67,16 @@ function filmKeyOf(
     return key;
 }
 
-/** `rows`: what a search found in this account, the best first. */
+/**
+ * `rows`: what a search found in this account, the best first. `turn`: that
+ * search's. A touch goes in between, and the next letter stops it.
+ */
 export async function onePhoneRowPerFilm<T extends XtreamCachedContentItem>(
     owner: SearchOwner,
     playlistId: string,
     rows: T[],
-    excludeHidden: boolean
+    excludeHidden: boolean,
+    turn = new SearchTurn()
 ): Promise<T[]> {
     if (rows.length < 2) return rows;
     const categoryOf = categoriesOf(owner, playlistId, excludeHidden);
@@ -80,20 +84,31 @@ export async function onePhoneRowPerFilm<T extends XtreamCachedContentItem>(
     for (const row of rows) {
         if (compared.size === FILMS_COMPARED) break;
         if (row.type !== 'movie') continue;
-        if (compared.size > 0 && compared.size % COMPARED_AT_ONCE === 0)
-            await nextTask();
+        if (compared.size % COMPARED_AT_ONCE === 0 && turn.isOver())
+            await turn.next();
         const category = categoryOf(row);
         if (category) filmKeyOf(row, category.name);
         compared.add(row);
     }
-    const merged = (his: ReadonlyMap<T, number>) =>
-        onePerFilm<T>(categoryOf, his, (row, categoryName) =>
-            compared.has(row) ? filmKeyOf(row, categoryName) : null
+    const merged = async (his: ReadonlyMap<T, number>) => {
+        const steps = onePerFilmSteps<T>(
+            categoryOf,
+            his,
+            (row, categoryName) =>
+                compared.has(row) ? filmKeyOf(row, categoryName) : null
         )(rows, Infinity, []);
+        for (;;) {
+            const step = steps.next();
+            if (step.done) return step.value;
+            if (turn.isOver()) await turn.next();
+        }
+    };
+    const apart = await merged(new Map());
     // Most searches find no copy: nothing more is read for them.
-    if (merged(new Map()).length === rows.length) return rows;
+    if (apart.length === rows.length) return rows;
     if (!(await keepsFilms(owner, playlistId))) return rows;
-    return [...merged(await hisFilms(owner, playlistId, rows))];
+    const his = await hisFilms(owner, playlistId, rows);
+    return [...(his.size > 0 ? await merged(his) : apart)];
 }
 
 /**
