@@ -11,6 +11,7 @@ const PAGE = 'data-phone-film';
 const BOX = 'data-phone-film-box';
 /** The `<video>` and all that is around it, up to that box. */
 const GLASS = 'data-phone-film-glass';
+const HOLE = '--phone-film-hole';
 const SHEET_ID = 'phone-film';
 
 /** What stays in sight with the big player: its box, and what shows over it. */
@@ -25,6 +26,7 @@ html[${PAGE}] body,
 [${GLASS}]::backdrop { background: transparent !important; }
 html[${PAGE}='big'] app-root :not(${KEPT}) { visibility: hidden !important; }
 html[${PAGE}='big'] [${BOX}] { visibility: visible; }
+html[${PAGE}='mini'] app-root { clip-path: var(${HOLE}); }
 html[${PAGE}='mini'] app-root::before {
     content: '';
     position: fixed;
@@ -118,36 +120,26 @@ export class PhoneVideoWindow {
         this.box.removeAttribute(BOX);
         this.glass.splice(0).forEach((one) => one.removeAttribute(GLASS));
         this.box = null;
-        document.documentElement.removeAttribute(PAGE);
-        this.root()?.style.removeProperty('clip-path');
-    }
-
-    private root(): HTMLElement | null {
-        return document.querySelector<HTMLElement>('app-root');
+        const page = document.documentElement;
+        page.removeAttribute(PAGE);
+        page.style.removeProperty(HOLE);
     }
 
     private readonly follow = (): void => {
         const { box } = this;
         if (!box) return;
+        const page = document.documentElement;
         const mini = box.closest(`.${MINI_PARKING_CLASS}`) !== null;
-        const root = this.root();
-        // Under a finger, this runs at each frame. The hole is cut in
-        // `app-root` itself, never handed down through a variable of `html`:
-        // the whole page inherits that one, and was restyled for it each time.
+        const root = document.querySelector('app-root');
         if (mini && !this.alone && root) {
             const hole = holeIn(
                 root.getBoundingClientRect(),
                 box.getBoundingClientRect(),
                 parseFloat(getComputedStyle(box).borderTopLeftRadius) || 0
             );
-            root.style.setProperty('clip-path', hole);
-        } else {
-            root?.style.removeProperty('clip-path');
+            page.style.setProperty(HOLE, hole);
         }
-        document.documentElement.setAttribute(
-            PAGE,
-            this.alone ? 'alone' : mini ? 'mini' : 'big'
-        );
+        page.setAttribute(PAGE, this.alone ? 'alone' : mini ? 'mini' : 'big');
         // `phone.js` tells Android where the picture is now.
         window.dispatchEvent(new Event('aurora:place'));
     };

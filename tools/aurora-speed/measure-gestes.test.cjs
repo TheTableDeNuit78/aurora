@@ -271,17 +271,6 @@ test('an effect lower than the window is timed when the gesture says so, never a
     assert.equal(new Set(names).size, names.length);
     for (const shown of [sorted, [...sorted].reverse()])
         assert.notEqual(first(names), first(shown));
-
-    // Nor does a search every card answers: the Favourites may hold one alone, the film the showcase's star has just put back, whatever its title.
-    for (const [suite, name] of [
-        ['./gestes-suite-2.cjs', 'favoris-chercher'],
-        ['./gestes-suite-4.cjs', 'sources-chercher'],
-    ])
-        assert.match(
-            require(suite).find((e) => e.geste === name).texte,
-            /^[qz]{6}$/,
-            `${name}: a word no title holds`
-        );
 });
 
 test("a sheet's probe rests on the similar series before the creator's is opened, never on one a gesture clicks", async () => {

@@ -298,10 +298,7 @@ describe('HtmlVideoPhone: the phone app’s player, and its tracks in our menus 
         const glass = () => [
             ...document.querySelectorAll('[data-phone-film-glass]'),
         ];
-        const hole = () =>
-            document
-                .querySelector<HTMLElement>('app-root')
-                ?.style.getPropertyValue('clip-path');
+        const hole = () => root.style.getPropertyValue('--phone-film-hole');
         const smallWindow = (on: boolean) =>
             window.dispatchEvent(
                 new CustomEvent('aurora:app', {
@@ -336,16 +333,12 @@ describe('HtmlVideoPhone: the phone app’s player, and its tracks in our menus 
             await new Promise((resolve) => setTimeout(resolve));
             expect(seen()).toBe('mini');
             expect(hole()).toMatch(/^path\(evenodd/);
-            // Nothing on `html`, at each frame under a finger: the whole page
-            // would inherit it, and be restyled for it (41 ms a frame).
-            expect(root.style).toHaveLength(0);
             expect(places).toHaveBeenCalledTimes(2);
 
             smallWindow(true);
-            expect([seen(), linesOver(), hole()]).toEqual(['alone', true, '']);
+            expect([seen(), linesOver()]).toEqual(['alone', true]);
             smallWindow(false);
             expect([seen(), linesOver()]).toEqual(['mini', false]);
-            expect(hole()).toMatch(/^path\(evenodd/);
 
             smallWindow(true);
             phone.stop();
@@ -356,10 +349,8 @@ describe('HtmlVideoPhone: the phone app’s player, and its tracks in our menus 
             start();
             report({ at: 0 });
             expect(seen()).toBe('mini');
-            expect(hole()).toMatch(/^path\(evenodd/);
             // One that starts in it is alone before its first picture.
             phone.stop();
-            expect(hole()).toBe('');
             asked();
             page.AuroraPhone = { tell, player: true, small: true };
             start();

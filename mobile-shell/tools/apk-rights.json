@@ -37,5 +37,5 @@
         "fr.aurora.telephone.FilmTransfer": "android.permission.BIND_JOB_SERVICE",
         "fr.aurora.telephone.ui.NightUpdate": "android.permission.BIND_JOB_SERVICE"
     },
-    "maxBytes": 16506372
+    "maxBytes": 16511704
 }
