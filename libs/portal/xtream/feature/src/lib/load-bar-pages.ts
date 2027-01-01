@@ -1,9 +1,6 @@
 import type { Injector } from '@angular/core';
 import type { Route, Routes } from '@angular/router';
-import {
-    oncePhoneRests,
-    RuntimeCapabilitiesService,
-} from '@iptvnator/services';
+import { oncePhoneRests } from '@iptvnator/services';
 import { firstValueFrom, isObservable } from 'rxjs';
 import { NewTitlesKept } from './new-titles/new-titles-kept';
 import {
@@ -115,31 +112,6 @@ export async function drawPlayerAhead(
     try {
         const { rehearsePlayer } = await import('./player-rehearsal');
         await rehearsePlayer(injector, idle);
-    } catch {
-        // The click draws it as before.
-    }
-}
-
-/**
- * Then « Catégories à afficher », once too (`category-dialog-rehearsal.ts`):
- * on a phone only. The PC's opens on the list its page knows, and never on the
- * TV, as the others.
- */
-export async function drawCategoriesAhead(
-    injector: Injector,
-    idle: () => Promise<void> = nextIdle
-): Promise<void> {
-    if (
-        document.documentElement.classList.contains('tv-shell') ||
-        injector.get(RuntimeCapabilitiesService).supportsXtreamSqliteDataSource
-    )
-        return;
-    // As the grid: before its steps, never between them.
-    await new Promise<void>(oncePhoneRests);
-    try {
-        const { rehearseCategoryDialog } =
-            await import('./category-management-dialog/category-dialog-rehearsal');
-        await rehearseCategoryDialog(injector, idle);
     } catch {
         // The click draws it as before.
     }

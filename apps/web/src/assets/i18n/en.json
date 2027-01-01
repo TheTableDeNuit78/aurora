@@ -1258,7 +1258,9 @@
             "ARCHIVE_DOWNLOAD_QUEUED": "Programme added to Downloads",
             "ARCHIVE_DOWNLOAD_FAILED": "Could not download this programme. It may no longer be available.",
             "ARCHIVE_DOWNLOAD_TS_ONLY": "Archive downloads currently support TS streams only.",
-            "ARCHIVE_DOWNLOAD_EXISTS": "This programme is already in Downloads."
+            "ARCHIVE_DOWNLOAD_EXISTS": "This programme is already in Downloads.",
+            "BEFORE": "Programme before: {{title}}",
+            "AFTER": "Programme after: {{title}}"
         },
         "FETCH_SUCCESS": "EPG was fetched successfully",
         "LOADING": "Loading",

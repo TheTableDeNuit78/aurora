@@ -7,7 +7,7 @@
  * format, the small player, still then dragged (4.26), Android's small window, and the page that draws nothing once its
  * buttons are gone. Last, a channel whose sound no page plays: given to Android, it comes back by itself once cut, or out
  * of a tunnel (4.24), and the programme on air is watched again from its start (6.5), on a phone once linked to a PC,
- * which is asked for nothing (4.51). Takes up to 750 s.
+ * which is asked for nothing (4.51). Then a programme kept on the phone, played without internet (6.5). Takes up to 750 s.
  * In between, the light of its picture on a phone saving its battery.
  * Requires the installed app, a phone that gives root (a google_apis image) and ffmpeg-static.
  * ANDROID_HOME=/path/to/sdk node mobile-shell/tests/android-film.mjs emulator-5554
@@ -395,15 +395,17 @@ const CHANNEL = {
 };
 /** What is on it, for an hour, since half an hour. */
 const PROGRAMME = 'Synthetic programme';
+/** The hour before it: over, and its provider keeps it. */
+const EARLIER = 'Earlier programme';
 const PROGRAMME_SECONDS = 3600;
 const onAirSince = Math.floor(Date.now() / 1000) - PROGRAMME_SECONDS / 2;
-function onAir() {
+function onAir(title = PROGRAMME, since = onAirSince) {
     const base64 = (text) => Buffer.from(text).toString('base64');
-    const [start, end] = [0, PROGRAMME_SECONDS].map((at) => onAirSince + at);
+    const [start, end] = [0, PROGRAMME_SECONDS].map((at) => since + at);
     const clock = (seconds) =>
         new Date(seconds * 1000).toISOString().slice(0, 19).replace('T', ' ');
     return {
-        ...{ id: '1', epg_id: '1', title: base64(PROGRAMME), lang: 'en' },
+        ...{ id: String(start), epg_id: '1', title: base64(title), lang: 'en' },
         ...{ start: clock(start), end: clock(end), description: '' },
         ...{ channel_id: '', start_timestamp: String(start) },
         stop_timestamp: String(end),
@@ -432,8 +434,14 @@ function answer(action) {
         case 'get_live_streams':
             return [CHANNEL];
         case 'get_short_epg':
-        case 'get_simple_data_table':
             return { epg_listings: [onAir()] };
+        case 'get_simple_data_table':
+            return {
+                epg_listings: [
+                    onAir(EARLIER, onAirSince - PROGRAMME_SECONDS),
+                    onAir(),
+                ],
+            };
         case null:
         case 'get_account_info':
             return {
@@ -1702,10 +1710,83 @@ async function inMini(look) {
     }
 }
 
+/** The page not seen, what is behind it: how bright the picture is, and what is on its left and above it. */
+async function bareAround({ x, y, w, h }, name) {
+    const see = (value) =>
+        page.evaluate((opacity) => {
+            document.querySelector('app-root').style.opacity = opacity;
+        }, value);
+    await see('0');
+    try {
+        await wait(1500);
+        const file = await screenshot(`98 ter ${name}, sans la page.png`);
+        const look = async (place) =>
+            (await bright(file, await onScreen(place)))[0];
+        return {
+            picture: await look({ x, y, w, h }),
+            left: await look({ x: x - w / 2, y, w: w / 3, h }),
+            above: await look({ x, y: y - h * 0.75, w, h: h / 2 }),
+        };
+    } finally {
+        await see('');
+    }
+}
+
+/** Held a little aside, by a place of the small player told in shares of it, then let go there; its edges are behind it. */
+async function heldBy(across, down, aside, name) {
+    const { box } = await player();
+    const at = { x: box.x + box.w * across, y: box.y + box.h * down };
+    const finger = async (does, by) => {
+        const { x, y } = await onScreen({ ...at, x: at.x + by, w: 0, h: 0 });
+        await adb('shell', 'input', 'motionevent', does, String(x), String(y));
+    };
+    await finger('DOWN', 0);
+    try {
+        await finger('MOVE', aside);
+        const bare = await bareAround(box, name);
+        const told = JSON.stringify(bare);
+        assert.ok(bare.picture > 20, `${name}, the film is gone: ${told}`);
+        assert.ok(bare.left > 20, `${name}, nothing beside it: ${told}`);
+        return bare.left;
+    } finally {
+        await finger('UP', aside);
+    }
+}
+
+/** A film wider than the small player: a finger takes it by the black above it too, or by its corner, where its grip is. */
+async function heldWide() {
+    const back = await page.evaluateHandle(() => {
+        const video = document.querySelector('video[data-phone-film-glass]');
+        const own = Object.getOwnPropertyDescriptor(video, 'videoHeight');
+        const put = (height) => {
+            Object.defineProperty(video, 'videoHeight', height);
+            window.dispatchEvent(new Event('aurora:place'));
+        };
+        put({ ...own, get: () => own.get() * 0.75 });
+        return () => put(own);
+    });
+    try {
+        await wait(1000);
+        return [
+            await heldBy(0.5, 0.05, -20, 'tenu par sa barre noire'),
+            await heldBy(0.95, 0.95, 20, 'tenu par son coin'),
+        ];
+    } finally {
+        await back.evaluate((undo) => undo());
+    }
+}
+
 const checkMini = () =>
-    inMini(async ({ w }) => {
+    inMini(async (box) => {
         const name = '98 le film d’Android dans le petit lecteur.png';
-        return { width: Math.round(w), seen: await pictureIn(name) };
+        const seen = await pictureIn(name);
+        // At rest, nothing but the picture: the keyboard comes and goes, and a part of the screen is bare.
+        const bare = await bareAround(box, 'au repos');
+        const told = JSON.stringify(bare);
+        assert.ok(bare.picture > 20, `the film is gone: ${told}`);
+        assert.equal(bare.left + bare.above, 0, `around it: ${told}`);
+        const held = await heldWide();
+        return { width: Math.round(box.w), seen, bare, held };
     });
 
 const DRAGGED = '/sdcard/aurora-dragged.mp4';
@@ -1714,7 +1795,9 @@ const HAIR = 2;
 /** Lines of the screen looked at, one dot high each. */
 const LINES = 8;
 /** A simulated phone films one or two pictures a second: enough of them on the way. */
-const FILMED_SECONDS = 40;
+const FILMED_SECONDS = 60;
+/** Longer than the player waits, let go, before it is at rest (FilmPlayer.SETTLE_MS). */
+const AT_REST_MS = 3000;
 
 /** From one side of the screen to the other, fast: some ten dots between two pictures. */
 async function dragMini() {
@@ -1779,10 +1862,13 @@ const checkDragged = () =>
             ...['-s', serial, 'shell', 'screenrecord', '--bit-rate', '40M'],
             ...['--time-limit', String(FILMED_SECONDS), DRAGGED],
         ];
-        // To and fro all along: it starts to film when it can.
+        // To and fro all along: it starts to film when it can. Every other time from rest, as a finger comes.
         const dragging = async () => {
             const end = Date.now() + (FILMED_SECONDS - 2) * 1000;
-            while (Date.now() < end) await dragMini();
+            for (let turn = 0; Date.now() < end; turn++) {
+                if (turn % 2) await wait(AT_REST_MS);
+                await dragMini();
+            }
         };
         try {
             await Promise.all([
@@ -2076,6 +2162,122 @@ async function checkAgain() {
     return seen;
 }
 
+/** The films the phone keeps, as the page asks for them (phone.js). */
+const keeps = (order, what) =>
+    page.evaluate(
+        ([name, said]) => window.AuroraPhone.downloads[name](said),
+        [order, what]
+    );
+/** From the player: the sheet of the programme on air, then of the one before (6.5). */
+async function openEarlier() {
+    await press('[data-testid="live-player-phone-now"]');
+    await page
+        .locator('[data-testid="programme-before"]')
+        .waitFor({ timeout: 20000 });
+    await press('[data-testid="programme-before"]');
+    await page
+        .locator('.epg-dialog__title', { hasText: EARLIER })
+        .waitFor({ timeout: 5000 });
+}
+
+/** A past programme (6.5), found from the player of its channel, a phone having no view of the guide: watched, then the channel is back. */
+async function checkEarlier() {
+    saysLength = true;
+    const before = await hears(plays, 'the channel, before a past programme');
+    await openEarlier();
+    await wait(1000);
+    await screenshot('105 la fiche de l’émission d’avant.png');
+    calls.length = 0;
+    await press('.epg-dialog__btn--primary');
+    const heard = await hears(
+        (one) =>
+            one.film > before.film && plays(one) && on(one.sounds).length === 1,
+        'the past programme, from its start',
+        40
+    );
+    assert.ok(heard.at < 15, `not from its start: ${heard.at}`);
+    await goesOn('the past programme');
+    assert.equal(whose().at(-1), 'android, again', JSON.stringify(calls));
+    await press('[data-test-id="player-controls-start-over-live"]');
+    const again = (one) => one.film > heard.film && plays(one);
+    await hears(again, 'the channel, back from it', 40);
+    await goesOn('the channel, back from a past programme');
+    assert.equal(channels.size, 1, 'back, it holds one place');
+    await saidNothing('a past programme');
+    return { sounds: heard.sounds.length };
+}
+
+/**
+ * The same one, downloaded from its sheet: it waits as long as the channel plays, the account has one place. Then played
+ * from its own page, without internet: by Android at once, with its Dolby sound, and it jumps, which the page's own
+ * player does nowhere in one stream. Its provider is asked for nothing.
+ */
+async function checkKept() {
+    saysLength = true;
+    await hears(plays, 'the channel, before its download');
+    await openEarlier();
+    calls.length = 0;
+    await press('[data-testid="download-catchup"]');
+    const row = async () =>
+        (await keeps('downloadsGetList')).find(
+            (one) => one.contentType === 'catchup'
+        );
+    const started = await sees(Boolean, 'it, among the downloads', 20, row);
+    try {
+        assert.equal(started.title, EARLIER);
+        assert.equal(started.catchup.stopTimestamp, onAirSince);
+        await wait(3000);
+        assert.deepEqual(whose(), [], 'asked for while the channel plays');
+        assert.equal((await row()).status, 'queued');
+        // Another page: the channel is over, and its place is free.
+        await page.goto(new URL('/workspace/downloads', page.url()).href);
+        await listen();
+        await sees(
+            (one) => one?.status === 'completed',
+            'the programme, kept',
+            60,
+            row
+        );
+        await page.goto(
+            new URL(`/workspace/downloads/${started.id}`, page.url()).href
+        );
+        await listen();
+        await page
+            .locator('[data-test-id="offline-aired"]')
+            .waitFor({ timeout: 30000 });
+        await screenshot('103 une émission gardée, sa fiche.png');
+        await airplane('enable');
+        await page.waitForFunction(() => !navigator.onLine, null, {
+            timeout: 20000,
+        });
+        calls.length = 0;
+        await press('[data-testid="offline-play"]');
+        const heard = await hears(
+            (one) => plays(one) && on(one.sounds).length === 1,
+            'the programme kept, and its sound',
+            40
+        );
+        assert.ok(heard.at < 15, `not from its start: ${heard.at}`);
+        await goesOn('the programme kept');
+        const jumps = await page.evaluate(() => {
+            const video = document.querySelector('video');
+            const reach = video.seekable.end(0);
+            video.currentTime = 120;
+            return reach;
+        });
+        assert.ok(Math.abs(jumps - LONG_SECONDS) < 3, `it jumps to ${jumps}`);
+        await sees(({ at }) => at >= 120 && at < 150, 'a jump in it');
+        await goesOn('the programme kept, further');
+        await saidNothing('the programme kept');
+        assert.deepEqual(whose(), [], 'its provider was asked for it');
+        await screenshot('104 une émission gardée, sans internet.png');
+        return { jumps, sounds: heard.sounds.length };
+    } finally {
+        await airplane('disable');
+        await keeps('downloadsRemove', started.id);
+    }
+}
+
 /** The next test finds the phone as this one did. */
 const forgetAccount = () =>
     page.evaluate(
@@ -2157,6 +2359,8 @@ try {
         ['the same channel, back at its present', checkPresent],
         ['the same channel, in a tunnel', checkTunnel],
         ['its programme, watched again from its start', checkAgain],
+        ['a past programme, found from its channel', checkEarlier],
+        ['a programme kept on the phone, without internet', checkKept],
     ];
     for (const [name, one] of checks) {
         try {

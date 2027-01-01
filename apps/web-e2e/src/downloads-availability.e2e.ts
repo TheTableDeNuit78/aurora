@@ -76,6 +76,16 @@ const FILE = [
             }
         )
     ),
+    // Une émission passée (6.5), le 30 décembre 2026 à 20 h, à Paris.
+    ligne(30, 'Les Grandes Traversées : au bout du monde', 'completed', {
+        contentType: 'catchup',
+        catchup: {
+            channelName: 'La Chaîne des grands voyages',
+            startTimestamp: Date.UTC(2026, 11, 30, 19) / 1000,
+            stopTimestamp: Date.UTC(2026, 11, 30, 21) / 1000,
+        },
+        filePath: '30/Les Grandes Traversées.ts',
+    }),
 ];
 
 /** L'app du téléphone autour de la page, sa file remplacée (`phone.js`). */
@@ -166,6 +176,7 @@ test.describe('dans l’app du téléphone (6.3)', () => {
         isMobile: true,
         serviceWorkers: 'block',
         testIdAttribute: 'data-test-id',
+        timezoneId: 'Europe/Paris',
     });
 
     test('@downloads @telephone montre ce que le téléphone garde, sans rien de ce que seul un PC a', async ({
@@ -206,6 +217,7 @@ test.describe('dans l’app du téléphone (6.3)', () => {
         const films = page.getByTestId('downloads-library-section');
         await expect(films).toContainText('Dune');
         await expect(films).toContainText('La Côte de verre');
+        await expect(films).toContainText('Les Grandes Traversées');
         await tientEnLargeur(page);
         await pictureForCase(page, 'tel-telechargements-gardes');
 
@@ -230,5 +242,34 @@ test.describe('dans l’app du téléphone (6.3)', () => {
         expect(menu.join('\n')).toContain('Retirer du téléphone');
         expect(menu.join('\n')).not.toMatch(/dossier|disque|corbeille/i);
         await pictureForCase(page, 'tel-telechargements-menu');
+
+        // Une émission passée a sa fiche : le téléphone n'a pas d'autre
+        // lecteur pour elle (6.5). Rien d'un film n'y est.
+        await page.goto('/workspace/downloads/30');
+        const passee = page.getByTestId('offline-aired');
+        await expect(passee).toHaveText(
+            /^\s*La Chaîne des grands voyages ·\s+30 déc\. 2026,\s+20:00\s*$/
+        );
+        await expect(
+            page.locator('[data-testid="offline-play"]')
+        ).toBeVisible();
+        await expect(
+            page.locator('[data-testid="view-in-portal"]')
+        ).toHaveCount(0);
+        await expect
+            .poll(() =>
+                page.evaluate(
+                    () =>
+                        document.documentElement.scrollWidth <=
+                        document.documentElement.clientWidth
+                )
+            )
+            .toBe(true);
+        const { x, width } = (await passee.boundingBox()) ?? {
+            x: -1,
+            width: 0,
+        };
+        expect(x >= 0 && x + width <= 390).toBe(true);
+        await pictureForCase(page, 'tel-emission-gardee');
     });
 });

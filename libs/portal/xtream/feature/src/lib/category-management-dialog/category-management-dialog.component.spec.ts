@@ -100,7 +100,6 @@ describe('CategoryManagementDialogComponent', () => {
         settings.showFrenchContentOnly.set(false);
         data.contentType = 'live';
         data.known = null;
-        data.phoneList = null;
         await createDialog(true);
     });
 
@@ -852,40 +851,6 @@ describe('CategoryManagementDialogComponent', () => {
             expect(bulkButtons()).toHaveLength(2);
         });
 
-        // 5-TEL-FILMS-BOITE-CATEGORIES-177MS-F6: it opened on a spinner,
-        // read a list already in memory, then drew itself again.
-        it.each([
-            ['the PC’s list, with its boxes', { pc: pcList, all: [] }, 5, 5],
-            ['the provider’s, without', { pc: null, all: categories }, 4, 0],
-        ])(
-            'its first image has the list its page has just read: %s',
-            async (_name, phoneList, listed, boxes) => {
-                await createPhoneDialog(true);
-                const read = rows();
-                pcLists.read.mockClear();
-                dataSource.getAllCategories.mockClear();
-
-                data.phoneList = phoneList;
-                fixture = TestBed.createComponent(
-                    CategoryManagementDialogComponent
-                );
-                component = fixture.componentInstance;
-                fixture.detectChanges();
-                const count = (selector: string) =>
-                    fixture.nativeElement.querySelectorAll(selector).length;
-                expect(count('mat-spinner')).toBe(0);
-                expect(count('.category-item')).toBe(listed);
-                expect(count('.category-item mat-checkbox')).toBe(boxes);
-                if (phoneList.pc) expect(rows()).toEqual(read);
-
-                await settle();
-                expect(pcLists.read).not.toHaveBeenCalled();
-                expect(dataSource.getAllCategories).not.toHaveBeenCalled();
-                await component.save();
-                expect(pcLists.save).toHaveBeenCalledTimes(boxes ? 1 : 0);
-            }
-        );
-
         it('says no count of a category whose titles are not loaded, never « (0) »', async () => {
             // Shown by hand, 303 is loaded; the hidden and the foreign, not.
             data.itemCounts.set(303, 12);
@@ -1119,22 +1084,6 @@ describe('CategoryManagementDialogComponent', () => {
             expect(room()).toBeUndefined();
             await drawImage();
             expect(frames).toEqual([]);
-        });
-
-        // 5-TEL-FILMS-BOITE-CATEGORIES-177MS-F6: a phone lays out its page
-        // to answer `innerHeight`; Material's overlay has just read it.
-        it('asks the window its height no more than Material did', async () => {
-            await createDialog(true);
-            const asked = jest.fn(() => 750);
-            Object.defineProperty(window, 'innerHeight', {
-                configurable: true,
-                get: asked,
-            });
-            const { firstRows } = TestBed.createComponent(
-                CategoryManagementDialogComponent
-            ).componentInstance;
-            expect(firstRows.built()).toBe(SHOWN);
-            expect(asked).not.toHaveBeenCalled();
         });
 
         it('« None » and the save take the ones not built yet too', async () => {

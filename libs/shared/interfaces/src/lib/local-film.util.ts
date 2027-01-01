@@ -96,12 +96,15 @@ export function playsInApp(filePath: string | null | undefined): boolean {
 
 /**
  * Whether « Lire » on a download opens its offline sheet, where the app's
- * own player is: a replay has none, and the formats this player does not
- * read stay with the system's.
+ * own player is: a replay has one on the phone alone, which has no other
+ * player, and the formats this player does not read stay with the system's.
  */
 export function playsOnItsSheet(item: {
     readonly contentType: string;
     readonly filePath?: string | null;
 }): boolean {
-    return item.contentType !== 'catchup' && playsInApp(item.filePath);
+    return (
+        (item.contentType !== 'catchup' || !!phoneApp()?.downloads) &&
+        playsInApp(item.filePath)
+    );
 }

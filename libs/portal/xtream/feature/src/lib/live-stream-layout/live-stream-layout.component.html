@@ -211,6 +211,11 @@
             [livePlayerEpgOffset]="epgOffsetMinutes()"
             [livePlayerArchive]="showReturnToLive()"
             [livePlayerSegments]="catchupTimelineSegments()"
+            [livePlayerArchiveDays]="
+                archivePlaybackAvailable() ? controlledArchiveDays() : 0
+            "
+            [livePlayerArchiveDownloads]="archiveDownloadsAvailable()"
+            (livePlayerProgrammeAsked)="onProgramActivated($event)"
             [livePlayerPhoneOff]="guide.isOpen()"
             (livePlayerClosed)="stopInlinePlayback()"
             [attr.data-player-shortcuts-suspended]="guide.isOpen() ? '' : null"

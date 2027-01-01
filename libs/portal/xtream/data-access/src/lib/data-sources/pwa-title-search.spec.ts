@@ -10,6 +10,7 @@ import {
     XtreamApiService,
     type XtreamCredentials,
 } from '../services/xtream-api.service';
+import { keptListsReader } from './provider-kept-view';
 import type { XtreamCachedContentItem } from './pwa-cached-content';
 import { followTitles, prepareTitles, searchTitles } from './pwa-title-search';
 import { PwaXtreamDataSource } from './pwa-xtream-data-source';
@@ -54,6 +55,7 @@ describe('searchTitles', () => {
             'Super Upgrade',
             'FR - Alba Elena',
             'FR - A&E',
+            'FR - ʼÉté indien',
         ]);
         const terms: [string, string[]][] = [
             [reckoning, [reckoning]],
@@ -81,9 +83,18 @@ describe('searchTitles', () => {
             // after a real word, still being typed, it may start one.
             ['a&e', ['FR - A&E']],
             ['reckoning m', [reckoning]],
+            // « ʼ » is a letter too: pasted before a word, it stays on it.
+            ['ʼÉté', ['FR - ʼÉté indien']],
         ];
         for (const [term, titles] of terms) {
             const found = namesOf(await searchTitles(list, term));
+            expect([term, found]).toEqual([term, titles]);
+        }
+        // The same from titles not folded yet, the page never idle.
+        Object.assign(globalThis, { requestIdleCallback: jest.fn() });
+        const unfolded = [...list];
+        for (const [term, titles] of terms) {
+            const found = namesOf(await searchTitles(unfolded, term));
             expect([term, found]).toEqual([term, titles]);
         }
     });
@@ -107,10 +118,21 @@ describe('searchTitles', () => {
                 name += oneOf(signs) + oneOf(words);
             return name;
         });
+        // « é » in two characters, « Σ » at the end of a word.
+        names.push('FR - Ame\u0301lie Nothomb', 'L’ΟΔΥΣΣΕΑΣ ΟΔΥΣ');
         const list = named(names);
+        const unfolded = named(names);
         // A slow phone: the list takes more than one slice to fold.
         let clock = 0;
-        jest.spyOn(performance, 'now').mockImplementation(() => (clock += 50));
+        const slow = jest
+            .spyOn(performance, 'now')
+            .mockImplementation(() => (clock += 50));
+        await searchTitles(list, names[0]);
+        // The page is never idle, its list never folded ahead.
+        Object.assign(globalThis, { requestIdleCallback: jest.fn() });
+        const first = await searchTitles(unfolded, names[0]);
+        expect(namesOf(first)).toContain(names[0]);
+        slow.mockRestore();
 
         let met = 0;
         let twoForms = 0;
@@ -121,13 +143,17 @@ describe('searchTitles', () => {
             const term = name.slice(from, from + 3 + draw(14));
             if (term.replace(/[^\p{L}\p{N}]/gu, '').length < 3) continue;
             const matches = createSearchTitleMatcher(term);
-            const found = new Set(namesOf(await searchTitles(list, term)));
+            const answer = namesOf(await searchTitles(list, term));
+            const found = new Set(answer);
             const lost = names.filter(
                 (title) => matches(title) && !found.has(title)
             );
             if (lost.length > 0) {
                 expect({ term, lost }).toEqual({ term, lost: [] });
             }
+            // The same answer, in the same order, from titles not folded yet.
+            const later = namesOf(await searchTitles(unfolded, term));
+            expect([term, later]).toEqual([term, answer]);
             met += 1;
             const { spaced, glued } = searchTextForms(term);
             twoForms += spaced !== glued ? 1 : 0;
@@ -177,8 +203,18 @@ describe('searchTitles', () => {
         prepareTitles(list);
         const second = [...list];
         followTitles(list, second);
+        // 5-TEL-1RE-RECHERCHE-PLIE-TOUS-LES-NOMS-F7: searched by then, it
+        // gives its answer without being folded; its turn still comes.
+        const folds = jest.spyOn(String.prototype, 'trim');
+        expect(namesOf(await searchTitles(second, '499'))).toEqual([
+            'Film 499',
+        ]);
+        expect(folds.mock.calls.length).toBeLessThan(20);
+        folds.mockRestore();
+        // The one it folded stays so: the last is not read again.
+        reads = 1;
         run(0);
-        expect(reads).toBe(200);
+        expect(reads).toBe(201);
 
         // Begun: the other goes on from there.
         const third = [...second];
@@ -278,6 +314,27 @@ describe('PwaXtreamDataSource, each title folded once', () => {
         expect(reads).toBe(1);
         expect(found).toHaveLength(1);
         expect(found[0]).toBe(cache.get('p-movie-content')?.[1]);
+
+        // Nor do the titles he waits for (4.47), looked for one after the
+        // other in lists nobody folds ahead: each title is read once for all.
+        Object.assign(globalThis, { requestIdleCallback: jest.fn() });
+        type Lent = Parameters<typeof keptListsReader>;
+        const kept = keptListsReader(
+            dataSource as unknown as Lent[0],
+            {} as Lent[1],
+            jest.fn()
+        );
+        reads = 0;
+        const arrived = await kept.search(
+            { playlistId: 'p', types: ['series'] },
+            ['Alien', 'Dune', 'Solaris'].map((term) => ({
+                term,
+                types: ['series'],
+                excludeHidden: false,
+            }))
+        );
+        expect([...arrived.values()]).toEqual([[], [], []]);
+        expect(reads).toBe(3);
     });
 
     // Idea 115: « Une faute de frappe ne cache plus le film ».

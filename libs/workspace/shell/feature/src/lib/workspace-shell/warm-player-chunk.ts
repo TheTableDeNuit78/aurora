@@ -149,29 +149,12 @@ function warmMedia(
 
 type XtreamFeature = typeof import('@iptvnator/portal/xtream/feature');
 
-let xtreamFeatureKept: XtreamFeature | undefined;
-
-/**
- * 5-TEL-FILMS-BOITE-CATEGORIES-177MS-F6: the code of the Xtream screens, kept
- * once it is there. `import()` answers a task later even then, and a phone's
- * page draws an image meanwhile, with nothing of what the tap opens. A load
- * that failed is not kept: the next one asks again.
- */
-export async function xtreamFeature(
-    load: () => Promise<XtreamFeature> = () =>
-        import('@iptvnator/portal/xtream/feature')
-): Promise<XtreamFeature> {
-    xtreamFeatureKept ??= await load();
-    return xtreamFeatureKept;
-}
-
 /**
  * Then the code of the bar's other pages, which the first click on each read
  * from the disk (5-PAGES-CODE-AU-REPOS-F3): `loadBarPages`, itself loaded
  * then, takes them one by one. Then their grid, drawn once (`drawGridAhead`),
- * the player, once too (`drawPlayerAhead`), the titles of « Nouveautés »
- * (`keepNewTitlesReady`), and a phone's « Catégories à afficher »
- * (`drawCategoriesAhead`).
+ * the player, once too (`drawPlayerAhead`), and the titles of « Nouveautés »
+ * (`keepNewTitlesReady`).
  */
 export function warmBarPages(
     router: Pick<Router, 'config' | 'events' | 'navigated'>,
@@ -180,19 +163,17 @@ export function warmBarPages(
         Pick<
             XtreamFeature,
             | 'barPageLoaders'
-            | 'drawCategoriesAhead'
             | 'drawGridAhead'
             | 'drawPlayerAhead'
             | 'keepNewTitlesReady'
             | 'loadBarPages'
         >
-    > = xtreamFeature,
+    > = () => import('@iptvnator/portal/xtream/feature'),
     schedule: (run: () => void) => void = afterPhoneRests
 ): void {
     const load = async () => {
         const {
             barPageLoaders,
-            drawCategoriesAhead,
             drawGridAhead,
             drawPlayerAhead,
             keepNewTitlesReady,
@@ -202,7 +183,6 @@ export function warmBarPages(
         await drawGridAhead(injector);
         await drawPlayerAhead(injector);
         keepNewTitlesReady(injector);
-        await drawCategoriesAhead(injector);
     };
     warmPlayerChunk(router, load, schedule);
 }

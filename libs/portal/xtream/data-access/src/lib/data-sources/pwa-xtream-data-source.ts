@@ -174,7 +174,6 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         Promise<PwaCatalogAnswer>
     >();
     private catalogKit?: Promise<PwaCatalogKit>;
-    private pcLists?: XtreamPcCategoryLists;
     /** `<playlist>-<type>`: the PC's catalogs asked again (`pwa-catalog-follow`). */
     private readonly catalogsFollowed = new Map<string, FollowedPcCatalog>();
     private readonly destroyRef = inject(DestroyRef);
@@ -593,13 +592,11 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
      * 3R-TEL-CATEGORIES-GERER-F5: the PC's own lists, for the phone's
      * « Gérer les catégories ». Their code loads with the dialog, never at
      * startup (the startup bytes' ratchet: +1,175 bytes when it was here).
-     * Then kept: `import()` answers a task later even once it is there.
      */
-    async pcCategoryLists(): Promise<XtreamPcCategoryLists> {
-        this.pcLists ??= (
-            await import('./pwa-pc-category-lists')
-        ).pcCategoryLists(this);
-        return this.pcLists;
+    pcCategoryLists(): Promise<XtreamPcCategoryLists> {
+        return import('./pwa-pc-category-lists').then((lists) =>
+            lists.pcCategoryLists(this)
+        );
     }
 
     /**

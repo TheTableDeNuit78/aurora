@@ -16,7 +16,16 @@
                 <mat-icon aria-hidden="true" svgIcon="download_done" />
                 {{ 'DOWNLOADS.OFFLINE_DETAIL.AVAILABLE' | translate }}
             </app-meta-chip>
-            @if (movieFileSize(); as size) {
+            @if (aired(); as when) {
+                <app-meta-chip data-test-id="offline-aired">{{
+                    when
+                }}</app-meta-chip>
+            }
+            @if (
+                offlineDetail.kind !== 'series' &&
+                    formatItemBytes(offlineDetail.item);
+                as size
+            ) {
                 <app-meta-chip data-test-id="offline-file-size">{{
                     'DOWNLOADS.OFFLINE_DETAIL.FILE_SIZE_NAMED'
                         | translate: { size }
@@ -74,7 +83,7 @@
         </ng-template>
 
         <ng-template appDetailActions>
-            @if (offlineDetail.kind === 'movie') {
+            @if (offlineDetail.kind !== 'series') {
                 <app-detail-action-button
                     testId="offline-play"
                     [label]="'DOWNLOADS.OFFLINE_DETAIL.PLAY' | translate"
@@ -83,52 +92,54 @@
                 />
             }
 
-            <span
-                class="offline-detail__portal-action"
-                [attr.tabindex]="providerUnavailable() ? 0 : null"
-                [attr.aria-describedby]="
-                    providerUnavailable()
-                        ? 'offline-view-in-portal-unavailable'
-                        : null
-                "
-                [matTooltip]="
-                    providerUnavailable()
-                        ? ('DOWNLOADS.OFFLINE_DETAIL.VIEW_IN_PORTAL_UNAVAILABLE'
-                          | translate)
-                        : ''
-                "
-            >
-                <app-detail-action-button
-                    variant="secondary"
-                    icon="open_in_new"
-                    testId="view-in-portal"
-                    [label]="
-                        'DOWNLOADS.OFFLINE_DETAIL.VIEW_IN_PORTAL' | translate
-                    "
-                    [disabled]="!canOpenInPortal() || providerPending()"
-                    [busy]="providerLoading() || providerPending()"
-                    [describedBy]="
+            @if (offlineDetail.kind !== 'programme') {
+                <span
+                    class="offline-detail__portal-action"
+                    [attr.tabindex]="providerUnavailable() ? 0 : null"
+                    [attr.aria-describedby]="
                         providerUnavailable()
                             ? 'offline-view-in-portal-unavailable'
                             : null
                     "
-                    appSheetPrefetch
-                    (sheetPrefetch)="askPortalAhead($event.urgent)"
-                    (pressed)="viewInPortal()"
-                />
-            </span>
-            @if (providerUnavailable()) {
-                <span
-                    id="offline-view-in-portal-unavailable"
-                    class="offline-detail__visually-hidden"
+                    [matTooltip]="
+                        providerUnavailable()
+                            ? ('DOWNLOADS.OFFLINE_DETAIL.VIEW_IN_PORTAL_UNAVAILABLE'
+                              | translate)
+                            : ''
+                    "
                 >
-                    {{
-                        'DOWNLOADS.OFFLINE_DETAIL.VIEW_IN_PORTAL_UNAVAILABLE'
-                            | translate
-                    }}
+                    <app-detail-action-button
+                        variant="secondary"
+                        icon="open_in_new"
+                        testId="view-in-portal"
+                        [label]="
+                            'DOWNLOADS.OFFLINE_DETAIL.VIEW_IN_PORTAL'
+                                | translate
+                        "
+                        [disabled]="!canOpenInPortal() || providerPending()"
+                        [busy]="providerLoading() || providerPending()"
+                        [describedBy]="
+                            providerUnavailable()
+                                ? 'offline-view-in-portal-unavailable'
+                                : null
+                        "
+                        appSheetPrefetch
+                        (sheetPrefetch)="askPortalAhead($event.urgent)"
+                        (pressed)="viewInPortal()"
+                    />
                 </span>
+                @if (providerUnavailable()) {
+                    <span
+                        id="offline-view-in-portal-unavailable"
+                        class="offline-detail__visually-hidden"
+                    >
+                        {{
+                            'DOWNLOADS.OFFLINE_DETAIL.VIEW_IN_PORTAL_UNAVAILABLE'
+                                | translate
+                        }}
+                    </span>
+                }
             }
-
             @if (offlineDetail.kind === 'movie') {
                 @if (movieMenu().length) {
                     <app-vod-more-menu

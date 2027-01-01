@@ -232,6 +232,27 @@ describe('buildDownloadOfflineDetail', () => {
         });
     });
 
+    // 6.5: the PC gives it to the system's player, the phone has none.
+    it('has a sheet for a replay on the phone alone, never the one of a film', () => {
+        const replay = download(4, {
+            contentType: 'catchup',
+            filePath: '/downloads/4.ts',
+        });
+        const gone = { ...replay, id: 5, fileAvailability: 'missing' as const };
+        expect(build(4, [replay])).toBeUndefined();
+        const app = globalThis as { AuroraPhone?: unknown };
+        app.AuroraPhone = { tell: jest.fn(), downloads: {} };
+        try {
+            expect(build(4, [replay])).toEqual({
+                kind: 'programme',
+                item: replay,
+            });
+            expect(build(5, [gone])).toBeUndefined();
+        } finally {
+            delete app.AuroraPhone;
+        }
+    });
+
     it('uses only a movie snapshot for a movie detail', () => {
         const wrongKind = snapshot('series', 'Not movie metadata');
         const movie = download(9, {

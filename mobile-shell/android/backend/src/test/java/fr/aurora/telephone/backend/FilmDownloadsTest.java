@@ -223,6 +223,58 @@ public class FilmDownloadsTest {
         }
     }
 
+    /** A programme watched again: the page does not know which of its addresses is the provider's. */
+    public void testAProgrammeIsAskedAtEachOfItsAddresses() throws Exception {
+        try (Bench bench = new Bench()) {
+            long id = (Long) bench.films.start(bench.programme(1, bench.address("gone", 2), bench.address("one", 3))).get("id");
+            long next = bench.ask(4);
+            bench.carryAll();
+            bench.isHalfway(id);
+            assertEquals("before the next film", Arrays.asList("1", "2", "3"), bench.asked);
+            assertEquals("nothing of it is an error", null, bench.film(id).get("errorMessage"));
+            bench.isKilled();
+            bench.finish(3);
+            bench.finish(4);
+            bench.carryAll();
+            bench.until("both are here", () -> bench.status(next).equals("completed"));
+            assertEquals("where it was found", Arrays.asList("3" + AGAIN, "4"), bench.asked);
+            assertEquals("a « .ts », as on the PC", Arrays.asList("Film 1.ts", "card.json"), names(bench.folder(id)));
+            assertTrue("byte for byte", Arrays.equals(bytes(3), Files.readAllBytes(new File(bench.folder(id), "Film 1.ts").toPath())));
+
+            // None of them gives anything: it is said once, as the one that tells the most.
+            bench.refused = 6;
+            bench.asked.clear();
+            long none = (Long) bench.films.start(bench.programme(5, bench.address("one", 6), bench.address("gone", 7))).get("id");
+            bench.carryAll();
+            bench.until("refused everywhere", () -> bench.status(none).equals("failed"));
+            assertEquals("each once", Arrays.asList("5", "6", "7"), bench.asked);
+            assertEquals("not that it has no such page", "DOWNLOAD_REFUSED (403)", bench.film(none).get("errorMessage"));
+            bench.refused = 0;
+            bench.finish(6);
+            bench.films.retry(none);
+            bench.carryAll();
+            bench.until("tried again, it is here", () -> bench.status(none).equals("completed"));
+            assertEquals("in the same order", Arrays.asList("5", "6", "7", "5", "6"), bench.asked);
+
+            // Refused halfway, then asked anew from its sheet, which says the first address first: it goes on where it was found.
+            long half = (Long) bench.films.start(bench.programme(8, bench.address("gone", 9), bench.address("one", 10))).get("id");
+            bench.carryAll();
+            bench.isHalfway(half);
+            bench.films.pause(half);
+            bench.refused = 10;
+            bench.films.resume(half);
+            bench.carryAll();
+            bench.until("refused halfway", () -> bench.status(half).equals("failed"));
+            bench.refused = 0;
+            bench.finish(10);
+            bench.asked.clear();
+            assertEquals("the same one", half, bench.films.start(bench.programme(8, bench.address("gone", 9), bench.address("one", 10))).get("id"));
+            bench.carryAll();
+            bench.until("asked anew, it is here", () -> bench.status(half).equals("completed"));
+            assertEquals("that address alone, from what is here", Arrays.asList("10" + AGAIN), bench.asked);
+        }
+    }
+
     public void testWhatHeWatchesComesFirst() throws Exception {
         try (Bench bench = new Bench()) {
             long one = bench.ask(1);
@@ -245,7 +297,8 @@ public class FilmDownloadsTest {
             bench.until("the other one is here", () -> bench.status(other).equals("completed"));
             assertEquals("VLC keeps the place", WAITS, bench.film(one).get("errorMessage"));
             bench.films.sleeps(true);
-            bench.isHalfway(one);
+            // Its half is here since its first time: it is coming again once its provider was asked.
+            bench.until("it goes on", () -> bench.asked.size() == 3);
             bench.films.sleeps(false);
             bench.until("VLC plays again, and has it back", () -> bench.status(one).equals("queued"));
             bench.films.lend(false);
@@ -627,8 +680,8 @@ public class FilmDownloadsTest {
             Headers says = exchange.getResponseHeaders();
             says.set("Connection", "close");
             says.set("Content-Type", "video/x-matroska");
-            if (film == refused) {
-                exchange.sendResponseHeaders(403, -1);
+            if (film == refused || lastPath.startsWith("/gone/")) {
+                exchange.sendResponseHeaders(film == refused ? 403 : 404, -1);
                 exchange.close();
                 return;
             }
@@ -704,8 +757,20 @@ public class FilmDownloadsTest {
             request.put("contentType", "vod");
             request.put("xtreamId", film);
             request.put("title", "Film " + film);
-            request.put("url", "http://127.0.0.1:" + server.getAddress().getPort() + "/" + place + "/" + film + ".mkv");
+            request.put("url", address(place, film));
             return request;
+        }
+
+        /** Its provider has no such page at the first address, nor at some of the others maybe. */
+        Map<String, Object> programme(int film, String... others) {
+            Map<String, Object> request = request(film, "one", "gone");
+            request.put("contentType", "catchup");
+            request.put("otherUrls", Arrays.asList(others));
+            return request;
+        }
+
+        String address(String place, int film) {
+            return site() + "/" + place + "/" + film + ".mkv";
         }
 
         Map<String, Object> film(long id) {
