@@ -496,12 +496,5 @@ describe('app routes', () => {
             .map((route) => route.path);
 
         expect(flagged.sort()).toEqual(['dashboard', 'downloads']);
-
-        // 5-TEL-ONGLETS-LENTS-F5: on a phone, the home page itself is kept.
-        expect(
-            workspaceChildren
-                .filter((route) => route.data?.['keptTab'])
-                .map((route) => route.path)
-        ).toEqual(['dashboard']);
     });
 });

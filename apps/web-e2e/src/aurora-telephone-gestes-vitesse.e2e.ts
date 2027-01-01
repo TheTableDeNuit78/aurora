@@ -554,6 +554,194 @@ async function unDefilement(
     );
 }
 
+/**
+ * 5-TEL-PETIT-LECTEUR-GLISSER-SACCADE-F5 : le lecteur d'Android, joué par la page ; il rend compte de son film deux fois par seconde, et l'app
+ * découpe la page autour de lui comme sur le téléphone. Avant `goto`.
+ */
+async function lecteurAndroid(page: Page): Promise<void> {
+    await page.addInitScript(() => {
+        let film: Record<string, unknown> | null = null;
+        let joue = true;
+        let at = 0;
+        const dire = () => {
+            if (!film) return;
+            const rapport = {
+                ...film,
+                state: 'ready',
+                wanted: joue,
+                moving: joue,
+                at,
+                duration: 5400,
+                seekable: true,
+                heldFrom: 0,
+                heldTo: at + 30,
+                width: 1920,
+                height: 1080,
+                sounds: [],
+                captions: [],
+            };
+            window.dispatchEvent(
+                new CustomEvent('aurora:app', {
+                    detail: { order: 'engine', args: [rapport] },
+                })
+            );
+        };
+        Object.assign(window, {
+            AuroraPhone: {
+                player: true,
+                tell: (
+                    ordre: string,
+                    nom: string,
+                    details: Record<string, unknown>
+                ) => {
+                    if (ordre !== 'engine') return;
+                    if (nom === 'play' || nom === 'pause')
+                        joue = nom === 'play';
+                    film =
+                        nom === 'close'
+                            ? null
+                            : {
+                                  film: details['film'],
+                                  order: details['order'],
+                              };
+                    setTimeout(dire);
+                },
+            },
+        });
+        setInterval(() => {
+            if (film && joue) at += 0.5;
+            dire();
+        }, 500);
+    });
+}
+
+/** Un film ouvert, mis en petit, et sa fiche quittée : le petit lecteur reste seul au-dessus de la liste des films. */
+async function filmEnPetit(page: Page): Promise<void> {
+    const vu = (etat: string) =>
+        expect(page.locator(`html[data-phone-film="${etat}"]`)).toHaveCount(1, {
+            timeout: 20_000,
+        });
+    await page.locator('app-grid-list mat-card').first().tap();
+    await page
+        .locator('[data-testid="vod-primary-action"]')
+        .tap({ timeout: 20_000 });
+    await vu('big');
+    // La barre du haut se cache 2,5 s après le dernier geste : un toucher sur l'image, loin du milieu, la ramène.
+    await expect(async () => {
+        if (await page.locator('.player-shell__phone-top--hidden').count()) {
+            const b = await page.locator('video').boundingBox();
+            if (b)
+                await page.touchscreen.tap(
+                    b.x + b.width / 2,
+                    b.y + b.height * 0.15
+                );
+        }
+        await page
+            .locator('[data-testid="inline-player-phone-back"]')
+            .tap({ timeout: 1_500 });
+    }).toPass({ timeout: 15_000 });
+    await vu('mini');
+    await page.goBack();
+    await expect(page.locator(TOUTES)).toBeVisible({ timeout: 20_000 });
+    await vu('mini');
+}
+
+/** Un vrai doigt (CDP) promène le petit lecteur, 90 places en 1,5 s, et le repose où il l'a pris. */
+async function unePromenade(page: Page): Promise<Resultat> {
+    const b = await page.locator('[data-testid="mini-player"]').boundingBox();
+    if (!b) return { erreur: 'pas de petit lecteur' };
+    await page.evaluate(() => {
+        const petit = document.querySelector(
+            '[data-testid="mini-player"]'
+        ) as HTMLElement;
+        const de = petit.getBoundingClientRect();
+        const images: { t: number; ms: number }[] = [];
+        let premier = 0;
+        let dernier = 0;
+        let suivi = 0;
+        let pris = false;
+        let vivant = true;
+        let avant: number | null = null;
+        const bouge = () => {
+            dernier = performance.now();
+            premier ||= dernier;
+        };
+        const perdu = () => (pris = true);
+        const options = { capture: true, passive: true };
+        addEventListener('pointermove', bouge, options);
+        addEventListener('pointercancel', perdu, options);
+        const tour = (t: number) => {
+            if (avant !== null) images.push({ t, ms: t - avant });
+            avant = t;
+            if (premier && !suivi) {
+                const a = petit.getBoundingClientRect();
+                if (a.left !== de.left || a.top !== de.top)
+                    suivi = performance.now() - premier;
+            }
+            if (vivant) requestAnimationFrame(tour);
+        };
+        requestAnimationFrame(tour);
+        Object.assign(window, {
+            __finirPromenade: () => {
+                vivant = false;
+                removeEventListener('pointermove', bouge, options);
+                removeEventListener('pointercancel', perdu, options);
+                const vues = images
+                    .filter(({ t }) => t >= premier && t <= dernier + 100)
+                    .map(({ ms }) => ms);
+                const racine = document.querySelector('app-root');
+                const r: Record<string, unknown> = {
+                    contenu: suivi ? Math.round(suivi) : null,
+                    pireImage: Math.round(Math.max(0, ...vues)),
+                    images: vues.length,
+                    manquees: vues.filter((ms) => ms > 25).length,
+                    duree: Math.round(dernier - premier),
+                };
+                if (pris) r['erreur'] = 'le navigateur a pris le doigt';
+                else if (!suivi)
+                    r['erreur'] = 'le petit lecteur n’a pas suivi le doigt';
+                else if (
+                    !racine ||
+                    getComputedStyle(racine).clipPath === 'none'
+                )
+                    r['erreur'] = 'la page n’a pas de trou pour le film';
+                return r;
+            },
+        });
+    });
+    const cdp = await liaison(page);
+    const doigt = (type: 'touchStart' | 'touchMove' | 'touchEnd', n?: number) =>
+        cdp.send('Input.dispatchTouchEvent', {
+            type,
+            touchPoints:
+                n === undefined
+                    ? []
+                    : [
+                          {
+                              // Son bord gauche, à mi-hauteur : aucun bouton là.
+                              x: b.x + 16 - 150 * zigzag(n, 30),
+                              y: b.y + b.height / 2 - 400 * zigzag(n, 90),
+                          },
+                      ],
+        });
+    await doigt('touchStart', 0);
+    for (let n = 1; n <= 90; n++) {
+        await pause(16);
+        await doigt('touchMove', n);
+    }
+    await pause(80);
+    await doigt('touchEnd');
+    await pause(500);
+    return page.evaluate(() =>
+        (
+            window as unknown as { __finirPromenade: () => Resultat }
+        ).__finirPromenade()
+    );
+}
+/** De 0 à 1, puis de 1 à 0, tous les `tour` pas. */
+const zigzag = (n: number, tour: number) =>
+    1 - Math.abs((2 * (n % tour)) / tour - 1);
+
 /** Les tests d'un même passage : chacun écrit ses lignes, et tombe à la fin s'il lui en manque une. */
 function carnet(n: number, mode: string) {
     const rates: string[] = [];
@@ -844,6 +1032,65 @@ for (let n = 1; n <= PASSAGES; n++) {
                 );
             }
             await freinTient(page, c, 'app-rouverte');
+            expect(c.rates).toEqual([]);
+        });
+
+        test(`${n} ${mode} : le petit lecteur promené sous le doigt`, async ({
+            page,
+            request,
+        }) => {
+            test.setTimeout(300_000);
+            const c = carnet(n, mode);
+            await media(page);
+            await request.post(
+                `${MOCK_SERVER}/reset?username=${COMPTE.username}&password=${COMPTE.password}`
+            );
+            await lecteurAndroid(page);
+            await page.goto('/');
+            await interceptXtreamRequests(page);
+            await commeSonCompte(page);
+            await addXtreamPortal(page, COMPTE);
+            await importFini(page);
+            await semerAccueil(page, request);
+            await enFrancais(page);
+            await page.reload();
+            await expect(page.locator(TOUTES)).toBeVisible({ timeout: 60_000 });
+            await importFini(page);
+            await filmEnPetit(page);
+            await ralentir(page);
+            const promenades = [
+                {
+                    geste: 'films-mini-glisser',
+                    ligne: 13,
+                    onglet: T('bottom-tab-movies'),
+                    vu: TOUTES,
+                },
+                {
+                    geste: 'accueil-mini-glisser',
+                    ligne: 13,
+                    onglet: T('bottom-tab-home'),
+                    vu: '.rails-page',
+                },
+            ];
+            for (const tour of [1, 2]) {
+                for (const { geste, ligne, onglet, vu } of promenades) {
+                    await page.locator(onglet).tap();
+                    await expect(page.locator(vu)).toBeVisible({
+                        timeout: 20_000,
+                    });
+                    await pause(1500);
+                    await c.noter(
+                        page,
+                        geste,
+                        ligne,
+                        tour,
+                        await unePromenade(page).catch((x) => ({
+                            erreur: phrase(x),
+                        }))
+                    );
+                }
+            }
+            await freinTient(page, c, 'petit-lecteur');
             expect(c.rates).toEqual([]);
         });
 

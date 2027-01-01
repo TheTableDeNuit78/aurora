@@ -145,41 +145,6 @@ describe('createLiveCatalogShowcase', () => {
         expect(layout.leadHeight()).toBe(190);
     });
 
-    // 5-TEL-ONGLETS-LENTS-F5: a phone keeps the page, out of the document.
-    it("kept aside, gives the shell's frame back and measures nothing, then takes it again at its height; gone meanwhile, it leaves the next page's alone", () => {
-        const frame = () => [
-            layout.active(),
-            layout.fixedLead(),
-            layout.leadHeight(),
-        ];
-        const page: HTMLElement = fixture.nativeElement;
-        const place = page.parentElement;
-        const { showcase } = fixture.componentInstance;
-        fixture.detectChanges();
-        measure(190);
-
-        page.remove();
-        showcase.leaveFrame();
-        expect(frame()).toEqual([false, false, 0]);
-        // The next page's height, then this one's observer: it has none.
-        layout.leadHeight.set(430);
-        measure(0);
-        expect(layout.leadHeight()).toBe(430);
-
-        showcase.takeFrame();
-        place?.append(page);
-        expect(frame()).toEqual([true, true, 190]);
-        measure(212);
-        expect(layout.leadHeight()).toBe(212);
-
-        page.remove();
-        showcase.leaveFrame();
-        layout.active.set(true);
-        layout.leadHeight.set(430);
-        fixture.destroy();
-        expect(frame()).toEqual([true, false, 430]);
-    });
-
     it('lets the shell go back to its layout when the page leaves', () => {
         fixture.detectChanges();
         measure(190);

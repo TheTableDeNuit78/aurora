@@ -95,9 +95,6 @@ export function watchCatalogHeaderLine(
     const observer = new Observer(([entry]) => {
         const height =
             entry?.borderBoxSize?.[0]?.blockSize ?? header.offsetHeight;
-        // Not laid out (a page kept aside, `KeptTabPages`): its line stands,
-        // and the next page starts with it.
-        if (height === 0) return;
         cancel?.();
         cancel = onceDrawn(() => {
             pageHeights.set(page, height);

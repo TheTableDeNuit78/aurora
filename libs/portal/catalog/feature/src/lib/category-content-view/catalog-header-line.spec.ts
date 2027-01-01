@@ -224,18 +224,6 @@ describe('the line the cards scroll under: the header’s real bottom (4-12)', (
         expect(scroller.style.getPropertyValue(CATALOG_HEADER_BLOCK)).toBe(
             '68px'
         );
-
-        // Its page kept out of the document (5-TEL-ONGLETS-LENTS-F5), it has
-        // no height: the line stands, there and for the next page.
-        observer.resize(0);
-        drawn();
-        const next = page();
-        watchCatalogHeaderLine(next.lead, 'vod', Observer);
-        expect(
-            [scroller, next.scroller].map(({ style }) =>
-                style.getPropertyValue(CATALOG_HEADER_BLOCK)
-            )
-        ).toEqual(['68px', '68px']);
     });
 
     it('watches nothing without a header, or without ResizeObserver', () => {

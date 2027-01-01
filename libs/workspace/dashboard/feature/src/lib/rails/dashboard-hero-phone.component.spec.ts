@@ -210,52 +210,6 @@ describe('DashboardHeroPhoneComponent', () => {
         expect(toggled).toHaveBeenCalledTimes(1);
     });
 
-    // 5-TEL-ONGLETS-LENTS-F5: out of the document, the track loses its place.
-    it('puts the track back on the shown card when its page comes back from aside, never otherwise', () => {
-        const real = globalThis.ResizeObserver;
-        let resized = (): void => undefined;
-        globalThis.ResizeObserver = class {
-            constructor(private readonly told: () => void) {}
-            observe(box: Element): void {
-                if (box.matches('.hero-phone__track')) resized = this.told;
-            }
-            unobserve = jest.fn();
-            disconnect = jest.fn();
-        } as unknown as typeof ResizeObserver;
-        try {
-            render(threeSlides(), 1);
-            const scrollTo = jest.fn();
-            let width = 360;
-            Object.defineProperties(
-                host.querySelector('.hero-phone__track') as HTMLElement,
-                {
-                    clientWidth: { get: () => width },
-                    scrollTo: { value: scrollTo },
-                }
-            );
-            Object.defineProperties(
-                host.querySelectorAll('.hero-phone__card')[1],
-                { offsetLeft: { value: 345 }, offsetWidth: { value: 330 } }
-            );
-
-            // Its first word, then the phone's width changed a little.
-            resized();
-            width = 364;
-            resized();
-            width = 0;
-            resized();
-            expect(scrollTo).not.toHaveBeenCalled();
-
-            width = 360;
-            resized();
-            expect(scrollTo.mock.calls).toEqual([
-                [{ left: 330, behavior: 'auto' }],
-            ]);
-        } finally {
-            globalThis.ResizeObserver = real;
-        }
-    });
-
     // 5-FILMS-VITRINE-VIGNETTES-SAUTENT-F6: the bar waits for the others only
     // when it is about to run; standing still, it says which title is shown.
     it.each([

@@ -123,28 +123,7 @@ export class DashboardHeroPhoneComponent {
             this.bringIntoView(index, glide ? 'smooth' : 'auto');
         });
         const destroyRef = inject(DestroyRef);
-        afterNextRender(() => {
-            this.listenToTheHand(destroyRef);
-            this.comeBackToTheCard(destroyRef);
-        });
-    }
-
-    /**
-     * 5-TEL-ONGLETS-LENTS-F5: the router keeps the page out of the document,
-     * where the track loses its place, then puts it back: the first card stood
-     * over the shown title's bar. Before the image that shows the page again.
-     */
-    private comeBackToTheCard(destroyRef: DestroyRef): void {
-        if (typeof ResizeObserver === 'undefined') return;
-        const track = this.track().nativeElement;
-        let away = false;
-        const observer = new ResizeObserver(() => {
-            const shown = track.clientWidth > 0;
-            if (shown && away) this.bringIntoView(this.activeIndex(), 'auto');
-            away = !shown;
-        });
-        observer.observe(track);
-        destroyRef.onDestroy(() => observer.disconnect());
+        afterNextRender(() => this.listenToTheHand(destroyRef));
     }
 
     /** The track at rest after the hand moved it: its card is the shown one. */

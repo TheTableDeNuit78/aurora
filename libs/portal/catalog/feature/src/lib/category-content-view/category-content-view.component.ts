@@ -20,7 +20,7 @@ import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
-import type { CoverSize, KeptTabPage } from '@iptvnator/shared/interfaces';
+import type { CoverSize } from '@iptvnator/shared/interfaces';
 import {
     GridListComponent,
     InfiniteScrollDirective,
@@ -88,9 +88,7 @@ import { keepCatalogPlaceUnderNotice } from './catalog-notice-place';
         '[class.catalog-page-entrance]': 'entrance',
     },
 })
-export class CategoryContentViewComponent
-    implements OnInit, OnDestroy, KeptTabPage
-{
+export class CategoryContentViewComponent implements OnInit, OnDestroy {
     protected readonly entrance = createCatalogPageEntrance();
     private readonly activatedRoute = inject(ActivatedRoute);
     private readonly destroyRef = inject(DestroyRef);
@@ -249,12 +247,6 @@ export class CategoryContentViewComponent
     /** Back on the page: the list at its place from its first image. */
     private readonly bringListBack = createCatalogListBack();
     private hasAttemptedScrollRestore = false;
-    /** Out of the document, kept for its way back (`routeAside`). */
-    private aside = false;
-    /** Counts the times this very page came back. */
-    private readonly backs = signal(0);
-    /** Back, its grid would return by itself to a place no longer its list's. */
-    private oldPlace = false;
     /** The title at the top, past the page (4-12-RETOUR-REGLAGES-F4). */
     private readonly topTitles = createCatalogTopTitleReturn(
         () => this.gridList(),
@@ -263,8 +255,7 @@ export class CategoryContentViewComponent
     );
     /** Closed by Android, the phone app opens the list as narrowed as it was. */
     private readonly phoneRefinements = createCatalogPhoneRefinements(
-        this.catalog,
-        () => this.aside
+        this.catalog
     );
     private readonly routeCategory = signal<{ id: string | null } | null>(null);
     private initializedRoute: {
@@ -316,10 +307,7 @@ export class CategoryContentViewComponent
             });
         });
 
-        effect(() => {
-            this.backs();
-            this.listPlace.show(this.gridResetKey());
-        });
+        effect(() => this.listPlace.show(this.gridResetKey()));
 
         // One-shot scroll restore after a detail round-trip: once the list is
         // rendered (not loading, no detail overlay), ask the facade for a
@@ -327,7 +315,6 @@ export class CategoryContentViewComponent
         // re-arms the shot — Stalker details render inline in THIS instance,
         // so closing one must restore just like a route round-trip does.
         effect(() => {
-            this.backs();
             if (this.selectedItem()) {
                 this.hasAttemptedScrollRestore = false;
                 return;
@@ -343,13 +330,10 @@ export class CategoryContentViewComponent
             }
 
             this.hasAttemptedScrollRestore = true;
-            const { oldPlace } = this;
-            this.oldPlace = false;
             const scrollTop =
-                this.catalog.consumeSavedScrollPosition?.() ??
-                (oldPlace ? 0 : null);
+                this.catalog.consumeSavedScrollPosition?.() ?? null;
             const unplaced = untracked(() => this.listPlace.takeUnplaced());
-            if ((scrollTop ?? 0) <= 0 && !oldPlace && !this.focus.pending()) {
+            if ((scrollTop ?? 0) <= 0 && !this.focus.pending()) {
                 return;
             }
 
@@ -404,40 +388,13 @@ export class CategoryContentViewComponent
 
                 // A search change resets the list in the facade; only a stale
                 // `?page=` from a legacy deep link needs cleaning up here.
-                if (params.has('page')) this.clearPageQueryParam();
+                if (params.has('page')) {
+                    this.clearPageQueryParam();
+                }
             });
     }
 
-    /**
-     * 5-TEL-ONGLETS-LENTS-F5: on a phone, the router keeps this page as it is
-     * left, for a sheet or another tab, and puts the very same back.
-     */
-    routeAside(): void {
-        this.notePlace();
-        this.aside = true;
-        // Put back in the document, it would come in again.
-        this.host.nativeElement.classList.remove('catalog-page-entrance');
-        this.showcase.leaveFrame();
-    }
-
-    /** Shown again as it was; what a page made anew reads, it reads again. */
-    routeBack(): void {
-        this.aside = false;
-        this.showcase.takeFrame();
-        // At its first check, as a page made anew: now, the store is still on
-        // the section the reader comes from.
-        this.routeCategory.update((category) => category && { ...category });
-        this.oldPlace = this.listPlace.reopen();
-        this.hasAttemptedScrollRestore = false;
-        this.backs.update((count) => count + 1);
-    }
-
     ngOnDestroy(): void {
-        // Kept, its place is noted already; it reads 0 by now.
-        if (!this.aside) this.notePlace();
-    }
-
-    private notePlace(): void {
         // Leaving the list without opening a detail (e.g. switching portal
         // tabs) still snapshots the spot; the facade validates the selection
         // before ever restoring it. A card just opened (a film's sheet
@@ -498,7 +455,9 @@ export class CategoryContentViewComponent
     private clearPageQueryParam(): void {
         void this.router.navigate([], {
             relativeTo: this.activatedRoute,
-            queryParams: { page: null },
+            queryParams: {
+                page: null,
+            },
             queryParamsHandling: 'merge',
             replaceUrl: true,
         });

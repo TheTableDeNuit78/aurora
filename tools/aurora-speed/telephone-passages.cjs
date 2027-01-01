@@ -23,6 +23,8 @@ const TWO_ROUNDS = [
     'fiche-resume-replier',
     'films-ouvrir-app-rouverte',
     'recherche-coller-app-rouverte',
+    'films-mini-glisser',
+    'accueil-mini-glisser',
     'direct-categories-ouvrir',
     'direct-categories-fermer',
     'direct-defiler',
@@ -48,13 +50,14 @@ const ONE_ROUND = [
     'pc-relie',
     'frein-compte',
     'frein-app-rouverte',
+    'frein-petit-lecteur',
     'frein-tiroir',
     'frein-pc',
     'frein-copies',
 ];
 /** What each kind of gesture must have measured, besides `contenu`. */
 const ALSO = [
-    [/-(defiler|remonter)$/, ['pireImage']],
+    [/-(defiler|remonter|glisser)$/, ['pireImage']],
     [/-categories-(ouvrir|fermer)$|^tiroir-/, ['pose']],
     [/^pc-relie$/, ['demande']],
 ];

@@ -428,11 +428,13 @@ export class DashboardHeroComponent {
         const fill = this.heroBox()?.nativeElement.querySelector<HTMLElement>(
             '.hero__dot--active .hero__dot-fill'
         );
-        const animation = fill?.getAnimations?.()[0];
+        const animation =
+            typeof fill?.getAnimations === 'function'
+                ? fill.getAnimations()[0]
+                : undefined;
         if (!animation) {
             return;
         }
-        this.rotationClock.follow(animation);
         const current = animation.currentTime;
         const end = animation.effect?.getComputedTiming().endTime;
         const target = heroClockCatchUp(

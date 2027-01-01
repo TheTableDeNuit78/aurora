@@ -45,11 +45,6 @@ export class StubPortalChannelsListComponent {
     template: '<div data-test-id="grid-list-stub"></div>',
 })
 export class StubGridListComponent {
-    /** How many times it was told to open at its top, its page back. */
-    openedAtTop = 0;
-    openAtTop(): void {
-        this.openedAtTop += 1;
-    }
     readonly items = input<unknown[]>([]);
     readonly isLoading = input(false);
     readonly isAppending = input(false);
