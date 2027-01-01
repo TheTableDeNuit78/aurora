@@ -1,72 +1,45 @@
 {
- "source": "894c8e53c9be5378c6c325c59e7593cb25f9a9c5",
+ "source": "36989c8e3644722f17b2211dfc5b8e01a516e059",
  "lots": [
   "commit",
-  "petits.json",
-  "mesure-e2e.json"
+  "telephone-passages.test.cjs",
+  "e2e.json"
  ],
- "base": "8ef92e25991d0fe9ab1955a4fd141184f4639fb2",
+ "base": "afbf8eaf34ab2929408f329412044a4b6780ce0e",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecture-normal-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f6-tel-remede-normal.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 1,
-   "images": [
-    "sonde-mesures.png"
-   ]
+   "images": []
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecture-normal-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f6-tel-remede-normal2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 2,
-   "images": [
-    "sonde-mesures.png"
-   ]
+   "images": [],
+   "machine": 2
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecture-normal-3.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f6-tel-remede-normal3.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 3,
-   "images": [
-    "sonde-mesures.png"
-   ]
+   "images": [],
+   "machine": 3
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecture-normal-4.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f6-tel-remede-normal4.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 4,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecture-normal-5.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 5,
-   "images": [
-    "sonde-mesures.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f4-lecture-normal-6.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 6,
-   "images": [
-    "sonde-mesures.png"
-   ]
+   "images": [],
+   "machine": 4
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.bar-mark.spec.ts"
+   "tools/aurora-speed/telephone-passages.test.cjs"
   ],
   "fausses": [],
   "formes": []
