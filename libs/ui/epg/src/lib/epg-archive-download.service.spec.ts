@@ -63,6 +63,17 @@ describe('archive download feedback', () => {
         const resolve = jest.fn();
         await service.start(input, resolve);
         expect(resolve).not.toHaveBeenCalled();
+
+        // Nor on the phone, which keeps films and episodes alone (6.3).
+        isAvailable.mockReturnValue(true);
+        const app = globalThis as { AuroraPhone?: unknown };
+        app.AuroraPhone = { tell: jest.fn(), downloads: {} };
+        try {
+            await service.start(input, resolve);
+            expect(resolve).not.toHaveBeenCalled();
+        } finally {
+            delete app.AuroraPhone;
+        }
     });
     it('allows distinct programmes to resolve independently', async () => {
         let finish!: (url: string) => void;

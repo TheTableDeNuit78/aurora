@@ -180,8 +180,9 @@
             grid-column: 1 / -1;
         }
 
-        // A download's square has no name: it stays in the middle of its row.
-        ::ng-deep > app-detail-icon-button {
+        // A square without its name stays in the middle of its row; with it,
+        // it is a round as the others, on top.
+        ::ng-deep > app-detail-icon-button:not(:has(.icon-btn--worded)) {
             align-self: center;
         }
     }

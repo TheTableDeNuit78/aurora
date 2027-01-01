@@ -56,11 +56,14 @@ répond. Sinon : sortir du plein écran, un pas en arrière, puis l'accueil du t
 fermerait celle que son écran d'accueil n'a pas ouverte : « Ouvrir » après l'installation, « Gérer l'espace »). Tant que les
 commandes du lecteur sont là, « keepEdges » garde à sa barre les deux bords où commence le geste Retour.
 
-**Le cadenas du lecteur tient tout le téléphone** (`PhoneLock` ; la page dit « lock »), en deux couches. Aussitôt, sans rien
-demander : les barres d'Android s'effacent et l'écran ne tourne plus ; un doigt qui glisse ne fait que les remontrer un instant.
-Puis Android épingle l'app : Accueil, les récentes et les notifications ne répondent plus. Android seul peut épingler, et le demande
-à chaque fois ; « Non, merci » : la première couche tient seule. Notre rond enlève les deux. En rendant le téléphone, Android peut
-montrer son écran de verrouillage : c'est son réglage « Demander le code avant de retirer l'épingle », aucune app ne le change.
+**Le cadenas du lecteur tient tout le téléphone** (`PhoneLock` ; la page dit « lock »), sans rien demander, en deux couches. Les
+barres d'Android s'effacent et l'écran ne tourne plus ; un doigt qui glisse ne fait que les remontrer un instant. Et une app qui
+se voit encore a le droit de se rouvrir : Accueil ne fait que rétrécir le film dans la petite fenêtre, les récentes le montrer dans
+sa carte (Android n'en dit rien, que la main perdue sur l'écran), et Aurora reprend l'écran un moment après. Un appel, lui, passe.
+Ce qu'il ne tient pas : les notifications, tirées en deux fois du haut.
+Sans petite fenêtre (refusée dans les réglages d'Android), Android épingle l'app : il le demande à chaque fois, et « Non, merci »
+laisse la première couche seule. En rendant le téléphone, il peut alors montrer son écran de verrouillage : c'est son réglage
+« Demander le code avant de retirer l'épingle », aucune app ne le change.
 
 **Cachée, la page s'arrête pour de vrai** : à `onStop()` (une autre app, l'écran éteint), l'app dit « leave » ; la page coupe ses
 vidéos aussitôt, attend ce qu'on lui a confié (évènement `aurora:leave`, `detail.waitUntil(promesse)` : écrire, envoyer), puis
@@ -199,6 +202,14 @@ coupe juste les barres noires du film, comme au PC : la page demande « photo »
 place de la page pour un film qu'elle joue elle-même mais n'a pas le droit de lire, et elle y mesure les barres (`picture-bars.ts`).
 Le petit lecteur se voit par un trou de la page (« video » dit `mini`) ; glissé, ce trou a un peu d'avance sur l'image, et
 derrière elle ses propres bords étirés (`FilmEdges`) s'y voient à la place du noir.
+
+**Un film donné à un autre lecteur y part à sa place** (`ExternalPlayer`, `OtherPlayerActivity`) : VLC, MX Player et le lecteur de
+Samsung lisent la minute qu'on leur dit, chacun dans son mot. Google Photos n'en lit aucun : il reçoit un film qui part de là tout
+seul (`FilmProvider`, `ResumedFilm`), les octets du fournisseur servis au fur et à mesure, avec quelques-uns à nous qui disent où
+sont les choses. Un .mkv garde tout le film derrière, pour reculer ; un .mp4 ne recule pas avant sa place. Le compte n'en a qu'une :
+Aurora lâche son film avant de préparer l'autre, et « Lecture » le redemande au retour. Pas prêt en 5 s, d'une autre sorte, ou
+sans un son que ce téléphone sache lire (le lecteur prend l'heure du son : l'image attendrait sa place, l'heure à 0:00), le film
+part par son adresse, comme pour les autres. Un .mp4 aussi, pour un Photos d'avant la 7.67 : il tournerait parfois en rond.
 
 **Une chaîne rend sa connexion dès que l'app est cachée** (`phone-live-connection.ts`) : en pause, son moteur téléchargerait
 encore, et un compte n'a souvent qu'une connexion. Au retour, celle qui jouait repart au direct ; celle en pause attend

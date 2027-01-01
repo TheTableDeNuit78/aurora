@@ -1,346 +1,158 @@
-diff --git a/apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts b/apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts
-index 137168424..bc159541b 100644
---- a/apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts
-@@ -264,16 +264,14 @@ test.describe('@telephone le cadenas du lecteur du Direct au téléphone', () =>
-             // eslint-disable-next-line playwright/no-wait-for-timeout -- rien ne dit qu'elle ne s'ouvrira pas : le temps de le voir
-             await page.waitForTimeout(600);
-             await expect(liste(page)).not.toHaveClass(LISTE_OUVERTE);
--            // Le bouton, à droite du cadenas ; le nom s'arrête avant eux.
-+            // Le bouton, à droite du cadenas ; le titre s'arrête avant eux.
-             await expect(async () => {
-                 if (!(await boutonListe(page).isVisible()))
-                     await toucherLaVue(page, 0.5, 0.15);
-                 const [c, l, t] = await Promise.all([
-                     boite(cadenas(page)),
-                     boite(boutonListe(page)),
--                    boite(
--                        page.locator(':fullscreen .live-player-phone__title')
--                    ),
-+                    boite(page.locator('.player-controls__title-primary')),
-                 ]);
-                 expect(c.x + c.width).toBeLessThanOrEqual(l.x);
-                 expect(t.x + t.width).toBeLessThanOrEqual(c.x);
-diff --git a/apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts b/apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts
-index 35ce7a080..dcc7e4768 100644
---- a/apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts
-@@ -522,43 +522,6 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
-                 path: test.info().outputPath('direct-couche-emission.png'),
-             });
-             await laFiche(page, 'next', 'tel-direct-fiche-suivante');
--
--            // En plein écran, les commandes montraient le nom seul : le nom,
--            // l'émission et « Ensuite » y sont, sur la ligne du cadenas, et la
--            // fiche s'ouvre au-dessus
--            // (DEFAUT-TELEPHONE-DIRECT-EMISSION-ABSENTE-COUCHE-F1).
--            await expect(async () => {
--                await rangeeDuHaut(page);
--                await lecteur(page)
--                    .getByRole('button', {
--                        name: 'Passer en plein écran',
--                        exact: true,
--                    })
--                    .tap({ timeout: 1_500 });
--            }).toPass({ timeout: 15_000 });
--            await expect
--                .poll(() => page.evaluate(() => !!document.fullscreenElement))
--                .toBe(true);
--            await rangeeDuHaut(page);
--            await pictureForCase(page, 'tel-direct-plein-ecran');
--            await laFiche(page, 'next', 'tel-direct-plein-ecran-fiche');
--            const enGrand = page.locator(':fullscreen');
--            const nomEnGrand = enGrand.locator('.live-player-phone__title');
--            await expect(nomEnGrand).toHaveText(jouee);
--            await expect(
--                enGrand.locator('.player-controls__title')
--            ).toBeHidden();
--            const [n1, e1, c1] = await Promise.all([
--                boite(nomEnGrand),
--                boite(enGrand.locator('.live-player-phone__guide')),
--                boite(enGrand.locator('[data-testid="live-player-lock"]')),
--            ]);
--            expect(n1.x).toBeGreaterThanOrEqual(0);
--            expect(e1.x).toBeGreaterThan(n1.x + n1.width);
--            expect(c1.x).toBeGreaterThanOrEqual(e1.x + e1.width);
--            const milieu = c1.y + c1.height / 2;
--            expect(Math.abs(n1.y + n1.height / 2 - milieu)).toBeLessThan(4);
--            expect(Math.abs(e1.y + e1.height / 2 - milieu)).toBeLessThan(4);
-         });
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+index 9c1aa8533..dffe10727 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+@@ -569,55 +569,6 @@ export function withContent() {
+                 return hasCategories && hasContent;
+             };
  
-         // DEFAUT-LISTE-CHAINES-PERDUE-AU-RETOUR (24 déc. 2026) : les chaînes
-diff --git a/libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.html b/libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.html
-index 596900f06..af5a5912a 100644
---- a/libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.html
-+++ b/libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.html
-@@ -42,9 +42,48 @@
-             >
-                 <mat-icon svgIcon="chevron_left" />
-             </button>
--            @if (!fullscreen.host()) {
--                <ng-container [ngTemplateOutlet]="names" />
--            }
-+            <div class="live-player-phone__name">
-+                <div class="live-player-phone__title">{{ player.title() }}</div>
-+                <!-- What is on, then what comes next (3.35): two lines, no
-+                     guide on a phone. The error card takes the room. -->
-+                @if (
-+                    player.phone.chrome().diagnostic ? null : player.onAir();
-+                    as onAir
-+                ) {
-+                    <div
-+                        class="live-player-phone__guide"
-+                        data-testid="live-player-phone-guide"
-+                    >
-+                        <!-- 4.58: a name touched opens its sheet, the PC's. -->
-+                        <button
-+                            type="button"
-+                            class="live-player-phone__programme"
-+                            data-testid="live-player-phone-now"
-+                            aria-haspopup="dialog"
-+                            (click)="openSheet(onAir)"
-+                        >
-+                            <span class="live-player-phone__now">{{
-+                                onAir.title
-+                            }}</span>
-+                        </button>
-+                        @if (player.next(); as next) {
-+                            <button
-+                                type="button"
-+                                class="live-player-phone__programme"
-+                                data-testid="live-player-phone-next"
-+                                aria-haspopup="dialog"
-+                                (click)="openSheet(next)"
-+                            >
-+                                <span class="live-player-phone__next"
-+                                    >{{ 'EPG.GUIDE.NEXT_UP' | translate }}
-+                                    {{ next.startMs | date: 'HH:mm' }} ·
-+                                    {{ next.title }}</span
-+                                >
-+                            </button>
-+                        }
-+                    </div>
-+                }
-+            </div>
-             <!-- The corner always holds its place (its margin clears the
-                  controls' own); in fullscreen the lock is in the fullscreen
-                  element, and none under the error card. -->
-@@ -63,54 +102,6 @@
-     }
- }
- 
--<!-- The channel's name and its programmes: in the top row or, in fullscreen,
--     inside the fullscreen element, as the lock (Hugo, 30 Dec 2026,
--     DEFAUT-TELEPHONE-DIRECT-EMISSION-ABSENTE-COUCHE-F1). -->
--<ng-template #names>
--    <div class="live-player-phone__name">
--        <div class="live-player-phone__title">{{ player.title() }}</div>
--        <!-- What is on, then what comes next (3.35): two lines, no guide on a
--             phone. The error card takes the room. -->
--        @if (
--            player.phone.chrome().diagnostic ? null : player.onAir();
--            as onAir
--        ) {
--            <div
--                class="live-player-phone__guide"
--                data-testid="live-player-phone-guide"
--            >
--                <!-- 4.58: a name touched opens its sheet, the PC's. -->
--                <button
--                    type="button"
--                    class="live-player-phone__programme"
--                    data-testid="live-player-phone-now"
--                    aria-haspopup="dialog"
--                    (click)="openSheet(onAir)"
--                >
--                    <span class="live-player-phone__now">{{
--                        onAir.title
--                    }}</span>
--                </button>
--                @if (player.next(); as next) {
--                    <button
--                        type="button"
--                        class="live-player-phone__programme"
--                        data-testid="live-player-phone-next"
--                        aria-haspopup="dialog"
--                        (click)="openSheet(next)"
--                    >
--                        <span class="live-player-phone__next"
--                            >{{ 'EPG.GUIDE.NEXT_UP' | translate }}
--                            {{ next.startMs | date: 'HH:mm' }} ·
--                            {{ next.title }}</span
--                        >
--                    </button>
--                }
--            </div>
--        }
--    </div>
--</ng-template>
--
- <!-- The lock's two faces, as the fiches' (3R-TEL-LECTEUR-VERROU,
-      portal-inline-player.component.html): in the corner and over the
-      player — or, in fullscreen, inside the fullscreen element. -->
-@@ -184,9 +175,8 @@
- 
- <!-- In fullscreen on a phone (inline-player-fullscreen.ts): made in
-      #lockAnchor, laid into the fullscreen element. One root, so whatever
--     changes inside stays inside. Unlocked: the names, then the button by the
--     controls' corner, fading with them; locked: the layer and its round.
--     Under the error card, nothing. -->
-+     changes inside stays inside. Unlocked: the button by the controls'
-+     corner, fading with them; locked: the layer and its round. -->
- <ng-template #fullscreenLock>
-     <div
-         class="player-shell__fullscreen-lock"
-@@ -204,7 +194,6 @@
-                     player.phone.chrome().cornerButtons
-                 "
-             >
--                <ng-container [ngTemplateOutlet]="names" />
-                 <div class="player-shell__phone-corner">
-                     <ng-container [ngTemplateOutlet]="lockButton" />
-                 </div>
-diff --git a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss
-index f02f3ac06..e0372e9ea 100644
---- a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss
-+++ b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss
-@@ -386,51 +386,3 @@ $mini: '.live-player-phone.player-shell--phone.live-player-phone--mini';
- .live-player-phone {
-     @include lock.fullscreen-lock($phone-upright, $phone-turned);
- }
--
--// The channel's name and its programmes beside that lock, as out of fullscreen
--// (DEFAUT-TELEPHONE-DIRECT-EMISSION-ABSENTE-COUCHE-F1): its row goes to the
--// left edge. The controls' own fullscreen title, the same name alone, gives
--// way while they stand there.
--.live-player-phone {
--    @media #{$phone-upright}, #{$phone-turned} {
--        &:has(.player-shell__fullscreen-top) .player-controls__title {
--            display: none;
--        }
--
--        .player-shell__fullscreen-top {
--            left: 0;
--            gap: 12px;
--        }
--
--        .player-shell__fullscreen-top .live-player-phone__name {
--            flex: 1 1 0;
--        }
--
--        .player-shell__fullscreen-top--hidden .live-player-phone__programme {
--            pointer-events: none;
--        }
--    }
--
--    // Upright: the name level with the lock, the programmes under it.
--    @media #{$phone-upright} {
--        .player-shell__fullscreen-top {
--            align-items: flex-start;
--        }
--
--        .player-shell__fullscreen-top .live-player-phone__name {
--            margin-top: 11px;
--        }
--    }
--
--    // Turned: all on the lock's line, out of the camera's hole.
--    @media #{$phone-turned} {
--        .player-shell__fullscreen-top {
--            align-items: center;
--            padding-left: notch.clear(left, 20px);
--        }
--
--        .player-shell__fullscreen-top .live-player-phone__name {
--            margin-top: 0;
--        }
--    }
--}
-diff --git a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts
-index ddd02a35c..6a0578044 100644
---- a/libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts
-+++ b/libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts
-@@ -325,26 +325,6 @@ describe('Direct’s player on a phone: its sheet', () => {
-                 '.live-player-phone .player-shell__fullscreen-lock--locked'
-             )
-         ).toBe('pointer-events: auto;');
--        // Its row goes to the left edge, for the names: out of the camera's
--        // hole turned, their touches gone with the controls. The controls'
--        // own title, the same name, gives way while the row is there.
--        const row = '.live-player-phone .player-shell__fullscreen-top';
--        expect(declarations(sheet.both, row)).toContain('left: 0; gap: 12px;');
--        expect(declarations(sheet.turned, row)).toContain(
--            'padding-left: max(20px, env(safe-area-inset-left, 0px))'
--        );
--        expect(
--            declarations(
--                sheet.both,
--                `${row}--hidden .live-player-phone__programme`
--            )
--        ).toBe('pointer-events: none;');
--        expect(
--            declarations(
--                sheet.both,
--                '.live-player-phone:has(.player-shell__fullscreen-top) .player-controls__title'
--            )
--        ).toBe('display: none;');
-         // No lock rule loose in the page: every one under Direct's player.
-         for (const part of [sheet.both, sheet.upright, sheet.turned]) {
-             for (const [, selectors] of part.matchAll(/([^{}]+)\{/g)) {
-@@ -1017,13 +997,8 @@ describe('Direct’s player on a phone: big, then the mini', () => {
-             await historySettled();
-         });
- 
--        it('in fullscreen: the names and the button, then the layer and its round, inside the fullscreen element, once', async () => {
-+        it('in fullscreen: the button, then the layer and its round, inside the fullscreen element, once', async () => {
-             mount(true);
--            const at = (hour: number) =>
--                new Date(2026, 11, 23, hour).toISOString();
--            host.programme.set({ title: 'Film', start: at(20), stop: at(22) });
--            host.schedule.set([{ title: 'Jeu', start: at(22), stop: at(23) }]);
--            fixture.detectChanges();
-             const stage = player().querySelector('.picture');
-             fullscreen(stage);
- 
-@@ -1038,29 +1013,8 @@ describe('Direct’s player on a phone: big, then the mini', () => {
-                     '.player-shell__fullscreen-top > .player-shell__phone-corner'
-                 )
-             ).not.toBeNull();
--            // DEFAUT-TELEPHONE-DIRECT-EMISSION-ABSENTE-COUCHE-F1: the
--            // channel's name, what is on and what comes next, beside it.
--            const names = '.live-player-phone__name';
--            const said = () =>
--                [
--                    '.live-player-phone__title',
--                    '[data-testid="live-player-phone-now"]',
--                    '[data-testid="live-player-phone-next"]',
--                ].map((selector) =>
--                    squash(inFullscreen(selector)?.textContent ?? '')
+-            /**
+-             * 5-TEL-PREMIERS-FILMS-2-A-7-S-F7: without a database, the lists
+-             * this device keeps whole (the phone app's, 3.39). Films waited
+-             * for the three of them, read side by side: 2.0 and 7.4 s to its
+-             * posters on the two simulated phones, with as many titles as
+-             * Hugo's account. The open page's own is read first, alone, while
+-             * the provider answers. None on hand: nothing is read ahead.
+-             */
+-            const readListsOnHandAhead = async (
+-                playlistId: string,
+-                types: readonly ContentType[]
+-            ): Promise<void> => {
+-                const opened = types.map((type) =>
+-                    hasCachedContentForType(playlistId, type).catch(() => false)
 -                );
--            expect(
--                inFullscreen(`.player-shell__fullscreen-top > ${names}`)
--            ).not.toBeNull();
--            expect(said()).toEqual([
--                'TF1 HD',
--                'Film',
--                'EPG.GUIDE.NEXT_UP 22:00 · Jeu',
--            ]);
--            expect(count(names)).toBe(1);
- 
-             lock();
--            expect(count(names)).toBe(0);
-             expect(locked()).toBe(true);
-             expect(inFullscreen('[data-testid="live-player-lock-layer"]')).toBe(
-                 layer()
-@@ -1078,11 +1032,6 @@ describe('Direct’s player on a phone: big, then the mini', () => {
-             expect(
-                 stage?.querySelector('.player-shell__fullscreen-lock')
-             ).toBeNull();
--            // Unlocked there: the names back in the row, once.
--            round()?.click();
--            fixture.detectChanges();
--            expect(count(`.live-player-phone__top > ${names}`)).toBe(1);
--            expect(count(names)).toBe(1);
-             await historySettled();
+-                // The search is no type's page: its lists are only opened.
+-                if (types.length !== 1) return;
+-                const [type] = types;
+-                const [onHand] = opened;
+-                const content = onHand.then((has) =>
+-                    has
+-                        ? dataSource.getCachedContent(
+-                              playlistId,
+-                              toStreamType(type)
+-                          )
+-                        : []
+-                );
+-                const categories = onHand.then((has) =>
+-                    has
+-                        ? dataSource.getCachedCategories(
+-                              playlistId,
+-                              toCategoryType(type)
+-                          )
+-                        : []
+-                );
+-                // A failure nobody took is dropped, never unhandled.
+-                content.catch(() => undefined);
+-                categories.catch(() => undefined);
+-                const prefetch = {
+-                    playlistId,
+-                    reads: new Map([[type, content]]),
+-                    page: { type, categories },
+-                    statuses: null,
+-                };
+-                warmContentPrefetch = prefetch;
+-                if (!(await onHand) && warmContentPrefetch === prefetch)
+-                    warmContentPrefetch = null;
+-            };
+-
+             /**
+              * Whether a load nobody asked for is to wait (4.74): one list at
+              * least would come whole from the provider. Those on hand show at
+@@ -2078,11 +2029,10 @@ export function withContent() {
+                 ): Promise<void> {
+                     warmContentPrefetch = null;
+                     const ctx = getCredentialsFromStore();
+-                    const types = usesSqlite
+-                        ? getTypesReadAheadForScope(scope)
+-                        : getTypesForCacheScope(scope);
++                    const types = getTypesReadAheadForScope(scope);
+                     if (
+                         !ctx ||
++                        !usesSqlite ||
+                         types.length === 0 ||
+                         store.isContentInitialized() ||
+                         store.activeImportSessionId() ||
+@@ -2091,10 +2041,6 @@ export function withContent() {
+                     ) {
+                         return;
+                     }
+-                    if (!usesSqlite) {
+-                        await readListsOnHandAhead(ctx.playlistId, types);
+-                        return;
+-                    }
+                     // Asked before the rows, answered with them: a catalog
+                     // that is not whole drops what was read.
+                     const statuses =
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts
+index 6837e95ea..ab31850ff 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts
+@@ -782,13 +782,7 @@ describe('withContent warm start reads the saved catalogs together', () => {
+             expect(store.vodStreams()).toEqual(MOVIES);
          });
  
+-        // The browser keeps none; the phone app keeps the provider's (3.39),
+-        // and Films waited there for the three lists, read side by side
+-        // (5-TEL-PREMIERS-FILMS-2-A-7-S-F7: 2.0 and 7.4 s to its posters).
+-        it.each([
+-            ['none on hand', false],
+-            ['its own, before the others', true],
+-        ])('without a database, the open page: %s', async (_what, onHand) => {
++        it('reads nothing ahead where no database keeps the rows (the browser)', async () => {
+             TestBed.resetTestingModule();
+             TestBed.configureTestingModule({
+                 providers: [
+@@ -806,50 +800,10 @@ describe('withContent warm start reads the saved catalogs together', () => {
+                 ],
+             });
+ 
+-            dataSource.hasContent.mockResolvedValue(onHand);
+-            const device = TestBed.inject(TestContentStore);
++            await TestBed.inject(TestContentStore).prefetchWarmContent('vod');
+ 
+-            await device.prefetchWarmContent('vod');
+-            // No other list is opened beside it.
+-            expect(dataSource.hasContent.mock.calls).toEqual([
+-                ['playlist-1', 'movie'],
+-            ]);
+-            expect(typesOf(dataSource.getCachedContent, 1)).toEqual(
+-                onHand ? ['movie'] : []
+-            );
+-            // Nobody gave the status, and no list was asked of the provider.
+-            await device.publishWarmContent();
+-            expect(device.vodStreams()).toEqual(onHand ? MOVIES : []);
+-            expect(device.vodCategories()).toEqual(onHand ? CATEGORIES : []);
+-            expect(dataSource.getCategories).not.toHaveBeenCalled();
+-            expect(dataSource.getContent).not.toHaveBeenCalled();
+-
+-            liveGate.resolve(LIVE);
+-            await device.initializeContent();
+-            expect(typesOf(dataSource.getContent, 2)).toEqual(
+-                onHand ? ['live', 'series'] : ['live', 'movie', 'series']
+-            );
+-            expect(device.vodStreams()).toEqual(MOVIES);
+-            expect(device.serialStreams()).toEqual(SERIES);
+-            expect(device.isContentInitialized()).toBe(true);
+-
+-            // The search is no type's page: its lists are only opened.
+-            device.resetContent();
+-            dataSource.hasContent.mockClear();
+-            await device.prefetchWarmContent('search');
+-            await device.publishWarmContent();
+-            expect(typesOf(dataSource.hasContent, 1)).toEqual([
+-                'live',
+-                'movie',
+-                'series',
+-            ]);
+-            expect(device.liveStreams()).toEqual([]);
+-
+-            // Not found ahead, a list found since is read, never shown empty.
+-            dataSource.hasContent.mockResolvedValue(false);
+-            await device.prefetchWarmContent('vod');
+-            await device.hydrateCachedContent('vod');
+-            expect(device.vodStreams()).toEqual(MOVIES);
++            expect(dataSource.getCachedCategories).not.toHaveBeenCalled();
++            expect(dataSource.getCachedContent).not.toHaveBeenCalled();
+         });
+ 
+         it('reads nothing ahead while a restore is pending', async () => {

@@ -954,6 +954,7 @@ test.describe('au téléphone tenu debout', () => {
                     500
                 );
             });
+            // read once: rien n'est gardé ici tant que son PC n'a rien dit.
             expect(await places()).toEqual([]);
             await firebase.says('positions', 'vod/%3101', {
                 v: {

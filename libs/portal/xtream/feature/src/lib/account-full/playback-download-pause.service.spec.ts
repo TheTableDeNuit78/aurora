@@ -357,5 +357,38 @@ describe('PlaybackDownloadPauseService (C226 b)', () => {
             expect(ids(t.pauseDownload)).toEqual([1]);
             expect(ids(t.resumeDownload)).toEqual([1]);
         });
+
+        // 6.3: the page of the phone sleeps with its app, its queue does not.
+        it('on the phone pauses nothing: its own queue is told the accounts with no place left', () => {
+            const app = globalThis as { AuroraPhone?: unknown };
+            const watches = jest.fn(async (_accounts: string[]) => undefined);
+            const told = () =>
+                watches.mock.calls[watches.mock.calls.length - 1][0];
+            app.AuroraPhone = {
+                tell: jest.fn(),
+                downloads: { downloadsWatches: watches },
+            };
+            try {
+                const t = watching(item(1, 'queued'));
+                expect(told()).toEqual(['mine']);
+                expect(t.open).toHaveBeenCalledTimes(1);
+                expect(t.streams.awaited()).toEqual([FILM]);
+                t.sleeps();
+                expect(told()).toEqual([]);
+                expect(t.streams.awaited()).toEqual([]);
+                t.wakes();
+                expect(told()).toEqual(['mine']);
+                t.closes();
+                expect(told()).toEqual([]);
+
+                // A place is left beside the film.
+                t.service.beforeStart(ACCOUNT, { max_connections: '2' });
+                expect(told()).toEqual([]);
+                expect(ids(t.pauseDownload)).toEqual([]);
+                expect(ids(t.resumeDownload)).toEqual([]);
+            } finally {
+                delete app.AuroraPhone;
+            }
+        });
     });
 });

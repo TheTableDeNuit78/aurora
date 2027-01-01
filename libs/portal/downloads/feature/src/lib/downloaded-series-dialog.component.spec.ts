@@ -183,6 +183,22 @@ describe('DownloadedSeriesDialogComponent', () => {
         ]);
     });
 
+    it('shows no folder on the phone, which has none (6.3)', async () => {
+        const app = globalThis as { AuroraPhone?: unknown };
+        app.AuroraPhone = { tell: jest.fn(), downloads: {} };
+        try {
+            fixture = TestBed.createComponent(DownloadedSeriesDialogComponent);
+            await fixture.whenStable();
+            expect(
+                Array.from(rows()[0].querySelectorAll('mat-icon'), (icon) =>
+                    icon.getAttribute('svgIcon')
+                )
+            ).toEqual(['content_copy', 'delete_outline']);
+        } finally {
+            delete app.AuroraPhone;
+        }
+    });
+
     it('writes each size in the language shown (défaut croisé #19)', () => {
         const size = () =>
             rows()[0]

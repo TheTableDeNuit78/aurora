@@ -258,6 +258,36 @@ export function registerOfflinePlaybackCases(
             expect(player()).toBeUndefined();
         });
 
+        // 6.3: nothing is left in either « ⋯ » without a folder nor another player.
+        it('has no « ⋯ » on the phone, for a film nor for an episode', async () => {
+            const episode = download(17, {
+                contentType: 'episode',
+                seriesXtreamId: 77,
+                seasonNumber: 1,
+                episodeNumber: 1,
+            });
+            for (const [item, play] of [
+                [download(17), 'offline-play'],
+                [episode, 'episode-play-17'],
+            ] as const) {
+                const app = globalThis as { AuroraPhone?: unknown };
+                app.AuroraPhone = { tell: jest.fn(), downloads: {} };
+                try {
+                    await state().render([item]);
+                    expect(state().button(play)).toBeTruthy();
+                    const sheet: HTMLElement = state().fixture.nativeElement;
+                    expect(
+                        sheet.querySelector(
+                            '[data-testid*="overflow"], [data-test-id*="overflow"]'
+                        )
+                    ).toBeNull();
+                    state().fixture.destroy();
+                } finally {
+                    delete app.AuroraPhone;
+                }
+            }
+        });
+
         it('goes on to the next episode by its number, never over one not on the disk', async () => {
             const episode = (id: number, episodeNumber: number) =>
                 download(id, {

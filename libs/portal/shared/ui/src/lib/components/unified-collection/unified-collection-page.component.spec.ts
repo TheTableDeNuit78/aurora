@@ -209,7 +209,7 @@ describe('UnifiedCollectionPageComponent', () => {
         await loaded();
         const page = fixture.componentInstance;
         page.selectedContentType.set('live');
-        recentData.removeRecentItemsBatch.mockRejectedValueOnce(
+        recentData.clearHistory.mockRejectedValueOnce(
             new Error('SQLite write failed')
         );
 

@@ -1,4 +1,4 @@
-import type { Page, Request, Route } from '@playwright/test';
+import { expect, type Page, type Request, type Route } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -92,7 +92,12 @@ export async function servePhoneFirebase(
         notYet: new Set(notYet),
         says: async (branch, inside, place) => {
             write(backup, { [`${branch}/${account}/${inside}`]: place });
-            while (!streams.has(branch)) await page.waitForTimeout(50);
+            await expect
+                .poll(() => streams.has(branch), {
+                    intervals: [50],
+                    timeout: 30_000,
+                })
+                .toBe(true);
             const stream = streams.get(branch);
             streams.delete(branch);
             const data = JSON.stringify({ path: '/', data: backup[branch] });

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+index 9c1aa8533..faf8caa38 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+@@ -585,7 +585,7 @@ export function withContent() {
+                     hasCachedContentForType(playlistId, type).catch(() => false)
+                 );
+                 // The search is no type's page: its lists are only opened.
+-                if (types.length !== 1) return;
++                if (types.length === 0) return;
+                 const [type] = types;
+                 const [onHand] = opened;
+                 const content = onHand.then((has) =>

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+index 9c1aa8533..c6bdd2c65 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+@@ -2092,7 +2092,7 @@ export function withContent() {
+                         return;
+                     }
+                     if (!usesSqlite) {
+-                        await readListsOnHandAhead(ctx.playlistId, types);
++                        void readListsOnHandAhead;
+                         return;
+                     }
+                     // Asked before the rows, answered with them: a catalog

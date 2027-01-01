@@ -1,95 +1,61 @@
 {
- "source": "fde6f11154b875fafd631b17f4bc9dd8a334ef74",
+ "source": "ef58bdb8657bae465a2099c1f6d656ce29677868",
  "lots": [
   "commit",
-  "live-player-phone.spec.ts",
-  "fausses-couche.cjs",
-  "e2e.json"
+  "with-content.feature.warm-reads.spec.ts",
+  "with-content.feature.spec.ts",
+  "with-content.feature.import-phase.spec.ts",
+  "provider-catalog-kept.spec.ts",
+  "fausses-films.cjs"
  ],
- "base": "752199413ba09b53025e586abd5c2a6529dd7051",
+ "base": "157497b0a594adabcb510c476beb5c683beeccff",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "captures": "apres",
-   "images": [
-    "tel-direct-plein-ecran-apres.png",
-    "tel-direct-plein-ecran-fiche-apres.png"
-   ]
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": [
-    "telephone-liste-bouton.png"
-   ]
-  }
- ],
- "fausses": [
-  {
-   "id": "avant-couche",
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "le code d'avant : en plein écran, ni l'émission ni « Ensuite »",
-   "captures": "avant",
-   "images": [
-    "tel-direct-plein-ecran-avant.png"
-   ],
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-    "de": 544,
-    "a": 545
-   }
-  }
- ],
+ "verts": [],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts"
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.import-phase.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
   ],
   "fausses": [
    {
-    "id": "couche-1",
+    "id": "films-1",
     "specs": [
-     "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
     ],
-    "tombe": "in fullscreen: the names and the button",
-    "dit": "rien à côté du cadenas en plein écran"
+    "tombe": "without a database, the open page: its own, before the others",
+    "dit": "comme avant : rien lu d’avance au téléphone"
    },
    {
-    "id": "couche-2",
+    "id": "films-2",
     "specs": [
-     "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
     ],
-    "tombe": "in fullscreen: the names and the button",
-    "dit": "le nom deux fois en plein écran"
+    "tombe": "without a database, the open page: its own, before the others",
+    "dit": "les trois listes ouvertes avec la page"
    },
    {
-    "id": "couche-3",
+    "id": "films-3",
     "specs": [
-     "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
     ],
-    "tombe": "locks as the fiches do, only under Direct’s player",
-    "dit": "le titre des commandes reste sous le nom"
+    "tombe": "without a database, the open page: its own, before the others",
+    "dit": "la recherche montre une liste"
    },
    {
-    "id": "couche-4",
+    "id": "films-4",
     "specs": [
-     "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
     ],
-    "tombe": "locks as the fiches do, only under Direct’s player",
-    "dit": "cachées avec les commandes, les émissions prennent le doigt"
+    "tombe": "without a database, the open page: its own, before the others",
+    "dit": "une liste absente reste retenue, vide"
    }
   ],
   "formes": [
-   "apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts",
-   "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-   "libs/ui/playback/src/lib/live-player-phone/live-player-phone-chrome.component.html",
-   "libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss",
-   "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts"
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
   ]
  }
 }

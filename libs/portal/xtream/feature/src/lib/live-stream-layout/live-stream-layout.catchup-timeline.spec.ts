@@ -81,6 +81,20 @@ describe('LiveStreamLayoutComponent catch-up timeline segments', () => {
     it('offers archive playback where provider catch-up can play', () => {
         expect(component.archivePlaybackAvailable()).toBe(true);
         expect(component.archiveDownloadsAvailable()).toBe(true);
+
+        // The phone keeps films and episodes alone (6.3). Read once: a new
+        // layout, asked in the app.
+        fixture.destroy();
+        fixture = TestBed.createComponent(LiveStreamLayoutComponent);
+        component = fixture.componentInstance;
+        const app = globalThis as { AuroraPhone?: unknown };
+        app.AuroraPhone = { tell: jest.fn(), downloads: {} };
+        try {
+            expect(component.archivePlaybackAvailable()).toBe(true);
+            expect(component.archiveDownloadsAvailable()).toBe(false);
+        } finally {
+            delete app.AuroraPhone;
+        }
     });
 
     it('offers no archive playback or download where provider catch-up cannot play', () => {
