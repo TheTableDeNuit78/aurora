@@ -821,6 +821,7 @@ export class LiveStreamLayoutComponent
             play: (program, channel) => void this.playCatchup(program, channel),
             ahead: this.replayAhead,
             backToLive: () => this.returnToLivePlayback(),
+            alone: () => this.phonePlayer(),
         });
         // Back from Films by the mini: the store's selection is Direct's
         // again, before the tiles look whether they start over.

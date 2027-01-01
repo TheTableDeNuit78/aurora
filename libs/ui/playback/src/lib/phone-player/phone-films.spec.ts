@@ -218,6 +218,18 @@ describe('PhoneFilms: which films Android’s player takes (4.19)', () => {
         // Dragon Ball Z.
         videoNalLengthSize = 3;
         expect(films.takes()).toBe(true);
+        videoNalLengthSize = null;
+
+        // A programme kept on the phone (6.5): the page jumps nowhere in it.
+        const kept = `http://127.0.0.1:41000/kept/${'0a'.repeat(16)}/17`;
+        for (const [url, isAndroids] of [
+            [`${kept}.mkv`, false],
+            [`${kept}.ts`, true],
+            ['http://provider.test/movie/film.ts', false],
+        ] as const) {
+            film = url;
+            expect([url, films.takes()]).toEqual([url, isAndroids]);
+        }
     });
 
     it.each([

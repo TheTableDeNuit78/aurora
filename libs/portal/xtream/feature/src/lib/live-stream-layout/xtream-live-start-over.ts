@@ -33,6 +33,11 @@ export interface XtreamLiveStartOverSource {
     readonly ahead: XtreamReplayAhead;
     /** Direct's « Retour au direct ». */
     readonly backToLive: () => void;
+    /**
+     * Nothing else on screen goes back to the broadcast (a phone, without the
+     * PC's ribbon): the corner does, from any programme (the mobile app, 6.5).
+     */
+    readonly alone?: () => boolean;
 }
 
 /**
@@ -73,6 +78,7 @@ export class XtreamLiveStartOver implements PlayerStartOverHost {
         const source = this.source();
         const program = source?.archiveProgram() ?? null;
         if (!source || !program) return false;
+        if (source.alone?.()) return true;
         if (this.judged?.program !== program) {
             const now = epgProviderClockMs(Date.now(), source.offsetMinutes());
             const start = getProgramTimestampSeconds(

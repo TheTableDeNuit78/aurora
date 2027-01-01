@@ -1,3 +1,4 @@
+import { isLocalFilmUrl, playsInApp, playsOnItsSheet } from './local-film.util';
 import {
     phoneApp,
     phoneFilmAddress,
@@ -52,6 +53,31 @@ describe('phoneApp', () => {
         page.AuroraPhone = { tell: jest.fn(), film, filmTracks: jest.fn() };
         expect(phoneListsSounds(url, 'vorbis')).toBe(true);
         expect(phoneListsSounds(url, 'aac')).toBe(false);
+    });
+
+    it('has one player for the films it keeps, each at an address of its own', () => {
+        const kept = `http://127.0.0.1:43330/kept/${'0a'.repeat(16)}/1767080000000.avi`;
+        expect(isLocalFilmUrl(kept)).toBe(true);
+        expect(isLocalFilmUrl(kept.replace('127.0.0.1', '10.0.0.2'))).toBe(
+            false
+        );
+        expect(isLocalFilmUrl(kept.replace('0a', '0A'))).toBe(false);
+        page.AuroraPhone = { tell: jest.fn() };
+        expect(['1/a.mkv', '1/a.avi', '1/a'].map(playsInApp)).toEqual([
+            true,
+            false,
+            false,
+        ]);
+        const replay = { contentType: 'catchup', filePath: '1/a.ts' };
+        expect(playsOnItsSheet(replay)).toBe(false);
+        page.AuroraPhone = { tell: jest.fn(), downloads: {} };
+        expect(['1/a.mkv', '1/a.avi', '1/a'].map(playsInApp)).toEqual([
+            true,
+            true,
+            false,
+        ]);
+        // It has no other player for a replay either (6.5).
+        expect(playsOnItsSheet(replay)).toBe(true);
     });
 
     it('leaves « Copié » to Android from its version 13, and to us elsewhere', () => {

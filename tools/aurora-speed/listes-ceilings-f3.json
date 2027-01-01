@@ -433,10 +433,10 @@
             "ecran": "recherche-ouvrir",
             "tour": 1,
             "mesure": "complet",
-            "coutMax": 20,
             "reduitMax": 259,
-            "mesure_du": "exe 913a82213a, 29 déc. 2026, de 09:35 à 10:13 : coût des fondus 0, plafond 52 → 20. Avant : exe 76633c9e5e, 25/12/2026 à 09:28 : normal 254 (234–362), sans animations 222 (186–1114)",
-            "raison": "29 déc. 2026 : baissé à la dernière mesure plus un sixième, 20 ms au moins (Hugo #386). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "normalMax": 259,
+            "mesure_du": "cinq nuits, du 26 déc. 2026 au 1er janv. 2027 (la dernière : exe 839ee5ca69), 15 relevés de chaque sorte : normal 205 (68–457), sans animations 203 (75–1109). Avant : exe 913a82213a, 29 déc. 2026, de 09:35 à 10:13 : coût des fondus 0, plafond 52 → 20. Avant : exe 76633c9e5e, 25/12/2026 à 09:28 : normal 254 (234–362), sans animations 222 (186–1114)",
+            "raison": "1er janv. 2027 : coutMax (20) remplacé par un plafond du temps avec animations, le même que sans (259) : sur trente relevés les fondus ne coûtent rien, et l'écart de deux milieux de trois relevés allait de -11 à 33 ms d'une nuit à l'autre. Avant : 29 déc. 2026 : baissé à la dernière mesure plus un sixième, 20 ms au moins (Hugo #386). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Recherche, l’ouvrir une 2e fois",
@@ -466,10 +466,10 @@
             "ecran": "recherche-filtre-oter",
             "tour": 1,
             "mesure": "complet",
-            "coutMax": 20,
+            "coutMax": 39,
             "reduitMax": 90,
-            "mesure_du": "exe 76633c9e5e, 25/12/2026 à 09:28 : normal 61 (60–63), sans animations 70 (64–75)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "mesure_du": "cinq nuits, du 26 déc. 2026 au 1er janv. 2027 (la dernière : exe 839ee5ca69), 15 relevés de chaque sorte : normal 72 (44–90), sans animations 53 (43–125). Avant : exe 76633c9e5e, 25/12/2026 à 09:28 : normal 61 (60–63), sans animations 70 (64–75)",
+            "raison": "1er janv. 2027 : coutMax relevé de 20 à 39, le coût des trente relevés plus 20 ms : 20 tombait trois nuits sur cinq (21, 22 et 29), avec trois apps différentes (73f97395e9, 48b67c5b74 et 839ee5ca69). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Recherche, remettre un filtre",
@@ -631,10 +631,9 @@
             "ecran": "films-filtre-fiche-ouvrir",
             "tour": 1,
             "mesure": "complet",
-            "coutMax": 22,
             "reduitMax": 383,
-            "mesure_du": "exe 76633c9e5e, 25/12/2026 à 09:28 : normal 330 (264–365), sans animations 328 (250–394)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "mesure_du": "cinq nuits, du 26 déc. 2026 au 1er janv. 2027 (la dernière : exe 839ee5ca69), 15 relevés de chaque sorte : normal 307 (21–1087), sans animations 170 (140–917). Avant : exe 76633c9e5e, 25/12/2026 à 09:28 : normal 330 (264–365), sans animations 328 (250–394)",
+            "raison": "1er janv. 2027 : coutMax (22) ôté : avec animations, le dernier changement est une affiche des titres semblables, demandée à internet quand sa rangée paraît (trace du 26 déc. 2026, 13:04) ; l'écart allait de -263 à 933 ms d'une nuit à l'autre. Le temps jusqu'à la fiche (« contenu ») garde ses deux plafonds. Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Films, quitter une fiche avec « Non vus » choisi",

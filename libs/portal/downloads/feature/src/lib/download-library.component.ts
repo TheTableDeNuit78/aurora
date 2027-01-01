@@ -13,6 +13,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import {
+    downloadsOnPhone,
     FailedUntilBack,
     formatByteAmount,
     injectDateLocale,
@@ -67,6 +68,8 @@ const GROUP_KEYS: Readonly<Record<LibraryGroupKind, string>> = {
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DownloadLibraryComponent {
+    /** No folder, no other player, no recycle bin there. */
+    protected readonly onPhone = downloadsOnPhone();
     /** The language shown, for the dates: DatePipe alone stays in en-US. */
     readonly dateLocale = injectDateLocale();
     readonly entities = input.required<readonly DownloadLibraryEntity[]>();

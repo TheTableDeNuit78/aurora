@@ -102,6 +102,7 @@
             @if (isDownloaded()) {
                 <app-detail-icon-button
                     [label]="'DOWNLOADS.DOWNLOADED_REVEAL' | translate"
+                    [word]="'EMBEDDED_MPV.PLAYER.DOWNLOAD_DONE' | translate"
                     icon="check_circle"
                     tone="done"
                     testId="vod-download-done"
@@ -116,6 +117,7 @@
                     [label]="
                         'PORTALS.MULTI_SOURCE.PLAY_FROM_SOURCE' | translate
                     "
+                    [word]="'PORTALS.MULTI_SOURCE.PLAY_FROM_SOURCE' | translate"
                     icon="play_arrow"
                     [disabled]="previewing || startBlocked()"
                     testId="vod-play-provider"
@@ -161,6 +163,13 @@
                 <app-detail-icon-button
                     class="icon-action-btn--progress"
                     [label]="downloadLabel"
+                    [word]="
+                        isPausedDownload() ||
+                        isQueuedDownload() ||
+                        downloadPercent() === null
+                            ? downloadLabel
+                            : downloadPercent() + '%'
+                    "
                     testId="vod-download-progress"
                     (pressed)="
                         isPausedDownload()

@@ -216,6 +216,27 @@
     }
 }
 
+// A phone's width (6.3): the row ran past it and « Rescanner » was cut. The
+// total and the filter keep the first line, the pills go under them.
+@container (max-width: 560px) {
+    .downloads-disk__head {
+        flex-wrap: wrap;
+    }
+
+    .downloads-disk__filter {
+        flex: 1 1 calc(100% - 180px);
+    }
+
+    .downloads-disk__views {
+        margin-right: auto;
+    }
+
+    // After « Rescanner », which stays under the finger.
+    .downloads-disk__rescanned {
+        order: 1;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .downloads-disk__pill {
         transition: none;

@@ -1,7 +1,9 @@
 package fr.aurora.telephone;
 
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.app.Application;
+import android.app.ApplicationExitInfo;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -14,17 +16,25 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.media.AudioAttributes;
+import android.media.AudioManager;
+import android.media.AudioPlaybackConfiguration;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.NetworkRequest;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.PersistableBundle;
+import android.os.SystemClock;
 import android.service.notification.StatusBarNotification;
 import android.text.format.Formatter;
 import android.util.Log;
 
 import fr.aurora.telephone.backend.FilmDownloads;
+import fr.aurora.telephone.ui.FilmProvider;
+import fr.aurora.telephone.ui.MainActivity;
 
 import java.io.File;
 import java.io.IOException;
@@ -37,6 +47,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -66,6 +77,18 @@ public final class Films implements Application.ActivityLifecycleCallbacks {
     private static final String ANY = "any";
     private static final String FREE = "free";
     private static final String WIFI = "wifi";
+    /**
+     * The app killed, Android may put its transfers back in its list and leave them there until something else of the
+     * phone stirs. This one is put off for as long as the app lives: its time come, it asks for {@link #RESCUE}. It waits
+     * for no network, or Android would keep it by the mobile data until two others go with it.
+     */
+    static final int WAKE = 0;
+    private static final long WAKE_MS = 45_000;
+    private static final long PUT_OFF_MS = 20_000;
+    /** As a film paused here (long-pause.ts). */
+    private static final int LONG_PAUSE_SECONDS = 180;
+    /** An ordinary transfer, the only kind Android takes from an app that is not seen: it brings the films as the others do. */
+    private static final int RESCUE = -1;
 
     private final Application app;
     /** All that follows it, down to the card, is touched on this thread only. */
@@ -75,8 +98,20 @@ public final class Films implements Application.ActivityLifecycleCallbacks {
     private final Set<Integer> begun = new HashSet<>();
     private int lastJob;
     private boolean seen;
+    /** Since this process started: a transfer starts one too. */
+    private boolean opened;
+    /** Another player has his film (OtherPlayer.java). */
+    private boolean lent;
+    /** Nothing plays on the phone any more: at its end, that film is asleep. */
+    private Future<?> silence;
     private boolean listening;
     private boolean ticking;
+    /** When {@link #WAKE} was last put off, on the clock that no change of the time touches. */
+    private long putOff;
+    /** He had not agreed to cards when the last one was made. */
+    private boolean refused;
+    /** What his card says. Given again, Android makes its buttons anew, and a finger on one of them is lost. */
+    private String told;
 
     private final AtomicBoolean asked = new AtomicBoolean();
     /** The last card made, for the next transfer that starts. */
@@ -87,6 +122,12 @@ public final class Films implements Application.ActivityLifecycleCallbacks {
     private int screens;
     private FilmDownloads queue;
 
+    private final AudioManager.AudioPlaybackCallback sounds = new AudioManager.AudioPlaybackCallback() {
+        @Override
+        public void onPlaybackConfigChanged(List<AudioPlaybackConfiguration> playing) {
+            later(() -> hear(playing));
+        }
+    };
     /** Kept here: Android forgets one that nobody else holds. */
     private final SharedPreferences.OnSharedPreferenceChangeListener settings = (prefs, key) -> {
         if (Prefs.KEY_WIFI_ONLY.equals(key)) look();
@@ -140,6 +181,10 @@ public final class Films implements Application.ActivityLifecycleCallbacks {
     /** A transfer starts: it is lent a thread, for as many films as it has time for. */
     void start(int job, Runnable finished) {
         later(() -> {
+            if (job == RESCUE && stopped()) {
+                finished.run();
+                return;
+            }
             listen();
             FilmDownloads films = queue();
             Object hand = films.hand();
@@ -157,6 +202,8 @@ public final class Films implements Application.ActivityLifecycleCallbacks {
                     });
                 }
             }, "film-" + job).start();
+            // Android has put up the last one made, maybe an older one.
+            told = null;
             show();
         });
     }
@@ -169,6 +216,33 @@ public final class Films implements Application.ActivityLifecycleCallbacks {
             if (hand != null) queue().dismiss(hand);
             putAway();
         });
+    }
+
+    /** Nothing has moved since the app was killed. */
+    void rescue(Runnable finished) {
+        later(() -> {
+            try {
+                if (!hands.isEmpty() || queue().missing() == 0) return;
+                JobScheduler jobs = app.getSystemService(JobScheduler.class);
+                // It was working: left in Android's list, it would start later, once the app has ended for another reason.
+                if (stopped()) jobs.cancel(RESCUE);
+                else jobs.schedule(transfer(new ComponentName(app, FilmTransfer.class), RESCUE, agreed()));
+            } finally {
+                finished.run();
+            }
+        });
+    }
+
+    /** By him, from Android's own list, which drops the transfers he asked for but not the ordinary ones: he alone starts it again. */
+    private boolean stopped() {
+        if (opened) return false;
+        for (ApplicationExitInfo end : app.getSystemService(ActivityManager.class).getHistoricalProcessExitReasons(null, 0, 0)) {
+            // The page has its own process.
+            if (!app.getPackageName().equals(end.getProcessName())) continue;
+            // Swiped away, it goes on.
+            return end.getReason() == ApplicationExitInfo.REASON_USER_REQUESTED && !String.valueOf(end.getDescription()).contains("REMOVE TASK");
+        }
+        return false;
     }
 
     void goesBy(Network given) {
@@ -196,9 +270,11 @@ public final class Films implements Application.ActivityLifecycleCallbacks {
         int waiting = 0;
         for (JobInfo job : jobs.getAllPendingJobs()) {
             lastJob = Math.max(lastJob, job.getId());
-            if (!job.getService().equals(ours)) continue;
-            all++;
-            if (!begun.contains(job.getId())) waiting++;
+            if (!job.getService().equals(ours) || job.getId() == WAKE) continue;
+            if (job.getId() != RESCUE) {
+                all++;
+                if (!begun.contains(job.getId())) waiting++;
+            }
             // Under the same number, it takes the place of the one before.
             if (!agreed.equals(job.getExtras().getString(NETWORK))) jobs.schedule(transfer(ours, job.getId(), agreed));
         }
@@ -214,7 +290,9 @@ public final class Films implements Application.ActivityLifecycleCallbacks {
     private static JobInfo transfer(ComponentName ours, int id, String agreed) {
         PersistableBundle extras = new PersistableBundle();
         extras.putString(NETWORK, agreed);
-        JobInfo.Builder job = new JobInfo.Builder(id, ours).setUserInitiated(true).setPersisted(true).setExtras(extras);
+        JobInfo.Builder job = new JobInfo.Builder(id, ours).setExtras(extras);
+        // The phone restarted, Android starts the others by itself.
+        if (id != RESCUE) job.setUserInitiated(true).setPersisted(true);
         if (agreed.equals(WIFI)) {
             job.setRequiredNetwork(new NetworkRequest.Builder()
                 .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
@@ -226,6 +304,15 @@ public final class Films implements Application.ActivityLifecycleCallbacks {
             job.setRequiredNetworkType(agreed.equals(FREE) ? JobInfo.NETWORK_TYPE_UNMETERED : JobInfo.NETWORK_TYPE_NOT_ROAMING);
         }
         return job.build();
+    }
+
+    private void putOffWake() {
+        long now = SystemClock.elapsedRealtime();
+        if (putOff != 0 && now - putOff < PUT_OFF_MS) return;
+        putOff = now;
+        // The deadline: without one, Android keeps it too until others go with it.
+        app.getSystemService(JobScheduler.class).schedule(new JobInfo.Builder(WAKE, new ComponentName(app, FilmTransfer.class))
+            .setMinimumLatency(WAKE_MS).setOverrideDeadline(WAKE_MS).build());
     }
 
     /** The rule of PhoneNetwork.heavyWaits: his setting, or Android's « Économiseur de données ». Abroad, they always wait. */
@@ -259,11 +346,21 @@ public final class Films implements Application.ActivityLifecycleCallbacks {
 
     private void show() {
         if (hands.isEmpty()) return;
+        putOffWake();
         shown = card(queue().list());
         NotificationManager cards = app.getSystemService(NotificationManager.class);
-        // Swiped away, it stays away until another transfer starts.
-        for (StatusBarNotification there : cards.getActiveNotifications()) {
-            if (there.getId() == CARD) cards.notify(CARD, shown);
+        boolean agreed = cards.areNotificationsEnabled();
+        // Asked with his first film (6.2), he agrees once it comes: Android had thrown its card away.
+        if (agreed && refused) cards.notify(CARD, shown);
+        refused = !agreed;
+        String says = says(shown);
+        if (!says.equals(told)) {
+            // Swiped away, it stays away until another transfer starts.
+            for (StatusBarNotification there : cards.getActiveNotifications()) {
+                if (there.getId() != CARD) continue;
+                cards.notify(CARD, shown);
+                told = says;
+            }
         }
         if (ticking) return;
         ticking = true;
@@ -276,7 +373,14 @@ public final class Films implements Application.ActivityLifecycleCallbacks {
     /** Android takes it away with the last transfer, but one made meanwhile would stay for ever. */
     private void putAway() {
         if (!hands.isEmpty()) return;
+        putOff = 0;
+        if (queue().missing() == 0) {
+            JobScheduler jobs = app.getSystemService(JobScheduler.class);
+            jobs.cancel(WAKE);
+            jobs.cancel(RESCUE);
+        }
         shown = null;
+        told = null;
         app.getSystemService(NotificationManager.class).cancel(CARD);
     }
 
@@ -301,6 +405,7 @@ public final class Films implements Application.ActivityLifecycleCallbacks {
         if (waiting > 0) card.setSubText(app.getString(R.string.films_waiting, waiting));
         if (comes == null) return card.build();
 
+        card.getExtras().putLong(ID, bytes(comes, ID));
         long here = bytes(comes, "bytesDownloaded");
         long total = bytes(comes, "totalBytes");
         String came = Formatter.formatShortFileSize(app, here);
@@ -309,6 +414,14 @@ public final class Films implements Application.ActivityLifecycleCallbacks {
         card.addAction(button(PAUSE, R.string.films_pause, bytes(comes, ID)));
         if (waiting > 0) card.addAction(button(PAUSE_ALL, R.string.films_pause_all, 0));
         return card.build();
+    }
+
+    /** Its film, how many wait, and how far it is, to the nearest hundredth. */
+    private static String says(Notification card) {
+        Bundle is = card.extras;
+        String far = is.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE)
+            ? String.valueOf(is.getCharSequence(Notification.EXTRA_TEXT)) : String.valueOf(is.getInt(Notification.EXTRA_PROGRESS) / 10);
+        return is.getLong(ID) + "|" + is.getCharSequence(Notification.EXTRA_TITLE) + "|" + is.getCharSequence(Notification.EXTRA_SUB_TEXT) + "|" + far;
     }
 
     private Notification.Action button(String order, int label, long id) {
@@ -337,6 +450,44 @@ public final class Films implements Application.ActivityLifecycleCallbacks {
     }
 
     // --------------------------------------------------------------- the screens
+    /** He opens his film in another player, which hides the app: it has the account's place until he is back. */
+    public void lend() {
+        lend(true);
+    }
+
+    private void lend(boolean now) {
+        later(() -> {
+            if (lent == now || !folder().isDirectory()) return;
+            lent = now;
+            queue().lend(now);
+            AudioManager audio = app.getSystemService(AudioManager.class);
+            if (now) audio.registerAudioPlaybackCallback(sounds, new Handler(Looper.getMainLooper()));
+            else audio.unregisterAudioPlaybackCallback(sounds);
+            hear(audio.getActivePlaybackConfigurations());
+        });
+    }
+
+    /** That player says nothing of a pause, nor that he left it: Android tells what plays on the phone, never whose it is. */
+    private void hear(List<AudioPlaybackConfiguration> playing) {
+        boolean plays = false;
+        for (AudioPlaybackConfiguration one : playing) {
+            int usage = one.getAudioAttributes().getUsage();
+            // Neither a key pressed nor a message that rings.
+            plays |= usage == AudioAttributes.USAGE_MEDIA || usage == AudioAttributes.USAGE_UNKNOWN;
+        }
+        if (silence != null && (plays || !lent)) {
+            silence.cancel(false);
+            silence = null;
+            if (lent) queue().sleeps(false);
+        }
+        if (lent && !plays && silence == null) {
+            silence = work.schedule(() -> safely(() -> {
+                FilmProvider.rest();
+                queue().sleeps(true);
+            }), LONG_PAUSE_SECONDS, TimeUnit.SECONDS);
+        }
+    }
+
     @Override
     public void onActivityStarted(Activity screen) {
         screens++;
@@ -344,8 +495,16 @@ public final class Films implements Application.ActivityLifecycleCallbacks {
 
     @Override
     public void onActivityResumed(Activity screen) {
-        later(() -> seen = true);
+        later(() -> {
+            seen = true;
+            opened = true;
+        });
+        // The screen that waits for the other player's answer is one too.
+        if (screen instanceof MainActivity) lend(false);
         look();
+        later(() -> {
+            if (folder().isDirectory()) queue().bringPictures();
+        });
     }
 
     /** The last one hidden, the page sleeps: nothing would say any more that he has stopped watching. */

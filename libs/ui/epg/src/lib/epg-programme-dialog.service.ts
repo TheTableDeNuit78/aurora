@@ -20,6 +20,15 @@ export const EPG_PROGRAMME_DIALOG_CONFIG = {
     // `DIALOG_CLOSES_AT_ONCE` (ui/components, which uses this library).
     exitAnimationDuration: '0ms',
 } as const satisfies MatDialogConfig;
+/**
+ * A sheet with the programmes on either side (a phone: the mobile app, 6.5)
+ * stands on its foot, where one of its greatest height, 600px, would stand in
+ * the middle of the screen: a longer summary only raises its top, so neither
+ * they nor the actions move from one programme to the next.
+ */
+const STANDS_ON_ITS_FOOT = {
+    position: { bottom: 'max(16px, calc(50dvh - 300px))' },
+} as const satisfies MatDialogConfig;
 const OWNED_PANEL = 'epg-owned-programme-dialog';
 
 /**
@@ -51,6 +60,7 @@ export class EpgProgrammeDialogService {
             EpgItemDialogAction
         >(EpgItemDescriptionComponent, {
             ...EPG_PROGRAMME_DIALOG_CONFIG,
+            ...((data.before || data.after) && STANDS_ON_ITS_FOOT),
             ...(signal && {
                 panelClass: [
                     EPG_PROGRAMME_DIALOG_CONFIG.panelClass,

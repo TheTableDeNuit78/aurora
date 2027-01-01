@@ -204,6 +204,14 @@ Le petit lecteur se voit par un trou de la page (« video » dit `mini`) ; gliss
 derrière elle ses propres bords étirés (`FilmEdges`) s'y voient à la place du noir ; sous un doigt seulement : au repos, ils se
 verraient partout où la page n'est pas, quand le clavier vient et s'en va.
 
+**Un film donné à un autre lecteur y part à sa place** (`ExternalPlayer`, `OtherPlayerActivity`) : VLC, MX Player et le lecteur de
+Samsung lisent la minute qu'on leur dit, chacun dans son mot. Google Photos n'en lit aucun : il reçoit un film qui part de là tout
+seul (`FilmProvider`, `ResumedFilm`), les octets du fournisseur servis au fur et à mesure, avec quelques-uns à nous qui disent où
+sont les choses. Un .mkv garde tout le film derrière, pour reculer ; un .mp4 ne recule pas avant sa place. Le compte n'en a qu'une :
+Aurora lâche son film avant de préparer l'autre, et « Lecture » le redemande au retour. Pas prêt en 5 s, d'une autre sorte, ou
+sans un son que ce téléphone sache lire (le lecteur prend l'heure du son : l'image attendrait sa place, l'heure à 0:00), le film
+part par son adresse, comme pour les autres. Un .mp4 aussi, pour un Photos d'avant la 7.67 : il tournerait parfois en rond.
+
 **Une chaîne rend sa connexion dès que l'app est cachée** (`phone-live-connection.ts`) : en pause, son moteur téléchargerait
 encore, et un compte n'a souvent qu'une connexion. Au retour, celle qui jouait repart au direct ; celle en pause attend
 « Lecture ». Dans les deux cas, le compte est demandé avant : quelqu'un a pu prendre la place, et une 2e lecture couperait

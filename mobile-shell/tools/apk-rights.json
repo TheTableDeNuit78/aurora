@@ -21,6 +21,7 @@
         "androidx.profileinstaller.ProfileInstallReceiver": "Venu avec androidx.activity : les outils de mesure de Google, par USB."
     },
     "providers": {
+        "fr.aurora.telephone.ui.FilmProvider": "Un film pour un autre lecteur qui ne lit aucune minute de départ (Photos) : à lui seul, et ce film seul.",
         "androidx.startup.InitializationProvider": "Venu avec androidx.activity : il donne à Android la liste du code à préparer d'avance, ce que le Play Store fait pour les autres apps."
     },
     "exported": {
@@ -28,10 +29,13 @@
         "androidx.media3.session.BluetoothValidationActivity": "Réservé au Bluetooth d'Android (BLUETOOTH_PRIVILEGED) : la voiture et le casque reconnaissent nos boutons.",
         "androidx.profileinstaller.ProfileInstallReceiver": "Réservé à Android et à un PC branché par USB (DUMP), vérifié plus bas."
     },
+    "trialExported": {
+        "fr.aurora.telephone.trial.ToldPlayer": "L'app d'essai seulement : un autre lecteur, pour le téléphone simulé."
+    },
     "guards": {
         "androidx.profileinstaller.ProfileInstallReceiver": "android.permission.DUMP",
         "fr.aurora.telephone.FilmTransfer": "android.permission.BIND_JOB_SERVICE",
         "fr.aurora.telephone.ui.NightUpdate": "android.permission.BIND_JOB_SERVICE"
     },
-    "maxBytes": 16452860
+    "maxBytes": 16475988
 }

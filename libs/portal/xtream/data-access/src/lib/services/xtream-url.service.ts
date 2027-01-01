@@ -31,6 +31,13 @@ const XTREAM_CATCHUP_VARIANT = {
 type XtreamCatchupVariant =
     (typeof XTREAM_CATCHUP_VARIANT)[keyof typeof XTREAM_CATCHUP_VARIANT];
 
+/** Those that give a replay in one file; the others give a playlist. */
+const WHOLE_FILE_VARIANTS: readonly XtreamCatchupVariant[] = [
+    XTREAM_CATCHUP_VARIANT.REST_TS,
+    XTREAM_CATCHUP_VARIANT.LEGACY_TS,
+    XTREAM_CATCHUP_VARIANT.LEGACY,
+];
+
 const XTREAM_CATCHUP_EXTENSIONS = {
     M3U8: 'm3u8',
     TS: 'ts',
@@ -218,6 +225,35 @@ export class XtreamUrlService {
             stopTimestamp,
             variant,
             serverTimezone
+        );
+    }
+
+    /**
+     * What the phone downloads a replay from: the form known already, alone,
+     * else each one that gives a file. Nothing is asked here, he may still be
+     * watching the channel on the account's only place: its downloader tries
+     * them, once that place is free (`FilmDownloads.java`).
+     */
+    async catchupDownloadUrls(
+        playlistId: string,
+        credentials: XtreamCredentials,
+        streamId: number,
+        startTimestamp: number,
+        stopTimestamp: number,
+        serverTimezone?: string
+    ): Promise<string[]> {
+        const kept = await this.keptCatchupVariant(
+            this.getCatchupVariantCacheKey(playlistId, credentials)
+        );
+        return (kept ? [kept] : WHOLE_FILE_VARIANTS).map((form) =>
+            this.constructCatchupUrl(
+                credentials,
+                streamId,
+                startTimestamp,
+                stopTimestamp,
+                form,
+                serverTimezone
+            )
         );
     }
 

@@ -10,9 +10,10 @@ export class EpgArchiveDownloadService {
     private readonly translate = inject(TranslateService);
     private readonly pending = new Set<string>();
 
+    /** `resolve`: its address, or on the phone each one it may be at. */
     async start(
-        input: Omit<DownloadStartInput, 'url' | 'contentType'>,
-        resolve: () => Promise<string>
+        input: Omit<DownloadStartInput, 'url' | 'otherUrls' | 'contentType'>,
+        resolve: () => Promise<string | readonly string[]>
     ): Promise<void> {
         if (!this.downloads.isAvailable()) return;
         const key = JSON.stringify([
@@ -25,7 +26,9 @@ export class EpgArchiveDownloadService {
         this.pending.add(key);
         let message = 'ARCHIVE_DOWNLOAD_FAILED';
         try {
-            const url = await resolve();
+            const found = await resolve();
+            const [url, ...otherUrls] =
+                typeof found === 'string' ? [found] : found;
             const parsed = new URL(url);
             let hls = false;
             parsed.searchParams.forEach((value) => {
@@ -37,6 +40,7 @@ export class EpgArchiveDownloadService {
                 const result = await this.downloads.startDownload({
                     ...input,
                     url,
+                    ...(otherUrls.length ? { otherUrls } : {}),
                     contentType: 'catchup',
                 });
                 if (result.success) message = 'ARCHIVE_DOWNLOAD_QUEUED';

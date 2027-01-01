@@ -194,6 +194,8 @@ public final class FilmDownload {
         long from = wholeAgain ? 0 : Math.max(0, kept - COMPARED);
         HttpURLConnection provider = FilmConnection.open(url, from == 0 ? null : "bytes=" + from + "-", userAgent, phone::open, this::hold);
         try {
+            // Stopped while it opened, when there was nothing to cut yet.
+            if (isStopped()) return End.STOPPED;
             int status = provider.getResponseCode();
             long size = sizeOf(provider);
             // It is shorter than that, or the server takes no place at all.

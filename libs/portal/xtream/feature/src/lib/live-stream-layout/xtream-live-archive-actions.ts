@@ -3,6 +3,7 @@ import {
     XtreamPlaylistData,
     XtreamUrlService,
 } from '@iptvnator/portal/xtream/data-access';
+import { downloadsOnPhone } from '@iptvnator/services';
 import {
     EpgProgram,
     epgProviderClockMs,
@@ -211,6 +212,14 @@ export async function activateXtreamArchiveAction(
     )
         return;
     const days = Number(item.tv_archive_duration ?? 0);
+    const programme = [
+        playlist.id,
+        playlist,
+        item.xtream_id,
+        start,
+        stop,
+        playlist.serverTimezone,
+    ] as const;
     await services.downloads.start(
         {
             playlistId: playlist.id,
@@ -235,14 +244,9 @@ export async function activateXtreamArchiveAction(
             },
         },
         () =>
-            services.urls.resolveCatchupUrl(
-                playlist.id,
-                playlist,
-                item.xtream_id,
-                start,
-                stop,
-                playlist.serverTimezone
-            )
+            downloadsOnPhone()
+                ? services.urls.catchupDownloadUrls(...programme)
+                : services.urls.resolveCatchupUrl(...programme)
     );
 }
 

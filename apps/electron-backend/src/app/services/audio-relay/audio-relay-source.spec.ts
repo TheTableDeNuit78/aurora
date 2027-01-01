@@ -62,6 +62,10 @@ class Provider {
     instead: (req: IncomingMessage, res: ServerResponse) => boolean = () =>
         false;
     private open = 0;
+    /** Its last reader is gone: nothing is left beside the next one. */
+    async empty(): Promise<void> {
+        while (this.open > 0) await new Promise((go) => setTimeout(go, 10));
+    }
     readonly server = createServer((req, res) => {
         const range = /bytes=(\d+)-/.exec(req.headers.range ?? '');
         const from = range ? Number(range[1]) : 0;
@@ -825,9 +829,9 @@ describe('what a relayed film keeps of its two ends', () => {
                 new AudioRelayServer({
                     binary: () => FFMPEG,
                     endsWhenCut: true,
+                    spawnProcess: longToGo,
                     ...(kept
                         ? {
-                              spawnProcess: longToGo,
                               sources: unhurried(),
                               films: new AudioRelayFilms(() =>
                                   join(folder, 'raw')
@@ -856,6 +860,9 @@ describe('what a relayed film keeps of its two ends', () => {
             };
             const alone = relayed(false);
             const before = await starts(alone).finally(() => alone.shutdown());
+            // 5-INSTABLE-JEST-RELAIS-TS-DUREE-NULLE-F6: its ffmpeg is long to go
+            // too; its place still taken, the listing below was refused.
+            await provider.empty();
 
             refuseWhen(({ beside }) => beside > 0);
             const now = relayed(true);

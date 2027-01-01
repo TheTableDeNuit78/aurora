@@ -1,0 +1,24 @@
+diff --git a/libs/portal/downloads/feature/src/lib/throughput/download-throughput-panel.component.html b/libs/portal/downloads/feature/src/lib/throughput/download-throughput-panel.component.html
+index d686ee0d7f..93e5d90cf7 100644
+--- a/libs/portal/downloads/feature/src/lib/throughput/download-throughput-panel.component.html
++++ b/libs/portal/downloads/feature/src/lib/throughput/download-throughput-panel.component.html
+@@ -92,16 +92,11 @@
+             </dd>
+         </div>
+     </dl>
+-    @if (live()) {
+-        <!-- Its place is kept while it has nothing to say: a rate goes under half the record and back many times, and the list below moved under the finger each time. -->
+-        <p
+-            class="throughput__slow"
+-            [class.throughput__slow--quiet]="!isSlow()"
+-            [attr.data-test-id]="isSlow() ? 'downloads-throughput-slow' : null"
+-        >
++    @if (live() && isSlow()) {
++        <p class="throughput__slow" data-test-id="downloads-throughput-slow">
+             {{
+                 'DOWNLOADS.THROUGHPUT.SLOW'
+-                    | translate: { percent: isSlow() ? slowPercent() : 49 }
++                    | translate: { percent: slowPercent() }
+             }}
+         </p>
+     }

@@ -23,6 +23,7 @@ import {
 import {
     type DownloadItem,
     DownloadQueueOrderService,
+    downloadsOnPhone,
     DownloadsService,
     injectByteSizeText,
     injectTranslationTick,
@@ -134,6 +135,8 @@ export class DownloadsComponent {
         splitDownloadFolder(this.downloadFolder())
     );
     readonly isAvailable = this.downloadsService.isAvailable;
+    /** No folder, no other player, no recycle bin there. */
+    protected readonly onPhone = downloadsOnPhone();
     private readonly sizeText = injectByteSizeText();
     private readonly freeBytes = injectFreeBytes();
     /** Idea 132: « 349,6 Go » free beside the folder; null when unknown. */
@@ -394,7 +397,7 @@ export class DownloadsComponent {
     }
 
     openOfflineDetail(item: DownloadItem, plays = false): void {
-        if (item.contentType === 'catchup') {
+        if (item.contentType === 'catchup' && !playsOnItsSheet(item)) {
             void this.actions.run({ type: 'play', item });
             return;
         }

@@ -1,5 +1,11 @@
-/** The address this PC gives a downloaded film (`local-film.server.ts`). */
-const LOCAL_FILM_URL = /^http:\/\/127\.0\.0\.1:\d+\/film\/[\w-]{24}\//;
+import { phoneApp } from './phone-app';
+
+/**
+ * The address this PC gives a downloaded film (`local-film.server.ts`), or the
+ * phone app one it keeps (`KeptFilms.java`).
+ */
+const LOCAL_FILM_URL =
+    /^http:\/\/127\.0\.0\.1:\d+\/(?:film\/[\w-]{24}|kept\/[0-9a-f]{32})\//;
 
 /** Whether the player reads a downloaded film, which needs no network. */
 export function isLocalFilmUrl(url: string | null | undefined): boolean {
@@ -74,22 +80,31 @@ export function comingFilePath(
     return there ? (row.filePath ?? undefined) : undefined;
 }
 
-/** The files Chromium opens; the others stay with the system's player. */
+/**
+ * The files Chromium opens; the others stay with the system's player. The phone
+ * app has no other: its own tries them all, and says what it cannot read.
+ */
 const PLAYED_HERE = new Set(['m4v', 'mkv', 'mov', 'mp4', 'ts', 'webm']);
 
 export function playsInApp(filePath: string | null | undefined): boolean {
     const extension = /\.([^.\\/]+)$/.exec(filePath ?? '')?.[1];
-    return !!extension && PLAYED_HERE.has(extension.toLowerCase());
+    return (
+        !!extension &&
+        (!!phoneApp()?.downloads || PLAYED_HERE.has(extension.toLowerCase()))
+    );
 }
 
 /**
  * Whether « Lire » on a download opens its offline sheet, where the app's
- * own player is: a replay has none, and the formats this player does not
- * read stay with the system's.
+ * own player is: a replay has one on the phone alone, which has no other
+ * player, and the formats this player does not read stay with the system's.
  */
 export function playsOnItsSheet(item: {
     readonly contentType: string;
     readonly filePath?: string | null;
 }): boolean {
-    return item.contentType !== 'catchup' && playsInApp(item.filePath);
+    return (
+        (item.contentType !== 'catchup' || !!phoneApp()?.downloads) &&
+        playsInApp(item.filePath)
+    );
 }

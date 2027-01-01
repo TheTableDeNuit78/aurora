@@ -1,58 +1,336 @@
-diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
-index 142002b1c..d83eb8a5c 100644
---- a/apps/web/src/assets/i18n/en.json
-+++ b/apps/web/src/assets/i18n/en.json
-@@ -504,8 +504,8 @@
-             "PLAYER_ASK": "Ask every time",
-             "PLAYER_NONE": "No other player installed. VLC, for example, is free.",
-             "DATA_PLAN": "Your data plan",
--            "WIFI_ONLY": "Update and download on Wi-Fi only",
--            "WIFI_ONLY_HINT": "Your catalog, your downloads and what is new in Aurora wait for Wi-Fi. Abroad, they always do. Your videos play anywhere.",
-+            "WIFI_ONLY": "Update on Wi-Fi only",
-+            "WIFI_ONLY_HINT": "Your catalog and what is new in Aurora wait for Wi-Fi. Abroad, they always do. Your videos play anywhere.",
-             "SPACE": "Space taken",
-             "SPACE_APP": "The app itself",
-             "SPACE_DATA": "Your catalogue, accounts and settings",
-diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
-index ed382d91f..f80fbe781 100644
---- a/apps/web/src/assets/i18n/fr.json
-+++ b/apps/web/src/assets/i18n/fr.json
-@@ -504,8 +504,8 @@
-             "PLAYER_ASK": "Demander à chaque fois",
-             "PLAYER_NONE": "Aucun autre lecteur installé. VLC, par exemple, est gratuit.",
-             "DATA_PLAN": "Ton forfait",
--            "WIFI_ONLY": "Mettre à jour et télécharger en Wi-Fi seulement",
--            "WIFI_ONLY_HINT": "Ton catalogue, tes téléchargements et les nouveautés d’Aurora attendent le Wi-Fi. À l’étranger, ils l’attendent toujours. Tes vidéos se lisent partout.",
-+            "WIFI_ONLY": "Mettre à jour en Wi-Fi seulement",
-+            "WIFI_ONLY_HINT": "Ton catalogue et les nouveautés d’Aurora attendent le Wi-Fi. À l’étranger, ils l’attendent toujours. Tes vidéos se lisent partout.",
-             "SPACE": "La place prise",
-             "SPACE_APP": "L’app elle-même",
-             "SPACE_DATA": "Ton catalogue, tes comptes et tes réglages",
-diff --git a/libs/shared/interfaces/src/lib/phone-network.ts b/libs/shared/interfaces/src/lib/phone-network.ts
-index 2a9659966..05697f9cf 100644
---- a/libs/shared/interfaces/src/lib/phone-network.ts
-+++ b/libs/shared/interfaces/src/lib/phone-network.ts
-@@ -22,9 +22,8 @@ const browser = () =>
+diff --git a/apps/web-e2e/src/downloads-availability.e2e.ts b/apps/web-e2e/src/downloads-availability.e2e.ts
+index 9a6eb81bb..9409039d3 100644
+--- a/apps/web-e2e/src/downloads-availability.e2e.ts
++++ b/apps/web-e2e/src/downloads-availability.e2e.ts
+@@ -95,21 +95,6 @@ async function dansLApp(page: Page) {
+     );
+     await page.addInitScript((lignes) => {
+         localStorage.setItem('iptvnator:preferred-language', 'fr');
+-        // Son record, 24,7 Mo/s : sous la moitié, la carte le dit.
+-        localStorage.setItem('aurora-downloads-record', '25899827');
+-        // Elle ne le dit qu'après dix points, un par seconde : dix fois plus vite.
+-        const chaque = window.setInterval.bind(window);
+-        window.setInterval = ((
+-            suite: TimerHandler,
+-            ms?: number,
+-            ...reste: unknown[]
+-        ) =>
+-            chaque(
+-                suite,
+-                ms === 1000 ? 100 : ms,
+-                ...reste
+-            )) as typeof window.setInterval;
+-        const vraieHeure = Date.now;
+         const suivent = new Set<() => void>();
+         let file = lignes;
+         const reseau = {
+@@ -138,32 +123,6 @@ async function dansLApp(page: Page) {
+         };
+         Object.assign(window, {
+             AuroraPhone: app,
+-            /**
+-             * Le film 1 reçoit tant d'octets par seconde, puis l'heure
+-             * s'arrête : le débit écrit est exact, et ne bouge plus.
+-             */
+-            recoit: async (parSeconde: number) => {
+-                // Le débit se compte sur les 3 dernières secondes.
+-                for (const secondes of [10, 3]) {
+-                    const heure = Date.now() + secondes * 1000;
+-                    Date.now = () => heure;
+-                    file = file.map((film) =>
+-                        film.id === 1
+-                            ? {
+-                                  ...film,
+-                                  bytesDownloaded:
+-                                      film.bytesDownloaded +
+-                                      parSeconde * secondes,
+-                              }
+-                            : film
+-                    );
+-                    suivent.forEach((suit) => suit());
+-                    await new Promise((lue) => setTimeout(lue));
+-                }
+-            },
+-            heureRendue: () => {
+-                Date.now = vraieHeure;
+-            },
+             /** Le Wi-Fi s'en va : ce qui venait attend, puis l'app le dit. */
+             sansWifi: () => {
+                 file = file.map((film) =>
+@@ -210,141 +169,6 @@ async function tientEnLargeur(page: Page) {
+         .toEqual({ page: true, sortis: [] });
+ }
  
- /**
-  * What is heavy and can wait does, never what he asks for himself. The phone
-- * app's word (4.16): his « Mettre à jour et télécharger en Wi-Fi seulement »,
-- * abroad, data saved. Anywhere else the browser's: a page that cannot tell
-- * counts as Wi-Fi.
-+ * app's word (4.16): his « Mettre à jour en Wi-Fi seulement », abroad, data
-+ * saved. Anywhere else the browser's: a page that cannot tell counts as Wi-Fi.
-  */
- export function heavyWaits(): boolean {
-     const network = phoneApp()?.network;
-diff --git a/libs/workspace/shell/util/src/lib/settings-search/settings-search-tmdb-mention.spec.ts b/libs/workspace/shell/util/src/lib/settings-search/settings-search-tmdb-mention.spec.ts
-index ef9038dc2..4b8037eed 100644
---- a/libs/workspace/shell/util/src/lib/settings-search/settings-search-tmdb-mention.spec.ts
-+++ b/libs/workspace/shell/util/src/lib/settings-search/settings-search-tmdb-mention.spec.ts
-@@ -222,7 +222,6 @@ describe('Settings search by the words people type', () => {
-                     'mot de passe': 'firebase-backup',
-                     wifi: 'phone-wifi-only',
-                     'données mobiles': 'phone-wifi-only',
--                    téléchargements: 'phone-wifi-only',
-                     'petite fenêtre': 'phone-small-window',
-                     'lecteur externe': 'phone-player',
-                     'vider les images': 'phone-space',
+-/** Un débit du film 1, et ce que la carte en écrit. */
+-const DEBITS = [
+-    // Le plus large qu'elle écrive : quatre chiffres et une virgule.
+-    {
+-        octets: 1_047_900,
+-        chiffre: /^\s*1\s023,3\s*Ko\/s\s*$/,
+-        detail: '8,4 Mb/s',
+-        avis: 1,
+-    },
+-    { octets: 0, chiffre: /^\s*—\s*$/, detail: 'rien ne passe', avis: 1 },
+-    {
+-        octets: 1_500_000,
+-        chiffre: /^\s*1,4\s*Mo\/s\s*$/,
+-        detail: '12 Mb/s',
+-        avis: 1,
+-    },
+-    // Plus de la moitié du record : l'avis se tait.
+-    {
+-        octets: 13 * 1024 ** 2,
+-        chiffre: /^\s*13\s*Mo\/s\s*$/,
+-        detail: '109 Mb/s',
+-        avis: 0,
+-    },
+-];
+-
+-/** La carte du débit : ce qui en sort, ce que le chiffre touche, sa courbe. */
+-async function carteDuDebit(page: Page) {
+-    return page.getByTestId('downloads-throughput').evaluate((carte) => {
+-        const cadre = carte.getBoundingClientRect();
+-        // Les mots, pas leur boîte : un chiffre trop large sort de la sienne.
+-        const mots = (endroit: string) =>
+-            Array.from(carte.querySelectorAll(endroit)).map((e) => {
+-                const texte = document.createRange();
+-                texte.selectNodeContents(e);
+-                const { left, right } = texte.getBoundingClientRect();
+-                const { top, bottom } = e.getBoundingClientRect();
+-                return { endroit, left, right, top, bottom };
+-            });
+-        const debit = '[data-test-id="downloads-throughput-';
+-        const [chiffre] = mots(`${debit}rate"]`);
+-        const cotes = [
+-            ...mots(`${debit}record"]`),
+-            ...mots(`${debit}session"]`),
+-        ];
+-        const courbe = carte
+-            .querySelector('.throughput__curve')
+-            ?.getBoundingClientRect();
+-        const { width = 0, height = 0 } = courbe ?? {};
+-        return {
+-            sortis: [
+-                chiffre,
+-                ...cotes,
+-                ...mots(`${debit}detail"]`),
+-                ...mots('.throughput__slow'),
+-            ]
+-                .filter(
+-                    (m) =>
+-                        m.left < cadre.left ||
+-                        m.right > cadre.right ||
+-                        m.top < cadre.top ||
+-                        m.bottom > cadre.bottom
+-                )
+-                .map((m) => m.endroit),
+-            touches: cotes
+-                .filter(
+-                    (m) =>
+-                        m.left < chiffre.right &&
+-                        m.right > chiffre.left &&
+-                        m.top < chiffre.bottom &&
+-                        m.bottom > chiffre.top
+-                )
+-                .map((m) => m.endroit),
+-            courbe:
+-                width >= 200 && height >= 40
+-                    ? 'assez grande'
+-                    : `${Math.round(width)} × ${Math.round(height)}`,
+-        };
+-    });
+-}
+-
+-/**
+- * La carte du débit sur un écran étroit : tout s'y lit, et la liste dessous ne
+- * bouge pas quand le débit change (1er janv. 2027 : elle sautait de 8 points,
+- * et la courbe n'avait plus aucune largeur).
+- */
+-async function carteTientAuTelephone(page: Page) {
+-    const avis = page.getByTestId('downloads-throughput-slow');
+-    await expect(avis).toBeVisible({ timeout: 15_000 });
+-    // 384 : son Galaxy A55 ; 360 : les plus étroits.
+-    for (const width of [384, 360]) {
+-        await page.setViewportSize({ width, height: 844 });
+-        const hauteurs: Record<string, number> = {};
+-        for (const debit of DEBITS) {
+-            await page.evaluate(
+-                (octets) =>
+-                    (
+-                        window as unknown as {
+-                            recoit(octets: number): Promise<void>;
+-                        }
+-                    ).recoit(octets),
+-                debit.octets
+-            );
+-            await expect(
+-                page.getByTestId('downloads-throughput-rate')
+-            ).toHaveText(debit.chiffre);
+-            await expect(
+-                page.getByTestId('downloads-throughput-detail')
+-            ).toContainText(debit.detail);
+-            await expect(avis).toHaveCount(debit.avis);
+-            if (width === 384 && debit === DEBITS[0]) {
+-                await pictureForCase(page, 'tel-telechargements-debit');
+-            }
+-            await expect
+-                .poll(() => carteDuDebit(page), {
+-                    message: `${debit.detail}, à ${width} points`,
+-                })
+-                .toEqual({ sortis: [], touches: [], courbe: 'assez grande' });
+-            const ligneUne = await page
+-                .getByTestId('download-queue-item-1')
+-                .boundingBox();
+-            // Absente : aucun nombre, et la comparaison dessous tombe.
+-            hauteurs[debit.detail] = ligneUne?.y ?? Number.NaN;
+-        }
+-        const toutes = Object.values(hauteurs);
+-        expect(
+-            Math.max(...toutes) - Math.min(...toutes),
+-            `la file bouge à ${width} points : ${JSON.stringify(hauteurs)}`
+-        ).toBeLessThanOrEqual(1);
+-    }
+-    await page.evaluate(() =>
+-        (window as unknown as { heureRendue(): void }).heureRendue()
+-    );
+-    await page.setViewportSize({ width: 390, height: 844 });
+-}
+-
+ test.describe('dans l’app du téléphone (6.3)', () => {
+     test.use({
+         viewport: { width: 390, height: 844 },
+@@ -376,7 +200,6 @@ test.describe('dans l’app du téléphone (6.3)', () => {
+         ).toBeVisible();
+         await tientEnLargeur(page);
+         await pictureForCase(page, 'tel-telechargements-en-cours');
+-        await carteTientAuTelephone(page);
+ 
+         await page.evaluate(() =>
+             (window as unknown as { sansWifi(): void }).sansWifi()
+diff --git a/libs/portal/downloads/feature/src/lib/throughput/download-speed-test.component.scss b/libs/portal/downloads/feature/src/lib/throughput/download-speed-test.component.scss
+index 017a26d93..44bd1c4c5 100644
+--- a/libs/portal/downloads/feature/src/lib/throughput/download-speed-test.component.scss
++++ b/libs/portal/downloads/feature/src/lib/throughput/download-speed-test.component.scss
+@@ -80,14 +80,6 @@
+     margin-top: 9px;
+ }
+ 
+-// The panel in one column (a narrow window): still at the right, under them.
+-@container (max-width: 560px) {
+-    :host-context(.throughput--live) .speed-test__button {
+-        grid-column: 1;
+-        grid-row: auto;
+-    }
+-}
+-
+ // At rest the result has nothing to say yet.
+ :host-context(.throughput--idle) .speed-test__result {
+     display: none;
+diff --git a/libs/portal/downloads/feature/src/lib/throughput/download-throughput-panel.component.html b/libs/portal/downloads/feature/src/lib/throughput/download-throughput-panel.component.html
+index d686ee0d7..93e5d90cf 100644
+--- a/libs/portal/downloads/feature/src/lib/throughput/download-throughput-panel.component.html
++++ b/libs/portal/downloads/feature/src/lib/throughput/download-throughput-panel.component.html
+@@ -92,16 +92,11 @@
+             </dd>
+         </div>
+     </dl>
+-    @if (live()) {
+-        <!-- Its place is kept while it has nothing to say: a rate goes under half the record and back many times, and the list below moved under the finger each time. -->
+-        <p
+-            class="throughput__slow"
+-            [class.throughput__slow--quiet]="!isSlow()"
+-            [attr.data-test-id]="isSlow() ? 'downloads-throughput-slow' : null"
+-        >
++    @if (live() && isSlow()) {
++        <p class="throughput__slow" data-test-id="downloads-throughput-slow">
+             {{
+                 'DOWNLOADS.THROUGHPUT.SLOW'
+-                    | translate: { percent: isSlow() ? slowPercent() : 49 }
++                    | translate: { percent: slowPercent() }
+             }}
+         </p>
+     }
+diff --git a/libs/portal/downloads/feature/src/lib/throughput/download-throughput-panel.component.scss b/libs/portal/downloads/feature/src/lib/throughput/download-throughput-panel.component.scss
+index bb5b839cf..c192e463b 100644
+--- a/libs/portal/downloads/feature/src/lib/throughput/download-throughput-panel.component.scss
++++ b/libs/portal/downloads/feature/src/lib/throughput/download-throughput-panel.component.scss
+@@ -107,9 +107,6 @@
+ 
+ .throughput__detail {
+     margin: 0;
+-    // On two lines for « rien ne passe » or from 10 Mb/s, it grew the panel
+-    // and moved the list below.
+-    white-space: nowrap;
+ }
+ 
+ // `.bwCourbe .sparkline`: the whole middle, 72 px high.
+@@ -175,41 +172,6 @@
+     font-size: 12px;
+ }
+ 
+-// Its words still take their lines, unseen and unread: nothing below moves.
+-.throughput__slow--quiet {
+-    visibility: hidden;
+-}
+-
+-// A phone's width: three abreast, the curve had no width left and the rate ran
+-// over the record. One column instead: the rate, the curve on the whole width,
+-// then the record and the session on one line.
+-@container (max-width: 560px) {
+-    .throughput--live {
+-        grid-template-columns: minmax(0, 1fr);
+-        grid-template-rows: none;
+-        padding: 18px 20px;
+-    }
+-
+-    .throughput__now,
+-    .throughput__curve,
+-    .throughput--live .throughput__totals {
+-        grid-column: 1;
+-        grid-row: auto;
+-    }
+-
+-    .throughput__curve {
+-        height: 48px;
+-        margin-top: 12px;
+-    }
+-
+-    .throughput--live .throughput__totals {
+-        flex-flow: row wrap;
+-        justify-content: space-between;
+-        gap: 2px 18px;
+-        margin-top: 10px;
+-    }
+-}
+-
+ @media (prefers-reduced-motion: reduce) {
+     .throughput__rate {
+         animation: none;
+diff --git a/libs/portal/downloads/feature/src/lib/throughput/download-throughput-panel.component.spec.ts b/libs/portal/downloads/feature/src/lib/throughput/download-throughput-panel.component.spec.ts
+index 9e1e3cffc..56908377c 100644
+--- a/libs/portal/downloads/feature/src/lib/throughput/download-throughput-panel.component.spec.ts
++++ b/libs/portal/downloads/feature/src/lib/throughput/download-throughput-panel.component.spec.ts
+@@ -296,23 +296,5 @@ describe('DownloadThroughputPanelComponent', () => {
+         expect(
+             text(render({ ...slow, record: 0 }), 'downloads-throughput-slow')
+         ).toBeNull();
+-
+-        // Silent, its words keep their lines: the list below never moves
+-        // while the rate goes under half the record and back.
+-        const line = () =>
+-            fixture.nativeElement.querySelector(
+-                '.throughput__slow'
+-            ) as HTMLElement | null;
+-        render(slow);
+-        const told = line();
+-        expect(told?.classList).not.toContain('throughput__slow--quiet');
+-        render({ ...slow, rate: 30 * MB });
+-        expect(line()).toBe(told);
+-        expect(told?.classList).toContain('throughput__slow--quiet');
+-        expect(told?.textContent?.trim()).toBe(
+-            'Débit actuel bien en dessous de votre record (49 %)'
+-        );
+-        render({ ...RUNNING, busy: false });
+-        expect(line()).toBeNull();
+     });
+ });

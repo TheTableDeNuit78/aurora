@@ -10,7 +10,7 @@ import {
     addStalkerPortal,
     interceptStalkerRequests,
 } from './stalker-portal.fixture';
-import { importFini } from './telephone-import.fixture';
+import { filmsGardes, importFini } from './telephone-import.fixture';
 import {
     addXtreamPortal,
     interceptXtreamRequests,
@@ -272,8 +272,11 @@ const phrase = (e: unknown) =>
         .split('\n')[0]
         .slice(0, 200);
 
-/** Le faux fournisseur rendu comme le sien : autant de catégories, les titres répartis dedans, un résumé long. Après interceptXtreamRequests. */
-async function commeSonCompte(page: Page): Promise<void> {
+/**
+ * Le faux fournisseur rendu comme le sien : autant de catégories, les titres répartis dedans, un résumé long. Après interceptXtreamRequests.
+ * `fois` : chaque titre autant de fois, sous un autre numéro et un autre nom.
+ */
+async function commeSonCompte(page: Page, fois = 1): Promise<void> {
     await page.route('**/localhost:3000/xtream**', async (route) => {
         const demande = new URL(route.request().url());
         const action = demande.searchParams.get('action') ?? '';
@@ -306,7 +309,19 @@ async function commeSonCompte(page: Page): Promise<void> {
             }));
         } else {
             const voulue = demande.searchParams.get('category_id');
-            corps.payload = (corps.payload as Array<Record<string, unknown>>)
+            const titres = corps.payload as Array<Record<string, unknown>>;
+            const numero = sorte === 'series' ? 'series_id' : 'stream_id';
+            const tous = Array.from({ length: fois }, (_, tour) =>
+                tour
+                    ? titres.map((titre) => ({
+                          ...titre,
+                          [numero]: Number(titre[numero]) + tour * 10_000_000,
+                          name: `${titre['name']} ${tour + 1}`,
+                      }))
+                    : titres
+            );
+            corps.payload = ([] as typeof titres)
+                .concat(...tous)
                 .map((titre, i) => ({
                     ...titre,
                     category_id: String(premier + (i % combien)),
@@ -721,6 +736,64 @@ for (let n = 1; n <= PASSAGES; n++) {
 
             await jouer(page, XTREAM, c);
             await freinTient(page, avant, c, 'compte');
+            expect(c.rates).toEqual([]);
+        });
+
+        // 5-TEL-PREMIERS-FILMS-2-A-7-S-F7 : l'app du téléphone, que son petit serveur dit par `AuroraPhone`, garde ses listes et les relit
+        // à sa réouverture. Dix fois les titres du faux compte : ce temps est celui des listes relues, pas de la page.
+        test(`${n} ${mode} : l’app du téléphone rouverte, Films la 1re fois`, async ({
+            page,
+            request,
+        }) => {
+            test.setTimeout(420_000);
+            const c = carnet(n, mode);
+            await media(page);
+            await request.post(
+                `${MOCK_SERVER}/reset?username=${COMPTE.username}&password=${COMPTE.password}`
+            );
+            await page.addInitScript(() => {
+                Object.assign(window, {
+                    AuroraPhone: { tell: () => undefined },
+                });
+            });
+            await page.goto('/');
+            await interceptXtreamRequests(page);
+            await commeSonCompte(page, 10);
+            await addXtreamPortal(page, COMPTE);
+            await importFini(page);
+            for (const liste of ['movie', 'series', 'live'] as const)
+                await expect
+                    .poll(() => filmsGardes(page, liste), { timeout: 60_000 })
+                    .toBe(1);
+            await semerAccueil(page, request);
+            await enFrancais(page);
+            await page.locator(T('bottom-tab-home')).tap();
+            await expect(page.locator('.rails-page')).toBeVisible();
+            const avant = await ralentir(page);
+            for (const tour of [1, 2]) {
+                // L'app rouverte sur son Accueil, au repos : rien n'est encore relu.
+                await page.goto('/');
+                await expect(page.locator('.rails-page')).toBeVisible({
+                    timeout: 60_000,
+                });
+                await pause(5000);
+                const geste: Geste = {
+                    geste: 'films-ouvrir-app-rouverte',
+                    ligne: 11,
+                    sur: T('bottom-tab-movies'),
+                    vu: 'app-grid-list mat-card',
+                };
+                await c.noter(
+                    page,
+                    geste.geste,
+                    geste.ligne,
+                    tour,
+                    await unGeste(page, geste).catch((x) => ({
+                        erreur: phrase(x),
+                    }))
+                );
+            }
+            await freinTient(page, avant, c, 'app-rouverte');
             expect(c.rates).toEqual([]);
         });
 

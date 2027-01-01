@@ -106,6 +106,11 @@ final class FilmPlayer extends PhonePart {
         follow();
     }
 
+    /** Another player is about to ask for what plays here: the account has one place. */
+    void letGo() {
+        if (film != null) film.letGo();
+    }
+
     private void seeThrough(boolean on) {
         WebView page = app.page();
         if (page != null) page.setBackgroundColor(on ? Color.TRANSPARENT : Color.BLACK);

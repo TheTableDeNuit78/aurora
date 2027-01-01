@@ -1,37 +1,80 @@
 {
- "source": "3cb200f34f9229c9dde4b771c163fd8b83e70bf8",
+ "source": "d27b0585716127a7a7dbcf788d734ffb5a59ff5e",
  "lots": [
   "commit",
-  "settings-search-tmdb-mention.spec.ts",
-  "settings-phone-app-section.component.spec.ts",
-  "french-tu.spec.ts",
-  "avant.json"
+  "download-throughput-panel.component.spec.ts",
+  "avant.json",
+  "e2e.json"
  ],
- "base": "edf43888ca96ef0930cf1ac2cb530fe34992cb41",
+ "base": "d9459f96b128a8ad1858ac3be275796e46d14b91",
  "copie": null,
- "verts": [],
- "fausses": [],
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/downloads-availability.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 1,
+   "captures": "apres",
+   "images": [
+    "tel-telechargements-debit-apres.png",
+    "tel-telechargements-en-cours-apres.png"
+   ]
+  }
+ ],
+ "fausses": [
+  {
+   "id": "carte-avant",
+   "e2e": "apps/web-e2e/src/downloads-availability.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 2,
+   "captures": "avant",
+   "images": [
+    "tel-telechargements-debit-avant.png"
+   ],
+   "patch": "carte-avant.patch",
+   "nom": "la carte du débit garde ses trois colonnes au téléphone : la courbe n’a plus de place",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/downloads-availability.e2e.ts",
+    "de": 325,
+    "a": 330
+   }
+  },
+  {
+   "id": "avis-avant",
+   "e2e": "apps/web-e2e/src/downloads-availability.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 3,
+   "patch": "avis-avant.patch",
+   "nom": "l’avis du débit ne garde pas sa place : la file bouge quand il s’en va",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/downloads-availability.e2e.ts",
+    "de": 337,
+    "a": 341
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "apps/web/src/app/french-tu.spec.ts",
-   "apps/web/src/app/settings/settings-phone-app-section.component.spec.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search-tmdb-mention.spec.ts"
+   "libs/portal/downloads/feature/src/lib/throughput/download-throughput-panel.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "wifi-mots-avant",
+    "id": "avis-debit-avant",
     "specs": [
-     "libs/workspace/shell/util/src/lib/settings-search/settings-search-tmdb-mention.spec.ts"
+     "libs/portal/downloads/feature/src/lib/throughput/download-throughput-panel.component.spec.ts"
     ],
-    "tombe": "finds each in the phone app",
-    "dit": "les phrases d'avant : « téléchargements » ne mène plus au réglage du Wi-Fi"
+    "tombe": "tells a rate under half the record, once the transfer settled",
+    "dit": "l'ancien gabarit : la ligne de l'avis s'en va quand le débit remonte, et la liste saute"
    }
   ],
   "formes": [
-   "apps/web/src/assets/i18n/en.json",
-   "apps/web/src/assets/i18n/fr.json",
-   "libs/shared/interfaces/src/lib/phone-network.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search-tmdb-mention.spec.ts"
+   "apps/web-e2e/src/downloads-availability.e2e.ts",
+   "libs/portal/downloads/feature/src/lib/throughput/download-speed-test.component.scss",
+   "libs/portal/downloads/feature/src/lib/throughput/download-throughput-panel.component.html",
+   "libs/portal/downloads/feature/src/lib/throughput/download-throughput-panel.component.scss",
+   "libs/portal/downloads/feature/src/lib/throughput/download-throughput-panel.component.spec.ts"
   ]
  }
 }
