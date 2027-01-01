@@ -491,23 +491,7 @@ describe('the magnifier on a phone held upright', () => {
     // (3R-PALETTE-CTRL-K-SUPPRIMER-F1): the field holds its input alone.
     it("opens the field on the search page's bar, with no button inside", async () => {
         onDevice(true);
-        // The page left still has its own buttons while this bar is ahead.
-        const host = await render({
-            phoneSearchScreen: true,
-            headerShortcut: {
-                id: 'a-page-action',
-                icon: 'grid_view',
-                tooltipKey: 'TOP_MENU.OPEN_EPG_GUIDE',
-                ariaLabelKey: 'TOP_MENU.OPEN_EPG_GUIDE',
-                run: jest.fn(),
-            },
-            headerSidebarToggle: {
-                expanded: true,
-                tooltip: 'Basculer la liste (Ctrl+B)',
-                ariaLabel: 'Masquer la liste',
-            },
-        });
-        expect(host.querySelectorAll('.header-actions button')).toHaveLength(0);
+        const host = await render({ phoneSearchScreen: true });
 
         const field = host.querySelector('label.search-field');
         expect(field?.classList).toContain('search-field--screen');

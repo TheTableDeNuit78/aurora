@@ -176,10 +176,8 @@
         }
     }
 
-    <!-- None beside the search page's field, drawn while the page left still
-         has its own (`phone-search-ahead.ts`). -->
     <div class="header-actions">
-        @if (!isSettingsRoute() && !phoneSearchScreen()) {
+        @if (!isSettingsRoute()) {
             @if (headerSidebarToggle(); as sidebarToggle) {
                 <button
                     type="button"
