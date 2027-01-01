@@ -19,6 +19,7 @@ import {
     CURRENT_A_ID,
     MOVIE_A,
     MOVIE_B,
+    FREE_PLACE_STUB,
     PROBE_OK,
     createDeferred,
     resolveWith,
@@ -41,7 +42,7 @@ describe('VodMultiSourceHostService — session lifecycle', () => {
 
     const playbackLive = signal(false);
     const playbackStartBlocked = signal(false);
-    const vodAutoFailover = signal(false);
+    const autoFailover = signal(false);
     const startPlayback = jest.fn();
     const discovery = { isAvailable: true, discover: jest.fn() };
     const resolver = { resolve: jest.fn() };
@@ -62,7 +63,6 @@ describe('VodMultiSourceHostService — session lifecycle', () => {
     ): Promise<void> {
         discovery.discover.mockResolvedValue({
             sources,
-            matchKind: 'title-year',
         });
         await service.load(target);
     }
@@ -76,11 +76,10 @@ describe('VodMultiSourceHostService — session lifecycle', () => {
         startPlayback.mockResolvedValue(true);
         movie.set(null);
         playbackStartBlocked.set(false);
-        vodAutoFailover.set(false);
+        autoFailover.set(false);
         discovery.isAvailable = true;
         discovery.discover.mockResolvedValue({
             sources: [],
-            matchKind: 'title-year',
         });
         resolver.resolve.mockImplementation(resolveWith());
         pins.get.mockResolvedValue(null);
@@ -95,7 +94,8 @@ describe('VodMultiSourceHostService — session lifecycle', () => {
                 { provide: VodSourceResolverService, useValue: resolver },
                 { provide: VodSourcePinService, useValue: pins },
                 { provide: StreamProbeService, useValue: probes },
-                { provide: SettingsStore, useValue: { vodAutoFailover } },
+                FREE_PLACE_STUB,
+                { provide: SettingsStore, useValue: { autoFailover } },
             ],
         });
 
@@ -157,6 +157,14 @@ describe('VodMultiSourceHostService — session lifecycle', () => {
         movie.set({ ...MOVIE_A, categoryName: 'EN | Netflix' });
         await flushEffects();
         expect(rowFor(CURRENT_A_ID)?.categoryLanguage).toBe('EN');
+        expect(rowFor(CURRENT_A_ID)?.quality).toBeUndefined();
+        expect(discovery.discover).toHaveBeenCalledTimes(1);
+
+        // So does the list, with the name that says the quality.
+        movie.set({ ...MOVIE_A, catalogTitle: 'FR - The Matrix 4K' });
+        await flushEffects();
+        expect(rowFor(CURRENT_A_ID)?.categoryLanguage).toBe('FR');
+        expect(rowFor(CURRENT_A_ID)?.quality?.value).toBe('2160p');
         expect(discovery.discover).toHaveBeenCalledTimes(1);
 
         // A category that names no language never fabricates one.
@@ -180,7 +188,7 @@ describe('VodMultiSourceHostService — session lifecycle', () => {
         movie.set({ ...MOVIE_A, categoryName: 'EN | Netflix' });
         await flushEffects();
 
-        first.resolve({ sources: [], matchKind: 'title-year' });
+        first.resolve({ sources: [] });
         await flushEffects();
 
         expect(rowFor(CURRENT_A_ID)?.categoryLanguage).toBe('EN');
@@ -196,7 +204,7 @@ describe('VodMultiSourceHostService — session lifecycle', () => {
         await expect(service.play(ALT_TWO.id)).resolves.toBe(true);
         expect(rowFor(CURRENT_A_ID)?.isTried).toBe(false);
 
-        vodAutoFailover.set(true);
+        autoFailover.set(true);
 
         // Burning it at discovery made this failure report the options
         // exhausted while a healthy copy sat untouched.
@@ -220,7 +228,7 @@ describe('VodMultiSourceHostService — session lifecycle', () => {
         expect(rowFor(CURRENT_A_ID)?.isTried).toBe(true);
         expect(service.previousSourceId()).toBe(CURRENT_A_ID);
 
-        vodAutoFailover.set(true);
+        autoFailover.set(true);
         await expect(service.failover()).resolves.not.toBeNull();
 
         expect(rowFor(ALT_THREE.id)?.isActive).toBe(true);
@@ -247,7 +255,7 @@ describe('VodMultiSourceHostService — session lifecycle', () => {
 
     it('resets the failover session when a new movie loads', async () => {
         await loadMovie([ALT_TWO]);
-        vodAutoFailover.set(true);
+        autoFailover.set(true);
 
         await expect(service.failover()).resolves.not.toBeNull();
         await expect(service.failover()).resolves.toBeNull();
@@ -272,7 +280,7 @@ describe('VodMultiSourceHostService — session lifecycle', () => {
         }
 
         const loadB = loadMovie([ALT_THREE], MOVIE_B);
-        first.resolve({ sources: [ALT_TWO], matchKind: 'title-year' });
+        first.resolve({ sources: [ALT_TWO] });
         await loadA;
         await loadB;
 

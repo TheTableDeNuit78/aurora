@@ -19,7 +19,7 @@ import { SHEET_BAR_BAND, SHEET_UNDER_BAR_MEDIA } from './sheet-under-bar';
  * portal-shared never depends on the workspace), so the app hands it a loader
  * here. Lazy, so the showcase's code stays in the home page's chunk and
  * opening the app loads nothing more. Null where nothing can fill it (the
- * PWA keeps no catalogue database): the page then keeps its featured title.
+ * PWA keeps no catalogue database): the page then opens on its title.
  */
 export interface CatalogShowcaseLoader {
     (): Promise<Type<unknown>>;
@@ -84,12 +84,21 @@ export interface CatalogShowcaseCategory {
     readonly label: string;
 }
 
+/** A component of the workspace the Films page draws without importing it. */
+export interface CatalogShowcaseNotice {
+    readonly component: Type<unknown>;
+    readonly inputs: Record<string, unknown>;
+}
+
 /**
  * The workspace's categories column, lent to the Films page on a phone held
  * upright (T-CATEGORIES-PASTILLES; Hugo, 7 Dec 2026 at 21:10, #2184): its
  * mock heads the tools with one row of pills — « Catégories (N) », « Tout »,
  * then each category in the column's order. Lent there only: on the PC the
- * column stands beside the grid, and the page draws no pill.
+ * column stands beside the grid, and the page draws no pill. « Catégories
+ * (N) » is the `manageCategories` command, as the PC's button: it opened the
+ * column as a page first (Hugo, 29 Dec 2026 at 16:17: « il me donne pas direct
+ * les trucs a enleve il me met une page que je m'en fou completement »).
  */
 export interface CatalogShowcaseCategories {
     /** The column's categories, in its order, without « Tout ». */
@@ -100,8 +109,11 @@ export interface CatalogShowcaseCategories {
     readonly count: Signal<number>;
     /** Shows a category's titles, as touching it in the column; `null`: all. */
     choose(id: string | null): void;
-    /** Opens the whole column. */
-    openList(): void;
+    /**
+     * What the column says at its top, under the pills here: every French
+     * category hidden, and the button that shows them again (4.64).
+     */
+    readonly notice?: Signal<CatalogShowcaseNotice | null>;
 }
 
 /**
@@ -306,13 +318,14 @@ export class CatalogShowcaseLayoutService {
                 `${untracked(this.noticeHeight)}px`
             );
         };
-        // Not `offsetHeight`, which rounds: the column would miss the band's foot.
-        const observer = new ResizeObserver(() =>
-            keep((bands) =>
-                bands.set(owner, band.getBoundingClientRect().height)
-            )
+        // Its laid-out size, to the tenth. `offsetHeight` rounds: the column
+        // would miss the band's foot. Its rect shrinks with the app while the
+        // intro plays, and nothing says it again once the app is whole: with
+        // no network from the start, the column stayed over the platforms.
+        const observer = new ResizeObserver(([entry]) =>
+            keep((bands) => bands.set(owner, entry.borderBoxSize[0].blockSize))
         );
-        observer.observe(band);
+        observer.observe(band, { box: 'border-box' });
         return () => {
             observer.disconnect();
             keep((bands) => bands.delete(owner));

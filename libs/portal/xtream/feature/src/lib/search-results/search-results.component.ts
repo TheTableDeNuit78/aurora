@@ -48,7 +48,9 @@ import { createLogger } from '@iptvnator/portal/shared/util';
 import {
     injectLiveSectionTitlesShown,
     isLiveSectionTitle,
+    SEARCH_EXCLUDE_HIDDEN_KEY,
     SearchFilters,
+    tickedTypes,
     withoutTitlesHiddenByHand,
 } from '@iptvnator/portal/xtream/data-access';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
@@ -160,9 +162,6 @@ export class SearchResultsComponent implements AfterViewInit {
     /** Search filters from store */
     readonly filters = this.xtreamStore.searchFilters;
 
-    private static readonly EXCLUDE_HIDDEN_STORAGE_KEY =
-        'xtream-search-exclude-hidden';
-
     /** A term shorter than this searches nothing: « M6 » does (idea 117). */
     readonly minSearchLength = GLOBAL_SEARCH_MIN_LENGTH;
     /**
@@ -171,12 +170,26 @@ export class SearchResultsComponent implements AfterViewInit {
      */
     readonly minNotFoundLength = 3;
 
+    /**
+     * Without a database (the phone), the search reads the lists held in
+     * memory: until they are all there, what it did not find proves nothing.
+     * True before the load says it loads: the provider is asked first. A
+     * blocked account loads nothing more, and its page says why.
+     */
+    private readonly listsStillCome = computed(
+        () =>
+            !this.runtime.supportsXtreamSqliteDataSource &&
+            !this.xtreamStore.isContentInitialized() &&
+            !this.xtreamStore.isContentBlocked()
+    );
+
     /** Nothing of the portal's catalog is loading or importing any more. */
     private readonly isCatalogReady = computed(
         () =>
             !this.xtreamStore.isLoadingContent() &&
             !this.xtreamStore.isLoadingCategories() &&
-            !this.xtreamStore.isImporting()
+            !this.xtreamStore.isImporting() &&
+            !this.listsStillCome()
     );
 
     /**
@@ -184,9 +197,7 @@ export class SearchResultsComponent implements AfterViewInit {
      * database, and the titles hidden by hand (`shownSearchResults`).
      */
     readonly excludeHidden = signal(
-        localStorage.getItem(
-            SearchResultsComponent.EXCLUDE_HIDDEN_STORAGE_KEY
-        ) === 'true'
+        localStorage.getItem(SEARCH_EXCLUDE_HIDDEN_KEY) === 'true'
     );
 
     readonly filterConfig = [
@@ -374,7 +385,10 @@ export class SearchResultsComponent implements AfterViewInit {
      */
     private readonly waitsForCatalog = computed(
         () =>
-            this.xtreamStore.isLoadingContent() &&
+            // Its categories first: on the phone, they come with the lists.
+            (this.xtreamStore.isLoadingContent() ||
+                this.xtreamStore.isLoadingCategories() ||
+                this.listsStillCome()) &&
             this.searchTerm().length >= this.minNotFoundLength &&
             this.shownSearchResults().length === 0
     );
@@ -388,10 +402,13 @@ export class SearchResultsComponent implements AfterViewInit {
         () => this.xtreamStore.isSearching() || this.waitsForCatalog()
     );
 
+    /** The search running is the one the titles on screen already answer. */
+    private readonly completesAnswer = signal(false);
     /** The last answer stays on screen while the next one is read. */
     private readonly heldAnswer = injectHeldAnswer(
         this.xtreamStore,
-        this.waitsForCatalog
+        this.waitsForCatalog,
+        this.completesAnswer
     );
     /** The term the screen answers (`searchTerm` is the one asked). */
     readonly shownTerm = this.heldAnswer.term;
@@ -437,6 +454,20 @@ export class SearchResultsComponent implements AfterViewInit {
      * (`search-phone.ts`). The PC keeps its one mixed grid.
      */
     readonly phone = phoneUpright();
+
+    /**
+     * 5-TEL-PREMIERS-FILMS-2-A-7-S-F7: without a database (the phone app),
+     * the lists are read one after the other, in the order of these groups:
+     * how many are in. Held upright only: its groups fill from the top, while
+     * the one mixed grid would move at each list.
+     */
+    private readonly listsIn = computed(() =>
+        this.phone() && !this.runtime.supportsXtreamSqliteDataSource
+            ? Object.values(this.xtreamStore.contentLoadStateByType()).filter(
+                  (state) => state === 'ready'
+              ).length
+            : 0
+    );
 
     /** On the phone, in its groups' order: the window grows at the bottom. */
     private readonly windowedResults = computed(() =>
@@ -556,31 +587,54 @@ export class SearchResultsComponent implements AfterViewInit {
         // - A prefilled search (a reload or deep link with `q`) can run while
         //   the portal's catalog is still loading, and the search reads that
         //   catalog: it runs again once loading has finished.
+        // - On the phone, it also runs again with each list read: the films
+        //   no longer wait for the channels. Never over a search under way,
+        //   which would only start over: once it has answered. The end of
+        //   loading waits for that answer too: it threw the films found away
+        //   (5-TEL-RECHERCHE-REFAITE-PAR-LA-DERNIERE-LISTE-F7).
         let previousTerm: string | undefined;
         let wasCatalogReady: boolean | undefined;
+        let searchedLists = 0;
         effect(() => {
             const term = this.searchTerm();
             const ready = this.isCatalogReady();
             const termChanged = term !== previousTerm;
+            const listsIn = this.listsIn();
+            // Lists read anew count anew.
+            searchedLists = Math.min(searchedLists, listsIn);
             const becameReady = wasCatalogReady === false && ready;
-            previousTerm = term;
-            wasCatalogReady = ready;
-            if (!termChanged && !becameReady) {
-                return;
-            }
-            untracked(() => {
-                if (term.length >= this.minSearchLength) {
-                    // Nothing found while the catalog was loading says
-                    // nothing: the page waits, never « Aucun résultat ».
-                    // Two letters never say it: their start stays.
-                    if (
-                        becameReady &&
-                        term.length >= this.minNotFoundLength &&
-                        this.shownSearchResults().length === 0
-                    ) {
+            // Nothing found while the catalog was loading says nothing: the
+            // page waits, never « Aucun résultat ». Two letters never say it:
+            // their start stays.
+            if (becameReady && term.length >= this.minNotFoundLength) {
+                untracked(() => {
+                    if (this.shownSearchResults().length === 0) {
                         this.xtreamStore.forgetSearchAnswer();
                     }
-                    this.executeSearch();
+                });
+            }
+            if (listsIn > 0 && !termChanged && this.xtreamStore.isSearching()) {
+                wasCatalogReady = wasCatalogReady && ready;
+                return;
+            }
+            const listCame = !ready && listsIn > searchedLists;
+            previousTerm = term;
+            wasCatalogReady = ready;
+            if (!termChanged && !becameReady && !listCame) {
+                return;
+            }
+            // Searched in every list already, and found: nothing to add.
+            const answeredWhole =
+                listsIn > 0 &&
+                searchedLists === listsIn &&
+                untracked(() => this.shownSearchResults().length > 0);
+            if (becameReady && !termChanged && answeredWhole) {
+                return;
+            }
+            searchedLists = listsIn;
+            untracked(() => {
+                if (term.length >= this.minSearchLength) {
+                    this.executeSearch(this.isAnswered(term));
                 } else if (termChanged) {
                     this.clearResultsOnly();
                 }
@@ -730,17 +784,21 @@ export class SearchResultsComponent implements AfterViewInit {
         this.xtreamStore.setSelectedContentType('vod');
     }
 
-    executeSearch() {
-        const filters = this.filters();
-        const types = Object.entries(filters)
-            .filter(([, enabled]) => enabled)
-            .map(([type]) => type);
-        const excludeHidden = this.excludeHidden();
+    /** The titles on screen answer this very term, and none is searched. */
+    private isAnswered(term: string): boolean {
+        return (
+            !this.xtreamStore.isSearching() &&
+            this.xtreamStore.searchResultsTerm() === term &&
+            this.shownSearchResults().length > 0
+        );
+    }
 
+    executeSearch(completesAnswer = false) {
+        this.completesAnswer.set(completesAnswer);
         this.xtreamStore.searchContent({
             term: this.searchTerm(),
-            types,
-            excludeHidden,
+            types: tickedTypes(this.filters()),
+            excludeHidden: this.excludeHidden(),
             // The very title may still be on its way with the catalog.
             nearly: this.isCatalogReady(),
         });
@@ -834,10 +892,7 @@ export class SearchResultsComponent implements AfterViewInit {
 
     toggleExcludeHidden(value: boolean) {
         this.excludeHidden.set(value);
-        localStorage.setItem(
-            SearchResultsComponent.EXCLUDE_HIDDEN_STORAGE_KEY,
-            String(value)
-        );
+        localStorage.setItem(SEARCH_EXCLUDE_HIDDEN_KEY, String(value));
         if (this.searchTerm().length >= this.minSearchLength) {
             this.executeSearch();
         }

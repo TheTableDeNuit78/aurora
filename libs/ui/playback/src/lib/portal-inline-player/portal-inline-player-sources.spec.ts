@@ -24,6 +24,7 @@ class StubWebPlayerViewComponent {
     readonly seriesNavigation = input<unknown>(null);
     readonly alternativeSources = input<unknown[]>([]);
     readonly providerSilent = input(false);
+    readonly anotherVersion = input<(() => boolean) | null>(null);
     readonly hearTime = input<
         ((event: { currentTime: number; duration: number }) => void) | null
     >(null);
@@ -134,14 +135,5 @@ describe('PortalInlinePlayerComponent sources picker', () => {
         chip().autoFailoverToggled.emit(false);
 
         expect(toggled).toHaveBeenCalledWith(false);
-    });
-
-    it('states the match kind the host reports', () => {
-        fixture.componentRef.setInput('sourcesMatchKind', 'title');
-        fixture.detectChanges();
-
-        // The picker prints this as a claim about how the sources were found,
-        // so a default it was never told is a guess presented as a fact.
-        expect(chip().matchKind()).toBe('title');
     });
 });

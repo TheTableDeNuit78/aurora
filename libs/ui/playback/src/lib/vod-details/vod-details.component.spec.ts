@@ -94,7 +94,6 @@ describe('VodDetailsComponent offline playback', () => {
     let playDownload: jest.Mock;
     let playClicked: jest.Mock;
     let resumeClicked: jest.Mock;
-    let trailerBackdrop: ReturnType<typeof signal<boolean | undefined>>;
 
     const matchingDownload = (
         xtreamId: number,
@@ -262,7 +261,6 @@ describe('VodDetailsComponent offline playback', () => {
     beforeEach(async () => {
         downloads = signal<DownloadItem[]>([]);
         playDownload = jest.fn().mockResolvedValue({ success: true });
-        trailerBackdrop = signal<boolean | undefined>(undefined);
 
         await TestBed.configureTestingModule({
             imports: [VodDetailsComponent, TranslateModule.forRoot()],
@@ -332,7 +330,6 @@ describe('VodDetailsComponent offline playback', () => {
                         player: signal(VideoPlayer.Html5Player),
                         language: signal('en'),
                         ageRatingCountry: signal('auto'),
-                        detailTrailerBackdrop: trailerBackdrop,
                     },
                 },
                 {
@@ -424,11 +421,7 @@ describe('VodDetailsComponent offline playback', () => {
         }
     );
 
-    // Point D of task 17 (Hugo, 17 Nov 2026 at 14:31: « Faudrait voir si
-    // chaque option fait vraiment le truc demande »): Settings ▸ « Lire les
-    // bandes-annonces en fond des détails » is the only thing that puts the
-    // trailer behind the movie hero; the Trailer button keeps it either way.
-    it('plays the movie trailer behind the hero only while its setting is on', async () => {
+    it('makes the movie trailer ready once its button is pointed at', async () => {
         await render({
             item: createStalkerVodItem(
                 {
@@ -455,18 +448,6 @@ describe('VodDetailsComponent offline playback', () => {
         const hero = fixture.componentInstance;
         const trailer = hero.trailerEmbedUrl();
         expect(trailer).toContain('dQw4w9WgXcQ');
-
-        // Off by default (unset), and off when unticked.
-        expect(hero.trailerBackdropUrl()).toBeNull();
-        trailerBackdrop.set(false);
-        expect(hero.trailerBackdropUrl()).toBeNull();
-
-        trailerBackdrop.set(true);
-        expect(hero.trailerBackdropUrl()).toBe(trailer);
-
-        trailerBackdrop.set(false);
-        expect(hero.trailerBackdropUrl()).toBeNull();
-        expect(hero.trailerEmbedUrl()).toBe(trailer);
 
         // 5-BANDE-ANNONCE-DES-LE-SURVOL-F3 (24 Dec 2026): ready once the
         // pointer rests on its button.
@@ -500,6 +481,7 @@ describe('VodDetailsComponent offline playback', () => {
         expect(prepare).toHaveBeenCalledWith({
             embedUrl: expect.stringContaining('dQw4w9WgXcQ'),
             title: 'Le Prénom',
+            year: undefined,
         });
     });
 
@@ -635,7 +617,7 @@ describe('VodDetailsComponent offline playback', () => {
             expect(text('.details__meta-item .value')).toBe('7.1');
         });
 
-        it('lines up Play, Download in words, the star, watched, then ⋯', async () => {
+        it('lines up Play, the trailer, Download in words, the star, watched, then ⋯', async () => {
             await render({ item: SHEET });
 
             const row = Array.from(
@@ -645,6 +627,7 @@ describe('VodDetailsComponent offline playback', () => {
             ).map((element) => element.dataset['testid']);
             expect(row).toEqual([
                 'vod-primary-action',
+                'vod-trailer',
                 'vod-download-start',
                 'vod-favorite-toggle',
                 'vod-watched-toggle',
@@ -653,6 +636,18 @@ describe('VodDetailsComponent offline playback', () => {
             expect(
                 buttonText(byTestId('vod-download-start') as HTMLButtonElement)
             ).toBe('Download');
+
+            // 3.57: a film without a trailer has it looked for on YouTube, by
+            // the title and the year the sheet shows.
+            const show = jest
+                .spyOn(TestBed.inject(TrailerDialogService), 'show')
+                .mockImplementation();
+            byTestId('vod-trailer')?.click();
+            expect(show).toHaveBeenCalledWith({
+                embedUrl: null,
+                title: 'Catalog Movie',
+                year: '2026',
+            });
         });
 
         it('draws the favorite as a star, full once it is one', async () => {

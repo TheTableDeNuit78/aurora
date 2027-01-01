@@ -10,16 +10,6 @@ describe('RuntimeCapabilitiesService', () => {
         testWindow.electron = originalElectron;
     });
 
-    it('offers the portal cooldown setting only with both desktop bridge methods', () => {
-        const service = new RuntimeCapabilitiesService();
-        testWindow.electron = { updateSettings: jest.fn() };
-        expect(service.supportsPortalConnectivityGuard).toBe(false);
-        testWindow.electron['resetHostConnectivityGuard'] = jest.fn();
-        expect(service.supportsPortalConnectivityGuard).toBe(true);
-        testWindow.electron = undefined;
-        expect(service.supportsPortalConnectivityGuard).toBe(false);
-    });
-
     // Idea 148, « Pendant un jeu, Aurora se fait oublier ».
     it('offers to wait during games on Windows only, with both bridge methods', () => {
         const service = new RuntimeCapabilitiesService();
@@ -134,7 +124,6 @@ describe('RuntimeCapabilitiesService', () => {
             dbSavePlaybackPosition: jest.fn(),
             dbGetPlaybackPosition: jest.fn(),
             dbGetSeriesPlaybackPositions: jest.fn(),
-            dbGetRecentPlaybackPositions: jest.fn(),
             dbGetAllPlaybackPositions: jest.fn(),
             dbClearPlaybackPosition: jest.fn(),
             dbSavePlaybackPositionsBatch: jest.fn(),
@@ -492,11 +481,20 @@ describe('RuntimeCapabilitiesService', () => {
         expect(service.supportsProviderEpg).toBe(false);
     });
 
-    it('offers provider catch-up playback only in the desktop app', () => {
+    it('offers provider catch-up playback in the desktop app, and in the phone app that has a player of its own', () => {
         const service = new RuntimeCapabilitiesService();
+        const app = globalThis as { AuroraPhone?: unknown };
 
         testWindow.electron = undefined;
         expect(service.supportsProviderCatchUp).toBe(false);
+        try {
+            app.AuroraPhone = { tell: jest.fn() };
+            expect(service.supportsProviderCatchUp).toBe(false);
+            app.AuroraPhone = { tell: jest.fn(), player: true };
+            expect(service.supportsProviderCatchUp).toBe(true);
+        } finally {
+            delete app.AuroraPhone;
+        }
 
         testWindow.electron = {};
         expect(service.supportsProviderCatchUp).toBe(true);
@@ -537,6 +535,19 @@ describe('RuntimeCapabilitiesService', () => {
         };
 
         expect(service.supportsDownloads).toBe(true);
+
+        // The phone app's own queue (6.3), with no bridge of the PC.
+        const app = globalThis as { AuroraPhone?: unknown };
+        testWindow.electron = undefined;
+        try {
+            app.AuroraPhone = { tell: jest.fn() };
+            expect(service.supportsDownloads).toBe(false);
+            app.AuroraPhone = { tell: jest.fn(), downloads: {} };
+            expect(service.supportsDownloads).toBe(true);
+            expect(service.isElectron).toBe(false);
+        } finally {
+            delete app.AuroraPhone;
+        }
     });
 
     // C125 (Hugo, 24 Nov 2026 at 18:32: « si on peut totalement la
@@ -627,7 +638,6 @@ describe('RuntimeCapabilitiesService', () => {
             dbSavePlaybackPosition: jest.fn(),
             dbGetPlaybackPosition: jest.fn(),
             dbGetSeriesPlaybackPositions: jest.fn(),
-            dbGetRecentPlaybackPositions: jest.fn(),
             dbGetAllPlaybackPositions: jest.fn(),
         };
 
@@ -744,7 +754,6 @@ function createXtreamSqliteBridge(): Record<string, jest.Mock> {
         dbGetPlaylist: jest.fn(),
         dbGetPlaybackPosition: jest.fn(),
         dbGetRecentItems: jest.fn(),
-        dbGetRecentPlaybackPositions: jest.fn(),
         dbGetSeriesPlaybackPositions: jest.fn(),
         dbHasCategories: jest.fn(),
         dbHasContent: jest.fn(),

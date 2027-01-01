@@ -7,7 +7,7 @@ import {
     XtreamVodDetails,
 } from '@iptvnator/shared/interfaces';
 import type { ReplayTry } from '@iptvnator/portal/shared/util';
-import { DatabaseService, SettingsStore } from '@iptvnator/services';
+import { DatabaseService } from '@iptvnator/services';
 import { XtreamCredentials } from './xtream-api.service';
 import { XtreamServerMirrorsService } from './xtream-server-mirrors.service';
 import { resolveXtreamVodPlaybackSource } from './xtream-vod-playback-source';
@@ -30,6 +30,13 @@ const XTREAM_CATCHUP_VARIANT = {
 
 type XtreamCatchupVariant =
     (typeof XTREAM_CATCHUP_VARIANT)[keyof typeof XTREAM_CATCHUP_VARIANT];
+
+/** Those that give a replay in one file; the others give a playlist. */
+const WHOLE_FILE_VARIANTS: readonly XtreamCatchupVariant[] = [
+    XTREAM_CATCHUP_VARIANT.REST_TS,
+    XTREAM_CATCHUP_VARIANT.LEGACY_TS,
+    XTREAM_CATCHUP_VARIANT.LEGACY,
+];
 
 const XTREAM_CATCHUP_EXTENSIONS = {
     M3U8: 'm3u8',
@@ -64,7 +71,6 @@ const XTREAM_CATCHUP_VARIANT_KEY_PREFIX = 'xtream-catchup-variant:v5:';
 @Injectable({ providedIn: 'root' })
 export class XtreamUrlService {
     private readonly databaseService = inject(DatabaseService);
-    private readonly settingsStore = inject(SettingsStore);
     private readonly mirrors = inject(XtreamServerMirrorsService);
     private readonly catchupSchemeCache = new Map<
         string,
@@ -91,26 +97,18 @@ export class XtreamUrlService {
 
         const streamFormat = this.resolveLiveStreamFormat(
             credentials,
-            format ??
-                this.settingsStore.streamFormat() ??
-                StreamFormat.AutoStreamFormat
+            format ?? StreamFormat.AutoStreamFormat
         );
         return `${normalizedCredentials.serverUrl}/live/${normalizedCredentials.username}/${normalizedCredentials.password}/${xtreamId}.${streamFormat}`;
     }
 
-    /** No probe: eligibility is explicit account evidence plus the user's Auto intent. */
+    /** No probe: the account itself says that it gives its channels both ways. */
     constructAutoLiveTsUrl(
         credentials: XtreamCredentials,
         xtreamId: number
     ): string | undefined {
-        const requested =
-            this.settingsStore.streamFormat() ?? StreamFormat.AutoStreamFormat;
         const formats = this.getNormalizedAllowedOutputFormats(credentials);
-        if (
-            requested !== StreamFormat.AutoStreamFormat ||
-            !formats?.includes('m3u8') ||
-            !formats.includes('ts')
-        )
+        if (!formats?.includes('m3u8') || !formats.includes('ts'))
             return undefined;
         return (
             this.constructLiveUrl(
@@ -227,6 +225,35 @@ export class XtreamUrlService {
             stopTimestamp,
             variant,
             serverTimezone
+        );
+    }
+
+    /**
+     * What the phone downloads a replay from: the form known already, alone,
+     * else each one that gives a file. Nothing is asked here, he may still be
+     * watching the channel on the account's only place: its downloader tries
+     * them, once that place is free (`FilmDownloads.java`).
+     */
+    async catchupDownloadUrls(
+        playlistId: string,
+        credentials: XtreamCredentials,
+        streamId: number,
+        startTimestamp: number,
+        stopTimestamp: number,
+        serverTimezone?: string
+    ): Promise<string[]> {
+        const kept = await this.keptCatchupVariant(
+            this.getCatchupVariantCacheKey(playlistId, credentials)
+        );
+        return (kept ? [kept] : WHOLE_FILE_VARIANTS).map((form) =>
+            this.constructCatchupUrl(
+                credentials,
+                streamId,
+                startTimestamp,
+                stopTimestamp,
+                form,
+                serverTimezone
+            )
         );
     }
 

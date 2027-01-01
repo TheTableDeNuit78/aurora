@@ -27,12 +27,16 @@ export function filmSheetState(state: unknown): Record<string, unknown> {
 
 /**
  * The film's second written, for its sheet to play from it: a film the phone
- * app opens again (3.14), or one taken from the PC (idea 174). A newer
- * second, the PC's for instance, stays.
+ * app opens again (3.14), one taken from the PC (idea 174), or one VLC gives
+ * back. A newer second, the PC's for instance, stays.
  */
 export function keepFilmSecond(
     positions: PortalPlaybackPositions,
-    { playlistId, position, at }: PhoneAppFilm
+    {
+        playlistId,
+        position,
+        at,
+    }: Pick<PhoneAppFilm, 'playlistId' | 'position' | 'at'>
 ): Promise<void> {
     const write = async () => {
         try {

@@ -1,9 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { HeroTrailerBackdropComponent } from '../detail-ui/hero-trailer-backdrop.component';
 import { MiniPlayerObstacles } from '../mini-player-keep-clear/mini-player-keep-clear.directive';
-import { ContentHeroComponent } from './content-hero.component';
+import {
+    ContentHeroComponent,
+    type ContentHeroSkeleton,
+} from './content-hero.component';
 
 describe('ContentHeroComponent', () => {
     let fixture: ComponentFixture<ContentHeroComponent>;
@@ -399,30 +401,6 @@ describe('ContentHeroComponent cinematic layout', () => {
         ).toBeTruthy();
     });
 
-    it('renders the trailer sound toggle above the content once the trailer plays', () => {
-        fixture.componentRef.setInput('title', 'Black Harbor');
-        fixture.componentRef.setInput(
-            'trailerBackdropUrl',
-            'https://www.youtube-nocookie.com/embed/abc123'
-        );
-        fixture.detectChanges();
-        expect(host().querySelector('.hero__trailer-mute')).toBeNull();
-
-        const trailer = fixture.debugElement.query(
-            By.directive(HeroTrailerBackdropComponent)
-        ).componentInstance as HeroTrailerBackdropComponent;
-        trailer.playing.set(true);
-        fixture.detectChanges();
-        const mute = host().querySelector<HTMLButtonElement>(
-            '.hero__trailer-mute'
-        );
-        expect(mute?.getAttribute('aria-pressed')).toBe('false');
-        mute?.click();
-        fixture.detectChanges();
-        expect(trailer.muted()).toBe(false);
-        expect(mute?.getAttribute('aria-pressed')).toBe('true');
-    });
-
     it('keys the layout on the content identity when enrichment renames the title', () => {
         fixture.componentRef.setInput('contentKey', 'm3u:42');
         fixture.componentRef.setInput('title', 'Channel name');
@@ -459,7 +437,7 @@ describe('ContentHeroComponent cinematic layout', () => {
         ]);
     });
 
-    it('lays the loading skeleton out like the loaded hero: stage height, one row of chips and actions', () => {
+    it('lays the loading skeleton out like the loaded hero: stage height, the category line, one row of chips and actions', () => {
         fixture.componentRef.setInput('isLoading', true);
         fixture.detectChanges();
         const root = fixture.nativeElement as HTMLElement;
@@ -475,7 +453,27 @@ describe('ContentHeroComponent cinematic layout', () => {
         expect(
             skeleton?.querySelectorAll('.action-buttons > .skeleton')
         ).toHaveLength(3);
-        expect(root.querySelector('ngx-skeleton-loader')).toBeNull();
+
+        // What stands under the title: the category's line, then the chips —
+        // the star the old series sheet had there is gone.
+        const underTitle = (shape: ContentHeroSkeleton) => {
+            fixture.componentRef.setInput('skeleton', shape);
+            fixture.detectChanges();
+            const next =
+                root.querySelector('.skeleton--title')?.nextElementSibling;
+            return [next?.className, next?.firstElementChild?.className];
+        };
+        const categoryFirst = [
+            'details__tags',
+            'skeleton-lines skeleton-lines--category',
+        ];
+        expect(underTitle('default')).toEqual(categoryFirst);
+        expect(underTitle('series')).toEqual(categoryFirst);
+        // A sheet that names no category keeps no place for one.
+        expect(underTitle('plain')).toEqual([
+            'details__tags',
+            'skeleton skeleton--chip',
+        ]);
     });
 
     // C141 a (Hugo, 25 Nov 2026 at 15:52: « c141 a »): the head drawn from

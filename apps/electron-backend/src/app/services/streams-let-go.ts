@@ -13,30 +13,28 @@ import {
  * process's memory only.
  */
 let downloads: readonly DownloadEnd[] = [];
-/** What the players of the PC and of the phone read now. */
-const reading: Record<'pc' | 'phone', readonly string[]> = {
+/** What is read now: here, on the phone, in VLC opened from here. */
+const reading: Record<Reader, readonly string[]> = {
     pc: [],
     phone: [],
+    otherPlayer: [],
 };
-/** The downloads cut that wait for their place, when each was. */
-let cuts: readonly AuroraElsewhereStop[] = [];
+type Reader = 'pc' | 'phone' | 'otherPlayer';
 
 interface DownloadEnd extends AuroraElsewhereStop {
     /** Cut or refused by the provider: the place is whoever took it's. */
     lost: boolean;
 }
 
-export function noteReading(
-    device: 'pc' | 'phone',
-    urls: readonly string[]
-): void {
-    reading[device] = urls;
+export function noteReading(reader: Reader, urls: readonly string[]): void {
+    reading[reader] = urls;
 }
 
-/** How many places of the account this app's players hold now. */
+/** How many places of the account what he watches holds now. */
 export function streamsReading(account: Account): number {
-    return [...reading.pc, ...reading.phone].filter((url) => isOn(account, url))
-        .length;
+    return Object.values(reading)
+        .flat()
+        .filter((url) => isOn(account, url)).length;
 }
 
 export function noteDownloadStop(
@@ -50,18 +48,13 @@ export function noteDownloadStop(
     ];
 }
 
-/** Cut, a download waits for its place: the page hears of it before its end. */
-export function noteDownloadCut(url: string, at = Date.now()): void {
-    cuts = [...cuts.filter((cut) => isRecent(cut, at)), { url, at }];
-}
-
 /**
  * The places the downloads lost a moment ago, for the page: its own stops
  * from before hide whoever took them (3R-PLACE-PERDUE-ARRETS-D-AVANT-F1).
  */
 export function downloadsCut(now = Date.now()): AuroraElsewhereStop[] {
-    return [...cuts, ...downloads.filter(({ lost }) => lost)]
-        .filter((cut) => isRecent(cut, now))
+    return downloads
+        .filter((end) => end.lost && isRecent(end, now))
         .map(({ url, at }) => ({ url, at }));
 }
 

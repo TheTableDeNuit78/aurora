@@ -1,7 +1,6 @@
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { PLAYBACK_CUTS_PATH } from '@iptvnator/shared/interfaces';
 import { createWebBackendApp } from '../web-backend-app';
 import {
     resolvePublicHost,
@@ -38,20 +37,17 @@ describe('a phone tells its PC the films cut (C647 B)', () => {
                         body: unknown,
                         headers: Record<string, string> = {}
                     ) => {
-                        const response = await fetch(
-                            `${url}${PLAYBACK_CUTS_PATH}`,
-                            {
-                                method: 'POST',
-                                headers: {
-                                    authorization: 'Bearer test-token',
-                                    'content-type': 'application/json',
-                                    'x-iptvnator-instance-id':
-                                        storage.database.instanceId,
-                                    ...headers,
-                                },
-                                body: JSON.stringify(body),
-                            }
-                        );
+                        const response = await fetch(`${url}/v1/aurora/cuts`, {
+                            method: 'POST',
+                            headers: {
+                                authorization: 'Bearer test-token',
+                                'content-type': 'application/json',
+                                'x-iptvnator-instance-id':
+                                    storage.database.instanceId,
+                                ...headers,
+                            },
+                            body: JSON.stringify(body),
+                        });
                         return response.status;
                     };
                     expect(await tell(CUT, { authorization: '' })).toBe(401);

@@ -12,7 +12,10 @@ import {
     RuntimeCapabilitiesService,
 } from '@iptvnator/services';
 import { StalkerPortalDiscoveryService } from '@iptvnator/portal/stalker/data-access';
-import { StalkerPortalsShownService } from '@iptvnator/m3u-state';
+import {
+    M3uPlaylistsShownService,
+    StalkerPortalsShownService,
+} from '@iptvnator/m3u-state';
 import { AddPlaylistDialogComponent } from './add-playlist-dialog.component';
 
 /**
@@ -51,6 +54,10 @@ describe('AddPlaylistDialogComponent with the real URL form', () => {
                 // « Portails Stalker » (C546 D): every method drawn here.
                 {
                     provide: StalkerPortalsShownService,
+                    useValue: { shown: signal(true) },
+                },
+                {
+                    provide: M3uPlaylistsShownService,
                     useValue: { shown: signal(true) },
                 },
             ],
@@ -95,6 +102,30 @@ describe('AddPlaylistDialogComponent with the real URL form', () => {
         await settle();
         expect(checkbox()).not.toBeNull();
         expect(fixture.componentInstance.autoImportEpg()).toBe(true);
+    });
+
+    // 4.54: a playlist has no guide in the phone app. The choice stays made
+    // as on the PC, which reads the same accounts.
+    it('offers no M3U EPG choice in the phone app, and keeps it made', async () => {
+        const app = globalThis as { AuroraPhone?: unknown };
+        app.AuroraPhone = { tell: jest.fn() };
+        try {
+            fixture.destroy();
+            fixture = TestBed.createComponent(AddPlaylistDialogComponent);
+            fixture.autoDetectChanges();
+            for (const method of ['url', 'file', 'text'] as const) {
+                fixture.componentInstance.selectMethod(method);
+                await settle();
+                expect(
+                    (fixture.nativeElement as HTMLElement).querySelector(
+                        '.apd-epg-option'
+                    )
+                ).toBeNull();
+            }
+            expect(fixture.componentInstance.autoImportEpg()).toBe(true);
+        } finally {
+            delete app.AuroraPhone;
+        }
     });
 
     it('keeps the M3U EPG choice while switching methods and hides it for portals', async () => {

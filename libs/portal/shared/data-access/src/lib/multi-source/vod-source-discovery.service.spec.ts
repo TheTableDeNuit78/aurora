@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
 
 import { VodSourceDiscoveryService } from './vod-source-discovery.service';
 
@@ -47,7 +48,7 @@ describe('VodSourceDiscoveryService — failure logging', () => {
                 title: 'Dune',
                 currentPlaylistId: 'playlist-1',
             })
-        ).resolves.toEqual({ sources: [], matchKind: 'title-year' });
+        ).resolves.toEqual({ sources: [] });
 
         expect(warnSpy).toHaveBeenCalled();
         const logged = loggedText();
@@ -82,12 +83,12 @@ describe('VodSourceDiscoveryService — candidate mapping', () => {
         delete (window as { electron?: unknown }).electron;
     });
 
-    it('derives the category language, leaving conflicts and noise empty', async () => {
+    it('derives the category language and quality, leaving conflicts and noise empty', async () => {
         (window as { electron?: unknown }).electron = {
             dbFindTitleSources: jest
                 .fn()
                 .mockResolvedValue([
-                    row(1, ['EN | Netflix', 'EN | Action']),
+                    row(1, ['EN | Netflix', 'EN | 4K']),
                     row(2, ['EN | Netflix', 'DE | Cinema']),
                     row(3, ['TOP | 250']),
                     row(4, undefined),
@@ -103,6 +104,13 @@ describe('VodSourceDiscoveryService — candidate mapping', () => {
         expect(result.sources.map((source) => source.categoryLanguage)).toEqual(
             ['EN', null, null, null]
         );
+        // « VOD - 4K » says it when the title does not: a guess, as from it.
+        expect(result.sources.map((source) => source.quality)).toEqual([
+            { value: '2160p', provenance: 'parsed' },
+            undefined,
+            undefined,
+            undefined,
+        ]);
     });
 
     function row(id: number, categoryNames: string[] | undefined) {
@@ -155,6 +163,12 @@ describe('VodSourceDiscoveryService without the parental lock', () => {
             title: 'Dune',
             currentPlaylistId: 'playlist-0',
         });
+        await createService().discover({
+            title: 'Foundation',
+            kind: 'series',
+            currentPlaylistId: 'playlist-0',
+            currentContentId: 501,
+        });
 
         expect(
             dbFindTitleSources.mock.calls.map(([request]) => request)
@@ -173,6 +187,74 @@ describe('VodSourceDiscoveryService without the parental lock', () => {
                 keepContentId: null,
                 currentContentId: null,
             },
+            {
+                title: 'Foundation',
+                kind: 'series',
+                year: null,
+                excludePlaylistId: 'playlist-0',
+                keepContentId: null,
+                currentContentId: 501,
+            },
         ]);
+    });
+});
+
+// The phone app has no database (4.34): the lists it keeps answer.
+describe('VodSourceDiscoveryService — the phone app', () => {
+    const page = globalThis as { AuroraPhone?: object };
+    const request = { title: 'Dune', currentPlaylistId: 'playlist-1' };
+    const findFilmSources = jest.fn();
+
+    beforeEach(() => {
+        findFilmSources.mockReset().mockResolvedValue([
+            {
+                playlistId: 'playlist-2',
+                playlistName: 'Autre',
+                categoryId: 201,
+                xtreamId: 7,
+                title: 'FR - Dune 4K',
+                posterUrl: null,
+                matchConfidence: 'exact',
+                year: null,
+                categoryNames: ['FR | Films'],
+            },
+        ]);
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: XTREAM_DATA_SOURCE, useValue: { findFilmSources } },
+            ],
+        });
+    });
+
+    afterEach(() => {
+        delete page.AuroraPhone;
+    });
+
+    it('offers the copies found in the lists it keeps', async () => {
+        page.AuroraPhone = { tell: jest.fn() };
+        const service = TestBed.inject(VodSourceDiscoveryService);
+
+        expect(service.isAvailable).toBe(true);
+        const { sources } = await service.discover(request);
+
+        expect(findFilmSources.mock.calls).toEqual([[request]]);
+        expect(sources).toEqual([
+            expect.objectContaining({
+                id: 'playlist-2:xtream:7',
+                contentId: 7,
+                categoryLanguage: 'FR',
+            }),
+        ]);
+    });
+
+    it('asks nothing in a browser', async () => {
+        const service = TestBed.inject(VodSourceDiscoveryService);
+
+        expect(service.isAvailable).toBe(false);
+        await expect(service.discover(request)).resolves.toMatchObject({
+            sources: [],
+        });
+        expect(findFilmSources).not.toHaveBeenCalled();
     });
 });

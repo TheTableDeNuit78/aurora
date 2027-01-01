@@ -57,7 +57,7 @@ test('three whole passes: every gesture twice, its times, and the slowed loop as
     assert.equal(seen(reduit[1], WITNESS, 2)[0].contenu, 200);
     assert.equal(seen(normal[2], 'films-defiler', 2)[0].pireImage, 301);
     assert.equal(seen(normal[2], 'tiroir-ouvrir', 1)[0].pose, 301);
-    assert.equal(seen(normal[0], 'films-categorie-choisir', 1)[0].pose, 101);
+    assert.equal(seen(normal[0], 'direct-categories-ouvrir', 1)[0].pose, 101);
     assert.equal(seen(normal[0], 'pc-relie', 2)[0].demande, 101);
 });
 
@@ -100,7 +100,7 @@ test('the gestures expected are the essay’s: none less, none more', () => {
     const rounds = all(/(?:\{|^)\s*(?:geste|defile): '([^']+)',\s*ligne/gm);
     const once = [
         ...all(/noter\(\s*page,\s*'([^']+)'/g),
-        ...all(/freinTient\(\s*page,\s*avant,\s*c,\s*'([^']+)'/g).map(
+        ...all(/freinTient\(\s*page,\s*c,\s*'([^']+)'/g).map(
             (e) => `frein-${e}`
         ),
     ];

@@ -29,7 +29,6 @@ export interface WorkspaceShellRoute {
     kind: WorkspaceShellPageKind;
     context: WorkspacePortalContext | null;
     section: PortalRailSection | null;
-    isPortalFavoritesAllScope: boolean;
     searchMode: WorkspaceShellSearchMode;
     usesQuerySearch: boolean;
     contextPanel: WorkspaceShellContextPanel;
@@ -83,16 +82,10 @@ const STALKER_CATEGORY_CONTEXT_SECTIONS = new Set<PortalRailSection>([
     'itv',
 ]);
 
-function normalizePath(url: string): {
-    segments: string[];
-    queryParams: URLSearchParams;
-} {
-    const [urlWithoutFragment] = url.split('#');
-    const [path, query = ''] = urlWithoutFragment.split('?');
-    return {
-        segments: path.split('/').filter(Boolean),
-        queryParams: new URLSearchParams(query),
-    };
+/** The parts of the path, before any query or fragment. */
+function normalizePath(url: string): { segments: string[] } {
+    const [path] = url.split(/[?#]/);
+    return { segments: path.split('/').filter(Boolean) };
 }
 
 function asPortalProvider(value?: string): PortalProvider | null {
@@ -242,14 +235,13 @@ function resolveContextPanel(
 }
 
 export function parseWorkspaceShellRoute(url: string): WorkspaceShellRoute {
-    const { segments, queryParams } = normalizePath(url);
+    const { segments } = normalizePath(url);
 
     if (segments[0] !== 'workspace') {
         return {
             kind: 'unknown',
             context: null,
             section: null,
-            isPortalFavoritesAllScope: false,
             searchMode: 'none',
             usesQuerySearch: false,
             contextPanel: 'none',
@@ -283,10 +275,6 @@ export function parseWorkspaceShellRoute(url: string): WorkspaceShellRoute {
             kind: 'portal',
             context,
             section,
-            isPortalFavoritesAllScope:
-                section === 'favorites' &&
-                (provider === 'xtreams' || provider === 'stalker') &&
-                queryParams.get('scope') === 'all',
             searchMode: isFocusedDownloadDetail
                 ? 'none'
                 : resolveRouteSearchMode('portal', context, section),
@@ -337,7 +325,6 @@ export function parseWorkspaceShellRoute(url: string): WorkspaceShellRoute {
         kind,
         context: null,
         section: null,
-        isPortalFavoritesAllScope: false,
         searchMode,
         usesQuerySearch:
             searchMode === 'local-filter' || searchMode === 'remote-search',

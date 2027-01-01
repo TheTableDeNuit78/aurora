@@ -5,7 +5,7 @@ import {
     PORTAL_PLAYBACK_POSITIONS,
 } from '@iptvnator/portal/shared/util';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
-import { SettingsStore } from '@iptvnator/services';
+import { NetworkStatusService, SettingsStore } from '@iptvnator/services';
 import {
     PlaybackPositionData,
     PlayerContentInfo,
@@ -14,6 +14,7 @@ import {
     type VodSourceDescriptor,
 } from '@iptvnator/shared/interfaces';
 import { TranslateService } from '@ngx-translate/core';
+import { tellSourceSwitch } from '../source-switch-told';
 import { VodDetailsPlaybackService } from './vod-details-playback.service';
 import type { VodResetTarget } from './vod-details-reset-target';
 import { VodMultiSourceHostService } from './vod-multi-source-host.service';
@@ -41,6 +42,7 @@ export class VodDetailsMultiSourceUiService {
     private readonly playbackPositions = inject(PORTAL_PLAYBACK_POSITIONS);
     private readonly xtreamStore = inject(XtreamStore);
     private readonly settingsStore = inject(SettingsStore);
+    private readonly network = inject(NetworkStatusService);
     private readonly snackBar = inject(MatSnackBar);
     private readonly translateService = inject(TranslateService);
 
@@ -265,7 +267,7 @@ export class VodDetailsMultiSourceUiService {
         // fails, so without this the toggle looks saved, reverts on restart,
         // and the rejection surfaces only as an unhandled promise.
         this.settingsStore
-            .updateSettings({ vodAutoFailover: enabled })
+            .updateSettings({ autoFailover: enabled })
             .catch(() =>
                 this.snackBar.open(
                     this.translateService.instant(
@@ -286,27 +288,19 @@ export class VodDetailsMultiSourceUiService {
         // The error screen is up: nothing is playing from anywhere until a
         // source actually starts again.
         this.playbackFailed.set(true);
+        // Offline, no copy would do better: each would only be spent. The
+        // player starts this very film again once the network is back.
+        if (!this.network.check()) {
+            return;
+        }
         const notice = await this.multiSource.failover();
         if (!notice) {
             return;
         }
 
-        this.snackBar
-            .open(
-                this.translateService.instant(
-                    'PORTALS.MULTI_SOURCE.SWITCHED_TO',
-                    { playlist: notice.playlistName }
-                ) +
-                    (notice.audioMayDiffer
-                        ? ` — ${this.translateService.instant(
-                              'PORTALS.MULTI_SOURCE.SWITCH_AUDIO_WARNING'
-                          )}`
-                        : ''),
-                this.translateService.instant('PORTALS.MULTI_SOURCE.UNDO'),
-                { duration: 10000 }
-            )
-            .onAction()
-            .subscribe(() => this.undoFailover());
+        tellSourceSwitch(this.snackBar, this.translateService, notice, () =>
+            this.undoFailover()
+        );
     }
 
     /** Return to the source that was playing before the automatic switch. */

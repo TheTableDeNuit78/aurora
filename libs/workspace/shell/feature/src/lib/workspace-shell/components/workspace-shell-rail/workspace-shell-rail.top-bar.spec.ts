@@ -506,7 +506,6 @@ describe('WorkspaceShellRailComponent — the top bar', () => {
             TestBed.inject(TranslateService).instant(key) as string;
         const railTabs = (noAccount: boolean): WorkspaceBarTab[] => {
             const input: WorkspaceBarTabsInput = {
-                showDashboard: true,
                 context: { provider: 'xtreams', playlistId: 'acc-1' },
                 supportsDownloads: true,
                 noAccount,
@@ -889,9 +888,8 @@ describe('WorkspaceShellRailComponent — over the showcase, as the old bar', ()
     });
 
     // Its colours are the theme's: Aurora's tokens hold the old bar's own
-    // values, so Aurora does not move, and a light theme stays readable
-    // (its rounds were #eeeef2 on #eef0f3, 1.01:1, 18 Nov. 2026).
-    it('takes the theme’s colours, the old bar’s in Aurora, readable in light', () => {
+    // values, so Aurora does not move.
+    it('takes the theme’s colours, the old bar’s in Aurora', () => {
         const header = readFileSync(
             resolve(
                 __dirname,
@@ -948,15 +946,6 @@ describe('WorkspaceShellRailComponent — over the showcase, as the old bar', ()
         expect(palettes.match(/--app-faint-color:[^;]+;/g)).toEqual([
             '--app-faint-color: #8b8b94;',
         ]);
-
-        // Light: the screens' names on the bar, a round's icon on its veil.
-        const light = mixin('light');
-        const bar = token(light, 'app-rail-bg') ?? '';
-        const text = token(light, 'app-heading-color') ?? '';
-        expect(
-            contrast(token(light, 'app-muted-color') ?? '', bar)
-        ).toBeGreaterThanOrEqual(4.5);
-        expect(contrast(text, mix(text, 19, bar))).toBeGreaterThanOrEqual(4.5);
     });
 });
 

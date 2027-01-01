@@ -1,8 +1,10 @@
 import { AgeRatingPresentationService } from '@iptvnator/services/age-rating';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { M3uPlaylistsShownService } from '@iptvnator/m3u-state';
 import { TmdbApiService, TmdbCacheService } from '@iptvnator/services';
 import { ConfirmDialogData, DialogService } from '@iptvnator/ui/components';
 import { SettingsTmdbSectionComponent } from './settings-tmdb-section.component';
@@ -25,6 +27,8 @@ describe('SettingsTmdbSectionComponent', () => {
     let fixture: ComponentFixture<SettingsTmdbSectionComponent>;
     let getStats: jest.Mock;
     let clear: jest.Mock;
+    // « Playlists M3U » (#3309): shown here unless a test hides it.
+    const m3uShown = signal(true);
     /** The questions asked, in order; answering one is calling its onConfirm. */
     let asked: ConfirmDialogData[];
     let openConfirmDialog: jest.MockedFunction<
@@ -79,6 +83,7 @@ describe('SettingsTmdbSectionComponent', () => {
         getStats = jest.fn().mockResolvedValue({ entries: 42, bytes: 2048 });
         clear = jest.fn().mockResolvedValue(42);
         asked = [];
+        m3uShown.set(true);
         // Opening resolves without answering: the dialog stays up until the
         // test answers it, like the real one.
         openConfirmDialog = jest.fn(async (data: ConfirmDialogData) => {
@@ -102,6 +107,10 @@ describe('SettingsTmdbSectionComponent', () => {
                         ],
                         countryName: (code: string) => code,
                     },
+                },
+                {
+                    provide: M3uPlaylistsShownService,
+                    useValue: { shown: m3uShown },
                 },
                 {
                     provide: TmdbCacheService,
@@ -193,6 +202,18 @@ describe('SettingsTmdbSectionComponent', () => {
         fixture.detectChanges();
 
         expect(queryByTestId('tmdb-m3u-vod-details')).toBeNull();
+    });
+
+    it('hides the M3U toggle while M3U is hidden (#3309)', async () => {
+        await settle();
+
+        m3uShown.set(false);
+        fixture.detectChanges();
+        expect(queryByTestId('tmdb-m3u-vod-details')).toBeNull();
+
+        m3uShown.set(true);
+        fixture.detectChanges();
+        expect(queryByTestId('tmdb-m3u-vod-details')).not.toBeNull();
     });
 
     it('hides the M3U toggle row when the host form lacks the control', async () => {
@@ -446,6 +467,16 @@ describe('SettingsTmdbSectionComponent', () => {
                 /ni approuvé ni certifié|not endorsed or certified/
             );
             expect(tmdbSection.textContent).not.toContain('TMDB_ATTRIBUTION');
+            // No text of the app names where its data come from: neither
+            // JustWatch nor « … (TMDB) » (Hugo, 28 Dec 2026, #3068, #3070).
+            // TMDB stays where its name serves: its key, what is sent to it.
+            // Nor the site a rating or an age comes from (`Source: {{source}}`).
+            // Read without the keys, which nobody sees (`KINOPOISK_RATING`).
+            const texts = raw.replace(/^\s*"\w+":/gm, '');
+            expect(texts).toContain(enableLabel);
+            expect(texts).not.toMatch(
+                /JustWatch|IMDb|Kinopoisk|Source\s?: ?\{\{|Movie Database|\(TMDB|popularit[éy] TMDB|TMDB popularity|(selon|via|matched by|according to) TMDB/i
+            );
             // The badge is the TMDB logo picture, whose words textContent
             // never holds.
             expect(

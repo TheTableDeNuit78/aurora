@@ -19,6 +19,7 @@ import {
     RuntimeCapabilitiesService,
     TvCastService,
 } from '@iptvnator/services';
+import { announceActivityChange } from '@iptvnator/services/activity-changes';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
 import type {
     PlaybackPositionData,
@@ -26,6 +27,7 @@ import type {
     XtreamVodDetails,
     XtreamVodInfo,
 } from '@iptvnator/shared/interfaces';
+import { FilmAhead } from '@iptvnator/ui/playback';
 import { AccountFullCheckService } from '../account-full/account-full-check.service';
 import { VodDetailsPlaybackService } from './vod-details-playback.service';
 import { VodDetailsTvCastService } from './vod-details-tv-cast.service';
@@ -144,6 +146,17 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
                 VodDetailsTvCastService,
                 { provide: AccountFullCheckService, useValue: { beforeStart } },
                 { provide: TvCastService, useValue: tvCast },
+                {
+                    provide: FilmAhead,
+                    useValue: {
+                        prepare: jest.fn(),
+                        start: (
+                            _: unknown,
+                            _stands: unknown,
+                            draw: () => void
+                        ) => draw(),
+                    },
+                },
                 {
                     provide: XtreamStore,
                     useValue: {
@@ -775,6 +788,25 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
         } finally {
             jest.useRealTimers();
         }
+    });
+
+    // C745 B: VLC, opened from the error screen of our player, gave its place back.
+    it('a place that moved while the player was open is read once it closes, and once only', async () => {
+        const moved = positionFor(ROUTE_PLAYLIST, ROUTE_VOD_ID, 3000);
+        getPlaybackPosition.mockResolvedValue(moved);
+        service.inlinePlayback.set({
+            streamUrl: 'https://example.com/full.mkv',
+            title: 'Example Movie',
+        });
+
+        announceActivityChange();
+        expect(getPlaybackPosition).not.toHaveBeenCalled();
+        service.closeInlinePlayer();
+        await Promise.resolve();
+        expect(service.routePlaybackPosition()).toEqual(moved);
+
+        service.closeInlinePlayer();
+        expect(getPlaybackPosition).toHaveBeenCalledTimes(1);
     });
 
     // 3R-POSITION-ARRET (Hugo, 30 Nov 2026 at 20:04: « au moment où je quitte

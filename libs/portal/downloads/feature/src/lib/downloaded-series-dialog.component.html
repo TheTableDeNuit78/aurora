@@ -48,20 +48,25 @@
                     >
                         {{ 'DOWNLOADS.PLAY' | translate }}
                     </button>
-                    <button
-                        mat-icon-button
-                        type="button"
-                        [disabled]="isPending(member)"
-                        [attr.aria-label]="
-                            ('DOWNLOADS.REVEAL' | translate) +
-                            ': ' +
-                            episodeIdentity(member)
-                        "
-                        [matTooltip]="'DOWNLOADS.REVEAL' | translate"
-                        (click)="emitAction('reveal', member)"
-                    >
-                        <mat-icon aria-hidden="true" svgIcon="folder_open" />
-                    </button>
+                    @if (!onPhone) {
+                        <button
+                            mat-icon-button
+                            type="button"
+                            [disabled]="isPending(member)"
+                            [attr.aria-label]="
+                                ('DOWNLOADS.REVEAL' | translate) +
+                                ': ' +
+                                episodeIdentity(member)
+                            "
+                            [matTooltip]="'DOWNLOADS.REVEAL' | translate"
+                            (click)="emitAction('reveal', member)"
+                        >
+                            <mat-icon
+                                aria-hidden="true"
+                                svgIcon="folder_open"
+                            />
+                        </button>
+                    }
                     <button
                         mat-icon-button
                         type="button"

@@ -1,8 +1,6 @@
 import { WebPlayerActivity } from './web-player-activity';
-import {
-    notePlayingStream,
-    PlayingStreamsService,
-} from './playing-streams.service';
+import { PlayingStreamsService } from './playing-streams.service';
+import { notePlayingStream } from './note-playing-stream';
 import { PLAYBACK_ACTIVITY_EVENTS } from '@iptvnator/services/activity-events';
 import {
     Component,
@@ -26,9 +24,7 @@ import {
     type PlaybackDiagnosticCode,
 } from '@iptvnator/playback/util';
 import {
-    ASK_PLACE_AFTER_CUT,
     NetworkStatusService,
-    NOTE_PLAYBACK_CUT,
     RuntimeCapabilitiesService,
     SettingsStore,
 } from '@iptvnator/services';
@@ -80,6 +76,7 @@ import { isPlaybackExternallyTransferable } from './web-player-recovery-policy';
 import { provideWebPlayerSharedControls } from './web-player-shared-controls';
 import { provideWebPlayerSoundsHeard } from './web-player-sounds-heard';
 import { providePlayerTitleMemory } from './web-player-title-memory';
+import { provideWebPlayerZapBurst, zapBurst } from './web-player-zap-burst';
 
 @Component({
     selector: 'app-web-player-view',
@@ -103,6 +100,8 @@ import { providePlayerTitleMemory } from './web-player-title-memory';
         provideWebPlayerResumeOffer(() => WebPlayerViewComponent),
         // A French sound heard ranges the title in French.
         provideWebPlayerSoundsHeard(() => WebPlayerViewComponent),
+        // « Suivant » pressed in a row opens the last channel, not each one.
+        provideWebPlayerZapBurst(),
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     encapsulation: ViewEncapsulation.None,
@@ -152,7 +151,7 @@ export class WebPlayerViewComponent implements OnDestroy {
     readonly accountInUse = input(false);
     /** C425 B: the host's provider sends nothing for this film or episode. */
     readonly providerSilent = input(false);
-    /** Its host has another version of a channel that sends nothing. */
+    /** Its host has another version of what sends nothing. */
     readonly anotherVersion = input<(() => boolean) | null>(null);
 
     readonly hearTime = input<HearPlayerTime | null>(null);
@@ -164,6 +163,8 @@ export class WebPlayerViewComponent implements OnDestroy {
     readonly playbackStarted = output<ResolvedPortalPlayback>();
     /** HTML5 starts the stopped stream again on the same URL. */
     readonly playbackReconnecting = output<void>();
+    /** A cut film is about to start again: what would follow it can be readied. */
+    readonly filmCut = output<void>();
     readonly playbackEnded = output<void>();
     readonly previousEpisodeRequested = output<void>();
     readonly nextEpisodeRequested = output<void>();
@@ -184,7 +185,10 @@ export class WebPlayerViewComponent implements OnDestroy {
      * subtree, which used to be the fullscreen exit on every episode switch.
      */
     readonly channel = signal<Channel | undefined>(undefined);
-    /** The player on screen: a type alone here, it still loads later. */
+    private readonly zapBurst = zapBurst();
+    /** {@link channel}, without its address while he walks past it. */
+    protected readonly tunedChannel = this.zapBurst.channelOf(this.channel);
+    /** The player on screen, drawn with this view: see its template. */
     private readonly player = viewChild<HtmlVideoPlayerComponent>('player');
 
     /**
@@ -199,8 +203,6 @@ export class WebPlayerViewComponent implements OnDestroy {
         sessionKey: this.playbackSessionKey,
         player: this.selectedPlayer,
         intent: this.reloadToken,
-        autoEnabled: () =>
-            (this.settingsStore.streamFormat?.() ?? 'auto') === 'auto',
         injector: inject(Injector),
     });
     private readonly applicationState = createWebPlayerApplicationState({
@@ -234,13 +236,11 @@ export class WebPlayerViewComponent implements OnDestroy {
         this.places.awaited().includes(this.streamUrl())
     );
     /** A cut film, or channel (IDEE-46), starts again by itself. */
-    private readonly cuts: WebPlayerCutReturns = createWebPlayerCutReturns({
+    protected readonly cuts: WebPlayerCutReturns = createWebPlayerCutReturns({
         isLive: this.resolvedIsLive,
         offline: () => !this.network.check(),
         stream: this.resolvedPlayback,
         notedUrl: this.streamUrl,
-        ask: inject(ASK_PLACE_AFTER_CUT),
-        note: inject(NOTE_PLAYBACK_CUT),
         places: this.places,
         restart: () => {
             this.recovery.syncSession();
@@ -254,14 +254,14 @@ export class WebPlayerViewComponent implements OnDestroy {
             return true;
         },
         letGo: () => this.player()?.letGoOfCutFilm(),
+        networkBack: () => this.networkBack(),
         giveUp: (issue) => this.recovery.showFailure(issue),
+        filmCut: () => this.filmCut.emit(),
     });
     private readonly cutRestart = this.cuts.film;
     private readonly liveReturn = this.cuts.channel;
     /** The engine's own tries ask first, as the view's do. */
     readonly askEnginePlace = () => this.liveReturn.engineAsks();
-    readonly channelDown = this.cuts.channelDown;
-    readonly channelAwaited = this.cuts.channelAwaited;
     readonly reconnecting = this.cuts.reconnecting;
     readonly accountFull = this.cuts.accountFull;
     readonly cutFacts = this.cutRestart.facts;
@@ -279,7 +279,7 @@ export class WebPlayerViewComponent implements OnDestroy {
         playbackApplicationToken: this.playbackApplicationToken,
         resolvedIsLive: this.resolvedIsLive,
         alternativeSourceCount: () => this.alternativeSources().length,
-        tryAutoLiveFormat: (issue) => this.liveAutoFormat.tryFallback(issue),
+        liveFormat: this.liveAutoFormat,
         offline: () => !this.network.check(),
         emitPlaybackFailed: (code) => {
             this.noteAnswer();
@@ -328,6 +328,7 @@ export class WebPlayerViewComponent implements OnDestroy {
                 // function at each check would be a new input each time.
                 hearTime: (event: PlayerTimeUpdate) =>
                     this.handleTimeUpdate(event, application),
+                playTs: this.recovery.soundUnheard(binding),
             }),
         ];
     });
@@ -339,16 +340,11 @@ export class WebPlayerViewComponent implements OnDestroy {
     constructor() {
         // « Compte plein »: the account check knows what this view reads.
         this.noteAnswer = notePlayingStream(
-            this.streamUrl,
+            this.zapBurst.readUrl(this.streamUrl),
             this.playbackDiagnostic,
             this.hasStartedPlayback
         );
-        // Idea 37: the network back restarts what the cut broke, at once.
-        // Not under « Compte plein »: it would cut whoever took the place.
-        whenOnline(() => {
-            if (this.cuts.online()) return;
-            if (!this.accountFull()) this.retryFailedPlayback(true);
-        });
+        whenOnline(() => this.networkBack());
         hearFilm(this.fullscreenSurface, this.cuts, () => [
             this.streamUrl(),
             this.resolvedPlayback().streamUrl,
@@ -473,5 +469,14 @@ export class WebPlayerViewComponent implements OnDestroy {
         if (!this.recovery.canRetry(afterCut)) return false;
         this.retryPlayback();
         return true;
+    }
+
+    /**
+     * Idea 37: the network back restarts what the cut broke, at once. Not
+     * under « Compte plein »: it would cut whoever took the place.
+     */
+    private networkBack(): void {
+        if (this.cuts.online()) return;
+        if (!this.accountFull()) this.retryFailedPlayback(true);
     }
 }

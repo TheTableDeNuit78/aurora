@@ -94,7 +94,6 @@ export function setupLiveStreamLayoutNativeFixture() {
         getPaginatedContent: emptyList,
         hasMoreContent: signal(false),
         epgItems,
-        currentEpgItem: signal(null),
         isLoadingEpg: signal(false),
         selectedTypeContentLoading: signal(false),
         selectedTypeContentReady: signal(true),
@@ -200,6 +199,9 @@ export function setupLiveStreamLayoutNativeFixture() {
                     provide: XtreamUrlService,
                     useValue: {
                         constructAutoLiveTsUrl: jest.fn(() => undefined),
+                        catchupDownloadUrls: jest.fn(async () => [
+                            'https://example.com/timeshift.ts',
+                        ]),
                         startCatchup: jest.fn(async () =>
                             replayForms(['https://example.com/timeshift.ts'])
                         ),

@@ -56,6 +56,25 @@ export function drawFilmPicture(
     return { canvas, width, height };
 }
 
+/**
+ * Called as a film opens, before its first frame shows. The first picture
+ * drawn from a film makes the graphics card get ready, and the film that
+ * played stood still for 0.3 s meanwhile: one point of it is drawn now, for
+ * nobody. Never emptied here: the drawing would be dropped with it.
+ */
+export function prepareFilmPictures(video: HTMLVideoElement): void {
+    const canvas = document.createElement('canvas');
+    canvas.width = 16;
+    canvas.height = 9;
+    try {
+        canvas
+            .getContext('2d')
+            ?.drawImage(video, 0, 0, canvas.width, canvas.height);
+    } catch {
+        // The film opens all the same.
+    }
+}
+
 /** Gives the picture's memory back at once, without waiting for the GC. */
 export function dropFilmPicture(picture: FilmPicture): void {
     picture.canvas.width = 0;

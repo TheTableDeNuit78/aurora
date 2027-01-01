@@ -20,6 +20,7 @@ import { ActivatedRoute } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { PlaylistActions, selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
+import { PwaXtreamDataSource } from '@iptvnator/portal/xtream/data-access';
 import { dialogSize } from '@iptvnator/ui/components';
 import {
     keepSourcesChecked,
@@ -68,6 +69,7 @@ import {
 } from '@iptvnator/workspace/shell/util';
 import { AccountFactsService } from './account-facts.service';
 import { CatalogueCountsMemory } from './catalogue-counts-memory';
+import { leaveHiddenM3uPage } from './hidden-m3u-page';
 import { keepPosterAccountActive } from './poster-account-activation';
 import {
     isCatalogueAsked,
@@ -293,6 +295,8 @@ export class WorkspaceSourcesComponent {
     );
 
     constructor() {
+        leaveHiddenM3uPage();
+
         // C188 b: what « Nettoyer les sources inactives » counts comes from
         // the sources' checks, which IPTVnator's list started for the whole
         // library (`keepSourcesChecked`). S2-6 took the list off the poster:
@@ -395,7 +399,14 @@ export class WorkspaceSourcesComponent {
         dialogs.open(AccountTakeoverDialogComponent, {
             ...dialogSize('lg'),
             id: 'account-takeover',
-            data: { to, from },
+            data: {
+                to,
+                from,
+                // 4.69: in the phone app, his things are on the phone.
+                ...(this.phonePrepares() && {
+                    phone: this.injector.get(PwaXtreamDataSource),
+                }),
+            },
         });
     }
 

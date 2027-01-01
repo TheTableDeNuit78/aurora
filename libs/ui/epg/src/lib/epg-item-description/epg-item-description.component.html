@@ -1,5 +1,9 @@
-<div class="epg-dialog">
+<div
+    class="epg-dialog"
+    [class.epg-dialog--around]="dialogData.before || dialogData.after"
+>
     <div
+        #body
         class="epg-dialog__body"
         tabindex="0"
         role="region"
@@ -31,7 +35,13 @@
             }
         </div>
 
-        <h2 mat-dialog-title class="epg-dialog__title">
+        <h2
+            mat-dialog-title
+            class="epg-dialog__title"
+            [attr.aria-live]="
+                dialogData.before || dialogData.after ? 'polite' : null
+            "
+        >
             {{ epgProgram.title }}
         </h2>
 
@@ -63,7 +73,7 @@
         }
 
         @if (epgProgram.desc) {
-            <p class="epg-dialog__desc">{{ epgProgram.desc }}</p>
+            <p #desc class="epg-dialog__desc">{{ epgProgram.desc }}</p>
         }
 
         @if (
@@ -160,4 +170,54 @@
             }
         </div>
     </div>
+    @if (dialogData.before || dialogData.after) {
+        <!-- A phone has no view of the guide: the channel's programmes go by
+             here, one by one, under a thumb that never has to move. -->
+        <div class="epg-dialog__around">
+            @if (dialogData.before; as before) {
+                <button
+                    type="button"
+                    class="epg-dialog__step epg-dialog__step--before"
+                    data-testid="programme-before"
+                    [attr.aria-label]="
+                        'EPG.PROGRAM_DIALOG.BEFORE'
+                            | translate: { title: before.title }
+                    "
+                    (click)="turnTo(before)"
+                >
+                    <mat-icon svgIcon="chevron_left" />
+                    <span class="epg-dialog__step-words">
+                        <span class="epg-dialog__step-time">{{
+                            before.startMs | date: 'HH:mm'
+                        }}</span>
+                        <span class="epg-dialog__step-name">{{
+                            before.title
+                        }}</span>
+                    </span>
+                </button>
+            }
+            @if (dialogData.after; as after) {
+                <button
+                    type="button"
+                    class="epg-dialog__step epg-dialog__step--after"
+                    data-testid="programme-after"
+                    [attr.aria-label]="
+                        'EPG.PROGRAM_DIALOG.AFTER'
+                            | translate: { title: after.title }
+                    "
+                    (click)="turnTo(after)"
+                >
+                    <span class="epg-dialog__step-words">
+                        <span class="epg-dialog__step-time">{{
+                            after.startMs | date: 'HH:mm'
+                        }}</span>
+                        <span class="epg-dialog__step-name">{{
+                            after.title
+                        }}</span>
+                    </span>
+                    <mat-icon svgIcon="chevron_right" />
+                </button>
+            }
+        </div>
+    }
 </div>

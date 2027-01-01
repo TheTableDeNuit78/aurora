@@ -12,7 +12,8 @@ import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
 import { FILM_WANTED, type FilmWanted } from '../player-controls/film-wanted';
 import { takeHeldPictureInPicture } from '../player-controls/web-video-picture-in-picture-lifecycle';
 import { clearNativeVideoSources } from '../web-video-support/web-video-native-source.util';
-import { HtmlVideoCutWatch } from './html-video-cut-watch';
+import { heldRanges, HtmlVideoCutWatch } from './html-video-cut-watch';
+import { HtmlVideoOpeningWatch } from './html-video-opening-watch';
 import { rememberReadSource, wasSourceRead } from './html-video-read-sources';
 import { HtmlVideoRest } from './html-video-rest';
 
@@ -47,6 +48,10 @@ export interface HtmlVideoElementSessionConfig {
     sourceAnsweredEmpty?: () => boolean;
     /** A film or an episode: Direct is never let go of (`HtmlVideoCutWatch`). */
     isFilm?: () => boolean;
+    /** A film Android plays: its connection is not one the page hears of. */
+    closedLongAgo?: () => boolean;
+    /** Another copy may follow a film that sends nothing: left sooner. */
+    anotherVersion?: () => boolean;
 }
 
 /**
@@ -75,15 +80,6 @@ const HAVE_FUTURE_DATA = 3;
  */
 export const STALL_NOTICE_SECONDS = 10;
 
-/** Whether `time` lies in one of the element's downloaded ranges. */
-function isBuffered(ranges: TimeRanges | undefined, time: number): boolean {
-    if (!ranges) return false;
-    for (let i = 0; i < ranges.length; i += 1) {
-        if (ranges.start(i) <= time && time <= ranges.end(i)) return true;
-    }
-    return false;
-}
-
 export class HtmlVideoElementSession {
     private attached = false;
     /**
@@ -111,6 +107,7 @@ export class HtmlVideoElementSession {
     /** Its cut was said while he had it paused, the element told nothing. */
     private cutInPause = false;
     private readonly cutWatch: HtmlVideoCutWatch;
+    private readonly opening: HtmlVideoOpeningWatch;
     private readonly rest: HtmlVideoRest;
 
     /**
@@ -145,26 +142,27 @@ export class HtmlVideoElementSession {
             readonly message?: string;
         } | null = SOURCE_FAILURE
     ): void {
-        this.stopStallCount();
+        this.stopCounts();
         const url = this.sourceUrl();
         this.config.emitPlaybackIssue(
-            classifyNativePlaybackIssue(
-                error,
-                createPlaybackSourceMetadata({
-                    url,
-                    player: InlinePlaybackPlayer.Html5,
-                }),
-                {
-                    sourceReadBefore: wasSourceRead(url),
-                    sourceAnsweredEmpty: this.config.sourceAnsweredEmpty?.(),
-                }
-            )
+            classifyNativePlaybackIssue(error, this.source(), {
+                sourceReadBefore: wasSourceRead(url),
+                sourceAnsweredEmpty: this.config.sourceAnsweredEmpty?.(),
+            })
         );
     }
 
     /** The film's own address: the playlist's, else what the element plays. */
     private sourceUrl(): string {
         return this.config.getChannelUrl() ?? this.config.video.currentSrc;
+    }
+
+    /** The film, as its failures name it. */
+    private source() {
+        return createPlaybackSourceMetadata({
+            url: this.sourceUrl(),
+            player: InlinePlaybackPlayer.Html5,
+        });
     }
 
     private readonly handlePlaying = (): void => {
@@ -176,7 +174,7 @@ export class HtmlVideoElementSession {
         this.played = true;
         this.jumping = false;
         this.restarting = false;
-        this.stopStallCount();
+        this.stopCounts();
         this.stallSaid = false;
         this.clearPlaybackIssue();
         this.config.emitPlaybackStarted?.();
@@ -216,7 +214,13 @@ export class HtmlVideoElementSession {
         }, STALL_NOTICE_SECONDS * 1000);
     };
 
+    private readonly stopCounts = (): void => {
+        this.stopStallCount();
+        this.opening.stop();
+    };
+
     private readonly handleProgress = (): void => {
+        this.opening.received();
         if (this.stallTimer !== null) this.startStallCount();
     };
 
@@ -280,32 +284,31 @@ export class HtmlVideoElementSession {
     }
 
     private cutIssue(): PlaybackDiagnostic {
-        return classifyNativePlaybackIssue(
-            CUT_FAILURE,
-            createPlaybackSourceMetadata({
-                url: this.sourceUrl(),
-                player: InlinePlaybackPlayer.Html5,
-            }),
-            { sourceReadBefore: true }
-        );
+        return classifyNativePlaybackIssue(CUT_FAILURE, this.source(), {
+            sourceReadBefore: true,
+        });
     }
 
     /** Said to the view above, which asks for the place before it moves. */
     private readonly handleWanted = (event: Event): void => {
-        if (!this.readsItself() || !this.cutWatch.closedLongAgo()) return;
+        if (!this.readsItself()) return;
+        const closed =
+            this.config.closedLongAgo?.() || this.cutWatch.closedLongAgo();
+        if (!closed) return;
         const { detail } = event as CustomEvent<FilmWanted>;
         detail.closed = { ...this.cutIssue(), moment: this.moment() };
     };
 
-    private sayStall(): void {
+    private sayStall(
+        seconds = STALL_NOTICE_SECONDS,
+        sourceReadBefore = true
+    ): void {
         this.stallSaid = true;
         this.config.emitPlaybackIssue(
             classifyNativePlaybackStall(
-                createPlaybackSourceMetadata({
-                    url: this.sourceUrl(),
-                    player: InlinePlaybackPlayer.Html5,
-                }),
-                STALL_NOTICE_SECONDS
+                this.source(),
+                seconds,
+                sourceReadBefore
             )
         );
     }
@@ -338,7 +341,10 @@ export class HtmlVideoElementSession {
             rememberReadSource(this.sourceUrl());
         }
         const startTime = this.config.getStartTime();
-        if (startTime > 0) {
+        const past = this.config.video.currentTime - startTime;
+        // Asked in the click, the film is there already, or plays from there
+        // (`FilmAhead`): the same jump again would load that second twice.
+        if (startTime > 0 && (past < -0.01 || past > 1)) {
             this.config.video.currentTime = startTime;
         }
     };
@@ -390,6 +396,7 @@ export class HtmlVideoElementSession {
         readonly [event: string, listener: EventListener]
     > = [
         ['volumechange', this.handleVolumeChange],
+        ['loadstart', () => this.opening.started()],
         ['loadedmetadata', this.handleLoadedMetadata],
         ['timeupdate', this.handleTimeUpdate],
         ['loadeddata', this.clearPlaybackIssue],
@@ -401,26 +408,29 @@ export class HtmlVideoElementSession {
         ['waiting', this.startStallCount],
         ['progress', this.handleProgress],
         ['pause', this.handlePause],
-        ['emptied', this.stopStallCount],
+        ['emptied', this.stopCounts],
         [FILM_WANTED, this.handleWanted],
     ];
 
     constructor(private readonly config: HtmlVideoElementSessionConfig) {
+        const isFilm = () => config.isFilm?.() === true;
         this.cutWatch = new HtmlVideoCutWatch({
             video: config.video,
             filmUrl: () => this.sourceUrl(),
-            playsOn: () =>
-                this.playsItself() &&
-                !this.jumping &&
-                config.isFilm?.() === true,
+            playsOn: () => this.playsItself() && !this.jumping && isFilm(),
             letGo: () => this.letGoOfCutFilm(),
             closedInPause: (at) => this.rest.closed(at),
         });
+        this.opening = new HtmlVideoOpeningWatch({
+            video: config.video,
+            filmUrl: () => this.sourceUrl(),
+            opens: () => this.attached && !this.played && isFilm(),
+            anotherVersion: () => config.anotherVersion?.() ?? false,
+            silent: (seconds, readBefore) => this.sayStall(seconds, readBefore),
+        });
         // The PC alone: on the phone no download waits in this page.
         const canRest = () =>
-            !!window.electron &&
-            config.isFilm?.() === true &&
-            this.readsItself();
+            !!window.electron && isFilm() && this.readsItself();
         this.rest = new HtmlVideoRest({
             video: config.video,
             canRest,
@@ -485,7 +495,7 @@ export class HtmlVideoElementSession {
         this.cutWatch.started();
         this.rest.woken();
         // Its first frame (`playing`) lets its stop be said again.
-        this.stopStallCount();
+        this.stopCounts();
     }
 
     /**
@@ -511,7 +521,10 @@ export class HtmlVideoElementSession {
                 ? this.config.getStartTime()
                 : report.currentTime,
             durationSeconds: report.duration,
-            positionBuffered: isBuffered(video.buffered, video.currentTime),
+            positionBuffered: heldRanges(video.buffered).some(
+                ({ start, end }) =>
+                    start <= video.currentTime && video.currentTime <= end
+            ),
             ...(this.pausedByHand() ? { paused: true as const } : {}),
         };
     }
@@ -539,7 +552,7 @@ export class HtmlVideoElementSession {
             return;
         }
         this.attached = false;
-        this.stopStallCount();
+        this.stopCounts();
         this.cutWatch.destroy();
         this.rest.woken();
         for (const [event, listener] of this.listeners) {

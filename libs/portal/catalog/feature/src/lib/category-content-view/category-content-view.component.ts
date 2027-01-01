@@ -42,8 +42,6 @@ import {
     catalogSortSelectLabelKey,
 } from './catalog-sort-options';
 
-import { type CatalogFeaturedSourceItem } from './catalog-featured/catalog-featured';
-import { createCatalogFeaturedTitle } from './catalog-featured/catalog-featured-title';
 import { CATALOG_PAGE_PARTS } from './catalog-page-parts';
 import { createCatalogWatchFilter } from './catalog-watch-filter';
 import { createCatalogPositionsLoad } from './catalog-positions-load';
@@ -55,6 +53,7 @@ import { createCatalogTopTitleReturn } from './catalog-top-title-return';
 import { createStalkerCatalogHandoff } from './stalker-catalog-handoff';
 import { createCategoryContentShowcase } from './category-content-showcase';
 import { createCatalogShowcaseToolbar } from './catalog-showcase-toolbar';
+import { createCatalogPhoneRefinements } from './catalog-phone-refinements';
 import { createCatalogPhoneSheets } from './catalog-phone-sheets';
 import { type CategoryContentItem } from './category-content-item';
 import { createCatalogListPlace } from './catalog-list-place';
@@ -181,11 +180,6 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
         this.paginatedContent,
         (item: CategoryContentItem) => this.catalog.getItemProgress(item)
     );
-    /** Aurora's featured title above the grid ("Films — B"). */
-    private readonly featuredTitle =
-        createCatalogFeaturedTitle<CategoryContentItem>(this);
-    readonly showFeatured = this.featuredTitle.show;
-    readonly featured = this.featuredTitle.title;
     readonly showcaseLead = viewChild<ElementRef<HTMLElement>>('showcaseLead');
     readonly titleBarMark = viewChild<ElementRef<HTMLElement>>('titleBarMark');
     /** The old Aurora's Films page, its showcase heading the grid. */
@@ -259,6 +253,10 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
         this.listKey,
         this.catalog
     );
+    /** Closed by Android, the phone app opens the list as narrowed as it was. */
+    private readonly phoneRefinements = createCatalogPhoneRefinements(
+        this.catalog
+    );
     private readonly routeCategory = signal<{ id: string | null } | null>(null);
     private initializedRoute: {
         category: { id: string | null };
@@ -299,6 +297,7 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
                     this.catalog.clearSelectedItem();
                 } else {
                     this.catalog.initialize(category.id);
+                    this.phoneRefinements.listOpened();
                     this.catalog.setSearchQuery?.(this.routeTerm());
                 }
                 this.stalkerHandoff.open(
@@ -445,10 +444,6 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
      */
     onCardDownload(item: CategoryContentItem): void {
         this.onItemClick(item, withDownloadOnArrival(undefined));
-    }
-
-    onFeaturedOpened(item: CatalogFeaturedSourceItem): void {
-        this.onItemClick(item as CategoryContentItem);
     }
 
     private gridElement(): HTMLElement | null {

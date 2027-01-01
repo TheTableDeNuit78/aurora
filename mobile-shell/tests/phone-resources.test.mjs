@@ -197,3 +197,28 @@ test('the room around the page is told to it, and no turn loads it again', () =>
         assert.doesNotMatch(code, /\b(load|loadUrl|reload|recreate)\(/);
     }
 });
+
+// 6.7: one of the two keeps the time's room, never both, never neither. The
+// page says it in index.html, phone.js tells the app, the app then lets it.
+test('the page says where it keeps the time’s room, and the app leaves it there', () => {
+    const page = (path) =>
+        read(fileURLToPath(new URL(`../../${path}`, import.meta.url)));
+    const upright = /TOUCH_PHONE_MEDIA =\s*'([^']+)'/.exec(
+        page('libs/workspace/shell/util/src/lib/touch-phone.ts')
+    )[1];
+    const said =
+        /<meta\s+name="aurora-phone-top"\s+content="([^"]+)"\s*\/>/.exec(
+            page('apps/web/src/index.html')
+        );
+    assert.equal(said?.[1], upright);
+    const told = read(`${MAIN}assets/tvshell/phone.js`);
+    assert.match(told, /querySelector\('meta\[name="aurora-phone-top"\]'\)/);
+    assert.match(told, /tell\('top', !!held && held\.matches\)/);
+    const screen = read(
+        files(`${MAIN}java`).find((file) => file.endsWith('/PhoneScreen.java'))
+    );
+    assert.match(screen, /order\.equals\("top"\)/);
+    assert.match(screen, /int top = pageHears && pageTop \? kept\.top : 0;/);
+    assert.match(screen, /setPadding\(kept\.left, kept\.top - top,/);
+    assert.match(screen, /Insets\.of\(0, top, 0, /);
+});

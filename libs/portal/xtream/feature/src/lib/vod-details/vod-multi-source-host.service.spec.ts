@@ -10,6 +10,7 @@ import {
     VodSourcePinService,
 } from '@iptvnator/services';
 import type { VodSourceCandidate } from '@iptvnator/shared/interfaces';
+import { FreePlaceService } from '../account-full/free-place.service';
 import { VodMultiSourceHostService } from './vod-multi-source-host.service';
 import type { VodMultiSourceMovie } from './vod-multi-source-identity';
 
@@ -41,12 +42,13 @@ describe('VodMultiSourceHostService', () => {
 
     const playbackLive = signal(false);
     const playbackStartBlocked = signal(false);
-    const vodAutoFailover = signal(false);
+    const autoFailover = signal(false);
     const startPlayback = jest.fn();
     const discovery = { isAvailable: true, discover: jest.fn() };
-    const resolver = { resolve: jest.fn() };
+    const resolver = { resolve: jest.fn(), askAhead: jest.fn() };
     const pins = { get: jest.fn(), set: jest.fn(), clear: jest.fn() };
     const probes = { probe: jest.fn() };
+    const places = { whenFree: jest.fn() };
 
     async function loadMovie(
         sources: VodSourceCandidate[],
@@ -54,7 +56,6 @@ describe('VodMultiSourceHostService', () => {
     ): Promise<void> {
         discovery.discover.mockResolvedValue({
             sources,
-            matchKind: 'title-year',
         });
         await service.load(target);
     }
@@ -90,17 +91,17 @@ describe('VodMultiSourceHostService', () => {
         startPlayback.mockResolvedValue(true);
         movie.set(null);
         playbackStartBlocked.set(false);
-        vodAutoFailover.set(false);
+        autoFailover.set(false);
         discovery.isAvailable = true;
         discovery.discover.mockResolvedValue({
             sources: [],
-            matchKind: 'title-year',
         });
         resolver.resolve.mockImplementation(resolveWith());
         pins.get.mockResolvedValue(null);
         pins.set.mockResolvedValue(true);
         pins.clear.mockResolvedValue(true);
         probes.probe.mockResolvedValue(PROBE_OK);
+        places.whenFree.mockImplementation(({ streamUrl }) => streamUrl);
 
         TestBed.configureTestingModule({
             providers: [
@@ -109,7 +110,8 @@ describe('VodMultiSourceHostService', () => {
                 { provide: VodSourceResolverService, useValue: resolver },
                 { provide: VodSourcePinService, useValue: pins },
                 { provide: StreamProbeService, useValue: probes },
-                { provide: SettingsStore, useValue: { vodAutoFailover } },
+                { provide: FreePlaceService, useValue: places },
+                { provide: SettingsStore, useValue: { autoFailover } },
             ],
         });
 
@@ -256,6 +258,31 @@ describe('VodMultiSourceHostService', () => {
         expect(service.previousSourceId()).toBe(CURRENT_A_ID);
     });
 
+    it.each([
+        [
+            'a version of the same account, its quality read off its name',
+            { playlistId: MOVIE_A.playlistId, provenance: 'parsed' as const },
+            { sameAccount: true, version: 'FR · ~720p' },
+        ],
+        [
+            'a copy of another account, its quality stated',
+            { playlistId: 'playlist-2', provenance: 'api' as const },
+            { sameAccount: false, version: 'FR · 720p' },
+        ],
+    ])('says which one took over: %s', async (_case, copy, expected) => {
+        const other = {
+            ...ALT_TWO,
+            playlistId: copy.playlistId,
+            rawTitle: 'FR - The Matrix 720p',
+            quality: { value: '720p', provenance: copy.provenance },
+        };
+        await loadMovie([other]);
+
+        await service.play(other.id);
+
+        expect(service.lastSwitch()).toEqual(expect.objectContaining(expected));
+    });
+
     it.each<
         [string, Partial<AudioFacts> | undefined, Partial<AudioFacts>, boolean]
     >([
@@ -280,7 +307,7 @@ describe('VodMultiSourceHostService', () => {
             false,
         ],
         [
-            'is silent for a guessed dub marker',
+            'is silent for a dub marker that names no language',
             { audioLanguage: PARSED_DUB },
             { audioLanguage: API_LANG_ENG },
             false,
@@ -309,7 +336,7 @@ describe('VodMultiSourceHostService', () => {
 
     it('fails over and announces it once auto-failover is enabled', async () => {
         await loadMovie([ALT_TWO]);
-        vodAutoFailover.set(true);
+        autoFailover.set(true);
 
         const notice = await service.failover();
 
@@ -318,11 +345,32 @@ describe('VodMultiSourceHostService', () => {
         );
         expect(rowFor(ALT_TWO.id)?.isActive).toBe(true);
         expect(startPlayback).toHaveBeenCalledTimes(1);
+        // Nobody clicked it: « Compte plein » must not open for it.
+        expect(startPlayback.mock.calls[0][2]).toBe(true);
+    });
+
+    it('says whether another copy would follow a film that sends nothing, and asks for its page once cut', async () => {
+        await loadMovie([ALT_TWO]);
+        expect(service.anotherCopyFollows()).toBe(false);
+        service.askNextAhead();
+        expect(resolver.askAhead).not.toHaveBeenCalled();
+        autoFailover.set(true);
+        expect(service.anotherCopyFollows()).toBe(true);
+        service.askNextAhead();
+        expect(resolver.askAhead.mock.calls).toEqual([
+            [expect.objectContaining({ id: ALT_TWO.id })],
+        ]);
+        expect(startPlayback).not.toHaveBeenCalled();
+        // The other one plays, the first is spent: none is left.
+        await service.failover();
+        expect(service.anotherCopyFollows()).toBe(false);
+        service.askNextAhead();
+        expect(resolver.askAhead).toHaveBeenCalledTimes(1);
     });
 
     it('never visits a source twice while failing over', async () => {
         await loadMovie([ALT_TWO, ALT_THREE]);
-        vodAutoFailover.set(true);
+        autoFailover.set(true);
 
         await expect(service.failover()).resolves.not.toBeNull();
         await expect(service.failover()).resolves.not.toBeNull();
@@ -336,7 +384,7 @@ describe('VodMultiSourceHostService', () => {
 
     it('keeps going when the best candidate cannot be resolved', async () => {
         await loadMovie([ALT_TWO, ALT_THREE]);
-        vodAutoFailover.set(true);
+        autoFailover.set(true);
         // Top-ranked source has a dead account: get_vod_info yields nothing.
         resolver.resolve.mockResolvedValueOnce(null);
 
@@ -354,7 +402,7 @@ describe('VodMultiSourceHostService', () => {
 
     it('gives up once every candidate fails to resolve', async () => {
         await loadMovie([ALT_TWO, ALT_THREE]);
-        vodAutoFailover.set(true);
+        autoFailover.set(true);
         resolver.resolve.mockResolvedValue(null);
 
         // Each attempt marks its source tried, so this terminates rather than
@@ -365,7 +413,7 @@ describe('VodMultiSourceHostService', () => {
 
     it('abandons a waiting failover once the user starts something else', async () => {
         await loadMovie([ALT_TWO, ALT_THREE]);
-        vodAutoFailover.set(true);
+        autoFailover.set(true);
 
         // A same-movie rediscovery is still out when the stream fails.
         const slow = createDeferred<DiscoveryResult>();
@@ -384,7 +432,6 @@ describe('VodMultiSourceHostService', () => {
 
         slow.resolve({
             sources: [ALT_TWO, ALT_THREE],
-            matchKind: 'title-year',
         });
         await reloading;
 
@@ -408,7 +455,12 @@ describe('VodMultiSourceHostService', () => {
         expect(probes.probe).toHaveBeenCalledWith(
             `http://${ALT_TWO.playlistId}/${ALT_TWO.contentId}.mkv`,
             'HEAD',
-            expect.objectContaining({ userAgent: undefined })
+            expect.objectContaining({ userAgent: undefined }),
+            undefined,
+            // The guard of this very version: a server that refuses the check
+            // has the film opened only while its account is free
+            // (DEFAUT-VERIFIER-VERSIONS-PREND-LA-PLACE-F1).
+            `http://${ALT_TWO.playlistId}/${ALT_TWO.contentId}.mkv`
         );
         expect(rowFor(ALT_TWO.id)?.probe).toEqual(PROBE_OK);
     });

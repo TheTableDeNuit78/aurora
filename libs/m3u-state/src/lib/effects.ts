@@ -44,7 +44,6 @@ import {
 import {
     selectActive,
     selectActivePlaylistId,
-    selectChannels,
     selectFavorites,
 } from './selectors';
 import { resolveChannelEpgLookupKey } from './channel-epg-lookup.util';
@@ -390,18 +389,6 @@ export class PlaylistEffects {
         { dispatch: false }
     );
 
-    addManyPlaylists$ = createEffect(
-        () => {
-            return this.actions$.pipe(
-                ofType(PlaylistActions.addManyPlaylists),
-                switchMap((action) =>
-                    this.playlistsService.addManyPlaylists(action.playlists)
-                )
-            );
-        },
-        { dispatch: false }
-    );
-
     updateManyPlaylists$ = createEffect(
         () => {
             return this.actions$.pipe(
@@ -421,36 +408,6 @@ export class PlaylistEffects {
         },
         { dispatch: false }
     );
-
-    setAdjacentChannelAsActive$ = createEffect(() => {
-        return this.actions$.pipe(
-            ofType(ChannelActions.setAdjacentChannelAsActive),
-            withLatestFrom(
-                this.store.select(selectChannels),
-                this.store.select(selectActive)
-            ),
-            map(([action, channels, activeChannel]) => {
-                let adjacentChannel;
-                const index = channels.findIndex(
-                    (channel) => channel.id === activeChannel?.id
-                );
-                if (action.direction === 'next') {
-                    adjacentChannel =
-                        index === channels.length - 1
-                            ? activeChannel
-                            : channels[index + 1];
-                } else if (action.direction === 'previous') {
-                    adjacentChannel =
-                        index === -1 || index === 0
-                            ? activeChannel
-                            : channels[index - 1];
-                }
-                return ChannelActions.setActiveChannelSuccess({
-                    channel: adjacentChannel!,
-                });
-            })
-        );
-    });
 
     /**
      * C353 a (Hugo, 4 Dec 2026): an add from the welcome opens the Accueil,

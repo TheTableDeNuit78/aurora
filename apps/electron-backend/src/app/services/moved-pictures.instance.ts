@@ -1,13 +1,12 @@
 import { net } from 'electron';
-import type { PictureSite } from '../database/operations/picture-sites.operations';
-import { onCatalogChanged, onCatalogImported } from './catalog-imported-signal';
-import { askAWorkerOfItsOwn } from './database-worker-of-its-own';
 import {
     findMovedSites,
-    keptMovedSites,
-    redirectMovedPictures,
     type PictureAnswer,
-} from './moved-pictures';
+    type PictureSite,
+} from '@iptvnator/shared/interfaces/moved-picture-sites';
+import { onCatalogChanged, onCatalogImported } from './catalog-imported-signal';
+import { askAWorkerOfItsOwn } from './database-worker-of-its-own';
+import { keptMovedSites, redirectMovedPictures } from './moved-pictures';
 import { MOVED_PICTURE_SITES, store } from './store.service';
 
 /** The app's own search of the picture sites that moved: its timer, worker and network. */

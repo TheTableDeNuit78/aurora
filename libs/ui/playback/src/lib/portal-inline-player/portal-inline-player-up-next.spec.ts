@@ -22,6 +22,7 @@ class StubWebPlayerViewComponent {
     readonly seriesNavigation = input<unknown>(null);
     readonly alternativeSources = input<unknown[]>([]);
     readonly providerSilent = input(false);
+    readonly anotherVersion = input<(() => boolean) | null>(null);
     readonly hearTime = input<
         ((event: { currentTime: number; duration: number }) => void) | null
     >(null);
@@ -138,6 +139,15 @@ describe('PortalInlinePlayerComponent up next rail', () => {
             progressPercent: null,
             showCountdown: true,
         });
+
+        // DEFAUT-VIDEO-DE-REFUS-PLACE-PERDUE-F6: with what is known of the
+        // playing one’s length, to tell a refusal clip from it.
+        fixture.componentRef.setInput('playback', {
+            ...seriesPlayback,
+            startTime: 2400,
+        });
+        fixture.detectChanges();
+        expect(component.playerUpNext()?.playingTitleSeconds).toBe(2400);
 
         // The last episode of the list has nothing after it.
         fixture.componentRef.setInput('upNextEpisodes', [

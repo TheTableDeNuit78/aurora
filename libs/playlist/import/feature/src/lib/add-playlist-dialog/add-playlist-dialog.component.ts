@@ -39,10 +39,12 @@ import {
     UrlXtreamSuggestion,
 } from '@iptvnator/playlist/shared/ui';
 import {
+    M3uPlaylistsShownService,
     PlaylistActions,
     StalkerPortalsShownService,
 } from '@iptvnator/m3u-state';
 import { EpgPreferencesService } from '@iptvnator/services';
+import { phoneApp } from '@iptvnator/shared/interfaces';
 import { AutoImportComponent } from '../auto-import/auto-import.component';
 import { FileUploadComponent } from '../file-upload/file-upload.component';
 import { StalkerPortalImportComponent } from '../stalker-portal-import/stalker-portal-import.component';
@@ -50,6 +52,8 @@ import { TextImportComponent } from '../text-import/text-import.component';
 import { UrlUploadComponent } from '../url-upload/url-upload.component';
 import { XtreamCodeImportComponent } from '../xtream-code-import/xtream-code-import.component';
 import {
+    drawnMethods,
+    M3U_METHODS,
     METHOD_BY_CANDIDATE_KIND,
     PLAYLIST_METHOD_OPTIONS,
 } from './add-playlist-methods';
@@ -86,9 +90,12 @@ export class AddPlaylistDialogComponent {
     private store = inject(Store);
     private snackBar = inject(MatSnackBar);
     private translateService = inject(TranslateService);
-    private data = inject<{ type?: PlaylistType } | null>(MAT_DIALOG_DATA, {
-        optional: true,
-    });
+    /** `text`, `file`: what the phone was given to share (6.6). */
+    private data = inject<{
+        type?: PlaylistType;
+        text?: string;
+        file?: File;
+    } | null>(MAT_DIALOG_DATA, { optional: true });
 
     readonly urlUpload = viewChild(UrlUploadComponent);
     readonly fileUpload = viewChild(FileUploadComponent);
@@ -106,10 +113,12 @@ export class AddPlaylistDialogComponent {
 
     readonly method = signal<PlaylistType>('url');
     readonly autoImportEpg = signal(true);
-    readonly epgEnabled = inject(EpgPreferencesService).enabled;
-    readonly isM3uImport = computed(() =>
-        ['url', 'file', 'text'].includes(this.method())
+    private readonly epgEnabled = inject(EpgPreferencesService).enabled;
+    /** The phone app has no guide for a playlist: no choice there (4.54). */
+    readonly offersGuide = computed(
+        () => phoneApp() === null && this.epgEnabled()
     );
+    readonly isM3uImport = computed(() => M3U_METHODS.includes(this.method()));
     readonly canReturnToM3u = signal(false);
     readonly urlImport = createUrlPlaylistImport();
     private readonly urlFeedback =
@@ -143,16 +152,18 @@ export class AddPlaylistDialogComponent {
      * switches between two reads would lose it.
      */
     private readonly stalkerOpened = signal(false);
+    private readonly m3uShown = inject(M3uPlaylistsShownService).shown;
+    /** The same for M3U (#3309): a list pasted, or shared with the phone. */
+    private readonly m3uOpened = signal(false);
     /**
      * The methods drawn (C546 D): Stalker only while « Portails Stalker » is on
      * or a portal is already there — or once its form has been open here.
+     * M3U's three the same, by « Playlists M3U » (#3309).
      */
     readonly visibleMethodOptions = computed(() =>
-        this.methodOptions.filter(
-            (option) =>
-                option.value !== 'stalker' ||
-                this.stalkerShown() ||
-                this.stalkerOpened()
+        drawnMethods(
+            this.stalkerShown() || this.stalkerOpened(),
+            this.m3uShown() || this.m3uOpened()
         )
     );
 
@@ -180,7 +191,13 @@ export class AddPlaylistDialogComponent {
             (this.data.type !== 'stalker' || this.stalkerShown())
         ) {
             this.method.set(this.data.type);
+        } else if (!this.m3uShown()) {
+            this.method.set('xtream');
         }
+        if (this.isM3uImport()) this.m3uOpened.set(true);
+        this.autoDetectText.set(this.data?.text ?? '');
+        const file = this.data?.file;
+        if (file) afterNextRender(() => this.fileUpload()?.setFile(file));
         effect(() => {
             this.drafts.restore();
             this.applyPendingPrefill();
@@ -246,6 +263,7 @@ export class AddPlaylistDialogComponent {
         this.urlImport.clearError();
         this.stalkerImport()?.cancelPendingImport?.();
         if (method === 'stalker') this.stalkerOpened.set(true);
+        if (M3U_METHODS.includes(method)) this.m3uOpened.set(true);
         this.method.set(method);
         this.drafts.request(method);
     }

@@ -33,6 +33,7 @@ import {
     GridListItem,
     GridTileProgram,
 } from '../grid-list/grid-list.component';
+import { GRID_PAGE_SCROLLER } from '../grid-list/grid-visible-items';
 import {
     favoriteTileProgress,
     UnifiedFavoritesFamiliesComponent,
@@ -56,6 +57,7 @@ class StubGridListComponent {
     readonly searchTerm = input('');
     readonly favoriteToggled = output<GridListItem>();
     readonly itemClicked = output<GridListItem>();
+    readonly visibleItemsChange = output<readonly GridListItem[]>();
 }
 
 @Component({
@@ -112,6 +114,25 @@ const title = (
     posterUrl: `https://example.com/${name}.jpg`,
     ...extra,
 });
+
+const evening = (time: string) => `2026-12-23T${time}:00.000Z`;
+/** An evening of four channels, BFM's with a gap, opened at 20:59:48. */
+const EVENING: Record<string, [string, string, string][]> = {
+    Arte: [
+        ['20:00', '21:00', 'Le film'],
+        ['21:00', '22:00', 'Le débat'],
+    ],
+    BFM: [
+        ['20:00', '21:00', 'Le journal'],
+        ['21:03', '22:00', 'La météo'],
+    ],
+    Gulli: [
+        ['20:30', '21:30', 'Le dessin animé'],
+        ['21:30', '22:00', 'Le conte'],
+    ],
+    TMC: [['20:00', '22:00', 'Le concert']],
+};
+const EVENING_START = Date.parse(evening('20:59')) + 48_000;
 
 describe('UnifiedFavoritesFamiliesComponent (« Tout », T14 F4)', () => {
     let fixture: ComponentFixture<UnifiedFavoritesFamiliesComponent>;
@@ -183,6 +204,50 @@ describe('UnifiedFavoritesFamiliesComponent (« Tout », T14 F4)', () => {
         }
         fixture.detectChanges();
     }
+
+    /** What the evening has on for a channel now, at the provider's clock. */
+    const eveningProgram = (item: UnifiedCollectionItem): EpgProgram | null => {
+        const offset = TestBed.inject(SettingsStore).resolvedEpgOffsetMinutes();
+        const now = new Date(Date.now() - offset * 60_000).toISOString();
+        const found = EVENING[item.name].find(
+            ([start, stop]) => evening(start) <= now && now < evening(stop)
+        );
+        if (!found) return null;
+        return {
+            start: evening(found[0]),
+            stop: evening(found[1]),
+            channel: item.name,
+            title: found[2],
+            desc: null,
+            category: null,
+        };
+    };
+    /** Answers from the evening, and tells what was asked for and when. */
+    const answerFromEvening = (): string[] => {
+        const asked: string[] = [];
+        loadEpgForItems.mockImplementation(
+            async (items: UnifiedCollectionItem[]) => {
+                const names = items.map((item) => item.name).join('+');
+                asked.push(
+                    `${new Date().toISOString().slice(11, 19)} ${names}`
+                );
+                return new Map(
+                    items.map((item) => [
+                        collectionEpgKey(item),
+                        eveningProgram(item),
+                    ])
+                );
+            }
+        );
+        return asked;
+    };
+    const titlesAfter = async (seconds: number) => {
+        await jest.advanceTimersByTimeAsync(seconds * 1000);
+        fixture.detectChanges();
+        return [...(grid()?.tilePrograms()?.values() ?? [])].map(
+            ({ program }) => program.title
+        );
+    };
 
     it('lays « Tout » out as the old app: the channels on tiles, then films and series together', () => {
         show([
@@ -404,11 +469,15 @@ describe('UnifiedFavoritesFamiliesComponent (« Tout », T14 F4)', () => {
         await fixture.whenStable();
         fixture.detectChanges();
 
-        // Only the channels are asked for, as the rail asks.
+        // Only the channels are asked for, as the rail asks: all of them, the
+        // grid read as its own scroller (the phone app's are not, 4.60).
         expect(loadEpgForItems).toHaveBeenCalledWith(
             [arte, bfm],
             expect.any(Function)
         );
+        expect(
+            fixture.debugElement.injector.get(GRID_PAGE_SCROLLER)
+        ).toBeNull();
         const programs = grid()?.tilePrograms();
         expect([...(programs?.keys() ?? [])]).toEqual([arte.uid]);
         expect(programs?.get(arte.uid)?.program).toBe(onAir);
@@ -517,60 +586,9 @@ describe('UnifiedFavoritesFamiliesComponent (« Tout », T14 F4)', () => {
 
     // 5-FAVORIS-EMISSION-FINIE-RESTE-F8: it stayed until the page was left.
     it('shows what follows as a programme ends, asking for its tile alone, and later again where nothing follows', async () => {
-        const clock = (time: string) => `2026-12-23T${time}:00.000Z`;
-        jest.useFakeTimers({ now: Date.parse(clock('20:59')) + 48_000 });
+        jest.useFakeTimers({ now: EVENING_START });
         try {
-            const guide: Record<string, [string, string, string][]> = {
-                Arte: [
-                    ['20:00', '21:00', 'Le film'],
-                    ['21:00', '22:00', 'Le débat'],
-                ],
-                BFM: [
-                    ['20:00', '21:00', 'Le journal'],
-                    ['21:03', '22:00', 'La météo'],
-                ],
-                Gulli: [
-                    ['20:30', '21:30', 'Le dessin animé'],
-                    ['21:30', '22:00', 'Le conte'],
-                ],
-            };
-            const onAir = (item: UnifiedCollectionItem): EpgProgram | null => {
-                const now = new Date().toISOString();
-                const found = guide[item.name].find(
-                    ([start, stop]) => clock(start) <= now && now < clock(stop)
-                );
-                if (!found) return null;
-                return {
-                    start: clock(found[0]),
-                    stop: clock(found[1]),
-                    channel: item.name,
-                    title: found[2],
-                    desc: null,
-                    category: null,
-                };
-            };
-            const asked: string[] = [];
-            loadEpgForItems.mockImplementation(
-                async (items: UnifiedCollectionItem[]) => {
-                    const names = items.map((item) => item.name).join('+');
-                    asked.push(
-                        `${new Date().toISOString().slice(11, 19)} ${names}`
-                    );
-                    return new Map(
-                        items.map((item) => [
-                            collectionEpgKey(item),
-                            onAir(item),
-                        ])
-                    );
-                }
-            );
-            const titlesAfter = async (seconds: number) => {
-                await jest.advanceTimersByTimeAsync(seconds * 1000);
-                fixture.detectChanges();
-                return [...(grid()?.tilePrograms()?.values() ?? [])].map(
-                    ({ program }) => program.title
-                );
-            };
+            const asked = answerFromEvening();
             const [arte, bfm, gulli] = ['Arte', 'BFM', 'Gulli'].map((name) =>
                 channel(name)
             );
@@ -617,7 +635,10 @@ describe('UnifiedFavoritesFamiliesComponent (« Tout », T14 F4)', () => {
                 new Map([
                     [
                         collectionEpgKey(gulli),
-                        { ...(onAir(gulli) as EpgProgram), title: 'Trop tard' },
+                        {
+                            ...(eveningProgram(gulli) as EpgProgram),
+                            title: 'Trop tard',
+                        },
                     ],
                 ])
             );
@@ -625,6 +646,158 @@ describe('UnifiedFavoritesFamiliesComponent (« Tout », T14 F4)', () => {
         } finally {
             jest.useRealTimers();
         }
+    });
+
+    // 4.60: a phone's data are counted. The PC asks for every favourite.
+    describe('in the phone app', () => {
+        const scope = globalThis as { AuroraPhone?: unknown };
+        const [arte, bfm, gulli, tmc] = ['Arte', 'BFM', 'Gulli', 'TMC'].map(
+            (name) => channel(name)
+        );
+        /** The tiles the grid says are on screen, once the page is still. */
+        const scrollTo = (...names: string[]) => {
+            const tiles = grid();
+            tiles?.visibleItemsChange.emit(
+                tiles.items().filter((tile) => names.includes(tile.name ?? ''))
+            );
+            fixture.detectChanges();
+        };
+
+        beforeEach(() => {
+            jest.useFakeTimers({ now: EVENING_START });
+            scope.AuroraPhone = { tell: jest.fn() };
+            fixture.destroy();
+            fixture = TestBed.createComponent(
+                UnifiedFavoritesFamiliesComponent
+            );
+        });
+        afterEach(() => {
+            delete scope.AuroraPhone;
+            jest.useRealTimers();
+        });
+
+        it('asks for the tiles on screen alone, each once, then as its programme ends', async () => {
+            const asked = answerFromEvening();
+            TestBed.inject(KeptLiveProgramsService).keeper()(
+                new Map([
+                    [collectionEpgKey(tmc) as string, eveningProgram(tmc)],
+                ])
+            );
+            show([arte, bfm, gulli, tmc]);
+            // The page scrolls, not its grid.
+            expect(fixture.debugElement.injector.get(GRID_PAGE_SCROLLER)).toBe(
+                fixture.nativeElement
+            );
+            expect(await titlesAfter(0)).toEqual(['Le concert']);
+            expect(asked).toEqual([]);
+
+            // TMC's programme, heard on another page, is still on.
+            scrollTo('Arte', 'BFM', 'TMC');
+            expect(await titlesAfter(1)).toEqual([
+                'Le film',
+                'Le journal',
+                'Le concert',
+            ]);
+            // The tiles left keep theirs.
+            scrollTo('Gulli', 'TMC');
+            expect(await titlesAfter(0)).toEqual([
+                'Le film',
+                'Le journal',
+                'Le dessin animé',
+                'Le concert',
+            ]);
+            // 21:00: two programmes ended, on tiles no longer on screen.
+            await titlesAfter(31);
+            expect(asked).toEqual(['20:59:48 Arte+BFM', '20:59:49 Gulli']);
+
+            scrollTo('Arte', 'BFM');
+            expect(await titlesAfter(0)).toEqual([
+                'Le débat',
+                'Le dessin animé',
+                'Le concert',
+            ]);
+            expect(await titlesAfter(4 * 60 + 10)).toEqual([
+                'Le débat',
+                'La météo',
+                'Le dessin animé',
+                'Le concert',
+            ]);
+            expect(asked.slice(2)).toEqual([
+                '21:00:20 Arte+BFM',
+                '21:02:30 BFM',
+                '21:04:30 BFM',
+            ]);
+
+            // The guide shown an hour later than it says: another programme
+            // is on, but for TMC's, which is on at both.
+            (
+                TestBed.inject(SettingsStore)
+                    .resolvedEpgOffsetMinutes as unknown as WritableSignal<number>
+            ).set(60);
+            fixture.detectChanges();
+            expect(await titlesAfter(0)).toEqual([
+                'Le film',
+                'Le journal',
+                'Le dessin animé',
+                'Le concert',
+            ]);
+            scrollTo('Gulli', 'TMC');
+            expect(await titlesAfter(0)).toEqual([
+                'Le film',
+                'Le journal',
+                'Le concert',
+            ]);
+            expect(asked.slice(5)).toEqual([
+                '21:04:30 Arte+BFM',
+                '21:04:30 Gulli',
+            ]);
+        });
+
+        it('asks one question at a time, then for the tiles still on screen, and nothing while the guides are off', async () => {
+            const asked = answerFromEvening();
+            let answer!: (programs: Map<string | null, unknown>) => void;
+            const holdNextAnswer = () =>
+                loadEpgForItems.mockReturnValueOnce(
+                    new Promise((resolve) => {
+                        answer = resolve;
+                    })
+                );
+            const said = (item: UnifiedCollectionItem) =>
+                new Map([[collectionEpgKey(item), eveningProgram(item)]]);
+
+            holdNextAnswer();
+            show([arte, bfm, gulli]);
+            scrollTo('Arte');
+            scrollTo('BFM');
+            scrollTo('Gulli');
+            await titlesAfter(0);
+            expect(loadEpgForItems).toHaveBeenCalledTimes(1);
+            answer(said(arte));
+            expect(await titlesAfter(0)).toEqual([
+                'Le film',
+                'Le dessin animé',
+            ]);
+            expect(asked).toEqual(['20:59:48 Gulli']);
+
+            // Turned off while a question is under way: its answer is lost,
+            // even landing once they are on again.
+            holdNextAnswer();
+            scrollTo('BFM');
+            expect(loadEpgForItems).toHaveBeenCalledTimes(3);
+            const late = said(bfm);
+            epgEnabled.set(false);
+            fixture.detectChanges();
+            expect(await titlesAfter(0)).toEqual([]);
+            scrollTo('Arte');
+            expect(await titlesAfter(60)).toEqual([]);
+            expect(loadEpgForItems).toHaveBeenCalledTimes(3);
+
+            epgEnabled.set(true);
+            fixture.detectChanges();
+            answer(late);
+            expect(await titlesAfter(0)).toEqual(['Le débat']);
+            expect(asked.slice(1)).toEqual(['21:00:48 Arte']);
+        });
     });
 
     it('asks for no guide while the guides are off', async () => {

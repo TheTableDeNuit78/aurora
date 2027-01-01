@@ -127,17 +127,16 @@ These tokens are the base for interactive emphasis:
 Use the app's own surface tokens for neutral surfaces (defined for both themes
 in `apps/web/src/m3-theme.scss`):
 
-- `--app-shell-bg` / `--app-rail-bg` / `--app-header-bg` / `--app-content-bg`
+- `--app-shell-bg` / `--app-rail-bg` / `--app-content-bg`
 - `--app-widget-bg` / `--app-widget-header-bg` — panels and popovers
 - `--app-card-hover-bg` — raised or hovered rows
 - `--app-focus-ring` — the keyboard focus ring (see Keyboard Focus)
-- `--app-widget-border` / `--app-rail-border` — hairlines
+- `--app-widget-border` — hairlines
 - `--app-on-surface` — primary text
 - `--app-eyebrow-color` — secondary/muted text
 - `--app-success-color` — done/watched status (episode watched toggle)
-- `--app-list-selected-bg` / `--app-list-selected-fg` /
-  `--app-list-selected-outline` — the chosen row of a side list and the
-  active source's row on Sources (see Selection Pattern)
+- `--app-list-selected-bg` / `--app-list-selected-fg` — the chosen row of
+  a side list and the active source's row on Sources (see Selection Pattern)
 - `--app-line-strong` — popover and menu borders, a step above
   `--app-widget-header-border`
 - `--app-danger-text` / `--app-danger-surface` — a failing source's tag,
@@ -461,13 +460,6 @@ arrow keys reveal the focused row, and Escape returns focus to the trigger.
 pointer handoffs for movie and series menus, including after scrolling.
 The page-level Sass mixin (`libs/ui/styles/_detail-view.scss`)
 only carries the page shell, meta items and the episodes section.
-
-With `detailTrailerBackdrop` on (Settings → Playback → "Play trailers in
-details background", default off) the hosts hand the trailer embed URL to the
-shell and `app-hero-trailer-backdrop` plays it muted and looping under the
-scrim after three idle seconds, with a 32px mute toggle in the corner. It
-never starts under `prefers-reduced-motion` or with `saveData`, and stops
-while the hero is off screen or the window is unfocused.
 
 ## Back Navigation
 
@@ -1760,8 +1752,9 @@ them. Material component colors reference `--mat-sys-*` roles through one
 shared declaration block. The shared aliases are declared at each color
 boundary, since inheriting an alias from `html` would retain the light value.
 Aurora emits its app overrides over the shared `.dark-theme` defaults on the
-same body element, without repeating the full dark palette; `html` retains the
-light fallback. Do not introduce per-component preset conditions. Typography,
+same body element, without repeating the full dark palette; `html` keeps
+Material's light roles only, since the app's light palette left with the light
+mode. Do not introduce per-component preset conditions. Typography,
 spacing, media artwork and the fixed over-video control palette stay unchanged.
 
 ### Light Theme
@@ -1851,7 +1844,9 @@ the source with Enter, and deletes and undoes a source keyboard-only.
 
 Both tabs open `workspace-sources.component`. « Comptes » is the account's
 poster; « Playlists M3U », and « Comptes » without an account, the cards of
-`app-source-row`, two by row. IPTVnator's own « Sources » —
+`app-source-row`, two by row. « Playlists M3U » is there only while M3U shows
+(`m3u-playlist-module.md`, « Hidden Until Switched On »); hidden, the page never
+opens on it. IPTVnator's own « Sources » —
 every source counted, with a column of type and status filters — left with
 C577 B (19 Dec 2026), and with it the row's regular look, its provider tile
 (`app-source-tile`) and its actions on hover: the card is the only look. The

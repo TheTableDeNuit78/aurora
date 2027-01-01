@@ -393,9 +393,9 @@ describe('XtreamWorkspaceRouteSession', () => {
         expect(xtreamStore.initializeContent).toHaveBeenCalledTimes(1);
     });
 
-    // C145 d1 (Hugo, 25 Nov 2026 at 21:00): the store's initialize() is not
-    // the app's path — the sheets kept on disk are read back once the
-    // route's sync, and the catalog it awaits, settle; never before.
+    // C145 d1 (Hugo, 25 Nov 2026 at 21:00): the sheets kept on disk are
+    // read back once the route's sync, and the catalog it awaits, settle;
+    // never before.
     it('reads the sheets kept on disk back after the catalog', async () => {
         const status = createDeferred<PortalStatusType>();
         xtreamStore.checkPortalStatus.mockImplementation(() => status.promise);

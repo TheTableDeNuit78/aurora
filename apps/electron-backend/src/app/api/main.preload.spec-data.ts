@@ -378,6 +378,12 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [playlistId],
     },
     {
+        method: 'dbClearPlaylistRecentItems',
+        args: [playlistId, [13, 14]],
+        channel: 'DB_CLEAR_PLAYLIST_RECENT_ITEMS',
+        forwardedArgs: [playlistId, [13, 14]],
+    },
+    {
         method: 'dbRemoveRecentItem',
         args: [13, playlistId],
         channel: 'DB_REMOVE_RECENT_ITEM',
@@ -506,12 +512,6 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [playlistId, 88],
     },
     {
-        method: 'dbGetRecentPlaybackPositions',
-        args: [playlistId, 20],
-        channel: 'DB_GET_RECENT_PLAYBACK_POSITIONS',
-        forwardedArgs: [playlistId, 20],
-    },
-    {
         method: 'dbGetAllPlaybackPositions',
         args: [playlistId],
         channel: 'DB_GET_ALL_PLAYBACK_POSITIONS',
@@ -597,6 +597,18 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         args: [],
         channel: 'ERROR_REPORT:COPY',
         forwardedArgs: [],
+    },
+    {
+        method: 'listOtherPlayers',
+        args: [],
+        channel: 'OTHER_PLAYER:LIST',
+        forwardedArgs: [],
+    },
+    {
+        method: 'openInOtherPlayer',
+        args: [{ playerId: 'vlc', url: 'http://tv.example/1.mkv' }],
+        channel: 'OTHER_PLAYER:OPEN',
+        forwardedArgs: [{ playerId: 'vlc', url: 'http://tv.example/1.mkv' }],
     },
     {
         method: 'readSoundTracks',
@@ -720,12 +732,6 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         method: 'dbListVodSourcePins',
         args: ['playlist-1'],
         channel: 'DB_LIST_VOD_SOURCE_PINS',
-        forwardedArgs: ['playlist-1'],
-    },
-    {
-        method: 'dbClearVodSourcePinsForPlaylist',
-        args: ['playlist-1'],
-        channel: 'DB_CLEAR_VOD_SOURCE_PINS_FOR_PLAYLIST',
         forwardedArgs: ['playlist-1'],
     },
     {

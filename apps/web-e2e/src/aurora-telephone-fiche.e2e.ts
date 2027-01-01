@@ -5,6 +5,14 @@ import { setSwitch } from './e2e-helpers';
 import { configureMockProviderBackend } from './provider-target-route';
 import { waitForSheetHeadSettled } from './sheet-head.helpers';
 import {
+    donnerHeure,
+    HEURE,
+    paysage,
+    photoHeure,
+    servirPaysages,
+} from './telephone-heure.fixture';
+import { filmsGardes, importFini } from './telephone-import.fixture';
+import {
     addXtreamPortal,
     interceptXtreamRequests,
     MOCK_SERVER,
@@ -31,8 +39,8 @@ async function boite(locator: Locator) {
 }
 
 /** Le compte ajouté ; rend son adresse, sans la page. */
-async function ajouterCompte(page: Page): Promise<string> {
-    await addXtreamPortal(page, COMPTE);
+async function ajouterCompte(page: Page, name?: string): Promise<string> {
+    await addXtreamPortal(page, { ...COMPTE, name });
     return page.url().replace(/\/vod.*$/, '');
 }
 
@@ -136,7 +144,7 @@ const DISTRIBUTION = [
     'Ines Calder',
     'Rafe Ondine',
 ];
-const IMAGE = `<svg xmlns="http://www.w3.org/2000/svg" width="500" height="750"><rect width="500" height="750" fill="#2b3a5c"/></svg>`;
+const IMAGE = paysage(500, 750, 220);
 
 /**
  * Un faux TMDB : la fiche du 1er film (Black Harbor, 2026), sa distribution
@@ -215,17 +223,18 @@ interface Serie {
 }
 
 /**
- * La réponse de `get_series_info` changée par l'essai (comme
+ * La réponse du fournisseur à une demande, changée par l'essai (comme
  * `rewriteSeriesEpisodesToMp4`, posée après `interceptXtreamRequests`, elle
  * passe avant lui ; posée deux fois, la dernière seule répond).
  */
-async function changerLaSerie(
+async function changerLaReponse<T>(
     page: Page,
-    changer: (serie: Serie) => void
+    action: string,
+    changer: (reponse: T) => void
 ): Promise<void> {
     await page.route('**/localhost:3000/xtream**', async (route) => {
         const original = new URL(route.request().url());
-        if (original.searchParams.get('action') !== 'get_series_info') {
+        if (original.searchParams.get('action') !== action) {
             await route.fallback();
             return;
         }
@@ -234,9 +243,46 @@ async function changerLaSerie(
             if (key !== 'targetId') mockUrl.searchParams.set(key, value);
         });
         const response = await route.fetch({ url: mockUrl.toString() });
-        const body = (await response.json()) as { payload: Serie };
+        const body = (await response.json()) as { payload: T };
         changer(body.payload);
         await route.fulfill({ response, json: body });
+    });
+}
+
+async function changerLaSerie(
+    page: Page,
+    changer: (serie: Serie) => void
+): Promise<void> {
+    await changerLaReponse(page, 'get_series_info', changer);
+}
+
+/** Loin des numéros du faux fournisseur : celui d'une copie en 4K. */
+const COPIE_4K = 9_000_000;
+
+/** Chaque film listé une seconde fois, en 4K ; sa fiche est celle du film. */
+async function ajouterLes4K(page: Page): Promise<void> {
+    await changerLaReponse<
+        Array<{ stream_id: number; name: string; added?: string }>
+    >(page, 'get_vod_streams', (films) => {
+        films.push(
+            ...films.map((film) => ({
+                ...film,
+                stream_id: film.stream_id + COPIE_4K,
+                name: `${film.name} 4K`,
+                // La plus ancienne : la 1re carte reste celle du film.
+                added: '1',
+            }))
+        );
+    });
+    await page.route('**/localhost:3000/xtream**', async (route) => {
+        const demande = new URL(route.request().url());
+        const film = Number(demande.searchParams.get('vod_id'));
+        if (film < COPIE_4K) {
+            await route.fallback();
+            return;
+        }
+        demande.searchParams.set('vod_id', String(film - COPIE_4K));
+        await route.fallback({ url: demande.toString() });
     });
 }
 
@@ -356,6 +402,89 @@ async function barreSurLImage(page: Page, tete: Locator): Promise<void> {
     await expect
         .poll(() => barre(page))
         .toEqual({ ...surImage, voile: false, ronds: ronds(VERRE) });
+
+    // L'heure du téléphone au-dessus (l'app mobile, 6.7) : l'image monte
+    // derrière elle, la barre et l'affiche descendent d'autant ; le voile
+    // vient toujours quand l'affiche arrive sous la barre.
+    await donnerHeure(page);
+    const imageEtAffiche = async () => {
+        const i = await boite(page.locator('app-content-hero .hero__backdrop'));
+        const a = await boite(tete.locator('.poster'));
+        return [i.y, i.height, a.y].map(Math.round);
+    };
+    await expect.poll(imageEtAffiche).toEqual([0, 280 + HEURE, 168 + HEURE]);
+    await expect.poll(async () => (await barre(page)).haut).toBe(56 + HEURE);
+    await photoHeure(page, page.url().includes('/series') ? 'serie' : 'film');
+    for (const [top, vitrine] of [
+        [100, true],
+        [140, false],
+        [0, true],
+    ] as const) {
+        await coquille.evaluate((c, haut) => c.scrollTo({ top: haut }), top);
+        await expect
+            .poll(async () => (await barre(page)).vitrine)
+            .toBe(vitrine);
+    }
+    await donnerHeure(page, 0);
+    await expect.poll(imageEtAffiche).toEqual([0, 280, 168]);
+}
+
+/** La file du téléphone (`phone.js`, 6.3) : un film à la fois, qui vient à 40 %. */
+function fileDuTelephone(): void {
+    const cle = 'essai-file-du-telephone';
+    const suivent = new Set<() => void>();
+    const lue = (): object[] => JSON.parse(sessionStorage.getItem(cle) ?? '[]');
+    const dire = (file: object[]) => {
+        sessionStorage.setItem(cle, JSON.stringify(file));
+        suivent.forEach((suit) => suit());
+    };
+    Object.assign(window, {
+        AuroraPhone: {
+            tell: () => undefined,
+            network: {
+                state: 'internet',
+                counted: false,
+                abroad: false,
+                saving: false,
+                waits: false,
+            },
+            downloads: {
+                downloadsGetList: async () => lue(),
+                downloadsGetDefaultFolder: async () => 'phone',
+                downloadsDiskSpace: async () => ({
+                    freeBytes: 6 * 1024 ** 3,
+                    ready: [],
+                }),
+                downloadsWatches: async () => undefined,
+                downloadsStart: async (film: object) => {
+                    dire([
+                        {
+                            id: 1,
+                            ...film,
+                            status: 'downloading',
+                            bytesDownloaded: 400_000_000,
+                            totalBytes: 1_000_000_000,
+                            fileAvailability: 'available',
+                            filePath: '1/film.mkv',
+                        },
+                    ]);
+                    return { id: 1, success: true };
+                },
+                onDownloadsUpdate: (suit: () => void) => {
+                    suivent.add(suit);
+                    return () => suivent.delete(suit);
+                },
+            },
+        },
+        filmArrive: () =>
+            dire(
+                lue().map((film) => ({
+                    ...film,
+                    status: 'completed',
+                    bytesDownloaded: 1_000_000_000,
+                }))
+            ),
+    });
 }
 
 test.use({ serviceWorkers: 'block', testIdAttribute: 'data-test-id' });
@@ -364,7 +493,7 @@ test.beforeEach(async ({ page, request }) => {
     await request.post(
         `${MOCK_SERVER}/reset?username=${COMPTE.username}&password=${COMPTE.password}`
     );
-    await page.route('https://**', (route) => route.abort());
+    await page.route(/^https:\/\//, (route) => route.abort());
     await configureMockProviderBackend(page);
     await page.goto('/');
     await interceptXtreamRequests(page);
@@ -381,6 +510,7 @@ test.describe('@telephone la fiche au téléphone tenu debout', () => {
         page,
     }, testInfo) => {
         test.setTimeout(120_000);
+        await servirPaysages(page);
         const base = await ajouterCompte(page);
         const fiche = await ouvrirFiche(page, base);
 
@@ -412,6 +542,22 @@ test.describe('@telephone la fiche au téléphone tenu debout', () => {
             expect(
                 await page.evaluate(() => document.documentElement.scrollWidth)
             ).toBeLessThanOrEqual(TELEPHONE.width);
+
+            // App mobile, 3.57 (Hugo, 23 déc. 2026 à 13:46 : « si on peut
+            // avoir un bouton bande annonce oui ») : sur chaque fiche, même
+            // quand le film n'en a pas (YouTube la cherche) ; un rond de plus,
+            // sur la ligne de « Favoris ».
+            await waitForSheetHeadSettled(page);
+            await pictureForCase(page, 'mobile-357-film');
+            const annonce = boutons.locator('[data-testid="vod-trailer"]');
+            await expect(annonce).toBeVisible();
+            await expect(annonce).toHaveText(/^\s*Bande-annonce\s*$/);
+            const favori = boutons.locator(
+                '[data-testid="vod-favorite-toggle"]'
+            );
+            expect(Math.round((await boite(annonce)).y)).toBe(
+                Math.round((await boite(favori)).y)
+            );
         });
 
         // App mobile, 3.41 (Hugo, 23 déc. 2026 à 02:54 : « Quand je clique sur
@@ -616,10 +762,232 @@ test.describe('@telephone la fiche au téléphone tenu debout', () => {
         });
     });
 
+    // 4.34 (Hugo, 23 déc. 2026 à 03:22 : « Je ne veux plus du tout que
+    // l'application mobile passe par le PC. Tout doit se gérer directement
+    // dans l'application ») : les autres copies d'un film, que le PC cherche
+    // dans sa base, l'app les trouve dans les listes qu'elle garde.
+    test('dans l’app, « Autres sources » : la copie 4K du compte et le film de l’autre compte, vérifié sans le PC ; l’épingle y reste', async ({
+        page,
+    }) => {
+        test.setTimeout(120_000);
+        const verifies: Array<{ url: string; method: string }> = [];
+        await page.route(
+            '**/localhost:3000/v1/aurora/stream-probe',
+            async (route) => {
+                const demande = route.request();
+                if (demande.method() === 'POST')
+                    verifies.push(demande.postDataJSON());
+                await route.fulfill({
+                    headers: {
+                        'access-control-allow-headers': 'content-type',
+                        'access-control-allow-origin': '*',
+                    },
+                    json: { status: 200, latencyMs: 120 },
+                });
+            }
+        );
+        await ajouterLes4K(page);
+        // L'app, que son petit serveur dit par `AuroraPhone`, garde les listes
+        // de chaque compte ouvert.
+        await page.addInitScript(() => {
+            Object.assign(window, { AuroraPhone: { tell: () => undefined } });
+        });
+        let base = '';
+        for (const [rang, compte] of [
+            'Compte du salon',
+            'Mon compte',
+        ].entries()) {
+            base = await ajouterCompte(page, compte);
+            await importFini(page);
+            await expect
+                .poll(() => filmsGardes(page), { timeout: 20_000 })
+                .toBe(rang + 1);
+        }
+        await ouvrirFiche(page, base);
+
+        const menu = page.getByTestId('vod-more-menu');
+        const ligne = page.getByTestId('vod-menu-sources');
+        const sources = menu.locator('app-vod-source-row');
+        const autre = sources.filter({ hasText: 'Compte du salon' });
+        const ouvrirLeMenu = async () => {
+            await waitForSheetHeadSettled(page);
+            await page.locator('[data-testid="vod-more-menu"]').tap();
+            await expect(menu).toBeVisible();
+        };
+
+        await ouvrirLeMenu();
+        await expect
+            .soft(ligne)
+            .toContainText('Autres sources', { timeout: 10_000 });
+        await pictureForCase(page, 'tel-sources-menu');
+        await expect(ligne).toBeVisible();
+        await ligne.tap();
+
+        await test.step('un compte par ligne, ses copies dessous, dans l’écran ; rien n’est encore demandé', async () => {
+            await expect(sources).toHaveCount(2);
+            await expect(
+                sources.filter({ hasText: 'Mon compte' })
+            ).toContainText('Actuelle');
+            await expect(
+                menu.locator('.sources-menu__variants-toggle')
+            ).toHaveText([/2 copies/, /2 copies/]);
+            await toutPose(page);
+            await pictureForCase(page, 'tel-sources');
+            const cadre = await boite(menu);
+            // Aux marges de la fiche, des deux côtés, le nom du film entier.
+            expect(cadre.x).toBeCloseTo(16, 0);
+            expect(cadre.x + cadre.width).toBeCloseTo(TELEPHONE.width - 16, 0);
+            const nom = menu.locator('.sources-menu__title');
+            await expect
+                .poll(() =>
+                    nom.evaluate((el) => el.scrollWidth - el.clientWidth)
+                )
+                .toBeLessThanOrEqual(0);
+            expect(cadre.y + cadre.height).toBeLessThanOrEqual(
+                TELEPHONE.height
+            );
+            expect(verifies).toEqual([]);
+        });
+
+        await test.step('« Vérifier » : l’app le demande au fournisseur elle-même, une fois', async () => {
+            await autre.locator('.source-tag--action').tap();
+            await expect(autre).toContainText('disponible');
+            expect(verifies).toEqual([
+                expect.objectContaining({
+                    method: 'HEAD',
+                    url: expect.stringContaining(
+                        `/movie/${COMPTE.username}/${COMPTE.password}/`
+                    ),
+                }),
+            ]);
+        });
+
+        await test.step('« Épingler » : l’app rouverte, la copie est encore épinglée', async () => {
+            const epingle = autre.locator('.source-row__action--quiet');
+            await expect(epingle).toHaveText('Épingler');
+            await epingle.tap();
+            // Le menu se referme, comme au PC : l'épingle se lit en le rouvrant.
+            await expect(menu).toBeHidden();
+            await ouvrirLeMenu();
+            await ligne.tap();
+            await expect(epingle).toHaveText('Épinglée');
+            await page.reload();
+            await ouvrirLeMenu();
+            await ligne.tap();
+            await expect(epingle).toHaveText('Épinglée');
+        });
+
+        // 4.45 : comme au PC (l'idée 118), un film donné en deux qualités ne
+        // prend qu'une place dans la Recherche, et rien ne se perd.
+        await test.step('la Recherche : le film une seule fois, ses deux copies sur sa fiche', async () => {
+            await page.goto(`${base}/search?q=orbit%20of%20atlas`);
+            const films = page
+                .getByTestId('search-phone-group-movie')
+                .locator('app-content-card');
+            await expect(films.first()).toBeVisible({ timeout: 30_000 });
+            await expect.soft(films).toHaveCount(1);
+            await toutPose(page);
+            await pictureForCase(page, 'tel-recherche-une-fois');
+            await films.first().tap();
+            await ouvrirLeMenu();
+            await ligne.tap();
+            await expect(
+                menu.locator('.sources-menu__variants-toggle').first()
+            ).toHaveText(/2 copies/);
+        });
+
+        // 6.3 : l'app télécharge elle-même, dans le téléphone.
+        await test.step('« Télécharger » : le film va au téléphone, sa fiche dit où il en est, puis mène à ceux qu’il garde', async () => {
+            const rond = (etat: 'start' | 'progress' | 'done') =>
+                page.locator(`[data-testid="vod-download-${etat}"]`);
+            await page.reload();
+            await waitForSheetHeadSettled(page);
+            await expect(rond('start')).toHaveCount(0);
+            await toutPose(page);
+            await pictureForCase(page, 'tel-fiche-sans-telecharger');
+
+            await page.addInitScript(fileDuTelephone);
+            await page.reload();
+            await waitForSheetHeadSettled(page);
+            await expect(rond('start')).toContainText('Télécharger');
+            await toutPose(page);
+            await pictureForCase(page, 'tel-fiche-telecharger');
+            const place = await boite(rond('start'));
+            expect(place.x).toBeGreaterThanOrEqual(0);
+            expect(place.x + place.width).toBeLessThanOrEqual(TELEPHONE.width);
+            await expect
+                .poll(() =>
+                    page.evaluate(() => document.documentElement.scrollWidth)
+                )
+                .toBeLessThanOrEqual(TELEPHONE.width);
+
+            // Comme ses voisins de la rangée : un rond de 46 px, à leur
+            // hauteur, et son mot dessous, en entier.
+            const commeSesVoisins = async (bouton: Locator, mot: string) => {
+                const dessous = bouton.locator('.icon-btn__word');
+                await expect(dessous).toHaveText(mot);
+                await expect(dessous).toBeVisible();
+                // Un bouton qui change fait glisser ses voisins (0,2 s) : deux
+                // places lues l'une après l'autre ne se comparent qu'après.
+                await waitForSheetHeadSettled(page);
+                const voisin = await boite(
+                    page.locator('[data-testid="vod-trailer"] .play-btn__icon')
+                );
+                const lui = await boite(bouton.locator('.icon-btn__round'));
+                expect(lui.width).toBeCloseTo(voisin.width, 0);
+                expect(lui.height).toBeCloseTo(voisin.height, 0);
+                expect(lui.y).toBeCloseTo(voisin.y, 0);
+                const nom = await boite(dessous);
+                expect(nom.y).toBeGreaterThanOrEqual(lui.y + lui.height);
+                expect(nom.x + nom.width / 2).toBeCloseTo(
+                    lui.x + lui.width / 2,
+                    0
+                );
+                await expect
+                    .poll(() =>
+                        dessous.evaluate(
+                            (el) => el.scrollWidth - el.clientWidth
+                        )
+                    )
+                    .toBeLessThanOrEqual(0);
+            };
+            await rond('start').tap();
+            await expect(rond('progress')).toHaveAccessibleName(/40/);
+            await commeSesVoisins(rond('progress'), '40%');
+            await toutPose(page);
+            await pictureForCase(page, 'tel-fiche-en-cours');
+
+            await page.evaluate(() =>
+                (window as unknown as { filmArrive(): void }).filmArrive()
+            );
+            await expect(rond('done')).toHaveAccessibleName(
+                'Téléchargé — voir dans Téléchargements'
+            );
+            await commeSesVoisins(rond('done'), 'Téléchargé');
+            await commeSesVoisins(
+                page.locator('[data-testid="vod-play-provider"]'),
+                'Lire depuis cette source'
+            );
+            // « Ajouté à la file » parti, l'image montre les ronds et leurs mots.
+            await expect(page.locator('mat-snack-bar-container')).toHaveCount(
+                0,
+                { timeout: 15_000 }
+            );
+            await toutPose(page);
+            await pictureForCase(page, 'tel-fiche-telecharge');
+            await rond('done').tap();
+            await page.waitForURL(/\/workspace\/downloads\?view=disk/);
+            await expect(
+                page.getByTestId('downloads-library-section').locator('article')
+            ).toHaveCount(1);
+        });
+    });
+
     test('une série : la barre posée sur l’image, ses boutons, ses saisons, ses épisodes et « ⋯ », puis une seule saison, puis une saison de 60 épisodes', async ({
         page,
     }, testInfo) => {
         test.setTimeout(120_000);
+        await servirPaysages(page);
         const base = await ajouterCompte(page);
         const fiche = await ouvrirFiche(page, base, 'series');
         const ligne = page
@@ -646,6 +1014,12 @@ test.describe('@telephone la fiche au téléphone tenu debout', () => {
             expect(
                 Math.abs((await boite(champ)).width - rangee.width)
             ).toBeLessThan(2);
+            // 3.57 : « Bande-annonce » ici aussi, comme sur la fiche d'un film.
+            await waitForSheetHeadSettled(page);
+            await pictureForCase(page, 'mobile-357-serie');
+            await expect(
+                boutons.locator('[data-testid="series-trailer"]')
+            ).toHaveText(/^\s*Bande-annonce\s*$/);
         });
 
         await test.step('ses épisodes en liste, chacun comme la maquette', async () => {

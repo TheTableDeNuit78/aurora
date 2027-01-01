@@ -11,17 +11,23 @@ function wait() {
     return { promise, resolve, reject };
 }
 
-/** Lets the pending promise reactions run. */
-const settle = () => new Promise<void>((done) => setImmediate(done));
+/** Lets the pending promise reactions run, then the task they start. */
+const settle = async () => {
+    for (let task = 0; task < 2; task++)
+        await new Promise<void>((done) => setImmediate(done));
+};
 
 /**
  * Like Electron: `quit()` fires 'will-quit' once every window is closed, and
- * the process ends unless the event was prevented.
+ * the process ends unless the event was prevented. A quit asked before the one
+ * under way has returned is ignored — and the promise reactions run before it
+ * returns (measured in the app, 30 Dec 2026).
  */
 function harness() {
     let willQuit: (event: { preventDefault(): void }) => void = () => undefined;
     let windowCreated: () => void = () => undefined;
     const state = { ended: false };
+    let quitting = false;
     const beforeQuit = jest.fn<Promise<void> | null, []>(() => null);
     const tearDown = jest.fn();
     const app = {
@@ -29,6 +35,9 @@ function harness() {
             willQuit = listener;
         }),
         quit: jest.fn(() => {
+            if (quitting) return;
+            quitting = true;
+            setImmediate(() => (quitting = false));
             let prevented = false;
             willQuit({
                 preventDefault: () => {
@@ -87,12 +96,30 @@ describe('holdQuitUntilSettled', () => {
         }
     );
 
+    // DEFAUT-QUITTER-PROGRAMME-RESTE-F2: nothing left to send, so the wait is
+    // over before Electron is done with the quit it holds.
+    it.each([
+        ['over at once', () => Promise.resolve()],
+        ['failed at once', () => Promise.reject(new Error('no network'))],
+    ])('quits again and ends when the wait is %s', async (_how, over) => {
+        const { app, beforeQuit, tearDown, state } = harness();
+        beforeQuit.mockImplementation(over);
+
+        app.quit();
+        await settle();
+
+        expect(app.quit).toHaveBeenCalledTimes(2);
+        expect(tearDown).toHaveBeenCalledTimes(1);
+        expect(state.ended).toBe(true);
+    });
+
     it('ends at once on a second quit during the wait, Aurora not opened again', async () => {
         const { app, beforeQuit, tearDown, state } = harness();
         const last = wait();
         beforeQuit.mockReturnValue(last.promise);
 
         app.quit();
+        await settle();
         // He insists.
         app.quit();
 
@@ -156,6 +183,7 @@ describe('holdQuitUntilSettled', () => {
             .mockReturnValueOnce(second.promise);
 
         app.quit();
+        await settle();
         reopen();
         app.quit();
         first.resolve();

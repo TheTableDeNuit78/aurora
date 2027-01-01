@@ -74,10 +74,6 @@ describe('ElectronService — the PC without any network', () => {
     beforeEach(() => {
         jest.spyOn(console, 'error').mockImplementation(() => undefined);
         jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-        // jsdom throws on a one-argument postMessage (Chromium takes it): an
-        // Xtream answer would land in the failure path, as in
-        // electron.service.spec.ts.
-        jest.spyOn(window, 'postMessage').mockImplementation(() => undefined);
         Object.defineProperty(window, 'electron', {
             configurable: true,
             value: electronBridge,

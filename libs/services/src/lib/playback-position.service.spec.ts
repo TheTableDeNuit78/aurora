@@ -20,7 +20,6 @@ describe('PlaybackPositionService', () => {
             | 'savePlaybackPositionOrThrow'
             | 'getPlaybackPosition'
             | 'getSeriesPlaybackPositions'
-            | 'getRecentPlaybackPositions'
             | 'getAllPlaybackPositions'
             | 'getAllPlaybackPositionsOrThrow'
             | 'replaceAllPlaybackPositions'
@@ -41,7 +40,6 @@ describe('PlaybackPositionService', () => {
             savePlaybackPositionOrThrow: jest.fn().mockResolvedValue(undefined),
             getPlaybackPosition: jest.fn().mockResolvedValue(null),
             getSeriesPlaybackPositions: jest.fn().mockResolvedValue([]),
-            getRecentPlaybackPositions: jest.fn().mockResolvedValue([]),
             getAllPlaybackPositions: jest.fn().mockResolvedValue([]),
             getAllPlaybackPositionsOrThrow: jest.fn().mockResolvedValue([]),
             replaceAllPlaybackPositions: jest.fn().mockResolvedValue(undefined),
@@ -106,7 +104,6 @@ describe('PlaybackPositionService', () => {
 
         bridge.getPlaybackPosition.mockResolvedValue(position);
         bridge.getSeriesPlaybackPositions.mockResolvedValue([position]);
-        bridge.getRecentPlaybackPositions.mockResolvedValue([position]);
         bridge.getAllPlaybackPositions.mockResolvedValue([position]);
 
         await service.savePlaybackPosition('playlist-1', position);
@@ -115,9 +112,6 @@ describe('PlaybackPositionService', () => {
         ).resolves.toEqual(position);
         await expect(
             service.getSeriesPlaybackPositions('playlist-1', 200)
-        ).resolves.toEqual([position]);
-        await expect(
-            service.getRecentPlaybackPositions('playlist-1', 5)
         ).resolves.toEqual([position]);
         await expect(
             service.getAllPlaybackPositions('playlist-1')
@@ -137,10 +131,6 @@ describe('PlaybackPositionService', () => {
         expect(bridge.getSeriesPlaybackPositions).toHaveBeenCalledWith(
             'playlist-1',
             200
-        );
-        expect(bridge.getRecentPlaybackPositions).toHaveBeenCalledWith(
-            'playlist-1',
-            5
         );
         expect(bridge.getAllPlaybackPositions).toHaveBeenCalledWith(
             'playlist-1'
@@ -162,9 +152,6 @@ describe('PlaybackPositionService', () => {
         bridge.getSeriesPlaybackPositions.mockRejectedValue(
             new Error('series failed')
         );
-        bridge.getRecentPlaybackPositions.mockRejectedValue(
-            new Error('recent failed')
-        );
         bridge.getAllPlaybackPositions.mockRejectedValue(
             new Error('all failed')
         );
@@ -180,9 +167,6 @@ describe('PlaybackPositionService', () => {
         ).resolves.toBeNull();
         await expect(
             service.getSeriesPlaybackPositions('playlist-1', 200)
-        ).resolves.toEqual([]);
-        await expect(
-            service.getRecentPlaybackPositions('playlist-1', 5)
         ).resolves.toEqual([]);
         await expect(
             service.getAllPlaybackPositions('playlist-1')

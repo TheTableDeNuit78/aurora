@@ -1,6 +1,5 @@
 import { Language } from './language.enum';
 import type { StartPictureFormat } from './start-picture-format';
-import { StreamFormat } from './stream-format.enum';
 import { TmdbSettings } from './tmdb.interface';
 
 /**
@@ -61,14 +60,31 @@ export const XTREAM_UPDATE_PERIODS: readonly XtreamUpdatePeriod[] = [
     '24h',
 ];
 
+const HOUR_MS = 60 * 60 * 1000;
+
+export const XTREAM_UPDATE_PERIOD_MS: Readonly<
+    Record<XtreamUpdatePeriod, number>
+> = {
+    '1h': HOUR_MS,
+    '6h': 6 * HOUR_MS,
+    '12h': 12 * HOUR_MS,
+    '24h': 24 * HOUR_MS,
+};
+
 /** Anything else — missing, an older or hand-edited value — is the hour. */
 export function normalizeXtreamUpdatePeriod(
-    value: unknown
+    value: unknown,
+    otherwise: XtreamUpdatePeriod = '1h'
 ): XtreamUpdatePeriod {
     return XTREAM_UPDATE_PERIODS.includes(value as XtreamUpdatePeriod)
         ? (value as XtreamUpdatePeriod)
-        : '1h';
+        : otherwise;
 }
+
+/** The phone app's own (`phoneUpdatePeriod`): anything else is the day. */
+export const normalizePhoneUpdatePeriod = (
+    value: unknown
+): XtreamUpdatePeriod => normalizeXtreamUpdatePeriod(value, '24h');
 
 /**
  * Idea 4 (4-20; Hugo, 9 Dec 2026 at 20:29: « Numéro 4. Je le veux. »): the
@@ -237,11 +253,6 @@ export interface Settings {
      * shared controls; only an explicit false keeps the legacy vendor chrome.
      */
     webPlayerSharedControls?: boolean;
-    /**
-     * Play a title's trailer, muted, behind the movie or series details a
-     * few seconds after the page opens. Off by default.
-     */
-    detailTrailerBackdrop?: boolean;
     /** Automatically play the next Xtream or Stalker episode inline. Default on. */
     seriesAutoplay?: boolean;
     /**
@@ -265,15 +276,15 @@ export interface Settings {
      */
     fullscreenChannelPanel?: boolean;
     /**
-     * When a movie fails to play and the same film exists in another imported
-     * playlist, switch to it automatically instead of showing the error.
+     * When a movie does not play and the same film has another copy, switch to
+     * it instead of showing the error: the closest one first (`bestCopyAfter`).
      *
-     * Off by default and deliberately opt-in: another source can carry a
+     * On by default (Hugo, 30 Dec 2026, #3297). Another source can carry a
      * different dub or cut, so switching is never silent — the toast always
      * announces it and offers an undo. Each source is tried at most once per
      * session, so this cannot loop.
      */
-    vodAutoFailover?: boolean;
+    autoFailover?: boolean;
     /**
      * The audio track chosen first when a title has one in this language
      * (idea 36, C105; Hugo, 22 Nov 2026 at 14:56): an ISO 639-1 code of
@@ -307,7 +318,6 @@ export interface Settings {
     /** Global programme guide opt-out; missing means enabled. */
     epgEnabled?: boolean;
     epgUrl: string[];
-    streamFormat: StreamFormat;
     language: Language;
     showCaptions: boolean;
     /**
@@ -320,7 +330,6 @@ export interface Settings {
      * (idea 16). On by default; missing values mean enabled.
      */
     subtitlesAfterBack?: boolean;
-    showDashboard: boolean;
     startupBehavior: StartupBehavior;
     /**
      * Desktop window presentation at launch: normal (last size), maximized,
@@ -336,11 +345,10 @@ export interface Settings {
     // The remote control's switch and port too (3R-TELECOMMANDE-SUPPRIMER-F5),
     // and IPTVnator's update channel (3R-CODE-MORT-MAJ-DEBRANCHEES-F1). The
     // theme (Aurora alone, C99 A) and the fill behind the player (C181 a)
-    // too: the store drops a value saved before (`RETIRED_SETTINGS`).
+    // too: the store drops a value saved before (`RETIRED_SETTINGS`). So it
+    // does for the switch of the portal pause (OPTION-SUSPENDRE-REQUETES-F5).
     /** Custom download folder path (uses system Downloads folder if not set) */
     downloadFolder?: string;
-    /** Desktop Xtream/Stalker request cooldown. Default on; applies on Save. */
-    portalConnectivityGuard?: boolean;
     /** Idea 148, Windows only: downloads and updates wait while he plays. Default on. */
     waitDuringGames?: boolean;
     /**
@@ -359,6 +367,13 @@ export interface Settings {
      * choice applies without a restart.
      */
     xtreamUpdatePeriod?: XtreamUpdatePeriod;
+    /**
+     * The same choice in the phone app (the mobile app, 4.43; Hugo, 23 Dec
+     * 2026 at 23:30: « je valide »), apart: each phone already holds the
+     * PC's `'1h'`, its default, that he never chose there, and each update
+     * reads 83 MB again. Default and any unknown value: `'24h'`.
+     */
+    phoneUpdatePeriod?: XtreamUpdatePeriod;
     /**
      * Show Direct's section titles, the « ##### SPORT ##### » rows a provider
      * files among its channels with nothing to play (idea 7, C104 B; Hugo,
@@ -380,6 +395,12 @@ export interface Settings {
      * code stays, and an account already there always shows.
      */
     showStalkerPortals?: boolean;
+    /**
+     * « Playlists M3U » (Hugo, 30 Dec 2026, #3309): everything of M3U shows.
+     * Default off: hidden while no M3U playlist is there
+     * (`m3uPlaylistsShown`); its code stays.
+     */
+    showM3uPlaylists?: boolean;
     /** Cover/poster sizing preset applied across grids and rails */
     coverSize?: CoverSize;
     /**

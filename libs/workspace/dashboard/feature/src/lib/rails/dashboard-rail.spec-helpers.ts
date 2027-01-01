@@ -1,3 +1,16 @@
+import { TestBed } from '@angular/core/testing';
+
+/** The device loses its network, then has it back, as the browser says it. */
+export function cutThenBack(): void {
+    const onLine = jest.spyOn(navigator, 'onLine', 'get');
+    for (const there of [false, true]) {
+        onLine.mockReturnValue(there);
+        window.dispatchEvent(new Event(there ? 'online' : 'offline'));
+        TestBed.tick();
+    }
+    onLine.mockRestore();
+}
+
 /** The browser's `ResizeObserver` for a test that says when it lays out. */
 export interface FakeResizeObserver {
     readonly ResizeObserver: unknown;

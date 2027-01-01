@@ -2,7 +2,8 @@ import type { APIRequestContext, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { chainesQuiJouent } from './live-channels-playing.fixture';
 import { configureMockProviderBackend } from './provider-target-route';
-import { tropPetits } from './touch-target.fixture';
+import { sansNom, tropPetits } from './touch-target.fixture';
+import { showM3uPlaylists } from './workspace-bar.helpers';
 import {
     addXtreamPortal,
     interceptXtreamRequests,
@@ -27,6 +28,9 @@ import {
  * Ne compte que ce que cette taille abîme : un mot coupé, deux textes l'un sur
  * l'autre, un bouton hors de l'écran, un bouton qui finit par « … », un rond de
  * la fiche plus bas que ses voisins.
+ *
+ * Et chaque bouton, lien ou champ dit son nom au lecteur d'écran d'Android, qui
+ * lit une page d'app par ces mêmes noms (6.9, `sansNom`).
  *
  * Lancer : `pnpm nx run web-e2e:e2e -- --project=chromium aurora-telephone-doigt`.
  */
@@ -94,7 +98,10 @@ async function abime(page: Page): Promise<string[]> {
         const BOUTON =
             'button, a[href], select, [role="button"], [role="tab"], ' +
             '[role="radio"], [role="switch"], [role="menuitem"]';
-        const CARTE = 'mat-card, app-content-card, li, .poster';
+        // Dans une carte, ou le nom d'une émission en haut du lecteur (4.58) :
+        // un titre, même quand il se touche.
+        const CARTE =
+            'mat-card, app-content-card, li, .poster, .live-player-phone__programme';
         const nom = (e: Element) =>
             [e, e.parentElement]
                 .map(
@@ -338,6 +345,8 @@ async function juger(page: Page, ecrans: Ecran[]): Promise<void> {
             await page.waitForTimeout(1_000);
             for (const petit of await tropPetits(page))
                 dits.push(`${nom} — ${petit}`);
+            for (const muet of await sansNom(page))
+                dits.push(`${nom} — sans nom : ${muet}`);
             for (const mal of await abimeEnGros(page, nom))
                 dits.push(`${nom}, à ${GROS} % — ${mal}`);
             await tenu?.apres();
@@ -346,7 +355,10 @@ async function juger(page: Page, ecrans: Ecran[]): Promise<void> {
             dits.push(`${nom} — PAS MESURÉ : ${ligne} (${page.url()})`);
         }
     }
-    expect(dits, 'trop petits sous le doigt, ou abîmés à 130 %').toEqual([]);
+    expect(
+        dits,
+        'trop petits sous le doigt, sans nom, ou abîmés à 130 %'
+    ).toEqual([]);
 }
 
 /** Le compte, un film dans ses favoris et son historique, l'app en français. */
@@ -439,7 +451,7 @@ test.beforeEach(async ({ page, request }) => {
     await request.post(
         `${MOCK_SERVER}/reset?username=${COMPTE.username}&password=${COMPTE.password}`
     );
-    await page.route('https://**', (route) => route.abort());
+    await page.route(/^https:\/\//, (route) => route.abort());
     await configureMockProviderBackend(page);
     await routeMovieClip(page);
     await page.goto('/');
@@ -517,6 +529,23 @@ test.describe('@telephone chaque bouton se touche sur 48 points, chaque texte ti
             ],
             ...catalogue('Films', 'vod'),
             ...catalogue('Séries', 'series'),
+            // Seule l'app du téléphone a « Rafraîchir » à droite du titre
+            // (Hugo, 28 déc. 2026, #3070).
+            [
+                'Films dans l’app',
+                async () => {
+                    await page.addInitScript(() => {
+                        Object.assign(window, {
+                            AuroraPhone: { tell: () => undefined },
+                        });
+                    });
+                    await ouvrir(
+                        page,
+                        `${base}/vod`,
+                        '[data-test-id="catalog-refresh"]'
+                    );
+                },
+            ],
         ]);
     });
 
@@ -594,6 +623,19 @@ test.describe('@telephone chaque bouton se touche sur 48 points, chaque texte ti
     test('les Réglages', async ({ page, request }) => {
         test.setTimeout(180_000);
         await preparer(page, request);
+        // Treize titres masqués : douze « Réafficher », puis « Voir les 1
+        // autres » (4.56).
+        await page.evaluate(() =>
+            localStorage.setItem(
+                'aurora-hidden-titles',
+                JSON.stringify(
+                    Array.from({ length: 13 }, (_, n) => ({
+                        type: n % 2 ? 'series' : 'vod',
+                        name: `Un titre masqué, le numéro ${n + 1}`,
+                    }))
+                )
+            )
+        );
         const sections = [
             'general',
             'appearance',
@@ -629,10 +671,21 @@ test.describe('@telephone chaque bouton se touche sur 48 points, chaque texte ti
             LANGUE
         );
         await juger(page, [
-            ['Ajoute ton abonnement', () => ouvrir(page, '/', '.welcome-kind')],
+            [
+                'Ajoute ton abonnement',
+                () => ouvrir(page, '/', '[data-test-id="welcome-account"]'),
+            ],
             [
                 'Ajoute ton abonnement, M3U',
-                () => page.locator('.welcome-kind').last().click(),
+                // Caché d'office (#3309) : allumé d'abord, son petit message
+                // parti avant la mesure.
+                async () => {
+                    await showM3uPlaylists(page);
+                    await expect(
+                        page.locator('mat-snack-bar-container')
+                    ).toHaveCount(0, CHARGE);
+                    await page.locator('.welcome-kind').last().click();
+                },
             ],
         ]);
     });

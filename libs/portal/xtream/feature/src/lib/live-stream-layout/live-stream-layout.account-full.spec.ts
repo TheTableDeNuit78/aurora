@@ -128,6 +128,23 @@ describe('Direct asks « Compte plein » before the first start on an account', 
         expect(asked(id)).toEqual([]);
         xtreamStore.currentPlaylist.set(account);
         expect(asked(id)).toEqual([list(id)]);
+        // Never with the mouse alone (C713): at a click the page changes under
+        // it, and the provider refuses the channel just opened once another
+        // one's list was asked (28 Dec 2026).
+        xtreamStore.constructStreamUrl.mockReturnValueOnce(list(1));
+        component.playLive(sampleChannel, true);
+        ask.mockClear();
+        jest.useFakeTimers();
+        for (const type of ['pointerover', 'pointermove'])
+            row.querySelector('b')?.dispatchEvent(
+                Object.assign(
+                    new MouseEvent(type, { bubbles: true, clientX: 20 }),
+                    { pointerType: 'mouse' }
+                )
+            );
+        jest.advanceTimersByTime(5_000);
+        jest.useRealTimers();
+        expect(ask).not.toHaveBeenCalled();
         // A past programme plays: its own channel is « back to live »
         // (5-CHAINE-APRES-UNE-EMISSION-PASSEE-DES-L-APPUI-F5).
         const own = sampleChannel.xtream_id;

@@ -32,6 +32,7 @@ import { LogoLoadedDirective } from '@iptvnator/pipes';
 import {
     keepPictures,
     keepScrollThroughDetour,
+    phoneUpright,
     PosterFlight,
     PosterTwins,
     ProgressCapsuleComponent,
@@ -40,7 +41,7 @@ import {
 } from '@iptvnator/ui/components';
 import { CoverTitlesService } from '../../cover-titles/cover-titles.service';
 import { PlaylistErrorViewComponent } from '../playlist-error-view/playlist-error-view.component';
-import { GridPosterArtwork, tmdbPosterOf } from './grid-poster-artwork';
+import { drawnCardPoster, GridPosterArtwork } from './grid-poster-artwork';
 import {
     createGridCardLabelReader,
     gridCardBadge,
@@ -50,7 +51,7 @@ import {
     gridCardTooltip,
 } from './grid-card-labels';
 import { createGridCardCountries } from './grid-card-countries';
-import { formatGridRating, resolveGridRating } from './grid-card-rating';
+import { resolveGridRating } from './grid-card-rating';
 import { createGridChannelTiles } from './grid-channel-tiles';
 import { gridFlightKey, gridPaintedPoster } from './grid-poster-flight';
 import { revealGridCard } from './grid-top-title';
@@ -263,6 +264,8 @@ export class GridListComponent {
      * only: every other grid keeps IPTVnator's cards.
      */
     readonly auroraCards = input(false);
+    /** A phone held upright: those cards have no veil, star nor tags. */
+    protected readonly phone = phoneUpright();
     /**
      * The old Aurora's live tiles (T12, `direct.md` § 2): 78px wide cards,
      * the logo (or the channel's initials) on the left, then the framed
@@ -418,10 +421,6 @@ export class GridListComponent {
         return gridCardName(title, labels, badge, rating, this.postersOnly());
     }
     protected readonly resolveRating = resolveGridRating;
-    protected readonly ratingLabelKey = (item: GridListItem): string =>
-        formatGridRating(item.rating_imdb)
-            ? 'XTREAM.IMDB_RATING'
-            : 'XTREAM.RATING';
     protected readonly resolvePoster = (
         item: GridListItem
     ): string | undefined =>
@@ -435,10 +434,13 @@ export class GridListComponent {
      * address.
      */
     protected readonly shownPoster = (item: GridListItem) =>
-        this.artwork.shown(
+        drawnCardPoster(
+            this.artwork,
+            this.tmdbPosters,
+            item,
+            this.type(),
             this.resolvePoster(item),
-            this.usesArtworkPlaceholder(),
-            () => tmdbPosterOf(this.tmdbPosters, item, this.type())
+            this.usesArtworkPlaceholder()
         );
     protected readonly hasActiveSearch = computed(
         () => (this.searchTerm() ?? '').trim().length > 0

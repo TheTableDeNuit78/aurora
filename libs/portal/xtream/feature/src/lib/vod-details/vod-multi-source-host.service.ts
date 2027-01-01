@@ -3,6 +3,7 @@ import {
     effect,
     inject,
     Injectable,
+    Injector,
     signal,
     type Signal,
 } from '@angular/core';
@@ -18,6 +19,7 @@ import {
     StreamProbeService,
     VodSourcePinService,
 } from '@iptvnator/services';
+import { FreePlaceService } from '../account-full/free-place.service';
 import {
     vodMultiSourceMovieKey,
     vodMultiSourceSessionKey,
@@ -35,7 +37,8 @@ import { createVodSourceCounts } from './vod-multi-source-counts';
 import { createCheckQueue } from './vod-multi-source-check-queue';
 import {
     currentSourceRow,
-    routeCategoryLanguage,
+    routeListedLanguage,
+    routeListedQuality,
 } from './vod-multi-source-current-row';
 import { probeSource } from './vod-multi-source-probe';
 import {
@@ -52,6 +55,7 @@ import {
     type ResolvedPortalPlayback,
     type VodSourceCandidate,
     type VodSourceDescriptor,
+    type VodSourcePin,
 } from '@iptvnator/shared/interfaces';
 
 /**
@@ -76,11 +80,12 @@ export interface VodMultiSourceBindings {
     /**
      * Applies a playback in the app's player. False leaves the controller
      * on its current source. (U1: no `player` argument forces MPV or VLC
-     * any more.)
+     * any more.) `unasked`: a failover, that nobody clicked.
      */
     startPlayback: (
         playback: ResolvedPortalPlayback,
-        isCurrent: () => boolean
+        isCurrent: () => boolean,
+        unasked?: boolean
     ) => Promise<boolean>;
     /** The movie on screen, or null while its identity is not yet knowable. */
     movie: Signal<VodMultiSourceMovie | null>;
@@ -105,6 +110,7 @@ export class VodMultiSourceHostService {
     private readonly resolver = inject(VodSourceResolverService);
     private readonly pins = inject(VodSourcePinService);
     private readonly probes = inject(StreamProbeService);
+    private readonly injector = inject(Injector);
     private readonly probeCache = inject(VodSourceProbeCacheService);
     private readonly settingsStore = inject(SettingsStore);
 
@@ -133,6 +139,8 @@ export class VodMultiSourceHostService {
     private routeFactsKey: string | null = null;
     /** Resolves once the discovery on the way has published its sources. */
     private loadInFlight: Promise<void> | null = null;
+    /** Its first step alone: the pin, all that « Play » needs without one. */
+    private pinInFlight: Promise<VodSourcePin | null> | null = null;
 
     /** True while `session`/`switch` still describe the operation in flight. */
     private isCurrentSwitch(session: number, attempt: number): boolean {
@@ -158,17 +166,11 @@ export class VodMultiSourceHostService {
     readonly hasAlternatives = this.counts.hasAlternatives;
     readonly alternativeCount = this.counts.alternativeCount;
     readonly alternativePlaylistCount = this.counts.alternativePlaylistCount;
-    readonly matchKind = computed(() => this.controller.matchKind());
 
-    /** Opt-in and off by default — a silent switch is never acceptable. */
+    /** On unless he turned it off; every switch is announced, never silent. */
     readonly autoFailoverEnabled = computed(
-        () => this.settingsStore.vodAutoFailover?.() === true
+        () => this.settingsStore.autoFailover?.() === true
     );
-
-    /** Live getter: the bridge's own `isAvailable` can change under us. */
-    get isAvailable(): boolean {
-        return this.discovery.isAvailable;
-    }
 
     /**
      * Wire the host's playback seam and watch the movie on screen. The effect
@@ -241,9 +243,13 @@ export class VodMultiSourceHostService {
 
         let next = existing;
 
-        const categoryLanguage = routeCategoryLanguage(movie);
+        const categoryLanguage = routeListedLanguage(movie);
         if ((existing.categoryLanguage ?? null) !== categoryLanguage) {
             next = { ...next, categoryLanguage };
+        }
+        const quality = existing.quality ?? routeListedQuality(movie);
+        if (quality !== existing.quality) {
+            next = { ...next, quality };
         }
 
         const facts = movie.metadata;
@@ -296,6 +302,7 @@ export class VodMultiSourceHostService {
             this._previousSourceId.set(null);
         }
         this.pinKeys = pinKeysFor(movie);
+        this.pinInFlight = null;
 
         if (!this.discovery.isAvailable) {
             return;
@@ -307,7 +314,8 @@ export class VodMultiSourceHostService {
         await runDiscovery({
             controller: this.controller,
             isCurrent: () => token === this.discoveryToken,
-            readPin: () => readPin(this.pins, this.pinKeys.lookup),
+            readPin: () =>
+                (this.pinInFlight = readPin(this.pins, this.pinKeys.lookup)),
             applyPin: (pin) => {
                 this.controller.setPinnedSource(pinnedSourceIdOf(pin));
                 // Where it was found is the only ambiguous key an unpin may
@@ -385,6 +393,7 @@ export class VodMultiSourceHostService {
         const attempt = ++this.switchToken;
         return startPinnedSource({
             controller: this.controller,
+            pinInFlight: this.pinInFlight,
             loadInFlight: this.loadInFlight,
             pinnedSourceId: () =>
                 options.replacePlaying
@@ -394,6 +403,11 @@ export class VodMultiSourceHostService {
             isCurrent: () => this.isCurrentSwitch(session, attempt),
             play: (sourceId) => this.runPlay(sourceId),
         });
+    }
+
+    /** `VOD_SOURCE_AHEAD`: a phone's browser has no way to ask a server. */
+    get canCheck(): boolean {
+        return this.probes.isAvailable;
     }
 
     /**
@@ -502,12 +516,30 @@ export class VodMultiSourceHostService {
                 controller: this.controller,
                 resolver: this.resolver,
                 probes: this.probes,
+                // Built at the first check: opening the sheet asks it nothing.
+                places: this.injector.get(FreePlaceService),
                 isCurrent: (session) => session === this.sessionToken,
                 session: this.sessionToken,
                 publish: () => this.publish(),
                 cacheResult: (id, result) => this.probeCache.store(id, result),
             })
         );
+    }
+
+    /** Asked by the player of a film that sends nothing: it waits less. */
+    readonly anotherCopyFollows = (): boolean =>
+        this.autoFailoverEnabled() &&
+        this.controller.pickFailoverTarget() !== null;
+
+    /**
+     * BASCULE-AUTO-6: a cut film is about to start again. Should it not, the
+     * copy that follows starts sooner: its page is asked now, never its
+     * stream, which would take the account's place.
+     */
+    askNextAhead(): void {
+        const next =
+            this.autoFailoverEnabled() && this.controller.pickFailoverTarget();
+        if (next) this.askAhead(next.id);
     }
 
     /**
@@ -539,7 +571,7 @@ export class VodMultiSourceHostService {
         }
 
         const switched = await runFailover(this.controller, (candidate) =>
-            this.switchTo(candidate)
+            this.switchTo(candidate, true)
         );
         return switched ? this._lastSwitch() : null;
     }
@@ -581,7 +613,10 @@ export class VodMultiSourceHostService {
         this.controller.seedResumeSeconds(seconds);
     }
 
-    private switchTo(candidate: VodSourceCandidate): Promise<SwitchOutcome> {
+    private switchTo(
+        candidate: VodSourceCandidate,
+        unasked = false
+    ): Promise<SwitchOutcome> {
         const bindings = this.bindings;
         if (!bindings || bindings.playbackStartBlocked()) {
             return Promise.resolve('superseded');
@@ -595,7 +630,9 @@ export class VodMultiSourceHostService {
             resolve: (target, options) =>
                 this.resolver.resolve(target, options),
             startPlayback: (playback, isCurrent) =>
-                bindings.startPlayback(playback, isCurrent),
+                unasked
+                    ? bindings.startPlayback(playback, isCurrent, true)
+                    : bindings.startPlayback(playback, isCurrent),
             isCurrent: () => this.isCurrentSwitch(session, attempt),
             setPreviousSource: (id) => this._previousSourceId.set(id),
             setNotice: (notice) => this._lastSwitch.set(notice),

@@ -1,6 +1,8 @@
 import type { Locator, Page } from '@playwright/test';
+import { pictureForCase } from './case-picture.helpers';
 import { expect, test } from './fixtures';
 import { showStalkerPortals } from './stalker-portals.helpers';
+import { showM3uPlaylists } from './workspace-bar.helpers';
 
 /**
  * Le premier lancement au téléphone tenu debout (Hugo, 8 déc. 2026 à 01:41 :
@@ -41,7 +43,7 @@ async function posee(page: Page) {
 }
 
 async function bienvenue(page: Page, adresse = '/workspace/dashboard') {
-    await page.route('https://**', (route) => route.abort());
+    await page.route(/^https:\/\//, (route) => route.abort());
     await page.goto(adresse);
     const bloc = page.getByTestId('welcome-account');
     await expect(bloc).toBeVisible({ timeout: 30_000 });
@@ -66,6 +68,17 @@ test.describe('@telephone la Bienvenue au téléphone tenu debout', () => {
         page,
     }) => {
         test.setTimeout(120_000);
+        await test.step('« Playlists M3U » éteint (#3309) : Xtream seul, aucun genre à choisir ; allumé, les deux', async () => {
+            await bienvenue(page);
+            await pictureForCase(page, 'IDEE-M3U-CACHE-REGLAGE-F5-TEL');
+            await expect(page.getByTestId('welcome-server')).toBeVisible();
+            for (const genre of ['welcome-kind-xtream', 'welcome-kind-m3u']) {
+                await expect(page.getByTestId(genre)).toHaveCount(0);
+            }
+            await showM3uPlaylists(page);
+            await expect(page.getByTestId('welcome-kind-m3u')).toBeVisible();
+        });
+
         for (const adresse of ['/workspace/dashboard', '/workspace/sources']) {
             await test.step(`${adresse} : la marge, le titre, les genres côte à côte, rien de côté`, async () => {
                 await bienvenue(page, adresse);
@@ -160,7 +173,9 @@ test.describe('@telephone la Bienvenue au téléphone tenu debout', () => {
             const c = await boite(cadenas);
             expect(c.y + c.height).toBeLessThanOrEqual(barreDuBas.y + 1);
 
-            // La sauvegarde mène aux Réglages > Sauvegarde, cachée au téléphone.
+            // La sauvegarde mène aux Réglages > Sauvegarde, cachée au téléphone
+            // dans un navigateur ; l'app, elle, l'offre
+            // (aurora-telephone-reglages-section.e2e.ts).
             await expect(
                 page.getByTestId('welcome-restore-backup')
             ).toBeHidden();
@@ -212,6 +227,7 @@ test.describe('@telephone la Bienvenue garde sa taille ailleurs', () => {
         ).not.toBe('30px');
         await expect(page.getByTestId('welcome-restore-backup')).toBeVisible();
         // Au PC, le fichier de « ce PC », jamais celui du téléphone.
+        await showM3uPlaylists(page);
         await page.getByTestId('welcome-kind-m3u').click();
         const mots = await page
             .getByTestId('welcome-m3u-file')

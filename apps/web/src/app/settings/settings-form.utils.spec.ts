@@ -5,23 +5,15 @@ import {
 } from '@iptvnator/shared/interfaces';
 import {
     applyEpgUrlsToFormArray,
+    chosenUpdatePeriod,
     createEpgUrlControl,
     createSettingsForm,
     createSettingsFromFormValue,
+    withXtreamUpdatePeriod,
 } from './settings-form.utils';
 
 describe('settings form utils — strip country prefix', () => {
     const formBuilder = new FormBuilder();
-
-    it('defaults portal request pauses on and preserves an explicit opt-out', () => {
-        const form = createSettingsForm(new FormBuilder(), true);
-        expect(form.get('portalConnectivityGuard')?.value).toBe(true);
-        form.patchValue({ portalConnectivityGuard: false });
-        expect(
-            createSettingsFromFormValue(form, {} as Settings)
-                .portalConnectivityGuard
-        ).toBe(false);
-    });
 
     // Idea 148, « Pendant un jeu, Aurora se fait oublier ».
     it('defaults the wait during games on and preserves an explicit opt-out', () => {
@@ -31,6 +23,34 @@ describe('settings form utils — strip country prefix', () => {
         expect(saved()).toBe(true);
         form.patchValue({ waitDuringGames: false });
         expect(saved()).toBe(false);
+    });
+
+    // 4.43: the phone's own choice, once a day until he makes one; the PC's
+    // stays the hour. Each device writes its own alone.
+    it('holds the choice of « Nouveautés » of this device, and saves no other', () => {
+        const app = globalThis as { AuroraPhone?: unknown };
+        const both = { xtreamUpdatePeriod: '6h', phoneUpdatePeriod: '12h' };
+        const opened = () => {
+            const form = withXtreamUpdatePeriod(
+                createSettingsForm(new FormBuilder(), true)
+            );
+            const origin = chosenUpdatePeriod(form);
+            form.patchValue(both as never);
+            return { origin, saved: chosenUpdatePeriod(form) };
+        };
+        expect(opened()).toEqual({
+            origin: { xtreamUpdatePeriod: '1h' },
+            saved: { xtreamUpdatePeriod: '6h' },
+        });
+        app.AuroraPhone = { tell: jest.fn() };
+        try {
+            expect(opened()).toEqual({
+                origin: { phoneUpdatePeriod: '24h' },
+                saved: { phoneUpdatePeriod: '12h' },
+            });
+        } finally {
+            delete app.AuroraPhone;
+        }
     });
 
     // 4-20 (idea 4): the top bar in its order of origin, then as chosen; a
@@ -111,30 +131,37 @@ describe('settings form utils — strip country prefix', () => {
         ).toBe(false);
     });
 
-    // Idea 44: one line per channel in Direct, unless the settings say no.
-    it('defaults one line per channel on and carries an opt-out', () => {
-        const form = createSettingsForm(new FormBuilder(), true);
-        const saved = () =>
-            createSettingsFromFormValue(form, {} as Settings).oneLinePerChannel;
-        expect(form.get('oneLinePerChannel')?.value).toBe(true);
-        expect(saved()).toBe(true);
-        form.patchValue({ oneLinePerChannel: false });
-        expect(saved()).toBe(false);
-    });
+    // Idea 44: one line per channel in Direct; #3297: « Changer de source tout
+    // seul ». On, unless the settings say no.
+    it.each(['oneLinePerChannel', 'autoFailover'] as const)(
+        'defaults %s on and carries an opt-out',
+        (key) => {
+            const form = createSettingsForm(new FormBuilder(), true);
+            const saved = () =>
+                createSettingsFromFormValue(form, {} as Settings)[key];
+            expect(form.get(key)?.value).toBe(true);
+            expect(saved()).toBe(true);
+            form.patchValue({ [key]: false });
+            expect(saved()).toBe(false);
+        }
+    );
 
-    // C546 D: « Portails Stalker », off unless the settings say on.
-    it('defaults the Stalker portals off and carries an opt-in', () => {
-        const form = createSettingsForm(new FormBuilder(), true);
-        expect(form.get('showStalkerPortals')?.value).toBe(false);
-        const saved = () =>
-            createSettingsFromFormValue(form, {} as Settings)
-                .showStalkerPortals;
-        expect(saved()).toBe(false);
-        form.patchValue({ showStalkerPortals: true });
-        expect(saved()).toBe(true);
-        form.patchValue({ showStalkerPortals: null as unknown as boolean });
-        expect(saved()).toBe(false);
-    });
+    // C546 D and #3309: « Portails Stalker » and « Playlists M3U », off
+    // unless the settings say on.
+    it.each(['showStalkerPortals', 'showM3uPlaylists'] as const)(
+        'defaults %s off and carries an opt-in',
+        (key) => {
+            const form = createSettingsForm(new FormBuilder(), true);
+            expect(form.get(key)?.value).toBe(false);
+            const saved = () =>
+                createSettingsFromFormValue(form, {} as Settings)[key];
+            expect(saved()).toBe(false);
+            form.patchValue({ [key]: true });
+            expect(saved()).toBe(true);
+            form.patchValue({ [key]: null as unknown as boolean });
+            expect(saved()).toBe(false);
+        }
+    );
 
     // 3B-GENERIQUE-SUPPRIMER (Hugo, 3 Dec 2026 at 18:00: « supprime tout ce
     // qui fait là pour passage générique »).

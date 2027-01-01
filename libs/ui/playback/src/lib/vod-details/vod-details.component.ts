@@ -24,7 +24,7 @@ import {
     SimilarRailComponent,
     DETAIL_SIMILAR_SOURCE,
     mergeSimilarRailItems,
-    type TrailerDialogData,
+    type SheetTrailer,
     TrailerDialogService,
     VOD_DISK_ACTION,
     VodDiskActionsService,
@@ -45,7 +45,6 @@ import {
     CrossPortalSimilarItem,
     CrossPortalSimilarService,
     DownloadsService,
-    SettingsStore,
     injectTranslationTick,
 } from '@iptvnator/services';
 import { VOD_DETAILS_MENU_ACTION } from './vod-details-presentation';
@@ -191,7 +190,6 @@ export class VodDetailsComponent {
 
     private readonly crossPortalSimilar = inject(CrossPortalSimilarService);
     private readonly router = inject(Router);
-    private readonly settingsStore = inject(SettingsStore);
     private readonly translate = inject(TranslateService);
     private readonly languageTick = injectTranslationTick();
     private readonly trailerDialog = inject(TrailerDialogService);
@@ -214,12 +212,6 @@ export class VodDetailsComponent {
     readonly contentKey = computed(
         () =>
             `${this.item().type}:${this.item().playlistId}:${getVodNumericId(this.item())}`
-    );
-    /** Settings → Playback → Play trailers in details background. */
-    readonly trailerBackdropUrl = computed(() =>
-        this.settingsStore.detailTrailerBackdrop?.() === true
-            ? this.trailerEmbedUrl()
-            : null
     );
 
     /**
@@ -314,19 +306,21 @@ export class VodDetailsComponent {
      * Pressed at once, nothing is prepared: the modal's own player starts by itself.
      */
     prepareTrailer(): void {
-        const trailer = this.trailer();
-        if (trailer) this.trailerDialog.prepare(trailer);
+        this.trailerDialog.prepare(this.trailer());
     }
 
+    /** The trailer, or YouTube's search for it. */
     openTrailer(): void {
-        const trailer = this.trailer();
-        if (trailer) this.trailerDialog.open(trailer);
+        this.trailerDialog.show(this.trailer());
     }
 
-    private trailer(): TrailerDialogData | null {
-        const embedUrl = this.trailerEmbedUrl();
-        if (!embedUrl) return null;
-        return { embedUrl, title: this.normalizedMeta().title ?? '' };
+    private trailer(): SheetTrailer {
+        const { title, year } = this.normalizedMeta();
+        return {
+            embedUrl: this.trailerEmbedUrl(),
+            title: this.hero.heading().title ?? title ?? '',
+            year,
+        };
     }
 
     readonly scrollToCast = scrollToCastCrewRow;

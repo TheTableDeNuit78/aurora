@@ -33,13 +33,13 @@ describe('SettingsGeneralSectionComponent language select', () => {
             language: new FormControl(language),
             startupBehavior: new FormControl('first-view'),
             startupWindowMode: new FormControl('normal'),
-            portalConnectivityGuard: new FormControl(true),
             waitDuringGames: new FormControl(true),
             stripCountryPrefix: new FormControl(false),
             showFrenchContentOnly: new FormControl(true),
             showLiveSectionTitles: new FormControl(false),
             oneLinePerChannel: new FormControl(true),
             showStalkerPortals: new FormControl(false),
+            showM3uPlaylists: new FormControl(false),
             ...extra,
         });
         const fixture = TestBed.createComponent(
@@ -150,35 +150,39 @@ describe('SettingsGeneralSectionComponent language select', () => {
 
     // C546 D (Hugo, 14 Dec 2026 at 13:28: « juste le désactiver […] dans un
     // paramètre », 13:35: « Je valide pour Stalker »): its own card, off.
-    it('shows the Stalker portals switch off in its own card, under its search anchor, and turns it on in the form', async () => {
-        const { fixture, form } = await render(Language.FRENCH);
-        const toggle = await TestbedHarnessEnvironment.loader(
-            fixture
-        ).getHarness(
-            MatSlideToggleHarness.with({
-                selector: '[data-test-id="show-stalker-portals-toggle"]',
-            })
-        );
-        const host = fixture.nativeElement as HTMLElement;
-        const card = host.querySelector(
-            '[data-test-id="account-kinds-setting"]'
-        );
-        const row = card?.querySelector(
-            '[data-setting-id="show-stalker-portals"]'
-        );
+    // « Playlists M3U » beside it (Hugo, 30 Dec 2026, #3309), off too.
+    it.each([
+        ['show-stalker-portals', 'showStalkerPortals'],
+        ['show-m3u-playlists', 'showM3uPlaylists'],
+    ])(
+        'shows « %s » off in the accounts card, under its search anchor, and turns it on in the form',
+        async (id, control) => {
+            const { fixture, form } = await render(Language.FRENCH);
+            const toggle = await TestbedHarnessEnvironment.loader(
+                fixture
+            ).getHarness(
+                MatSlideToggleHarness.with({
+                    selector: `[data-test-id="${id}-toggle"]`,
+                })
+            );
+            const card = (fixture.nativeElement as HTMLElement).querySelector(
+                '[data-test-id="account-kinds-setting"]'
+            );
+            const row = card?.querySelector(`[data-setting-id="${id}"]`);
 
-        expect(card?.querySelector('h3')?.textContent?.trim()).toBe(
-            'SETTINGS.CARD_ACCOUNT_KINDS'
-        );
-        expect(row?.querySelector('h4')?.id).toBe('show-stalker-portals-label');
-        expect(
-            row?.querySelector('[data-test-id="show-stalker-portals-toggle"]')
-        ).not.toBeNull();
-        // read once: the harness waits for the fixture to settle first
-        expect(await toggle.isChecked()).toBe(false);
-        await toggle.toggle();
-        expect(form.value.showStalkerPortals).toBe(true);
-    });
+            expect(card?.querySelector('h3')?.textContent?.trim()).toBe(
+                'SETTINGS.CARD_ACCOUNT_KINDS'
+            );
+            expect(row?.querySelector('h4')?.id).toBe(`${id}-label`);
+            expect(
+                row?.querySelector(`[data-test-id="${id}-toggle"]`)
+            ).not.toBeNull();
+            // read once: the harness waits for the fixture to settle first
+            expect(await toggle.isChecked()).toBe(false);
+            await toggle.toggle();
+            expect(form.get(control)?.value).toBe(true);
+        }
+    );
 
     // Idea 148, « Pendant un jeu, Aurora se fait oublier ».
     it('shows the games switch on where Windows can tell, under its search anchor, and turns it off in the form', async () => {
@@ -334,6 +338,43 @@ describe('SettingsGeneralSectionComponent language select', () => {
         expect(
             host.querySelector('[data-setting-id="xtream-update-period"]')
         ).toBeNull();
+    });
+
+    // The mobile app, 4.43 (Hugo, 23 Dec 2026 at 23:30: « je valide »): the
+    // same row, for the phone's own choice, saying what more often costs.
+    it('in the phone app, the same row edits the phone’s own choice', async () => {
+        const app = globalThis as { AuroraPhone?: unknown };
+        app.AuroraPhone = { tell: jest.fn() };
+        try {
+            const { fixture, form } = await render(Language.FRENCH, {
+                phoneUpdatePeriod: new FormControl('24h'),
+            });
+            fixture.componentRef.setInput('supportsXtreamUpdatePeriod', true);
+            fixture.detectChanges();
+            const row = (fixture.nativeElement as HTMLElement).querySelector(
+                '[data-setting-id="xtream-update-period"]'
+            );
+            expect(row?.querySelector('p')?.textContent?.trim()).toBe(
+                'SETTINGS.XTREAM_UPDATE_PERIOD_DESCRIPTION_PHONE'
+            );
+            const select = await TestbedHarnessEnvironment.loader(
+                fixture
+            ).getHarness(
+                MatSelectHarness.with({
+                    selector: '[data-test-id="select-xtream-update-period"]',
+                })
+            );
+            expect(await select.getValueText()).toBe(
+                'SETTINGS.XTREAM_UPDATE_PERIOD_24H'
+            );
+            await select.open();
+            await select.clickOptions({
+                text: 'SETTINGS.XTREAM_UPDATE_PERIOD_6H',
+            });
+            expect(form.value).toMatchObject({ phoneUpdatePeriod: '6h' });
+        } finally {
+            delete app.AuroraPhone;
+        }
     });
 
     it('offers French only to a French profile: no English to pick', async () => {

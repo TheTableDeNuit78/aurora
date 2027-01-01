@@ -1,6 +1,6 @@
 # Aurora
 
-![L'icône d'Aurora](apps/web/src/assets/icons/favicon.256x256.png)
+![L'icône d'Aurora](apps/web/src/assets/icons/icon.png)
 
 Un lecteur IPTV pour Windows : tes playlists M3U, tes comptes Xtream Codes et
 tes portails Stalker / Ministra au même endroit, pour regarder le direct, les
@@ -42,3 +42,6 @@ dans [mobile-shell](mobile-shell/README.md).
 Aurora est construite sur le code d'[IPTVnator](https://github.com/4gray/iptvnator),
 de 4gray, sous [licence MIT](LICENSE.md). Le nom et le logo d'IPTVnator ne sont pas
 compris dans cette licence : Aurora a les siens ([TRADEMARK.md](TRADEMARK.md)).
+
+Les fiches des films et des séries viennent de [TMDB](https://www.themoviedb.org), et
+leurs plateformes (Netflix, Disney+…) de [JustWatch](https://www.justwatch.com), par TMDB.

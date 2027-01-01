@@ -26,6 +26,9 @@ import {
 
 describe('StreamResolverService', () => {
     let service: StreamResolverService;
+    /** As Favorites and Recent ask: without the guide, which comes after. */
+    const playbackOf = async (item: UnifiedCollectionItem) =>
+        (await service.resolveLiveDetail(item, { includeEpg: false })).playback;
     let playlistsService: { getPlaylistById: jest.Mock };
     let xtreamApi: { getShortEpg: jest.Mock; getFullEpg: jest.Mock };
     let epgOffsetMinutes = 0;
@@ -697,7 +700,7 @@ describe('StreamResolverService', () => {
             js: { cmd: 'ffmpeg /media/file_123.mpg' },
         });
 
-        const playback = await service.resolvePlayback({
+        const playback = await playbackOf({
             uid: 'stalker::stalker-1::88',
             name: 'Relative Channel',
             contentType: 'live',
@@ -734,7 +737,7 @@ describe('StreamResolverService', () => {
             js: { cmd: 'ffmpeg https://stalker.example.com:8080/live/88.ts' },
         });
 
-        const playback = await service.resolvePlayback({
+        const playback = await playbackOf({
             uid: 'stalker::stalker-1::88',
             name: 'Gated Channel',
             contentType: 'live',
@@ -779,7 +782,7 @@ describe('StreamResolverService', () => {
             js: { cmd: 'ffmpeg https://new.example.com:8080/live/88.ts' },
         });
 
-        const playback = await service.resolvePlayback({
+        const playback = await playbackOf({
             uid: 'stalker::stalker-1::88',
             name: 'Moved Portal Channel',
             contentType: 'live',
@@ -827,7 +830,7 @@ describe('StreamResolverService', () => {
             js: { cmd: 'ffmpeg https://portal.example.com:8080/live/95.ts' },
         });
 
-        const playback = await service.resolvePlayback({
+        const playback = await playbackOf({
             uid: 'stalker::stalker-1::95',
             name: 'Repaired Portal Channel',
             contentType: 'live',
@@ -866,7 +869,7 @@ describe('StreamResolverService', () => {
             token: 'PERSISTED77',
         });
 
-        const playback = await service.resolvePlayback({
+        const playback = await playbackOf({
             uid: 'stalker::stalker-1::99',
             name: 'Gated Channel',
             contentType: 'live',
@@ -911,7 +914,7 @@ describe('StreamResolverService', () => {
             js: { cmd: 'ffmpeg https://stalker.example.com/live/99-tmp.m3u8' },
         });
 
-        const playback = await service.resolvePlayback({
+        const playback = await playbackOf({
             uid: 'stalker::stalker-1::99',
             name: 'Gated Channel',
             contentType: 'live',
@@ -946,7 +949,7 @@ describe('StreamResolverService', () => {
         );
         stalkerSession.getCachedToken.mockReturnValue(null);
 
-        const playback = await service.resolvePlayback({
+        const playback = await playbackOf({
             uid: 'stalker::stalker-2::99',
             name: 'Simple Channel',
             contentType: 'live',
@@ -987,7 +990,7 @@ describe('StreamResolverService', () => {
             js: { cmd: 'ffmpeg http://cdn.other.example/live/88.ts' },
         });
 
-        const playback = await service.resolvePlayback({
+        const playback = await playbackOf({
             uid: 'stalker::stalker-1::88',
             name: 'Direct Channel',
             contentType: 'live',
@@ -1018,7 +1021,7 @@ describe('StreamResolverService', () => {
             } satisfies Partial<Playlist>)
         );
 
-        const playback = await service.resolvePlayback({
+        const playback = await playbackOf({
             uid: 'stalker::stalker-1::90',
             name: 'Static Channel',
             contentType: 'live',
@@ -1071,7 +1074,7 @@ describe('StreamResolverService', () => {
             return { token: 'TOKEN-COLD' };
         });
 
-        const playback = await service.resolvePlayback({
+        const playback = await playbackOf({
             uid: 'stalker::stalker-1::91',
             name: 'Cold Static Channel',
             contentType: 'live',
@@ -1110,7 +1113,7 @@ describe('StreamResolverService', () => {
             } satisfies Partial<Playlist>)
         );
 
-        const playback = await service.resolvePlayback({
+        const playback = await playbackOf({
             uid: 'stalker::stalker-1::94',
             name: 'Cdn Channel',
             contentType: 'live',
@@ -1149,7 +1152,7 @@ describe('StreamResolverService', () => {
             js: { cmd: 'https://stalker.example.com/tmp/92.ts?tok=1' },
         });
 
-        const playback = await service.resolvePlayback({
+        const playback = await playbackOf({
             uid: 'stalker::stalker-1::92',
             name: 'Portal Static Channel',
             contentType: 'live',
@@ -1188,7 +1191,7 @@ describe('StreamResolverService', () => {
         // portal with a session has a token to attach at all.
         stalkerSession.ensureToken.mockResolvedValue({ token: 'TOKEN-NEW' });
 
-        const playback = await service.resolvePlayback({
+        const playback = await playbackOf({
             uid: 'stalker::stalker-1::93',
             name: 'Edited Portal Channel',
             contentType: 'live',
@@ -1229,7 +1232,7 @@ describe('StreamResolverService', () => {
             js: { cmd: 'ffmpeg http://cdn.example.com/tmp/90.m3u8?tok=1' },
         });
 
-        const playback = await service.resolvePlayback({
+        const playback = await playbackOf({
             uid: 'stalker::stalker-1::90',
             name: 'Balanced Channel',
             contentType: 'live',
@@ -1269,7 +1272,7 @@ describe('StreamResolverService', () => {
             js: { cmd: '?token=xyz' },
         });
 
-        const playback = await service.resolvePlayback({
+        const playback = await playbackOf({
             uid: 'stalker::stalker-1::89',
             name: 'Token Channel',
             contentType: 'live',

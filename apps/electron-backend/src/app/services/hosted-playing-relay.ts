@@ -31,6 +31,9 @@ import { noteReading } from './streams-let-go';
  * 3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1: and which of its streams hold no place.
  * And who it saw on an account this evening (`aurora-others-seen.ts`).
  * Idea 174, the other way: and the film it plays, for « Sur ton téléphone ».
+ * The mobile app, 5.1: and what his devices say by his backup (`beside`). The
+ * phone's app goes by no server, a phone on the PC's page by no backup: the
+ * same thing never comes by both.
  */
 
 /** After a failed read: try again in 5 s. */
@@ -52,6 +55,8 @@ export interface PlayingRelayDeps {
     session(): PlayingRelaySession | undefined;
     /** The page told what the phone reads; none: nothing to set yet. */
     page(): PlayingRelayPage | null;
+    /** Said by his backup (`pc-live.ts`): another object at each change. */
+    beside?(): Elsewhere;
     log(message: string): void;
     fetch?: typeof fetch;
     now?: () => number;
@@ -67,7 +72,7 @@ export interface PlayingRelay {
 }
 
 /** What the phone reads, said it stopped, and plays, as the page has it. */
-interface Elsewhere {
+export interface Elsewhere {
     readonly urls: readonly string[];
     readonly stops: readonly AuroraElsewhereStop[];
     readonly lost: readonly string[];
@@ -75,13 +80,20 @@ interface Elsewhere {
     readonly seen: readonly AuroraOthersSeen[];
 }
 
-const NOTHING: Elsewhere = {
+export const NOTHING_ELSEWHERE: Elsewhere = {
     urls: [],
     stops: [],
     lost: [],
     film: null,
     seen: [],
 };
+const together = (a: Elsewhere, b: Elsewhere): Elsewhere => ({
+    urls: [...a.urls, ...b.urls],
+    stops: [...a.stops, ...b.stops],
+    lost: [...a.lost, ...b.lost],
+    film: a.film ?? b.film,
+    seen: [...a.seen, ...b.seen],
+});
 const isNothing = ({ urls, stops, film, seen }: Elsewhere) =>
     !urls.length && !stops.length && !film && !seen.length;
 
@@ -109,7 +121,11 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
         deps.clearTimer ??
         ((timer: unknown) =>
             clearTimeout(timer as ReturnType<typeof setTimeout>));
-    let shown = NOTHING;
+    const besideNow = () => deps.beside?.() ?? NOTHING_ELSEWHERE;
+    /** What the server said last. */
+    let own = NOTHING_ELSEWHERE;
+    let beside = NOTHING_ELSEWHERE;
+    let shown = NOTHING_ELSEWHERE;
     let knownUntil = 0;
     let timer: unknown;
     let generation = 0;
@@ -126,8 +142,15 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
         }, ms);
     };
 
-    const show = async (next: Elsewhere, gen: number) => {
+    const show = async (gen: number) => {
         if (gen !== generation) return;
+        beside = besideNow();
+        const next = together(own, beside);
+        // Cut there for somebody else, a film holds no place.
+        noteReading(
+            'phone',
+            next.urls.filter((url) => !next.lost.includes(url))
+        );
         // Empty twice: nothing to say. Not empty: said again each time, so a
         // page loaded since (a reload, the window made again) has it too.
         if (isNothing(next) && isNothing(shown)) return;
@@ -198,8 +221,8 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
         if (!session?.instanceId) {
             schedule(null);
             knownUntil = 0;
-            noteReading('phone', []);
-            await show(NOTHING, gen);
+            own = NOTHING_ELSEWHERE;
+            await show(gen);
             return;
         }
         try {
@@ -208,14 +231,10 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
                 instanceId: session.instanceId,
             });
             if (gen !== generation) return;
-            // Cut there for somebody else, a film holds no place.
-            noteReading(
-                'phone',
-                state.urls.filter((url) => !state.lost.includes(url))
-            );
+            own = state;
             knownUntil =
                 state.expiresInMs === null ? 0 : now() + state.expiresInMs;
-            await show(state, gen);
+            await show(gen);
             schedule(
                 state.expiresInMs === null
                     ? null
@@ -228,14 +247,11 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
             );
             // What was read stays until it would have expired anyway; the
             // stops and who it saw too, the page judging their age (C407 D).
-            if (now() >= knownUntil) {
-                noteReading('phone', []);
-                const { stops, seen } = shown;
-                if (shown.urls.length || shown.film)
-                    await show({ ...NOTHING, stops, seen }, gen).catch(
-                        () => undefined
-                    );
-            }
+            const { urls, film, stops, seen } = own;
+            const ran = now() >= knownUntil && (urls.length > 0 || !!film);
+            if (ran) own = { ...NOTHING_ELSEWHERE, stops, seen };
+            if (ran || beside !== besideNow())
+                await show(gen).catch(() => undefined);
             schedule(PLAYING_RELAY_RETRY_MS);
         }
     };
@@ -263,9 +279,8 @@ export function createPlayingRelay(deps: PlayingRelayDeps): PlayingRelay {
             again = false;
             schedule(null);
             knownUntil = 0;
-            noteReading('phone', []);
-            const gen = generation;
-            await show(NOTHING, gen).catch(() => undefined);
+            own = NOTHING_ELSEWHERE;
+            await show(generation).catch(() => undefined);
         },
     };
     return relay;

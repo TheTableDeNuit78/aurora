@@ -3,23 +3,15 @@ import { TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { PORTAL_SHEET_PREFETCH } from '@iptvnator/portal/shared/util';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
-import {
-    SettingsStore,
-    type CrossPortalSimilarItem,
-} from '@iptvnator/services';
+import type { CrossPortalSimilarItem } from '@iptvnator/services';
 import { TrailerDialogService } from '@iptvnator/ui/components';
 import type { XtreamSerieDetailsView } from './serial-details-playback.service';
 import { SerialDetailsHeroPresenter } from './serial-details-hero.presenter';
 import { provideSheetCountriesNotRead } from '../xtream-sheet-countries.testing';
 
 describe('SerialDetailsHeroPresenter', () => {
-    // Point D of task 17 (Hugo, 17 Nov 2026 at 14:31: « Faudrait voir si
-    // chaque option fait vraiment le truc demande »): Settings ▸ « Lire les
-    // bandes-annonces en fond des détails » is the only thing that puts the
-    // series trailer behind the hero; the Trailer button keeps it either way.
-    it('plays the series trailer behind the hero only while its setting is on', () => {
-        const backdrop = signal<boolean | undefined>(undefined);
-        const dialog = { open: jest.fn(), prepare: jest.fn() };
+    it('makes the series trailer ready, then opens it, or looks for it', () => {
+        const dialog = { show: jest.fn(), prepare: jest.fn() };
         TestBed.configureTestingModule({
             imports: [TranslateModule.forRoot()],
             providers: [
@@ -33,24 +25,27 @@ describe('SerialDetailsHeroPresenter', () => {
                     },
                 },
                 {
-                    provide: SettingsStore,
-                    useValue: { detailTrailerBackdrop: backdrop },
-                },
-                {
                     provide: TrailerDialogService,
                     useValue: dialog,
                 },
             ],
         });
         const presenter = TestBed.inject(SerialDetailsHeroPresenter);
-        presenter.bind({
-            selectedItem: signal({
+        const kaamelott = (youtube_trailer: string) =>
+            ({
                 series_id: 7,
-                info: { name: 'Kaamelott', youtube_trailer: 'dQw4w9WgXcQ' },
+                info: {
+                    name: 'Kaamelott',
+                    releaseDate: '2005-01-03',
+                    youtube_trailer,
+                },
                 episodes: {},
-            } as unknown as XtreamSerieDetailsView),
+            }) as unknown as XtreamSerieDetailsView;
+        const selectedItem = signal(kaamelott('dQw4w9WgXcQ'));
+        presenter.bind({
+            selectedItem,
             quickStart: signal(null),
-            yearLabel: () => null,
+            yearLabel: () => '2005',
             similarItems: signal([]),
             similarInPortals: signal([]),
             openSimilar: jest.fn(),
@@ -59,25 +54,20 @@ describe('SerialDetailsHeroPresenter', () => {
         const trailer = presenter.trailerEmbedUrl();
         expect(trailer).toContain('dQw4w9WgXcQ');
 
-        // Off by default (unset), and off when unticked.
-        expect(presenter.trailerBackdropUrl()).toBeNull();
-        backdrop.set(false);
-        expect(presenter.trailerBackdropUrl()).toBeNull();
-
-        backdrop.set(true);
-        expect(presenter.trailerBackdropUrl()).toBe(trailer);
-
-        backdrop.set(false);
-        expect(presenter.trailerBackdropUrl()).toBeNull();
-        expect(presenter.trailerEmbedUrl()).toBe(trailer);
-
         // 5-BANDE-ANNONCE-DES-LE-SURVOL-F3 (24 Dec 2026): the trailer made
-        // ready is the one the button opens.
+        // ready is the one the button opens. 3.57: the button works with a
+        // trailer, and without one.
         presenter.prepareTrailer();
         presenter.openTrailer();
-        const asked = [[{ embedUrl: trailer, title: 'Kaamelott' }]];
-        expect(dialog.prepare.mock.calls).toEqual(asked);
-        expect(dialog.open.mock.calls).toEqual(asked);
+        const said = { title: 'Kaamelott', year: '2005' };
+        const asked = [{ embedUrl: trailer, ...said }];
+        expect(dialog.prepare.mock.calls).toEqual([asked]);
+        selectedItem.set(kaamelott(''));
+        presenter.openTrailer();
+        expect(dialog.show.mock.calls).toEqual([
+            asked,
+            [{ embedUrl: null, ...said }],
+        ]);
     });
 
     // C145 d2 (Hugo, 25 Nov 2026 at 21:00: « C145 fait le meilleur possible
@@ -97,7 +87,6 @@ describe('SerialDetailsHeroPresenter', () => {
                         serialStreams: signal([]),
                     },
                 },
-                { provide: SettingsStore, useValue: {} },
                 {
                     provide: TrailerDialogService,
                     useValue: { open: jest.fn() },
@@ -161,7 +150,6 @@ describe('SerialDetailsHeroPresenter', () => {
                         serialStreams: signal([]),
                     },
                 },
-                { provide: SettingsStore, useValue: {} },
                 {
                     provide: TrailerDialogService,
                     useValue: { open: jest.fn() },
@@ -213,7 +201,6 @@ describe('SerialDetailsHeroPresenter', () => {
                         serialStreams: signal([]),
                     },
                 },
-                { provide: SettingsStore, useValue: {} },
                 {
                     provide: TrailerDialogService,
                     useValue: { open: jest.fn() },
@@ -270,7 +257,6 @@ describe('SerialDetailsHeroPresenter', () => {
                         serialStreams: signal([]),
                     },
                 },
-                { provide: SettingsStore, useValue: {} },
                 {
                     provide: TrailerDialogService,
                     useValue: { open: jest.fn() },
@@ -337,7 +323,6 @@ describe('SerialDetailsHeroPresenter', () => {
                         serialStreams: signal([]),
                     },
                 },
-                { provide: SettingsStore, useValue: {} },
                 {
                     provide: TrailerDialogService,
                     useValue: { open: jest.fn() },
@@ -401,7 +386,6 @@ describe('SerialDetailsHeroPresenter', () => {
                         serialStreams: signal([]),
                     },
                 },
-                { provide: SettingsStore, useValue: {} },
                 {
                     provide: TrailerDialogService,
                     useValue: { open: jest.fn() },
@@ -476,7 +460,6 @@ describe('SerialDetailsHeroPresenter', () => {
                         serialStreams,
                     },
                 },
-                { provide: SettingsStore, useValue: {} },
                 {
                     provide: TrailerDialogService,
                     useValue: { open: jest.fn() },

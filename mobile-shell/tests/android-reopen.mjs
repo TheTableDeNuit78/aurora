@@ -1,8 +1,9 @@
 /** Where the app opens again, on a test emulator with a debug APK (Reopen.java):
  * ANDROID_HOME=/path/to/sdk node mobile-shell/tests/android-reopen.mjs emulator-5554
+ * Takes up to 480 s.
  */
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { _android } from '@playwright/test';
@@ -35,6 +36,15 @@ const open = () =>
         'android.intent.action.MAIN',
         '-c',
         'android.intent.category.LAUNCHER',
+        '-n',
+        'aurora.app/fr.aurora.telephone.ui.MainActivity'
+    );
+/** Without waiting for its screen, which may never come. */
+const start = () =>
+    adb(
+        'shell',
+        'am',
+        'start',
         '-n',
         'aurora.app/fr.aurora.telephone.ui.MainActivity'
     );
@@ -82,6 +92,78 @@ const ready = () =>
 const RETRY = 'Try again|Réessayer';
 const IMAGES = 'Clear the images|Vider les images';
 const SHARE = 'Share the report|Partager le rapport';
+
+/** The short words Android shows over the app, as they come: no dump of the screen has them. */
+function listen() {
+    let heard = '';
+    const events = spawn(join(process.env.ANDROID_HOME, 'platform-tools/adb'), [
+        '-s',
+        serial,
+        'shell',
+        'uiautomator',
+        'events',
+    ]);
+    events.stdout.on('data', (text) => (heard += text));
+    const stop = () => {
+        events.kill();
+        // Left on the phone, it would keep every dump of the screen from it.
+        adb('shell', "pkill -f 'uiautomator.Launcher event[s]' || true");
+    };
+    return { heard: () => heard, stop };
+}
+
+const saysItStopped = (heard) =>
+    /s’est arrêtée toute seule|stopped by itself/.test(heard);
+
+/** The newest end of the app Android remembers. */
+const lastEnd = () =>
+    lines(/timestamp=/, 'dumpsys', 'activity', 'exit-info', 'aurora.app')[0];
+/** What the app last said of its screen, once shared (Secrets.java). */
+const blank = (shown) =>
+    until(
+        () =>
+            lines(
+                /blank on a shared screen/,
+                'logcat',
+                '-d',
+                '-s',
+                'TvShell'
+            ).at(-1) ?? '',
+        (line) => line.endsWith(String(shown)),
+        `Shared, the screen must be blank: ${shown}.`
+    );
+const DIES = 'aurora_dies_at_start';
+/** Counted by its own words: the last end Android tells may be the page's. */
+const deaths = () =>
+    lines(/closed at its start, as asked/, 'logcat', '-b', 'crash', '-d')
+        .length;
+/** Opened three times, and closed before any screen each time. */
+async function dieAtStart() {
+    adb('shell', 'settings', 'put', 'global', DIES, '1');
+    for (let time = 0; time < 3; time++) {
+        const known = deaths();
+        start();
+        await until(deaths, (now) => now > known, 'It must close at once.');
+        await closed('And be gone.');
+        await delay(1000);
+    }
+}
+/** Puts an app over itself: to Android, an update like any other. */
+function update(name) {
+    const COPY = '/data/local/tmp/update.apk';
+    const apk = adb('shell', 'pm', 'path', name)
+        .split('\n')[0]
+        .replace('package:', '')
+        .trim();
+    return execFileSync(
+        join(process.env.ANDROID_HOME, 'platform-tools/adb'),
+        [
+            ...['-s', serial, 'shell'],
+            `cp ${apk} ${COPY} && pm install -r ${COPY}; rm -f ${COPY}`,
+        ],
+        { encoding: 'utf8', timeout: 150000 }
+    ).trim();
+}
 
 /** For a failure: why Android says the app was closed, and what the app said. */
 const why = () =>
@@ -232,6 +314,7 @@ try {
     // ----------------------------------------------------- the page's own process
     await go(SETTINGS, 'one');
     await go(SOURCES, 'two');
+    await blank(true);
     const film = await page.evaluate(() => {
         const told = JSON.stringify({
             playlistId: 'synthetic',
@@ -249,15 +332,24 @@ try {
         return told;
     });
     await delay(500);
+    const words = listen();
+    await delay(2000);
     // Its answer never comes: the page is gone.
     const session = await page.context().newCDPSession(page);
     session.send('Page.crash').catch(() => undefined);
+    await until(
+        words.heard,
+        saysItStopped,
+        'A page that crashed must not be told as a lack of memory.'
+    ).finally(words.stop);
     await opened('A dead page must come back.');
     const again = await isAt(SOURCES, 'two', 'On the same page.');
     assert.equal(again.film, film, 'With its film, word for word.');
     assert.ok(again.plays, 'The page must take it up.');
     await backTo(SETTINGS, 'one', 'Its steps must be there: Back takes one.');
     await backTo(HOME, null, 'And one more: the app must not close.');
+    await blank(false);
+    console.log('PASS Comptes is blank on a shared screen, and it alone');
     await go(SETTINGS, 'one');
     console.log('PASS a dead page comes back, its steps and its film with it');
 
@@ -294,6 +386,11 @@ try {
     );
     await touch(SHARE);
     await until(front, (on) => !on, "Android's own sheet must show.");
+    await until(
+        screen,
+        (xml) => /app cachée et sans lecture|app hidden and not/.test(xml),
+        'The report must carry what the app took.'
+    );
     await closeSheet();
     await touch(RETRY);
     await opened('Asked for, the app must open.');
@@ -332,8 +429,16 @@ try {
     });
     showHomeScreen();
     await until(front, (on) => !on, 'The home screen must show.');
+    const stuck = listen();
     await delay(1000);
     open();
+    // It is given ten seconds to answer.
+    await delay(8000);
+    await until(
+        stuck.heard,
+        saysItStopped,
+        'A page the app ended must not be told as a lack of memory.'
+    ).finally(stuck.stop);
     await opened('A page that answers nothing must be made again.');
     await isAt(SOURCES, 'four', 'Stuck, then made again: same page.');
     console.log('PASS a page stuck while hidden is made again, where it was');
@@ -348,7 +453,73 @@ try {
     const fresh = await isAt(HOME, null, 'Swiped away, it starts over.');
     assert.equal(fresh.film, null, 'And without any film.');
     console.log('PASS swiped away, it opens on its first page');
+
+    // ------------------------------------------------- closed before any screen
+    adb('shell', 'am', 'force-stop', 'aurora.app');
+    await dieAtStart();
+    start();
+    const atStart = await until(
+        screen,
+        shows(IMAGES),
+        'Closed three times before any screen, the error screen must show.'
+    );
+    assert.match(atStart, /closed at its start, as asked/, 'It must say why.');
+    adb('shell', 'settings', 'delete', 'global', DIES);
+    await touch(RETRY);
+    await opened('Asked for, the app must start.');
+    await isAt(HOME, null, 'On its first page.');
+    console.log('PASS closed three times before any screen, it says so');
+
+    // ------------------------------------------------- repaired by an update
+    // Closed twice in front of the user, then three times before any screen.
+    crash();
+    await closed('The app must be closed.');
+    open();
+    await opened('Closed twice in a row, the app must open.');
+    await go(SETTINGS, 'five');
+    crash();
+    await closed('The app must be closed again.');
+    await dieAtStart();
+    adb('shell', 'settings', 'delete', 'global', DIES);
+    const repaired = update('aurora.app');
+    assert.match(repaired, /Success/, 'The update must go over it.');
+    open();
+    await opened('Repaired by an update, the app must open at once.');
+    await isAt(SETTINGS, 'five', 'Repaired, it opens where it was.');
+    console.log('PASS repaired by an update, it opens at once, where it was');
+
+    // ------------------------------------------------- Android's web engine updated
+    const [, engine] =
+        /Current WebView package \(name, version\): \(([\w.]+)/.exec(
+            adb('shell', 'dumpsys', 'webviewupdate')
+        );
+    const beforeUpdate = lastEnd();
+    const put = update(engine);
+    await until(
+        lastEnd,
+        (now) => now !== beforeUpdate,
+        `Its engine updated, Android must close the app (${put}).`
+    );
+    open();
+    await opened('With another engine, the app must open.');
+    const updated = await page.evaluate(
+        () =>
+            new Promise((resolve, reject) => {
+                window.addEventListener('aurora:app', ({ detail }) => {
+                    if (detail.order === 'appState') resolve(detail.args[0]);
+                });
+                setTimeout(reject, 10000, new Error('No « appState ».'));
+                window.AuroraPhone.tell('askApp');
+            })
+    );
+    assert.match(
+        updated.diagnostics,
+        /(update of the page’s engine|mise à jour du moteur de la page)/,
+        `It must name the engine: ${updated.diagnostics}\n${why()}`
+    );
+    console.log('PASS closed by an update of its engine, the app says so');
 } finally {
     adb('shell', 'settings', 'delete', 'global', 'hide_error_dialogs');
+    adb('shell', 'settings', 'delete', 'global', DIES);
     await device?.close();
 }

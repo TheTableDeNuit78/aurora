@@ -35,6 +35,7 @@ import type { ElectronDownloadDiskSpace } from './download-space-wait';
 import { EpgChannelMetadata } from './epg-channel-metadata.model';
 import { EpgProgram } from './epg-program.model';
 import { M3uFavoriteChannel } from './m3u-favorite-channel.interface';
+import type { OtherPlayerPlace, OtherPlayerReads } from './phone-other-player';
 import type { PlaybackCut } from './playback-cut';
 import { PlaybackPositionData } from './playback-position.interface';
 import type {
@@ -699,6 +700,11 @@ export interface ElectronBridgeDownloadStartPayload {
     catchup?: CatchupDownloadMetadata | null;
     title: string;
     url: string;
+    /**
+     * The phone alone (`FilmDownloads.java`): the other addresses a replay may
+     * be at, each asked in its turn when the one before gives nothing.
+     */
+    otherUrls?: readonly string[];
     posterUrl?: string;
     metadataSnapshot?: DownloadMetadataSnapshot;
     subtitles?: readonly ElectronBridgeDownloadSubtitle[];
@@ -901,6 +907,26 @@ export interface FirebaseBackupAnswer {
     ok: boolean;
     error: string | null;
     status: FirebaseBackupStatus;
+}
+
+/** A player installed on this PC, beside Aurora's own. */
+export interface OtherPlayer {
+    readonly id: string;
+    readonly name: string;
+}
+
+/** What « Lire dans un autre lecteur » hands over. */
+export interface OtherPlayerRequest {
+    readonly playerId: string;
+    readonly url: string;
+    readonly title?: string;
+    /** Where the film was left, in seconds. */
+    readonly startTime?: number;
+    /**
+     * What the page wants back with its place there (`phoneHandedFilm`), kept
+     * as it is; none: nothing is awaited.
+     */
+    readonly film?: string | null;
 }
 
 export interface ElectronBridgeApi
@@ -1284,6 +1310,20 @@ export interface ElectronBridgeApi
      * hidden (IDEE-199), and says how many they are. Optional, as above.
      */
     copyErrorReport?: () => Promise<{ success: boolean; errors: number }>;
+    /** The other players found on this PC. Optional, as above. */
+    listOtherPlayers?: () => Promise<OtherPlayer[]>;
+    /** Opens a film in one of them, and says whether it started. */
+    openInOtherPlayer?: (
+        request: OtherPlayerRequest
+    ) => Promise<{ success: boolean }>;
+    /** Where that film is over there, while it plays and as it is closed. */
+    onOtherPlayerPlace?: (
+        callback: (place: OtherPlayerPlace) => void
+    ) => () => void;
+    /** Which films are read over there, at each change. Optional, as above. */
+    onOtherPlayerReads?: (
+        callback: (reads: OtherPlayerReads) => void
+    ) => () => void;
     xtreamRequest: (
         payload: ElectronBridgeXtreamRequestPayload
     ) => Promise<ElectronBridgeXtreamResult>;
@@ -1566,8 +1606,10 @@ export interface ElectronBridgeApi
         playlistId: string,
         backdropUrl?: string
     ) => Promise<ElectronBridgeResult>;
+    /** `keep`: the content ids whose history row stays. */
     dbClearPlaylistRecentItems: (
-        playlistId: string
+        playlistId: string,
+        keep?: number[]
     ) => Promise<ElectronBridgeResult>;
     dbRemoveRecentItem: (
         contentId: number,
@@ -1705,6 +1747,8 @@ export interface ElectronBridgeApi
     /** VOD multi-source: the same movie in the user's other Xtream playlists */
     dbFindTitleSources: (request: {
         title: string;
+        /** A film's copies, or a series': a film when not said. */
+        kind?: 'movie' | 'series';
         year?: number | null;
         excludePlaylistId?: string | null;
         /** A stream id inside the excluded playlist to keep anyway (a pin). */
@@ -1730,10 +1774,6 @@ export interface ElectronBridgeApi
     dbGetVodSourcePin: (matchKeys: string[]) => Promise<VodSourcePin | null>;
     /** Every pin pointing at this playlist — used by playlist backup. */
     dbListVodSourcePins: (playlistId: string) => Promise<VodSourcePin[]>;
-    /** Bulk clear: not keyed, so no `MAX_KEYS_PER_LOOKUP` truncation. */
-    dbClearVodSourcePinsForPlaylist: (
-        playlistId: string
-    ) => Promise<ElectronBridgeResult>;
     /**
      * `aliasKeys` receive the same pin, and `retireKeys` are removed, all in
      * the SAME transaction as the write. Aliases keep a pin readable under the
@@ -1774,10 +1814,6 @@ export interface ElectronBridgeApi
     dbGetSeriesPlaybackPositions: (
         playlistId: string,
         seriesXtreamId: number
-    ) => Promise<PlaybackPositionData[]>;
-    dbGetRecentPlaybackPositions: (
-        playlistId: string,
-        limit?: number
     ) => Promise<PlaybackPositionData[]>;
     dbGetAllPlaybackPositions: (
         playlistId: string

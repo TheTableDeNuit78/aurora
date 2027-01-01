@@ -25,7 +25,6 @@ const COLLECTION_WRITES: Readonly<Record<string, CollectionWriteKind>> = {
     removeFavorite: 'favorites',
     addRecentItem: 'recent',
     removeRecentItem: 'recent',
-    clearRecentItems: 'recent',
 };
 
 export function activityDataSourceFactory(): IXtreamDataSource {
@@ -65,7 +64,6 @@ export function activityDataSourceFactory(): IXtreamDataSource {
                     'getRecentItems',
                     'addRecentItem',
                     'removeRecentItem',
-                    'clearRecentItems',
                 ].includes(method)
             )
                 return noted((...args) =>

@@ -9,6 +9,11 @@ import {
     forgetNoPictureFilms,
     rememberNoPictureFilm,
 } from './html-video-no-picture';
+import {
+    HEARD_FROM_ANDROID,
+    NEEDED_BY_ANDROID,
+    PLAYED_BY_ANDROID,
+} from '../phone-player/phone-video.model';
 import { forgetReadSources } from './html-video-read-sources';
 import {
     SPEED_ANSWER_MS,
@@ -50,7 +55,8 @@ interface Player {
     said(): PlaybackDiagnostic[];
 }
 
-function player(url = URL): Player {
+/** `another`: a film, and whether another copy may follow it. */
+function player(url = URL, another?: () => boolean): Player {
     const video = document.createElement('video');
     const issues: Array<PlaybackDiagnostic | null> = [];
     const state: Player = {
@@ -70,6 +76,8 @@ function player(url = URL): Player {
             emitTimeUpdate: jest.fn(),
             emitPlaybackEnded: jest.fn(),
             timeline: () => state.timeline,
+            isFilm: () => !!another,
+            anotherVersion: another,
         }),
         fire: (event) => video.dispatchEvent(new Event(event)),
         said: () =>
@@ -185,7 +193,7 @@ describe('a film stuck without a byte (3R-SAUT-BLOQUE-SANS-MESSAGE-F4)', () => {
         expect(p.said()).toEqual([]);
     });
 
-    it('leaves the loading to its own failures: nothing before the film played', () => {
+    it('counts no ten seconds before the film played', () => {
         const p = player();
         p.readyState = 1;
         p.fire('loadedmetadata');
@@ -355,6 +363,131 @@ describe('a film stuck without a byte (3R-SAUT-BLOQUE-SANS-MESSAGE-F4)', () => {
     });
 });
 
+/** BASCULE-AUTO-4: the wheel turned for ever, and no other copy was tried. */
+describe('a film that opens and receives nothing', () => {
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => {
+        jest.useRealTimers();
+        forgetReadSources();
+    });
+
+    const wait = (seconds: number) => jest.advanceTimersByTime(seconds * 1_000);
+    function opens(another = false, url = URL): Player {
+        const p = player(url, () => another);
+        p.fire('loadstart');
+        return p;
+    }
+
+    it.each([
+        [12, 'another copy may follow', true],
+        [25, 'none may', false],
+    ])('says it after %i s when %s, once', (seconds, _why, another) => {
+        const p = opens(another);
+        wait(seconds - 1);
+        expect(p.issues).toEqual([]);
+        wait(1);
+        expect(p.issues).toEqual([
+            expect.objectContaining({
+                code: 'network-error',
+                sourceUrl: URL,
+                stalledSeconds: seconds,
+            }),
+        ]);
+        // It never played: « ce fichier jouait bien » would be false.
+        expect(p.said()[0]).not.toHaveProperty('sourceReadBefore');
+        wait(60);
+        expect(p.said()).toHaveLength(1);
+
+        // It comes at last: the film plays, the message goes.
+        p.readyState = 4;
+        p.fire('playing');
+        expect(p.issues.at(-1)).toBeNull();
+        expect(jest.getTimerCount()).toBe(0);
+    });
+
+    it('gives it all its time again at each byte, and counts no pause', () => {
+        const p = opens(true);
+        wait(11);
+        p.fire('progress');
+        // The tick that hears it, then twelve of silence.
+        wait(12);
+        expect(p.issues).toEqual([]);
+        p.paused = true;
+        wait(60);
+        expect(p.issues).toEqual([]);
+        p.paused = false;
+        wait(11);
+        expect(p.issues).toEqual([]);
+        wait(1);
+        expect(p.said()).toHaveLength(1);
+    });
+
+    it('says the film read before, never the one whose head just came', () => {
+        const first = opens(true);
+        first.fire('loadedmetadata');
+        wait(12);
+        expect(first.said()[0]).not.toHaveProperty('sourceReadBefore');
+        const again = opens(true);
+        wait(12);
+        expect(again.said()[0]).toHaveProperty('sourceReadBefore', true);
+    });
+
+    it('watches the sound relay and mpegts.js too: they wait for ever as well', () => {
+        const relay = opens(true);
+        relay.timeline = { offsetSeconds: 1600, durationSeconds: 0 };
+        const engine = opens(true);
+        engine.currentSrc = 'blob:http://localhost/1234';
+        wait(12);
+        expect(relay.said()).toHaveLength(1);
+        expect(engine.said()).toHaveLength(1);
+    });
+
+    it('never counts for Direct, or a film of this PC', () => {
+        player().fire('loadstart');
+        opens(
+            true,
+            'http://127.0.0.1:50000/film/AAAAAAAAAAAAAAAAAAAAAAAA/film.mkv'
+        );
+        expect(jest.getTimerCount()).toBe(0);
+    });
+
+    // Its player gives up by itself after 30 s (`PhonePlayer`).
+    it.each<[string, boolean, boolean, number]>([
+        ['another copy may follow', true, true, 1],
+        ['none may', false, true, 0],
+        ['its app, from before, never says what comes', true, false, 0],
+    ])(
+        'leaves a film Android plays after 12 s of silence, or to Android: %s',
+        (_when, another, says, left) => {
+            const p = player(URL, () => another);
+            PLAYED_BY_ANDROID.add(p.video);
+            if (says) HEARD_FROM_ANDROID.add(p.video);
+            p.fire('loadstart');
+            wait(11);
+            p.fire('progress');
+            wait(12);
+            expect(p.issues).toEqual([]);
+            wait(1);
+            expect(p.said()).toHaveLength(left);
+            wait(60);
+            expect(p.said()).toHaveLength(left);
+        }
+    );
+
+    it.each<[string, (p: Player) => void]>([
+        ['its first picture', (p) => p.fire('playing')],
+        ['its own failure', (p) => p.fire('error')],
+        ['another source', (p) => p.fire('emptied')],
+        ['another film', (p) => p.session.newPlayback()],
+        ['its player closed', (p) => p.session.destroy()],
+    ])('stops counting at %s', (_what, end) => {
+        const p = opens(true);
+        wait(5);
+        end(p);
+        expect(jest.getTimerCount()).toBe(0);
+    });
+});
+
 /**
  * Idea 198 (Hugo, 22 Dec 2026): a film that stutters says whether his
  * internet or his provider is slow. Slow, not stuck: its bytes still come.
@@ -432,6 +565,8 @@ describe('a film that stutters says whose fault it is (idea 198)', () => {
         /** Plays well for `ms`. */
         play(ms: number): Promise<void>;
         word(): string | null;
+        /** Android plays it, on the phone: 4 Mbit/s. */
+        byAndroid(): void;
     }
 
     function film(address = URL): Film {
@@ -480,6 +615,10 @@ describe('a film that stutters says whose fault it is (idea 198)', () => {
                 fixture.detectChanges();
                 const host = fixture.nativeElement as HTMLElement;
                 return host.querySelector('p')?.textContent?.trim() ?? null;
+            },
+            byAndroid() {
+                PLAYED_BY_ANDROID.add(video);
+                NEEDED_BY_ANDROID.set(video, () => 4);
             },
         };
     }
@@ -598,6 +737,19 @@ describe('a film that stutters says whose fault it is (idea 198)', () => {
         f.fire('playing');
         await f.waitFor(800);
         expect(f.word()).toBe(PROVIDER);
+
+        // Android may close its film in a pause: the wait after it only loads
+        // it again. The two stops of before still count.
+        const phone = await settled();
+        phone.byAndroid();
+        await phone.waitFor(800);
+        await phone.waitFor(800);
+        phone.fire('pause');
+        await phone.waitFor(LONG_WAIT_MS + 1_000);
+        expect(phone.word()).toBeNull();
+        await phone.play(SETTLED_MS);
+        await phone.waitFor(800);
+        expect(phone.word()).toBe(PROVIDER);
     });
 
     it('stays long enough to be read once the film moves on, then leaves', async () => {
@@ -727,6 +879,12 @@ describe('a film that stutters says whose fault it is (idea 198)', () => {
             await (await settled(address)).waitFor(10_000);
         }
         expect(asked).toEqual([]);
+
+        // On the phone, Android plays that last film as it is: not our doing.
+        const phone = await settled('http://provider.test/movie/u/p/7.mkv');
+        phone.byAndroid();
+        await phone.waitFor(LONG_WAIT_MS + 1_000);
+        expect(phone.word()).toBe(PROVIDER);
     });
 
     it('measures once for five minutes, whatever plays, then again', async () => {

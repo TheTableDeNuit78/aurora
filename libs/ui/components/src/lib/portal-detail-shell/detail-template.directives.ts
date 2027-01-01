@@ -57,16 +57,3 @@ export class DetailActionsTemplateDirective {
 export class DetailTitleSuffixTemplateDirective {
     readonly templateRef = inject(TemplateRef);
 }
-
-/**
- * What the old Aurora put on the line under the title — a series' star
- * (`.titleFav`, a flex box inside its `h1`, so on a line of its own).
- * Stamped in the hero only: in the watch state, like the actions, it is gone.
- */
-@Directive({
-    selector: '[appDetailTitleAfter]',
-    standalone: true,
-})
-export class DetailTitleAfterTemplateDirective {
-    readonly templateRef = inject(TemplateRef);
-}

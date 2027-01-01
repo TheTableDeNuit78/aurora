@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
     PlaybackDiagnosticCode,
+    PlaybackPhase,
     type PlaybackDiagnostic,
 } from '@iptvnator/playback/util';
 import type { PlaceAfterCut } from '@iptvnator/services';
@@ -49,8 +50,13 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
     });
 
     it('starts again at the same second once the account has a place', async () => {
+        // BASCULE-AUTO-6: told at once, for its host to ready what follows.
+        const told = jest.fn();
+        component.filmCut.subscribe(told);
         plays(2918);
+        expect(told).not.toHaveBeenCalled();
         cut();
+        expect(told).toHaveBeenCalledTimes(1);
         expect(shown()).toEqual({ round: true, panel: false });
         expect(component.playbackInteractionEnabled()).toBe(false);
         // The player knows why, and keeps the full screen.
@@ -193,6 +199,27 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
         component.retryPlayback();
         await after(0);
         expect(component.reloadToken()).toBe(3);
+    });
+
+    it('shows the failure as soon as its player says it silent: another copy may follow', async () => {
+        plays(2918);
+        cut();
+        await after(13_000);
+        expect(shown()).toEqual({ round: true, panel: false });
+        cut({
+            stalledSeconds: 12,
+            moment: {
+                phase: PlaybackPhase.Load,
+                positionSeconds: 2918,
+                durationSeconds: 0,
+                positionBuffered: false,
+            },
+        });
+        expect(shown()).toEqual({ round: false, panel: true });
+        expect(failures).toEqual([PlaybackDiagnosticCode.NetworkError]);
+        await after(60_000);
+        expect(component.reloadToken()).toBe(1);
+        expect(ends()).toEqual([['failed', 'free', 1]]);
     });
 
     // Seen by the 5th window, 22 Dec 2026: the provider that stayed silent
@@ -568,6 +595,8 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
     // « Lecture » — the same second, never an error.
     describe('a film cut while he had it paused', () => {
         it('says nothing; his « Lecture » asks for the place, then starts it at the same second', async () => {
+            const told = jest.fn();
+            component.filmCut.subscribe(told);
             plays(60);
             cutInPause();
             expect(shown()).toEqual({ round: false, panel: false });
@@ -575,10 +604,12 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
             expect(ends()).toEqual([['paused', null, 0]]);
             await after(3_600_000);
             expect(ask).not.toHaveBeenCalled();
+            expect(told).not.toHaveBeenCalled();
             expect(component.reloadToken()).toBe(0);
 
             pressPlay();
             expect(shown()).toEqual({ round: true, panel: false });
+            expect(told).toHaveBeenCalledTimes(1);
             await after(0);
             expect(ask).toHaveBeenCalledTimes(1);
             expect(component.reloadToken()).toBe(1);
@@ -1117,5 +1148,120 @@ describe('WebPlayerViewComponent: a film cut while it plays (C647 B)', () => {
         expect(shown()).toEqual({ round: true, panel: false });
         await after(1_000);
         expect(component.accountFull()).toBe(true);
+    });
+});
+
+// APK-MOBILE.md, 4.48: Android stops the page's timers, not an answer on its
+// way. A channel: web-player-view.component.live-return.spec.ts.
+describe('WebPlayerViewComponent: a film cut, the phone app hidden', () => {
+    const view = cutFilmView({ phone: true });
+    const { after, appBack, appPaused, ask, cut, notes, plays } = view;
+    const { pressPlay, shown } = view;
+    let component: WebPlayerViewComponent;
+    let answer: (place: PlaceAfterCut) => void;
+
+    beforeEach(() => ({ component } = view));
+
+    /** The account answers this question once the app is hidden. */
+    function answersLate(): void {
+        ask.mockReturnValueOnce(new Promise((say) => (answer = say)));
+    }
+
+    it('starts nothing behind it; in sight again, waits for his « Lecture »', async () => {
+        answersLate();
+        plays(2918);
+        cut();
+        await after(1_000);
+        expect(ask).toHaveBeenCalledTimes(1);
+        appPaused();
+        answer('free');
+        window.dispatchEvent(new Event('online'));
+        await after(60_000);
+        expect(component.reloadToken()).toBe(0);
+        expect(notes).toEqual([expect.objectContaining({ end: 'paused' })]);
+
+        appBack();
+        await after(60_000);
+        expect(ask).toHaveBeenCalledTimes(1);
+        expect(component.reloadToken()).toBe(0);
+        expect(shown()).toEqual({ round: false, panel: false });
+
+        pressPlay();
+        await after(0);
+        expect(component.reloadToken()).toBe(1);
+        expect(component.effectiveStartTime()).toBe(2918);
+    });
+
+    it('the network back meanwhile starts it in sight only, and once', async () => {
+        const network = jest
+            .spyOn(navigator, 'onLine', 'get')
+            .mockReturnValue(false);
+        plays(2918);
+        cut();
+        expect(shown().panel).toBe(true);
+        appPaused();
+        // A film that was opening says so late: `phone.js` pauses it.
+        pressPlay();
+        network.mockReturnValue(true);
+        window.dispatchEvent(new Event('online'));
+        await after(60_000);
+        expect(component.reloadToken()).toBe(0);
+
+        appBack();
+        expect(component.reloadToken()).toBe(1);
+
+        // Lost again, and still away when he comes back.
+        network.mockReturnValue(false);
+        plays(2950);
+        cut();
+        expect(shown().panel).toBe(true);
+        appPaused();
+        appBack();
+        expect(component.reloadToken()).toBe(1);
+    });
+
+    it('« Compte plein » starts nothing behind it either, and goes on asking in sight', async () => {
+        view.place = 'full';
+        plays(5);
+        cut();
+        await after(1_000);
+        expect(component.accountFull()).toBe(true);
+        answersLate();
+        await after(30_000);
+        appPaused();
+        answer('free');
+        await after(0);
+        expect(component.reloadToken()).toBe(0);
+        expect(component.accountFull()).toBe(true);
+
+        appBack();
+        view.place = 'free';
+        await after(30_000);
+        expect(component.reloadToken()).toBe(1);
+    });
+
+    it('asleep and wanted on as he left, it moves once when he wants it again', async () => {
+        /** It plays: the `<video>` says so. */
+        const go = jest.fn(() => pressPlay());
+        plays(2918);
+        expect(view.wants(go)).toBe(false);
+        appPaused();
+        await after(600_000);
+        expect(ask).not.toHaveBeenCalled();
+
+        appBack();
+        expect(view.wants(go)).toBe(false);
+        await after(60_000);
+        expect(go).toHaveBeenCalledTimes(1);
+        expect(ask).toHaveBeenCalledTimes(1);
+        expect(component.reloadToken()).toBe(0);
+    });
+
+    it('is listened to no more once its player is gone', () => {
+        const forgets = jest.spyOn(window, 'removeEventListener');
+        view.fixture.destroy();
+        expect(forgets.mock.calls.map(([type]) => type)).toEqual(
+            expect.arrayContaining(['aurora:leave', 'aurora:app'])
+        );
     });
 });

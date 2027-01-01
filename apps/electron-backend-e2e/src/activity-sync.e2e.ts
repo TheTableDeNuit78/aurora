@@ -95,10 +95,10 @@ async function movie(
     if (!previousPath && !selectedTitles.has(key))
         selectedTitles.set(
             key,
-            (await cards.first().getAttribute('aria-label'))!
+            (await cards.first().locator('.title').textContent())!.trim()
         );
     const title = selectedTitles.get(key)!;
-    // A grid card's name is « title, rating… » (3fbe6d93a).
+    // A grid card's name is « title, Watched, rating… » (3fbe6d93a).
     const card = cards
         .and(page.getByRole('button', { name: titledName(title) }))
         .first();
@@ -277,7 +277,7 @@ for (const provider of ['xtream', 'stalker'] as const)
                 // « Hide watched » left with « Refine » (C170 a): the
                 // card stays, and its badge says the mark arrived.
                 await expect(
-                    catalogCard!.locator('app-watched-badge .watched-badge')
+                    catalogCard!.locator('[data-test-id="grid-card-seen"]')
                 ).toHaveCount(0);
             }
             await native.locator('[data-testid="vod-watched-toggle"]').click();
@@ -289,7 +289,7 @@ for (const provider of ['xtream', 'stalker'] as const)
             } else {
                 await expect(catalogCard!).toHaveCount(1);
                 await expect(
-                    catalogCard!.locator('app-watched-badge .watched-badge')
+                    catalogCard!.locator('[data-test-id="grid-card-seen"]')
                 ).toBeVisible({ timeout: 15000 });
             }
             await movie(page, 'Shared activity', path, provider);

@@ -5,6 +5,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { MockPipe } from 'ng-mocks';
 import type { PortalSeriesBadge } from '@iptvnator/portal/shared/util';
 import { setCardTitleTranslator } from '@iptvnator/shared/interfaces';
+import { PHONE_UPRIGHT_MEDIA } from '@iptvnator/ui/components';
 import { drawnIcon, iconDrawing } from '@iptvnator/ui/icons/testing';
 import {
     gridCardLabels,
@@ -517,6 +518,62 @@ describe('GridListComponent — the old Films cards (auroraCards)', () => {
             expect(
                 veil?.querySelector('.grid-card-play .mat-icon')
             ).not.toBeNull();
+        }
+    });
+
+    // 5-TEL-FILMS-DEFILER-IMAGE-50MS-F1: `grid-list-phone.scss` hid the veil,
+    // the star and the tags on a phone held upright, but every card a scroll
+    // brought still made them. Not made there; back once the phone is turned.
+    it('makes neither the veil, the star nor the tags on a phone held upright', () => {
+        let turned = () => undefined;
+        const media = {
+            matches: true,
+            addEventListener: (_type: string, listener: () => undefined) =>
+                (turned = listener),
+            removeEventListener: () => undefined,
+        };
+        Object.assign(window, {
+            matchMedia: (query: string) =>
+                query === PHONE_UPRIGHT_MEDIA
+                    ? media
+                    : { ...media, matches: false, addEventListener: () => 0 },
+        });
+        try {
+            fixture.destroy();
+            fixture = TestBed.createComponent(GridListComponent);
+            fixture.componentRef.setInput('favoriteIds', new Set(['1']));
+            fixture.componentRef.setInput('listedIds', new Set(['1']));
+            const [dune] = render(true);
+            fixture.componentRef.setInput('items', [
+                { ...items()[0], xtream_id: 1 },
+            ]);
+            fixture.detectChanges();
+            const card = dune.nativeElement as HTMLElement;
+            const hidden = [
+                '.grid-card-overlay',
+                '.grid-card-fav-zone',
+                '.grid-card-tags',
+            ];
+            const made = () => hidden.filter((it) => card.querySelector(it));
+            expect(card.isConnected).toBe(true);
+            expect(made()).toEqual([]);
+            // What the phone shows stays, and the card says the same words.
+            expect(text(dune, '.title')).toBe('Dune (2021) 4K HDR');
+            expect(text(dune, '.grid-card-language')).toBe('FR');
+            expect(text(dune, '.rating')).toContain('7.8');
+            expect(text(dune, '.grid-card-new')).toBe(
+                'WORKSPACE.DASHBOARD.NEW_TITLE_BADGE'
+            );
+            const name = card.getAttribute('aria-label');
+            expect(name).toContain('4K, HDR');
+
+            media.matches = false;
+            turned();
+            fixture.detectChanges();
+            expect(made()).toEqual(hidden);
+            expect(card.getAttribute('aria-label')).toBe(name);
+        } finally {
+            Reflect.deleteProperty(window, 'matchMedia');
         }
     });
 

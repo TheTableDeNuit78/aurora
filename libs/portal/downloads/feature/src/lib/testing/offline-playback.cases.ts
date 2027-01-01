@@ -84,6 +84,7 @@ export interface OfflinePlaybackState {
     readonly button: (testId: string) => HTMLButtonElement;
     readonly downloads: { readonly downloads: WritableSignal<DownloadItem[]> };
     readonly fixture: ComponentFixture<DownloadOfflineDetailComponent>;
+    readonly metadata: { readonly resolve: jest.Mock };
     readonly navigation: { readonly resolveProviderTarget: jest.Mock };
     readonly render: (items: DownloadItem[]) => Promise<void>;
     readonly router: { readonly navigate: jest.Mock };
@@ -256,6 +257,96 @@ export function registerOfflinePlaybackCases(
             expect(playDownload).toHaveBeenLastCalledWith('/downloads/17.mp4');
             expect(openDownloadHere).not.toHaveBeenCalled();
             expect(player()).toBeUndefined();
+        });
+
+        // 6.3: nothing is left in either « ⋯ » without a folder nor another player.
+        it('has no « ⋯ » on the phone, for a film nor for an episode', async () => {
+            const episode = download(17, {
+                contentType: 'episode',
+                seriesXtreamId: 77,
+                seasonNumber: 1,
+                episodeNumber: 1,
+            });
+            for (const [item, play] of [
+                [download(17), 'offline-play'],
+                [episode, 'episode-play-17'],
+            ] as const) {
+                const app = globalThis as { AuroraPhone?: unknown };
+                app.AuroraPhone = { tell: jest.fn(), downloads: {} };
+                try {
+                    await state().render([item]);
+                    expect(state().button(play)).toBeTruthy();
+                    const sheet: HTMLElement = state().fixture.nativeElement;
+                    expect(
+                        sheet.querySelector(
+                            '[data-testid*="overflow"], [data-test-id*="overflow"]'
+                        )
+                    ).toBeNull();
+                    state().fixture.destroy();
+                } finally {
+                    delete app.AuroraPhone;
+                }
+            }
+        });
+
+        // 6.5: the phone keeps a programme watched again, and has no other
+        // player for it. Its number is its channel's: a film may have it too.
+        it('plays a replay on the phone, on a sheet that asks nothing of a film', async () => {
+            const app = globalThis as { AuroraPhone?: unknown };
+            app.AuroraPhone = { tell: jest.fn(), downloads: {} };
+            try {
+                await open([
+                    download(17, {
+                        contentType: 'catchup',
+                        title: 'UK - the election (2026)',
+                        filePath: '17/UK - the election (2026).ts',
+                        catchup: {
+                            channelName: 'Channel One',
+                            startTimestamp: 1_800_000_000,
+                            stopTimestamp: 1_800_003_600,
+                        },
+                    }),
+                ]);
+                const sheet: HTMLElement = state().fixture.nativeElement;
+                expect(sheet.querySelector('h1')?.textContent).toContain(
+                    'UK - the election (2026)'
+                );
+                expect(
+                    sheet.querySelector('[data-test-id="offline-aired"]')
+                        ?.textContent
+                ).toMatch(
+                    /Channel One ·\s+Jan 15, 2027,\s+\d+:\d\d\s[AP]M\s*$/
+                );
+                expect(
+                    sheet.querySelector('[data-test-id="offline-file-size"]')
+                ).not.toBeNull();
+                expect(
+                    sheet.querySelector(
+                        '[data-testid="view-in-portal"], [data-test-id="view-in-portal"]'
+                    )
+                ).toBeNull();
+                expect(state().metadata.resolve).not.toHaveBeenCalled();
+
+                await press('offline-play');
+                expect(playDownload).not.toHaveBeenCalled();
+                expect(positions.getPlaybackPosition).not.toHaveBeenCalled();
+                expect(player()?.playback()).toEqual(
+                    expect.objectContaining({
+                        localFile: '17/UK - the election (2026).ts',
+                        title: 'UK - the election (2026)',
+                    })
+                );
+                expect(player()?.playback()?.contentInfo).toBeUndefined();
+                expect(player()?.playbackSessionKey()).toBe(
+                    createPlaybackSessionKey({
+                        kind: 'vod',
+                        sourceId: 'playlist-a',
+                        contentId: '1017@1800000000',
+                    })
+                );
+            } finally {
+                delete app.AuroraPhone;
+            }
         });
 
         it('goes on to the next episode by its number, never over one not on the disk', async () => {

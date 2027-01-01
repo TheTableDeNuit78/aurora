@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
+import { pictureForCase } from './case-picture.helpers';
 import { expect, test } from './fixtures';
 import { chainesQuiJouent } from './live-channels-playing.fixture';
 import { configureMockProviderBackend } from './provider-target-route';
@@ -16,7 +17,8 @@ import {
  * lecteur) ; ‹ la met en petit sur les chaînes, avec la pastille « Direct »
  * et sans −10 s ni +10 s (`mini-lecteur.html:151`) ; ✕ l'arrête. Le PC ne
  * change pas. Une chaîne tombée (3R-TEL-MINI-ERREUR-DEBORDE-F5) : le mini le
- * dit en une ligne, sa carte entière revient « en grand ».
+ * dit en une ligne, sa carte entière revient « en grand » ; la chaîne d'avant
+ * et celle d'après y restent, de chaque côté de « Réessayer » (4.25).
  *
  * Lancer : `pnpm nx run web-e2e:e2e -- --project=chromium aurora-telephone-direct-lecteur`
  * (avec `PLAYWRIGHT_BROWSERS_PATH=.outils/ms-playwright` sur ce PC).
@@ -45,6 +47,35 @@ async function boite(locator: Locator) {
     const b = await locator.boundingBox();
     if (!b) throw new Error('élément sans boîte');
     return b;
+}
+
+/**
+ * Relève, image par image, les lignes de la page « Catégories » vues à l'écran.
+ * À poser avant d'ouvrir l'app ; ce qui est rendu lit ce relevé et le vide.
+ */
+async function lignesVues(page: Page): Promise<() => Promise<number[]>> {
+    type Releve = { __lignesVues: number[] };
+    await page.addInitScript(() => {
+        const releve = window as unknown as Releve;
+        releve.__lignesVues = [];
+        const image = () => {
+            const ligne = document.querySelector(
+                'app-workspace-shell-context-sidebar .category-item'
+            );
+            if (ligne && getComputedStyle(ligne).visibility === 'visible') {
+                const { left, right } = ligne.getBoundingClientRect();
+                if (left < innerWidth && right > 0) {
+                    releve.__lignesVues.push(Math.round(left));
+                }
+            }
+            requestAnimationFrame(image);
+        };
+        requestAnimationFrame(image);
+    });
+    return () =>
+        page.evaluate(() =>
+            (window as unknown as Releve).__lignesVues.splice(0)
+        );
 }
 
 /** Le compte, l'app en français, les chaînes du Direct. */
@@ -111,6 +142,65 @@ async function changerDeChaine(
             .getByTestId(`player-controls-channel-${sens}`)
             .click({ timeout: 1_500 });
     }).toPass({ timeout: 15_000 });
+}
+
+/**
+ * Un vrai doigt qui glisse sur l'image, par ces points (fractions de sa
+ * largeur) ; `tenu` se vérifie le doigt encore posé, avant qu'il se ramène.
+ */
+async function glisser(
+    page: Page,
+    [depart, ...points]: readonly number[],
+    tenu?: () => Promise<void>,
+    ramene: readonly number[] = []
+): Promise<void> {
+    const b = await boite(lecteur(page).locator('video'));
+    const doigt = await page.context().newCDPSession(page);
+    const envoyer = (type: 'touchStart' | 'touchMove', x: number) =>
+        doigt.send('Input.dispatchTouchEvent', {
+            type,
+            touchPoints: [{ x: b.x + b.width * x, y: b.y + b.height * 0.3 }],
+        });
+    await envoyer('touchStart', depart);
+    for (const x of points) await envoyer('touchMove', x);
+    await tenu?.();
+    for (const x of ramene) await envoyer('touchMove', x);
+    await doigt.send('Input.dispatchTouchEvent', {
+        type: 'touchEnd',
+        touchPoints: [],
+    });
+    await doigt.detach();
+}
+
+/**
+ * Sur la carte d'une chaîne tombée : la chaîne d'avant, « Réessayer », celle
+ * d'après, sur une ligne, tout entières dans l'écran, à la taille d'un doigt.
+ */
+async function deChaqueCote(
+    carte: Locator,
+    ecran: { width: number; height: number }
+) {
+    const avant = await boite(carte.getByTestId('playback-channel-before'));
+    const apres = await boite(carte.getByTestId('playback-channel-after'));
+    const offre = await boite(
+        carte
+            .getByTestId('playback-retry')
+            .locator('.web-player-diagnostic__player-pill')
+    );
+    for (const bouton of [avant, apres]) {
+        expect(Math.round(bouton.width)).toBe(48);
+        expect(Math.round(bouton.height)).toBe(48);
+        expect(
+            Math.abs(
+                bouton.y + bouton.height / 2 - (offre.y + offre.height / 2)
+            )
+        ).toBeLessThan(2);
+    }
+    expect(avant.x).toBeGreaterThanOrEqual(0);
+    expect(avant.x + avant.width).toBeLessThanOrEqual(offre.x);
+    expect(offre.x + offre.width).toBeLessThanOrEqual(apres.x);
+    expect(apres.x + apres.width).toBeLessThanOrEqual(ecran.width);
+    expect(apres.y + apres.height).toBeLessThanOrEqual(ecran.height);
 }
 
 /** Les boutons du mini : montrés d'un toucher s'ils ne le sont pas. */
@@ -184,6 +274,133 @@ async function lEmissionEnCours(page: Page) {
     expect(entre).toBeLessThan(20);
 }
 
+/** La rangée du haut ramenée d'un toucher sur l'image, si elle s'est cachée. */
+async function rangeeDuHaut(page: Page): Promise<void> {
+    const haut = page.locator('.live-player-phone__top');
+    await expect(async () => {
+        const classes = (await haut.getAttribute('class')) ?? '';
+        if (classes.includes('live-player-phone__top--hidden')) {
+            const b = await boite(lecteur(page).locator('video'));
+            await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height * 0.3);
+        }
+        await expect(haut).not.toHaveClass(/__top--hidden/, {
+            timeout: 1_000,
+        });
+    }).toPass({ timeout: 15_000 });
+}
+
+/**
+ * 4.58 : le nom d'une émission touché ouvre sa fiche, celle du PC : le même
+ * nom, l'heure et le résumé ; fermée, la même chaîne joue encore, en grand.
+ */
+async function laFiche(
+    page: Page,
+    laquelle: 'now' | 'next',
+    image: string
+): Promise<void> {
+    const nom = page.locator(`[data-testid="live-player-phone-${laquelle}"]`);
+    const fiche = page.locator('.epg-programme-dialog-panel');
+    await page
+        .locator('video')
+        .evaluate((video) => video.setAttribute('data-avant-la-fiche', ''));
+    // `soft` jusqu'à l'image : le code d'avant y arrive aussi, puis tombe.
+    await expect
+        .soft(async () => {
+            await rangeeDuHaut(page);
+            await nom.tap({ timeout: 1_500 });
+            await expect(fiche).toBeVisible({ timeout: 1_500 });
+        })
+        .toPass({ timeout: 15_000 });
+    await expect.soft(fiche.locator('.epg-dialog__desc')).not.toBeEmpty();
+    if (!(await fiche.isVisible())) await rangeeDuHaut(page);
+    await pictureForCase(page, image);
+    await expect(fiche).toBeVisible();
+    // Attendu, pas lu une seule fois à l'ouverture de la fiche.
+    const ligneDuTitre = fiche.locator('.epg-dialog__title');
+    await expect(ligneDuTitre).toHaveText(/\S/);
+    const titre = (await ligneDuTitre.textContent())?.trim() ?? '';
+    await expect(nom).toContainText(titre);
+    await fiche.locator('.epg-dialog__close').tap();
+    await expect(fiche).toHaveCount(0);
+    await expect(lecteur(page)).not.toHaveClass(/live-player-phone--mini/);
+    await expect(page.locator('video')).toHaveCount(1);
+    await expect(page.locator('video[data-avant-la-fiche]')).toHaveCount(1);
+}
+
+/** 600 lettres : plus que la fiche n'en montre d'un coup. */
+const LONG_RESUME = Array(5)
+    .fill(
+        'Dans un village de montagne que la neige coupe du monde, trois voisins que tout oppose tiennent ensemble tout un hiver.'
+    )
+    .join(' ');
+
+/** Le guide du faux fournisseur, sa première émission au long résumé. */
+async function premierResumeLong(page: Page): Promise<void> {
+    await page.route('**/localhost:3000/xtream**', async (route) => {
+        const demandee = new URL(route.request().url());
+        if (demandee.searchParams.get('action') !== 'get_simple_data_table') {
+            return route.fallback();
+        }
+        const url = new URL(`${MOCK_SERVER}/xtream`);
+        demandee.searchParams.forEach((valeur, cle) => {
+            if (cle !== 'targetId') url.searchParams.set(cle, valeur);
+        });
+        const response = await route.fetch({ url: url.toString() });
+        const json = await response.json();
+        json.payload.epg_listings[0].description =
+            Buffer.from(LONG_RESUME).toString('base64');
+        await route.fulfill({ response, json });
+    });
+}
+
+/** Ce que l'app du téléphone reçoit de « Télécharger ». */
+interface Demande {
+    readonly contentType: string;
+    readonly title: string;
+    readonly url: string;
+    readonly otherUrls?: readonly string[];
+    readonly catchup: { startTimestamp: number; stopTimestamp: number };
+}
+
+/** L'app du téléphone autour de la page (`phone.js`) ; rend ses demandes. */
+async function dansLApp(page: Page): Promise<() => Promise<Demande[]>> {
+    await page.addInitScript(() => {
+        const demandes: unknown[] = [];
+        Object.assign(window, {
+            demandes,
+            AuroraPhone: {
+                tell: () => undefined,
+                player: true,
+                network: {
+                    state: 'internet',
+                    counted: false,
+                    abroad: false,
+                    saving: false,
+                    waits: false,
+                },
+                downloads: {
+                    downloadsGetList: async () => [],
+                    downloadsGetDefaultFolder: async () => 'phone',
+                    downloadsDiskSpace: async () => ({
+                        freeBytes: 6 * 1024 ** 3,
+                        ready: [],
+                    }),
+                    downloadsWatches: async () => undefined,
+                    onDownloadsUpdate: () => () => undefined,
+                    downloadsStart: async (demande: unknown) => {
+                        demandes.push(demande);
+                        return { success: true, id: 1 };
+                    },
+                },
+            },
+        });
+    });
+    return () =>
+        page.evaluate(
+            () => (window as unknown as { demandes: Demande[] }).demandes
+        );
+}
+
 /** Le lecteur couvre tout l'écran, barres comprises. */
 async function toutLEcran(
     page: Page,
@@ -212,7 +429,7 @@ test.beforeEach(async ({ page, request }) => {
     await request.post(
         `${MOCK_SERVER}/reset?username=${COMPTE.username}&password=${COMPTE.password}`
     );
-    await page.route('https://**', (route) => route.abort());
+    await page.route(/^https:\/\//, (route) => route.abort());
     await configureMockProviderBackend(page);
     await page.goto('/');
     await interceptXtreamRequests(page);
@@ -251,6 +468,7 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
                 path: testInfo.outputPath('direct-emission-en-cours.png'),
             });
             await lEmissionEnCours(page);
+            await laFiche(page, 'now', 'tel-direct-fiche-emission');
             // La page du PC n'est plus là : ni la colonne, ni le guide.
             await expect(
                 page.locator('app-live-stream-layout .sidebar')
@@ -337,10 +555,46 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
             const jouee = await nom.innerText();
             await changerDeChaine(page, 'after');
             await expect(nom).not.toHaveText(jouee);
+            const suivante = await nom.innerText();
             await toutLEcran(page, DEBOUT);
             await expect(page.locator('video')).toHaveCount(1);
             await changerDeChaine(page, 'before');
             await expect(nom).toHaveText(jouee);
+
+            // Le doigt glissé (4.25, C720 A) : avant de lâcher, le nom de la
+            // chaîne visée et son émission, ceux de sa tuile, sur une ligne ;
+            // ramené, il ne change rien.
+            const bulle = lecteur(page).locator('.player-controls__feedback');
+            const emission = tuiles(page)
+                .filter({ has: page.getByText(suivante, { exact: true }) })
+                .locator('.channel-tile-now-title');
+            const nommee = async () => {
+                // Tenue par le doigt : elle ne s'efface pas.
+                await expect(bulle).toHaveCSS('animation-name', 'none');
+                await pictureForCase(page, 'glisser-chaine-telephone');
+                await expect(bulle.locator('span')).toHaveText(suivante);
+                await expect(bulle.locator('small')).toHaveText(
+                    await emission.allTextContents()
+                );
+                const place = await boite(bulle);
+                expect(place.x).toBeGreaterThanOrEqual(0);
+                expect(place.x + place.width).toBeLessThanOrEqual(DEBOUT.width);
+                expect(place.height).toBeLessThan(50);
+                // Au-dessus de Lecture, jamais dessus
+                // (DEFAUT-TELEPHONE-NOM-CHAINE-SUR-LECTURE-F1).
+                const lecture = await boite(
+                    lecteur(page).locator('.player-controls__play')
+                );
+                expect(place.y + place.height).toBeLessThanOrEqual(lecture.y);
+            };
+            await glisser(page, [0.7, 0.5, 0.3], nommee, [0.5, 0.68]);
+            await expect(bulle).toHaveCount(0);
+            await expect(nom).toHaveText(jouee);
+            await glisser(page, [0.7, 0.5, 0.3]);
+            await expect(nom).toHaveText(suivante);
+            await glisser(page, [0.3, 0.5, 0.7]);
+            await expect(nom).toHaveText(jouee);
+            await expect(page.locator('video')).toHaveCount(1);
 
             // Couché : tout l'écran, ‹ et le nom sur une seule ligne. Couchées,
             // les chaînes disent « Tourne ton téléphone » : la chaîne s'est
@@ -360,19 +614,7 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
             ).toBeLessThan(4);
 
             // L'émission et « Ensuite » à la suite du nom, sur sa ligne (3.35).
-            const haut = page.locator('.live-player-phone__top');
-            await expect(async () => {
-                const classes = (await haut.getAttribute('class')) ?? '';
-                if (classes.includes('live-player-phone__top--hidden')) {
-                    await page.touchscreen.tap(
-                        COUCHE.width / 2,
-                        COUCHE.height * 0.3
-                    );
-                }
-                await expect(haut).not.toHaveClass(/__top--hidden/, {
-                    timeout: 1_000,
-                });
-            }).toPass({ timeout: 15_000 });
+            await rangeeDuHaut(page);
             const emissions = page.locator(
                 '[data-testid="live-player-phone-guide"]'
             );
@@ -382,6 +624,147 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
             await page.screenshot({
                 path: test.info().outputPath('direct-couche-emission.png'),
             });
+            await laFiche(page, 'next', 'tel-direct-fiche-suivante');
+
+            // En plein écran, les commandes montraient le nom seul : le nom,
+            // l'émission et « Ensuite » y sont, sur la ligne du cadenas, et la
+            // fiche s'ouvre au-dessus
+            // (DEFAUT-TELEPHONE-DIRECT-EMISSION-ABSENTE-COUCHE-F1).
+            await expect(async () => {
+                await rangeeDuHaut(page);
+                await lecteur(page)
+                    .getByRole('button', {
+                        name: 'Passer en plein écran',
+                        exact: true,
+                    })
+                    .tap({ timeout: 1_500 });
+            }).toPass({ timeout: 15_000 });
+            await expect
+                .poll(() => page.evaluate(() => !!document.fullscreenElement))
+                .toBe(true);
+            await rangeeDuHaut(page);
+            await pictureForCase(page, 'tel-direct-plein-ecran');
+            await laFiche(page, 'next', 'tel-direct-plein-ecran-fiche');
+            const enGrand = page.locator(':fullscreen');
+            const nomEnGrand = enGrand.locator('.live-player-phone__title');
+            await expect(nomEnGrand).toHaveText(jouee);
+            await expect(
+                enGrand.locator('.player-controls__title')
+            ).toBeHidden();
+            const [n1, e1, c1] = await Promise.all([
+                boite(nomEnGrand),
+                boite(enGrand.locator('.live-player-phone__guide')),
+                boite(enGrand.locator('[data-testid="live-player-lock"]')),
+            ]);
+            expect(n1.x).toBeGreaterThanOrEqual(0);
+            expect(e1.x).toBeGreaterThan(n1.x + n1.width);
+            expect(c1.x).toBeGreaterThanOrEqual(e1.x + e1.width);
+            const milieu = c1.y + c1.height / 2;
+            expect(Math.abs(n1.y + n1.height / 2 - milieu)).toBeLessThan(4);
+            expect(Math.abs(e1.y + e1.height / 2 - milieu)).toBeLessThan(4);
+        });
+
+        // 6.5 : aucune vue du guide au téléphone. La fiche de l'émission en
+        // cours y mène à celle d'avant : revue, ou téléchargée.
+        test('dans l’app, la fiche de l’émission en cours mène à celle d’avant, sans que rien bouge sous le doigt ; « Télécharger » la demande au téléphone', async ({
+            page,
+        }) => {
+            test.setTimeout(90_000);
+            await chainesQuiJouent(page);
+            await premierResumeLong(page);
+            const demandes = await dansLApp(page);
+            await leDirect(page);
+            await jouer(page, 0);
+            const nom = page.locator('[data-testid="live-player-phone-now"]');
+            const fiche = page.locator('.epg-programme-dialog-panel');
+            const titre = fiche.locator('.epg-dialog__title');
+            const rangee = fiche.locator('.epg-dialog__around');
+            const vers = (cote: 'before' | 'after') =>
+                fiche.locator(`[data-testid="programme-${cote}"]`);
+            const telecharger = fiche.locator(
+                '[data-testid="download-catchup"]'
+            );
+            await expect(async () => {
+                await rangeeDuHaut(page);
+                await nom.tap({ timeout: 1_500 });
+                await expect(fiche).toBeVisible({ timeout: 1_500 });
+            }).toPass({ timeout: 15_000 });
+            await expect(titre).toHaveText(/\S/);
+            const enCours = (await titre.innerText()).trim();
+            await pictureForCase(page, 'tel-emission-en-cours');
+            await expect(telecharger).toHaveCount(0);
+
+            const nomAvant = vers('before').locator('.epg-dialog__step-name');
+            await expect(nomAvant).toHaveText(/\S/);
+            const avant = (await nomAvant.innerText()).trim();
+            // « trial » attend que la fiche ait fini de s'ouvrir.
+            await vers('before').tap({ trial: true });
+            const place = await boite(rangee);
+            await vers('before').tap();
+            await expect(titre).toHaveText(avant);
+            await expect(vers('after')).toContainText(enCours);
+            await expect(telecharger).toBeVisible();
+            await pictureForCase(page, 'tel-emission-avant');
+            await expect.poll(() => boite(rangee)).toEqual(place);
+
+            // Un long résumé défile seul : les boutons ne bougent pas non plus.
+            const resume = fiche.locator('.epg-dialog__desc');
+            const revoir = fiche.locator('.epg-dialog__btn--primary');
+            const places = [await boite(telecharger), await boite(revoir)];
+            // Un résumé court ne laisse pas de vide au-dessus des boutons.
+            const finDuTexte = await resume.evaluate((p) => {
+                const texte = document.createRange();
+                texte.selectNodeContents(p);
+                return texte.getBoundingClientRect().bottom;
+            });
+            expect(places[0].y - finDuTexte).toBeLessThan(40);
+            await vers('before').tap();
+            await expect(resume).toHaveText(LONG_RESUME);
+            await pictureForCase(page, 'tel-emission-long-resume');
+            await expect(telecharger).toBeInViewport({ ratio: 1 });
+            await expect(revoir).toBeInViewport({ ratio: 1 });
+            expect([await boite(telecharger), await boite(revoir)]).toEqual(
+                places
+            );
+            await expect.poll(() => boite(rangee)).toEqual(place);
+            await resume.evaluate((p) => p.scrollBy(0, p.scrollHeight));
+            await expect
+                .poll(() => resume.evaluate((p) => p.scrollTop))
+                .toBeGreaterThan(0);
+            await vers('after').tap();
+            await expect(titre).toHaveText(avant);
+
+            // Couchée, la rangée reste tout entière à l'écran.
+            await page.setViewportSize(COUCHE);
+            await expect(rangee).toBeInViewport({ ratio: 1 });
+            await pictureForCase(page, 'tel-emission-avant-couche');
+            await page.setViewportSize(DEBOUT);
+
+            await telecharger.tap();
+            await expect(fiche).toHaveCount(0);
+            await expect.poll(demandes).toHaveLength(1);
+            const [demande] = await demandes();
+            expect(demande).toMatchObject({
+                contentType: 'catchup',
+                title: avant,
+            });
+            const { startTimestamp, stopTimestamp } = demande.catchup;
+            expect(stopTimestamp - startTimestamp).toBe(30 * 60);
+            expect(stopTimestamp * 1000).toBeLessThanOrEqual(Date.now());
+            expect(Date.now() - stopTimestamp * 1000).toBeLessThan(31 * 60_000);
+            // Le téléphone les essaie l'une après l'autre, la place libre.
+            const adresses = [demande.url, ...(demande.otherUrls ?? [])];
+            expect(new Set(adresses).size).toBe(3);
+            for (const adresse of adresses) {
+                expect(adresse.startsWith(MOCK_SERVER)).toBe(true);
+            }
+            // La chaîne joue encore, en grand.
+            await expect(lecteur(page)).not.toHaveClass(
+                /live-player-phone--mini/
+            );
+            await expect(
+                page.locator('video[data-marque="chaine-0"]')
+            ).toHaveCount(1);
         });
 
         // DEFAUT-LISTE-CHAINES-PERDUE-AU-RETOUR (24 déc. 2026) : les chaînes
@@ -391,8 +774,54 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
         }, testInfo) => {
             test.setTimeout(90_000);
             await chainesQuiJouent(page);
+            const vues = await lignesVues(page);
             await leDirect(page, LONGUE);
-            await page.getByTestId('context-drawer-toggle').tap();
+            // La page Catégories de la maquette (`categories-tel.png`), que
+            // le Direct seul ouvre encore : Films et Séries ouvrent leur boîte
+            // (aurora-telephone-films.e2e.ts, d'où viennent ces lignes). Toute
+            // la largeur, du haut à la barre du bas, sans ✕ ni voile ; ‹ la
+            // ferme (le Retour d'Android : phone-back-closes.spec.ts).
+            const tiroir = page.getByTestId('context-drawer-toggle');
+            const colonne = page.locator('app-workspace-shell-context-sidebar');
+            const dessous = page.locator('main.workspace-content');
+            // Fermée, elle attend hors de l'écran, ses lignes déjà dessinées
+            // et hors d'atteinte (5-TEL-DIRECT-CATEGORIES-141MS-F1).
+            await expect(colonne).toHaveAttribute('inert', '');
+            await expect(colonne.locator('.category-item').first()).toHaveCSS(
+                'visibility',
+                'visible'
+            );
+            // read once: lire vide le relevé, relire cacherait une ligne vue.
+            expect(await vues(), 'en arrivant, rien ne traverse').toEqual([]);
+            expect((await boite(colonne)).x).toBeGreaterThanOrEqual(
+                page.viewportSize()?.width ?? 0
+            );
+            await tiroir.tap();
+            await expect(colonne).toHaveClass(/drawer-open/);
+            // Ouverte : elle seule à portée, le focus entré dedans.
+            await expect(colonne).not.toHaveAttribute('inert');
+            await expect(dessous).toHaveAttribute('inert', '');
+            await expect(colonne.locator(':focus')).toHaveCount(1);
+            await expect
+                .poll(async () => (await colonne.boundingBox())?.x)
+                .toBe(0);
+            const cadre = await boite(colonne);
+            expect(cadre.width).toBe(page.viewportSize()?.width);
+            expect(cadre.y).toBe(0);
+            expect(cadre.y + cadre.height).toBeLessThanOrEqual(
+                (await boite(page.locator('nav.bottom-bar'))).y + 1
+            );
+            await expect(page.getByTestId('context-drawer-close')).toBeHidden();
+            await expect(
+                page.getByTestId('context-drawer-backdrop')
+            ).toHaveCount(0);
+            await page.getByTestId('context-category-page-back').tap();
+            await expect(colonne).not.toHaveClass(/drawer-open/);
+            await expect(dessous).not.toHaveAttribute('inert');
+            await expect(colonne).toHaveAttribute('inert', '');
+            await expect(tiroir).toBeFocused();
+
+            await tiroir.tap();
             const categorie = page
                 .locator('.context-panel .category-item')
                 .last();
@@ -422,6 +851,7 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
                 await page.getByTestId(onglet).tap();
                 await expect(page).toHaveURL(adresse);
                 await expect(chaines).toHaveCount(0);
+                await vues();
                 await (await boutonDuMini(page, 'mini-expand')).click();
                 await toutLEcran(page, DEBOUT);
                 await expect(
@@ -430,6 +860,8 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
                 await reduire(page);
                 await expect(mini(page)).toBeVisible();
                 await expect(tuiles(page).first()).toBeAttached();
+                // read once: lire vide le relevé, relire cacherait une ligne.
+                expect(await vues(), par).toEqual([]);
                 await page.screenshot({
                     path: testInfo.outputPath(`chaines-retour-${par}.png`),
                 });
@@ -441,12 +873,43 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
         test('une chaîne tombée : le mini le dit en une ligne, sans pause, jusqu’au plus petit ; en grand, la carte entière', async ({
             page,
         }, testInfo) => {
+            test.setTimeout(150_000);
             await leDirect(page);
             await jouer(page, 0);
             // Le faux serveur renvoie la chaîne vers une adresse que l'essai
             // coupe : la carte d'erreur, en grand.
             const carte = page.getByTestId('playback-diagnostic-banner');
             await expect(carte).toBeVisible({ timeout: 30_000 });
+
+            // La chaîne d'avant et celle d'après restent sous le doigt, sans
+            // repasser par les chaînes (4.25). Les deux images d'abord : le
+            // code d'avant y arrive aussi, puis tombe.
+            const tenues = [
+                [COUCHE, 'tel-chaine-tombee-couche'],
+                [DEBOUT, 'tel-chaine-tombee'],
+            ] as const;
+            for (const [ecran, image] of tenues) {
+                await page.setViewportSize(ecran);
+                await toutLEcran(page, ecran);
+                await pictureForCase(page, image);
+            }
+            const dAvant = carte.getByTestId('playback-channel-before');
+            await expect(dAvant).toBeVisible();
+            for (const [ecran] of tenues) {
+                await page.setViewportSize(ecran);
+                await toutLEcran(page, ecran);
+                await deChaqueCote(carte, ecran);
+            }
+            const nom = page.locator('.live-player-phone__title');
+            const tombee = await nom.innerText();
+            await carte.getByTestId('playback-channel-after').tap();
+            await expect(nom).not.toHaveText(tombee);
+            // Tombée elle aussi : il continue depuis sa carte.
+            await expect(carte).toBeVisible({ timeout: 30_000 });
+            await dAvant.tap();
+            await expect(nom).toHaveText(tombee);
+            await expect(carte).toBeVisible({ timeout: 30_000 });
+
             await retour(page).click();
             await expect(mini(page)).toBeVisible();
 

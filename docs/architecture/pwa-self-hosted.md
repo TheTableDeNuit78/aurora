@@ -541,7 +541,7 @@ failure or profile change.
 
 Renderer code that needs to branch by runtime should use
 `RuntimeCapabilitiesService` from `@iptvnator/services` instead of adding new
-direct `window.electron` or `DataService.getAppEnvironment()` checks. Keep
+direct `window.electron` checks. Keep
 feature decisions expressed as capabilities such as `supportsEpg`,
 `supportsSqlite`, `supportsXtreamSqliteDataSource` or
 `supportsDownloads` so PWA and Electron behavior stays auditable

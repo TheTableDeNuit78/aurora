@@ -43,16 +43,17 @@ export abstract class DataService {
         void _userAgent;
         return Promise.resolve(null);
     }
+    /**
+     * Says the failure of an Xtream request sent quietly (`suppressErrorLog`)
+     * as the request itself would have: nobody waited for it then, a sheet
+     * does now (DEFAUT-FICHE-D-AVANCE-MESSAGE-ERREUR-F3). `failure`: the error
+     * that request threw, its message, status and code.
+     */
+    abstract sayXtreamFailure(failure: unknown): Promise<void>;
     abstract sendIpcEvent<T = unknown>(
         type: string,
         payload?: unknown,
         /** Renderer-local cancellation; never part of a serialized IPC payload. */
         signal?: AbortSignal
     ): T | Promise<T>;
-    abstract removeAllListeners(type: string): void;
-    abstract listenOn(
-        command: string,
-        callback: (...args: unknown[]) => void
-    ): void;
-    abstract getAppEnvironment(): string;
 }

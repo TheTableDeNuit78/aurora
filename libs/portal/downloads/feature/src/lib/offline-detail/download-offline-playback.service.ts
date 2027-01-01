@@ -227,7 +227,8 @@ function follows(
  * The player keeps what he chose (the sound, the subtitles, the speed, the
  * format) under it: the key of the title's sheet on its account, so a choice
  * made on either serves both, and the next episode. The file's address would
- * lose it: each file has its own, another at each launch.
+ * lose it: each file has its own, another at each launch. A replay has the
+ * number of its channel, which a film of the account may have too.
  */
 function sessionKeyOf(item: OfflineDetailItem): string {
     const own = { contentId: item.xtreamId, sourceId: item.playlistId };
@@ -240,7 +241,13 @@ function sessionKeyOf(item: OfflineDetailItem): string {
                   seasonNumber: item.seasonNumber,
                   seriesId: item.seriesXtreamId,
               }
-            : { ...own, kind: 'vod' }
+            : {
+                  ...own,
+                  kind: 'vod',
+                  contentId: item.catchup
+                      ? `${item.xtreamId}@${item.catchup.startTimestamp}`
+                      : item.xtreamId,
+              }
     );
 }
 

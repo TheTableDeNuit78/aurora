@@ -2,7 +2,6 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
-import { SettingsStore } from '@iptvnator/services';
 import { TrailerDialogService } from '@iptvnator/ui/components';
 import { VodDetailsHeroPresenter } from './vod-details-hero.presenter';
 import { provideSheetCountriesNotRead } from '../xtream-sheet-countries.testing';
@@ -56,7 +55,6 @@ function setUp(details: unknown | undefined) {
                 provide: XtreamStore,
                 useValue: { currentPlaylist: signal({ name: 'Portal' }) },
             },
-            { provide: SettingsStore, useValue: {} },
             { provide: TrailerDialogService, useValue: { open: jest.fn() } },
         ],
     });

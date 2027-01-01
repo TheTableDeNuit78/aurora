@@ -44,6 +44,11 @@ export interface StartWanted {
     readonly still: () => boolean;
     /** Aborted when the caller drops the start. */
     readonly dropped?: AbortSignal;
+    /**
+     * Nobody asked for this start (another copy that follows a failure): it
+     * takes a free place, and opens no sheet when there is none.
+     */
+    readonly unasked?: boolean;
 }
 
 /**
@@ -195,6 +200,21 @@ export class AccountFullCheckService {
     }
 
     /**
+     * 5-ACCUEIL-LIRE-UN-FILM-DE-LA-VITRINE-129MS-F4: the film of a button
+     * going down. `true`: the account read ahead has a free place, taken
+     * there and then — that read lets no other start go. It asks and waits
+     * for nothing: `false` leaves the click to {@link beforeStart}.
+     */
+    takesKnownPlace(playlist: AccountFullPlaylist, streamUrl: string): boolean {
+        const account = { ...playlist, _id: playlist.id };
+        return (
+            isXtreamAccountStreamUrl(streamUrl, account) &&
+            !this.holds(account) &&
+            this.startsOnKnown(account)
+        );
+    }
+
+    /**
      * A player of this app reads from this account now: a new title takes its
      * place, so a zap never waits for the provider (Direct asks this first,
      * synchronously). Not one whose film the provider cut: its place went to
@@ -247,6 +267,25 @@ export class AccountFullCheckService {
     }
 
     /**
+     * 4.29: the provider refused a title: what its account says, read once
+     * more, which takes no place. `full`: somebody else fills it — what is
+     * his taken out, the film that just failed included: its player is still
+     * open. Never {@link read}, made for before a start: it would note him as
+     * somebody else for the evening. His PC is asked only when it looks full.
+     */
+    async afterRefusal(playlist: AccountFullPlaylist) {
+        const account = { ...playlist, _id: playlist.id };
+        const userInfo = await readAccountUserInfo(this.api, account);
+        const full = () =>
+            xtreamConnectionState(userInfo, {
+                ...NOTHING_HELD,
+                recentlyReleased: this.others.his(account).length,
+            })?.full === true;
+        if (full()) await this.anywhere.refreshElsewhereStops();
+        return { userInfo, full: full() };
+    }
+
+    /**
      * The account read once: the sheet when someone else holds the place, or
      * the start. A read that does not answer starts, as before. A start its
      * caller dropped (`wanted`) ends there: no sheet on the page he went to,
@@ -275,6 +314,7 @@ export class AccountFullCheckService {
             ({ sheet, others } = this.weigh(account, userInfo));
         }
         if (!sheet) return this.goes(account, userInfo, others);
+        if (wanted?.unasked) return false;
         const ref = this.dialog.open(
             AccountFullSheetComponent,
             accountFullDialogConfig(sheet)

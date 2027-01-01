@@ -21,11 +21,11 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule } from '@ngx-translate/core';
 import {
+    leastTitleSeconds,
     PlaybackPositionData,
     PlayerContentInfo,
     ResolvedPortalPlayback,
     type VodSourceDescriptor,
-    type VodSourceMatchKind,
 } from '@iptvnator/shared/interfaces';
 import type { PlaybackDiagnosticCode } from '@iptvnator/playback/util';
 import { SettingsStore } from '@iptvnator/services';
@@ -263,7 +263,7 @@ export class PortalInlinePlayerComponent {
                 seriesTitle: this.seriesTitle(),
                 seriesProviderName: this.seriesProviderName(),
                 metadata,
-                episodeOverview: this.playingEpisodeOverview(),
+                episodeOverview: this.episodePanel.playingOverview(),
                 overview: this.overview(),
                 year: this.year(),
             }),
@@ -316,7 +316,9 @@ export class PortalInlinePlayerComponent {
             return null;
         }
         const navigation = this.seriesNavigation();
+        const playingTitleSeconds = leastTitleSeconds(this.playback());
         return {
+            ...(playingTitleSeconds > 0 ? { playingTitleSeconds } : {}),
             label: next.label,
             title: next.name,
             thumbnailUrl: next.thumbnailUrl,
@@ -343,20 +345,6 @@ export class PortalInlinePlayerComponent {
         seriesProviderName: this.seriesProviderName,
         fallbackTitle: this.title,
     });
-    /** The playing episode's summary; a string, so a moving position
-     * does not rebuild the title. A loop, not `flatMap`: the web app
-     * compiles against es2018. */
-    private readonly playingEpisodeOverview = computed(() => {
-        for (const season of this.episodePanel.seasons()) {
-            const playing = season.episodes.find(
-                (episode) => episode.isPlaying
-            );
-            if (playing) {
-                return playing.overview ?? '';
-            }
-        }
-        return '';
-    });
 
     /** The now-playing bar's Close button: back to browse, no navigation.
      * Leaving the page is the detail shell's sticky Back, not this bar's. */
@@ -373,12 +361,12 @@ export class PortalInlinePlayerComponent {
     readonly alternativeSources = input<VodSourceDescriptor[]>([]);
     /** C425 B: the provider sends nothing for it — the error screen says so. */
     readonly providerSilent = input(false);
+    /** Another copy would follow a film that sends nothing. */
+    readonly anotherVersion = input<(() => boolean) | null>(null);
     /** Every source incl. the playing one — powers the in-player picker. */
     readonly allSources = input<VodSourceDescriptor[]>([]);
     /** Formatted resume timecode shown in the picker header. */
     readonly sourcesResumeLabel = input<string | null>(null);
-    /** How the sources were matched — the picker states it, so it must be true. */
-    readonly sourcesMatchKind = input<VodSourceMatchKind>('title-year');
     /**
      * Auto-failover is one persisted setting, and this picker is the same
      * picker as the detail page's. Without these two the in-player copy would
@@ -394,6 +382,8 @@ export class PortalInlinePlayerComponent {
     readonly alternativeSourceRequested = output<string>();
     /** Relayed playback failure, so hosts can offer/auto-pick a source. */
     readonly playbackFailed = output<PlaybackDiagnosticCode>();
+    /** {@link WebPlayerViewComponent.filmCut}. */
+    readonly filmCut = output<void>();
     /**
      * Relayed first picture (3R-EPISODE-ROND-DEMARRAGE-F4): the playback
      * whose time first moved, so a host ends the start it shows on its own

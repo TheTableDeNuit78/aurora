@@ -50,6 +50,21 @@ describe('archive download feedback', () => {
             undefined,
             { duration: 5000 }
         );
+
+        // The phone asks each address it may be at by itself (6.5).
+        const app = globalThis as { AuroraPhone?: unknown };
+        app.AuroraPhone = { tell: jest.fn(), downloads: {} };
+        await service.start(input, async () => [
+            'https://host/archive.ts',
+            'https://host/archive.php?id=1',
+        ]);
+        delete app.AuroraPhone;
+        expect(startDownload).toHaveBeenLastCalledWith({
+            ...input,
+            url: 'https://host/archive.ts',
+            otherUrls: ['https://host/archive.php?id=1'],
+            contentType: 'catchup',
+        });
     });
     it('does not offer browser downloads or enqueue HLS', async () => {
         await service.start(input, async () => 'https://host/archive.m3u8');

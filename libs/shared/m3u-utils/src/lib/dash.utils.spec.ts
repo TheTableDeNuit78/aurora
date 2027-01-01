@@ -1,4 +1,4 @@
-import { isDashChannel, isDashStreamUrl } from './dash.utils';
+import { isDashStreamUrl } from './dash.utils';
 
 describe('dash.utils', () => {
     it.each([
@@ -21,16 +21,5 @@ describe('dash.utils', () => {
         undefined,
     ])('does not flag %s as DASH', (url) => {
         expect(isDashStreamUrl(url as string | undefined)).toBe(false);
-    });
-
-    it('detects DASH channels by their stream URL', () => {
-        expect(
-            isDashChannel({ url: 'https://example.com/enc.mpd' })
-        ).toBe(true);
-        expect(
-            isDashChannel({ url: 'https://example.com/live.m3u8' })
-        ).toBe(false);
-        expect(isDashChannel(null)).toBe(false);
-        expect(isDashChannel(undefined)).toBe(false);
     });
 });

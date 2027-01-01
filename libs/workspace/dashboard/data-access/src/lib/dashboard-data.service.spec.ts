@@ -373,7 +373,6 @@ describe('DashboardDataService', () => {
         activity.setLeaving('xtream-1', true);
         expect(ids()).toEqual(['m3u-1']);
         expect(service.hasXtreamPlaylists()).toBe(false);
-        expect(service.stats().total).toBe(1);
 
         // The last one: the home page is empty at once.
         activity.setLeaving('m3u-1', true);

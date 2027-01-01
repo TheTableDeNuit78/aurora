@@ -84,6 +84,7 @@ export const XtreamStore = signalStore(
             setLoading: (loading: boolean) =>
                 store.setIsLoadingDetails(loading),
             clear: () => store.setSelectedItem(null),
+            sayAhead: (error: unknown) => xtreamApiService.sayFailure(error),
             warn: (message: string, error: unknown) =>
                 logger.warn(message, error),
             fail: (error: unknown) => {
@@ -150,24 +151,6 @@ export const XtreamStore = signalStore(
 
                 if (preserveCancelledBlock) {
                     store.setContentInitBlockReason('cancelled');
-                }
-            },
-
-            /**
-             * Initialize the store for a playlist
-             */
-            async initialize(): Promise<void> {
-                await Promise.all([
-                    store.fetchPlaylist(),
-                    store.prepareRecentActions(),
-                ]);
-                await store.checkPortalStatus();
-                await store.initializeContent();
-                const playlist = store.currentPlaylist();
-                if (playlist) {
-                    void store.loadAllPositions(playlist.id).catch((error) => {
-                        logger.warn('Failed to load playback positions', error);
-                    });
                 }
             },
 

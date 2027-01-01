@@ -4,7 +4,6 @@ import {
     computed,
     effect,
     inject,
-    signal,
     untracked,
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
@@ -19,9 +18,11 @@ import {
 } from '@iptvnator/shared/interfaces';
 import {
     DownloadsService,
+    FailedUntilBack,
     injectByteSizeText,
     keptImage,
     SettingsStore,
+    downloadsOnPhone,
 } from '@iptvnator/services';
 import { provideWorkspaceSheetPrefetch } from '@iptvnator/portal/xtream/data-access';
 import {
@@ -76,7 +77,7 @@ import {
 import { DownloadOfflineProviderCoordinatorService } from './download-offline-provider-coordinator.service';
 import { createDownloadOfflineRouteContext } from './download-offline-route-context';
 import { DownloadOfflineSeasonSelectionService } from './download-offline-season-selection.service';
-import { injectOfflineHeading } from './offline-heading';
+import { injectOfflineHeading, injectReplayAiring } from './offline-heading';
 import { injectOfflineQuality } from './offline-quality';
 
 @Component({
@@ -273,12 +274,7 @@ export class DownloadOfflineDetailComponent {
         this.detail,
         this.resolvedMetadata
     );
-    readonly movieFileSize = computed(() => {
-        const detail = this.detail();
-        return detail?.kind === 'movie'
-            ? this.formatItemBytes(detail.item)
-            : undefined;
-    });
+    readonly aired = injectReplayAiring(this.detail);
     readonly movieMenu = computed(() => {
         const detail = this.detail();
         return detail?.kind === 'movie'
@@ -292,6 +288,8 @@ export class DownloadOfflineDetailComponent {
         offlineRatingLabel(this.metadata()?.rating)
     );
     readonly playsInApp = playsInApp;
+    /** No folder, no other player, no recycle bin there. */
+    protected readonly onPhone = downloadsOnPhone();
     readonly seasonTestId = offlineSeasonTestId;
     readonly episodeCoordinate = offlineEpisodeCoordinate;
     readonly episodeName = offlineEpisodeName;
@@ -300,7 +298,7 @@ export class DownloadOfflineDetailComponent {
     readonly positiveFinite = offlinePositiveFinite;
     readonly scrollToCast = scrollToCastCrewRow;
     /** Images that failed to load (no Internet): the next one is tried. */
-    private readonly failedStills = signal<ReadonlySet<string>>(new Set());
+    private readonly failedStills = new FailedUntilBack();
 
     constructor() {
         void this.downloadsService.loadDownloads();
@@ -366,7 +364,7 @@ export class DownloadOfflineDetailComponent {
 
     /** The episode's image, else the series' poster, else none: its number. */
     episodeStill(episode: DownloadOfflineEpisode): string | null {
-        const failed = this.failedStills();
+        const failed = this.failedStills.now();
         const still = episode.episodeMetadata?.stillUrl?.trim();
         return (
             [this.keptOr(still), still, this.posterUrl()].find(
@@ -381,7 +379,7 @@ export class DownloadOfflineDetailComponent {
     }
 
     onStillError(url: string): void {
-        this.failedStills.update((failed) => new Set(failed).add(url));
+        this.failedStills.add(url);
     }
 
     isPending(item: OfflineDetailItem): boolean {

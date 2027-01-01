@@ -26,6 +26,7 @@ import {
     PlaylistDropOverlayComponent,
     PlaylistDropZoneDirective,
 } from '../playlist-drop-overlay';
+import { categoryPageAhead } from './category-page-ahead';
 import { keptCatalogColumnWidth } from './components/workspace-shell-context-sidebar/catalog-column';
 import { WorkspaceShellContextSidebarComponent } from './components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component';
 import { WorkspaceShellHeaderComponent } from './components/workspace-shell-header/workspace-shell-header.component';
@@ -42,7 +43,9 @@ import { markScrollingBoxes } from './services/helpers/scrolling-boxes';
 import { WorkspaceShellFacade } from './services/workspace-shell.facade';
 import { WorkspaceShellXtreamImportService } from './services/workspace-shell-xtream-import.service';
 import { WorkspaceShellHeaderService } from './services/workspace-shell-header.service';
+import { loadColumnLines } from '../workspace-context-panel/context-column-lines';
 import {
+    afterPhoneRests,
     warmBarPages,
     warmPlayerChunk,
     warmPlayerPicture,
@@ -170,6 +173,8 @@ export class WorkspaceShellComponent {
     );
     /** Direct (T12 D3): the page never scrolls, the column never rises. */
     readonly catalogFixedLead = this.catalogLayout.fixedLead.asReadonly();
+    /** Direct's categories on a phone, drawn before they slide in. */
+    readonly categoryPageAhead = categoryPageAhead(this.catalogShowcase);
     /**
      * Something passes under the bar on a catalogue page: not on Direct,
      * whose page never scrolls (its grid and column scroll in their own
@@ -251,7 +256,7 @@ export class WorkspaceShellComponent {
         // The web players are not on the first route: load them once it has
         // rendered, so the first list or portal opens without waiting for them.
         const router = inject(Router);
-        warmPlayerChunk(router);
+        warmPlayerChunk(router, undefined, afterPhoneRests);
         // The sheets' « ★ » the same way: the first sheet's first layout no
         // longer waits for its system font (H26 4-6).
         warmSheetSymbols(router, inject(DOCUMENT));
@@ -264,7 +269,8 @@ export class WorkspaceShellComponent {
         warmPosterPaint(
             router,
             inject(DOCUMENT),
-            inject(STARTUP_INTRO_FINISHED, { optional: true })
+            inject(STARTUP_INTRO_FINISHED, { optional: true }),
+            inject(NgZone)
         );
 
         // A route swap lands in one task (workspace-route-swap.e2e.ts): the
@@ -304,6 +310,8 @@ export class WorkspaceShellComponent {
         if (showcase) {
             warmPlayerChunk(router, showcase);
         }
+        // The lines of its column too: there from the list's first image.
+        warmPlayerChunk(router, loadColumnLines);
         warmBarPages(router, inject(Injector));
 
         // The pages scroll in this shell's scroller, which stays from one page

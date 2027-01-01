@@ -308,10 +308,17 @@ test.describe('Electron Catalog Sorting', () => {
             // C170 a (Hugo, 28 Nov 2026 at 21:44): « Masquer les films vus »
             // left with Affiner. Stalker sorts nothing locally and has no
             // watch status: its header has no list, and nothing to refine.
-            await expect(page.locator('.category-title').first()).toBeVisible();
+            // The page is ours since #3306, without a showcase nor the two
+            // buttons that never serve a portal.
+            await expect(page.locator('h1.catalog-page-title')).toBeVisible();
+            await expect(
+                page.locator('[data-test-id="catalog-view-toggle"]')
+            ).toBeVisible();
             for (const gone of [
                 '.refine-action',
-                '[data-test-id="catalog-header-controls"]',
+                'lib-catalog-hero',
+                '[data-test-id="catalog-refresh"]',
+                '[data-test-id="catalog-manage-categories"]',
                 '[data-test-id="catalog-sort-select"]',
                 '[data-test-id="catalog-watch-select"]',
                 '[data-test-id="catalog-hide-watched"]',
@@ -871,7 +878,15 @@ async function firstVisibleGridTitle(page: Page): Promise<string> {
         .locator('.category-content-layout mat-card .title')
         .first();
     await expect(title).toBeVisible({ timeout: 20000 });
-    return (await title.innerText()).trim();
+    // Its box may be there before its words: read once, they were empty one
+    // night, and the test searched for nothing.
+    let words = '';
+    await expect
+        .poll(async () => (words = (await title.innerText()).trim()), {
+            timeout: 20000,
+        })
+        .not.toBe('');
+    return words;
 }
 
 async function goBackFromDetail(page: Page): Promise<void> {

@@ -94,7 +94,7 @@ describe('StalkerSeriesViewComponent, the old sheet', () => {
     // pas »): the title star left the head for « ☆ Favoris » in the row.
     it('puts « Favoris » in the row under the seasons, not under the title', () => {
         expect(
-            host().querySelector('.details__title-after app-favorites-button')
+            host().querySelector('app-content-hero app-favorites-button')
         ).toBeNull();
         expect(
             host().querySelector(
@@ -111,7 +111,7 @@ describe('StalkerSeriesViewComponent, the old sheet', () => {
         );
     });
 
-    it('lines its buttons up under the seasons, none in the head', () => {
+    it('lines its buttons up under the seasons, none in the head', async () => {
         expect(
             host().querySelector('app-content-hero app-detail-action-button')
         ).toBeNull();
@@ -126,6 +126,24 @@ describe('StalkerSeriesViewComponent, the old sheet', () => {
         );
         // « ▶ Lire S01E01 », on one line.
         expect(play?.querySelector('.play-btn__meta')).toBeNull();
+
+        // 3.57: a series without a trailer keeps the button, YouTube looks
+        // for it.
+        selectedItem.update(
+            (item) =>
+                ({
+                    ...item,
+                    info: {
+                        ...(item as unknown as { info: object }).info,
+                        tmdb_trailer: '',
+                    },
+                }) as never
+        );
+        await stabilize();
+        expect(fixture.componentInstance.heroPresenter.trailerEmbedUrl()).toBe(
+            null
+        );
+        expect(row()).toContain('series-trailer');
     });
 
     it('drops its buttons while an episode plays inline', async () => {

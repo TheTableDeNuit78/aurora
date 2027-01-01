@@ -136,6 +136,25 @@ export function newEpisodesText(
     };
 }
 
+/** Android's, at night (6.2): as `nightArrivalNotice`. */
+export function nightEpisodesNotice(
+    translate: Say,
+    series: readonly FollowedSeries[]
+): WaitedArrivalNotice {
+    const { title } = newEpisodesText(translate, series).notice;
+    const { arrived } = series[0];
+    const body =
+        series.length > 1 || !arrived
+            ? names(series)
+            : String(
+                  translate.instant(`${NEW_EPISODES_KEYS}.NIGHT_BODY`, {
+                      season: arrived.season,
+                      number: arrived.number,
+                  })
+              );
+    return { title, body };
+}
+
 export interface NewEpisodesDeps extends ArrivalToastDeps {
     readonly router: Pick<Router, 'navigate' | 'navigateByUrl'>;
     readonly followed: Pick<NewEpisodesService, 'unsaid' | 'markSaid'>;

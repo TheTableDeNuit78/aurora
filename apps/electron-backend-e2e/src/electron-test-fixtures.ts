@@ -39,7 +39,11 @@ import { findMainWindow } from './electron-main-window';
 import { workerMockPort } from './e2e-mock-ports';
 import { startElectronTraceWhenAsked } from './e2e-trace';
 import { electronContentTraceWhenAsked } from './performance/e2e-content-trace';
-import { openAddPlaylist, openBarTab } from './workspace-bar.helpers';
+import {
+    openAddPlaylist,
+    openBarTab,
+    switchOnInGeneral,
+} from './workspace-bar.helpers';
 import { navigateWithinWorkspace } from './workspace-route.e2e-support';
 
 export const workspaceRoot = resolve(__dirname, '../../..');
@@ -973,36 +977,10 @@ export async function addStalkerPortal(
  * « Est-ce qu'il n'y a pas moyen juste de le désactiver? […] dans un
  * paramètre ou quoi, je vais le réactiver »): off by default in Settings →
  * General, it hides Stalker where an account is added until it is switched
- * on or a portal is already there. Settings → General by the app's router,
- * the switch on and saved, then back to the page the test was on.
+ * on or a portal is already there.
  */
 export async function showStalkerPortals(page: Page): Promise<void> {
-    const url = new URL(page.url());
-    const at = url.pathname.lastIndexOf('/workspace');
-    const back = at >= 0 ? url.pathname.slice(at) : null;
-    const settings = '/workspace/settings/general';
-    const toggle = page.locator(
-        '[data-test-id="show-stalker-portals-toggle"] [role="switch"]'
-    );
-    // Right after a launch, the router's first navigation (and its redirect)
-    // can land after this one: tried again until Settings is there.
-    for (let attempt = 1; ; attempt++) {
-        await navigateWithinWorkspace(page, settings);
-        try {
-            await toggle.waitFor({ state: 'visible', timeout: 5_000 });
-            break;
-        } catch (error) {
-            if (attempt === 3) throw error;
-        }
-    }
-    // Already on: nothing to save (the save bar only comes with a change).
-    if (!(await toggle.isChecked())) {
-        await setSwitch(toggle, true);
-        await saveSettings(page);
-    }
-    if (back && back !== settings) {
-        await navigateWithinWorkspace(page, back);
-    }
+    await switchOnInGeneral(page, 'show-stalker-portals-toggle');
 }
 
 /**
@@ -1037,6 +1015,17 @@ export async function openSettings(page: Page): Promise<void> {
     await page.waitForURL(/\/workspace\/settings\/overview$/);
     await expect(page.getByTestId('settings-container')).toBeVisible();
     await openSettingsSection(page, 'general');
+}
+
+/**
+ * From a section of the Settings back to the page before them, by Back alone:
+ * a section goes back to the summary first (Hugo, 29 Dec 2026, #3217), and the
+ * summary to the page the Settings were opened from.
+ */
+export async function leaveSettings(page: Page): Promise<void> {
+    await page.goBack();
+    await page.waitForURL(/\/workspace\/settings\/overview$/);
+    await page.goBack();
 }
 
 /**
@@ -2190,10 +2179,12 @@ export async function refreshSource(
  * applied (« … is up to date. », or « … is up to date: 1 new movie » when
  * the lists brought titles, C322 A — `hasText` matches what both begin
  * with); `not-read`, an empty list or an HTTP failure kept the catalog as it
- * was (« … a list could not be read »); `nothing-selected`, every type is
- * unticked: nothing is read (C597 B).
+ * was (« … a list could not be read »); `not-read-partly`, only that list
+ * did, the others are updated; `nothing-selected`, every type is unticked:
+ * nothing is read (C597 B).
  */
-export type RefreshInPlaceEnd = 'updated' | 'not-read' | 'nothing-selected';
+export type RefreshInPlaceEnd =
+    'updated' | 'not-read' | 'not-read-partly' | 'nothing-selected';
 
 const REFRESH_IN_PLACE_END: Record<
     RefreshInPlaceEnd,
@@ -2201,6 +2192,8 @@ const REFRESH_IN_PLACE_END: Record<
 > = {
     updated: (title) => `${title} is up to date`,
     'not-read': (title) => `${title}: a list could not be read`,
+    'not-read-partly': (title) =>
+        `${title}: some lists could not be read and stay as they were`,
     'nothing-selected': (title) => `${title}: no content is selected`,
 };
 
@@ -2442,8 +2435,8 @@ export async function openInApp(page: Page, path: string): Promise<void> {
 }
 
 /**
- * An old address the router leads elsewhere (R3, C215 a: `/workspace/search`,
- * the global search page that left the app): the same router move, without
+ * An address the router leads elsewhere (`/workspace/search`, the global
+ * search page that left the app: R3, C215 a): the same router move, without
  * waiting on its own path — the test checks where it lands.
  */
 export async function openOldAddress(page: Page, path: string): Promise<void> {

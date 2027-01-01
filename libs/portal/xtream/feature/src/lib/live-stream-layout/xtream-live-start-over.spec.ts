@@ -49,6 +49,7 @@ describe('XtreamLiveStartOver (idea 17)', () => {
     const ahead = jest.fn();
     const backToLive = jest.fn();
     let host: XtreamLiveStartOver;
+    let source: XtreamLiveStartOverSource;
 
     beforeEach(() => {
         jest.spyOn(Date, 'now').mockReturnValue(NOW_MS);
@@ -61,7 +62,7 @@ describe('XtreamLiveStartOver (idea 17)', () => {
         ahead.mockClear();
         backToLive.mockClear();
         host = new XtreamLiveStartOver();
-        const source: XtreamLiveStartOverSource = {
+        source = {
             liveChannel,
             programOnAir,
             archiveProgram,
@@ -173,5 +174,13 @@ describe('XtreamLiveStartOver (idea 17)', () => {
         expect(host.replaying()).toBe(false);
         host.backToLive();
         expect(backToLive).not.toHaveBeenCalled();
+
+        // On a phone, nothing else goes back to the broadcast (6.5).
+        host.bind({ ...source, alone: () => true });
+        expect(host.replaying()).toBe(true);
+        host.backToLive();
+        expect(backToLive).toHaveBeenCalledTimes(1);
+        archiveProgram.set(null);
+        expect(host.replaying()).toBe(false);
     });
 });

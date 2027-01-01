@@ -36,6 +36,7 @@ import {
     TmdbEnrichmentService,
 } from '@iptvnator/services';
 import { CastCrewRowComponent } from '@iptvnator/ui/components';
+import { ActorsMet } from '../actor/actors-met';
 import { SEARCH_HOLD_MS } from './search-held-answer';
 import { SearchResultsComponent } from './search-results.component';
 import { SearchWaitComponent } from './search-wait.component';
@@ -312,6 +313,32 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
             // The next search holds again.
             answer(page, ['Amélie']);
             expect(type(page, 'amelie')).toBe('1 cards for « ameli »');
+
+            // The lists read meanwhile, the same question runs again: its
+            // titles stay, however long that takes.
+            answer(page, ['Amélie']);
+            const store = TestBed.inject(
+                XtreamStore
+            ) as unknown as MockXtreamStore;
+            store.searchContent.mockClear();
+            store.isLoadingContent.set(true);
+            fixture.detectChanges();
+            store.isLoadingContent.set(false);
+            fixture.detectChanges();
+            expect(store.searchContent).toHaveBeenCalledTimes(1);
+            type(page, 'amelie');
+            jest.advanceTimersByTime(SEARCH_HOLD_MS * 2);
+            fixture.detectChanges();
+            expect(shown(page)).toBe('1 cards for « amelie »');
+
+            // Another letter then is a question of its own, held as long.
+            type(page, 'amelie p');
+            jest.advanceTimersByTime(SEARCH_HOLD_MS - 1);
+            fixture.detectChanges();
+            expect(shown(page)).toBe('1 cards for « amelie »');
+            jest.advanceTimersByTime(1);
+            fixture.detectChanges();
+            expect(shown(page)).toBe('spinner for « amelie p »');
         });
 
         // Idea 116: « tu tapes « Jason Statham » : sa photo sort en haut des
@@ -387,6 +414,11 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
                     'actor',
                     976,
                 ]);
+                // 5-ACTEUR-PAGE-VIDE-ATTEND-INTERNET-F6: they go with the click.
+                expect(TestBed.inject(ActorsMet).known(976)).toEqual({
+                    name: 'Jason Statham',
+                    photoUrl: 'https://image.tmdb.org/t/p/w185/jason.jpg',
+                });
             });
 
             it('keeps them from letter to letter, and lets them go with their name, without asking', async () => {

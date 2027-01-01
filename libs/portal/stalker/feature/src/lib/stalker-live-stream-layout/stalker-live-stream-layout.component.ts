@@ -73,6 +73,7 @@ import {
     LivePlayerPhoneDirective,
     PLAYER_CHANNEL_ZAP,
     type PlayerChannelZapHost,
+    type PlayerChannelZapTarget,
     playerPhoneMedia,
     WebPlayerViewComponent,
 } from '@iptvnator/ui/playback';
@@ -1752,6 +1753,18 @@ export class StalkerLiveStreamLayoutComponent
     /** `zapChannel('next')` has a channel to play (idea 2). */
     canZap(): boolean {
         return !!this.navigation.beside('down');
+    }
+
+    /** The channel `zapChannel` would play, for a finger that slides (4.25). */
+    zapTarget(direction: 'next' | 'previous'): PlayerChannelZapTarget | null {
+        const item = this.navigation.beside(
+            direction === 'next' ? 'down' : 'up'
+        );
+        return (
+            item && {
+                name: channelNameWithoutFrames(item.o_name || item.name || ''),
+            }
+        );
     }
 
     private navigationRows(

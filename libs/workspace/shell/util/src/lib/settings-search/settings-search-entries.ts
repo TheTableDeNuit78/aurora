@@ -1,5 +1,6 @@
 import { EPG_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-epg';
 import { GENERAL_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-general';
+import { PHONE_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-phone';
 import { PLAYBACK_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-playback';
 import { SETTINGS_SERVER_PHONE_LABEL_KEY } from './settings-search-sections';
 import { SettingsSearchEntry } from './settings-search.types';
@@ -27,7 +28,7 @@ function dashboardRail(
         labelKey: `SETTINGS.DASHBOARD_RAIL_${key}`,
         descriptionKey: `SETTINGS.DASHBOARD_RAIL_${key}_DESCRIPTION`,
         keywords: [...DASHBOARD_KEYWORDS, ...keywords],
-        fallbackId: 'show-dashboard',
+        fallbackId: 'dashboard-hero',
     };
 }
 
@@ -82,19 +83,11 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     ...PLAYBACK_SETTINGS_SEARCH_ENTRIES,
     ...EPG_SETTINGS_SEARCH_ENTRIES,
     {
-        id: 'show-dashboard',
-        section: 'dashboard',
-        labelKey: 'SETTINGS.SHOW_DASHBOARD',
-        descriptionKey: 'SETTINGS.SHOW_DASHBOARD_DESCRIPTION',
-        keywords: ['dashboard', 'home', 'start page'],
-    },
-    {
         id: 'dashboard-hero',
         section: 'dashboard',
         labelKey: 'SETTINGS.DASHBOARD_HERO',
         descriptionKey: 'SETTINGS.DASHBOARD_HERO_DESCRIPTION',
         keywords: [...DASHBOARD_KEYWORDS, 'banner', 'featured'],
-        fallbackId: 'show-dashboard',
     },
     dashboardRail('continue-watching', 'CONTINUE', ['resume', 'progress']),
     dashboardRail('live-favorites', 'LIVE_FAVORITES', ['favorites', 'live']),
@@ -139,6 +132,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         labelKey: 'SETTINGS.TMDB_M3U_VOD_DETAILS',
         descriptionKey: 'SETTINGS.TMDB_M3U_VOD_DETAILS_DESCRIPTION',
         keywords: ['tmdb', 'm3u', 'movies', 'details'],
+        requires: ['m3u-playlists'],
         fallbackId: 'tmdb-enable',
     },
     {
@@ -163,65 +157,46 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         descriptionKey: 'SETTINGS.TMDB_CACHE_DESCRIPTION',
         keywords: ['tmdb', 'cache', 'clear', 'storage'],
     },
-    // Backup's rows are not offered on a phone held upright, and « Serveur »
-    // is « Connexion au PC » there (see the sections).
+    // Backup's rows are not offered on a phone held upright, save the phone
+    // app's (it imports, it exports nothing yet), and « Serveur » is
+    // « Connexion au PC » there (see the sections).
+    {
+        id: 'firebase-backup',
+        section: 'backup',
+        labelKey: 'SETTINGS.FIREBASE_BACKUP.TITLE',
+        descriptionKey: 'SETTINGS.PHONE_FIREBASE.DESCRIPTION',
+        requires: ['phone-app'],
+        keywords: ['firebase', 'backup', 'restore', 'cloud', 'compte'],
+    },
     {
         id: 'import-export-data',
         section: 'backup',
         labelKey: 'SETTINGS.IMPORT_EXPORT_DATA',
+        phoneLabelKey: 'SETTINGS.IMPORT_DATA',
         descriptionKey: 'SETTINGS.IMPORT_EXPORT_DATA_DESCRIPTION',
-        requires: ['pc-layout'],
+        phoneDescriptionKey: 'SETTINGS.IMPORT_DATA_DESCRIPTION',
+        requires: ['backup-page'],
         keywords: ['backup', 'restore', 'import', 'export', 'migrate'],
     },
+    // The PC's own card, which sends the backup the phone app reads.
     {
-        id: 'phone-small-window',
-        section: 'phone-app',
-        labelKey: 'SETTINGS.PHONE_APP.SMALL_WINDOW',
-        keywords: ['small window', 'picture in picture', 'pip'],
-        requires: ['phone-app'],
+        id: 'firebase-backup-pc',
+        section: 'backup',
+        labelKey: 'SETTINGS.FIREBASE_BACKUP.TITLE',
+        descriptionKey: 'SETTINGS.FIREBASE_BACKUP.DESCRIPTION',
+        requires: ['desktop'],
+        keywords: ['firebase', 'backup', 'cloud', 'sync', 'password'],
     },
+    // On the PC alone: the phone is the one that is gone.
     {
-        id: 'phone-other-player',
-        section: 'phone-app',
-        labelKey: 'SETTINGS.PHONE_APP.OTHER_PLAYER',
-        keywords: ['vlc', 'player', 'external'],
-        requires: ['phone-app'],
+        id: 'lost-phone',
+        section: 'backup',
+        labelKey: 'SETTINGS.LOST_PHONE.TITLE',
+        descriptionKey: 'SETTINGS.LOST_PHONE.DESCRIPTION',
+        requires: ['desktop'],
+        keywords: ['lost', 'stolen', 'phone', 'tablet', 'lock', 'erase'],
     },
-    {
-        id: 'phone-player',
-        section: 'phone-app',
-        labelKey: 'SETTINGS.PHONE_APP.PLAYER',
-        keywords: ['vlc', 'player', 'external'],
-        requires: ['phone-app'],
-    },
-    {
-        id: 'phone-space',
-        section: 'phone-app',
-        labelKey: 'SETTINGS.PHONE_APP.SPACE',
-        keywords: ['storage', 'cache', 'images', 'space', 'clear'],
-        requires: ['phone-app'],
-    },
-    {
-        id: 'phone-log',
-        section: 'phone-app',
-        labelKey: 'SETTINGS.PHONE_APP.LOG',
-        keywords: ['version', 'memory', 'data', 'wifi', '4g', '5g'],
-        requires: ['phone-app'],
-    },
-    {
-        id: 'phone-trouble',
-        section: 'phone-app',
-        labelKey: 'SETTINGS.PHONE_APP.TROUBLE',
-        keywords: ['crash', 'report', 'diagnostics', 'debug', 'update'],
-        requires: ['phone-app'],
-    },
-    {
-        id: 'phone-clear-data',
-        section: 'phone-app',
-        labelKey: 'SETTINGS.PHONE_APP.CLEAR_DATA',
-        keywords: ['reset', 'delete', 'erase', 'wipe'],
-        requires: ['phone-app'],
-    },
+    ...PHONE_SETTINGS_SEARCH_ENTRIES,
     // The PC shares its library and never joins another server (C572 A): its
     // row is its own server; the phone’s is the address and the code.
     {

@@ -17,25 +17,6 @@ function normalizeCategoryId(categoryId: string | number | null): number {
 export class FavoritesService {
     private dataSource = inject(XTREAM_DATA_SOURCE);
 
-    async addToFavorites(item: {
-        content_id: XtreamCollectionRef;
-        playlist_id: string;
-        backdrop_url?: string;
-    }): Promise<void> {
-        await this.dataSource.addFavorite(
-            item.content_id,
-            item.playlist_id,
-            item.backdrop_url
-        );
-    }
-
-    async removeFromFavorites(
-        contentId: XtreamCollectionRef,
-        playlistId: string
-    ): Promise<void> {
-        await this.dataSource.removeFavorite(contentId, playlistId);
-    }
-
     async isFavorite(
         contentId: XtreamCollectionRef,
         playlistId: string

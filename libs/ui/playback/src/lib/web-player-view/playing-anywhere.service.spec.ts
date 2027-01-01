@@ -5,6 +5,7 @@ import {
 } from '@angular/common/http/testing';
 import { effect } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { LIVE_ELSEWHERE, type LiveElsewhere } from '@iptvnator/services';
 import {
     CONNECTION_KEY,
     prepareSourceConnection,
@@ -84,10 +85,6 @@ describe('PlayingAnywhereService (T3, step 5: « le téléphone lit »)', () => 
             'http://x/movie/u/p/1.mp4',
             PHONE,
         ]);
-        expect(anywhere.playingUrls()).toEqual([
-            'http://x/movie/u/p/1.mp4',
-            PHONE,
-        ]);
         // « Compte plein » still sees this app alone.
         expect(streams.playingUrls()).toEqual(['http://x/movie/u/p/1.mp4']);
         expect(streams.playingNow()).toEqual(['http://x/movie/u/p/1.mp4']);
@@ -96,9 +93,18 @@ describe('PlayingAnywhereService (T3, step 5: « le téléphone lit »)', () => 
         streams.placeRested('http://x/movie/u/p/1.mp4', Date.now());
         expect(anywhere.connectedNow()).toEqual([PHONE]);
         expect(anywhere.playingNow()).toHaveLength(2);
+        expect(anywhere.openNow()).toEqual(anywhere.playingNow());
         stop();
         tell([]);
         expect(anywhere.playingNow()).toEqual([]);
+
+        // DEFAUT-PC-VLC-PERD-LA-PLACE-F5: and what VLC reads on his PC.
+        const [film, over] = ['http://x/movie/u/p/2.mkv', 'http://x/o.mkv'];
+        anywhere.otherPlayer.set({ playing: [film], resting: [over] });
+        expect(anywhere.playingNow()).toEqual([film]);
+        expect(anywhere.connectedNow()).toEqual([film]);
+        expect(anywhere.openNow()).toEqual([film, over]);
+        expect(streams.playingUrls()).toEqual([]);
     });
 
     it('tells apart what holds no place on the phone, and still counts it for the pause (3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1)', () => {
@@ -465,6 +471,72 @@ describe('PlayingAnywhereService (T3, step 5: « le téléphone lit »)', () => 
                 .flush('down', { status: 500, statusText: 'Server Error' });
             await failed;
             expect(anywhere.pcReadingNow()).toEqual([]);
+        });
+
+        it('asks his backup in the phone’s app, which goes by no PC’s server (the mobile app, 5.1)', async () => {
+            const ask = jest.fn<Promise<LiveElsewhere | null>, []>();
+            TestBed.configureTestingModule({
+                providers: [
+                    provideHttpClient(),
+                    provideHttpClientTesting(),
+                    { provide: LIVE_ELSEWHERE, useValue: ask },
+                ],
+            });
+            http = TestBed.inject(HttpTestingController);
+            const anywhere = TestBed.inject(PlayingAnywhereService);
+            const streams = TestBed.inject(PlayingStreamsService);
+            const seen = TestBed.inject(SeenThisEveningService);
+            const lost = 'http://x/movie/a/b/3.mp4';
+            streams.begin(lost, () => 40_000)();
+            const said: LiveElsewhere = {
+                pcPlaying: [FILM],
+                pcLost: [{ url: 'http://x/movie/a/b/9.mkv', at: 50_000 }],
+                stopped: [{ url: FILM, at: 90_000 }],
+                seen: [{ username: 'u', at: 95_000 }],
+            };
+            const now = () => 100_000;
+            const stopped = () =>
+                anywhere.elsewhereStoppedWithin(60_000, now());
+            ask.mockResolvedValueOnce(said);
+            await anywhere.refreshElsewhereStops(now);
+            // Its times are this phone's already: never aged again.
+            expect(stopped()).toEqual([FILM]);
+            expect(anywhere.elsewhereStoppedWithin(10_000, now())).toEqual([]);
+            expect(anywhere.pcReadingNow()).toEqual([FILM]);
+            expect(streams.stoppedWithin(600_000, now())).toEqual([]);
+            expect(seen.lately({ username: 'u' }, now())).toBe(true);
+            expect(seen.seenHere()).toEqual([]);
+
+            // Unheard: what it said stays, its PC is not guessed.
+            ask.mockRejectedValueOnce(new Error('offline'));
+            await anywhere.refreshElsewhereStops(now);
+            expect(stopped()).toEqual([FILM]);
+            expect(anywhere.pcReadingNow()).toEqual([]);
+
+            // Too late is unheard too.
+            jest.useFakeTimers();
+            try {
+                ask.mockReturnValueOnce(new Promise(() => undefined));
+                let done = false;
+                void anywhere
+                    .refreshElsewhereStops(now)
+                    .then(() => (done = true));
+                await jest.advanceTimersByTimeAsync(
+                    PC_STOPS_READ_TIMEOUT_MS - 1
+                );
+                expect(done).toBe(false);
+                await jest.advanceTimersByTimeAsync(1);
+                expect(done).toBe(true);
+            } finally {
+                jest.useRealTimers();
+            }
+            expect(stopped()).toEqual([FILM]);
+
+            // He left his backup: nothing of it is believed any more.
+            ask.mockResolvedValueOnce(null);
+            await anywhere.refreshElsewhereStops(now);
+            expect(stopped()).toEqual([]);
+            expect(ask).toHaveBeenCalledTimes(4);
         });
     });
 });

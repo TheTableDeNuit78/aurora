@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { SourceActivityService } from '@iptvnator/services';
 import { MatDialog } from '@angular/material/dialog';
 import { PlaylistRefreshActionService } from '@iptvnator/playlist/shared/ui';
@@ -21,7 +19,11 @@ import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { of, Subject } from 'rxjs';
-import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
+import {
+    M3uPlaylistsShownService,
+    selectAllPlaylistsMeta,
+    selectPlaylistsLoadingFlag,
+} from '@iptvnator/m3u-state';
 import { SourceStatusService } from '@iptvnator/portal/shared/data-access';
 import { PwaXtreamDataSource } from '@iptvnator/portal/xtream/data-access';
 import { SourceRemovalService } from '@iptvnator/playlist/shared/ui';
@@ -143,6 +145,9 @@ const M3U_ONLY = [
 ] as PlaylistMeta[];
 
 describe('WorkspaceSourcesComponent', () => {
+    // « Playlists M3U » (#3309): shown here unless a test hides it.
+    const m3uShown = signal(true);
+    beforeEach(() => m3uShown.set(true));
     let fixture: ComponentFixture<WorkspaceSourcesComponent>;
     let setSortOptions: jest.Mock;
     let factsRead: jest.Mock;
@@ -198,6 +203,7 @@ describe('WorkspaceSourcesComponent', () => {
                 provideMockStore({
                     selectors: [
                         { selector: selectAllPlaylistsMeta, value: PLAYLISTS },
+                        { selector: selectPlaylistsLoadingFlag, value: true },
                     ],
                 }),
                 // T-TEL-COMPTES-CATALOGUE: the phone asks the PC's server.
@@ -263,6 +269,10 @@ describe('WorkspaceSourcesComponent', () => {
                 {
                     provide: CATALOG_LIST_SEARCH,
                     useValue: { query: typed, input: jest.fn() },
+                },
+                {
+                    provide: M3uPlaylistsShownService,
+                    useValue: { shown: m3uShown },
                 },
                 {
                     provide: SortService,
@@ -404,6 +414,24 @@ describe('WorkspaceSourcesComponent', () => {
         // Its sort and Clean up stay.
         expect(element.querySelector('.sort-trigger')).not.toBeNull();
         expect(element.querySelector('.cleanup-trigger')).not.toBeNull();
+    });
+
+    // #3309: « Playlists M3U » kept from before, M3U hidden since — no tab
+    // leads there any more.
+    it('opens on « Comptes » when M3U is hidden, once the library is read', () => {
+        const store = TestBed.inject(MockStore);
+        store.overrideSelector(selectPlaylistsLoadingFlag, false);
+        store.refreshState();
+        const viewState = TestBed.inject(SourcesViewStateService);
+        viewState.setType('m3u');
+        m3uShown.set(false);
+        fixture.detectChanges();
+        expect(viewState.type()).toBe('m3u');
+
+        store.overrideSelector(selectPlaylistsLoadingFlag, true);
+        store.refreshState();
+        fixture.detectChanges();
+        expect(viewState.type()).toBe('all');
     });
 
     it('keeps the « Playlists M3U » title over its empty screen (T18)', async () => {
@@ -873,6 +901,7 @@ describe('WorkspaceSourcesComponent', () => {
                 id: 'account-takeover',
                 data: { to: page.openAccount(), from },
             });
+            expect(open.mock.calls[0][1].data.phone).toBeUndefined();
 
             jest.spyOn(page, 'openAccountBusy').mockReturnValue(true);
             await page.takeOver(from);
@@ -1209,7 +1238,7 @@ describe('WorkspaceSourcesComponent', () => {
                         .spyOn(TestBed.inject(MatSnackBar), 'open')
                         .mockReturnValue({ onAction: () => view } as never);
                     navigate = jest
-                        .spyOn(TestBed.inject(Router), 'navigate')
+                        .spyOn(TestBed.inject(Router), 'navigateByUrl')
                         .mockResolvedValue(true);
                 });
 
@@ -1220,8 +1249,13 @@ describe('WorkspaceSourcesComponent', () => {
                 it('asks the provider itself, the button held meanwhile; says what is new, « Voir » opens it; counts again', async () => {
                     await openPage();
                     expect(poster()?.canPrepare()).toBe(true);
-                    // Taking over another account writes in the PC's base.
-                    expect(poster()?.canTakeOver()).toBe(false);
+                    // His things are on this phone: the box asks it (4.69).
+                    expect(poster()?.canTakeOver()).toBe(true);
+                    const open = TestBed.inject(MatDialog).open as jest.Mock;
+                    await fixture.componentInstance.takeOver([PLAYLISTS[0]]);
+                    expect(open.mock.calls[0][1].data.phone).toBe(
+                        TestBed.inject(PwaXtreamDataSource)
+                    );
                     expect(poster()?.busy()).toBe(false);
 
                     let came: (lists: unknown) => void = () => undefined;
@@ -1268,23 +1302,11 @@ describe('WorkspaceSourcesComponent', () => {
                     });
                     expect(said()).toEqual(['UPDATING', 'UPDATED_NEW']);
                     expect(navigate).not.toHaveBeenCalled();
+                    // Their own page, as on the PC (4.68).
                     view.next();
-                    expect(navigate).toHaveBeenLastCalledWith(
-                        ['/workspace', 'xtreams', ACCOUNT._id, 'vod'],
-                        { state: { xtreamCatalogSort: 'date-desc' } }
-                    );
-                    // The word Films reads, which this screen cannot import.
-                    expect(
-                        readFileSync(
-                            join(
-                                __dirname,
-                                '../../../../../../portal/xtream/feature/src/lib/xtream-catalog-facade.service.ts'
-                            ),
-                            'utf8'
-                        )
-                    ).toContain(
-                        "XTREAM_CATALOG_SORT_STATE = 'xtreamCatalogSort'"
-                    );
+                    expect(navigate.mock.calls).toEqual([
+                        ['/workspace/new-titles'],
+                    ]);
                 });
 
                 it('says a list not read, nothing new, only series, nothing ticked', async () => {
@@ -1298,23 +1320,28 @@ describe('WorkspaceSourcesComponent', () => {
                     };
                     const lists = { whole: true, movies: 0, series: 0 };
                     expect(await press(lists)).toEqual(['UPDATING', 'UPDATED']);
-                    for (const missing of [
-                        { ...lists, whole: false, movies: 3 },
-                        null,
-                    ])
+                    // « Gardé tel quel » only when no list came (#3070).
+                    const none = { ...lists, whole: false };
+                    for (const [missing, words] of [
+                        [
+                            { ...none, partly: true, movies: 3 },
+                            'NOT_READ_PARTLY',
+                        ],
+                        [none, 'NOT_READ'],
+                        [null, 'NOT_READ'],
+                    ] as const)
                         expect(await press(missing)).toEqual([
                             'UPDATING',
-                            'NOT_READ',
+                            words,
                         ]);
+                    // Much shorter than his: the words of the PC.
+                    expect(
+                        await press({ ...lists, whole: false, shorter: true })
+                    ).toEqual(['UPDATING', 'SHRUNK']);
                     expect(await press({ ...lists, series: 1 })).toEqual([
                         'UPDATING',
                         'UPDATED_NEW',
                     ]);
-                    view.next();
-                    expect(navigate).toHaveBeenLastCalledWith(
-                        ['/workspace', 'xtreams', ACCOUNT._id, 'series'],
-                        expect.anything()
-                    );
                     prepareKeptLists.mockClear();
                     expect(
                         await press(lists, {
@@ -1328,6 +1355,7 @@ describe('WorkspaceSourcesComponent', () => {
                 it('is not offered with the PC’s server, nor in a web page, nor for a Stalker portal', async () => {
                     await openPage(true);
                     expect(poster()?.canPrepare()).toBe(false);
+                    expect(poster()?.canTakeOver()).toBe(false);
 
                     fixture.destroy();
                     fixture = TestBed.createComponent(

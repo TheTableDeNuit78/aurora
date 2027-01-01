@@ -395,6 +395,11 @@ describe('createXtreamCardActions', () => {
         actions.prepareLink?.(heat);
         await settle();
         expect(getVodInfo).toHaveBeenCalledTimes(1);
+        // Nobody asked for the link yet: its failure has no toast
+        // (DEFAUT-FICHE-D-AVANCE-MESSAGE-ERREUR-F3).
+        expect(getVodInfo).toHaveBeenLastCalledWith(expect.anything(), 12, {
+            suppressErrorLog: true,
+        });
         await expect(actions.copyLink(heat)).resolves.toBe(true);
         expect(getVodInfo).toHaveBeenCalledTimes(1);
         expect(writeText).toHaveBeenLastCalledWith(

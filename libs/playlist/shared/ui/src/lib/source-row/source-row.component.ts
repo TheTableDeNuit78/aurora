@@ -71,8 +71,6 @@ export class SourceRowComponent {
     readonly playlist = input.required<PlaylistMeta>();
     /** The active playlist: the accent on its line, `aria-current`. */
     readonly current = input(false);
-    /** Runs a passive reachability check while the row is shown. */
-    readonly checkHealth = input(true);
     readonly canRefresh = input(false);
     readonly draggable = input(false);
     readonly refreshing = input(false);
@@ -157,11 +155,9 @@ export class SourceRowComponent {
     });
 
     constructor() {
+        // A passive reachability check while the row is shown.
         effect((onCleanup) => {
             const playlist = this.playlist();
-            if (!this.checkHealth()) {
-                return;
-            }
             const controller = new AbortController();
             untracked(() =>
                 this.statusService.ensureChecked(playlist, controller.signal)

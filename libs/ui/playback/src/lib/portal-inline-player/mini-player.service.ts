@@ -12,14 +12,7 @@ import { OpenPlayerService } from '@iptvnator/services';
 import { MiniPlayerObstacles } from '@iptvnator/ui/components/mini-player-keep-clear';
 import type { Subscription } from 'rxjs';
 import { MiniPlayerBackHold } from './mini-player-back-hold';
-import {
-    MiniPlayerBox,
-    clampMiniBox,
-    defaultMiniBox,
-    readMiniBox,
-    readMiniViewport,
-    saveMiniBox,
-} from './mini-player-box';
+import { MiniPlayerBox, readMiniStorage } from './mini-player-box';
 import { MiniDesktopPlace, goesOnSmall } from './mini-player-desktop-place';
 import {
     addFullEntry,
@@ -29,6 +22,7 @@ import {
 } from './mini-player-full-entry';
 import { createMiniParking } from './mini-player-parking';
 import { tellPhoneApp } from './mini-player-phone-app';
+import { MiniPhonePlace } from './mini-player-phone-place';
 
 export { MINI_PARKING_CLASS } from './mini-player-parking';
 
@@ -112,6 +106,7 @@ export function leaveSheet(
 export class MiniPlayerService {
     private readonly document = inject(DOCUMENT);
     private readonly injector = inject(Injector);
+    private readonly obstacles = inject(MiniPlayerObstacles);
     private readonly stateSignal = signal<MiniPlayerState>('off');
     private readonly clientSignal = signal<MiniPlayerClient | null>(null);
     private readonly urlSignal = signal<string | null>(null);
@@ -146,10 +141,15 @@ export class MiniPlayerService {
      */
     readonly pc = new MiniDesktopPlace(
         this.document,
-        () => this.storage(),
+        () => readMiniStorage(this.document),
         (box) => this.boxSignal.set(box),
         () => this.desktop && this.stateSignal() === 'mini',
-        inject(MiniPlayerObstacles)
+        this.obstacles
+    );
+    private readonly phone = new MiniPhonePlace(
+        this.document,
+        this.obstacles.bars,
+        (box) => this.boxSignal.set(box)
     );
 
     constructor() {
@@ -276,6 +276,7 @@ export class MiniPlayerService {
         this.stateSignal.set('off');
         this.urlSignal.set(null);
         this.pc.clear();
+        this.phone.stop();
         const wasDesktop = this.desktop;
         this.desktop = false;
         this.desktopHome = null;
@@ -300,11 +301,7 @@ export class MiniPlayerService {
         if (this.desktop) {
             this.pc.open();
         } else {
-            const viewport = readMiniViewport(this.document);
-            const kept = readMiniBox(this.storage());
-            this.boxSignal.set(
-                clampMiniBox(kept ?? defaultMiniBox(viewport), viewport)
-            );
+            this.phone.open();
         }
         this.stateSignal.set('mini');
         this.park();
@@ -321,6 +318,7 @@ export class MiniPlayerService {
             return;
         }
         this.pc.stop();
+        this.phone.stop();
         this.stateSignal.set('full');
         if (this.sheetBack?.()) {
             return;
@@ -383,13 +381,9 @@ export class MiniPlayerService {
         this.clientSignal()?.togglePlay();
     }
 
-    /** The box moved or resized (kept on `save`, at the end of a gesture). */
+    /** The phone's box moved or resized (kept on `save`, at the end of a gesture). */
     moveTo(box: MiniPlayerBox, save = false): void {
-        const placed = clampMiniBox(box, readMiniViewport(this.document));
-        this.boxSignal.set(placed);
-        if (save) {
-            saveMiniBox(this.storage(), placed);
-        }
+        this.phone.move(box, save);
     }
 
     /**
@@ -489,14 +483,6 @@ export class MiniPlayerService {
         });
     }
 
-    private storage(): Storage | null {
-        try {
-            return this.document.defaultView?.localStorage ?? null;
-        } catch {
-            return null;
-        }
-    }
-
     /**
      * Full screen on a phone: the back gesture shrinks before it leaves.
      * Never on a PC: its back leaves the page, the router makes the mini.
@@ -538,9 +524,15 @@ export class MiniPlayerService {
         if (this.pc.refit()) {
             return;
         }
-        const box = this.boxSignal();
-        if (box && !this.desktop) {
-            this.moveTo(box);
+        if (this.boxSignal() && !this.desktop) {
+            this.phone.put();
+            // The bottom bar comes back just after an upright turn: the
+            // frame that shows it places the mini above it.
+            this.document.defaultView?.requestAnimationFrame(() => {
+                if (this.boxSignal() && !this.desktop) {
+                    this.phone.put();
+                }
+            });
         }
     };
 

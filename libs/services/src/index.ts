@@ -7,6 +7,7 @@ export * from './lib/data.service';
 export * from './lib/host-connectivity-reset';
 export * from './lib/lazy-snack-bar/lazy-snack-bar';
 export * from './lib/database-electron.service';
+export * from './lib/downloader';
 export * from './lib/downloads.models';
 export * from './lib/downloads.service';
 export * from './lib/settled-downloads';
@@ -30,10 +31,12 @@ export * from './lib/playlist-refresh.service';
 export * from './lib/playlists.service';
 export * from './lib/playlist-storage-backend';
 export * from './lib/escape-under-tooltip';
+export * from './lib/failed-until-back';
 export * from './lib/network-status.service';
 export * from './lib/next-frame';
 export * from './lib/open-player.service';
 export * from './lib/phone-calm';
+export * from './lib/phone-download-wait';
 export * from './lib/portal-status.service';
 export * from './lib/runtime-capabilities.service';
 export * from './lib/settings-store.service';
@@ -50,12 +53,15 @@ export * from './lib/xtream-pending-restore.service';
 export * from './lib/xtream-open-catalogs';
 export * from './lib/place-after-cut.token';
 export * from './lib/note-playback-cut.token';
+export * from './lib/live-elsewhere.token';
+export * from './lib/live-pc-film.token';
 // The new films and series an update brought, counted and said the same way
 // after the update alone and after « Préparer » (C322 A).
 export * from './lib/xtream-new-titles';
 export * from './lib/xtream-new-titles-list';
 export * from './lib/xtream-new-titles-language';
 export * from './lib/stream-probe.service';
+export * from './lib/stream-refusal.service';
 export * from './lib/vod-source-pin.service';
 
 export * from './lib/epg-source-settings.service';

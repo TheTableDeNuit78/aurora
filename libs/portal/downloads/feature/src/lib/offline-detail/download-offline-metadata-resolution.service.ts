@@ -8,7 +8,10 @@ import {
     untracked,
 } from '@angular/core';
 import type { DownloadMetadataSnapshot } from '@iptvnator/shared/interfaces';
-import type { DownloadOfflineDetail } from './download-offline-detail.viewmodel';
+import type {
+    DownloadOfflineDetail,
+    DownloadOfflineTitleDetail,
+} from './download-offline-detail.viewmodel';
 import { DownloadOfflineMetadataService } from './download-offline-metadata.service';
 
 export interface OfflineMetadataResolution {
@@ -42,7 +45,9 @@ export class DownloadOfflineMetadataResolutionService {
                 const generation = ++this.generation;
                 this.state.set({ generation, key: currentKey });
                 const detail = untracked(currentDetail);
-                if (!detail || !currentKey) return;
+                if (!currentKey || !detail || detail.kind === 'programme') {
+                    return;
+                }
                 void this.resolveOnce(currentKey, detail)
                     .then((snapshot) => {
                         this.clearRequest(currentKey);
@@ -65,7 +70,7 @@ export class DownloadOfflineMetadataResolutionService {
 
     private resolveOnce(
         key: string,
-        detail: DownloadOfflineDetail
+        detail: DownloadOfflineTitleDetail
     ): Promise<DownloadMetadataSnapshot> {
         const active = this.inFlight.get(key);
         if (active) return active;

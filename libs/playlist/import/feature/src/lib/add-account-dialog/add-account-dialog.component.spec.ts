@@ -4,7 +4,10 @@ import { MatDialogRef } from '@angular/material/dialog';
 import { By } from '@angular/platform-browser';
 import { Store } from '@ngrx/store';
 import { TranslateModule } from '@ngx-translate/core';
-import { StalkerPortalsShownService } from '@iptvnator/m3u-state';
+import {
+    M3uPlaylistsShownService,
+    StalkerPortalsShownService,
+} from '@iptvnator/m3u-state';
 import { WelcomeAccountComponent } from '@iptvnator/playlist/shared/ui';
 import { DataService, SettingsStore } from '@iptvnator/services';
 import { AddAccountDialogComponent } from './add-account-dialog.component';
@@ -31,6 +34,10 @@ describe('AddAccountDialogComponent', () => {
                 // « Portails Stalker » (C546 D): its link drawn here.
                 {
                     provide: StalkerPortalsShownService,
+                    useValue: { shown: signal(true) },
+                },
+                {
+                    provide: M3uPlaylistsShownService,
                     useValue: { shown: signal(true) },
                 },
                 {

@@ -40,7 +40,7 @@ describe('VodMultiSourceHostService — pin persistence', () => {
 
     const playbackLive = signal(false);
     const playbackStartBlocked = signal(false);
-    const vodAutoFailover = signal(false);
+    const autoFailover = signal(false);
     const startPlayback = jest.fn();
     const discovery = { isAvailable: true, discover: jest.fn() };
     const resolver = { resolve: jest.fn() };
@@ -53,7 +53,6 @@ describe('VodMultiSourceHostService — pin persistence', () => {
     ): Promise<void> {
         discovery.discover.mockResolvedValue({
             sources,
-            matchKind: 'title-year',
         });
         await service.load(target);
     }
@@ -67,11 +66,10 @@ describe('VodMultiSourceHostService — pin persistence', () => {
         startPlayback.mockResolvedValue(true);
         movie.set(null);
         playbackStartBlocked.set(false);
-        vodAutoFailover.set(false);
+        autoFailover.set(false);
         discovery.isAvailable = true;
         discovery.discover.mockResolvedValue({
             sources: [],
-            matchKind: 'title-year',
         });
         resolver.resolve.mockImplementation(resolveWith());
         pins.get.mockResolvedValue(null);
@@ -86,7 +84,7 @@ describe('VodMultiSourceHostService — pin persistence', () => {
                 { provide: VodSourceResolverService, useValue: resolver },
                 { provide: VodSourcePinService, useValue: pins },
                 { provide: StreamProbeService, useValue: probes },
-                { provide: SettingsStore, useValue: { vodAutoFailover } },
+                { provide: SettingsStore, useValue: { autoFailover } },
             ],
         });
 
@@ -114,7 +112,6 @@ describe('VodMultiSourceHostService — pin persistence', () => {
         // Enrichment reruns discovery for the same film...
         const slow = createDeferred<{
             sources: VodSourceCandidate[];
-            matchKind: string;
         }>();
         discovery.discover.mockReturnValueOnce(slow.promise);
         const reloading = service.load({ ...MOVIE_A, tmdbId: 603 });
@@ -127,7 +124,6 @@ describe('VodMultiSourceHostService — pin persistence', () => {
 
         slow.resolve({
             sources: [ALT_TWO, ALT_THREE],
-            matchKind: 'title-year',
         });
         await reloading;
 

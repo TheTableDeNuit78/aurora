@@ -1,14 +1,17 @@
 /** The headset's and the locked screen's buttons, and the small window, on a test emulator with the
- * app installed (MediaButtons.java, SmallWindow.java, SpareMemory.java, phone.js):
+ * app installed (MediaButtons.java, SmallWindow.java, PhoneLock.java, SpareMemory.java, phone.js). Requires ffmpeg-static.
  * ANDROID_HOME=/path/to/sdk node mobile-shell/tests/android-media-buttons.mjs emulator-5554
- * SHOTS=/a/folder keeps an image of the card and of the small window.
+ * SHOTS=/a/folder keeps an image of the card and of the small window. Takes up to 480 s.
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { _android } from '@playwright/test';
+import sharp from 'sharp';
 
 const serial = process.argv[2];
 assert.ok(
@@ -24,6 +27,8 @@ const run = (args, options) =>
 const adb = (...args) => run(args, { encoding: 'utf8' });
 const key = (code) => adb('shell', 'input', 'keyevent', String(code));
 const HOME = 3;
+const CALL = 5;
+const RECENTS = 187;
 const SLEEP = 223;
 const WAKE = 224;
 const APP = 'aurora.app/fr.aurora.telephone.ui.MainActivity';
@@ -70,6 +75,9 @@ const service = () =>
     adb('shell', 'dumpsys', 'activity', 'services', 'aurora.app').includes(
         'MediaButtonsService'
     );
+/** Android has the app in its small window. */
+const inSmallWindow = () =>
+    adb('shell', 'dumpsys', 'activity', 'activities').includes('mode=pinned');
 /** Every word on Android's own screen; none while it moves: Android reads a still one only. */
 function written() {
     const file = '/sdcard/aurora-screen.xml';
@@ -80,8 +88,60 @@ function written() {
     return [...screen.matchAll(/ text="([^"]+)"/g)].map(([, word]) => word);
 }
 
+/** A film in colours, from one side to the other: of a plain one, an empty window would look the same. */
+function colouredClip() {
+    const folder = mkdtempSync(join(tmpdir(), 'buttons-'));
+    try {
+        const file = join(folder, 'clip.webm');
+        execFileSync(createRequire(import.meta.url)('ffmpeg-static'), [
+            ...['-hide_banner', '-loglevel', 'error'],
+            ...['-f', 'lavfi', '-i', 'testsrc2=s=320x180:r=25'],
+            ...['-c:v', 'libvpx', '-deadline', 'realtime', '-b:v', '1M'],
+            ...['-t', '5', file],
+        ]);
+        return readFileSync(file).toString('base64');
+    } finally {
+        rmSync(folder, { recursive: true, force: true });
+    }
+}
+/** How many kinds of colours Android's small window has: the film has many, an empty window one or two. */
+async function coloursInSmallWindow() {
+    const said = adb('shell', 'dumpsys', 'activity', 'activities');
+    const place =
+        /mode=pinned[\s\S]*?[bB]ounds=(?:Rect\()?\[?(\d+), ?(\d+)(?: - |\]\[)(\d+), ?(\d+)/.exec(
+            said
+        );
+    assert.ok(place, 'Android does not say where its small window is.');
+    const [left, top, right, bottom] = place.slice(1).map(Number);
+    // Its edges are round, and Android's shadow is around it.
+    const edge = 20;
+    const dots = await sharp(run(['exec-out', 'screencap', '-p']))
+        .extract({
+            left: left + edge,
+            top: top + edge,
+            width: right - left - 2 * edge,
+            height: bottom - top - 2 * edge,
+        })
+        .resize(32, 18, { fit: 'fill' })
+        .removeAlpha()
+        .raw()
+        .toBuffer();
+    const kinds = new Set();
+    for (let at = 0; at < dots.length; at += 3)
+        kinds.add([...dots.subarray(at, at + 3)].map((one) => one >> 6).join());
+    return kinds.size;
+}
+
+/** The phone's own clock, as it writes it in front of its lines. */
+const began = adb('shell', 'date', "'+%m-%d %H:%M:%S'").trim();
 let device;
 try {
+    // Once per phone, Android explains the full screen in a window of its own, which takes the keys of a locked
+    // player: said to be read already.
+    adb(
+        ...['shell', 'settings', 'put', 'secure'],
+        ...['immersive_mode_confirmations', 'confirmed']
+    );
     open();
     device = (await _android.devices({ omitDriverInstall: true })).find(
         (value) => value.serial() === serial
@@ -96,9 +156,7 @@ try {
 
     // A player as ours is to the page: a video, and the media session's buttons
     // (controls-media-keys.ts). With a sound, silent: Android gives the sound to one app at a time.
-    const clip = readFileSync(
-        new URL('../devserver/clip.webm', import.meta.url)
-    ).toString('base64');
+    const clip = colouredClip();
     await page.evaluate(async (base64) => {
         const bytes = Uint8Array.from(atob(base64), (letter) =>
             letter.charCodeAt(0)
@@ -143,6 +201,11 @@ try {
         window.addEventListener('aurora:leave', ({ detail }) => {
             window.syntheticPlayed = detail.playing.length;
         });
+        window.syntheticLeft = false;
+        window.addEventListener('aurora:app', ({ detail: { order } }) => {
+            if (order === 'leave' || order === 'back')
+                window.syntheticLeft = order === 'leave';
+        });
         const { mediaSession } = navigator;
         const both = (what) => () => {
             sound[what]();
@@ -170,6 +233,7 @@ try {
                     !video.paused &&
                     !document.getElementById('synthetic-sound').paused,
                 at: video.currentTime,
+                over: video.ended,
                 cuts: window.syntheticCuts,
                 pressed: window.syntheticPressed,
                 played: window.syntheticPlayed,
@@ -183,6 +247,19 @@ try {
     const moves = async (message) => {
         const { at } = await read();
         await until(read, (value) => value.at !== at, message);
+    };
+    /**
+     * Left, the page cuts whatever starts, until Android has told it « back » (phone.js). Its `document.hidden`
+     * says nothing here: Playwright has the engine hold the page as seen.
+     */
+    const isLeft = () => page.evaluate(() => window.syntheticLeft);
+    const reopen = async () => {
+        open();
+        await until(
+            isLeft,
+            (is) => !is,
+            'Back in the app, the page must know it.'
+        );
     };
     const session = await page.context().newCDPSession(page);
     /** Megabytes held by the page's code; what it no longer uses counts, until it is given back. */
@@ -216,10 +293,17 @@ try {
     press('pause');
     await until(read, stopped, 'The headset must pause the film.');
     await until(card, stopped, 'The card must show it paused.');
-    adb('shell', 'cmd', 'statusbar', 'expand-notifications');
+    // Android opens its own panel, or once in a while does not: asked again until it is there. A card
+    // that is not in it still fails.
+    let asked = 0;
+    const panel = () => {
+        adb('shell', 'cmd', 'statusbar', 'expand-notifications');
+        asked++;
+        return written();
+    };
     try {
         await until(
-            written,
+            panel,
             (words) =>
                 ['Synthetic film', 'Synthetic line'].every((word) =>
                     words.includes(word)
@@ -231,7 +315,9 @@ try {
         shot('boutons carte');
         adb('shell', 'cmd', 'statusbar', 'collapse');
     }
-    console.log('PASS Android shows what plays, its title and its line');
+    console.log(
+        `PASS Android shows what plays, its title and its line (panel asked ${asked} time(s))`
+    );
 
     press('play');
     await until(read, plays, 'The headset must play the film.');
@@ -270,6 +356,9 @@ try {
     assert.equal((await read()).cuts, cuts, 'It must not be cut meanwhile.');
     console.log('PASS the page gives its memory back under the small window');
     shot('petite fenetre');
+    const kinds = await coloursInSmallWindow();
+    assert.ok(kinds >= 6, `No picture in the small window: ${kinds} colours.`);
+    console.log(`PASS the small window shows the film: ${kinds} colours`);
     press('pause');
     await until(read, stopped, 'Its buttons must pause it.');
     press('play');
@@ -287,9 +376,208 @@ try {
     await until(read, whole, 'Back in the app, the page is as it was.');
     console.log('PASS the player’s own button opens the small window');
 
+    // ------------------------------------------------ left with its lock closed
+    /** The screen in front; none while Android opens another one. */
+    const inFront = () =>
+        /topResumedActivity=ActivityRecord\{(.+)\}/.exec(
+            adb('shell', 'dumpsys', 'activity', 'activities')
+        )?.[1];
+    const ours = (screen) => screen?.includes('aurora.app') === true;
+    const lock = (on) =>
+        page.evaluate((closed) => window.AuroraPhone.tell('lock', closed), on);
+    /** Its question to pin an app, in a window that never takes the keys: read among them all. */
+    const asks = () => {
+        const file = '/sdcard/aurora-lock.xml';
+        return adb(
+            'shell',
+            `rm -f ${file}; uiautomator dump --windows ${file} >/dev/null 2>&1; cat ${file} 2>/dev/null; true`
+        ).includes(':id/screen_pinning_');
+    };
+    /** Who got the keys, who lost them, and when: under the recent apps, nothing else says Aurora was left. */
+    const given = () =>
+        [
+            ...adb(
+                ...['logcat', '-d', '-b', 'events', '-v', 'epoch'],
+                ...['-s', 'input_focus']
+            ).matchAll(
+                /^\s*(\d+\.\d+).*Focus (entering|leaving) ([^,\]\n]+)/gm
+            ),
+        ].map(([, at, how, screen]) => ({
+            at: Number(at) * 1000,
+            got: how === 'entering',
+            screen,
+        }));
+    /** Aurora loses them, or another screen gets them. */
+    const left = (keys) => keys.find(({ got, screen }) => got !== ours(screen));
+    // Whatever he chose for the small window.
+    await page.evaluate(() =>
+        window.AuroraPhone.tell('smallWindowAuto', false)
+    );
+    const cut = (await read()).cuts;
+    await lock(true);
+    await delay(2000);
+    assert.equal(asks(), false, 'Its lock closed, Android must ask nothing.');
+    // Asked at the wrong moment, Android gives it back two times in three: three times each.
+    const gone = [];
+    try {
+        for (const [name, code] of [
+            ['Home', HOME],
+            ['the recent apps', RECENTS],
+        ])
+            for (let turn = 1; turn <= 3; turn++) {
+                adb('logcat', '-b', 'events', '-c');
+                key(code);
+                await until(
+                    given,
+                    (keys) =>
+                        left(keys) &&
+                        keys.at(-1).got &&
+                        ours(keys.at(-1).screen),
+                    `Locked, ${name}: Android must leave Aurora, then give it back.`
+                );
+                await until(
+                    inFront,
+                    ours,
+                    `Locked, ${name}: Aurora must be back.`
+                );
+                await until(
+                    read,
+                    whole,
+                    `Locked, ${name}: the page is as it was.`
+                );
+                await delay(2000);
+                assert.ok(
+                    ours(inFront()),
+                    `Locked, ${name}: Aurora must stay.`
+                );
+                const keys = given();
+                const back = keys.filter(
+                    ({ got, screen }) => got && ours(screen)
+                );
+                const over = keys.find(
+                    ({ got, screen }) => got && !ours(screen)
+                );
+                gone.push(
+                    `${name} ${Math.round(back[0].at - left(keys).at)} ms, ${back.length} time(s), under ${over?.screen ?? 'none'}`
+                );
+                assert.equal(
+                    back.length,
+                    1,
+                    `Locked, ${name}: once, and no more.`
+                );
+            }
+    } finally {
+        console.log(`SEEN locked, gone: ${gone.join(' ; ')}`);
+    }
+    await moves('Locked, the film must go on.');
+    assert.equal((await read()).cuts, cut, 'Locked, it must not be cut.');
+    await page.evaluate(() => window.AuroraPhone.tell('smallWindowAuto', true));
+    await lock(false);
+    key(HOME);
+    await until(read, small, 'Unlocked, Home must work again.');
+    await delay(2000);
+    assert.ok(!ours(inFront()), 'Unlocked, Aurora must not come back alone.');
+    open();
+    await until(read, whole, 'Back in the app, the page is as it was.');
+    console.log(
+        'PASS its lock closed, Home and the recent apps give Aurora back, and Android asks nothing'
+    );
+
+    // ------------------------------------------------------------------ a call
+    const CALLER = '5550100';
+    assert.ok((await read()).plays, 'The film must play before the call.');
+    adb('emu', 'gsm', 'call', CALLER);
+    try {
+        await until(read, stopped, 'The phone rings: the film must pause.');
+        await delay(1500);
+    } finally {
+        adb('emu', 'gsm', 'cancel', CALLER);
+    }
+    // Android gives the sound back: the page's engine would go on by itself.
+    await delay(5000);
+    assert.ok(stopped(await read()), 'After a call, the film stays paused.');
+    press('play');
+    await until(read, plays, 'Asked for, the film goes on.');
+    console.log(
+        'PASS a call pauses the film, which waits for « play » after it'
+    );
+
+    // --------------------------------------------------------------- an alarm
+    // The phone's own clock: it takes the sound without a word to the app, then gives it back.
+    const SET_TIMER = 'android.intent.action.SET_TIMER';
+    const extra = 'android.intent.extra.alarm';
+    const clock = adb(
+        ...['shell', 'cmd', 'package', 'resolve-activity', '--brief'],
+        ...['-a', SET_TIMER]
+    )
+        .trim()
+        .split(/\s+/)
+        .at(-1)
+        .split('/')[0];
+    assert.ok(/clock/i.test(clock), `This phone has no clock: ${clock}`);
+    /** Who holds the sound, as Android lists them. */
+    const rings = () =>
+        /USAGE_ALARM/.test(
+            /Audio Focus stack entries[\s\S]*?\n\s*\n/.exec(
+                adb('shell', 'dumpsys', 'audio')
+            )?.[0] ?? ''
+        );
+    try {
+        adb(
+            ...['shell', 'am', 'start', '-a', SET_TIMER],
+            ...['--ei', `${extra}.LENGTH`, '8'],
+            ...['--ez', `${extra}.SKIP_UI`, 'true']
+        );
+        // Covered before its process is there, the clock never hears of its timer: Android opens no hidden screen.
+        await until(inFront, Boolean, 'The clock must take its timer.', 80);
+        await reopen();
+        press('play');
+        await until(read, plays, 'The film must play before the alarm.');
+        await until(rings, (yes) => yes, 'The alarm must ring.', 120);
+        await until(read, stopped, 'The alarm rings: the film must pause.');
+        await delay(1500);
+    } finally {
+        adb('shell', 'am', 'force-stop', clock);
+    }
+    await until(rings, (yes) => !yes, 'The alarm must stop.');
+    await delay(5000);
+    assert.ok(stopped(await read()), 'After an alarm, the film stays paused.');
+    press('play');
+    await until(read, plays, 'Asked for, the film goes on.');
+    console.log(
+        'PASS an alarm pauses the film, which waits for « play » after it'
+    );
+
+    // ------------------------------------------------------------ left in pause
+    press('pause');
+    await until(read, stopped, 'The headset must pause the film.');
+    key(HOME);
+    const still = await until(
+        read,
+        small,
+        'Left in pause, the small window opens too.'
+    );
+    assert.ok(stopped(still), 'It must not play by itself.');
+    const paused = await until(
+        coloursInSmallWindow,
+        (count) => count >= 6,
+        'In pause too, the small window must show the film.',
+        10
+    );
+    shot('petite fenetre en pause');
+    press('play');
+    await until(read, plays, 'Its button must play the film.');
+    await moves('It must play in the small window.');
+    open();
+    await until(read, whole, 'Back in the app, the page is as it was.');
+    console.log(
+        `PASS left in pause, the film waits in the small window: ${paused} colours, and its button plays it`
+    );
+
     // ----------------------------------------------------- left without a window
     const hidden = async (message) => {
         await until(read, stopped, message);
+        await until(isLeft, Boolean, 'The page must know it is left.');
         assert.equal((await read()).alone, false, 'No small window here.');
         const said = await until(
             card,
@@ -298,28 +586,26 @@ try {
         );
         assert.ok(!said.plays && said.about.includes('Synthetic film'));
     };
-    // The page is busy: Android must know of the pause without it, or the window opens in pause.
-    await page.evaluate(() =>
-        setTimeout(() => {
-            const end = performance.now() + 3000;
-            while (performance.now() < end);
-        })
-    );
-    press('pause');
+    const loops = (on) =>
+        page.evaluate((loop) => {
+            for (const id of ['synthetic-video', 'synthetic-sound']) {
+                const media = document.getElementById(id);
+                media.loop = loop;
+                if (!loop) media.currentTime = media.duration - 0.3;
+            }
+        }, on);
+    await loops(false);
+    await until(read, ({ over }) => over, 'The film must come to its end.');
+    // Android opens it on the last it was told: left at that very moment, the film would still play for it.
     await until(card, stopped, 'The card must show it paused.');
+    await delay(1000);
     key(HOME);
-    // On some phones the window opens in pause too, and it is kept so: either is right, the film stopped.
-    await delay(1500);
-    const left = await read();
-    assert.ok(stopped(left), 'In pause, it stays paused.');
-    if (!left.alone) await hidden('In pause, it stays paused.');
-    // Android lets no button open an app: only its card does.
-    open('-a', 'fr.aurora.telephone.RESUME');
-    await until(read, plays, 'The card touched, the film goes on.');
-    await until(card, plays, 'The card must show it playing.');
-    console.log(
-        'PASS left in pause, it stays paused: its card brings the film back'
-    );
+    await hidden('Over, the film opens no small window.');
+    await reopen();
+    await loops(true);
+    press('play');
+    await until(read, plays, 'The headset must play the film.');
+    console.log('PASS the film over, no small window opens by itself');
 
     const seen = await litter();
     key(SLEEP);
@@ -354,13 +640,119 @@ try {
     await until(read, plays, 'The headset must play the film.');
     key(HOME);
     await hidden('Without its setting, leaving pauses the film.');
-    open();
     console.log('PASS the setting off, no small window opens by itself');
+    // Android lets no button open an app: only its card does.
+    open('-a', 'fr.aurora.telephone.RESUME');
+    await until(read, plays, 'The card touched, the film goes on.');
+    await until(card, plays, 'The card must show it playing.');
+    console.log('PASS its card touched, the app opens and the film goes on');
+
+    // -------------------------------------------------------- left during a call
+    await page.evaluate(() => window.AuroraPhone.tell('smallWindowAuto', true));
+    /** 0: none; 1: it rings; 2: off the hook, as Android's own phone says it. */
+    const callState = () =>
+        Math.max(
+            ...[
+                ...adb('shell', 'dumpsys', 'telephony.registry').matchAll(
+                    /mCallState=(\d)/g
+                ),
+            ].map(([, state]) => Number(state))
+        );
+    // Answered as it begins to ring, the test phone itself may lose the call (Telecom: « Call state did not move
+    // to active in designated time »): a second first, as a finger takes, and it rings again if it is lost.
+    const answered = async () => {
+        adb('emu', 'gsm', 'call', CALLER);
+        await until(read, stopped, 'The phone rings: the film must pause.');
+        await until(callState, (state) => state === 1, 'It must ring.');
+        await delay(1000);
+        key(CALL);
+        const state = await until(
+            callState,
+            (now) => now !== 1,
+            'Android must take the call key.'
+        );
+        return state === 2;
+    };
+    try {
+        let rings = 1;
+        while (!(await answered())) {
+            console.log(`SEEN Android lost the call it answered (${rings})`);
+            assert.ok(rings < 3, 'The call must be answered.');
+            rings += 1;
+            adb('emu', 'gsm', 'cancel', CALLER);
+            await delay(3000);
+        }
+        // Android's own call screen may be in front: leaving that one says nothing of Aurora.
+        open();
+        await until(
+            inFront,
+            (screen) => screen?.includes('aurora.app'),
+            'Aurora must be in front during the call.'
+        );
+        await until(
+            read,
+            whole,
+            'In front during the call, the page is whole.'
+        );
+        assert.equal(callState(), 2, 'The call must still be on.');
+        await delay(1000);
+        key(HOME);
+        await until(
+            inFront,
+            (screen) => screen && !screen.includes('aurora.app'),
+            'Aurora must be left during the call.'
+        );
+        await delay(2000);
+        const during = await read();
+        assert.ok(
+            stopped(during) && !during.alone,
+            'The film a call paused must not come over it.'
+        );
+    } finally {
+        adb('emu', 'gsm', 'cancel', CALLER);
+    }
+    await until(callState, (state) => state === 0, 'The call must be over.');
+    open();
+    await until(read, whole, 'Back in the app, the page is as it was.');
+    // The sound comes back a moment after the call: a film asked for before is cut again.
+    await delay(5000);
+    assert.ok(stopped(await read()), 'After a call, the film stays paused.');
+    press('play');
+    await until(read, plays, 'Asked for, the film goes on.');
+    console.log('PASS during a call, no small window opens by itself');
+
+    // ------------------------------------------------- left as the player closes
+    // The page is busy closing it: Android, not told yet, opens the small window all the same.
+    await page.evaluate(() => {
+        window.syntheticFilm = document.getElementById('synthetic-video');
+        setTimeout(() => {
+            window.syntheticFilm.remove();
+            const busy = performance.now() + 4000;
+            while (performance.now() < busy);
+        });
+    });
+    key(HOME);
+    await until(inSmallWindow, Boolean, 'Not told yet, Android must open it.');
+    await until(
+        inSmallWindow,
+        (on) => !on,
+        'Empty, the small window must close.'
+    );
+    await until(service, (runs) => !runs, 'Its card must go with it.');
+    await until(isLeft, Boolean, 'The page must know it is left.');
+    await reopen();
+    await page.evaluate(async () => {
+        document.body.append(window.syntheticFilm);
+        await document.getElementById('synthetic-sound').play();
+        await window.syntheticFilm.play();
+    });
+    await until(read, plays, 'Back in the app, another film plays.');
+    console.log(
+        'PASS the player closed as the app is left, no empty small window stays'
+    );
 
     // ------------------------------------------------------------- it goes away
-    press('play');
-    await until(read, plays, 'The headset must play the film.');
-    await until(service, Boolean, 'The card must be back.');
+    await until(service, Boolean, 'The card must be there.');
     await page.evaluate(() => {
         for (const id of ['synthetic-video', 'synthetic-sound'])
             document.getElementById(id).remove();
@@ -376,8 +768,14 @@ try {
     await until(service, (runs) => !runs, 'The player closed, all of it goes.');
     assert.equal(card(), null, 'No card without a player.');
     console.log('PASS the player closed, the card and its service go');
-
-    await page.evaluate(() => window.AuroraPhone.tell('smallWindowAuto', true));
+    // Android 17 silences an app out of sight without a word to it, and writes it down. The lines from before
+    // are other tests': killing an app while it plays writes some too, « full » among them.
+    const silenced = [adb('shell', 'dumpsys', 'audio'), adb('logcat', '-d')]
+        .flatMap((said) => said.split('\n'))
+        .map((line) => line.trim())
+        .filter((line) => /AudioHardening.*aurora\.app/.test(line))
+        .filter((line) => line.slice(0, began.length) > began);
+    assert.deepEqual(silenced, [], 'Android must never have silenced it.');
 } catch (error) {
     try {
         console.log(JSON.stringify({ card: card(), service: service() }));
@@ -393,7 +791,11 @@ try {
         console.log(
             adb('logcat', '-d', '-t', '4000')
                 .split('\n')
-                .filter((line) => /TvShell|MediaSession|PictureInP/.test(line))
+                .filter((line) =>
+                    /TvShell|MediaSession|PictureInP|Telecom|Background activity/.test(
+                        line
+                    )
+                )
                 .slice(-25)
                 .join('\n')
         );

@@ -152,24 +152,19 @@ describe('workspace-shell-route.utils', () => {
 
     it.each([
         [
-            'keeps Xtream query state before a fragment',
+            'reads the Xtream section before a query and a fragment',
             '/workspace/xtreams/pl-1/favorites?scope=all#details',
-            true,
         ],
         [
-            'keeps Stalker query state before a fragment',
+            'reads the Stalker section before a query and a fragment',
             '/workspace/stalker/pl-1/favorites?scope=all#details',
-            true,
         ],
         [
             'ignores query-like text inside a fragment',
             '/workspace/xtreams/pl-1/favorites#details?scope=all',
-            false,
         ],
-    ])('%s', (_name, url, expectedAllScope) => {
-        expect(parseWorkspaceShellRoute(url).isPortalFavoritesAllScope).toBe(
-            expectedAllScope
-        );
+    ])('%s', (_name, url) => {
+        expect(parseWorkspaceShellRoute(url).section).toBe('favorites');
     });
 
     it('keeps manager shell state outside exact focused download routes', () => {
@@ -318,7 +313,6 @@ describe('workspace-shell-route.utils', () => {
                 contextPanel: 'category',
                 searchMode: 'local-filter',
                 usesQuerySearch: true,
-                isPortalFavoritesAllScope: false,
             })
         );
 
@@ -332,7 +326,6 @@ describe('workspace-shell-route.utils', () => {
                 contextPanel: 'none',
                 searchMode: 'local-filter',
                 usesQuerySearch: true,
-                isPortalFavoritesAllScope: true,
             })
         );
 
@@ -463,7 +456,6 @@ describe('workspace-shell-route.utils', () => {
                 contextPanel: 'none',
                 searchMode: 'local-filter',
                 usesQuerySearch: true,
-                isPortalFavoritesAllScope: false,
             })
         );
     });

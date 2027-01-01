@@ -106,9 +106,7 @@ test.describe('Aurora: « Catégories à afficher »', () => {
                 'All',
                 'None',
             ]);
-            await expect(lines[2]).toHaveText(
-                'Check what you want to see in the list on the left.'
-            );
+            await expect(lines[2]).toHaveText('Check what you want to see.');
 
             // Its rows: the old `label.check`, 13px of native box.
             expect(await style(rows.first(), 'font-size')).toBe('13px');

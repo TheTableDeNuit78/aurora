@@ -3,6 +3,9 @@
      page (T-CATEGORIES): it stops above the bottom bar, which stays usable,
      as its mock-up. -->
 @let categoryPage = drawerOpen && catalogShowcase() && phone();
+<!-- What the open drawer covers is out of reach; on Direct's category page,
+     once its first picture is drawn (`category-page-ahead.ts`). -->
+@let covered = drawerOpen && !categoryPageAhead.away();
 
 <div
     class="workspace-shell"
@@ -43,7 +46,7 @@
          The phone's search page (3R-TEL-LOUPE-DROITE) is drawn as one:
          Back and the field alone. Its magnifier opens what Enter opens. -->
     <app-workspace-shell-rail
-        [attr.inert]="drawerOpen ? '' : null"
+        [attr.inert]="covered ? '' : null"
         [overContent]="barOverContent()"
         [overShowcase]="barOverShowcase()"
         [tabs]="bar.tabs()"
@@ -56,6 +59,10 @@
         [pageTitled]="bar.phoneTitle() !== null || bar.phoneSearchScreen()"
         (tabSelected)="bar.open($event)"
     >
+        <!-- Films and Series on a phone: their pills choose a category and
+             « Catégories (N) » opens the box itself, so the bar draws no
+             second button to the column (Hugo, 29 Dec 2026 at 16:17). Direct,
+             whose lead is fixed, keeps it. -->
         <app-workspace-shell-header
             #workspaceHeader
             [backTarget]="bar.pageBack()"
@@ -74,7 +81,10 @@
                 facade.searchCapability().advancedRouteTarget !== null
             "
             [phoneSearchScreen]="bar.phoneSearchScreen()"
-            [showContextDrawerToggle]="facade.hasContextPanelContent()"
+            [showContextDrawerToggle]="
+                facade.hasContextPanelContent() &&
+                !(phone() && catalogShowcase() && !catalogFixedLead())
+            "
             [isContextDrawerOpen]="drawerOpen"
             [workRing]="facade.workRing()"
             (backRequested)="bar.runPhoneParentBack() || facade.goBack()"
@@ -120,17 +130,22 @@
                  is an always-visible complementary landmark, not a dialog. -->
             <app-workspace-shell-context-sidebar
                 [hidden]="!facade.showContextPanel()"
-                [attr.inert]="facade.showContextPanel() ? null : ''"
+                [attr.inert]="
+                    !facade.showContextPanel() || categoryPageAhead.away()
+                        ? ''
+                        : null
+                "
                 [class.drawer-open]="drawerOpen"
                 [class.category-page]="catalogShowcase() && phone()"
+                [class.category-page--ahead]="categoryPageAhead.ahead()"
                 [style.--catalog-lead-height]="
                     catalogShowcase() ? catalogLeadHeight() : null
                 "
                 [style.--catalog-notice-height]="
                     catalogNoticed() ? catalogNoticeHeight() : null
                 "
-                [cdkTrapFocus]="drawerOpen"
-                [cdkTrapFocusAutoCapture]="drawerOpen"
+                [cdkTrapFocus]="covered"
+                [cdkTrapFocusAutoCapture]="covered"
                 [attr.role]="drawerOpen ? 'dialog' : null"
                 [attr.aria-modal]="drawerOpen && !categoryPage ? 'true' : null"
                 [attr.aria-label]="
@@ -160,7 +175,7 @@
                 #workspaceContent
                 class="workspace-content"
                 tabindex="-1"
-                [attr.inert]="drawerOpen ? '' : null"
+                [attr.inert]="covered ? '' : null"
             >
                 <!-- 4-30: a page whose view throws shows the rescue screen
                      in its place, the bars alive around it; « Réessayer »

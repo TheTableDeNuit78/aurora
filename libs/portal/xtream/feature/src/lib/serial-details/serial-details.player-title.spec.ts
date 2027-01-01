@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { SerialDetailsPlaybackService } from './serial-details-playback.service';
 import { SerialDetailsComponent } from './serial-details.component';
 import {
     configureSerialDetailsTestBed,
@@ -126,6 +127,21 @@ describe('SerialDetailsComponent — the player says the sheet’s name', () => 
         expect(heading()).toContain('La casa de papel');
         expect(player().seriesTitle()).toBe('La casa de papel');
         expect(player().seriesProviderName()).toBe('FR - Money Heist');
+    });
+
+    // « Changer de source tout seul » (Hugo, 31 Dec 2026 at 19:12).
+    it('lets its player ask whether another copy follows, and says it when it is cut', async () => {
+        fixture.detectChanges();
+        await fixture.whenStable();
+        play();
+
+        expect(player().anotherVersion()).toBe(
+            fixture.debugElement.injector.get(SerialDetailsPlaybackService)
+                .anotherCopyFollows
+        );
+        const ask = jest.spyOn(fixture.componentInstance, 'askNextCopyAhead');
+        player().filmCut.emit();
+        expect(ask).toHaveBeenCalledTimes(1);
     });
 
     it("changes nothing when the sheet's name is the provider's", async () => {

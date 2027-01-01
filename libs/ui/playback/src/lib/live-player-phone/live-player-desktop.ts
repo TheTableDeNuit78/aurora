@@ -1,4 +1,5 @@
-import { summaryTimeMs } from '@iptvnator/ui/epg';
+import type { EpgProgram } from '@iptvnator/shared/interfaces';
+import { summaryTimeMs, type EpgItemDialogData } from '@iptvnator/ui/epg';
 import type { PlayerLiveProgramme } from '../player-controls/player-live-programme';
 
 /**
@@ -7,7 +8,9 @@ import type { PlayerLiveProgramme } from '../player-controls/player-live-program
  * guide's offset (`livePlayerEpgOffset`) as every view of the guide does —
  * by the guide's own `summaryTimeMs`, as its collapsed panel's bar.
  */
-export interface LivePlayerProgramme {
+export interface LivePlayerProgramme extends Partial<
+    Omit<EpgProgram, 'title' | 'start' | 'stop'>
+> {
     readonly title?: string | null;
     readonly start?: string | number | Date | null;
     readonly stop?: string | number | Date | null;
@@ -51,6 +54,7 @@ export function programmeAfter(
         const shown = programmeOnClock(programme, offsetMinutes);
         if (
             shown &&
+            shown.startMs > onAir.startMs &&
             shown.startMs >= onAir.stopMs - OVERLAP_MS &&
             (!next || shown.startMs < next.startMs)
         ) {
@@ -58,6 +62,67 @@ export function programmeAfter(
         }
     }
     return next;
+}
+
+/** The one before `shown`, as `programmeAfter` gives the one after. */
+export function programmeBefore(
+    schedule: readonly LivePlayerProgramme[],
+    shown: PlayerLiveProgramme,
+    offsetMinutes: number
+): PlayerLiveProgramme | null {
+    let before: PlayerLiveProgramme | null = null;
+    for (const programme of schedule) {
+        const told = programmeOnClock(programme, offsetMinutes);
+        if (
+            told &&
+            told.startMs < shown.startMs &&
+            told.stopMs <= shown.startMs + OVERLAP_MS &&
+            (!before || told.startMs > before.startMs)
+        ) {
+            before = told;
+        }
+    }
+    return before;
+}
+
+/** The first of `told` that is `shown`, as its host told it. */
+export function programmeTold<T extends LivePlayerProgramme | null>(
+    shown: PlayerLiveProgramme,
+    told: readonly T[],
+    offsetMinutes: number
+): T | undefined {
+    return told.find((programme) => {
+        const clock = programmeOnClock(programme, offsetMinutes);
+        return clock?.title === shown.title && clock.startMs === shown.startMs;
+    });
+}
+
+/**
+ * 4.58 — what the guide's own sheet (`EpgProgrammeDialogService`) needs of a
+ * programme the big phone player names: its summary from the first of `told`
+ * that is this very one (a panel's summary has none, the schedule does), and
+ * the player's own times, so the sheet never says another hour than the row.
+ */
+export function programmeSheet(
+    shown: PlayerLiveProgramme,
+    told: readonly (LivePlayerProgramme | null)[],
+    offsetMinutes: number
+): EpgItemDialogData {
+    const same = programmeTold(shown, told, offsetMinutes);
+    // The sheet shifts them by the guide's offset itself.
+    const provider = (ms: number) =>
+        new Date(ms - offsetMinutes * 60_000).toISOString();
+    return {
+        channel: '',
+        desc: null,
+        category: null,
+        ...same,
+        title: shown.title,
+        start: provider(shown.startMs),
+        stop: provider(shown.stopMs),
+        startTimestamp: null,
+        stopTimestamp: null,
+    };
 }
 
 /** The `<video>`'s reading, in seconds. */

@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import {
     PlaybackDiagnosticCode,
+    PlaybackPhase,
     type PlaybackDiagnostic,
 } from '@iptvnator/playback/util';
 import type { PlaceAfterCut } from '@iptvnator/services';
@@ -15,6 +16,8 @@ import {
     type WebPlayerCutRestartDeps,
     wholeSeconds,
 } from './web-player-cut-restart.deps';
+
+const LOADING = PlaybackPhase.Load;
 
 /** How long each try waits before it asks for the place and starts again. */
 export const CUT_RESTART_DELAYS_MS: readonly number[] = [1_000, 2_000, 3_000];
@@ -351,6 +354,8 @@ export class WebPlayerCutRestart {
         this.lose();
         if (!this.blind) this.tries = 0;
         this.attempts = 0;
+        // Kept by {@link appPaused} the time before: `go` moves it now, once.
+        this.held = null;
         this.go = go;
         this.awaited = issue;
         this.phaseState.set('waiting');
@@ -430,6 +435,8 @@ export class WebPlayerCutRestart {
             this.played &&
             !this.deps.isLive() &&
             issue.code === PlaybackDiagnosticCode.NetworkError &&
+            // Opened, and silent: opening it once more gains nothing.
+            !(issue.stalledSeconds && issue.moment?.phase === LOADING) &&
             getDiagnosticHttpStatus(issue) === undefined &&
             readsOverNetwork(issue.sourceUrl)
         );
@@ -444,6 +451,7 @@ export class WebPlayerCutRestart {
         this.attempts += 1;
         this.awaited = issue;
         this.phaseState.set('waiting');
+        this.deps.filmCut();
         this.later(delay, (ticket) => this.tryAgain(issue, ticket));
         return true;
     }
@@ -487,7 +495,9 @@ export class WebPlayerCutRestart {
                     ? 'unreachable'
                     : await this.askPlace();
             if (ticket !== this.ticket) return;
-            if (place !== 'free') return this.watchPlace(issue, left - 1);
+            // Answered once the phone app is hidden: asked again in sight.
+            if (place !== 'free' || this.hushed())
+                return this.watchPlace(issue, left - 1);
             this.place = place;
             this.start(issue);
         });

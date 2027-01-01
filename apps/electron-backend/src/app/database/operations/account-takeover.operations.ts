@@ -1,18 +1,20 @@
 import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm';
 import * as schema from '@iptvnator/shared/database/schema';
 import type {
-    AccountTakeoverCandidate,
     AccountTakeoverChoice,
     AccountTakeoverPreview,
     AccountTakeoverTitle,
     AccountTakeoverType,
 } from '@iptvnator/shared/interfaces';
-import type { AppDatabase } from '../database.types';
 import {
+    EPISODE_TO_NUMBER,
     TakeoverMatcher,
-    type TakeoverMatch,
+    takeoverPairs,
+    takeoverPreview,
+    type MatchedTitle,
     type TakeoverRow,
-} from './account-takeover-match';
+} from '@iptvnator/shared/interfaces/account-takeover-match';
+import type { AppDatabase } from '../database.types';
 import {
     checkpointOperation,
     chunkValues,
@@ -30,8 +32,6 @@ import { recordRecoveredHistory } from './xtream-history-recovery';
  * changes nothing more; what he already did on the new one is never undone.
  */
 
-/** An episode's number on the new account is known once its sheet opens. */
-const EPISODE_TO_NUMBER = 1_000_000_000_000_000;
 /** Read by slices: the worker answers the page in between. */
 const CATALOG_SLICE = 5_000;
 
@@ -43,6 +43,10 @@ interface HisTitle extends AccountTakeoverTitle {
     readonly favorite?: Favorite;
     readonly viewedAt?: string;
     readonly positions: readonly Position[];
+}
+
+interface CatalogRow extends TakeoverRow {
+    readonly contentId: number;
 }
 
 const keyOf = (type: AccountTakeoverType, xtreamId: number) =>
@@ -166,10 +170,10 @@ async function matchTitles(
     from: string,
     to: string,
     control?: OperationControl
-): Promise<Array<{ mine: HisTitle; match: TakeoverMatch }>> {
+): Promise<MatchedTitle<HisTitle, CatalogRow>[]> {
     const titles = await hisTitles(db, from);
     if (from === to || titles.length === 0) return [];
-    const matcher = new TakeoverMatcher(titles);
+    const matcher = new TakeoverMatcher<CatalogRow>(titles);
     const types = new Set(titles.map(({ type }) => type));
     // Read apart: joined, SQLite sorts all that is left of the catalog for
     // each slice, instead of reading the next one.
@@ -210,25 +214,6 @@ async function matchTitles(
     return titles.map((mine) => ({ mine, match: matcher.match(mine) }));
 }
 
-const shown = ({
-    type,
-    xtreamId,
-    title,
-    posterUrl,
-}: HisTitle): AccountTakeoverTitle => ({ type, xtreamId, title, posterUrl });
-
-const offered = ({
-    xtreamId,
-    title,
-    posterUrl,
-    category,
-}: TakeoverRow): AccountTakeoverCandidate => ({
-    xtreamId,
-    title,
-    posterUrl,
-    category,
-});
-
 /** What would go on, what he must choose, what the new account lacks. */
 export async function previewAccountTakeover(
     db: AppDatabase,
@@ -236,25 +221,7 @@ export async function previewAccountTakeover(
     to: string,
     control?: OperationControl
 ): Promise<AccountTakeoverPreview> {
-    const matches = await matchTitles(db, from, to, control);
-    return {
-        found: matches.flatMap(({ mine, match }) =>
-            match.sure ? [shown(mine)] : []
-        ),
-        doubtful: matches.flatMap(({ mine, match }) =>
-            !match.sure && match.candidates.length > 0
-                ? [
-                      {
-                          ...shown(mine),
-                          candidates: match.candidates.map(offered),
-                      },
-                  ]
-                : []
-        ),
-        missing: matches.flatMap(({ mine, match }) =>
-            match.candidates.length === 0 ? [shown(mine)] : []
-        ),
-    };
+    return takeoverPreview(await matchTitles(db, from, to, control));
 }
 
 /** The sure ones, found again here, and those he chose: all or nothing. */
@@ -265,20 +232,9 @@ export async function applyAccountTakeover(
     choices: readonly AccountTakeoverChoice[],
     control?: OperationControl
 ): Promise<{ success: boolean }> {
-    const chosen = new Map(
-        choices.map((choice) => [keyOf(choice.type, choice.from), choice.to])
-    );
-    const pairs = (await matchTitles(db, from, to, control)).flatMap(
-        ({ mine, match }) => {
-            // Only one the preview offered: never a number from elsewhere.
-            const row =
-                match.sure ??
-                match.candidates.find(
-                    ({ xtreamId }) =>
-                        xtreamId === chosen.get(keyOf(mine.type, mine.xtreamId))
-                );
-            return row ? [{ mine, row }] : [];
-        }
+    const pairs = takeoverPairs(
+        await matchTitles(db, from, to, control),
+        choices
     );
     db.transaction((tx) => {
         for (const { mine, row } of pairs) {
@@ -316,7 +272,7 @@ function takeFavorite(
     db: AppDatabase,
     to: string,
     favorite: Favorite,
-    row: TakeoverRow
+    row: CatalogRow
 ): void {
     const content = db
         .select()

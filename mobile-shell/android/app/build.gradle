@@ -12,15 +12,17 @@ def keystorePath = System.getenv('TVSHELL_KEYSTORE_PATH')
 def testKey = project.hasProperty('testKey')
 
 // Where the app looks for a newer one (AppUpdate). Signed with the public trial key, whichever way it was
-// given, it asks the computer that runs the simulated phone (tests/android-page-update.mjs), never GitHub.
-def trialAddress = 'http://10.0.2.2:43390/aurora.json'
+// given, it asks the computer that runs the simulated phone, through adb (tests/android-page-update.mjs), never GitHub.
+def trialAddress = 'http://127.0.0.1:43390/aurora.json'
 def releaseAddress = 'https://github.com/TheTableDeNuit78/aurora/releases/latest/download/aurora.json'
 def trialKey = testKey || (keystorePath && file(keystorePath).canonicalFile == file('debug.keystore').canonicalFile)
 
 android {
     namespace 'fr.aurora.telephone'
-    compileSdk 36
+    compileSdk 37
     buildToolsVersion '36.0.0'
+    // Never enableKotlin = false, even in Java only: androidx.lifecycle then comes in its desktop form,
+    // without ReportFragment, and the app dies as it opens.
 
     defaultConfig {
         // What the phone and each site see (Hugo, 22 Dec 2026). Never changed again: it would be another
@@ -29,6 +31,8 @@ android {
         // Android 14, the version the phone it is made for came out with (Galaxy A55, now on 17): one way of
         // doing each thing, and an up-to-date web engine. An older phone is refused by Android itself.
         minSdk 34
+        // Not 37 yet: to an app made for Android 17, Android 17 changes the memory its decoder shares, and no
+        // real phone under 17 has played a film with it. The phone this is made for is on 17.
         targetSdk 36
         // CI derives this from the commit time (minutes since the epoch) so every published
         // APK upgrades the previous one, whichever repository built it. Local builds: 1.
@@ -82,6 +86,12 @@ android {
         }
     }
 
+    // One right and one screen more for the simulated phone's app, never for ours.
+    sourceSets {
+        debug { manifest.srcFile 'src/trial/AndroidManifest.xml'; java.srcDir 'src/trial/java' }
+        if (trialKey) release { manifest.srcFile 'src/trial/AndroidManifest.xml'; java.srcDir 'src/trial/java' }
+    }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_11
         targetCompatibility JavaVersion.VERSION_11
@@ -124,6 +134,9 @@ dependencies {
     implementation 'androidx.activity:activity:1.13.1'
     // Never another version of Media3: :decodertest's own decoder is built for this one alone.
     implementation 'androidx.media3:media3-session:1.11.0'
+    // The simulated phone's other player (src/trial) names Media3's own: it is in the app already, by :decodertest.
+    debugCompileOnly 'androidx.media3:media3-exoplayer:1.11.0'
+    if (trialKey) releaseCompileOnly 'androidx.media3:media3-exoplayer:1.11.0'
     implementation 'androidx.webkit:webkit:1.18.0'
     // Last published NanoHTTPD. Known advisories do not apply: CVE-2020-13697 is in
     // RouterNanoHTTPD (nanolets, not used); CVE-2022-21230 concerns temp files in a shared
