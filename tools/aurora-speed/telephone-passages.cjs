@@ -22,7 +22,6 @@ const TWO_ROUNDS = [
     'fiche-resume-deplier',
     'fiche-resume-replier',
     'films-ouvrir-app-rouverte',
-    'recherche-coller-app-rouverte',
     'direct-categories-ouvrir',
     'direct-categories-fermer',
     'direct-defiler',
