@@ -1,0 +1,25 @@
+{
+ "source": "e8389e9fd96823c0e2a43c609e21e503c61b29f3",
+ "lots": [
+  "commit",
+  "telephone-passages.test.cjs",
+  "e2e.json"
+ ],
+ "base": "85453c3b2a0574643285abdd893ee5d6ca071916",
+ "copie": null,
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/f6-tel-ouvrir-sonde.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  }
+ ],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "tools/aurora-speed/telephone-passages.test.cjs"
+  ],
+  "fausses": [],
+  "formes": []
+ }
+}
