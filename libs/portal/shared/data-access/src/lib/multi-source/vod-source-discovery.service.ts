@@ -3,6 +3,7 @@ import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
 import {
     phoneApp,
     unambiguousCategoryLanguage,
+    type TitleSourceKind,
     type VodSourceCandidate,
     type VodSourceCandidateRow,
 } from '@iptvnator/shared/interfaces';
@@ -22,6 +23,8 @@ import { listedQuality, parseTitleMetadata } from './vod-source-metadata.util';
 
 export interface VodSourceDiscoveryRequest {
     title: string;
+    /** A film's copies, or a series': a film when not said. */
+    kind?: TitleSourceKind;
     year?: number | null;
     /** The playlist being viewed; never offered back as an alternative. */
     currentPlaylistId: string;
@@ -78,6 +81,7 @@ export class VodSourceDiscoveryService {
             const rows = this.hasDatabase
                 ? await window.electron.dbFindTitleSources({
                       title: request.title,
+                      ...(request.kind ? { kind: request.kind } : {}),
                       year: request.year ?? null,
                       excludePlaylistId: request.currentPlaylistId,
                       keepContentId: request.keepContentId ?? null,

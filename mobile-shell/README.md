@@ -56,11 +56,14 @@ répond. Sinon : sortir du plein écran, un pas en arrière, puis l'accueil du t
 fermerait celle que son écran d'accueil n'a pas ouverte : « Ouvrir » après l'installation, « Gérer l'espace »). Tant que les
 commandes du lecteur sont là, « keepEdges » garde à sa barre les deux bords où commence le geste Retour.
 
-**Le cadenas du lecteur tient tout le téléphone** (`PhoneLock` ; la page dit « lock »), en deux couches. Aussitôt, sans rien
-demander : les barres d'Android s'effacent et l'écran ne tourne plus ; un doigt qui glisse ne fait que les remontrer un instant.
-Puis Android épingle l'app : Accueil, les récentes et les notifications ne répondent plus. Android seul peut épingler, et le demande
-à chaque fois ; « Non, merci » : la première couche tient seule. Notre rond enlève les deux. En rendant le téléphone, Android peut
-montrer son écran de verrouillage : c'est son réglage « Demander le code avant de retirer l'épingle », aucune app ne le change.
+**Le cadenas du lecteur tient tout le téléphone** (`PhoneLock` ; la page dit « lock »), sans rien demander, en deux couches. Les
+barres d'Android s'effacent et l'écran ne tourne plus ; un doigt qui glisse ne fait que les remontrer un instant. Et une app qui
+se voit encore a le droit de se rouvrir : Accueil ne fait que rétrécir le film dans la petite fenêtre, les récentes le montrer dans
+sa carte (Android n'en dit rien, que la main perdue sur l'écran), et Aurora reprend l'écran un moment après. Un appel, lui, passe.
+Ce qu'il ne tient pas : les notifications, tirées en deux fois du haut.
+Sans petite fenêtre (refusée dans les réglages d'Android), Android épingle l'app : il le demande à chaque fois, et « Non, merci »
+laisse la première couche seule. En rendant le téléphone, il peut alors montrer son écran de verrouillage : c'est son réglage
+« Demander le code avant de retirer l'épingle », aucune app ne le change.
 
 **Cachée, la page s'arrête pour de vrai** : à `onStop()` (une autre app, l'écran éteint), l'app dit « leave » ; la page coupe ses
 vidéos aussitôt, attend ce qu'on lui a confié (évènement `aurora:leave`, `detail.waitUntil(promesse)` : écrire, envoyer), puis
@@ -198,7 +201,8 @@ les bords sont coupés pour remplir, « video » dit aussi où va l'image entiè
 coupe juste les barres noires du film, comme au PC : la page demande « photo », une petite image du film seul (`FilmPhoto`), ou d'une
 place de la page pour un film qu'elle joue elle-même mais n'a pas le droit de lire, et elle y mesure les barres (`picture-bars.ts`).
 Le petit lecteur se voit par un trou de la page (« video » dit `mini`) ; glissé, ce trou a un peu d'avance sur l'image, et
-derrière elle ses propres bords étirés (`FilmEdges`) s'y voient à la place du noir.
+derrière elle ses propres bords étirés (`FilmEdges`) s'y voient à la place du noir ; sous un doigt seulement : au repos, ils se
+verraient partout où la page n'est pas, quand le clavier vient et s'en va.
 
 **Une chaîne rend sa connexion dès que l'app est cachée** (`phone-live-connection.ts`) : en pause, son moteur téléchargerait
 encore, et un compte n'a souvent qu'une connexion. Au retour, celle qui jouait repart au direct ; celle en pause attend
@@ -218,9 +222,10 @@ feuilles dans la classe `phone-calm` : plus de flou, la vitrine à l'arrêt, auc
 page neuve : s'il mène à Internet (`none`, `signIn` pour un Wi-Fi d'hôtel pas encore ouvert, `unproven`, `internet`), s'il est
 compté, si c'est celui d'un autre pays, si « Économiseur de données » est allumé, et si les gros envois attendent (`waits`). Un VPN
 sur un Wi-Fi n'est pas compté, une 5G illimitée non plus. La page le lit par `heavyWaits()`, `savesData()` et `dataCosts()`
-(`phone-network.ts`), jamais « Wi-Fi ou pas ». « Mettre à jour en Wi-Fi seulement » (Réglages, L'app ; éteint d'origine, C729) fait attendre les listes du
-catalogue et une page neuve sur un réseau compté ; éteint, elles n'attendent plus qu'à l'étranger et sous l'économiseur. Ce que Hugo
-demande lui-même (un film, « Préparer », la première ouverture d'un compte) n'attend jamais.
+(`phone-network.ts`), jamais « Wi-Fi ou pas ». « Mettre à jour et télécharger en Wi-Fi seulement » (Réglages, L'app ; éteint d'origine, C729) fait attendre
+les listes du catalogue, une page neuve et les téléchargements (`Films`) sur un réseau compté ; éteint, ils n'attendent plus qu'à
+l'étranger et sous l'économiseur. Ce que Hugo demande lui-même (un film à regarder, « Préparer », la première ouverture d'un compte)
+n'attend jamais.
 
 Un second processus (`android:process`) relancerait `ShellApp`, donc un second serveur, sur un autre port, sans les données.
 

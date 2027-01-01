@@ -1689,10 +1689,83 @@ async function inMini(look) {
     }
 }
 
+/** The page not seen, what is behind it: how bright the picture is, and what is on its left and above it. */
+async function bareAround({ x, y, w, h }, name) {
+    const see = (value) =>
+        page.evaluate((opacity) => {
+            document.querySelector('app-root').style.opacity = opacity;
+        }, value);
+    await see('0');
+    try {
+        await wait(1500);
+        const file = await screenshot(`98 ter ${name}, sans la page.png`);
+        const look = async (place) =>
+            (await bright(file, await onScreen(place)))[0];
+        return {
+            picture: await look({ x, y, w, h }),
+            left: await look({ x: x - w / 2, y, w: w / 3, h }),
+            above: await look({ x, y: y - h * 0.75, w, h: h / 2 }),
+        };
+    } finally {
+        await see('');
+    }
+}
+
+/** Held a little aside, by a place of the small player told in shares of it, then let go there; its edges are behind it. */
+async function heldBy(across, down, aside, name) {
+    const { box } = await player();
+    const at = { x: box.x + box.w * across, y: box.y + box.h * down };
+    const finger = async (does, by) => {
+        const { x, y } = await onScreen({ ...at, x: at.x + by, w: 0, h: 0 });
+        await adb('shell', 'input', 'motionevent', does, String(x), String(y));
+    };
+    await finger('DOWN', 0);
+    try {
+        await finger('MOVE', aside);
+        const bare = await bareAround(box, name);
+        const told = JSON.stringify(bare);
+        assert.ok(bare.picture > 20, `${name}, the film is gone: ${told}`);
+        assert.ok(bare.left > 20, `${name}, nothing beside it: ${told}`);
+        return bare.left;
+    } finally {
+        await finger('UP', aside);
+    }
+}
+
+/** A film wider than the small player: a finger takes it by the black above it too, or by its corner, where its grip is. */
+async function heldWide() {
+    const back = await page.evaluateHandle(() => {
+        const video = document.querySelector('video[data-phone-film-glass]');
+        const own = Object.getOwnPropertyDescriptor(video, 'videoHeight');
+        const put = (height) => {
+            Object.defineProperty(video, 'videoHeight', height);
+            window.dispatchEvent(new Event('aurora:place'));
+        };
+        put({ ...own, get: () => own.get() * 0.75 });
+        return () => put(own);
+    });
+    try {
+        await wait(1000);
+        return [
+            await heldBy(0.5, 0.05, -20, 'tenu par sa barre noire'),
+            await heldBy(0.95, 0.95, 20, 'tenu par son coin'),
+        ];
+    } finally {
+        await back.evaluate((undo) => undo());
+    }
+}
+
 const checkMini = () =>
-    inMini(async ({ w }) => {
+    inMini(async (box) => {
         const name = '98 le film d’Android dans le petit lecteur.png';
-        return { width: Math.round(w), seen: await pictureIn(name) };
+        const seen = await pictureIn(name);
+        // At rest, nothing but the picture: the keyboard comes and goes, and a part of the screen is bare.
+        const bare = await bareAround(box, 'au repos');
+        const told = JSON.stringify(bare);
+        assert.ok(bare.picture > 20, `the film is gone: ${told}`);
+        assert.equal(bare.left + bare.above, 0, `around it: ${told}`);
+        const held = await heldWide();
+        return { width: Math.round(box.w), seen, bare, held };
     });
 
 const DRAGGED = '/sdcard/aurora-dragged.mp4';
@@ -1701,7 +1774,9 @@ const HAIR = 2;
 /** Lines of the screen looked at, one dot high each. */
 const LINES = 8;
 /** A simulated phone films one or two pictures a second: enough of them on the way. */
-const FILMED_SECONDS = 40;
+const FILMED_SECONDS = 60;
+/** Longer than the player waits, let go, before it is at rest (FilmPlayer.SETTLE_MS). */
+const AT_REST_MS = 3000;
 
 /** From one side of the screen to the other, fast: some ten dots between two pictures. */
 async function dragMini() {
@@ -1766,10 +1841,13 @@ const checkDragged = () =>
             ...['-s', serial, 'shell', 'screenrecord', '--bit-rate', '40M'],
             ...['--time-limit', String(FILMED_SECONDS), DRAGGED],
         ];
-        // To and fro all along: it starts to film when it can.
+        // To and fro all along: it starts to film when it can. Every other time from rest, as a finger comes.
         const dragging = async () => {
             const end = Date.now() + (FILMED_SECONDS - 2) * 1000;
-            while (Date.now() < end) await dragMini();
+            for (let turn = 0; Date.now() < end; turn++) {
+                if (turn % 2) await wait(AT_REST_MS);
+                await dragMini();
+            }
         };
         try {
             await Promise.all([

@@ -271,6 +271,9 @@ export interface VodSourceProbeResult {
     placeTaken?: true;
 }
 
+/** What has other copies: a film, or a whole series. */
+export type TitleSourceKind = 'movie' | 'series';
+
 /**
  * A raw discovery hit, exactly as the database returns it.
  *

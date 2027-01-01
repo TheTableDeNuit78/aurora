@@ -19,7 +19,7 @@ import { GridListComponent } from '@iptvnator/portal/shared/ui';
     selector: 'app-grid-list',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.Eager,
-    // The real grid's slot for the featured title above its cards.
+    // The real grid's slot for the page's lead and header above its cards.
     template: '<ng-content select="[gridListLead]" />',
     providers: [
         {

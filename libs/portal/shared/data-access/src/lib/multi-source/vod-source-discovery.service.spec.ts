@@ -163,6 +163,12 @@ describe('VodSourceDiscoveryService without the parental lock', () => {
             title: 'Dune',
             currentPlaylistId: 'playlist-0',
         });
+        await createService().discover({
+            title: 'Foundation',
+            kind: 'series',
+            currentPlaylistId: 'playlist-0',
+            currentContentId: 501,
+        });
 
         expect(
             dbFindTitleSources.mock.calls.map(([request]) => request)
@@ -180,6 +186,14 @@ describe('VodSourceDiscoveryService without the parental lock', () => {
                 excludePlaylistId: 'playlist-0',
                 keepContentId: null,
                 currentContentId: null,
+            },
+            {
+                title: 'Foundation',
+                kind: 'series',
+                year: null,
+                excludePlaylistId: 'playlist-0',
+                keepContentId: null,
+                currentContentId: 501,
             },
         ]);
     });

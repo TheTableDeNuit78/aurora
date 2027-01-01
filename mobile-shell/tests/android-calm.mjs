@@ -235,7 +235,7 @@ try {
     console.log(
         'PASS the app says when the Wi-Fi left, and what it took hidden'
     );
-    // « Mettre à jour en Wi-Fi seulement », off until he asks (C729).
+    // « Mettre à jour et télécharger en Wi-Fi seulement », off until he asks (C729).
     const wifiOnly = (on) =>
         page.evaluate(
             (value) => window.AuroraPhone.tell('wifiOnly', value),

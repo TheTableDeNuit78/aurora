@@ -33,7 +33,7 @@ const workspaceEntryRedirect = async () =>
  * app at any width — a tablet showed one title where the home page has five
  * (Hugo, 30 Dec 2026, #3303) — and on a phone held upright (T-CATALOGUE-A,
  * Hugo, 7 Dec 2026 at 19:53, #2170: « fait les autres ecrans de telephone »):
- * elsewhere — a PC's browser — the page keeps its featured title.
+ * elsewhere — a PC's browser — the page opens on its title.
  * Once loaded it is kept (`loaded`): the shell warms it after the first page
  * has rendered, so Films shows it from its first render (R1).
  */

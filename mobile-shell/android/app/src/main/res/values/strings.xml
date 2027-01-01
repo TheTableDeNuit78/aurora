@@ -13,6 +13,7 @@
     <string name="port_fallback">Another app is using Aurora’s port (%1$d): it runs on port %2$d for now. Your lists come back when you reopen Aurora once port %1$d is free.</string>
     <string name="no_stream_to_open">Nothing to open</string>
     <string name="renderer_restarted">Your phone ran out of memory: Aurora reopened its page.</string>
+    <string name="renderer_crashed">Aurora’s page stopped by itself: Aurora opened it again.</string>
     <string name="renderer_gone_loop">Aurora’s page keeps stopping, probably out of memory. Close your other apps, then try again. If it goes on, try a smaller list, or erase Aurora’s data, at the very bottom.</string>
     <string name="app_closed_loop">Aurora closed by itself three times in a row. Try again; if it goes on, clear the images, then share the report.</string>
     <string name="retry">Try again</string>

@@ -62,18 +62,22 @@ export function registerListBackCases({
         // browser first paints it is the one this render leaves.
         it('has the list at its place, under its header, in the render that draws it: no frame shows the top first', () => {
             const scrolls: { to: unknown; line: string }[] = [];
-            const header = document.createElement('div');
-            header.className = 'catalog-showcase-header';
-            header.getBoundingClientRect = () => ({ height: 97.5 }) as DOMRect;
-            const scrollTo = jest.fn((to: unknown) =>
+            // The page's own header, 97.5px high; jsdom lays nothing out.
+            jest.spyOn(
+                Element.prototype,
+                'getBoundingClientRect'
+            ).mockImplementation(function (this: Element) {
+                const height = this.matches('.catalog-showcase-header')
+                    ? 97.5
+                    : 0;
+                return { height } as DOMRect;
+            });
+            const scrollTo = jest.fn(function (this: HTMLElement, to: unknown) {
                 scrolls.push({
                     to,
-                    line:
-                        header.parentElement?.style.getPropertyValue(
-                            '--catalog-header-block'
-                        ) ?? '',
-                })
-            );
+                    line: this.style.getPropertyValue('--catalog-header-block'),
+                });
+            });
             Object.defineProperty(HTMLElement.prototype, 'scrollTo', {
                 configurable: true,
                 value: scrollTo,
@@ -81,7 +85,6 @@ export function registerListBackCases({
             try {
                 catalog.consumeSavedScrollPosition.mockReturnValue(500);
                 const back = createInfiniteFixture();
-                (back.nativeElement as HTMLElement).append(header);
                 back.detectChanges();
 
                 expect(

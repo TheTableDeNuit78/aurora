@@ -1,5 +1,5 @@
 /** The headset's and the locked screen's buttons, and the small window, on a test emulator with the
- * app installed (MediaButtons.java, SmallWindow.java, SpareMemory.java, phone.js). Requires ffmpeg-static.
+ * app installed (MediaButtons.java, SmallWindow.java, PhoneLock.java, SpareMemory.java, phone.js). Requires ffmpeg-static.
  * ANDROID_HOME=/path/to/sdk node mobile-shell/tests/android-media-buttons.mjs emulator-5554
  * SHOTS=/a/folder keeps an image of the card and of the small window. Takes up to 480 s.
  */
@@ -28,6 +28,7 @@ const adb = (...args) => run(args, { encoding: 'utf8' });
 const key = (code) => adb('shell', 'input', 'keyevent', String(code));
 const HOME = 3;
 const CALL = 5;
+const RECENTS = 187;
 const SLEEP = 223;
 const WAKE = 224;
 const APP = 'aurora.app/fr.aurora.telephone.ui.MainActivity';
@@ -135,6 +136,12 @@ async function coloursInSmallWindow() {
 const began = adb('shell', 'date', "'+%m-%d %H:%M:%S'").trim();
 let device;
 try {
+    // Once per phone, Android explains the full screen in a window of its own, which takes the keys of a locked
+    // player: said to be read already.
+    adb(
+        ...['shell', 'settings', 'put', 'secure'],
+        ...['immersive_mode_confirmations', 'confirmed']
+    );
     open();
     device = (await _android.devices({ omitDriverInstall: true })).find(
         (value) => value.serial() === serial
@@ -351,6 +358,113 @@ try {
     await until(read, whole, 'Back in the app, the page is as it was.');
     console.log('PASS the player’s own button opens the small window');
 
+    // ------------------------------------------------ left with its lock closed
+    /** The screen in front; none while Android opens another one. */
+    const inFront = () =>
+        /topResumedActivity=ActivityRecord\{(.+)\}/.exec(
+            adb('shell', 'dumpsys', 'activity', 'activities')
+        )?.[1];
+    const ours = (screen) => screen?.includes('aurora.app') === true;
+    const lock = (on) =>
+        page.evaluate((closed) => window.AuroraPhone.tell('lock', closed), on);
+    /** Its question to pin an app, in a window that never takes the keys: read among them all. */
+    const asks = () => {
+        const file = '/sdcard/aurora-lock.xml';
+        return adb(
+            'shell',
+            `rm -f ${file}; uiautomator dump --windows ${file} >/dev/null 2>&1; cat ${file} 2>/dev/null; true`
+        ).includes(':id/screen_pinning_');
+    };
+    /** Who got the keys, who lost them, and when: under the recent apps, nothing else says Aurora was left. */
+    const given = () =>
+        [
+            ...adb(
+                ...['logcat', '-d', '-b', 'events', '-v', 'epoch'],
+                ...['-s', 'input_focus']
+            ).matchAll(
+                /^\s*(\d+\.\d+).*Focus (entering|leaving) ([^,\]\n]+)/gm
+            ),
+        ].map(([, at, how, screen]) => ({
+            at: Number(at) * 1000,
+            got: how === 'entering',
+            screen,
+        }));
+    /** Aurora loses them, or another screen gets them. */
+    const left = (keys) => keys.find(({ got, screen }) => got !== ours(screen));
+    // Whatever he chose for the small window.
+    await page.evaluate(() =>
+        window.AuroraPhone.tell('smallWindowAuto', false)
+    );
+    const cut = (await read()).cuts;
+    await lock(true);
+    await delay(2000);
+    assert.equal(asks(), false, 'Its lock closed, Android must ask nothing.');
+    // Asked at the wrong moment, Android gives it back two times in three: three times each.
+    const gone = [];
+    try {
+        for (const [name, code] of [
+            ['Home', HOME],
+            ['the recent apps', RECENTS],
+        ])
+            for (let turn = 1; turn <= 3; turn++) {
+                adb('logcat', '-b', 'events', '-c');
+                key(code);
+                await until(
+                    given,
+                    (keys) =>
+                        left(keys) &&
+                        keys.at(-1).got &&
+                        ours(keys.at(-1).screen),
+                    `Locked, ${name}: Android must leave Aurora, then give it back.`
+                );
+                await until(
+                    inFront,
+                    ours,
+                    `Locked, ${name}: Aurora must be back.`
+                );
+                await until(
+                    read,
+                    whole,
+                    `Locked, ${name}: the page is as it was.`
+                );
+                await delay(2000);
+                assert.ok(
+                    ours(inFront()),
+                    `Locked, ${name}: Aurora must stay.`
+                );
+                const keys = given();
+                const back = keys.filter(
+                    ({ got, screen }) => got && ours(screen)
+                );
+                const over = keys.find(
+                    ({ got, screen }) => got && !ours(screen)
+                );
+                gone.push(
+                    `${name} ${Math.round(back[0].at - left(keys).at)} ms, ${back.length} time(s), under ${over?.screen ?? 'none'}`
+                );
+                assert.equal(
+                    back.length,
+                    1,
+                    `Locked, ${name}: once, and no more.`
+                );
+            }
+    } finally {
+        console.log(`SEEN locked, gone: ${gone.join(' ; ')}`);
+    }
+    await moves('Locked, the film must go on.');
+    assert.equal((await read()).cuts, cut, 'Locked, it must not be cut.');
+    await page.evaluate(() => window.AuroraPhone.tell('smallWindowAuto', true));
+    await lock(false);
+    key(HOME);
+    await until(read, small, 'Unlocked, Home must work again.');
+    await delay(2000);
+    assert.ok(!ours(inFront()), 'Unlocked, Aurora must not come back alone.');
+    open();
+    await until(read, whole, 'Back in the app, the page is as it was.');
+    console.log(
+        'PASS its lock closed, Home and the recent apps give Aurora back, and Android asks nothing'
+    );
+
     // ------------------------------------------------------------------ a call
     const CALLER = '5550100';
     assert.ok((await read()).plays, 'The film must play before the call.');
@@ -390,11 +504,6 @@ try {
                 adb('shell', 'dumpsys', 'audio')
             )?.[0] ?? ''
         );
-    /** The screen in front; none while Android opens another one. */
-    const inFront = () =>
-        /topResumedActivity=ActivityRecord\{(.+)\}/.exec(
-            adb('shell', 'dumpsys', 'activity', 'activities')
-        )?.[1];
     try {
         adb(
             ...['shell', 'am', 'start', '-a', SET_TIMER],
@@ -660,7 +769,9 @@ try {
             adb('logcat', '-d', '-t', '4000')
                 .split('\n')
                 .filter((line) =>
-                    /TvShell|MediaSession|PictureInP|Telecom/.test(line)
+                    /TvShell|MediaSession|PictureInP|Telecom|Background activity/.test(
+                        line
+                    )
                 )
                 .slice(-25)
                 .join('\n')

@@ -14,6 +14,7 @@ import {
     type VodSourceDescriptor,
 } from '@iptvnator/shared/interfaces';
 import { TranslateService } from '@ngx-translate/core';
+import { tellSourceSwitch } from '../source-switch-told';
 import { VodDetailsPlaybackService } from './vod-details-playback.service';
 import type { VodResetTarget } from './vod-details-reset-target';
 import { VodMultiSourceHostService } from './vod-multi-source-host.service';
@@ -297,27 +298,9 @@ export class VodDetailsMultiSourceUiService {
             return;
         }
 
-        this.snackBar
-            .open(
-                (notice.sameAccount
-                    ? this.translateService.instant(
-                          'PORTALS.MULTI_SOURCE.SWITCHED_VERSION'
-                      )
-                    : this.translateService.instant(
-                          'PORTALS.MULTI_SOURCE.SWITCHED_TO',
-                          { playlist: notice.playlistName }
-                      )) +
-                    (notice.version ? ` (${notice.version})` : '') +
-                    (notice.audioMayDiffer
-                        ? ` — ${this.translateService.instant(
-                              'PORTALS.MULTI_SOURCE.SWITCH_AUDIO_WARNING'
-                          )}`
-                        : ''),
-                this.translateService.instant('PORTALS.MULTI_SOURCE.UNDO'),
-                { duration: 10000 }
-            )
-            .onAction()
-            .subscribe(() => this.undoFailover());
+        tellSourceSwitch(this.snackBar, this.translateService, notice, () =>
+            this.undoFailover()
+        );
     }
 
     /** Return to the source that was playing before the automatic switch. */

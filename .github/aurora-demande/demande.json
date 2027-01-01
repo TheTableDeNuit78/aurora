@@ -1,60 +1,37 @@
 {
- "source": "c1187957edf56c0578675a63a11de9c3c120367d",
+ "source": "3cb200f34f9229c9dde4b771c163fd8b83e70bf8",
  "lots": [
   "commit",
-  "fausses-github.cjs",
-  "html-video-player.component.shared-controls.spec.ts",
-  "html-video-player.component.mpegts-recovery.spec.ts",
-  "html-video-player.component.hls-recovery.spec.ts",
-  "html-video-player.component.shared-controls.phone-hidden.spec.ts",
-  "phone-films.spec.ts",
-  "phone-video.spec.ts"
+  "settings-search-tmdb-mention.spec.ts",
+  "settings-phone-app-section.component.spec.ts",
+  "french-tu.spec.ts",
+  "avant.json"
  ],
- "base": "476175fa3df92dfd665ea90c5eab5056b4940721",
+ "base": "edf43888ca96ef0930cf1ac2cb530fe34992cb41",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.phone-hidden.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts",
-   "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts",
-   "libs/ui/playback/src/lib/phone-player/phone-films.spec.ts",
-   "libs/ui/playback/src/lib/phone-player/phone-video.spec.ts"
+   "apps/web/src/app/french-tu.spec.ts",
+   "apps/web/src/app/settings/settings-phone-app-section.component.spec.ts",
+   "libs/workspace/shell/util/src/lib/settings-search/settings-search-tmdb-mention.spec.ts"
   ],
   "fausses": [
    {
-    "id": "film-pause-zero-1",
+    "id": "wifi-mots-avant",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+     "libs/workspace/shell/util/src/lib/settings-search/settings-search-tmdb-mention.spec.ts"
     ],
-    "tombe": "gives it a film the page reads without a sound",
-    "dit": "la vidéo de la page garderait le film sous celui d’Android"
-   },
-   {
-    "id": "film-pause-zero-2",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
-    ],
-    "tombe": "gives it a film the page reads without a sound",
-    "dit": "le film passé à Android perdrait sa vitesse"
-   },
-   {
-    "id": "film-pause-zero-3",
-    "specs": [
-     "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts"
-    ],
-    "tombe": "stopped, or its source gone: nothing more is heard, the element is a plain one",
-    "dit": "un film demandé au clic serait rechargé par la page"
+    "tombe": "finds each in the phone app",
+    "dit": "les phrases d'avant : « téléchargements » ne mène plus au réglage du Wi-Fi"
    }
   ],
   "formes": [
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
-   "libs/ui/playback/src/lib/phone-player/html-video-phone.spec.ts",
-   "libs/ui/playback/src/lib/phone-player/html-video-phone.ts"
+   "apps/web/src/assets/i18n/en.json",
+   "apps/web/src/assets/i18n/fr.json",
+   "libs/shared/interfaces/src/lib/phone-network.ts",
+   "libs/workspace/shell/util/src/lib/settings-search/settings-search-tmdb-mention.spec.ts"
   ]
  }
 }

@@ -12,8 +12,8 @@ current source is dead, serves an unsupported codec, or buffers badly.
 |               |                                                                                                 |
 | ------------- | ----------------------------------------------------------------------------------------------- |
 | Source types  | **Xtream ↔ Xtream only**                                                                        |
-| Content       | Movies only — series are not offered a source chip                                              |
-| Environment   | **Electron only** — the chip renders nothing in the PWA                                         |
+| Content       | Movies; a series has no source chip, only the failover (« Series », under « Failover »)         |
+| Environment   | **Electron and the phone app** — nothing in a browser (« PWA »)                                 |
 | Auto-failover | **On by default** (`Settings.autoFailover`); offered only on the built-in web players           |
 | Pin scope     | Per movie (a global portal priority is out of scope)                                            |
 | Stream probe  | HEAD → reachable + latency, sent with the playlist's own playback headers. **No codec probing** |
@@ -641,6 +641,32 @@ Two failures move to no other copy:
   plein ». It is refused as `superseded`: no copy is spent, and the player starts
   the same film again once the place is free. A copy the user picks still asks.
 
+### Series
+
+An episode that does not play, or falls and does not come back, goes on in
+another copy of its series, at the same second (Hugo, 31 Dec 2026). There is no
+chip, no pin and no probe: `SerialDetailsOtherCopy` holds one
+`VodMultiSourceController` per episode the user starts, and the rules above and
+below are the films' own (`runFailover`, `switchToSource`).
+
+- **Looked for late.** The other copies are read in this device's own lists
+  (`VodSourceDiscoveryRequest.kind: 'series'`), once per visit: at the first
+  failure, or two seconds into a start still without a picture
+  (`LOOK_FOR_COPIES_AFTER_MS`), so that the player knows a copy follows and
+  waits less. A start that goes well asks nothing.
+- **One request per copy.** `VodSourceResolverService.series()` asks its account
+  for the series' page, never for a stream; the next episodes use that answer.
+  A cut episode asks for it at once (`filmCut`), while the player starts again.
+- **Never by guess.** The episode is found by its season and its number; two
+  under one number on either side, or none, and that copy is passed over. Two
+  series can share a name: TMDB's number tells them apart, else the first year
+  (`sameSeries`).
+- **The page stays on the series he opened.** Its place, its episodes seen and
+  its history are written there (`contentInfo`); `ResolvedPortalPlayback.readFrom`
+  says which file is read, for what belongs to the file: its sounds, its failure.
+- **The copy that showed a picture keeps the next episodes**, until the page is
+  left, « Undo », or an episode it does not have.
+
 Ranking (`pickFailoverTarget`, then `bestCopyAfter`): never one tried this
 session — a **hard filter**, not a preference —, then the closest to the copy
 that just failed. The first of these that differs decides:
@@ -747,6 +773,10 @@ than merely lacking a convenience.
 Every entry point is gated on a bridge `typeof` check (`isAvailable`), matching
 `CatalogTitleMatchService`. In the PWA the chip renders nothing and the
 auto-failover setting is hidden.
+
+The phone app is not that PWA (`phoneApp()`): it finds the copies of a film or
+of a series in the lists it keeps (`findKeptFilmSources`), shows the setting,
+and changes copy as the PC does.
 
 ## Resuming a pinned copy
 

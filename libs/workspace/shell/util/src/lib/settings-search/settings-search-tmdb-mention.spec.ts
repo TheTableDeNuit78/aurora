@@ -222,6 +222,7 @@ describe('Settings search by the words people type', () => {
                     'mot de passe': 'firebase-backup',
                     wifi: 'phone-wifi-only',
                     'données mobiles': 'phone-wifi-only',
+                    téléchargements: 'phone-wifi-only',
                     'petite fenêtre': 'phone-small-window',
                     'lecteur externe': 'phone-player',
                     'vider les images': 'phone-space',

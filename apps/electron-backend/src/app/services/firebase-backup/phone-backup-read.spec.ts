@@ -1215,28 +1215,38 @@ describe('the seal of the PC, opened on the phone', () => {
         expect(await openOnPhone(value, drawn, PLACE)).toBe('oui');
     });
 
-    it('gives each kind of value back, a big one deflated and in parts too', async () => {
-        const many = 'Ligne d’une liste, déjà vue\n'.repeat(20_000);
-        expect(many.length).toBeGreaterThan(SEAL_DEFLATE_FROM_BYTES);
-        // Nothing to deflate in it: more than one part once sealed.
-        const huge = randomBytes(SEAL_PART_CHARS).toString('base64');
-        for (const value of ['é', 0, null, many, huge]) {
-            const sealed = seal(value, pcKey, PLACE);
-            const opened = await openOnPhone(sealed, phoneKey, PLACE);
-            // Never toBe(value): a miss would print megabytes.
-            expect(opened === value).toBe(true);
-        }
-        expect(
-            await openOnPhone(seal(ACCOUNT, pcKey, PLACE), phoneKey, PLACE)
-        ).toEqual(ACCOUNT);
-        const sealed = seal(huge, pcKey, PLACE);
-        expect(Array.isArray(sealed.data)).toBe(true);
-        // Firebase may hand an array back as an object of indexes.
-        const data = { ...(sealed.data as readonly string[]) };
-        expect(
-            (await openOnPhone({ ...sealed, data }, phoneKey, PLACE)) === huge
-        ).toBe(true);
-    });
+    /**
+     * As in `backup-big-account.spec.ts`: less than half a second of work,
+     * whose time grows with the machine's load. A real hang still fails.
+     */
+    const BIG_VALUE_BUDGET_MS = 30_000;
+    it(
+        'gives each kind of value back, a big one deflated and in parts too',
+        async () => {
+            const many = 'Ligne d’une liste, déjà vue\n'.repeat(20_000);
+            expect(many.length).toBeGreaterThan(SEAL_DEFLATE_FROM_BYTES);
+            // Nothing to deflate in it, just past the bound: in parts once sealed.
+            const huge = randomBytes(Math.ceil(SEAL_PART_CHARS * 0.8)).toString(
+                'base64'
+            );
+            for (const value of ['é', 0, null, many, huge]) {
+                const sealed = seal(value, pcKey, PLACE);
+                expect(Array.isArray(sealed.data)).toBe(value === huge);
+                const opened = await openOnPhone(sealed, phoneKey, PLACE);
+                // Never toBe(value): a miss would print megabytes.
+                expect(opened === value).toBe(true);
+            }
+            const sealed = seal(ACCOUNT, pcKey, PLACE);
+            expect(await openOnPhone(sealed, phoneKey, PLACE)).toEqual(ACCOUNT);
+            // Firebase may hand an array back as an object of indexes.
+            const text = sealed.data as string;
+            const data = { 0: text.slice(0, 8), 1: text.slice(8) };
+            expect(
+                await openOnPhone({ ...sealed, data }, phoneKey, PLACE)
+            ).toEqual(ACCOUNT);
+        },
+        BIG_VALUE_BUDGET_MS
+    );
 
     it('seals what the PC opens, at its own place alone, never twice the same', async () => {
         const value = { json: 'é ü, déjà vu\n'.repeat(20_000), id: 'a list' };

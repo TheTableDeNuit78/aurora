@@ -1189,6 +1189,7 @@ const electronApi: ElectronBridgeApi = {
     // VOD multi-source
     dbFindTitleSources: (request: {
         title: string;
+        kind?: 'movie' | 'series';
         year?: number | null;
         excludePlaylistId?: string | null;
         keepContentId?: number | null;
