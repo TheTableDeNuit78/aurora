@@ -1,9 +1,6 @@
 import {
-    allSteps,
     isForeignLanguageCategory,
     isForeignLanguageTitle,
-    ROWS_A_STEP,
-    type Steps,
 } from '@iptvnator/shared/interfaces';
 import { isPcCatalogRow } from './pc-catalog-rows';
 
@@ -65,18 +62,6 @@ export function frenchOnlyStreams<T extends LanguageRow>(
     frenchOnly: boolean,
     heardInFrench?: (item: T) => boolean
 ): T[] {
-    return allSteps(
-        frenchOnlyStreamsSteps(items, categories, frenchOnly, heardInFrench)
-    );
-}
-
-/** `frenchOnlyStreams`, a few rows at a step. */
-export function* frenchOnlyStreamsSteps<T extends LanguageRow>(
-    items: T[],
-    categories: readonly LanguageCategory[],
-    frenchOnly: boolean,
-    heardInFrench?: (item: T) => boolean
-): Steps<T[]> {
     if (!frenchOnly) return items;
     const foreignCategoryIds = new Set<number>();
     for (const category of categories) {
@@ -85,20 +70,15 @@ export function* frenchOnlyStreamsSteps<T extends LanguageRow>(
             foreignCategoryIds.add(id);
         }
     }
-    const kept: T[] = [];
-    let read = 0;
-    for (const item of items) {
-        if (++read % ROWS_A_STEP === 0) yield;
-        if (
+    const kept = items.filter(
+        (item) =>
             !(
                 foreignCategoryIds.has(Number(item.category_id)) ||
                 isForeignTitle(item)
             ) ||
             isPcCatalogRow(item) ||
             heardInFrench?.(item) === true
-        )
-            kept.push(item);
-    }
+    );
     return kept.length === items.length ? items : kept;
 }
 

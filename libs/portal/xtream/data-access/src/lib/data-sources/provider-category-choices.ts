@@ -5,20 +5,18 @@ import {
     readPhoneCategories,
 } from '@iptvnator/services/xtream-phone-categories';
 import {
-    allSteps,
     phoneApp,
-    type Steps,
     type XtreamBackupCategoryType,
 } from '@iptvnator/shared/interfaces';
 import {
     frenchOnlyCategories,
-    frenchOnlyStreamsSteps,
+    frenchOnlyStreams,
     type LanguageCategory,
     type LanguageRow,
 } from './french-only-rows';
 import type { PcCatalogOwner } from './pc-catalog-language';
 import {
-    heardRowsSteps,
+    heardRows,
     providerHeard,
     type ProviderHeard,
 } from './provider-heard-rows';
@@ -104,21 +102,11 @@ export function listedRows<T extends LanguageRow>(
     frenchOnly: boolean,
     choices: ProviderCategoryChoices
 ): T[] {
-    return allSteps(listedRowsSteps(rows, categories, frenchOnly, choices));
-}
-
-/** `listedRows`, a few rows at a step. */
-export function* listedRowsSteps<T extends LanguageRow>(
-    rows: T[],
-    categories: readonly LanguageCategory[],
-    frenchOnly: boolean,
-    choices: ProviderCategoryChoices
-): Steps<T[]> {
     const { hidden, shownByHand } = choices;
     const heard: ReadonlyMap<T, T> = frenchOnly
-        ? yield* heardRowsSteps(rows, categories, choices)
+        ? heardRows(rows, categories, choices)
         : new Map<T, T>();
-    const listed = yield* frenchOnlyStreamsSteps(
+    const listed = frenchOnlyStreams(
         hidden.size > 0
             ? rows.filter((row) => !hidden.has(Number(row.category_id)))
             : rows,

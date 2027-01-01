@@ -1,23 +1,20 @@
 import {
-    allSteps,
     ALSO_IN_FRENCH_CATEGORY_IDS,
     ALSO_IN_FRENCH_CATEGORY_NAME,
     HEARD_FRENCH_PREFIX,
     heardAsFrench,
-    heardFrenchCopiesSteps,
+    heardFrenchCopies,
     heardFrenchKey,
     isAlsoInFrenchCategory,
     parseHeardFrench,
     PHONE_LISTENED_PREFIX,
     phoneApp,
-    ROWS_A_STEP,
     type HeardFrenchEntry,
-    type Steps,
     type XtreamCategory,
 } from '@iptvnator/shared/interfaces';
 import {
     frenchOnlyCategories,
-    frenchOnlyStreamsSteps,
+    frenchOnlyStreams,
     markShownByHand,
     type LanguageCategory,
     type LanguageRow,
@@ -133,17 +130,8 @@ const foundIn = new WeakMap<
 export function heardRows<T extends LanguageRow>(
     rows: readonly T[],
     categories: readonly LanguageCategory[],
-    choices: ProviderCategoryChoices
-): ReadonlyMap<T, T> {
-    return allSteps(heardRowsSteps(rows, categories, choices));
-}
-
-/** `heardRows`, a few rows at a step: what each search found is a new list. */
-export function* heardRowsSteps<T extends LanguageRow>(
-    rows: readonly T[],
-    categories: readonly LanguageCategory[],
     { heard, hidden, key, shownByHand }: ProviderCategoryChoices
-): Steps<ReadonlyMap<T, T>> {
+): ReadonlyMap<T, T> {
     if (!heard) return NONE;
     // The search asks without the hidden ones (`providerRowsUnderBox`).
     const under = [key, hidden.size, categories.length].join('|');
@@ -152,22 +140,18 @@ export function* heardRowsSteps<T extends LanguageRow>(
 
     const isHidden = (row: T) => hidden.has(Number(row.category_id));
     const byHand = (row: T) => shownByHand.has(Number(row.category_id));
-    const left = (some: T[]): Steps<T[]> =>
-        frenchOnlyStreamsSteps(some, categories, true, byHand);
-    const wasHeard: T[] = [];
-    let read = 0;
-    for (const row of rows) {
-        if (++read % ROWS_A_STEP === 0) yield;
-        const entry = heard.titles.get(idOf(row));
-        if (entry && entry.n === titleOf(row) && !isHidden(row))
-            wasHeard.push(row);
-    }
-    const there = new Set(yield* left(wasHeard));
+    const left = (some: T[]): T[] =>
+        frenchOnlyStreams(some, categories, true, byHand);
+    const wasHeard = rows.filter(
+        (row) =>
+            heard.titles.get(idOf(row))?.n === titleOf(row) && !isHidden(row)
+    );
+    const there = new Set(left(wasHeard));
     const found = new Map<T, T>();
     const leaving = wasHeard.filter((row) => !there.has(row));
     if (leaving.length > 0) {
-        const listed = yield* left(rows.filter((row) => !isHidden(row)));
-        const besideACopy = yield* copiesOf(
+        const listed = left(rows.filter((row) => !isHidden(row)));
+        const besideACopy = copiesOf(
             heard,
             [...listed, ...leaving],
             categories
@@ -193,11 +177,11 @@ export function* heardRowsSteps<T extends LanguageRow>(
 }
 
 /** The titles heard whose French copy is listed, or another of them first. */
-function* copiesOf(
+function copiesOf(
     { titles, type }: ProviderHeard,
     rows: readonly LanguageRow[],
     categories: readonly LanguageCategory[]
-): Steps<ReadonlySet<number>> {
+): ReadonlySet<number> {
     const names = new Map(
         categories.map((category) => [
             Number(category.category_id ?? category.id),
@@ -206,7 +190,7 @@ function* copiesOf(
     );
     const heard: Record<string, HeardFrenchEntry> = {};
     for (const [id, entry] of titles) heard[heardFrenchKey(type, id)] = entry;
-    const copies = yield* heardFrenchCopiesSteps(
+    const copies = heardFrenchCopies(
         rows.map((row) => ({
             type,
             xtreamId: idOf(row),
