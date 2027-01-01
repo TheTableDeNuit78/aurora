@@ -474,9 +474,13 @@ test(
     }
 );
 
-test('refuses an app over its ceiling', async () => {
+test('refuses an app over its ceiling, the one installed alone', async () => {
     const rights = { ...references.rights, maxBytes: 1000 };
     await refusedFor({ rights }, /au-dessus de/);
+    const tried = { rights, manifest: trial(MANIFEST) };
+    await refusedFor(tried);
+    const { facts } = await judge(tried);
+    assert.match(facts.join('\n'), /octets\), \d+ fichiers, 0\.0 Mo au plus/);
 });
 
 test('never takes an unread app for a right one', () => {

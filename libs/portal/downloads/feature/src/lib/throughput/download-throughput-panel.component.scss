@@ -107,6 +107,9 @@
 
 .throughput__detail {
     margin: 0;
+    // On two lines for « rien ne passe » or from 10 Mb/s, it grew the panel
+    // and moved the list below.
+    white-space: nowrap;
 }
 
 // `.bwCourbe .sparkline`: the whole middle, 72 px high.
@@ -170,6 +173,41 @@
     margin: 10px 0 0;
     color: var(--app-downloads-warn, var(--app-expiry-warn-text));
     font-size: 12px;
+}
+
+// Its words still take their lines, unseen and unread: nothing below moves.
+.throughput__slow--quiet {
+    visibility: hidden;
+}
+
+// A phone's width: three abreast, the curve had no width left and the rate ran
+// over the record. One column instead: the rate, the curve on the whole width,
+// then the record and the session on one line.
+@container (max-width: 560px) {
+    .throughput--live {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: none;
+        padding: 18px 20px;
+    }
+
+    .throughput__now,
+    .throughput__curve,
+    .throughput--live .throughput__totals {
+        grid-column: 1;
+        grid-row: auto;
+    }
+
+    .throughput__curve {
+        height: 48px;
+        margin-top: 12px;
+    }
+
+    .throughput--live .throughput__totals {
+        flex-flow: row wrap;
+        justify-content: space-between;
+        gap: 2px 18px;
+        margin-top: 10px;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {

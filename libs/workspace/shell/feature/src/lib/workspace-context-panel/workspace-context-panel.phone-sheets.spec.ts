@@ -73,6 +73,12 @@ describe('the phone category page sheets (T-CATEGORIES)', () => {
     const rows = split(
         read('components/workspace-context-category-view-phone.scss')
     );
+    const sidebar = split(
+        read(
+            '../workspace-shell/components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component.scss'
+        ),
+        /@media\s*\(max-width:\s*640px\)\s*\{/g
+    ).phone;
     const column = (selector: string) =>
         declarations(head.phone, `.context-column--showcase ${selector}`);
     const row = (selector: string) =>
@@ -92,12 +98,53 @@ describe('the phone category page sheets (T-CATEGORIES)', () => {
         expect(column('.context-back')).toContain('width: 40px');
         expect(column('.context-back')).toContain('border-radius: 50%');
         expect(column('.context-header__action')).toContain('height: 40px');
-        expect(column('.context-header__top h2')).toContain('font-size: 17px');
+        expect(column('.context-header__top > h2')).toContain(
+            'font-size: 17px'
+        );
         expect(column('.context-count')).toContain('font-size: 12px');
         expect(column('.showcase-filter input')).toContain('height: 46px');
         expect(column('.showcase-filter input')).toContain(
             'border-radius: 14px'
         );
+        // Each place asked for from the row, or the PC's one cell (`> *`)
+        // outweighs it: the field fell into the 40px column of ‹
+        // (DEFAUT-TELEPHONE-PAGE-CATEGORIES-CHAMP-ECRASE-F6).
+        for (const [piece, place] of [
+            ['.context-back', 'back'],
+            ['h2', 'title'],
+            ['.context-header__actions', 'actions'],
+            ['.context-count', 'count'],
+            ['.showcase-filter', 'filter'],
+        ]) {
+            expect(column(`.context-header__top > ${piece}`)).toContain(
+                `grid-area: ${place}`
+            );
+        }
+        expect(column('.context-header__top > *')).toBe('');
+        // The count's line is as high empty as written.
+        expect(column('.context-count')).toContain('min-height: 18px');
+        expect(column('.context-count')).toContain('line-height: 18px');
+    });
+
+    it('answers a fingertip over 48px around its round buttons, cut by no box', () => {
+        for (const button of ['.context-back', '.context-header__action']) {
+            expect(column(button)).toContain('position: relative');
+            expect(column(`${button}::after`)).toContain(
+                'width: max(100%, 48px)'
+            );
+            expect(column(`${button}::after`)).toContain(
+                'height: max(100%, 48px)'
+            );
+        }
+        expect(declarations(head.phone, '.context-column--showcase')).toContain(
+            'overflow: visible'
+        );
+        expect(
+            declarations(
+                sidebar,
+                ':host(.category-page) .context-panel--showcase app-workspace-context-panel'
+            )
+        ).toContain('overflow: visible');
     });
 
     it('heads the card with « Tout », chosen with its bar and its ✓', () => {
@@ -130,12 +177,6 @@ describe('the phone category page sheets (T-CATEGORIES)', () => {
     });
 
     it('turns the drawer into a page above the bottom bar, coming from the right', () => {
-        const sidebar = split(
-            read(
-                '../workspace-shell/components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component.scss'
-            ),
-            /@media\s*\(max-width:\s*640px\)\s*\{/g
-        ).phone;
         const page = declarations(sidebar, ':host(.category-page)');
         expect(page).toContain('width: 100%');
         expect(page).toContain(

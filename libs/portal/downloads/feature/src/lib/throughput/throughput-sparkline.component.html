@@ -12,7 +12,16 @@
             <stop class="throughput-sparkline__area-top" offset="0%" />
             <stop class="throughput-sparkline__area-bottom" offset="100%" />
         </linearGradient>
-        <linearGradient [attr.id]="lineGradientId" x1="0" y1="0" x2="1" y2="0">
+        <!-- Laid on the points, not on the line's own box: at a steady rate that
+             box has no height, and a browser then paints nothing. -->
+        <linearGradient
+            [attr.id]="lineGradientId"
+            gradientUnits="userSpaceOnUse"
+            [attr.x1]="paths()?.startX"
+            y1="0"
+            [attr.x2]="width"
+            y2="0"
+        >
             <stop class="throughput-sparkline__line-start" offset="0%" />
             <stop class="throughput-sparkline__line-middle" offset="55%" />
             <stop class="throughput-sparkline__line-end" offset="100%" />

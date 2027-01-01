@@ -80,6 +80,14 @@
     margin-top: 9px;
 }
 
+// The panel in one column (a narrow window): still at the right, under them.
+@container (max-width: 560px) {
+    :host-context(.throughput--live) .speed-test__button {
+        grid-column: 1;
+        grid-row: auto;
+    }
+}
+
 // At rest the result has nothing to say yet.
 :host-context(.throughput--idle) .speed-test__result {
     display: none;

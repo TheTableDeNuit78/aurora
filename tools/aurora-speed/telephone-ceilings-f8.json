@@ -549,6 +549,28 @@
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
+            "nom": "Téléphone, Films, déplacer le petit lecteur, la plus longue image",
+            "ligne": 13,
+            "ecran": "films-mini-glisser",
+            "tour": 2,
+            "mesure": "pireImage",
+            "coutMax": 36,
+            "reduitMax": 37,
+            "mesure_du": "9b98c920f9, 2027-01-01 08:31 : normal 33 (17–150), sans animations 17 (17–33)",
+            "raison": "posé à la mesure de GitHub plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; avant la correction : normal 133 (117–133), sans animations 150 (117–150)"
+        },
+        {
+            "nom": "Téléphone, Accueil, déplacer le petit lecteur, la plus longue image",
+            "ligne": 13,
+            "ecran": "accueil-mini-glisser",
+            "tour": 2,
+            "mesure": "pireImage",
+            "coutMax": 20,
+            "reduitMax": 37,
+            "mesure_du": "9b98c920f9, 2027-01-01 08:31 : normal 17 (17–67), sans animations 17 (17–17)",
+            "raison": "posé à la mesure de GitHub plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; avant la correction : normal 100 (100–100), sans animations 117 (100–133)"
+        },
+        {
             "nom": "Téléphone, se relier au PC, « Ton PC » à l’écran, l’app repart",
             "ligne": 7,
             "ecran": "pc-relie",
