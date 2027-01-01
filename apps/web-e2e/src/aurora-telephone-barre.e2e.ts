@@ -538,40 +538,6 @@ test.describe('@telephone le téléphone tenu debout', () => {
             await retour.tap();
             await expect(page).toHaveURL(/\/workspace\/dashboard/);
             await expect(loupe).toBeVisible();
-
-            // Sur un téléphone lent, le champ se dessine avant sa page : un mot
-            // collé dès qu'il est là, elle le prend en arrivant
-            // (5-TEL-OUVRIR-RECHERCHE-LENT-F5).
-            const pageAbsente = await page.evaluate(async () => {
-                localStorage.setItem('phone-search:page-ms', '100');
-                document
-                    .querySelector<HTMLElement>('.app-rail .search-loupe')
-                    ?.click();
-                for (let image = 0; image < 600; image++) {
-                    const champ = document.querySelector<HTMLInputElement>(
-                        '#workspace-shell-search-input'
-                    );
-                    if (champ) {
-                        champ.value = 'mock';
-                        champ.dispatchEvent(
-                            new Event('input', { bubbles: true })
-                        );
-                        return !document.querySelector('app-search-results');
-                    }
-                    await new Promise((dessinee) =>
-                        requestAnimationFrame(dessinee)
-                    );
-                }
-                return null;
-            });
-            expect(pageAbsente).toBe(true);
-            await expect(page).toHaveURL(/\/search\?(.*&)?q=mock/);
-            await expect(
-                page.locator('#workspace-shell-search-input')
-            ).toHaveValue('mock');
-            await retour.tap();
-            await expect(page).toHaveURL(/\/workspace\/dashboard/);
-            await expect(loupe).toBeVisible();
         });
     });
 

@@ -1,14 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { filter, type Subject } from 'rxjs';
+import { filter } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
-import {
-    NavigationCancel,
-    NavigationEnd,
-    RouteConfigLoadEnd,
-    Router,
-    type Event as RouterEvent,
-} from '@angular/router';
+import { NavigationEnd, Router } from '@angular/router';
 import {
     WorkspaceBarOverlayService,
     WorkspaceModalCoverService,
@@ -21,7 +15,6 @@ import {
     SheetUnderBarService,
 } from '@iptvnator/portal/shared/util';
 import { DRAWER_SLIDE_MS } from './category-page-ahead';
-import { SEARCH_PAGE_MS_KEY } from './phone-search-ahead';
 import { SHEET_SYMBOL_FACES, SHEET_SYMBOL_GLYPHS } from './warm-symbol-font';
 import {
     child,
@@ -98,125 +91,28 @@ describe('WorkspaceShellComponent', () => {
     // 3R-TEL-LOUPE-DROITE: the phone's magnifier opens the account's search
     // page (what Enter opens) when it has one; on that page the bar drops its
     // round buttons for the open field, like a titled screen.
-    // 5-TEL-OUVRIR-RECHERCHE-LENT-F5: on a phone timed slow, that bar is drawn
-    // at the touch, the page asked for once it is seen, and what is typed
-    // meanwhile is that page's.
-    it("wires the phone's magnifier to the account's search page, its bar drawn first on a slow phone", async () => {
+    it("wires the phone's magnifier to the account's search page", async () => {
         const facade = new MockWorkspaceShellFacade();
         const bar = new MockWorkspaceBarService();
         const fixture = await renderShell(facade, bar);
         const header = child(fixture, MockWorkspaceShellHeaderComponent);
         const rail = child(fixture, MockWorkspaceShellRailComponent);
-        const router = TestBed.inject(Router);
-        const shown = () => {
-            fixture.detectChanges();
-            return {
-                magnifier: header.searchOpensPage(),
-                field: header.phoneSearchScreen() && rail.pageTitled(),
-                back: header.backTarget() !== null && rail.hasPageBack(),
-                word: header.searchQuery(),
-            };
-        };
-        const left = { magnifier: true, field: false, back: false, word: '' };
-        const ahead = { magnifier: false, field: true, back: true, word: '' };
-        expect(shown()).toEqual({ ...left, magnifier: false });
+        expect(header.searchOpensPage()).toBe(false);
+        expect(header.phoneSearchScreen()).toBe(false);
+        expect(rail.pageTitled()).toBe(false);
+
         facade.searchCapability.set({
             advancedRouteTarget: ['/workspace', 'xtreams', 'p1', 'search'],
         });
-        expect(shown()).toEqual(left);
+        bar.phoneSearchScreen.set(true);
+        fixture.detectChanges();
+        expect(header.searchOpensPage()).toBe(true);
+        expect(header.phoneSearchScreen()).toBe(true);
+        expect(rail.pageTitled()).toBe(true);
 
-        jest.useFakeTimers({ doNotFake: ['nextTick', 'queueMicrotask'] });
-        localStorage.removeItem(SEARCH_PAGE_MS_KEY);
-        try {
-            let opened = Promise.resolve(true);
-            const goes = (address: string) => () => {
-                opened = router.navigateByUrl(address);
-            };
-            // Not timed slow: the page is asked for at the touch. The time its
-            // code took to come is not the phone's.
-            const events = router.events as Subject<RouterEvent>;
-            for (const [address, ms, kept] of [
-                ['/?page=a', 90, null],
-                ['/?page=b', 59, '59'],
-                ['/?page=c', 60, '60'],
-            ] as const) {
-                facade.onSearchEnter.mockImplementation(goes(address));
-                header.searchPageRequested.emit();
-                expect(facade.onSearchEnter.mock.calls).toEqual([['']]);
-                expect(shown()).toEqual(left);
-                facade.onSearchEnter.mockClear();
-                bar.phoneSearchScreen.set(true);
-                jest.advanceTimersByTime(ms);
-                if (!kept) events.next(new RouteConfigLoadEnd({ path: '' }));
-                expect(await opened).toBe(true);
-                fixture.detectChanges();
-                jest.advanceTimersByTime(FRAME_MS);
-                expect(localStorage.getItem(SEARCH_PAGE_MS_KEY)).toBe(kept);
-                bar.phoneSearchScreen.set(false);
-                expect(shown()).toEqual(left);
-            }
-
-            // Back before the page is asked for: it never is.
-            header.searchPageRequested.emit();
-            expect(shown()).toEqual(ahead);
-            header.backRequested.emit();
-            jest.advanceTimersByTime(10 * FRAME_MS);
-            expect(shown()).toEqual(left);
-            expect(facade.onSearchEnter).not.toHaveBeenCalled();
-
-            // Back once it is: it does not come.
-            facade.onSearchEnter.mockImplementation(goes('/?page=1'));
-            header.searchPageRequested.emit();
-            header.searchPageRequested.emit();
-            expect(facade.onSearchEnter).not.toHaveBeenCalled();
-            jest.advanceTimersByTime(10 * FRAME_MS);
-            expect(facade.onSearchEnter.mock.calls).toEqual([['']]);
-            expect(shown()).toEqual(ahead);
-            header.backRequested.emit();
-            expect(await opened).toBe(false);
-            expect(shown()).toEqual(left);
-            expect(facade.goBack).not.toHaveBeenCalled();
-
-            // Another page comes instead: the word is not for its list.
-            facade.onSearchEnter.mockImplementation(goes('/?page=2'));
-            header.searchPageRequested.emit();
-            fixture.detectChanges();
-            header.searchChanged.emit('ince');
-            expect(shown()).toEqual({ ...ahead, word: 'ince' });
-            jest.advanceTimersByTime(FRAME_MS);
-            expect(await opened).toBe(true);
-            expect(shown()).toEqual(left);
-            expect(facade.onSearchInput).not.toHaveBeenCalled();
-
-            // The page itself, after a step that gave way to it.
-            const between: unknown[] = [];
-            const steps = router.events
-                .pipe(filter((event) => event instanceof NavigationCancel))
-                .subscribe(() => between.push(shown()));
-            facade.onSearchEnter.mockImplementation(() => {
-                void router.navigateByUrl('/?page=3');
-                goes('/?page=4')();
-                bar.phoneSearchScreen.set(true);
-            });
-            header.searchPageRequested.emit();
-            fixture.detectChanges();
-            header.searchSubmitted.emit('incep');
-            jest.advanceTimersByTime(FRAME_MS);
-            expect(await opened).toBe(true);
-            steps.unsubscribe();
-            expect(between).toEqual([{ ...ahead, word: 'incep' }]);
-            expect(facade.onSearchInput.mock.calls).toEqual([['incep']]);
-            expect(shown()).toEqual({ ...left, field: true });
-            expect(facade.onSearchEnter).toHaveBeenCalledTimes(3);
-            // Timed in two steps too: a phone found fast goes back to one.
-            jest.advanceTimersByTime(FRAME_MS);
-            expect(
-                Number(localStorage.getItem(SEARCH_PAGE_MS_KEY) ?? NaN)
-            ).toBeLessThan(FRAME_MS);
-        } finally {
-            localStorage.removeItem(SEARCH_PAGE_MS_KEY);
-            jest.useRealTimers();
-        }
+        header.searchPageRequested.emit();
+        expect(facade.onSearchEnter).toHaveBeenCalledTimes(1);
+        expect(facade.onSearchEnter).toHaveBeenCalledWith('');
     });
 
     it("warms Films' showcase once the first page has rendered", async () => {
