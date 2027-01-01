@@ -1,11 +1,11 @@
 {
- "source": "f0546b17d85bf4bb0a404713f49d0321f7536e44",
+ "source": "bff63f224fc25723851b56403ac11797aa56c54d",
  "lots": [
   "commit",
   "jest.json",
   "ecran.json"
  ],
- "base": "94091da90f4cd7ece041b343c589cc731ee06c5a",
+ "base": "f0546b17d85bf4bb0a404713f49d0321f7536e44",
  "copie": null,
  "verts": [
   {
@@ -48,8 +48,22 @@
    "nom": "un long résumé pousse les boutons sous le bord de la fiche",
    "lieu": {
     "fichier": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-    "de": 717,
-    "a": 719
+    "de": 724,
+    "a": 726
+   }
+  },
+  {
+   "id": "ecran-vide-remis",
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 4,
+   "patch": "ecran-vide-remis.patch",
+   "nom": "un résumé court laisse un vide au-dessus des boutons",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+    "de": 720,
+    "a": 721
    }
   }
  ],
@@ -57,6 +71,7 @@
   "verts": [
    "apps/web/src/app/french-no-break-spaces.spec.ts",
    "libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-programme-dialog.service.spec.ts",
    "libs/ui/playback/src/lib/live-player-phone/live-player-phone.spec.ts"
   ],
   "fausses": [
@@ -79,11 +94,8 @@
   ],
   "formes": [
    "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-   "apps/web/src/assets/i18n/fr.json",
-   "libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.html",
    "libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.scss",
-   "libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.spec.ts",
-   "libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.ts"
+   "libs/ui/epg/src/lib/epg-programme-dialog.service.ts"
   ]
  }
 }

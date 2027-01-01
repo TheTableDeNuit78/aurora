@@ -1,198 +1,111 @@
 diff --git a/apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts b/apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts
-index b0f74241b..922a9c80a 100644
+index 3287bf747..b0f74241b 100644
 --- a/apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts
 +++ b/apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts
-@@ -327,32 +327,6 @@ async function laFiche(
-     await expect(page.locator('video[data-avant-la-fiche]')).toHaveCount(1);
- }
- 
--/** 600 lettres : plus que la fiche n'en montre d'un coup. */
--const LONG_RESUME = Array(5)
--    .fill(
--        'Dans un village de montagne que la neige coupe du monde, trois voisins que tout oppose tiennent ensemble tout un hiver.'
--    )
--    .join(' ');
--
--/** Le guide du faux fournisseur, sa première émission au long résumé. */
--async function premierResumeLong(page: Page): Promise<void> {
--    await page.route('**/localhost:3000/xtream**', async (route) => {
--        const demandee = new URL(route.request().url());
--        if (demandee.searchParams.get('action') !== 'get_simple_data_table') {
--            return route.fallback();
--        }
--        const url = new URL(`${MOCK_SERVER}/xtream`);
--        demandee.searchParams.forEach((valeur, cle) => {
--            if (cle !== 'targetId') url.searchParams.set(cle, valeur);
--        });
--        const response = await route.fetch({ url: url.toString() });
--        const json = await response.json();
--        json.payload.epg_listings[0].description =
--            Buffer.from(LONG_RESUME).toString('base64');
--        await route.fulfill({ response, json });
--    });
--}
--
- /** Ce que l'app du téléphone reçoit de « Télécharger ». */
- interface Demande {
-     readonly contentType: string;
-@@ -671,7 +645,6 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
-         }) => {
-             test.setTimeout(90_000);
-             await chainesQuiJouent(page);
--            await premierResumeLong(page);
-             const demandes = await dansLApp(page);
-             await leDirect(page);
-             await jouer(page, 0);
-@@ -707,26 +680,6 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
-             await pictureForCase(page, 'tel-emission-avant');
-             expect(await boite(rangee)).toEqual(place);
- 
--            // Un long résumé défile seul : les boutons ne bougent pas non plus.
--            const resume = fiche.locator('.epg-dialog__desc');
--            const revoir = fiche.locator('.epg-dialog__btn--primary');
--            const places = [await boite(telecharger), await boite(revoir)];
--            await vers('before').tap();
--            await expect(resume).toHaveText(LONG_RESUME);
--            await pictureForCase(page, 'tel-emission-long-resume');
--            await expect(telecharger).toBeInViewport({ ratio: 1 });
--            await expect(revoir).toBeInViewport({ ratio: 1 });
--            expect([await boite(telecharger), await boite(revoir)]).toEqual(
--                places
--            );
--            expect(await boite(rangee)).toEqual(place);
--            await resume.evaluate((p) => p.scrollBy(0, p.scrollHeight));
--            expect(await resume.evaluate((p) => p.scrollTop)).toBeGreaterThan(
--                0
--            );
--            await vers('after').tap();
--            await expect(titre).toHaveText(avant);
--
-             // Couchée, la rangée reste tout entière à l'écran.
-             await page.setViewportSize(COUCHE);
-             await expect(rangee).toBeInViewport({ ratio: 1 });
-diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
-index 199ecddb0..695b5fc1f 100644
---- a/apps/web/src/assets/i18n/fr.json
-+++ b/apps/web/src/assets/i18n/fr.json
-@@ -1259,8 +1259,8 @@
-             "ARCHIVE_DOWNLOAD_FAILED": "Impossible de télécharger cette émission. Elle n’est peut-être plus disponible.",
-             "ARCHIVE_DOWNLOAD_TS_ONLY": "Seuls les flux TS sont pris en charge pour le téléchargement des archives.",
-             "ARCHIVE_DOWNLOAD_EXISTS": "Cette émission figure déjà dans les téléchargements.",
--            "BEFORE": "Émission d’avant : {{title}}",
--            "AFTER": "Émission d’après : {{title}}"
-+            "BEFORE": "Émission d’avant : {{title}}",
-+            "AFTER": "Émission d’après : {{title}}"
-         },
-         "FETCH_SUCCESS": "L'EPG a été récupéré avec succès",
-         "LOADING": "Chargement",
-diff --git a/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.html b/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.html
-index 2f33297a8..bbf9ab78f 100644
---- a/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.html
-+++ b/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.html
-@@ -73,7 +73,7 @@
-         }
- 
-         @if (epgProgram.desc) {
--            <p #desc class="epg-dialog__desc">{{ epgProgram.desc }}</p>
-+            <p class="epg-dialog__desc">{{ epgProgram.desc }}</p>
-         }
- 
-         @if (
+@@ -711,13 +711,6 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
+             const resume = fiche.locator('.epg-dialog__desc');
+             const revoir = fiche.locator('.epg-dialog__btn--primary');
+             const places = [await boite(telecharger), await boite(revoir)];
+-            // Un résumé court ne laisse pas de vide au-dessus des boutons.
+-            const finDuTexte = await resume.evaluate((p) => {
+-                const texte = document.createRange();
+-                texte.selectNodeContents(p);
+-                return texte.getBoundingClientRect().bottom;
+-            });
+-            expect(places[0].y - finDuTexte).toBeLessThan(40);
+             await vers('before').tap();
+             await expect(resume).toHaveText(LONG_RESUME);
+             await pictureForCase(page, 'tel-emission-long-resume');
 diff --git a/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.scss b/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.scss
-index 26f2243d9..9031fb540 100644
+index 1c05c7984..26f2243d9 100644
 --- a/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.scss
 +++ b/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.scss
-@@ -160,7 +160,7 @@ $second-ink: var(--app-body-color, #{$text-secondary});
- // that keeps its size whatever the programme says: neither they nor the
- // actions move from one to the next.
+@@ -157,14 +157,14 @@ $second-ink: var(--app-body-color, #{$text-secondary});
+ }
+ 
+ // The programmes on either side (the mobile app, 6.5), at the foot of a sheet
+-// as tall as what the programme says, 600px at most. It stands on that foot
+-// (`EpgProgrammeDialogService`): neither they nor the actions move from one
+-// to the next.
++// that keeps its size whatever the programme says: neither they nor the
++// actions move from one to the next.
  .epg-dialog--around {
--    height: 600px;
-+    height: 460px;
+-    max-height: min(600px, calc(100dvh - 32px - env(safe-area-inset-top, 0px)));
++    height: 600px;
  
      .epg-dialog__body {
          display: flex;
-@@ -172,35 +172,10 @@ $second-ink: var(--app-body-color, #{$text-secondary});
++        flex: 1 1 auto;
+         flex-direction: column;
+ 
+         > * {
+@@ -172,22 +172,33 @@ $second-ink: var(--app-body-color, #{$text-secondary});
          }
      }
  
--    .epg-dialog__archive,
-     .epg-dialog__actions {
-         margin-top: auto;
--    }
++    .epg-dialog__archive,
++    .epg-dialog__actions {
++        margin-top: auto;
++    }
++
++    .epg-dialog__archive {
++        padding-top: 16px;
++
++        ~ .epg-dialog__actions {
++            margin-top: 0;
++        }
++    }
++
++    .epg-dialog__actions {
++        padding-top: 18px;
++    }
++
+     // Upright, a long summary scrolls alone, above actions always in sight;
+     // the fade says there is more, over the padding once all is read. On its
+     // side, a phone has no room for that: the whole sheet scrolls.
+     @media (min-height: 481px) {
+         .epg-dialog__body > .epg-dialog__desc {
+-            flex: 0 1 auto;
+-            min-height: 64px;
++            flex: 1 1 0;
++            min-height: 84px;
+             overflow-y: auto;
+             padding-bottom: 20px;
+             mask-image: linear-gradient(#000 calc(100% - 20px), transparent);
 -
--    .epg-dialog__archive {
--        padding-top: 16px;
--
--        ~ .epg-dialog__actions {
--            margin-top: 0;
--        }
--    }
--
--    .epg-dialog__actions {
-         padding-top: 18px;
+-            // The room of the fade is the one the next line had already.
+-            + .epg-dialog__archive,
+-            + .epg-dialog__actions {
+-                margin-top: 0;
+-            }
+         }
      }
--
--    // Upright, a long summary scrolls alone, above actions always in sight;
--    // the fade says there is more, over the padding once all is read. On its
--    // side, a phone has no room for that: the whole sheet scrolls.
--    @media (min-height: 481px) {
--        .epg-dialog__body > .epg-dialog__desc {
--            flex: 1 1 0;
--            min-height: 84px;
--            overflow-y: auto;
--            padding-bottom: 20px;
--            mask-image: linear-gradient(#000 calc(100% - 20px), transparent);
--        }
--    }
  }
+diff --git a/libs/ui/epg/src/lib/epg-programme-dialog.service.ts b/libs/ui/epg/src/lib/epg-programme-dialog.service.ts
+index dfa1eefa1..1b42d80f6 100644
+--- a/libs/ui/epg/src/lib/epg-programme-dialog.service.ts
++++ b/libs/ui/epg/src/lib/epg-programme-dialog.service.ts
+@@ -20,15 +20,6 @@ export const EPG_PROGRAMME_DIALOG_CONFIG = {
+     // `DIALOG_CLOSES_AT_ONCE` (ui/components, which uses this library).
+     exitAnimationDuration: '0ms',
+ } as const satisfies MatDialogConfig;
+-/**
+- * A sheet with the programmes on either side (a phone: the mobile app, 6.5)
+- * stands on its foot, where one of its greatest height, 600px, would stand in
+- * the middle of the screen: a longer summary only raises its top, so neither
+- * they nor the actions move from one programme to the next.
+- */
+-const STANDS_ON_ITS_FOOT = {
+-    position: { bottom: 'max(16px, calc(50dvh - 300px))' },
+-} as const satisfies MatDialogConfig;
+ const OWNED_PANEL = 'epg-owned-programme-dialog';
  
- .epg-dialog__around {
-diff --git a/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.spec.ts b/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.spec.ts
-index 8be857b84..64280cae0 100644
---- a/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.spec.ts
-+++ b/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.spec.ts
-@@ -325,18 +325,11 @@ describe('EpgItemDescriptionComponent', () => {
-         ]);
-         expect(words('[data-testid="download-catchup"]')).toEqual([]);
- 
--        // Upright the summary scrolls, on its side the whole sheet.
--        for (const scrolled of ['.epg-dialog__body', '.epg-dialog__desc']) {
--            const part = root.querySelector<HTMLElement>(scrolled);
--            if (part) part.scrollTop = 40;
--        }
--        const [body, desc] = ['.epg-dialog__body', '.epg-dialog__desc'].map(
--            (selector) => root.querySelector(selector)
--        );
-+        const body = root.querySelector<HTMLElement>('.epg-dialog__body');
-+        if (body) body.scrollTop = 40;
-         go('before');
-         expect(root.querySelector('.epg-dialog__body')).toBe(body);
--        expect(root.querySelector('.epg-dialog__desc')).toBe(desc);
--        expect([body?.scrollTop, desc?.scrollTop]).toEqual([0, 0]);
-+        expect(body?.scrollTop).toBe(0);
-         expect(words('.epg-dialog__title')).toEqual(['Jeu']);
-         expect(words('.epg-dialog__desc')).toEqual(['Jeu.']);
-         expect(words('.epg-dialog__meta > span')).toContain('19:00 – 20:00');
-diff --git a/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.ts b/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.ts
-index 6cdff87e8..1bde8db51 100644
---- a/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.ts
-+++ b/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.ts
-@@ -80,7 +80,6 @@ export class EpgItemDescriptionComponent {
-     private readonly settingsStore = inject(SettingsStore);
-     private readonly languageTick = injectTranslationTick();
-     private readonly body = viewChild.required<ElementRef<HTMLElement>>('body');
--    private readonly desc = viewChild<ElementRef<HTMLElement>>('desc');
- 
-     epgProgram: EpgProgram = this.dialogData;
-     channelName: string | null = null;
-@@ -110,9 +109,7 @@ export class EpgItemDescriptionComponent {
-     /** The sheet of the programme beside, in this one's place, from its top. */
-     protected turnTo(beside: EpgSheetNeighbour): void {
-         this.show(beside.open());
--        for (const part of [this.body(), this.desc()]) {
--            if (part) part.nativeElement.scrollTop = 0;
--        }
-+        this.body().nativeElement.scrollTop = 0;
-     }
- 
-     private show(data: EpgItemDialogData): void {
+ /**
+@@ -60,7 +51,6 @@ export class EpgProgrammeDialogService {
+             EpgItemDialogAction
+         >(EpgItemDescriptionComponent, {
+             ...EPG_PROGRAMME_DIALOG_CONFIG,
+-            ...((data.before || data.after) && STANDS_ON_ITS_FOOT),
+             ...(signal && {
+                 panelClass: [
+                     EPG_PROGRAMME_DIALOG_CONFIG.panelClass,

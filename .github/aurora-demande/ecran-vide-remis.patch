@@ -1,0 +1,27 @@
+diff --git a/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.scss b/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.scss
+index 1c05c79..ac2d757 100644
+--- a/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.scss
++++ b/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.scss
+@@ -161,11 +161,13 @@ $second-ink: var(--app-body-color, #{$text-secondary});
+ // (`EpgProgrammeDialogService`): neither they nor the actions move from one
+ // to the next.
+ .epg-dialog--around {
++    height: 600px;
+     max-height: min(600px, calc(100dvh - 32px - env(safe-area-inset-top, 0px)));
+ 
+     .epg-dialog__body {
+         display: flex;
+         flex-direction: column;
++        flex: 1 1 auto;
+ 
+         > * {
+             flex: none;
+@@ -177,7 +179,7 @@ $second-ink: var(--app-body-color, #{$text-secondary});
+     // side, a phone has no room for that: the whole sheet scrolls.
+     @media (min-height: 481px) {
+         .epg-dialog__body > .epg-dialog__desc {
+-            flex: 0 1 auto;
++            flex: 1 1 auto;
+             min-height: 64px;
+             overflow-y: auto;
+             padding-bottom: 20px;

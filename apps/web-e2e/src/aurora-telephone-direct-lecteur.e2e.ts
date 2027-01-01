@@ -711,6 +711,13 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
             const resume = fiche.locator('.epg-dialog__desc');
             const revoir = fiche.locator('.epg-dialog__btn--primary');
             const places = [await boite(telecharger), await boite(revoir)];
+            // Un résumé court ne laisse pas de vide au-dessus des boutons.
+            const finDuTexte = await resume.evaluate((p) => {
+                const texte = document.createRange();
+                texte.selectNodeContents(p);
+                return texte.getBoundingClientRect().bottom;
+            });
+            expect(places[0].y - finDuTexte).toBeLessThan(40);
             await vers('before').tap();
             await expect(resume).toHaveText(LONG_RESUME);
             await pictureForCase(page, 'tel-emission-long-resume');

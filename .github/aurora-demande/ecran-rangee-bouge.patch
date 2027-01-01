@@ -1,12 +1,12 @@
-diff --git a/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.scss b/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.scss
-index 26f2243..45a5be2 100644
---- a/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.scss
-+++ b/libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.scss
-@@ -160,7 +160,6 @@ $second-ink: var(--app-body-color, #{$text-secondary});
- // that keeps its size whatever the programme says: neither they nor the
- // actions move from one to the next.
- .epg-dialog--around {
--    height: 600px;
- 
-     .epg-dialog__body {
-         display: flex;
+diff --git a/libs/ui/epg/src/lib/epg-programme-dialog.service.ts b/libs/ui/epg/src/lib/epg-programme-dialog.service.ts
+index dfa1eef..54d2874 100644
+--- a/libs/ui/epg/src/lib/epg-programme-dialog.service.ts
++++ b/libs/ui/epg/src/lib/epg-programme-dialog.service.ts
+@@ -60,7 +60,6 @@ export class EpgProgrammeDialogService {
+             EpgItemDialogAction
+         >(EpgItemDescriptionComponent, {
+             ...EPG_PROGRAMME_DIALOG_CONFIG,
+-            ...((data.before || data.after) && STANDS_ON_ITS_FOOT),
+             ...(signal && {
+                 panelClass: [
+                     EPG_PROGRAMME_DIALOG_CONFIG.panelClass,
