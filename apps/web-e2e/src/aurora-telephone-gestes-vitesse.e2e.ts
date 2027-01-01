@@ -81,6 +81,7 @@ const LISTE = `app-grid-list, ${T('catalog-empty')}`;
 const PASTILLE = T('catalog-category-pill');
 const RESUME = '.details__description-toggle';
 const CHAINES = 'app-grid-list#live-channel-tiles mat-card';
+const GRILLE = 'app-grid-list:not(#live-channel-tiles) mat-card';
 
 /** Un tour. Films (142 catégories) ouvre sa boîte à cocher, le Direct (369) sa page des catégories ; la fiche, son résumé ; puis l'Accueil. */
 const XTREAM: Etape[] = [
@@ -592,6 +593,51 @@ function carnet(n: number, mode: string) {
     };
 }
 
+/** Hors du temps : un toucher, jusqu'à ce que l'écran voulu soit là. */
+async function aller(page: Page, va: string, jusqua: string): Promise<void> {
+    await page.locator(va).first().tap({ timeout: 20_000 });
+    await page
+        .locator(jusqua)
+        .first()
+        .waitFor({ state: 'visible', timeout: 20_000 });
+    await pause(1200);
+}
+
+interface Dessins {
+    /** Combien de fois la boîte du lecteur d'un film est venue ou partie, et l'heure du dernier changement de n'importe quelle boîte. */
+    __lecteurs: number;
+    __dessin: number;
+}
+/** Dans la page, avant l'app : les écrans qu'elle dessine d'avance au repos (`data-rehearsal`), posés dans `body` ou à côté de lui. */
+function guetterLesDessins(): void {
+    const w = window as unknown as Dessins;
+    w.__lecteurs = 0;
+    w.__dessin = 0;
+    addEventListener('DOMContentLoaded', () => {
+        const guet = new MutationObserver((liste) => {
+            for (const { addedNodes, removedNodes } of liste)
+                for (const n of [...addedNodes, ...removedNodes]) {
+                    if (!(n instanceof HTMLElement)) continue;
+                    if (!('rehearsal' in n.dataset)) continue;
+                    w.__dessin = performance.now();
+                    if (n.style.width === '960px') w.__lecteurs++;
+                }
+        });
+        for (const ou of [document.body, document.documentElement])
+            guet.observe(ou, { childList: true });
+    });
+}
+/** Finis : le lecteur d'un film dessiné, et plus de boîte depuis huit secondes (l'app attend un moment calme cinq secondes au plus). */
+const dessinsFinis = (page: Page) =>
+    page.evaluate(() => {
+        const w = window as unknown as Dessins;
+        return (
+            w.__lecteurs > 0 &&
+            !document.querySelector('[data-rehearsal]') &&
+            performance.now() - w.__dessin > 8000
+        );
+    });
+
 async function jouer(
     page: Page,
     etapes: Etape[],
@@ -600,19 +646,14 @@ async function jouer(
     for (const tour of [1, 2]) {
         for (const e of etapes) {
             if ('va' in e) {
-                const rate = await (async () => {
-                    await page.locator(e.va).first().tap({ timeout: 20_000 });
-                    await page
-                        .locator(e.jusqua)
-                        .first()
-                        .waitFor({ state: 'visible', timeout: 20_000 });
-                    return null;
-                })().catch(phrase);
+                const rate = await aller(page, e.va, e.jusqua).then(
+                    () => null,
+                    phrase
+                );
                 if (rate)
                     await c.noter(page, `aller ${e.va}`, null, tour, {
                         erreur: rate,
                     });
-                await pause(1200);
             } else if ('pret' in e) {
                 // Hors du temps : un bouton encore gris ne se mesure pas.
                 const rate = await expect(page.locator(e.pret))
@@ -844,6 +885,85 @@ for (let n = 1; n <= PASSAGES; n++) {
                 );
             }
             await freinTient(page, c, 'app-rouverte');
+            expect(c.rates).toEqual([]);
+        });
+
+        // 5-TEL-OUVRIR-CHAINE-LENT-F5, 5-TEL-OUVRIR-FICHE-LENT-F5. Une seule fois chacun, dans une page à eux : seule la 1re chaîne d'une
+        // séance dit si son lecteur était prêt, et un lecteur ouvert changerait le temps des autres gestes. La fiche, deux fois : à froid,
+        // puis rouverte, quand toute sa saison arrive dans l'image du toucher.
+        test(`${n} ${mode} : une fiche de série, puis la 1re chaîne`, async ({
+            page,
+            request,
+        }) => {
+            test.setTimeout(300_000);
+            const c = carnet(n, mode);
+            await media(page);
+            await request.post(
+                `${MOCK_SERVER}/reset?username=${COMPTE.username}&password=${COMPTE.password}`
+            );
+            await page.addInitScript(guetterLesDessins);
+            await page.goto('/');
+            await interceptXtreamRequests(page);
+            await commeSonCompte(page);
+            await addXtreamPortal(page, COMPTE);
+            await importFini(page);
+            await semerAccueil(page, request);
+            await enFrancais(page);
+            await aller(page, T('bottom-tab-home'), '.rails-page');
+            await page.goto('/');
+            await expect(page.locator('.rails-page')).toBeVisible({
+                timeout: 60_000,
+            });
+            // Sans le frein, et avant tout toucher : un toucher ôte le dessin en cours, et la « 1re » chaîne ne dirait plus rien.
+            await expect
+                .poll(() => dessinsFinis(page), {
+                    message: 'les dessins d’avance de l’app, finis',
+                    timeout: 60_000,
+                })
+                .toBe(true);
+            await ralentir(page);
+
+            await aller(page, T('bottom-tab-series'), GRILLE);
+            const fiche = { ligne: 48, sur: GRILLE, defiler: true };
+            const vu = 'app-content-hero';
+            await c.noter(
+                page,
+                'fiche-serie-ouvrir',
+                fiche.ligne,
+                1,
+                await unGeste(page, {
+                    geste: 'fiche-serie-ouvrir',
+                    ...fiche,
+                    vu,
+                })
+            );
+            await aller(page, T('workspace-header-back'), GRILLE);
+            await c.noter(
+                page,
+                'fiche-serie-rouvrir',
+                fiche.ligne,
+                1,
+                await unGeste(page, {
+                    geste: 'fiche-serie-rouvrir',
+                    ...fiche,
+                    vu,
+                })
+            );
+            await aller(page, T('workspace-header-back'), GRILLE);
+            await aller(page, T('bottom-tab-live'), CHAINES);
+            await c.noter(
+                page,
+                'chaine-ouvrir',
+                72,
+                1,
+                await unGeste(page, {
+                    geste: 'chaine-ouvrir',
+                    ligne: 72,
+                    sur: CHAINES,
+                    vu: 'app-live-stream-layout .video-player',
+                })
+            );
+            await freinTient(page, c, 'ouvrir');
             expect(c.rates).toEqual([]);
         });
 

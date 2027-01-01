@@ -1,119 +1,25 @@
 {
- "source": "ebe592c719a1efceaa31394762523eda1529c3b4",
+ "source": "8fe3f4edcb9fb6426465becb1d93ed0199717c48",
  "lots": [
   "commit",
-  "season-container.episode-list.spec.ts",
-  "grid-rehearsal.spec.ts",
+  "telephone-passages.test.cjs",
   "e2e.json"
  ],
- "base": "8ef92e25991d0fe9ab1955a4fd141184f4639fb2",
+ "base": "87aff759d5b5a148930733b98abc0acabf6146cb",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
+   "e2e": "apps/web-e2e/src/f6-tel-ouvrir-sonde.e2e.ts",
    "sorte": "web",
-   "telephone": false,
-   "machine": 1
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 2
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 3
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-mini.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 3
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-chaines.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 4
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-cadenas.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 4
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-verrou.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 4
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 5
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-accueil.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 5
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-voile.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 5
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 6
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-debout.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 6
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 6
-  },
-  {
-   "e2e": "apps/web-e2e/src/phone-audio-relay.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 6
+   "telephone": false
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts"
+   "tools/aurora-speed/telephone-passages.test.cjs"
   ],
   "fausses": [],
-  "formes": [
-   "apps/web-e2e/src/aurora-telephone-doigt.e2e.ts",
-   "apps/web-e2e/src/navigation-context.e2e.ts",
-   "apps/web-e2e/src/server-storage.e2e.ts",
-   "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts",
-   "libs/portal/xtream/feature/src/lib/player-rehearsal.ts",
-   "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-first-rows.ts",
-   "libs/ui/playback/src/index.ts",
-   "libs/ui/playback/src/lib/web-video-support/hls-rehearsal.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/context-column-lines.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts"
-  ]
+  "formes": []
  }
 }
