@@ -213,6 +213,13 @@ class ContentCardStubComponent {
     readonly cardPrefetch = output<{ urgent: boolean }>();
 }
 
+/** The store's word on each list: those read, the others not yet. */
+function listsRead(...read: ('live' | 'vod' | 'series')[]) {
+    const state = (type: 'live' | 'vod' | 'series') =>
+        read.includes(type) ? 'ready' : 'idle';
+    return { live: state('live'), vod: state('vod'), series: state('series') };
+}
+
 class MockXtreamStore {
     readonly playlistId = signal<string | null>('p1');
     readonly searchTerm = signal('');
@@ -230,6 +237,7 @@ class MockXtreamStore {
     readonly isImporting = signal(false);
     readonly isContentInitialized = signal(true);
     readonly isContentBlocked = signal(false);
+    readonly contentLoadStateByType = signal(listsRead());
     readonly hiddenTitleKeys = signal(hiddenTitleKeysOf([]));
 
     setSearchTerm = jest.fn((term: string) => this.searchTerm.set(term));
@@ -446,6 +454,80 @@ describe('SearchResultsComponent on a phone held upright', () => {
         expect(show([], false)).toEqual([false, false]);
     });
 
+    // 5-TEL-PREMIERS-FILMS-2-A-7-S-F7: the app opened again, a film searched
+    // waited for the three lists (2.2 and 8.2 s on two simulated phones, with
+    // as many titles as Hugo's account).
+    it('searches again with each list read, its groups filling from the top', () => {
+        database = false;
+        render();
+        store.isContentInitialized.set(false);
+        store.searchResults.set([]);
+        fixture.detectChanges();
+        const searches = (change: () => void): number => {
+            store.searchContent.mockClear();
+            change();
+            fixture.detectChanges();
+            return store.searchContent.mock.calls.length;
+        };
+        const kinds = () =>
+            fixture.componentInstance.phoneGroups().map(({ kind }) => kind);
+        const found = (...types: string[]) =>
+            store.searchResults.set(
+                RESULTS.filter(({ type }) => types.includes(type))
+            );
+
+        // The films are in: searched at once, the nearest titles not yet.
+        expect(
+            searches(() => store.contentLoadStateByType.set(listsRead('vod')))
+        ).toBe(1);
+        expect(store.searchContent).toHaveBeenLastCalledWith(
+            expect.objectContaining({ term: 'allen', nearly: false })
+        );
+        found('movie');
+        fixture.detectChanges();
+        expect(kinds()).toEqual(['movie']);
+
+        // The series come while a search runs: it answers first.
+        store.isSearching.set(true);
+        expect(
+            searches(() =>
+                store.contentLoadStateByType.set(listsRead('vod', 'series'))
+            )
+        ).toBe(0);
+        expect(searches(() => store.isSearching.set(false))).toBe(1);
+        found('movie', 'series');
+        fixture.detectChanges();
+        expect(kinds()).toEqual(['movie', 'series']);
+
+        const all = listsRead('vod', 'series', 'live');
+        expect(searches(() => store.contentLoadStateByType.set(all))).toBe(1);
+        found('movie', 'series', 'live');
+        fixture.detectChanges();
+        expect(kinds()).toEqual(['movie', 'series', 'live']);
+
+        // All in, all searched, and found: not once more for nothing.
+        expect(searches(() => store.isContentInitialized.set(true))).toBe(0);
+        expect(
+            searches(() => {
+                store.contentLoadStateByType.set(listsRead('vod'));
+                fixture.detectChanges();
+                store.contentLoadStateByType.set(all);
+            })
+        ).toBe(0);
+
+        // Nothing found in any: a last one, for the nearest titles.
+        store.isContentInitialized.set(false);
+        store.contentLoadStateByType.set(listsRead());
+        fixture.detectChanges();
+        store.contentLoadStateByType.set(all);
+        store.searchResults.set([]);
+        fixture.detectChanges();
+        expect(searches(() => store.isContentInitialized.set(true))).toBe(1);
+        expect(store.searchContent).toHaveBeenLastCalledWith(
+            expect.objectContaining({ term: 'allen', nearly: true })
+        );
+    });
+
     it('opens a channel of its line as its card does', () => {
         const host = render();
         const navigate = TestBed.inject(Router).navigate as jest.Mock;
@@ -526,5 +608,20 @@ describe('SearchResultsComponent on a phone held upright', () => {
         store.searchResults.set([]);
         fixture.detectChanges();
         expect(fixture.componentInstance.isWaitShown()).toBe(false);
+
+        // The phone lying down has that grid, without a database: it is
+        // drawn once every list is read, never moved by each of them.
+        TestBed.resetTestingModule();
+        database = false;
+        render();
+        store.isContentInitialized.set(false);
+        fixture.detectChanges();
+        store.searchContent.mockClear();
+        store.contentLoadStateByType.set(listsRead('vod'));
+        fixture.detectChanges();
+        expect(store.searchContent).not.toHaveBeenCalled();
+        store.isContentInitialized.set(true);
+        fixture.detectChanges();
+        expect(store.searchContent).toHaveBeenCalledTimes(1);
     });
 });

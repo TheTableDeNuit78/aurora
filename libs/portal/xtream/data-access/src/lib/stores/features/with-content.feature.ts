@@ -66,6 +66,9 @@ const STREAM_RELOAD_ERRORS: Record<ContentType, string> = {
     series: 'Error reloading series',
 };
 
+/** The phone's search groups, top to bottom (`orderedForPhone`). */
+const SEARCH_GROUPS: readonly ContentType[] = ['vod', 'series', 'live'];
+
 const cancelledPlaylistInitializationLockKey = (playlistId: string): string =>
     `xtream-init-cancelled:${playlistId}`;
 
@@ -286,13 +289,16 @@ export function withContent() {
                     ContentType,
                     ReturnType<typeof dataSource.getCachedContent>
                 >;
-                /** The open page's own type (none for the search). */
-                page: {
+                /**
+                 * Shown as soon as read, in this order: the open page's own
+                 * type; the search's, without a database, its three groups.
+                 */
+                pages: readonly {
                     type: ContentType;
                     categories: ReturnType<
                         typeof dataSource.getCachedCategories
                     >;
-                } | null;
+                }[];
                 /**
                  * The import statuses these reads rely on, asked beside
                  * them. The initialization that follows takes them once,
@@ -308,11 +314,13 @@ export function withContent() {
                 readonly at: number;
                 readonly byType: ReadonlyMap<ContentType, XtreamImportStatus>;
             } | null = null;
-            // 5-FILMS-F3 (fenêtre 3, 22 Dec 2026): the type
+            // 5-FILMS-F3 (fenêtre 3, 22 Dec 2026): the types
             // `publishWarmContent` showed before the provider answered. The
-            // initialization that follows neither reads nor shows it again.
-            let shownWarm: { playlistId: string; type: ContentType } | null =
-                null;
+            // initialization that follows neither reads nor shows them again.
+            let shownWarm: {
+                playlistId: string;
+                types: ReadonlySet<ContentType>;
+            } | null = null;
             // DEFAUT-TEL-LISTE-DU-PC-JAMAIS-REPRISE-F3 (24 Dec 2026): the page
             // open, told by the route (`setOpenScope`). `withSelection` joins
             // the store after this feature, which never sees its type: read
@@ -567,6 +575,66 @@ export function withContent() {
                 ]);
 
                 return hasCategories && hasContent;
+            };
+
+            /**
+             * 5-TEL-PREMIERS-FILMS-2-A-7-S-F7: without a database, the lists
+             * this device keeps whole (the phone app's, 3.39). Films waited
+             * for the three of them, read side by side: 2.0 and 7.4 s to its
+             * posters on the two simulated phones, with as many titles as
+             * Hugo's account. The open page's own is read first, alone, while
+             * the provider answers; the search's one after the other, from its
+             * first group to its last. One not on hand is not read ahead.
+             */
+            const readListsOnHandAhead = async (
+                playlistId: string,
+                scopeTypes: readonly ContentType[]
+            ): Promise<void> => {
+                const reads = new Map<
+                    ContentType,
+                    ReturnType<typeof dataSource.getCachedContent>
+                >();
+                let before: Promise<unknown> = Promise.resolve();
+                const opened = SEARCH_GROUPS.filter((type) =>
+                    scopeTypes.includes(type)
+                ).map((type) => {
+                    const onHand = before
+                        .then(() => hasCachedContentForType(playlistId, type))
+                        .catch(() => false)
+                        .then((has) => {
+                            if (!has) reads.delete(type);
+                            return has;
+                        });
+                    before = onHand;
+                    const content = onHand.then((has) =>
+                        has
+                            ? dataSource.getCachedContent(
+                                  playlistId,
+                                  toStreamType(type)
+                              )
+                            : []
+                    );
+                    const categories = onHand.then((has) =>
+                        has
+                            ? dataSource.getCachedCategories(
+                                  playlistId,
+                                  toCategoryType(type)
+                              )
+                            : []
+                    );
+                    // A failure nobody took is dropped, never unhandled.
+                    content.catch(() => undefined);
+                    categories.catch(() => undefined);
+                    reads.set(type, content);
+                    return { type, onHand, categories };
+                });
+                warmContentPrefetch = {
+                    playlistId,
+                    reads,
+                    pages: opened,
+                    statuses: null,
+                };
+                await opened[0].onHand;
             };
 
             /**
@@ -1209,16 +1277,19 @@ export function withContent() {
                                     failure.types.has(type)))
                     )
                 );
-                // The page shown while the provider answered is kept the same
+                // What was shown while the provider answered is kept the same
                 // way; only its completion mark is still rewritten.
                 const warm = shownWarm;
                 shownWarm = null;
-                let warmType =
-                    warm?.playlistId === ctx.playlistId &&
-                    store.contentLoadStateByType()[warm.type] === 'ready'
-                        ? warm.type
-                        : null;
-                if (warmType) keptTypes.add(warmType);
+                const warmTypes = new Set<ContentType>(
+                    importTypes.filter(
+                        (type) =>
+                            warm?.playlistId === ctx.playlistId &&
+                            warm.types.has(type) &&
+                            isReady(type)
+                    )
+                );
+                warmTypes.forEach((type) => keptTypes.add(type));
                 const startState = (
                     type: ContentType
                 ): XtreamContentLoadState =>
@@ -1275,7 +1346,7 @@ export function withContent() {
                             updateContentTypeLoadState(type, 'loading');
                         }
                         keptTypes.clear();
-                        warmType = null;
+                        warmTypes.clear();
                     }
 
                     // Legacy favorites become durable before any network request,
@@ -1329,7 +1400,7 @@ export function withContent() {
                         sessionId: importSessionId,
                         signal: importController.signal,
                         completedTypes,
-                        warmType,
+                        warmTypes,
                         catalogStatuses,
                     });
                     throwIfImportCancelled(importSessionId);
@@ -1642,7 +1713,7 @@ export function withContent() {
                     signal?: AbortSignal;
                     completedTypes?: Set<ContentType>;
                     /** Shown by `publishWarmContent`, among `completedTypes`. */
-                    warmType?: ContentType | null;
+                    warmTypes?: ReadonlySet<ContentType>;
                     /** Already asked by the caller; read here otherwise. */
                     catalogStatuses?: ReturnType<typeof readCatalogStatuses>;
                 }): Promise<void> {
@@ -1798,7 +1869,7 @@ export function withContent() {
                         const pending = importTypes.filter(
                             (type) =>
                                 isEnabled(type) &&
-                                (type === options?.warmType ||
+                                (options?.warmTypes?.has(type) ||
                                     !alreadyLoaded.has(type))
                         );
                         while (pending.length) {
@@ -1811,7 +1882,7 @@ export function withContent() {
                                 1
                             );
                             const isLast = pending.length === 0;
-                            if (type === options?.warmType) {
+                            if (options?.warmTypes?.has(type)) {
                                 addStatusRewrite(
                                     setImportStatus(
                                         ctx.playlistId,
@@ -2029,16 +2100,21 @@ export function withContent() {
                 ): Promise<void> {
                     warmContentPrefetch = null;
                     const ctx = getCredentialsFromStore();
-                    const types = getTypesReadAheadForScope(scope);
+                    const types = usesSqlite
+                        ? getTypesReadAheadForScope(scope)
+                        : getTypesForCacheScope(scope);
                     if (
                         !ctx ||
-                        !usesSqlite ||
                         types.length === 0 ||
                         store.isContentInitialized() ||
                         store.activeImportSessionId() ||
                         hasPendingRestoreOrReadFailure(ctx.playlistId) ||
                         hasCancelledPlaylistInitializationLock(ctx.playlistId)
                     ) {
+                        return;
+                    }
+                    if (!usesSqlite) {
+                        await readListsOnHandAhead(ctx.playlistId, types);
                         return;
                     }
                     // Asked before the rows, answered with them: a catalog
@@ -2049,17 +2125,21 @@ export function withContent() {
 
                     // The page's categories first: the database answers one
                     // read at a time, and the page waits for both.
-                    const page =
+                    const pages =
                         scope && scope !== 'search'
-                            ? {
-                                  type: scope,
-                                  categories: dataSource.getCachedCategories(
-                                      ctx.playlistId,
-                                      toCategoryType(scope)
-                                  ),
-                              }
-                            : null;
-                    page?.categories.catch(() => undefined);
+                            ? [
+                                  {
+                                      type: scope,
+                                      categories:
+                                          dataSource.getCachedCategories(
+                                              ctx.playlistId,
+                                              toCategoryType(scope)
+                                          ),
+                                  },
+                              ]
+                            : [];
+                    for (const { categories } of pages)
+                        categories.catch(() => undefined);
 
                     const reads = new Map<
                         ContentType,
@@ -2078,14 +2158,14 @@ export function withContent() {
                     const prefetch = {
                         playlistId: ctx.playlistId,
                         reads,
-                        page,
+                        pages,
                         statuses,
                     };
                     // Set before that answer: what drops it meanwhile (a
                     // reset, its categories read again) drops it for good.
                     warmContentPrefetch = prefetch;
                     void reloadIfChangedSinceAsked(ctx.playlistId, [
-                        ...(page ? [page.categories] : []),
+                        ...pages.map(({ categories }) => categories),
                         ...reads.values(),
                     ]);
                     const whole = areAllCompleted(await statuses);
@@ -2102,52 +2182,58 @@ export function withContent() {
                  * rows shown after it. Any doubt — nothing saved, a restore, an
                  * import, another account, a reload asked meanwhile — shows
                  * nothing and leaves the read to the path chosen after the
-                 * status. The loading flags stay with that path.
+                 * status. The loading flags stay with that path. Without a
+                 * database, the search's lists show the same way, each once
+                 * read: its films no longer wait for the channels.
                  */
                 async publishWarmContent(): Promise<void> {
                     const prefetch = warmContentPrefetch;
-                    const page = prefetch?.page;
-                    if (!prefetch || !page) return;
-                    const read = prefetch.reads.get(page.type);
-                    if (!read) return;
-                    const [categories, content] = await Promise.all([
-                        page.categories,
-                        read,
-                    ]);
-                    if (
-                        // Reset, or its categories read again, since.
-                        warmContentPrefetch !== prefetch ||
-                        getCredentialsFromStore()?.playlistId !==
-                            prefetch.playlistId ||
-                        store.activeImportSessionId() ||
-                        store.isContentBlocked() ||
-                        reloadAfterInitialization ||
-                        hasPendingRestoreOrReadFailure(prefetch.playlistId) ||
-                        categories.length === 0 ||
-                        content.length === 0
-                    ) {
-                        return;
-                    }
+                    if (!prefetch) return;
+                    const { playlistId, reads, pages } = prefetch;
+                    const types = new Set<ContentType>();
+                    for (const page of pages) {
+                        const read = reads.get(page.type);
+                        if (!read) continue;
+                        const [categories, content] = await Promise.all([
+                            page.categories,
+                            read,
+                        ]);
+                        if (
+                            // Reset, or its categories read again, since.
+                            warmContentPrefetch !== prefetch ||
+                            getCredentialsFromStore()?.playlistId !==
+                                playlistId ||
+                            store.activeImportSessionId() ||
+                            store.isContentBlocked() ||
+                            reloadAfterInitialization ||
+                            hasPendingRestoreOrReadFailure(playlistId)
+                        ) {
+                            return;
+                        }
+                        if (!categories.length || !content.length) continue;
 
-                    prefetch.reads.delete(page.type);
-                    switch (page.type) {
-                        case 'live':
-                            patchState(store, { liveCategories: categories });
-                            break;
-                        case 'vod':
-                            patchState(store, {
-                                vodCategories: categories,
-                                vodCategoriesPlaylistId: prefetch.playlistId,
-                            });
-                            break;
-                        case 'series':
-                            patchState(store, { serialCategories: categories });
+                        reads.delete(page.type);
+                        switch (page.type) {
+                            case 'live':
+                                patchState(store, {
+                                    liveCategories: categories,
+                                });
+                                break;
+                            case 'vod':
+                                patchState(store, {
+                                    vodCategories: categories,
+                                    vodCategoriesPlaylistId: playlistId,
+                                });
+                                break;
+                            case 'series':
+                                patchState(store, {
+                                    serialCategories: categories,
+                                });
+                        }
+                        publishContentRows(page.type, playlistId, content);
+                        types.add(page.type);
+                        shownWarm = { playlistId, types };
                     }
-                    publishContentRows(page.type, prefetch.playlistId, content);
-                    shownWarm = {
-                        playlistId: prefetch.playlistId,
-                        type: page.type,
-                    };
                 },
 
                 /** Drops the reads no path took (the route sync settled). */

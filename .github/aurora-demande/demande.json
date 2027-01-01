@@ -1,70 +1,51 @@
 {
- "source": "8fbeaca178b2b26bd4e3f80342360e7bf007877c",
+ "source": "7d85eb7460de2c8d209f073bcf7acbf8bfe760bb",
  "lots": [
   "commit",
-  "search-results-phone.spec.ts",
-  "search-results.component.spec.ts",
-  "search-results-slots.spec.ts",
-  "search-results.groups.spec.ts",
-  "fausses-recherche.cjs"
+  "with-content.feature.warm-reads.spec.ts",
+  "geste.json"
  ],
  "base": "157497b0a594adabcb510c476beb5c683beeccff",
  "copie": null,
- "verts": [],
- "fausses": [],
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-gestes-vitesse.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  }
+ ],
+ "fausses": [
+  {
+   "id": "avant",
+   "e2e": "apps/web-e2e/src/aurora-telephone-gestes-vitesse.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "1 normal : l’app du téléphone rouverte, Films la 1re fois",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-gestes-vitesse.e2e.ts",
+    "de": 806,
+    "a": 807
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.groups.spec.ts"
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "recherche-trop-tot-1",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts"
-    ],
-    "tombe": "waits, never \"no result\", while the catalog it reads is loading",
-    "dit": "les catégories qui se chargent ne sont plus attendues"
-   },
-   {
-    "id": "recherche-trop-tot-2",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts"
-    ],
-    "tombe": "waits, never \"no result\", while the catalog it reads is loading",
-    "dit": "les listes pas encore lues ne sont plus attendues"
-   },
-   {
-    "id": "recherche-trop-tot-3",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts"
-    ],
-    "tombe": "waits, never \"no result\", while the catalog it reads is loading",
-    "dit": "un compte bloqué attend sans fin"
-   },
-   {
-    "id": "recherche-trop-tot-4",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts"
-    ],
-    "tombe": "keeps the PC as it is: no phone group, the one mixed grid of four cards, the boxes",
-    "dit": "le PC attend aussi"
-   },
-   {
-    "id": "recherche-trop-tot-5",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts"
-    ],
-    "tombe": "searches once when a new term and the loaded catalog arrive together",
-    "dit": "la recherche refaite avant les listes"
-   }
-  ],
+  "fausses": [],
   "formes": [
+   "apps/web-e2e/src/aurora-telephone-gestes-vitesse.e2e.ts",
+   "apps/web-e2e/src/telephone-import.fixture.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-parts.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog.spec-helpers.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-content-metadata.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts",
    "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts",
    "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts"
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts",
+   "tools/aurora-speed/telephone-passages.cjs"
   ]
  }
 }

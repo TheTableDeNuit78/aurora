@@ -75,6 +75,8 @@ export interface FakeIndexedDb {
     readonly factory: IDBFactory;
     readonly open: jest.Mock;
     readonly records: Map<string, unknown>;
+    /** Every answer to a `get`: a copy of its own, as a browser gives. */
+    readonly answered: unknown[];
 }
 
 const later = (run: () => void) => setTimeout(run, 0);
@@ -91,6 +93,7 @@ export function fakeIndexedDb(
     options: { readonly failWrites?: boolean } = {}
 ): FakeIndexedDb {
     const records = new Map<string, unknown>();
+    const answered: unknown[] = [];
     const stores = new Set<string>();
     const database = {
         objectStoreNames: { contains: (name: string) => stores.has(name) },
@@ -121,7 +124,12 @@ export function fakeIndexedDb(
                 return request;
             };
             const objectStore: FakeObjectStore = {
-                get: (key) => answer(() => copy(records.get(key))),
+                get: (key) =>
+                    answer(() => {
+                        const read = copy(records.get(key));
+                        answered.push(read);
+                        return read;
+                    }),
                 put: (value, key) => {
                     const kept = copy(value);
                     staged.push(() => records.set(key, kept));
@@ -156,7 +164,12 @@ export function fakeIndexedDb(
         });
         return request;
     });
-    return { factory: { open } as unknown as IDBFactory, open, records };
+    return {
+        factory: { open } as unknown as IDBFactory,
+        open,
+        records,
+        answered,
+    };
 }
 
 /** An IndexedDB that refuses everything, as a locked-down browser does. */
