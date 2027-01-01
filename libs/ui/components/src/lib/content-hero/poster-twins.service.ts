@@ -1,4 +1,4 @@
-import { Injectable, signal, untracked } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
 import { lacksInternet } from '@iptvnator/shared/interfaces';
 import { PHONE_UPRIGHT_MEDIA } from '../season-container/phone-upright';
 import {
@@ -20,8 +20,6 @@ const TMDB_POSTER_BASE = 'https://image.tmdb.org/t/p/w500/';
 const TMDB_POSTER_FILE = /^[A-Za-z0-9]{25,27}\.jpg$/;
 /** Broken posters of a host, none of its drawn, after which it is dead. */
 const DEAD_AFTER_BROKEN = 3;
-/** Addresses whose twin is known without taking them apart again; past it, all go. */
-const KNOWN_TWINS = 2000;
 
 /**
  * C160 b (Hugo, 27 Nov 2026 at 16:55: « C160 B »): the TMDB address of a
@@ -76,7 +74,6 @@ export class PosterTwins {
     >();
     private readonly phone = globalThis.matchMedia?.(PHONE_UPRIGHT_MEDIA);
     private readonly deaths = signal(0);
-    private readonly known = new Map<string, string | null>();
 
     /**
      * How many sites died this session: a template that draws `addresses`
@@ -87,7 +84,7 @@ export class PosterTwins {
     /** The addresses to try for `url`, in order; none for a blank one. */
     addresses(url: string | null | undefined): readonly string[] {
         if (!url || !url.trim()) return [];
-        const twin = this.twinOf(url);
+        const twin = tmdbPosterTwin(url);
         if (!twin) return [url];
         return this.isDead(url) ? [twin, url] : [url, twin];
     }
@@ -147,23 +144,7 @@ export class PosterTwins {
         if (!seen.drawn) this.hosts.set(host, { ...seen, drawn: true });
     }
 
-    /**
-     * `tmdbPosterTwin`, each address taken apart once: home asks for each
-     * card's at every drawing, 15 ms of its opening on a phone
-     * (5-TEL-ONGLET-ACCUEIL-LENT-F5).
-     */
-    private twinOf(url: string): string | null {
-        let twin = this.known.get(url);
-        if (twin === undefined) {
-            if (this.known.size >= KNOWN_TWINS) this.known.clear();
-            twin = tmdbPosterTwin(url);
-            this.known.set(url, twin);
-        }
-        return twin;
-    }
-
     private isDead(url: string): boolean {
-        if (untracked(this.deaths) === 0) return false;
         const host = hostOf(url);
         const seen = host ? this.hosts.get(host) : undefined;
         return !!seen && !seen.drawn && seen.broken >= DEAD_AFTER_BROKEN;

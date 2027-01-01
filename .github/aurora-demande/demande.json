@@ -1,93 +1,47 @@
 {
- "source": "4e784e23c794e03af09567381bed81fb62264abe",
+ "source": "bb1b05cf019d603b321d149581235c9bae7d3aa4",
  "lots": [
   "commit",
-  "fausses.cjs",
+  "telephone-passages.test.cjs",
   "e2e.json"
  ],
- "base": "09d4b52bf74bd11f8e24ba276049fb468b0212f1",
+ "base": "8ef92e25991d0fe9ab1955a4fd141184f4639fb2",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-accueil.e2e.ts",
-   "sorte": "web",
+   "e2e": "apps/electron-backend-e2e/src/f5-tel-profil-films.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
    "images": []
   },
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
-   "sorte": "web",
+   "e2e": "apps/electron-backend-e2e/src/f5-tel-profil-direct.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
-   "images": []
+   "images": [],
+   "machine": 2
   },
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-voile.e2e.ts",
-   "sorte": "web",
+   "e2e": "apps/electron-backend-e2e/src/f5-tel-profil-film.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
-   "images": []
+   "images": [],
+   "machine": 3
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f5-tel-profil-serie.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [],
+   "machine": 4
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/components/src/lib/content-hero/poster-twins.service.spec.ts",
-   "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts"
+   "tools/aurora-speed/telephone-passages.test.cjs"
   ],
-  "fausses": [
-   {
-    "id": "accueil-deux-riens-1",
-    "specs": [
-     "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts"
-    ],
-    "tombe": "asks nothing of a scroller that never left its top, and brings back one that did meanwhile",
-    "dit": "remis en haut à chaque visite : l'app d'avant"
-   },
-   {
-    "id": "accueil-deux-riens-2",
-    "specs": [
-     "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts"
-    ],
-    "tombe": "asks nothing of a scroller that never left its top, and brings back one that did meanwhile",
-    "dit": "un doigt qui défile pendant le changement de page est oublié"
-   },
-   {
-    "id": "accueil-deux-riens-3",
-    "specs": [
-     "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts"
-    ],
-    "tombe": "opens home at the top on a new visit, wherever another page left the scroller",
-    "dit": "parti d'en bas, l'Accueil s'ouvre en bas"
-   },
-   {
-    "id": "accueil-deux-riens-4",
-    "specs": [
-     "libs/ui/components/src/lib/content-hero/poster-twins.service.spec.ts"
-    ],
-    "tombe": "takes an address apart once, however often its card is drawn, and keeps so many",
-    "dit": "chaque adresse redécoupée à chaque dessin : l'app d'avant"
-   },
-   {
-    "id": "accueil-deux-riens-5",
-    "specs": [
-     "libs/ui/components/src/lib/content-hero/poster-twins.service.spec.ts"
-    ],
-    "tombe": "takes an address apart once, however often its card is drawn, and keeps so many",
-    "dit": "les adresses gardées sans limite"
-   },
-   {
-    "id": "accueil-deux-riens-6",
-    "specs": [
-     "libs/ui/components/src/lib/content-hero/poster-twins.service.spec.ts"
-    ],
-    "tombe": "puts the twin first at the 3rd broken poster of a site",
-    "dit": "un site mort ne passe plus derrière sa jumelle"
-   }
-  ],
-  "formes": [
-   "libs/ui/components/src/lib/content-hero/poster-twins.service.spec.ts",
-   "libs/ui/components/src/lib/content-hero/poster-twins.service.ts",
-   "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts",
-   "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.ts"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }

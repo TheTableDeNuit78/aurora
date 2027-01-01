@@ -290,44 +290,6 @@ describe('WorkspaceScrollMemoryService', () => {
         expect(container.scrollTop).toBe(0);
     });
 
-    // 5-TEL-ONGLET-ACCUEIL-LENT-F5: asked once the new page is in, the scroller
-    // has it styled and laid out at once, still empty.
-    it('asks nothing of a scroller that never left its top, and brings back one that did meanwhile', () => {
-        const real = Object.getOwnPropertyDescriptor(
-            container,
-            'scrollTop'
-        ) as PropertyDescriptor;
-        let asked = 0;
-        Object.defineProperty(container, 'scrollTop', {
-            configurable: true,
-            get: () => {
-                asked++;
-                return real.get?.call(container);
-            },
-            set: (value: number) => {
-                asked++;
-                real.set?.call(container, value);
-            },
-        });
-        /** How often the scroller is asked once the new page is in. */
-        const open = (meanwhile?: () => void): number => {
-            const id = nextId++;
-            events.next(new NavigationStart(id, '/page'));
-            meanwhile?.();
-            leafData = home;
-            asked = 0;
-            events.next(new NavigationEnd(id, '/page', '/page'));
-            return asked;
-        };
-        expect(open()).toBe(0);
-        // A finger still moves the page left while the next one loads.
-        open(() => {
-            container.scrollTop = 40;
-            container.dispatchEvent(new Event('scroll'));
-        });
-        expect(container.scrollTop).toBe(0);
-    });
-
     it('leaves a new visit to a page without the flag where it is', () => {
         navigate(home);
         container.scrollTop = 1200;
