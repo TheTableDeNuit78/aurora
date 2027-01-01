@@ -788,6 +788,26 @@ else
             }
         } else {
             const lignes: string[] = [];
+            if (QUOI === 'boite') {
+                // La toute 1re ouverture, la seule lente : sa trace, et ce que la page demande pendant elle.
+                const demandes: string[] = [];
+                const noterDemande = (d: { url: () => string }) =>
+                    demandes.push(d.url().replace(/^.*\//, '').slice(0, 60));
+                page.on('request', noterDemande);
+                const t = await tracer(await liaison(page), 700, 1, async () => {
+                    const r = await chrono(page, SUITE[0]);
+                    noter(MODE, 0, SUITE[0], r);
+                    lignes.push(`LA TOUTE 1re OUVERTURE : ${enMots(r)}`);
+                });
+                page.off('request', noterDemande);
+                lignes.push(
+                    `demandé : ${demandes.length} ; ${demandes.slice(0, 25).join(', ')}`,
+                    `=== TRACE de la 1re : ${t.compte}`,
+                    ...t.sommes,
+                    ...t.lignes.slice(0, 90)
+                );
+                noter(MODE, 0, SUITE[1], await chrono(page, SUITE[1]));
+            }
             for (let tour = 1; tour <= TOURS; tour++)
                 for (const e of SUITE) {
                     const r = await chrono(page, e);
