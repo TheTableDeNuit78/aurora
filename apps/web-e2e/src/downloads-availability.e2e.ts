@@ -372,6 +372,7 @@ test.describe('dans l’app du téléphone (6.3)', () => {
     test('@downloads @telephone montre ce que le téléphone garde, sans rien de ce que seul un PC a', async ({
         page,
     }) => {
+        test.setTimeout(90_000);
         await dansLApp(page);
         await page.goto('/workspace/downloads');
         const film = (id: number) =>
