@@ -850,7 +850,7 @@ function motsATaper(films: readonly Titre[]): string[] {
         return plies.reduce((n, t) => n + (t.includes(cherche) ? 1 : 0), 0);
     };
     const mots: string[] = [];
-    for (let i = 500; mots.length < FRAPPES.length && i < films.length; i += 997) {
+    for (let i = 500; mots.length < FRAPPES.length && i < films.length; i += 331) {
         const lu = /^(?:FR|EN|DE|ES|IT|TR) - (.+) \(\d+\)$/.exec(films[i].name);
         if (!lu || lu[1].length < 7) continue;
         for (let n = Math.min(10, lu[1].length); n >= 5; n--) {
@@ -1051,9 +1051,9 @@ test.use({
 });
 
 if (!SONDE || !SORTIE)
-    test.skip('une mesure : f7-tel-app.e2e.ts la lance', () => undefined);
+    test.skip('une mesure : f7-tel-entendus.e2e.ts la lance', () => undefined);
 else
-    test('taper dans la Recherche de l’app installée', async ({ page, request }) => {
+    test('taper dans la Recherche, avec des titres entendus en français', async ({ page, request }) => {
         test.setTimeout(440_000);
         mkdirSync(SORTIE, { recursive: true });
         const listes: Record<string, Buffer> = {};
@@ -1091,7 +1091,9 @@ else
         poser('get_vod_categories', categories(201, 8));
         poser('get_series_categories', categories(301, 1));
         poser('get_live_categories', categories(101, 1));
-        const mots = motsATaper(titres.movie);
+        const mots = motsATaper(
+            titres.movie.filter(({ name }) => name.startsWith('FR - '))
+        );
         expect(mots).toHaveLength(FRAPPES.length);
 
         await page.addInitScript(guetDansLaPage);
@@ -1121,6 +1123,32 @@ else
         // Le temps que l'app finisse ses avances : les noms pliés d'abord.
         await pause(40_000);
         expect(demandees, 'les six listes de ce compte').toBeGreaterThan(5);
+
+        // Ses PC ont entendu 740 films étrangers en français : la case les garde
+        // (provider-heard-rows.ts), à chaque recherche.
+        const etrangers = titres.movie.filter(
+            ({ name }) => !name.startsWith('FR - ')
+        );
+        const entendus = Array.from(
+            { length: 740 },
+            (_, i) => etrangers[Math.floor((i * etrangers.length) / 740)]
+        );
+        const compte = /\/xtreams\/([^/?#]+)/.exec(page.url())?.[1] ?? '';
+        expect(compte, 'le compte, dans l’adresse').not.toBe('');
+        await page.evaluate(
+            ([cle, texte]) => localStorage.setItem(cle, texte),
+            [
+                `aurora:heard-french:${decodeURIComponent(compte)}`,
+                JSON.stringify(
+                    Object.fromEntries(
+                        entendus.map((film) => [
+                            `movie:${film['stream_id']}`,
+                            { f: true, v: 'french', n: film.name, t: 1 },
+                        ])
+                    )
+                ),
+            ]
+        );
 
         await page.evaluate(() =>
             document
@@ -1172,6 +1200,35 @@ else
             await champ.fill('');
             await pause(2000);
         }
+        // La preuve que la case et les titres entendus jouent, hors des temps :
+        // un film étranger entendu en français se trouve, un autre non.
+        const seul = (films: readonly Titre[]) =>
+            films
+                .map(({ name }) => /^EN - (.{24,}) \(\d+\)$/.exec(name)?.[1])
+                .find(Boolean) ?? '';
+        const garde = new Set(entendus);
+        const preuve: string[] = [];
+        for (const nom of [
+            seul(entendus),
+            seul(etrangers.filter((film) => !garde.has(film))),
+        ]) {
+            await champ.fill(nom);
+            await pause(5000);
+            preuve.push(
+                nom &&
+                    String(
+                        await page
+                            .locator('app-search-results app-content-card')
+                            .count()
+                    )
+            );
+            await champ.fill('');
+            await pause(1000);
+        }
+        if (!(Number(preuve[0]) > 0 && preuve[1] === '0'))
+            rates.push(
+                `les titres entendus ne jouent pas : ${preuve.join(' et ')} carte(s), au lieu d’une au moins et de 0`
+            );
         const boucle = await vitesse(page);
         await ralentir(page, 1);
         const libre = await vitesse(page);

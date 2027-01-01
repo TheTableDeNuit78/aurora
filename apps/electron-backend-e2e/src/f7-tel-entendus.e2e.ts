@@ -14,7 +14,7 @@ import { createServer, type Server } from 'node:http';
 import { extname, join, sep } from 'node:path';
 import { expect, test, workspaceRoot } from './electron-test-fixtures';
 
-// UNE MESURE JETABLE, jamais commitée (la 7, 1er janv. 2027) : taper dans la Recherche de l’app installée, avant et après, chez GitHub. Le lanceur
+// UNE MESURE JETABLE, jamais commitée (la 7, 1er janv. 2027) : taper dans la Recherche, des titres entendus en français, avant et après, chez GitHub. Le lanceur
 // vient de la 6, puis de la 5 (f5-tel-quotidien). Rien ne se juge ici : des chiffres, écrits sur la page du run (« ::notice »), le seul chemin de retour.
 const TREES = join(workspaceRoot, 'dist/f7-telephone');
 const BUILT = join(workspaceRoot, 'dist/apps/web');
@@ -152,7 +152,7 @@ async function jouer(
             '--retries=0',
             '--workers=1',
             `--output=${join(TREES, 'sorties')}`,
-            '[\\\\/]f7-tel-app-page\\.e2e\\.ts$',
+            '[\\\\/]f7-tel-entendus-page\\.e2e\\.ts$',
         ],
         {
             cwd: join(workspaceRoot, 'apps/web-e2e'),
@@ -213,7 +213,7 @@ const MESURES = [
     'ecart',
 ] as const;
 
-test.describe('Taper dans la Recherche de l’app installée', () => {
+test.describe('Taper dans la Recherche, des titres entendus en français', () => {
     test('avant et après', async () => {
         test.setTimeout(44 * 60_000);
         const started = Date.now();
@@ -224,12 +224,12 @@ test.describe('Taper dans la Recherche de l’app installée', () => {
             readFileSync(
                 join(
                     workspaceRoot,
-                    'apps/electron-backend-e2e/src/f7-tel-app-apres.json'
+                    'apps/electron-backend-e2e/src/f7-tel-entendus-apres.json'
                 ),
                 'utf8'
             )
-        ) as Record<string, string>;
-        const anciens = new Map<string, string>();
+        ) as Record<(typeof APPS)[number], Record<string, string>>;
+        const anciens = new Map<string, string | null>();
         rmSync(TREES, { force: true, recursive: true });
         mkdirSync(join(TREES, 'passages'), { recursive: true });
         // the web app of the Electron essays is in the same folder
@@ -260,13 +260,19 @@ test.describe('Taper dans la Recherche de l’app installée', () => {
                 ms: 6 * 60_000,
             });
             expect(pose.code, pose.text.slice(-1000)).toBe(0);
-            await batir('avant');
-            for (const [nom, texte] of Object.entries(remede)) {
-                const la = join(workspaceRoot, nom);
-                anciens.set(la, readFileSync(la, 'utf8'));
-                writeFileSync(la, texte);
+            // « avant » : la v4 de « taper » ; « après » : elle et le remède.
+            for (const app of APPS) {
+                for (const [nom, texte] of Object.entries(remede[app])) {
+                    const la = join(workspaceRoot, nom);
+                    if (!anciens.has(la))
+                        anciens.set(
+                            la,
+                            existsSync(la) ? readFileSync(la, 'utf8') : null
+                        );
+                    writeFileSync(la, texte);
+                }
+                await batir(app);
             }
-            await batir('apres');
             const morceaux = (nom: string) =>
                 readdirSync(join(TREES, nom))
                     .filter((f) => f.endsWith('.js'))
@@ -362,7 +368,7 @@ test.describe('Taper dans la Recherche de l’app installée', () => {
                                 .join(' ; ')}`
                         );
                     }
-                announce(`App frein ${frein}`, lignes.join('\n'), 2);
+                announce(`Entendus frein ${frein}`, lignes.join('\n'), 2);
             }
             announce(
                 'Mots',
@@ -370,7 +376,9 @@ test.describe('Taper dans la Recherche de l’app installée', () => {
                 2
             );
         } finally {
-            for (const [la, texte] of anciens) writeFileSync(la, texte);
+            for (const [la, texte] of anciens)
+                if (texte === null) rmSync(la, { force: true });
+                else writeFileSync(la, texte);
             announce('Ratés', rates.join('\n') || 'aucun', 2);
             announce(
                 'Machine',

@@ -1,32 +1,18 @@
 {
- "source": "52ef925865fe397e2c7a386d2248dd895ef11f23",
+ "source": "fcfd0a054d965998cc0e9aad36fa59ba0b73ae91",
  "lots": [
   "commit",
   "telephone-passages.test.cjs",
-  "ensemble.json"
+  "e2e.json"
  ],
  "base": "09d4b52bf74bd11f8e24ba276049fb468b0212f1",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f7-tel-taper.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f7-tel-entendus.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f7-tel-affiches.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [],
-   "machine": 2
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f7-tel-app.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [],
-   "machine": 3
   }
  ],
  "fausses": [],
