@@ -404,17 +404,14 @@ export interface IXtreamDataSource {
      * Search content within a playlist. `nearly`: when nothing holds the
      * term as typed, the titles nearest to it, each marked `nearMatch` (idea
      * 115). Only the search page asks for it: a title « Me prévenir » waits
-     * for has not arrived because another one looks like it. `signal`: another
-     * term is asked, a search of the lists in memory stops there and rejects;
-     * the PC's database drops none.
+     * for has not arrived because another one looks like it.
      */
     searchContent(
         playlistId: string,
         searchTerm: string,
         types: string[],
         excludeHidden?: boolean,
-        nearly?: boolean,
-        signal?: AbortSignal
+        nearly?: boolean
     ): Promise<XtreamContentItem[]>;
 
     /**

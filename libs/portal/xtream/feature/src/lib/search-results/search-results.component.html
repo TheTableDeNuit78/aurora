@@ -180,10 +180,7 @@
                                             aria-hidden="true"
                                         >
                                             <mat-icon svgIcon="live_tv" />
-                                            @if (
-                                                item.poster_url &&
-                                                picturedTitles().has(item.id)
-                                            ) {
+                                            @if (item.poster_url) {
                                                 <img
                                                     [src]="item.poster_url"
                                                     alt=""
@@ -208,9 +205,6 @@
                                 <app-content-card
                                     [allowPostersOnly]="false"
                                     [posterUrl]="item.poster_url ?? undefined"
-                                    [pictureHeld]="
-                                        !picturedTitles().has(item.id)
-                                    "
                                     [title]="item.title"
                                     [type]="item.type"
                                     [playlistId]="cardAccount(item)"
@@ -233,7 +227,6 @@
                     <app-content-card
                         [allowPostersOnly]="false"
                         [posterUrl]="item.poster_url ?? undefined"
-                        [pictureHeld]="!picturedTitles().has(item.id)"
                         [title]="item.title"
                         [type]="item.type"
                         [playlistId]="cardAccount(item)"

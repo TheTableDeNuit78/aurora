@@ -37,8 +37,6 @@ describe('WorkspaceShellSearchSyncService', () => {
         supportsDownloads: true,
         supportsXtreamSqliteDataSource: true,
     };
-    /** The Recherche draws each answer in time (`withSearch`). */
-    let follows: boolean;
     let trigger: 'imperative' | 'popstate';
     let navigationInfo: unknown;
     const currentNavigation = signal<{ extras: NavigationExtras } | null>(null);
@@ -86,7 +84,7 @@ describe('WorkspaceShellSearchSyncService', () => {
 
     beforeEach(() => {
         jest.useFakeTimers();
-        follows = true;
+        runtime.supportsXtreamSqliteDataSource = true;
         xtreamCategoryId.set(null);
         stalkerCategoryId.set(null);
         events = new Subject<NavigationStart | NavigationEnd>();
@@ -158,7 +156,6 @@ describe('WorkspaceShellSearchSyncService', () => {
                     provide: XtreamStore,
                     useValue: {
                         setSearchTerm: jest.fn(),
-                        followsTyping: () => follows,
                         setCategorySearchTerm: jest.fn(),
                         selectedCategoryId: xtreamCategoryId,
                         setSelectedCategory: jest.fn((id: number | null) =>
@@ -346,8 +343,7 @@ describe('WorkspaceShellSearchSyncService', () => {
 
     // 3R-FILTRE-LISTE-ATTEND-FIN-DE-FRAPPE-F4: the filter of a list acted
     // 300 ms after the last letter only. 5-RECHERCHE-FILTRES-F3: so did the
-    // account's Recherche, on the PC; then on the phone, whose lists are in
-    // memory (5-TEL-TAPER-RECHERCHE-ATTENTE-F5).
+    // account's Recherche, on the PC too.
     it.each(['vod', 'series', 'live', 'search'])(
         'follows each letter in the %s of an Xtream account, the URL once the typing pauses',
         (section) => {
@@ -380,8 +376,8 @@ describe('WorkspaceShellSearchSyncService', () => {
         }
     );
 
-    it('waits for the typing to pause in the Recherche of a phone too slow to draw each answer', () => {
-        follows = false;
+    it('waits for the typing to pause in the Recherche off the PC, which asks a server', () => {
+        runtime.supportsXtreamSqliteDataSource = false;
         navigateTo('/workspace/xtreams/pl-1/search');
         TestBed.flushEffects();
         const setTerm = TestBed.inject(XtreamStore).setSearchTerm as jest.Mock;

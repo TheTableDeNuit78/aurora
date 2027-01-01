@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, NavigationStart, Router } from '@angular/router';
 import { StalkerStore } from '@iptvnator/portal/stalker/data-access';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { parseWorkspaceShellRoute } from '@iptvnator/workspace/shell/util';
 import { SettingsRevealService } from '@iptvnator/workspace/shell/util/settings-reveal';
 import {
@@ -26,6 +27,7 @@ export class WorkspaceShellSearchSyncService {
     private readonly stalkerStore = inject(StalkerStore);
     private readonly destroyRef = inject(DestroyRef);
     private readonly routeState = inject(WorkspaceShellRouteStateService);
+    private readonly runtime = inject(RuntimeCapabilitiesService);
 
     private readonly searchDebounceTimeoutId = signal<ReturnType<
         typeof setTimeout
@@ -127,11 +129,9 @@ export class WorkspaceShellSearchSyncService {
     /**
      * Each letter typed. Films, Séries and Direct of an Xtream account search
      * a list already in memory (3R-FILTRE-LISTE-ATTEND-FIN-DE-FRAPPE-F4), and
-     * its Recherche, the app's own database on the PC
-     * (5-RECHERCHE-FILTRES-F3), the lists in memory on a phone or the web as
-     * long as it draws each answer in time
-     * (5-TEL-TAPER-RECHERCHE-ATTENTE-F5): they follow every letter at once,
-     * and only the URL waits for the typing to pause. Direct's page, Favourites,
+     * its Recherche, on the PC, the app's own database
+     * (5-RECHERCHE-FILTRES-F3): they follow every letter at once, and only
+     * the URL waits for the typing to pause. Direct's page, Favourites,
      * History, Downloads and Accounts read what is typed
      * (`injectListSearchTerm`); the other screens ask a server or read the
      * URL.
@@ -187,7 +187,8 @@ export class WorkspaceShellSearchSyncService {
             section === 'vod' ||
             section === 'series' ||
             section === 'live' ||
-            (section === 'search' && this.xtreamStore.followsTyping())
+            (section === 'search' &&
+                this.runtime.supportsXtreamSqliteDataSource)
         );
     }
 

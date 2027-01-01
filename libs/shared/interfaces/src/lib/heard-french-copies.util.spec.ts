@@ -2,7 +2,6 @@ import type { HeardFrenchEntry } from './french-audio.util';
 import { parseHeardFrenchCopies } from './heard-french-copies-kept.util';
 import {
     heardFrenchCopies,
-    heardFrenchCopiesSteps,
     type HeardFrenchCopyRow,
 } from './heard-french-copies.util';
 import type { FrenchAudioVerdict } from './sheet-audio.util';
@@ -205,31 +204,6 @@ describe('heardFrenchCopies', () => {
             );
             expect(heardFrenchCopies(rows, all)).toEqual({});
         });
-    });
-
-    // The phone's search lets a touch go in between, and the next letter stop it.
-    it('reads a few rows at a step, for the same copies', () => {
-        const rows = [
-            row(1, 'NL - Heat (1995)', NL),
-            ...Array.from({ length: 998 }, (_, at) =>
-                row(at + 2, `FR - Film ${at}`)
-            ),
-            row(1000, 'FR - Heat (1995)'),
-        ];
-        const his = { 'movie:1': heard('NL - Heat (1995)') };
-        const steps = heardFrenchCopiesSteps(rows, his);
-        let taken = 0;
-        let step = steps.next();
-        for (; !step.done; step = steps.next()) taken += 1;
-        // Every row twice: those heard, then their copies.
-        expect(taken).toBe(10);
-        expect(step.value).toEqual({
-            'movie:1': {
-                n: 'NL - Heat (1995)',
-                c: [[1000, 'FR - Heat (1995)']],
-            },
-        });
-        expect(heardFrenchCopies(rows, his)).toEqual(step.value);
     });
 
     it('never takes a title for its own copy, moved to a French category since', () => {

@@ -1,121 +1,40 @@
 {
- "source": "23c052a0c182b2965198e7e1d4217f8f93b51208",
+ "source": "52ef925865fe397e2c7a386d2248dd895ef11f23",
  "lots": [
   "commit",
-  "heard-french-copies.util.spec.ts",
-  "pwa-kept-title-match.spec.ts",
-  "pwa-title-search.spec.ts",
-  "provider-catalog-kept.spec.ts",
-  "pwa-pc-recent.spec.ts",
-  "pc-catalog-language.spec.ts",
-  "pwa-xtream-data-source.spec.ts",
-  "pwa-xtream-catalog-cache.spec.ts",
-  "with-selection-french-only.store.spec.ts",
-  "french-audio-candidates.operations.spec.ts",
-  "xtream-content-operation-steps.french-rank.spec.ts",
-  "fausses.cjs"
+  "telephone-passages.test.cjs",
+  "ensemble.json"
  ],
  "base": "09d4b52bf74bd11f8e24ba276049fb468b0212f1",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/f7-tel-taper.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f7-tel-affiches.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [],
+   "machine": 2
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f7-tel-app.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [],
+   "machine": 3
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/database/operations/french-audio-candidates.operations.spec.ts",
-   "apps/electron-backend/src/app/database/operations/xtream-content-operation-steps.french-rank.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pc-catalog-language.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-kept.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-catalog-cache.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-french-only.store.spec.ts",
-   "libs/shared/interfaces/src/lib/heard-french-copies.util.spec.ts"
+   "tools/aurora-speed/telephone-passages.test.cjs"
   ],
-  "fausses": [
-   {
-    "id": "taper-francais-seul-1",
-    "specs": [
-     "libs/shared/interfaces/src/lib/heard-french-copies.util.spec.ts"
-    ],
-    "tombe": "reads a few rows at a step, for the same copies",
-    "dit": "les titres entendus se cherchent d’un seul bloc"
-   },
-   {
-    "id": "taper-francais-seul-2",
-    "specs": [
-     "libs/shared/interfaces/src/lib/heard-french-copies.util.spec.ts"
-    ],
-    "tombe": "reads a few rows at a step, for the same copies",
-    "dit": "leurs copies en français se cherchent d’un seul bloc"
-   },
-   {
-    "id": "taper-francais-seul-3",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
-    ],
-    "tombe": "reads each title once, those of the best results, and nothing more when none is a copy",
-    "dit": "la langue des titres trouvés se lit d’un seul bloc"
-   },
-   {
-    "id": "taper-francais-seul-4",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
-    ],
-    "tombe": "reads each title once, those of the best results, and nothing more when none is a copy",
-    "dit": "la recherche ne dit pas son tour à la règle"
-   },
-   {
-    "id": "taper-francais-seul-5",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
-    ],
-    "tombe": "reads each title once, those of the best results, and nothing more when none is a copy",
-    "dit": "les pas ne rendent jamais la main"
-   },
-   {
-    "id": "taper-francais-seul-6",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
-    ],
-    "tombe": "reads each title once, those of the best results, and nothing more when none is a copy",
-    "dit": "un titre entendu en français n’est plus reconnu"
-   }
-  ],
-  "formes": [
-   "libs/portal/shared/ui/src/lib/components/content-card/content-card.component.html",
-   "libs/portal/shared/ui/src/lib/components/content-card/content-card.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/content-card/content-card.component.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/french-only-rows.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-language.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-category-choices.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-heard-rows.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/provider-kept-view.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-near-titles.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-one-per-film.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/xtream-data-source.interface.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-drawn-results.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-held-answer.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-people.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.html",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts",
-   "libs/shared/interfaces/src/index.ts",
-   "libs/shared/interfaces/src/lib/heard-french-copies.util.spec.ts",
-   "libs/shared/interfaces/src/lib/heard-french-copies.util.ts",
-   "libs/shared/interfaces/src/lib/search-one-per-film.util.ts",
-   "libs/shared/interfaces/src/lib/steps.util.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.ts"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }

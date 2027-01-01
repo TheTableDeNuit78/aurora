@@ -11,7 +11,6 @@ import {
 } from './french-audio.util';
 import type { HeardFrenchCopies } from './heard-french-copies-kept.util';
 import { isFrenchAudioLanguage } from './sheet-audio.util';
-import { allSteps, ROWS_A_STEP, type Steps } from './steps.util';
 import { releaseTagYear } from './title-normalization.util';
 
 /**
@@ -134,23 +133,14 @@ function heardTwins(
  * other titles heard that go before it (`heardTwins`).
  */
 export function heardFrenchCopies(
-    ...asked: Parameters<typeof heardFrenchCopiesSteps>
-): Record<string, HeardFrenchCopies> {
-    return allSteps(heardFrenchCopiesSteps(...asked));
-}
-
-/** `heardFrenchCopies`, a few rows at a step. */
-export function* heardFrenchCopiesSteps(
     rows: readonly HeardFrenchCopyRow[],
     heard: Readonly<Record<string, HeardFrenchEntry>>,
     tmdbIdOf: TmdbIdOfTitle = () => undefined
-): Steps<Record<string, HeardFrenchCopies>> {
-    let read = 0;
+): Record<string, HeardFrenchCopies> {
     const wanted = new Map<string, HeardTitle[]>();
     /** Each heard title's name, and its copies by their xtream id. */
     const found = new Map<string, { n: string; c: Map<number, string> }>();
     for (const row of rows) {
-        if (++read % ROWS_A_STEP === 0) yield;
         if (row.type !== 'movie' && row.type !== 'series') continue;
         const key = heardFrenchKey(row.type, row.xtreamId);
         const entry = heard[key];
@@ -193,7 +183,6 @@ export function* heardFrenchCopiesSteps(
         return known;
     };
     for (const row of rows) {
-        if (++read % ROWS_A_STEP === 0) yield;
         if (row.type !== 'movie' && row.type !== 'series') continue;
         const category = categoryOf(row.categoryName);
         if (!category.shown || !filedAsFrench(row.title, category.french))

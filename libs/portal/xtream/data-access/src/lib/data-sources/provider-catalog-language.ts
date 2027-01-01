@@ -1,9 +1,5 @@
 import { noteHeardFrenchTitles } from '@iptvnator/services';
-import {
-    allSteps,
-    type Steps,
-    type XtreamCategory,
-} from '@iptvnator/shared/interfaces';
+import type { XtreamCategory } from '@iptvnator/shared/interfaces';
 import {
     markShownByHand,
     type LanguageCategory,
@@ -14,7 +10,7 @@ import { isPcCatalogRow } from './pc-catalog-rows';
 import {
     followCategoryChoices,
     listedCategories,
-    listedRowsSteps,
+    listedRows,
     providerCategoryChoices,
 } from './provider-category-choices';
 import { alsoInFrenchCategory } from './provider-heard-rows';
@@ -95,31 +91,10 @@ export function providerRowsUnderBox<T extends LanguageRow>(
     categories: readonly LanguageCategory[],
     hiddenToo = false
 ): T[] {
-    return allSteps(
-        providerRowsUnderBoxSteps(
-            owner,
-            playlistId,
-            type,
-            rows,
-            categories,
-            hiddenToo
-        )
-    );
-}
-
-/** `providerRowsUnderBox`, a few rows at a step. */
-export function* providerRowsUnderBoxSteps<T extends LanguageRow>(
-    owner: PcCatalogOwner,
-    playlistId: string,
-    type: string,
-    rows: T[],
-    categories: readonly LanguageCategory[],
-    hiddenToo = false
-): Steps<T[]> {
     if (fromPc(rows)) return rows;
     const choices = providerCategoryChoices(playlistId, type);
     const french = frenchOnly(owner, playlistId);
-    const listed = yield* listedRowsSteps(
+    const listed = listedRows(
         rows,
         categories,
         french,

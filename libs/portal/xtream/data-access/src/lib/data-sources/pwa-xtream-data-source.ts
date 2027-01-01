@@ -10,7 +10,6 @@ import {
     type AccountTakeoverChoice,
     type AccountTakeoverPreview,
     type VodSourceCandidateRow,
-    allSteps,
     AURORA_CATALOG_PATH,
     type AuroraCatalogType,
     type AuroraRecentLists,
@@ -62,7 +61,6 @@ import {
 } from './xtream-data-source.interface';
 
 import type { PreparedLists } from './provider-catalog-now';
-import type { SearchTurn } from './pwa-title-search';
 import {
     CollectionKey,
     type CollectionIdentity,
@@ -510,18 +508,17 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         );
     }
 
-    /** As `categoriesUnderBox`, the titles of a type; `turn`: a search's. */
+    /** As `categoriesUnderBox`, the titles of a type. */
     private contentUnderBox<T extends XtreamCachedContentItem>(
         playlistId: string,
         type: string,
         rows: T[],
-        hiddenToo?: boolean,
-        turn?: SearchTurn
+        hiddenToo?: boolean
     ): Promise<T[]> {
         const categoryType = type === 'movie' ? 'vod' : type;
         return import('./provider-catalog-language').then(
-            (language) => {
-                const steps = language.providerRowsUnderBoxSteps(
+            (language) =>
+                language.providerRowsUnderBox(
                     this,
                     playlistId,
                     type,
@@ -530,9 +527,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
                         `${playlistId}-${categoryType}-categories`
                     ) ?? [],
                     hiddenToo
-                );
-                return turn ? turn.run(steps) : allSteps(steps);
-            },
+                ),
             () => rows
         );
     }
@@ -776,19 +771,16 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         searchTerm: string,
         types: string[],
         excludeHidden?: boolean,
-        nearly?: boolean,
-        signal?: AbortSignal
+        nearly?: boolean
     ): Promise<XtreamContentItem[]> {
-        const { rankTwoLetters, searchTitles, SearchTurn } =
+        const { rankTwoLetters, searchTitles } =
             await import('./pwa-title-search');
-        const turn = new SearchTurn(signal);
-        await turn.start();
         let found: XtreamCachedContentItem[] = [];
+        // One list, then the next: the screen is drawn in between.
         for (const type of types) {
             const held = await searchTitles(
                 this.contentCache.get(`${playlistId}-${type}-content`) ?? [],
-                searchTerm,
-                turn
+                searchTerm
             );
             // The list is kept whole: the box applies to what it holds (3.38).
             found = found.concat(
@@ -796,16 +788,13 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
                     playlistId,
                     type,
                     held,
-                    !excludeHidden,
-                    turn
+                    !excludeHidden
                 )
             );
         }
-        if (turn.isOver()) await turn.next();
         found = await this.onePerFilm(
             playlistId,
-            await rankTwoLetters(found, searchTerm, turn),
-            turn,
+            rankTwoLetters(found, searchTerm),
             excludeHidden
         );
         if (found.length > 0 || !nearly) {
@@ -823,17 +812,14 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
                         playlistId,
                         type,
                         rows,
-                        !excludeHidden,
-                        turn
+                        !excludeHidden
                     ),
             })),
-            searchTerm,
-            turn
+            searchTerm
         );
         return (await this.onePerFilm(
             playlistId,
             near,
-            turn,
             excludeHidden
         )) as XtreamContentItem[];
     }
@@ -845,7 +831,6 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
     private async onePerFilm(
         playlistId: string,
         rows: XtreamCachedContentItem[],
-        turn: SearchTurn,
         excludeHidden = false
     ): Promise<XtreamCachedContentItem[]> {
         if (!phoneApp()) return rows;
@@ -855,12 +840,9 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
                 this,
                 playlistId,
                 rows,
-                excludeHidden,
-                turn
+                excludeHidden
             );
         } catch (error) {
-            // Stopped by the next letter: no answer at all.
-            turn.signal?.throwIfAborted();
             this.logger.warn('The copies found stay apart', { error });
             return rows;
         }

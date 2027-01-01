@@ -9,7 +9,6 @@ import {
 import { PlaylistsService, SettingsStore } from '@iptvnator/services';
 import { keepPhoneCategories } from '@iptvnator/services/xtream-phone-categories';
 import {
-    HEARD_FRENCH_PREFIX,
     titlesToldApartByCountry,
     type AuroraCatalog,
 } from '@iptvnator/shared/interfaces';
@@ -1003,93 +1002,6 @@ describe('findFilmSources, in the phone app', () => {
             await search('film');
             expect(read).toBe(FILMS_COMPARED);
             expect(opened).not.toHaveBeenCalled();
-
-            // The next letter stops it at its next turn, while it reads the
-            // titles, then the whole answer: never taken for a rule that
-            // failed, every copy left in.
-            let clock = 0;
-            const now = jest
-                .spyOn(performance, 'now')
-                .mockImplementation(() => (clock += 5));
-            for (const key of ['title', 'xtream_id']) {
-                const letter = new AbortController();
-                const further = jest.fn(() => 'Film 100');
-                const typed = rows.map(({ name }, at) => ({
-                    type: 'movie',
-                    xtream_id: at + 1,
-                    category_id: '201',
-                    name,
-                    title: name,
-                }));
-                Object.defineProperty(typed[100], 'title', { get: further });
-                Object.defineProperty(typed[30], key, {
-                    get: () => {
-                        letter.abort();
-                        return 'Film 30';
-                    },
-                });
-                source.contentCache.set('pl-1-movie-content', typed);
-                await expect(
-                    source.searchContent(
-                        'pl-1',
-                        'film',
-                        ['movie'],
-                        false,
-                        false,
-                        letter.signal
-                    )
-                ).rejects.toMatchObject({ name: 'AbortError' });
-                expect(further).toHaveBeenCalledTimes(key === 'title' ? 0 : 1);
-            }
-
-            // Nor « Show French content only », which reads each title found,
-            // and a French copy of those his PCs heard in French.
-            frenchOnly.set(true);
-            localStorage.setItem(
-                `${HEARD_FRENCH_PREFIX}pl-1`,
-                JSON.stringify({
-                    'movie:10': {
-                        f: true,
-                        v: 'french',
-                        n: 'EN - Film 9',
-                        t: 1,
-                    },
-                })
-            );
-            const foreign = rows.map(({ name }, at) => ({
-                type: 'movie',
-                xtream_id: at + 1,
-                category_id: '201',
-                name,
-                title: at === 9 || at === 11 ? `EN - ${name}` : name,
-            }));
-            source.contentCache.set('pl-1-movie-content', foreign);
-            const letter = new AbortController();
-            const further = jest.fn(() => 'Film 500');
-            const typed = foreign.map((row) => ({ ...row }));
-            Object.defineProperty(typed[500], 'title', { get: further });
-            Object.defineProperty(typed[30], 'title', {
-                get: () => {
-                    letter.abort();
-                    return 'Film 30';
-                },
-            });
-            const shown = await search('film');
-            expect(shown).toContain(10);
-            expect(shown).not.toContain(12);
-            source.contentCache.set('pl-1-movie-content', typed);
-            await expect(
-                source.searchContent(
-                    'pl-1',
-                    'film',
-                    ['movie'],
-                    false,
-                    false,
-                    letter.signal
-                )
-            ).rejects.toMatchObject({ name: 'AbortError' });
-            expect(further).not.toHaveBeenCalled();
-            now.mockRestore();
         });
     });
 });
