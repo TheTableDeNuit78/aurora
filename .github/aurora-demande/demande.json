@@ -1,94 +1,28 @@
 {
- "source": "322743de15311f0a7f8ee5d6a0c6a5ff7a3fa2ef",
+ "source": "08b696d85b98e343aa8e79aee1a008db8f41e344",
  "lots": [
   "commit",
   "throughput-sparkline.spec.ts",
-  "download-throughput-panel.component.spec.ts",
-  "download-speed-test.component.spec.ts",
-  "downloads.component.spec.ts",
-  "courbe-avant.json",
-  "avant.json",
-  "e2e-courbe.json"
+  "e2e-limite.json"
  ],
- "base": "d27b0585716127a7a7dbcf788d734ffb5a59ff5e",
+ "base": "322743de15311f0a7f8ee5d6a0c6a5ff7a3fa2ef",
  "copie": null,
  "verts": [
   {
    "e2e": "apps/web-e2e/src/downloads-availability.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "machine": 1,
-   "captures": "apres",
-   "images": [
-    "tel-telechargements-debit-apres.png",
-    "tel-telechargements-en-cours-apres.png"
-   ]
+   "machine": 1
   }
  ],
- "fausses": [
-  {
-   "id": "carte-avant",
-   "e2e": "apps/web-e2e/src/downloads-availability.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 2,
-   "captures": "avant",
-   "images": [
-    "tel-telechargements-debit-avant.png"
-   ],
-   "patch": "carte-avant.patch",
-   "nom": "la carte du débit garde ses trois colonnes au téléphone : la courbe n’a plus de place",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/downloads-availability.e2e.ts",
-    "de": 339,
-    "a": 344
-   }
-  },
-  {
-   "id": "avis-avant",
-   "e2e": "apps/web-e2e/src/downloads-availability.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 3,
-   "patch": "avis-avant.patch",
-   "nom": "l’avis du débit ne garde pas sa place : la file bouge quand il s’en va",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/downloads-availability.e2e.ts",
-    "de": 351,
-    "a": 355
-   }
-  }
- ],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/throughput/download-speed-test.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/throughput/download-throughput-panel.component.spec.ts",
    "libs/portal/downloads/feature/src/lib/throughput/throughput-sparkline.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "courbe-plate-avant",
-    "specs": [
-     "libs/portal/downloads/feature/src/lib/throughput/throughput-sparkline.spec.ts"
-    ],
-    "tombe": "lays the line’s colours on its points: flat, its own box has no height and nothing was painted",
-    "dit": "les couleurs calées sur la boîte de la ligne : plate, le navigateur ne peint rien"
-   },
-   {
-    "id": "avis-debit-avant",
-    "specs": [
-     "libs/portal/downloads/feature/src/lib/throughput/download-throughput-panel.component.spec.ts"
-    ],
-    "tombe": "tells a rate under half the record, once the transfer settled",
-    "dit": "l'ancien gabarit : la ligne de l'avis s'en va quand le débit remonte, et la liste saute"
-   }
-  ],
+  "fausses": [],
   "formes": [
-   "apps/web-e2e/src/downloads-availability.e2e.ts",
-   "libs/portal/downloads/feature/src/lib/throughput/throughput-sparkline.component.html",
-   "libs/portal/downloads/feature/src/lib/throughput/throughput-sparkline.spec.ts",
-   "libs/portal/downloads/feature/src/lib/throughput/throughput-sparkline.ts"
+   "apps/web-e2e/src/downloads-availability.e2e.ts"
   ]
  }
 }
