@@ -8,6 +8,35 @@
  */
 import { foldSearchLetters } from './search-text-fold.util';
 
+const BEYOND_ASCII_REGEXP = /[^ -~]/;
+const EACH_BEYOND_ASCII_REGEXP = /[^ -~]/gu;
+
+/** The letters beyond ASCII met so far: a few hundred in a catalog. */
+const foldedLetters = new Map<string, string>();
+
+function foldLetter(letter: string): string {
+    let folded = foldedLetters.get(letter);
+    if (folded === undefined) {
+        folded = foldSearchLetters(
+            letter
+                .normalize('NFKD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase()
+        );
+        foldedLetters.set(letter, folded);
+    }
+    return folded;
+}
+
+/** Lower case, each letter beyond ASCII as it is typed; the signs stay. */
+export function foldTitleLetters(value: string): string {
+    return (
+        BEYOND_ASCII_REGEXP.test(value)
+            ? value.replace(EACH_BEYOND_ASCII_REGEXP, foldLetter)
+            : value
+    ).toLowerCase();
+}
+
 // Search case folding is deliberately locale-invariant (toLowerCase, not
 // toLocaleLowerCase). Under a Turkish or Azeri locale toLocaleLowerCase maps
 // ASCII "I" to the dotless "ı" and folds the dotted "İ" its own way, so the
@@ -20,18 +49,19 @@ import { foldSearchLetters } from './search-text-fold.util';
 // « Białystok » → "bialystok", the Greek final « ς » → "σ"), as the index
 // reads its titles — the ranking (`scoreSearchTextMatch`) dropped every title
 // the index found through them. The same fold on both sides keeps each match.
+//
+// 5-TEL-1RE-RECHERCHE-PLIE-TOUS-LES-NOMS-F7 (window 7, 1 Jan 2027): the phone
+// folds its whole catalog for its first search. A letter beyond ASCII is
+// worked out once, then looked up; each title reads as the text folded whole
+// did, letter by letter (`search-text-fold.util.spec.ts`).
 export function normalizeSearchMatchText(value: unknown): string {
-    return typeof value === 'string'
-        ? foldSearchLetters(
-              value
-                  .normalize('NFKD')
-                  .replace(/[\u0300-\u036f]/g, '')
-                  .toLowerCase()
-          )
-              .replace(/[^\p{L}\p{N}]+/gu, ' ')
-              .trim()
-              .replace(/\s+/g, ' ')
-        : '';
+    if (typeof value !== 'string') return '';
+    const folded = foldTitleLetters(value);
+    return (
+        BEYOND_ASCII_REGEXP.test(folded)
+            ? folded.replace(/[^\p{L}\p{N}]+/gu, ' ')
+            : folded.replace(/[^a-z0-9]+/g, ' ')
+    ).trim();
 }
 
 /**

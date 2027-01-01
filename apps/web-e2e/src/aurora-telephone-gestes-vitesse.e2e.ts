@@ -10,7 +10,7 @@ import {
     addStalkerPortal,
     interceptStalkerRequests,
 } from './stalker-portal.fixture';
-import { importFini } from './telephone-import.fixture';
+import { filmsGardes, importFini } from './telephone-import.fixture';
 import {
     addXtreamPortal,
     interceptXtreamRequests,
@@ -272,8 +272,11 @@ const phrase = (e: unknown) =>
         .split('\n')[0]
         .slice(0, 200);
 
-/** Le faux fournisseur rendu comme le sien : autant de catégories, les titres répartis dedans, un résumé long. Après interceptXtreamRequests. */
-async function commeSonCompte(page: Page): Promise<void> {
+/**
+ * Le faux fournisseur rendu comme le sien : autant de catégories, les titres répartis dedans, un résumé long. Après interceptXtreamRequests.
+ * `fois` : chaque titre autant de fois, sous un autre numéro et un autre nom.
+ */
+async function commeSonCompte(page: Page, fois = 1): Promise<void> {
     await page.route('**/localhost:3000/xtream**', async (route) => {
         const demande = new URL(route.request().url());
         const action = demande.searchParams.get('action') ?? '';
@@ -306,7 +309,19 @@ async function commeSonCompte(page: Page): Promise<void> {
             }));
         } else {
             const voulue = demande.searchParams.get('category_id');
-            corps.payload = (corps.payload as Array<Record<string, unknown>>)
+            const titres = corps.payload as Array<Record<string, unknown>>;
+            const numero = sorte === 'series' ? 'series_id' : 'stream_id';
+            const tous = Array.from({ length: fois }, (_, tour) =>
+                tour
+                    ? titres.map((titre) => ({
+                          ...titre,
+                          [numero]: Number(titre[numero]) + tour * 10_000_000,
+                          name: `${titre['name']} ${tour + 1}`,
+                      }))
+                    : titres
+            );
+            corps.payload = ([] as typeof titres)
+                .concat(...tous)
                 .map((titre, i) => ({
                     ...titre,
                     category_id: String(premier + (i % combien)),
@@ -410,29 +425,32 @@ async function vitesse(page: Page): Promise<number> {
     });
 }
 
-/** Le processeur ralenti à partir d'ici : l'import et l'arrivée, avant, vont à pleine vitesse. Rend la vitesse d'avant, pour freinTient. */
-async function ralentir(page: Page, fois = FREIN): Promise<number> {
-    const avant = await vitesse(page);
+/** Le processeur ralenti à partir d'ici : l'import et l'arrivée, avant, vont à pleine vitesse. */
+async function ralentir(page: Page, fois = FREIN): Promise<void> {
     await (
         await liaison(page)
     ).send('Emulation.setCPUThrottlingRate', { rate: fois });
     await pause(1500);
-    return avant;
 }
 
-/** En fin d'essai : le processeur est-il encore ralenti ? Sinon, des gestes ont été mesurés à pleine vitesse : le passage est à jeter. */
+/**
+ * En fin d'essai : le processeur est-il encore ralenti ? Sinon, des gestes ont été mesurés à pleine vitesse : le passage est à jeter.
+ * La boucle sans le frein se prend ici, juste après l'autre, dans le même état de la machine ; prise à l'arrivée de la page, elle
+ * comparait deux moments éloignés de plusieurs minutes (5-MESURE-TEL-FREIN-PERDU-F6).
+ */
 async function freinTient(
     page: Page,
-    avant: number,
     c: ReturnType<typeof carnet>,
     essai: string
 ): Promise<void> {
     const boucle = await vitesse(page);
-    const rapport = Math.round((boucle / avant) * 10) / 10;
+    await ralentir(page, 1);
+    const libre = await vitesse(page);
+    const rapport = Math.round((boucle / libre) * 10) / 10;
     // La boucle ralentie, en ms : aucun code de l'app dedans, le témoin du juge (telephone-passages.cjs).
     const r: Resultat = { rapport, boucle: Math.round(boucle) };
     if (rapport < FREIN * 0.6)
-        r.erreur = `le processeur n’est plus ralenti (${rapport} fois au lieu de ${FREIN})`;
+        r.erreur = `le processeur n’est plus ralenti (${rapport} fois au lieu de ${FREIN} : ${Math.round(boucle)} ms freiné, ${Math.round(libre)} ms libre)`;
     await c.noter(page, `frein-${essai}`, null, 1, r);
 }
 
@@ -466,6 +484,29 @@ async function unGeste(page: Page, e: Geste): Promise<Resultat> {
         }
         return r;
     }, e) as Promise<Resultat>;
+}
+
+/** La loupe touchée, un titre collé dès que son champ est là : jusqu'au premier groupe de résultats, compté. */
+async function collerAussitot(page: Page, titre: string): Promise<Resultat> {
+    return page.evaluate(async (titre) => {
+        const debut = performance.now();
+        document.querySelector<HTMLElement>('.app-rail .search-loupe')?.click();
+        let colle = false;
+        while (performance.now() - debut < 60_000) {
+            const champ = document.querySelector<HTMLInputElement>(
+                '#workspace-shell-search-input'
+            );
+            if (!colle && champ?.getClientRects().length) {
+                champ.value = titre;
+                champ.dispatchEvent(new Event('input', { bubbles: true }));
+                colle = true;
+            }
+            if (document.querySelector('[data-test-id="search-phone-count"]'))
+                return { contenu: Math.round(performance.now() - debut) };
+            await new Promise((dessinee) => requestAnimationFrame(dessinee));
+        }
+        return { erreur: colle ? 'rien de trouvé' : 'le champ n’est pas venu' };
+    }, titre);
 }
 
 /**
@@ -700,7 +741,7 @@ for (let n = 1; n <= PASSAGES; n++) {
                 `(${CATEGORIES.vod})`
             );
             await importFini(page);
-            const avant = await ralentir(page);
+            await ralentir(page);
 
             // Le doigt, une fois : ce que element.click() saute.
             await page.evaluate(`(${DANS_LA_PAGE.guetDuDoigt})()`);
@@ -720,7 +761,89 @@ for (let n = 1; n <= PASSAGES; n++) {
             await pause(700);
 
             await jouer(page, XTREAM, c);
-            await freinTient(page, avant, c, 'compte');
+            await freinTient(page, c, 'compte');
+            expect(c.rates).toEqual([]);
+        });
+
+        // 5-TEL-PREMIERS-FILMS-2-A-7-S-F7 : l'app du téléphone, que son petit serveur dit par `AuroraPhone`, garde ses listes et les relit
+        // à sa réouverture. Dix fois les titres du faux compte : ce temps est celui des listes relues, pas de la page.
+        test(`${n} ${mode} : l’app du téléphone rouverte, Films la 1re fois`, async ({
+            page,
+            request,
+        }) => {
+            test.setTimeout(420_000);
+            const c = carnet(n, mode);
+            await media(page);
+            await request.post(
+                `${MOCK_SERVER}/reset?username=${COMPTE.username}&password=${COMPTE.password}`
+            );
+            await page.addInitScript(() => {
+                Object.assign(window, {
+                    AuroraPhone: { tell: () => undefined },
+                });
+            });
+            await page.goto('/');
+            await interceptXtreamRequests(page);
+            await commeSonCompte(page, 10);
+            await addXtreamPortal(page, COMPTE);
+            await importFini(page);
+            for (const liste of ['movie', 'series', 'live'] as const)
+                await expect
+                    .poll(() => filmsGardes(page, liste), { timeout: 60_000 })
+                    .toBe(1);
+            await semerAccueil(page, request);
+            await enFrancais(page);
+            await page.locator(T('bottom-tab-home')).tap();
+            await expect(page.locator('.rails-page')).toBeVisible();
+            const films = (await (
+                await request.get(
+                    `${MOCK_SERVER}/player_api.php?username=${COMPTE.username}&password=${COMPTE.password}&action=get_vod_streams`
+                )
+            ).json()) as Array<{ name: string }>;
+            await ralentir(page);
+            // L'app rouverte sur son Accueil, au repos : rien n'est encore relu.
+            const rouvrir = async () => {
+                await page.goto('/');
+                await expect(page.locator('.rails-page')).toBeVisible({
+                    timeout: 60_000,
+                });
+                await pause(5000);
+            };
+            for (const tour of [1, 2]) {
+                await rouvrir();
+                const geste: Geste = {
+                    geste: 'films-ouvrir-app-rouverte',
+                    ligne: 11,
+                    sur: T('bottom-tab-movies'),
+                    vu: 'app-grid-list mat-card',
+                };
+                await c.noter(
+                    page,
+                    geste.geste,
+                    geste.ligne,
+                    tour,
+                    await unGeste(page, geste).catch((x) => ({
+                        erreur: phrase(x),
+                    }))
+                );
+                // 5-TEL-1RE-RECHERCHE-PLIE-TOUS-LES-NOMS-F7 : la Recherche d'abord, un titre entier collé.
+                await rouvrir();
+                const cherche = {
+                    geste: 'recherche-coller-app-rouverte',
+                    ligne: 11,
+                };
+                await c.noter(
+                    page,
+                    cherche.geste,
+                    cherche.ligne,
+                    tour,
+                    await collerAussitot(
+                        page,
+                        films[films.length - 1].name
+                    ).catch((x) => ({ erreur: phrase(x) }))
+                );
+            }
+            await freinTient(page, c, 'app-rouverte');
             expect(c.rates).toEqual([]);
         });
 
@@ -742,9 +865,9 @@ for (let n = 1; n <= PASSAGES; n++) {
             await expect(
                 page.locator(T('context-drawer-toggle'))
             ).toBeVisible();
-            const avant = await ralentir(page);
+            await ralentir(page);
             await jouer(page, TIROIR, c);
-            await freinTient(page, avant, c, 'tiroir');
+            await freinTient(page, c, 'tiroir');
             expect(c.rates).toEqual([]);
         });
 
@@ -760,7 +883,7 @@ for (let n = 1; n <= PASSAGES; n++) {
             const code = page.locator(T('source-server-token'));
             const bouton = page.locator(T('source-server-connect'));
             await expect(adresse).toBeVisible({ timeout: 30_000 });
-            const avant = await ralentir(page);
+            await ralentir(page);
             const sur = T('source-server-connect');
 
             // Un mauvais code : le PC répond aussitôt, l'app le dit.
@@ -826,7 +949,7 @@ for (let n = 1; n <= PASSAGES; n++) {
                 .then((h) => h.jsonValue() as Promise<Resultat>)
                 .catch((x) => ({ erreur: phrase(x) }) as Resultat);
             await c.noter(page, 'pc-relie', 7, 1, relie);
-            await freinTient(page, avant, c, 'pc');
+            await freinTient(page, c, 'pc');
             expect(c.rates).toEqual([]);
         });
 
@@ -856,9 +979,9 @@ for (let n = 1; n <= PASSAGES; n++) {
             await expect(page.locator(T('history-sync-settings'))).toBeVisible({
                 timeout: 30_000,
             });
-            const avant = await ralentir(page);
+            await ralentir(page);
             await jouer(page, COPIES, c);
-            await freinTient(page, avant, c, 'copies');
+            await freinTient(page, c, 'copies');
             expect(c.rates).toEqual([]);
         });
     }

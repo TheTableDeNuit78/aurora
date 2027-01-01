@@ -88,7 +88,7 @@ public final class PhoneFilm implements Player.Listener {
     private long hiddenAt;
     /** How long a place that was given back is still this film's. */
     private long keptMs;
-    /** Its connection was closed for longer than that. The page asks for the place before « Lecture » opens it again. */
+    /** Its connection was closed for longer than that, or left to another player. The page asks for the place before « Lecture » opens it again. */
     private boolean resting;
     /** The sound nothing here reads, by its name; null: it is heard, or has none. */
     private String unheard;
@@ -225,6 +225,17 @@ public final class PhoneFilm implements Player.Listener {
     public void hide() {
         hidden = true;
         hiddenAt = SystemClock.elapsedRealtime();
+        stop();
+    }
+
+    /** Another player is about to ask for it, and may keep it: as after a long time hidden, « Lecture » opens it again. */
+    public void letGo() {
+        if (player == null || failure != null) return;
+        resting = true;
+        stop();
+    }
+
+    private void stop() {
         if (player == null || failure != null) return;
         player.pause();
         player.stop();

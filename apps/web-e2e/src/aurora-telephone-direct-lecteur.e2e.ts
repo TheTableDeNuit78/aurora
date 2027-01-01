@@ -705,7 +705,7 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
             await expect(vers('after')).toContainText(enCours);
             await expect(telecharger).toBeVisible();
             await pictureForCase(page, 'tel-emission-avant');
-            expect(await boite(rangee)).toEqual(place);
+            await expect.poll(() => boite(rangee)).toEqual(place);
 
             // Un long résumé défile seul : les boutons ne bougent pas non plus.
             const resume = fiche.locator('.epg-dialog__desc');
@@ -726,11 +726,11 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
             expect([await boite(telecharger), await boite(revoir)]).toEqual(
                 places
             );
-            expect(await boite(rangee)).toEqual(place);
+            await expect.poll(() => boite(rangee)).toEqual(place);
             await resume.evaluate((p) => p.scrollBy(0, p.scrollHeight));
-            expect(await resume.evaluate((p) => p.scrollTop)).toBeGreaterThan(
-                0
-            );
+            await expect
+                .poll(() => resume.evaluate((p) => p.scrollTop))
+                .toBeGreaterThan(0);
             await vers('after').tap();
             await expect(titre).toHaveText(avant);
 

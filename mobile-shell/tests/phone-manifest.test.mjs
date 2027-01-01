@@ -135,6 +135,11 @@ test('opens to other apps by its icon and « Partager » alone', () => {
         declared('service', '.ui.NightUpdate'),
         /android:permission="android\.permission\.BIND_JOB_SERVICE"/
     );
+    // A film for one player, by its own address in it: nobody else reads it.
+    assert.match(
+        declared('provider', '.ui.FilmProvider'),
+        /android:exported="false"\s+android:grantUriPermissions="true"/
+    );
     const space = declared('activity-alias', '.ui.ManageSpace');
     assert.match(space, /android:targetActivity="\.ui\.MainActivity"/);
     // In full: the build leaves this one as it is, and Android reads « .ui » under APP_ID.
@@ -321,7 +326,7 @@ test('the local network: the trial app alone may ask for it', () => {
     assert.doesNotMatch(manifest, /ACCESS_LOCAL_NETWORK/);
     const trial = read(`${ANDROID}app/src/trial/AndroidManifest.xml`);
     assert.deepEqual(
-        [...trial.matchAll(/<uses-permission[^>]+"([^"]+)"/g)].map(
+        [...trial.matchAll(/<uses-permission\s+android:name="([^"]+)"/g)].map(
             ([, name]) => name
         ),
         ['android.permission.ACCESS_LOCAL_NETWORK']
@@ -330,8 +335,8 @@ test('the local network: the trial app alone may ask for it', () => {
     assert.deepEqual(
         gradle.match(/^.*src\/trial\/.*$/gm).map((line) => line.trim()),
         [
-            "debug { manifest.srcFile 'src/trial/AndroidManifest.xml' }",
-            "if (trialKey) release { manifest.srcFile 'src/trial/AndroidManifest.xml' }",
+            "debug { manifest.srcFile 'src/trial/AndroidManifest.xml'; java.srcDir 'src/trial/java' }",
+            "if (trialKey) release { manifest.srcFile 'src/trial/AndroidManifest.xml'; java.srcDir 'src/trial/java' }",
         ]
     );
 });
