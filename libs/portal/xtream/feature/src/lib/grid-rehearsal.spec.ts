@@ -7,7 +7,9 @@ import {
 } from '@angular/router';
 import { CatalogShowcaseLayoutService } from '@iptvnator/portal/shared/util';
 import { DataService, SettingsStore } from '@iptvnator/services';
+import { MiniPlayerService } from '@iptvnator/ui/playback';
 import { TranslateModule } from '@ngx-translate/core';
+import Hls from 'hls.js';
 import type { Subject } from 'rxjs';
 import { rehearseGrid } from './grid-rehearsal';
 import { drawGridAhead, drawPlayerAhead } from './load-bar-pages';
@@ -17,7 +19,8 @@ import { rehearsePlayer } from './player-rehearsal';
 // took twice the time of the next ones. It is drawn once at rest instead:
 // nobody may see it, hear it, reach it or wait for it, and nothing of it is
 // left. 5-FICHE-PREMIER-FILM-OUVERT-120MS-F5: so is the player, for the first
-// film, with no film in it.
+// film, with no film in it. 5-TEL-OUVRIR-CHAINE-LENT-F5: and, on a phone, a
+// channel's.
 
 /**
  * The page, without what the tooltips and the screen reader's voice keep on
@@ -438,5 +441,167 @@ describe('The player drawn once before the first film', () => {
         } finally {
             delete phone.AuroraPhone;
         }
+    });
+
+    describe('on a phone, a channel’s player after it', () => {
+        const kept = Object.getOwnPropertyDescriptor(window, 'matchMedia');
+        const html = document.documentElement;
+
+        beforeEach(() => {
+            Object.defineProperty(window, 'matchMedia', {
+                configurable: true,
+                writable: true,
+                value: (media: string) => ({
+                    media,
+                    matches: media.includes('(hover: none)'),
+                    addEventListener: jest.fn(),
+                    removeEventListener: jest.fn(),
+                    addListener: jest.fn(),
+                    removeListener: jest.fn(),
+                }),
+            });
+        });
+
+        afterEach(() => {
+            if (kept) Object.defineProperty(window, 'matchMedia', kept);
+            else Reflect.deleteProperty(window, 'matchMedia');
+        });
+
+        it('draws it as the phone has it, beside the page, tells nobody, and leaves nothing', async () => {
+            const before = page();
+            const beside = Array.from(html.children);
+            const app = TestBed.inject(ApplicationRef);
+            const views = app.viewCount;
+            // The app's own: lent a player nobody asked for, it would write its
+            // step in the page's history and take Android's back.
+            const mini = TestBed.inject(MiniPlayerService);
+            const told = (
+                ['open', 'release', 'holdBack', 'shrink', 'expand'] as const
+            ).map((name) => jest.spyOn(mini, name));
+            // Kept here and checked after: whatever throws in a step is dropped.
+            const steps: {
+                box: HTMLElement | null;
+                parent: HTMLElement | null;
+                phone: boolean;
+                name: boolean;
+                controls: boolean;
+                live: boolean;
+            }[] = [];
+
+            await rehearsePlayer(TestBed.inject(Injector), async () => {
+                const there = box();
+                const big = there?.querySelector('.live-player-phone');
+                steps.push({
+                    box: there,
+                    parent: there?.parentElement ?? null,
+                    phone: !!big,
+                    name: !!big?.textContent?.includes('Aurora'),
+                    controls: !!there?.querySelector('app-player-controls'),
+                    live: !!there?.querySelector(
+                        '.player-controls__live-badge'
+                    ),
+                });
+            });
+
+            // The film's, then the channel's. The rules that look for a big
+            // player look in the page's body: they never see this one.
+            expect(
+                steps.map(({ parent, phone, name, controls, live }) => [
+                    parent,
+                    phone,
+                    name,
+                    controls,
+                    live,
+                ])
+            ).toEqual([
+                [null, false, false, false, false],
+                [document.body, false, false, false, false],
+                [document.body, false, false, true, false],
+                [null, false, false, false, false],
+                [html, false, false, false, false],
+                [html, true, true, true, true],
+            ]);
+            for (const { box } of steps.slice(4)) {
+                expect(box?.hasAttribute('inert')).toBe(true);
+                expect(box?.getAttribute('aria-hidden')).toBe('true');
+                expect(box?.style.visibility).toBe('hidden');
+                expect(box?.style.contain).toBe('strict');
+            }
+            for (const asked of told) expect(asked).not.toHaveBeenCalled();
+            for (const video of videosMade()) {
+                expect(video.getAttribute('src')).toBeNull();
+                expect(video.querySelector('source')).toBeNull();
+            }
+            expect(filmsLoaded).toEqual([]);
+            expect(play).not.toHaveBeenCalled();
+            expect(page()).toEqual(before);
+            expect(Array.from(html.children)).toEqual(beside);
+            expect(app.viewCount).toBe(views);
+        });
+
+        it('builds the channels’ engine once meanwhile, on no page, and asks nothing of it', async () => {
+            const draw = () =>
+                rehearsePlayer(TestBed.inject(Injector), async () => undefined);
+            jest.spyOn(Hls, 'isSupported').mockReturnValue(true);
+            const onThePage: boolean[] = [];
+            jest.spyOn(Hls.prototype, 'attachMedia').mockImplementation(
+                (media) => {
+                    onThePage.push((media as HTMLMediaElement).isConnected);
+                }
+            );
+            const asked = jest.spyOn(Hls.prototype, 'loadSource');
+            const gone = jest.spyOn(Hls.prototype, 'destroy');
+
+            await draw();
+            expect(onThePage).toEqual([false]);
+            expect(asked).not.toHaveBeenCalled();
+            expect(gone).toHaveBeenCalledTimes(1);
+
+            // On a PC, none.
+            window.matchMedia = ((media: string) => ({
+                media,
+                matches: false,
+                addEventListener: jest.fn(),
+                removeEventListener: jest.fn(),
+            })) as unknown as typeof window.matchMedia;
+            await draw();
+            expect(onThePage).toEqual([false]);
+        });
+
+        it.each([
+            [2, 'no second one once he clicked'],
+            [5, 'gone as soon as he clicks'],
+        ])('stops at moment %i: %s', async (last) => {
+            const clicks = TestBed.inject(Router)
+                .events as Subject<RouterEvent>;
+            const there: boolean[] = [];
+            await rehearsePlayer(TestBed.inject(Injector), async () => {
+                there.push(!!box());
+                if (there.length === last) {
+                    clicks.next(new NavigationStart(1, '/workspace'));
+                    there.push(!!box());
+                }
+            });
+
+            expect(there).toHaveLength(last + 1);
+            expect(there.slice(-2)).toEqual([true, false]);
+        });
+
+        it.each([5, 6])(
+            'drops whatever goes wrong at moment %i, its box taken away',
+            async (last) => {
+                const beside = Array.from(html.children);
+                let moments = 0;
+                await expect(
+                    rehearsePlayer(TestBed.inject(Injector), async () => {
+                        moments += 1;
+                        if (moments === last) throw new Error('no idle moment');
+                    })
+                ).resolves.toBeUndefined();
+
+                expect(moments).toBe(last);
+                expect(Array.from(html.children)).toEqual(beside);
+            }
+        );
     });
 });

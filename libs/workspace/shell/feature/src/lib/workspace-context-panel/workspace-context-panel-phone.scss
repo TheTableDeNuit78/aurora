@@ -1,5 +1,4 @@
 @use '../../../../../../ui/styles/app-controls' as controls;
-@use '../../../../../../ui/styles/touch-zone';
 
 // ─── The phone's category page (T-CATEGORIES) ────────────────────────────────
 // Its mock-up (`notes/maquettes-appareils/captures/categories-tel.png`): ‹, the
@@ -9,17 +8,14 @@
 // the PC's sheet and loaded after it: the same weight wins here. The query is
 // the shell's `TOUCH_PHONE_MEDIA` (`libs/workspace/shell/util/src/lib/touch-phone.ts`).
 
-// A round 40px button of the page's head (`.rond`), answering over a
-// fingertip's 48px.
+// A round 40px button of the page's head (`.rond`).
 @mixin round {
-    position: relative;
     box-sizing: border-box;
     width: 40px;
     height: 40px;
     border: 1px solid var(--app-search-border, #24242e);
     border-radius: 50%;
     background: var(--app-widget-bg, #1a1a22);
-    @include touch-zone.zone;
 }
 
 // The chosen row: the iris tint, a 3px bar on its left, a ✓ at its end
@@ -43,30 +39,24 @@
 
 @media (hover: none) and (pointer: coarse) and (max-width: 699px) {
     .context-column--showcase {
-        // Cuts nothing of the fingertip's zone around the head's buttons: the
-        // list scrolls in its own box.
-        overflow: visible;
-
         .context-header {
             padding: 0 0 12px;
         }
 
-        // ‹ title actions / the count / the field. Each place is asked for
-        // from the row: by its class alone, a piece weighs less than the PC's
-        // one cell (`> *`), and the field fell into the 40px column of ‹.
+        // ‹ title actions / the count / the field.
         .context-header__top {
             grid-template-columns: 40px minmax(0, 1fr) auto;
             grid-template-areas:
                 'back title actions'
                 'count count count'
                 'filter filter filter';
-            gap: 0 12px;
+            column-gap: 12px;
 
-            > .context-back {
-                grid-area: back;
+            > * {
+                grid-area: auto;
             }
 
-            > h2 {
+            h2 {
                 grid-area: title;
                 min-width: 0;
                 font-size: 17px;
@@ -74,28 +64,17 @@
                 color: var(--app-heading-color, #eeeef2);
                 overflow-wrap: anywhere;
             }
-
-            > .context-header__actions {
-                grid-area: actions;
-            }
-
-            > .context-count {
-                grid-area: count;
-            }
-
-            > .showcase-filter {
-                grid-area: filter;
-            }
         }
 
         .context-back {
+            grid-area: back;
+            @include round;
             display: inline-flex;
             align-items: center;
             justify-content: center;
             padding: 0;
             color: var(--app-heading-color, #eeeef2);
             cursor: pointer;
-            @include round;
 
             mat-icon {
                 width: 20px;
@@ -111,6 +90,7 @@
         }
 
         .context-header__actions {
+            grid-area: actions;
             margin-right: 0;
             gap: 8px;
         }
@@ -120,16 +100,15 @@
             @include round;
         }
 
-        // Its line is kept while it is still empty: the field stays in place.
         .context-count {
-            min-height: 18px;
+            grid-area: count;
             margin: 12px 0 0;
             font-size: 12px;
-            line-height: 18px;
             color: var(--app-muted-color, #9494a4);
         }
 
         .showcase-filter {
+            grid-area: filter;
             margin: 14px 0 0;
         }
 

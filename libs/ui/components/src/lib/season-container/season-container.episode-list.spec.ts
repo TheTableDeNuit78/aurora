@@ -22,7 +22,12 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { PHONE_UPRIGHT_MEDIA } from './phone-upright';
 import { SeasonContainerComponent } from './season-container.component';
-import { EPISODE_ROW_STEP, SHEET_HEAD_HEIGHT } from './season-first-rows';
+import {
+    EPISODE_ROW_STEP,
+    PHONE_PLOT_ROW_STEP,
+    PHONE_ROW_STEP,
+    SHEET_HEAD_HEIGHT,
+} from './season-first-rows';
 
 // The episode list of the selected season: the "now playing / continue"
 // highlight, the header counter, the episode menu, the season description
@@ -793,7 +798,9 @@ describe('SeasonContainerComponent episode list', () => {
             expect(rows()).toHaveLength(24);
         });
 
-        it('builds the list whole on a phone held upright, whose rows have another height', () => {
+        // The lock of the cause (5-TEL-OUVRIR-FICHE-LENT-F5): the whole
+        // season was built in the image of the touch.
+        it('builds those a phone held upright shows, by its own heights, then the others', () => {
             fixture.destroy();
             window.matchMedia = ((media: string) => ({
                 matches: media === PHONE_UPRIGHT_MEDIA,
@@ -802,7 +809,21 @@ describe('SeasonContainerComponent episode list', () => {
                 removeEventListener: jest.fn(),
             })) as unknown as typeof window.matchMedia;
             fixture = TestBed.createComponent(SeasonContainerComponent);
+            // Two of its rows, the shortest there are, and a bit of a third.
+            roomAt(window.innerHeight - 2 * PHONE_ROW_STEP - 1);
             open();
+            // jsdom's window: 768 px, the phone's head and two rows.
+            expect(rows()).toHaveLength(2);
+            expect(room()).toBe(`${22 * PHONE_PLOT_ROW_STEP}px`);
+
+            frames.splice(0).forEach((frame) => frame(0));
+            expect(rows()).toHaveLength(2 + 3);
+
+            roomAt(window.innerHeight);
+            fixture.detectChanges();
+            drawFirstImage();
+            expect(rows()).toHaveLength(2 + 3 + 12);
+            drawFirstImage();
             expect(rows()).toHaveLength(24);
             expect(room()).toBeUndefined();
         });
@@ -857,6 +878,29 @@ describe('SeasonContainerComponent episode list', () => {
                     row
                 )?.[1];
             expect(Number(still) + 2 * 8 + 1).toBe(EPISODE_ROW_STEP);
+
+            // A phone held upright: its still, its plot, and what parts two rows.
+            const upright = sheet('season-container/episode-item.phone.scss');
+            const phoneStill =
+                /\.episode-item__thumb \{[^}]*?\bheight: (\d+)px/.exec(
+                    upright
+                )?.[1];
+            const gap =
+                /\.episodes-list:not\(\.episodes-list--bare\) \{\s*gap: (\d+)px/.exec(
+                    sheet('season-container/season-container.component.scss')
+                )?.[1];
+            expect(Number(phoneStill) + Number(gap)).toBe(PHONE_ROW_STEP);
+            const [, above, size, line, lines] =
+                /\.episode-item__description \{[^}]*?margin-top: (\d+)px;[^}]*?font-size: (\d+)px;\s*line-height: ([\d.]+);[^}]*?-webkit-line-clamp: (\d+)/.exec(
+                    upright
+                ) ?? [];
+            expect(
+                Math.round(
+                    PHONE_ROW_STEP +
+                        Number(above) +
+                        Number(lines) * Number(size) * Number(line)
+                )
+            ).toBe(PHONE_PLOT_ROW_STEP);
         });
     });
 });
