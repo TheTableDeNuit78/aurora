@@ -1,5 +1,5 @@
 {
- "source": "86abef1690a97cf2d6f876baa110f39dd3ac6dfb",
+ "source": "aa4050633102b29ee820bca436864ebc35caf600",
  "lots": [
   "commit",
   "telephone-passages.test.cjs",
@@ -9,20 +9,20 @@
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f6-tel-restes-reduit.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f6-tel-premiere-boite.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "images": []
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f6-tel-restes-normal.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f6-tel-premiere-boite2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "images": [],
    "machine": 2
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f6-tel-restes-six.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f6-tel-premiere-boite3.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "images": [],

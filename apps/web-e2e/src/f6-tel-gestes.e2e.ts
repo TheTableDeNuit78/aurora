@@ -604,152 +604,86 @@ async function jouer(
     }
 }
 
-// ---------------------------------------------------------------------------
-// LA 6, 1er janv. 2027 : tout ce qui précède vient de aurora-telephone-gestes-vitesse.e2e.ts, tel quel (faire.cjs). Ici, CE QUE LA BOÎTE DES
-// CATÉGORIES LAISSE DERRIÈRE ELLE : le même parcours avec elle (le doigt d'avant compris) ou sans, un seul tour. SONDE_BOITE : avec ou sans ;
-// SONDE_MODE : normal ou reduit ; SONDE_TRACE : 1, le défilement du Direct en trace (ses temps ne comptent pas).
-// ---------------------------------------------------------------------------
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { GESTE, IMAGE, tracer } from './f6-tel-trace';
 
+// ---------------------------------------------------------------------------
+// LA 6, 31 déc. 2026 : tout ce qui précède vient de aurora-telephone-gestes-vitesse.e2e.ts, tel quel (faire.cjs). Ici, les trois gestes
+// lents seuls. SONDE_QUOI : pastille, categories ou defiler ; SONDE_FAIRE : « profil » (les temps, la trace, le profil) ou « temps »
+// (la 1re fois, puis les autres, avec puis sans animations) ; SONDE_FEUILLE : des styles ajoutés à l'app, pour essayer une piste.
+// ---------------------------------------------------------------------------
+import { writeFileSync } from 'node:fs';
+import { CLIC, GESTE, IMAGE, profiler, tracer } from './f6-tel-trace';
+
+const QUOI = process.env['SONDE_QUOI'] ?? '';
+const FAIRE = process.env['SONDE_FAIRE'] ?? '';
 const MODE = process.env['SONDE_MODE'] ?? 'normal';
-const AVEC = process.env['SONDE_BOITE'] === 'avec';
-const EN_TRACE = process.env['SONDE_TRACE'] === '1';
+const FEUILLE = process.env['SONDE_FEUILLE'] ?? '';
 const BATI = process.env['SONDE_BATI'] ?? '';
-/** Le temps des trois gestes de la boîte : « sans » l'attend à leur place, les gestes d'après partent au même âge de la page. */
-const TEMPS_DE_LA_BOITE = 6000;
+const TOURS = Number(process.env['SONDE_TOURS'] ?? 3);
 
+const DEBUTS: Record<string, string> = {
+    pastille: 'films-pastille-',
+    categories: 'direct-categories-',
+    defiler: 'films-',
+    boite: 'films-boite-',
+};
 const nomDe = (e: Etape) =>
     'geste' in e ? e.geste : 'defile' in e ? e.defile : '';
+const SUITE = XTREAM.filter(
+    (e) =>
+        nomDe(e).startsWith(DEBUTS[QUOI] ?? '?') &&
+        'defile' in e === (QUOI === 'defiler')
+);
 
-interface Etat {
-    feuilles: string[];
-    morceaux: number;
-    corps: string[];
-    voiles: string[];
-    animations: string[];
-    actif: string;
-    racine: string;
+interface Images {
+    depart: () => void;
+    fin: () => number[];
 }
-interface Fenetre {
-    __f6: { depart: () => void; fin: () => void };
-    __repos: Record<string, number> | null;
-}
+const imagesDe = (page: Page) => ({
+    depart: () =>
+        page.evaluate(() =>
+            (window as unknown as { __f6: Images }).__f6.depart()
+        ),
+    fin: () =>
+        page.evaluate(() => (window as unknown as { __f6: Images }).__f6.fin()),
+});
 
-/** Ce qu'il y a dans la page, à cet instant. */
-const etatDe = (page: Page): Promise<Etat> =>
-    page.evaluate(() => {
-        const dire = (e: Element | null) =>
-            e
-                ? `${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : ''}.${(e.getAttribute('class') ?? '').trim().replace(/\s+/g, '.')}`.slice(
-                      0,
-                      110
-                  )
-                : 'rien';
-        const feuille = (f: CSSStyleSheet) => {
-            try {
-                const r = f.cssRules;
-                return `${r.length} règles ${(r[0]?.cssText ?? '').replace(/\s+/g, ' ').slice(0, 80)}`;
-            } catch {
-                return 'illisible';
-            }
-        };
-        return {
-            feuilles: [
-                ...Array.from(document.styleSheets),
-                ...document.adoptedStyleSheets,
-            ].map(feuille),
-            morceaux: document.querySelectorAll('*').length,
-            corps: Array.from(document.body.children).map(dire),
-            voiles: Array.from(
-                document.querySelectorAll('.cdk-overlay-container *')
-            )
-                .slice(0, 25)
-                .map(dire),
-            animations: document.getAnimations().map((a) => {
-                const quoi = a as unknown as {
-                    animationName?: string;
-                    transitionProperty?: string;
-                };
-                const effet = a.effect as KeyframeEffect | null;
-                return `${quoi.animationName ?? quoi.transitionProperty ?? a.id} sur ${dire(effet?.target ?? null)}${effet?.pseudoElement ?? ''} : ${a.playState}, ${String(effet?.getTiming().iterations)} fois`;
-            }),
-            actif: dire(document.activeElement),
-            racine: `${document.documentElement.className} | ${document.body.className} | ${document.documentElement.style.cssText} | ${document.body.style.cssText}`,
-        };
-    });
+const jouerUn = (page: Page, e: Etape): Promise<Resultat> =>
+    'defile' in e ? unDefilement(page, e.vers) : unGeste(page, e as Geste);
 
-const COMPTEURS = [
-    'LayoutCount',
-    'RecalcStyleCount',
-    'LayoutDuration',
-    'RecalcStyleDuration',
-    'ScriptDuration',
-    'TaskDuration',
-] as const;
-/** Ce que Chrome compte pour la page depuis son début : deux lectures, leur écart. */
-async function compteurs(page: Page): Promise<Record<string, number>> {
-    const { metrics } = await (
-        await liaison(page)
-    ).send('Performance.getMetrics');
-    return Object.fromEntries(metrics.map((m) => [m.name, m.value]));
-}
-const ecart = (a: Record<string, number>, b: Record<string, number>) =>
-    Object.fromEntries(
-        COMPTEURS.map((c) => {
-            const d = (b[c] ?? 0) - (a[c] ?? 0);
-            return [c, c.endsWith('Duration') ? Math.round(d * 1000) : d];
-        })
-    );
-
-/** Une place dans l'app bâtie, avec le texte qui s'y trouve : les noms n'y sont plus. */
-function enClair(pile: string): string {
-    const lu = /([\w.-]+\.js)(?:\?[^:]*)?:(\d+):(\d+)/.exec(pile);
-    if (!lu) return pile.slice(0, 120);
-    const f = join(BATI, lu[1]);
-    const ligne = existsSync(f)
-        ? (readFileSync(f, 'utf8').split('\n')[Number(lu[2]) - 1] ?? '')
-        : '';
-    const colonne = Number(lu[3]);
-    return `${lu[1]} «${ligne.slice(Math.max(0, colonne - 60), colonne + 50).replace(/\s+/g, ' ')}»`;
-}
-
-/** Une seconde sans rien toucher : qui demande encore une image ou une minuterie, et ce que Chrome refait. */
-async function auRepos(page: Page): Promise<{
-    demandes: string[];
-    images: number;
-    minuteries: number;
-    refait: Record<string, number>;
-}> {
-    const avant = await compteurs(page);
-    await page.evaluate(
-        () => ((window as unknown as Fenetre).__repos = {})
-    );
-    await pause(1000);
-    const vu = await page.evaluate(() => {
-        const f = window as unknown as Fenetre;
-        const r = f.__repos ?? {};
-        f.__repos = null;
-        return r;
-    });
-    const refait = ecart(avant, await compteurs(page));
-    const de = (sorte: string) =>
-        Object.entries(vu)
-            .filter(([k]) => k.startsWith(sorte))
-            .reduce((somme, [, n]) => somme + n, 0);
+/** Un geste et ses images : ce que la sonde dit, le plus long trou, et le temps perdu en images de plus de 20 ms. */
+async function chrono(page: Page, e: Etape): Promise<Resultat> {
+    const images = imagesDe(page);
+    await images.depart();
+    const r = await jouerUn(page, e).catch((x) => ({ erreur: phrase(x) }));
+    const trous = await images.fin();
+    await pause(500);
     return {
-        demandes: Object.entries(vu)
-            .sort((a, b) => b[1] - a[1])
-            .slice(0, 8)
-            .map(
-                ([k, n]) =>
-                    `${n} × ${k.split(' ')[0]} ${enClair(k.slice(k.indexOf(' ') + 1))}`
-            ),
-        images: de('image '),
-        minuteries: de('minuterie '),
-        refait,
+        ...r,
+        trou: Math.round(Math.max(0, ...trous)),
+        perdu: Math.round(
+            trous
+                .filter((x) => x > 20)
+                .reduce((somme, x) => somme + x - 16.7, 0)
+        ),
     };
 }
+
+const DIRE = [
+    'contenu',
+    'apresImage',
+    'pose',
+    'complet',
+    'pireImage',
+    'tacheLongue',
+    'trou',
+    'perdu',
+];
+const enMots = (r: Resultat) =>
+    r.erreur
+        ? `RATÉ : ${r.erreur}`
+        : DIRE.filter((d) => r[d] !== undefined && r[d] !== null)
+              .map((d) => `${d} ${r[d]}`)
+              .join(', ');
 
 test.use({
     serviceWorkers: 'block',
@@ -764,34 +698,44 @@ test.beforeEach(async ({ page }) => {
     await page.addInitScript({
         content: `window.__sonde = { geste: ${gesteDansLaPage}, quandPose: ${DANS_LA_PAGE.quandPose}, armer: ${DANS_LA_PAGE.armerDefilement} };
 {
-    // Qui demande une image ou une minuterie, compté seulement pendant la seconde de repos.
-    window.__repos = null;
-    const compter = (sorte) => {
-        const r = window.__repos;
-        if (!r) return;
-        // zone.js est entre les deux : dix lignes ne vont pas jusqu'au code de l'app.
-        const limite = Error.stackTraceLimit;
-        Error.stackTraceLimit = 40;
-        const pile = (new Error().stack || '').split('\\n').slice(3).filter((l) => !/polyfills/.test(l));
-        Error.stackTraceLimit = limite;
-        const cle = sorte + ' ' + (pile[0] || '?').trim().replace(/^at /, '');
-        r[cle] = (r[cle] || 0) + 1;
+    const vrai = HTMLElement.prototype.click;
+    HTMLElement.prototype.click = function ${CLIC}() {
+        performance.mark('${GESTE}');
+        return vrai.call(this);
     };
-    const image = window.requestAnimationFrame;
-    const minuterie = window.setTimeout;
-    window.requestAnimationFrame = function (f) { compter('image'); return image.call(window, f); };
-    window.setTimeout = function (...a) { compter('minuterie'); return minuterie.apply(window, a); };
     addEventListener('touchstart', () => performance.mark('${GESTE}'), { capture: true, passive: true });
-    // La trace seule s'en sert : chaque image de la page, une marque.
-    let vivant = false;
-    const tour = () => {
+    let vivant = false, avant = 0, trous = [];
+    const tour = (t) => {
         performance.mark('${IMAGE}');
-        if (vivant) image.call(window, tour);
+        if (avant) trous.push(t - avant);
+        avant = t;
+        if (vivant) requestAnimationFrame(tour);
     };
     window.__f6 = {
-        depart() { vivant = true; image.call(window, tour); },
-        fin() { vivant = false; performance.clearMarks(); },
+        depart() { vivant = true; avant = 0; trous = []; requestAnimationFrame(tour); },
+        fin() { vivant = false; performance.clearMarks(); return trous; },
     };
+    // « sans » : une boîte à lui est là, (d) s'arrête. Et (d) se compte : sa boîte cachée, 360 sur 560, posée dans la page.
+    window.__repet = 0;
+    addEventListener('DOMContentLoaded', () => {
+        if (sessionStorage.getItem('f6-sans') === '1') {
+            const sienne = document.createElement('mat-dialog-container');
+            sienne.style.cssText = 'display: none !important';
+            sienne.dataset.f6 = '';
+            document.body.append(sienne);
+        }
+        new MutationObserver((l) => {
+            for (const m of l)
+                for (const n of m.addedNodes)
+                    if (n.dataset && n.dataset.rehearsal !== undefined && n.style.width === '360px' && n.style.height === '560px') window.__repet++;
+        }).observe(document.body, { childList: true });
+    });
+    const feuille = ${JSON.stringify(FEUILLE)};
+    if (feuille) {
+        const f = new CSSStyleSheet();
+        f.replaceSync(':root { --f6-feuille: posee; } ' + feuille);
+        document.adoptedStyleSheets = [...document.adoptedStyleSheets, f];
+    }
 }`,
     });
     await page.route(/^https:\/\//, (route) =>
@@ -802,14 +746,16 @@ test.beforeEach(async ({ page }) => {
     await configureMockProviderBackend(page);
 });
 
-if (!SONDE || !SORTIE)
-    test.skip('une mesure : f6-tel-restes-*.e2e.ts la lance', () => undefined);
+if (!SONDE || !SORTIE || !SUITE.length)
+    test.skip('une mesure : f6-tel-profil.e2e.ts la lance', () => undefined);
 else
-    test('ce que la boîte laisse', async ({ page, request }) => {
-        test.setTimeout(420_000);
-        await page.emulateMedia({
-            reducedMotion: MODE === 'reduit' ? 'reduce' : 'no-preference',
-        });
+    test(`${QUOI} : ${FAIRE}`, async ({ page, request }) => {
+        test.setTimeout(600_000);
+        const mouvement = (m: string) =>
+            page.emulateMedia({
+                reducedMotion: m === 'reduit' ? 'reduce' : 'no-preference',
+            });
+        await mouvement(MODE);
         await request.post(
             `${MOCK_SERVER}/reset?username=${COMPTE.username}&password=${COMPTE.password}`
         );
@@ -818,7 +764,6 @@ else
         await commeSonCompte(page);
         await addXtreamPortal(page, COMPTE);
         await importFini(page);
-        await semerAccueil(page, request);
         await enFrancais(page);
         await page.reload();
         await expect(page.locator(TOUTES)).toBeVisible({ timeout: 60_000 });
@@ -826,98 +771,160 @@ else
             `(${CATEGORIES.vod})`
         );
         await importFini(page);
-        const cdp = await liaison(page);
-        await cdp.send('Performance.enable');
         const avant = await ralentir(page);
-
+        if (QUOI === 'categories') {
+            await page.locator(T('bottom-tab-live')).first().tap();
+            await page
+                .locator(CHAINES)
+                .first()
+                .waitFor({ state: 'visible', timeout: 20_000 });
+            await pause(1500);
+        }
+        const posee = await page.evaluate(() =>
+            getComputedStyle(document.documentElement)
+                .getPropertyValue('--f6-feuille')
+                .trim()
+        );
+        expect(posee).toBe(FEUILLE ? 'posee' : '');
         const rates: string[] = [];
         const temps: Record<string, unknown>[] = [];
-        const etats: Record<string, unknown> = {};
-        const lignes: string[] = [];
-        const noter = async (ou: string) => {
-            etats[ou] = {
-                ...(await etatDe(page)),
-                repos: await auRepos(page),
-            };
-        };
-        const jouerUn = async (e: Etape) => {
-            const de = await compteurs(page);
-            const r = await (
-                'defile' in e
-                    ? unDefilement(page, e.vers)
-                    : unGeste(page, e as Geste)
-            ).catch((x) => ({ erreur: phrase(x) }) as Resultat);
-            temps.push({
-                geste: nomDe(e),
-                ...r,
-                ...ecart(de, await compteurs(page)),
-            });
-            if (r.erreur) rates.push(`${nomDe(e)} : ${r.erreur}`);
-            await pause(700);
+        const noter = (mode: string, tour: number, e: Etape, r: Resultat) => {
+            temps.push({ ...r, mode, tour, geste: nomDe(e) });
+            if (r.erreur) rates.push(`${nomDe(e)}, tour ${tour} : ${r.erreur}`);
         };
 
-        await noter('1 avant la boîte');
-        const boite = XTREAM.filter((e) => nomDe(e).startsWith('films-boite-'));
-        if (boite.length !== 2) throw new Error('les gestes de la boîte ont changé');
-        if (AVEC) {
-            // Le doigt, une fois, comme la mesure ; puis son tour.
-            await page.locator(TOUTES).tap();
-            const lus = page.locator(`${BOITE} .category-item`);
-            await expect(lus.first()).toBeVisible();
-            await expect(lus).toHaveCount(CATEGORIES.vod);
-            await page.locator(`${BOITE} button[mat-button]`).tap();
-            await expect(page.locator(BOITE)).toHaveCount(0);
-            await pause(700);
-            for (const e of boite) await jouerUn(e);
-        } else await pause(TEMPS_DE_LA_BOITE);
-        await noter('2 après la boîte');
-
-        for (const e of XTREAM) {
-            const nom = nomDe(e);
-            if (nom.startsWith('films-boite-')) continue;
-            if ('va' in e) {
-                await page.locator(e.va).first().tap({ timeout: 20_000 });
-                await page
-                    .locator(e.jusqua)
-                    .first()
-                    .waitFor({ state: 'visible', timeout: 20_000 });
-                await pause(1200);
-                continue;
+        if (FAIRE === 'premiere') {
+            const cdp = await liaison(page);
+            for (let tour = 1; tour <= TOURS; tour++)
+                for (const mode of ['normal', 'reduit'])
+                    for (const avec of tour % 2 ? [true, false] : [false, true]) {
+                        const nom = avec ? 'avec' : 'sans';
+                        await cdp.send('Emulation.setCPUThrottlingRate', {
+                            rate: 1,
+                        });
+                        await mouvement(mode);
+                        await page.evaluate(
+                            (s) => sessionStorage.setItem('f6-sans', s),
+                            avec ? '0' : '1'
+                        );
+                        await page.reload();
+                        await expect(page.locator(TOUTES)).toContainText(
+                            `(${CATEGORIES.vod})`,
+                            { timeout: 60_000 }
+                        );
+                        await importFini(page);
+                        // Le temps que l'app finisse ses avances : le même avec et sans.
+                        await pause(6000);
+                        const vu = await page.evaluate(() => {
+                            document
+                                .querySelector('mat-dialog-container[data-f6]')
+                                ?.remove();
+                            return {
+                                fois: (window as unknown as { __repet: number })
+                                    .__repet,
+                                reste: document.querySelectorAll(
+                                    '[data-rehearsal], mat-dialog-container'
+                                ).length,
+                            };
+                        });
+                        if (vu.fois !== (avec ? 1 : 0) || vu.reste)
+                            rates.push(
+                                `tour ${tour} ${mode} ${nom} : dessinée ${vu.fois} fois, ${vu.reste} reste(s)`
+                            );
+                        await ralentir(page);
+                        const r = await chrono(page, SUITE[0]);
+                        noter(mode, tour, SUITE[0], r);
+                        temps[temps.length - 1]['variante'] = nom;
+                    }
+        } else if (FAIRE === 'temps') {
+            for (const mode of ['normal', 'reduit']) {
+                await mouvement(mode);
+                await pause(600);
+                for (let tour = 1; tour <= TOURS; tour++)
+                    for (const e of SUITE)
+                        noter(mode, tour, e, await chrono(page, e));
             }
-            if (nom === 'direct-defiler') await noter('3 avant de défiler le Direct');
-            if (EN_TRACE && nom.startsWith('direct-') && 'defile' in e) {
-                const t = await tracer(cdp, 2300, 6, async () => {
-                    await page.evaluate(() =>
-                        (window as unknown as Fenetre).__f6.depart()
-                    );
-                    await jouerUn(e);
-                    await page.evaluate(() =>
-                        (window as unknown as Fenetre).__f6.fin()
-                    );
+        } else {
+            const lignes: string[] = [];
+            if (QUOI === 'boite') {
+                // La toute 1re ouverture, la seule lente : sa trace, et ce que la page demande pendant elle.
+                const demandes: string[] = [];
+                const noterDemande = (d: { url: () => string }) =>
+                    demandes.push(d.url().replace(/^.*\//, '').slice(0, 60));
+                page.on('request', noterDemande);
+                const t = await tracer(await liaison(page), 700, 1, async () => {
+                    const r = await chrono(page, SUITE[0]);
+                    noter(MODE, 0, SUITE[0], r);
+                    lignes.push(`LA TOUTE 1re OUVERTURE : ${enMots(r)}`);
                 });
+                page.off('request', noterDemande);
                 lignes.push(
-                    `=== ${nom} : ${t.compte}`,
+                    `demandé : ${demandes.length} ; ${demandes.slice(0, 25).join(', ')}`,
+                    `=== TRACE de la 1re : ${t.compte}`,
                     ...t.sommes,
-                    ...t.trous.slice(0, 36)
+                    ...t.lignes.slice(0, 90)
                 );
-                continue;
+                noter(MODE, 0, SUITE[1], await chrono(page, SUITE[1]));
             }
-            await jouerUn(e);
+            for (let tour = 1; tour <= TOURS; tour++)
+                for (const e of SUITE) {
+                    const r = await chrono(page, e);
+                    noter(MODE, tour, e, r);
+                    lignes.push(`${nomDe(e)}, tour ${tour} : ${enMots(r)}`);
+                }
+            await page.screenshot({ path: join(SORTIE, `${QUOI}.png`) });
+            const cdp = await liaison(page);
+            const images = imagesDe(page);
+            const defile = QUOI === 'defiler';
+            const duree = defile ? 2300 : QUOI === 'boite' ? 700 : 450;
+            const jouer = async (e: Etape) => {
+                await images.depart();
+                const r = await jouerUn(page, e);
+                await images.fin();
+                if (r.erreur) rates.push(`${nomDe(e)} : ${r.erreur}`);
+                await pause(500);
+            };
+            for (let tour = 1; tour <= 2; tour++)
+                for (const e of SUITE) {
+                    const t = await tracer(cdp, duree, defile ? 6 : 1, () =>
+                        jouer(e)
+                    );
+                    lignes.push(
+                        `=== TRACE ${tour} de ${nomDe(e)} : ${t.compte}`
+                    );
+                    if (tour === 2)
+                        lignes.push(
+                            ...t.sommes,
+                            ...(defile ? t.trous : t.lignes.slice(0, 110))
+                        );
+                }
+            for (const [rang, e] of SUITE.entries()) {
+                // « Tout » après une catégorie, « remonter » après « défiler ».
+                if (rang) await jouer(SUITE[rang - 1]);
+                lignes.push(
+                    ...(await profiler(
+                        cdp,
+                        nomDe(e),
+                        duree,
+                        3,
+                        BATI,
+                        () => jouer(e),
+                        async () => {
+                            // Le geste contraire : le suivant repart du même point.
+                            for (let k = 1; k < SUITE.length; k++)
+                                await jouer(SUITE[(rang + k) % SUITE.length]);
+                        }
+                    ))
+                );
+            }
+            writeFileSync(join(SORTIE, 'lignes.txt'), `${lignes.join('\n')}\n`);
         }
-        await noter('4 à la fin, sur l’Accueil');
-
         const boucle = await vitesse(page);
-        const frein = Math.round((boucle / avant) * 10) / 10;
-        if (frein < FREIN * 0.6)
-            rates.push(`le processeur n’est plus ralenti (${frein} fois)`);
         writeFileSync(
-            join(SORTIE, 'restes.json'),
+            join(SORTIE, 'temps.json'),
             JSON.stringify({
                 temps,
-                etats,
-                lignes,
-                frein,
-                boucles: [Math.round(avant * 10) / 10, Math.round(boucle * 10) / 10],
+                frein: Math.round((boucle / avant) * 10) / 10,
             })
         );
         expect(rates).toEqual([]);
